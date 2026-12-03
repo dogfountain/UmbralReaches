@@ -19,7 +19,6 @@ const TILES := 10
 const DT := 1.0 / 60.0
 
 var foe: Enemy
-var kind := "wretch"
 var rig: Node3D
 var out := "shots/aaa/anim"
 var only := PackedStringArray()
@@ -167,7 +166,7 @@ func _stage_night() -> void:
 
 
 func _spawn() -> void:
-	foe = Wretch.new() if kind == "wretch" else (load("res://core/enemy/%s.gd" % kind) as GDScript).new() as Enemy
+	foe = Wretch.new() if kind in [&"", &"wretch"] else (load("res://core/enemy/%s.gd" % kind) as GDScript).new() as Enemy
 	foe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # the reel steps the rig by hand: draw the tick it is on
 	add_child(foe)
 	foe.set_physics_process(false)

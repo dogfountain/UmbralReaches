@@ -8,6 +8,7 @@ extends RefCounted
 const T := "res://art/textures/"
 const M := "res://art/models/"
 const WheelSpin := preload("res://core/world/realm/mill_wheel_spin.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 
 static var _mats := {}
 static var _scenes := {}
@@ -159,6 +160,9 @@ static func place(parent: Node3D, file: String, xf: Transform3D, opts := {}) -> 
 		var mi := n as MeshInstance3D
 		var nm := String(mi.name)
 		if keep != "" and not nm.begins_with(keep) and not nm.contains("-colonly"):
+			# out of the tree now, not at the frame's end: a caller that merges the root this frame (WonderKit._merge_models) took the
+			# other variants in (1 Dec, W62: wardens_stone.glb's five rubble ashlars drew white on every step of the keeps' door stairs)
+			mi.get_parent().remove_child(mi)
 			mi.queue_free()
 			continue
 		var parts := nm.split("__")
@@ -168,6 +172,8 @@ static func place(parent: Node3D, file: String, xf: Transform3D, opts := {}) -> 
 				mi.material_override = mat(set_name)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(opts.get("shadow", true)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				meshes.append(mi)
+	if Shelter.roofed(file):
+		Shelter.roof_of(parent, root)               # its drawn roof, which its own collision leaves out (the rain's shelter finds it)
 	if opts.has("range_end"):
 		for mi in meshes:
 			mi.visibility_range_end = float(opts.range_end)

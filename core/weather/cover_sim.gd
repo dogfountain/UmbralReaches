@@ -11,9 +11,9 @@ extends Node
 ## melts, dries, washes away or grows back on its own clock. Marks (strikes, grass fires, craters, falling rock, ember burns) are stamped
 ## where they land. The newest picture is the shader global `cover_tex`; every world material reads it through surface_cover.gdshaderinc.
 ##
-## A 16-texel probe of the cover under the wanderer is read back asynchronously (RenderingDevice.texture_get_data_async, no stall) twice a
-## second: WxState.here, and from it the ground he walks on (WxState.underfoot), his footing (ground_speed, slip) and how loud his steps are
-## to the foes (heard). Cost: one ~430k-texel pass twice a second (~0.05 ms GPU), a 16-texel pass and readback, no per-frame allocation.
+## A 16-texel probe of the cover under the wanderer is read back asynchronously (RenderingDevice.texture_get_data_async, no stall) five times
+## a second (PROBE_EVERY): WxState.here, and from it the ground he walks on (WxState.underfoot), his footing (ground_speed, slip) and how loud his steps are
+## to the foes (heard). Cost: one ~430k-texel pass twice a second (~0.05 ms GPU), a 16-texel pass and readback five times a second, no per-frame allocation.
 ## Built by the Weather node (core/life/wildlife/weather.gd _build_intense). Load by path (no class_name).
 
 const Kinds := preload("res://core/weather/weather_kinds.gd")
@@ -29,6 +29,7 @@ const CopyShader := preload("res://core/weather/cover_copy.gdshader")
 const SaveDir := preload("res://core/util/save_dir.gd")
 const RdMirror := preload("res://core/util/rd_mirror.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const DressZones := preload("res://core/world/realm/dress_zones.gd")
 const SAVE_FILE := "weather_cover.bin"
 const SAVE_EVERY := 90.0                      ## s between snapshots of the cover for the save (async readback, 8-bit, zstd: tens of KB)
 const SAVE_VERSION := 1
@@ -41,6 +42,8 @@ const H := 284                                ## (852 m)
 const STEP_EVERY := 0.5                       ## s between steps
 const MAX_EV := 12
 const MAX_ST := 16
+const PROBE_EVERY := 0.2                     ## s between probes (W29, 2 Dec: at 0.5 s a short run through a puddle fell between two
+                                              ## reads and never rang; a 16-texel pass and an async read: next to nothing)
 const PROBE_N := 4                            ## points probed (the wanderer, his horse, two spare)
 ## Tiers (the Settings preset, as LightingQuality): 0 Low, 1 Medium, 2 High
 ## feature                      Low   Medium  High   cost (High)    without it
@@ -64,6 +67,7 @@ var weather: Node
 var speed := 1.0                              ## x the cover's clock (captures: --cover-speed=)
 var steps := 0                                ## (tests)
 var land_ready := false
+var _land_wait := 0.0
 var litter: Node3D                            ## what the weather leaves lying (weather_litter.gd)
 
 var _vp: Array[SubViewport] = []
@@ -134,12 +138,12 @@ static func mark(at: Vector2, r: float, ch: Dictionary) -> void:
 ## AN IMPACT ON THE GROUND (the weather intensity agent's weather_bolts.gd ground_impact() calls this for every ground strike; its
 ## Weather.impact signal is NOT connected here, so an impact lands once): what it leaves, through the night. kind:
 ##   "meteor"     a scorched crater: a black, cracked bowl with a pale raised lip of thrown earth, embers cooling over minutes, the grass
-##                burnt in a ring round it, star rime glowing, and a crater of star shards at the centre (weather_litter.gd)
-##   "explosion"  the same crater without the shards
+##                burnt in a ring round it, star rime glowing, and the fallen stone glowing at the centre (weather_litter.gd)
+##   "explosion"  the same crater without the stone
 ##   "lightning"  a scorch scar with embers and cracks, a ring of burnt grass
 ##   "rock"       a tremor's rockfall: cracks and dust, grit, and the stone left lying (weather_litter.gd)
 ##   "ember"      a small burn hole, smouldering
-## Leave an object lying (weather_litter.gd): "rock" a fallen stone with grit, "crater" a fallen star's shards.
+## Leave an object lying (weather_litter.gd): "rock" a fallen stone with grit, "crater" a fallen star's glowing stone.
 static func leave(what: String, pos: Vector3) -> void:
 	if live == null or not is_instance_valid(live) or live.litter == null:
 		return
@@ -187,7 +191,7 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 		if a.begins_with("--cover-speed="):
 			speed = float(a.trim_prefix("--cover-speed="))
 	# every periodic clock at its own phase (TickPhase): never on the frame other systems tick
-	_probe_t = TickPhase.first(self, 0.5)
+	_probe_t = TickPhase.first(self, PROBE_EVERY)
 	_room_t = TickPhase.first(_rng, 0.5)
 	_smoke_t = TickPhase.first(weather if weather != null else self, 0.35)
 	_acc = TickPhase.first(director if director != null else self, STEP_EVERY)
@@ -301,12 +305,35 @@ func _land_done() -> void:
 			z.resize(W * 4)
 			data.append_array(z)
 	_rows.clear()
+	_drain(data)
 	_land_img = Image.create_from_data(W, H, false, Image.FORMAT_RGBA8, data)
 	_land = ImageTexture.create_from_image(_land_img)
 	for m in _mat:
 		m.set_shader_parameter("land", _land)
 	RenderingServer.global_shader_parameter_set("cover_land", _land)
 	land_ready = true
+
+
+## Built ground drains (TC6/TC9, 2 Dec: fires, plinths and a ruined house stood in rain pools on the tour). A site's levelled floor
+## is cut into a slope or raised over it, so against the land round it the floor itself, or the ground at its foot, reads as a hollow
+## and the rain's water settled there (a site by a pond also took the bank's flood). No water stands on a site of building size (DRAIN_MAX across), on DRAIN_RING m round it, or
+## within FIRE_DRY m of a fire: the land's hollow and bank are cleared there. Larger sites (towns, raid floors) keep their puddles.
+const DRAIN_MAX := 40.0
+const DRAIN_RING := 3.0
+const FIRE_DRY := 5.0
+func _drain(data: PackedByteArray) -> void:
+	var rects: Array[Rect2] = []
+	for s: Dictionary in WorldLanes.sites:
+		var r: Rect2 = s.rect
+		if r.size.x <= DRAIN_MAX and r.size.y <= DRAIN_MAX:
+			rects.append(r.grow(DRAIN_RING))
+	for fp: Vector2 in DressZones.fire_points():
+		rects.append(Rect2(fp - Vector2.ONE * FIRE_DRY, Vector2.ONE * FIRE_DRY * 2.0))
+	for r in rects:
+		for j in range(maxi(0, floori((r.position.y - Z0) / TEXEL)), mini(H, ceili((r.end.y - Z0) / TEXEL))):
+			for i in range(maxi(0, floori((r.position.x - X0) / TEXEL)), mini(W, ceili((r.end.x - X0) / TEXEL))):
+				data[(j * W + i) * 4] = 0               # the hollow
+				data[(j * W + i) * 4 + 2] = 0           # the bank (a site by a pond does not flood)
 
 
 # --- the two pictures ---------------------------------------------------------------------------------------------------------------
@@ -425,7 +452,9 @@ func _process(delta: float) -> void:
 		_rooms(cam.global_position)
 	if not land_ready:
 		if _land_task >= 0 and WorkerThreadPool.is_group_task_completed(_land_task):
-			_land_done()
+			_land_wait += delta
+			if not WorldLanes.sites.is_empty() or _land_wait > 60.0:      # (the drained floors need the Realm's sites: _drain)
+				_land_done()
 		return
 	_acc += delta
 	_snap_t -= delta
@@ -434,7 +463,7 @@ func _process(delta: float) -> void:
 		_snapshot()
 	_probe_t -= delta
 	if _probe_t <= 0.0 and not _probe_busy:
-		_probe_t = TickPhase.next(_probe_t, 0.5)
+		_probe_t = TickPhase.next(_probe_t, PROBE_EVERY)
 		_probe(cam)
 	if _acc < STEP_EVERY / maxf(speed, 1.0) and not _wipe:
 		return
@@ -592,7 +621,9 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 		var rain := float((st as Dictionary).get("rain", 0.0)) if st is Dictionary else 0.0
 		var frost := clampf(float(WxState.ground_frost), 0.0, 1.0)
 		if rain > 0.05 or frost > 0.05:
-			n = _add_event(n, Vector2.ZERO, 0.0, 0.2, {"water": rain * 0.8, "ice": frost * 0.6}, 1.0)
+			# (rain is no rime: ground frost held the water's ice up through a downpour, white crazed sheets on every pool in the rain:
+			# the tour, 1 Dec, 096/183/225/307; a cold rain that freezes is the sleet's and the hail's, above)
+			n = _add_event(n, Vector2.ZERO, 0.0, 0.2, {"water": rain * 0.8, "ice": frost * 0.6 * (1.0 - smoothstep(0.08, 0.4, rain))}, 1.0)
 	for k in 4:
 		_since[k] = float(_since[k]) + dt_min
 	# the lit fires near the camera keep the snow and frost off round them (a brazier's bowl, a hearth's yard), every fourth step
@@ -765,7 +796,7 @@ func _ground_from(v: PackedFloat32Array) -> void:
 	if v.size() < 16:
 		v = PackedFloat32Array([0.0, WxState.ground_wet * 0.5, 0.0, WxState.ground_frost * 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
-	if WxState.shelter > 0.5 or (pl != null and pl.global_position.y < RL.height_at(pl.global_position.x, pl.global_position.z) - 4.0):
+	if WxState.shelter > 0.5 or WxState.cover > 0.5 or (pl != null and pl.global_position.y < RL.height_at(pl.global_position.x, pl.global_position.z) - 4.0):
 		v = PackedFloat32Array()
 		v.resize(16)
 	WxState.here = v

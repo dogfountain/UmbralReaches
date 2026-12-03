@@ -2,13 +2,13 @@
 
 Every skull, femur, rib and vertebra of the crypt, the Charnel and the Lower Count is one of these few meshes, set by
 the thousand through MultiMeshes (OssKit). So they are modelled once, as signed-distance sculpts (quad_sdf: smooth unions,
-carved sockets), meshed with surface nets and collapsed to a few hundred triangles with the form kept: the brow, the
-orbits and the nasal cavity as real sockets, the cheekbones and the arch, the teeth row, the jaw, the epiphyses.
+carved sockets), meshed with surface nets (the skulls voxel-remeshed closed) and collapsed with the form kept: the brow, the
+orbits and the pear-shaped nasal aperture as real sockets, the cheekbones and the arches, the teeth, the separate mandible.
 
   tools/blender/run.sh ossuary_bones.py -- [--preview DIR]
 
   art/models/ossuary_bones.glb   per piece `<Name>__bone` (near) and `<Name>Far__bone` (far LOD):
-      Skull0  with the jaw, whole          Skull1  no jaw, the right temple stove in, the cheek gone
+      Skull0  with the jaw, whole          Skull1  no jaw, the right temple stove in, the cheek gone (each + `Mid`)
       Femur   shaft, neck, head, condyles  Rib     a flattened arc            Vertebra  body, arch, spine, transverse
 Frames are the game's (OssKit's old meshes): +Y up, a skull faces -Z (Blender +Y), a femur lies along Z, the rib arcs in XZ.
 Vertex colour: white bone (mat("bone") tints each instance), dark in the sockets, brown in the stove-in break, grime in the creases.
@@ -47,35 +47,81 @@ def from_blender(P):
 
 # ------------------------------------------------------------------------------------------ the fields
 
+ORBIT = [(s_ * 0.034, 0.062, -0.1) for s_ in (-1.0, 1.0)]
+
+
+def arch(ax, az, zf, n, a0=1.55):
+    """Points (x, z) along the dental arch: an ellipse, front at z = zf, the molars back toward z = zf + az."""
+    return [(ax * math.sin(a), zf + az * (1.0 - math.cos(a))) for a in np.linspace(-a0, a0, n)]
+
+
+UPPER = [(x, -0.0062, z, 0.0042 if abs(x) > 0.02 else 0.0036) for (x, z) in arch(0.029, 0.034, -0.1035, 12)]
+LOWER = [(x, -0.0225, z, 0.004 if abs(x) > 0.02 else 0.0034) for (x, z) in arch(0.0265, 0.031, -0.0985, 12)]
+
+
+def tube(F, pts, k, flat=1.0):
+    """A chain of round cones through pts (x, y, z, r): flat squeezes each across its run, horizontally (a plate)."""
+    for (a, b) in zip(pts, pts[1:]):
+        d = np.array(b[:3]) - np.array(a[:3])
+        n = np.array([-d[2], 0.0, d[0]]) if abs(d[0]) + abs(d[2]) > 1e-6 else np.array([1.0, 0.0, 0.0])
+        F.add(RoundCone(a[:3], b[:3], a[3], b[3], flat, n), k)
+
+
 def skull_field(broken=False, carve=True):
-    """The skull's sculpt, a human's: length : width : height about 1 : 0.78 : 0.85 (0.20 x 0.156 x 0.17 m with the teeth), the vault round and
-    high, the occiput bulging at the back, the face a third of the length and set under the forehead. carve=False: the solid only
-    (every level shrinks onto it and makes its own sockets)."""
+    """The cranium and the upper face, a human's, at its final size (0.2 long, 0.15 wide, the vault 0.159 up; +Y up, the
+    face to -Z): vault, frontal, occiput, brow ridge, orbits, nasal aperture, zygomatic bones and arches, maxilla, the upper
+    teeth on their alveolar arch, mastoids. carve=False: the hull without the sockets, the break and the teeth (depth under it darkens them)."""
     F = Field()
-    F.add(Ell((0, 0.088, 0.012), (0.078, 0.072, 0.088)), 0.03)                 # the vault, round and high
-    F.add(Ell((0, 0.066, 0.058), (0.064, 0.06, 0.044)), 0.03)                  # the occiput: bulges out and down at the back
-    F.add(RoundCone((-0.05, 0.05, 0.084), (0.05, 0.05, 0.084), 0.013, 0.013), 0.014)    # the nuchal ridge
-    F.add(Ell((0, 0.112, -0.046), (0.064, 0.046, 0.05)), 0.03)                 # the forehead: narrower than the vault (the temples pinch in)
-    F.add(Ell((0, 0.05, -0.064), (0.056, 0.05, 0.038)), 0.025)                 # the face block, under the forehead
-    F.add(RoundCone((-0.04, 0.09, -0.094), (0.04, 0.09, -0.094), 0.0135, 0.0135), 0.012)   # the brow ridge, over both orbits
-    F.add(Ell((0, 0.046, -0.104), (0.012, 0.022, 0.012)), 0.012)               # the bridge of the nose
-    F.add(Ell((0, 0.024, -0.082), (0.044, 0.034, 0.03)), 0.02)                 # the maxilla
-    F.add(Ell((0, 0.002, -0.09), (0.038, 0.0135, 0.024)), 0.01)                # the alveolar shelf the teeth stand in
+    F.add(Ell((0, 0.085, 0.01), (0.07, 0.074, 0.085)), 0.02)                   # the vault
+    F.add(Ell((0, 0.094, -0.036), (0.058, 0.06, 0.058)), 0.03)                 # the frontal: the forehead
+    F.add(Ell((0, 0.066, 0.05), (0.056, 0.052, 0.045)), 0.03)                  # the occiput
+    F.add(Ell((0, 0.03, 0.02), (0.054, 0.032, 0.064)), 0.03)                    # the cranial base
     for s_ in (-1.0, 1.0):
-        F.add(RoundCone((s_ * 0.046, 0.046, -0.09), (s_ * 0.07, 0.044, -0.05), 0.0155, 0.0115), 0.012)    # the zygomatic arch, carrying out to the side
-        F.add(RoundCone((s_ * 0.07, 0.044, -0.05), (s_ * 0.078, 0.052, -0.004), 0.0075, 0.0065), 0.008)
-        F.add(Ell((s_ * 0.05, 0.036, -0.078), (0.02, 0.017, 0.02)), 0.014)     # the malar: fills the hollow under the eye in three-quarter view
-        F.add(Ell((s_ * 0.046, 0.01, 0.03), (0.014, 0.02, 0.03)), 0.02)        # the mastoid
+        tube(F, [(0.0, 0.083, -0.104, 0.0085), (s_ * 0.03, 0.087, -0.1, 0.009), (s_ * 0.052, 0.084, -0.086, 0.007)], 0.008)   # the brow ridge
+        F.add(Ell((s_ * 0.05, 0.044, -0.084), (0.017, 0.016, 0.015)), 0.012)   # the zygomatic bone (the cheekbone)
+        F.add(RoundCone((s_ * 0.055, 0.074, -0.088), (s_ * 0.052, 0.044, -0.088), 0.006, 0.008), 0.008)   # the orbit's outer rim
+        tube(F, [(s_ * 0.056, 0.041, -0.078, 0.0085), (s_ * 0.068, 0.04, -0.045, 0.0072), (s_ * 0.062, 0.042, -0.004, 0.0068)], 0.008, 0.55)  # the arch
+        F.add(Ell((s_ * 0.049, 0.016, 0.026), (0.01, 0.016, 0.011)), 0.012)    # the mastoid
+    F.add(Ell((0, 0.056, -0.088), (0.05, 0.042, 0.024)), 0.02)                 # the face block: the orbits' frame
+    F.add(Ell((0, 0.054, -0.106), (0.007, 0.012, 0.006)), 0.008)               # the nasal bones
+    F.add(Ell((0, 0.02, -0.088), (0.034, 0.026, 0.022)), 0.02)                 # the maxilla
+    tube(F, [(x, 0.002, z, 0.0062) for (x, z) in arch(0.028, 0.034, -0.1, 9)], 0.006)   # the alveolar arch
+    for s_ in (-1.0, 1.0):
+        F.sub(Ell((s_ * 0.084, 0.088, -0.03), (0.02, 0.03, 0.04)), 0.02)       # the temple flattens
+        F.sub(Ell((s_ * 0.05, 0.015, -0.1), (0.014, 0.012, 0.016)), 0.01)       # the canine fossa under the cheek
     if not carve:
+        F.add(Ell((0, -0.006, -0.088), (0.03, 0.008, 0.02)), 0.004)            # (the hull fills between the teeth)
         return F
+    for (x, y, z, r) in UPPER:                                                # the upper teeth (Skull1 has lost three)
+        if broken and x in (UPPER[2][0], UPPER[6][0], UPPER[10][0]):
+            continue
+        F.add(Box((x, y, z), (r * 0.92, 0.0064, r * 0.92), 0.0022), 0.0015)
     for s_ in (-1.0, 1.0):
-        F.sub(Ell((s_ * 0.0375, 0.062, -0.102), (0.0205, 0.02, 0.05), (0.0, s_ * 0.12, 0.0)), 0.003)   # the orbits: round, deep, apart
-        F.sub(Ell((s_ * 0.098, 0.084, -0.03), (0.024, 0.032, 0.05)), 0.01)     # the temple's hollow
-    F.sub(Ell((0, 0.03, -0.1), (0.009, 0.015, 0.05)), 0.003)                  # the nasal opening: pear-shaped, narrow above, wide below
-    F.sub(Ell((0, 0.02, -0.1), (0.0145, 0.01, 0.05)), 0.003)
+        F.sub(Ell((s_ * 0.034, 0.062, -0.104), (0.019, 0.0175, 0.036)), 0.004)   # the orbits: round-square, deep, apart
+    F.sub(Ell((0, 0.031, -0.11), (0.0075, 0.015, 0.03)), 0.003)               # the nasal aperture: pear-shaped, narrow above,
+    F.sub(Ell((0, 0.022, -0.11), (0.0115, 0.0085, 0.03)), 0.003)              # wide below
     if broken:
-        F.sub(Ell((0.076, 0.13, -0.004), (0.046, 0.034, 0.06), (0.0, 0.3, -0.4)), 0.002)        # the right temple stove in
-        F.sub(Ell((0.088, 0.05, -0.078), (0.032, 0.03, 0.04), (0.0, 0.5, 0.0)), 0.002)          # the cheek gone
+        F.sub(Ell((0.074, 0.125, -0.004), (0.04, 0.03, 0.05)), 0.003)          # the right temple stove in
+        F.sub(Ell((0.07, 0.04, -0.08), (0.02, 0.02, 0.03)), 0.003)             # the right cheek gone
+    return F
+
+
+def jaw_field(carve=True):
+    """The mandible, apart from the skull: the body a slab-sided U with the chin, the angles, the rami up to the condyles
+    (in front of the mastoids), the coronoid processes under the arches; the lower teeth on its alveolar arch."""
+    F = Field()
+    body = [(x, -0.042, z, 0.0145) for (x, z) in arch(0.027, 0.032, -0.0975, 9)]
+    tube(F, [(-0.047, -0.047, -0.016, 0.012)] + body + [(0.047, -0.047, -0.016, 0.012)], 0.006, 0.4)   # the body: a slab-sided U
+    F.add(Ell((0, -0.057, -0.1), (0.012, 0.007, 0.006)), 0.008)                # the chin
+    for s_ in (-1.0, 1.0):
+        tube(F, [(s_ * 0.048, -0.045, -0.014, 0.014), (s_ * 0.051, 0.0, -0.002, 0.0095)], 0.008, 0.32)         # the ramus
+        F.add(Ell((s_ * 0.052, 0.008, 0.001), (0.01, 0.005, 0.0055)), 0.006)   # the condyle
+        tube(F, [(s_ * 0.049, -0.026, -0.018, 0.012), (s_ * 0.05, 0.016, -0.027, 0.0065)], 0.01, 0.38)          # the coronoid
+    if carve:
+        for (x, y, z, r) in LOWER:
+            F.add(Box((x, y, z), (r * 0.92, 0.006, r * 0.92), 0.0022), 0.0015)
+    else:
+        F.add(Ell((0, -0.02, -0.084), (0.027, 0.008, 0.018)), 0.004)
     return F
 
 
@@ -106,27 +152,41 @@ def vertebra_field():
 
 # ------------------------------------------------------------------------------------------ colour
 
-def colour(P, kind):
+def skull_dark(P, N, broken):
+    """How dark each skull vertex is: depth under the uncarved hull (the orbits, the nasal aperture, the break), the seams
+    between the teeth, and an occlusion term along the normal (under the arches, the jaw against the skull)."""
+    hull = np.minimum(skull_field(broken, carve=False).eval_culled(P), jaw_field(False).eval_culled(P))
+    dark = smooth(0.0005, 0.0045, -hull)
+    occ = np.zeros(len(P), dtype=np.float32)
+    for dd in (0.003, 0.007, 0.014):
+        occ += np.clip((dd - np.minimum(skull_field(broken).eval_culled(P + N * dd), jaw_field().eval_culled(P + N * dd))) / dd, 0.0, 1.0) / 3.0
+    for row in (UPPER, LOWER):
+        C = np.array([(x, z) for (x, _y, z, _r) in row])
+        R = np.array([r for (*_, r) in row])
+        y0 = row[0][1]
+        d = np.sqrt(((P[:, None, [0, 2]] - C[None]) ** 2).sum(2)) / R[None]
+        d.sort(1)
+        seam = smooth(0.8, 1.05, d[:, 0]) * smooth(1.6, 1.15, d[:, 1]) * smooth(0.012, 0.004, np.abs(P[:, 1] - y0))
+        dark = np.maximum(dark, 0.75 * seam)
+    return np.clip(np.maximum(dark, 0.8 * occ), 0.0, 1.0)
+
+
+def colour(P, kind, dark=None):
     """White bone, dark in the sockets, brown where it is broken, grime in the creases. P in game space."""
     n = len(P)
     c = np.ones((n, 3), dtype=np.float32)
     g = 0.86 + 0.14 * Q.fbm(P, 38.0, 3, seed=5)
     c *= g[:, None]
     if kind.startswith("Skull"):
-        dark = np.zeros(n, dtype=np.float32)
-        for s in (-1.0, 1.0):
-            q = (P - np.array([s * 0.0375, 0.062, -0.09])) / np.array([0.0275, 0.0255, 0.05])
-            dark = np.maximum(dark, 1.0 - smooth(0.85, 1.25, np.sqrt((q * q).sum(1))))
-        q = (P - np.array([0, 0.026, -0.09])) / np.array([0.0175, 0.026, 0.05])
-        dark = np.maximum(dark, 1.0 - smooth(0.85, 1.25, np.sqrt((q * q).sum(1))))
-        c *= (1.0 - 0.9 * dark)[:, None]
-        # teeth: a touch yellower; the gaps between darkest; the underside and the creases of the face grimier
-        tooth = smooth(0.0, 0.01, 0.014 - np.abs(P[:, 1] + 0.01)) * smooth(0.082, 0.098, -P[:, 2]) + smooth(0.0, 0.01, 0.014 - np.abs(P[:, 1] + 0.04)) * smooth(0.075, 0.095, -P[:, 2])
-        c[:, 2] *= 1.0 - 0.12 * tooth
-        under = smooth(0.06, 0.0, P[:, 1])
-        c *= (1.0 - 0.3 * under)[:, None]
+        if dark is not None:
+            c *= (0.04 + 0.96 * (1.0 - dark) ** 2)[:, None]          # (linear: a socket floor near black)
+        # teeth: a touch yellower; the underside grimier
+        tooth = smooth(0.012, 0.004, np.minimum(np.abs(P[:, 1] - UPPER[0][1]), np.abs(P[:, 1] - LOWER[0][1]))) * smooth(0.06, 0.075, -P[:, 2])
+        c[:, 2] *= 1.0 - 0.14 * tooth
+        under = smooth(0.04, -0.03, P[:, 1])
+        c *= (1.0 - 0.25 * under)[:, None]
         if kind == "Skull1":                                                     # the break: old brown where the bone is open
-            for ctr, r in (((0.074, 0.138, -0.004), 0.06), ((0.082, 0.05, -0.078), 0.04)):
+            for ctr, r in (((0.074, 0.125, -0.004), 0.05), ((0.07, 0.04, -0.08), 0.032)):
                 d = np.sqrt(((P - np.array(ctr)) ** 2).sum(1))
                 br = 1.0 - smooth(r * 0.75, r * 1.12, d)
                 c[:, 0] *= 1.0 - 0.3 * br
@@ -143,7 +203,7 @@ def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
-def make_obj(name, P, faces, kind, ntris=None, weight=None, sharp=0.0):
+def make_obj(name, P, faces, kind, ntris=None, weight=None, sharp=0.0, dark_fn=None, remesh=0.0):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in to_blender(P)], [], [tuple(int(i) for i in f) for f in faces])
     me.update()
@@ -156,9 +216,14 @@ def make_obj(name, P, faces, kind, ntris=None, weight=None, sharp=0.0):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
+    if remesh > 0.0:                                      # (surface nets leave a few non-manifold edges at thin seams: OpenVDB closes them)
+        md = ob.modifiers.new("vox", 'REMESH')
+        md.mode, md.voxel_size = 'VOXEL', remesh
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=md.name)
     if ntris:
         decimate_to(ob, ntris, weight)
-    paint(ob, kind)
+    paint(ob, kind, dark_fn)
     if sharp > 0.0:
         ob.data.set_sharp_from_angle(angle=math.radians(sharp))
     return ob
@@ -180,15 +245,18 @@ def decimate_to(ob, target, weight=None):
     bpy.ops.object.modifier_apply(modifier=md.name)
     bm = bmesh.new()
     bm.from_mesh(ob.data)
+    bmesh.ops.dissolve_degenerate(bm, dist=2e-5, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(ob.data)
     bm.free()
 
 
-def paint(ob, kind):
+def paint(ob, kind, dark_fn=None):
     me = ob.data
     P = from_blender(np.array([v.co[:] for v in me.vertices], dtype=np.float32))
-    cols = colour(P, kind)
+    N = from_blender(np.array([v.normal[:] for v in me.vertices], dtype=np.float32))
+    cols = colour(P, kind, dark_fn(P, N) if dark_fn else None)
     if "Col" in me.color_attributes:
         me.color_attributes.remove(me.color_attributes["Col"])
     ca = me.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
@@ -208,19 +276,13 @@ def sdf_piece(name, F, voxel, near_tris, far_tris, kind, weight=None):
 
 
 
-# ------------------------------------------------------------------------------------------ the skull's cage
-# A skull is a hand-built low-poly cage (rings from the face to the back of the vault, finer over the face) shrunk onto the
-# sculpt, because collapsing a dense mesh smears the sockets: rays from the middle of the head find the carved surface, so
-# the orbits, the nasal opening and the temples are real pits in the cage. The teeth are their own small pieces; the jaw is a
-# lofted U. The mid and far levels shrink onto the solid and press their sockets into their few vertices.
+# ------------------------------------------------------------------------------------------ the skulls
+# Near and mid (W63, 1 Dec: the shrunk cage read as a balloon with a slit and a loop): the sculpt meshed with surface nets
+# and collapsed with the form kept (near ~2.5k triangles, mid ~0.7k), the mandible its own closed piece. Far: a low cage of
+# rings shrunk onto the hull with the sockets pressed in (the Ossuary's MultiMeshes past their mid range).
 
-THETA_NEAR = [0, 8, 16, 25, 35, 47, 62, 80, 102, 126, 150, 180]
-THETA_MID = [0, 16, 34, 60, 95, 135, 180]
 THETA_FAR = [0, 22, 60, 110, 180]
 CENTRE = np.array([0.0, 0.062, -0.005])
-ZK = 0.9
-ORBIT = [(s_ * 0.0375, 0.062, -0.09) for s_ in (-1.0, 1.0)]
-TOOTH_XS = [(k - 2.5) * 0.0098 for k in range(6)]
 
 
 def cage_points(F, thetas, lons):
@@ -269,17 +331,16 @@ def cage_faces(thetas, lons):
     return faces
 
 
-def press(P, broken, sockets=True):
-    """The sockets and the nasal opening pressed into a cage that was shrunk onto the solid (mid and far levels)."""
+def press(P, broken):
+    """The sockets and the nasal opening pressed into the far cage."""
     P = P.copy()
-    if sockets:
-        for c in ORBIT:
-            d = np.sqrt(((P[:, 0] - c[0]) / 0.027) ** 2 + ((P[:, 1] - c[1]) / 0.025) ** 2)
-            m = (d < 1.0) & (P[:, 2] < -0.04)
-            P[m, 2] += 0.04 * (1.0 - d[m] ** 2) ** 0.6
-        d = np.sqrt((P[:, 0] / 0.0135) ** 2 + ((P[:, 1] - 0.028) / 0.024) ** 2)
-        m = (d < 1.0) & (P[:, 2] < -0.05)
-        P[m, 2] += 0.034 * (1.0 - d[m] ** 2) ** 0.6
+    for c in ORBIT:
+        d = np.sqrt(((P[:, 0] - c[0]) / 0.027) ** 2 + ((P[:, 1] - c[1]) / 0.025) ** 2)
+        m = (d < 1.0) & (P[:, 2] < -0.04)
+        P[m, 2] += 0.04 * (1.0 - d[m] ** 2) ** 0.6
+    d = np.sqrt((P[:, 0] / 0.0135) ** 2 + ((P[:, 1] - 0.028) / 0.024) ** 2)
+    m = (d < 1.0) & (P[:, 2] < -0.05)
+    P[m, 2] += 0.034 * (1.0 - d[m] ** 2) ** 0.6
     if broken:
         for ctr, r, dep, dirv in (((0.076, 0.11, -0.004), 0.045, 0.017, np.array([-1.0, -0.4, 0.0])), ((0.088, 0.05, -0.078), 0.036, 0.03, np.array([-1.0, 0.0, 0.3]))):
             dd = np.sqrt(((P - np.array(ctr)) ** 2).sum(1))
@@ -289,165 +350,53 @@ def press(P, broken, sockets=True):
     return P
 
 
-def tooth(cx, cy, cz, w, t, h, yaw):
-    """One tooth: a tapered block, its crown toward -Y (down), the root in the bone; 10 triangles (no back face needed)."""
-    c, s_ = math.cos(yaw), math.sin(yaw)
-    def rot(x, z):
-        return (cx + x * c - z * s_, cz + x * s_ + z * c)
-    pts = []
-    for (x, z, y) in ((-w / 2, -t / 2, cy + h * 0.15), (w / 2, -t / 2, cy + h * 0.15), (w / 2, t / 2, cy + h * 0.15), (-w / 2, t / 2, cy + h * 0.15),
-                      (-w * 0.4, -t * 0.4, cy - h * 0.85), (w * 0.4, -t * 0.4, cy - h * 0.85), (w * 0.4, t * 0.4, cy - h * 0.85), (-w * 0.4, t * 0.4, cy - h * 0.85)):
-        rx, rz = rot(x, z)
-        pts.append((rx, y, rz))
-    faces = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]
-    return pts, faces
-
-
-def teeth(y_root, upper, z0, arc):
-    """Six teeth along an arch (x spread, curving back toward the molars)."""
-    verts, faces = [], []
-    for x in TOOTH_XS:
-        z = z0 + abs(x) * arc
-        yaw = math.atan2(-x * arc * 0.8, 1.0)
-        pts, fs = tooth(x, y_root, z, 0.0092, 0.0068, 0.0125 if upper else 0.0115, yaw)
-        base = len(verts)
-        verts += pts
-        faces += [[i + base for i in f] for f in fs]
-    return np.array(verts, dtype=np.float32), faces
-
-
-def jaw_cage(sections=6, step=1):
-    """The mandible: a lofted U (the rami, the angles, the body, the chin), left to right. The bone is about 1.1 cm thick
-    (w is half the thickness), the rami plates 3 cm front to back, the chin heavier."""
-    dy = -0.008
-    half = [(0.057, 0.034 + dy, 0.004, 0.0056, 0.016), (0.055, 0.004 + dy, -0.018, 0.0062, 0.015), (0.047, -0.034 + dy, -0.054, 0.0058, 0.0125),
-            (0.03, -0.047 + dy, -0.084, 0.0058, 0.0125), (0.0, -0.051 + dy, -0.1, 0.0068, 0.0158)]
-    left = [(-x, y, z, w, h) for (x, y, z, w, h) in half]
-    right = [(x, y, z, w, h) for (x, y, z, w, h) in half[::-1][1:]]
-    path = (left + right)
-    if step == 2:
-        path = [path[i] for i in (0, 2, 4, 6, 8)]
-    verts, faces = [], []
-    n = len(path)
-    up = np.array([0.0, 1.0, 0.0])
-    for i, (x, y, z, w, h) in enumerate(path):
-        pa = np.array(path[max(i - 1, 0)][:3])
-        pb = np.array(path[min(i + 1, n - 1)][:3])
-        t = pb - pa
-        t /= np.linalg.norm(t)
-        side = np.cross(t, up)
-        if np.linalg.norm(side) < 0.3:
-            side = np.array([1.0, 0.0, 0.0])
-        side /= np.linalg.norm(side)
-        fwd = np.cross(side, t)
-        fwd /= np.linalg.norm(fwd)
-        p = np.array([x, y, z])
-        for k in range(sections):
-            a_ = math.tau * k / sections
-            verts.append(p + side * math.cos(a_) * w + fwd * math.sin(a_) * h)
-    m = sections
-    for i in range(n - 1):
-        for k in range(m):
-            a, b = i * m + k, i * m + (k + 1) % m
-            faces.append([a, b, b + m, a + m])
-    faces.append(list(range(m))[::-1])
-    faces.append([(n - 1) * m + k for k in range(m)])
-    return np.array(verts, dtype=np.float32), faces
-
-
-def join(parts):
-    P = np.zeros((0, 3), dtype=np.float32)
-    faces = []
-    for (V, f) in parts:
-        faces += [[i + len(P) for i in fc] for fc in f]
-        P = np.concatenate([P, np.asarray(V, dtype=np.float32)])
-    return P, faces
-
-
-def socketize(P, faces, regions):
-    """Real sockets: the cage faces inside each region are inset and pushed back, so a rim, a wall and a dark floor stand
-    where a pit was only a pulled-in vertex. regions: (cx, cy, rx, ry, depth) in game space, over the face (z < -0.05)."""
-    bm = bmesh.new()
-    vs = [bm.verts.new(tuple(v)) for v in P]
-    for f in faces:
-        bm.faces.new([vs[i] for i in f])
-    bm.faces.ensure_lookup_table()
-    for (cx, cy, rx, ry, depth) in regions:
-        sel = []
-        for f in bm.faces:
-            c = f.calc_center_median()
-            if c.z < -0.05 and ((c.x - cx) / rx) ** 2 + ((c.y - cy) / ry) ** 2 <= 1.0:
-                sel.append(f)
-        if not sel:
-            continue
-        bmesh.ops.inset_region(bm, faces=sel, thickness=0.0028, depth=0.0, use_even_offset=True, use_boundary=True)
-        inner = set()
-        for f in sel:
-            if f.is_valid:
-                inner.update(f.verts)
-        for v in inner:
-            v.co.z += depth
-    bm.verts.index_update()
-    out = np.array([v.co[:] for v in bm.verts], dtype=np.float32)
-    fl = [[v.index for v in f.verts] for f in bm.faces]
-    bm.free()
-    return out, fl
-
-
-def zj(jf):
-    J, f = jf
-    J = J.copy()
-    J[:, 2] = (J[:, 2] + 0.005) * ZK - 0.005
-    return J, f
+def join(objs, name):
+    """Join Blender objects into the first, renamed `name`."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    objs[0].name = objs[0].data.name = name
+    return objs[0]
 
 
 def skull_piece(name, jaw, broken):
-    solid = skull_field(False, carve=False)
+    dark = lambda P, N: skull_dark(P, N, broken)
     out = []
-    for suffix, thetas, lons, level in (("__bone", THETA_NEAR, 14, 0), ("Mid__bone", THETA_MID, 10, 1), ("Far__bone", THETA_FAR, 6, 2)):
-        P = cage_points(solid, thetas, lons)
-        P[:, 2] = (P[:, 2] + 0.005) * ZK - 0.005          # (the sculpt is 0.223 long: pressed to 0.2, a human's 1 : 0.78 against the width)
-        parts = [(P, cage_faces(thetas, lons))]
-        if level == 0:
-            sockets = [(c[0], c[1], 0.0235, 0.0225, 0.034) for c in ORBIT] + [(0.0, 0.034, 0.0095, 0.012, 0.03), (0.0, 0.019, 0.0165, 0.007, 0.03)]
-            P, fc = socketize(P, cage_faces(thetas, lons), sockets)
-            if broken:
-                P = press(P, True, False)
-            parts = [(P, fc)]
-        if level == 2:
-            P = press(P, broken)
-            parts = [(P, cage_faces(thetas, lons))]
-        if level == 0:
-            parts.append(teeth(-0.0055, True, -0.0905, 0.6))
-            if jaw:
-                parts.append(zj(jaw_cage(6)))
-                parts.append(teeth(-0.0335, False, -0.085, 0.5))
-        elif level == 1:
-            P, fc = socketize(P, cage_faces(thetas, lons), [(c[0], c[1], 0.03, 0.028, 0.03) for c in ORBIT])
-            if broken:
-                P = press(P, True, False)
-            parts = [(P, fc)]
-            if jaw:
-                parts.append(zj(jaw_cage(3, 2)))
-        ob = make_obj(name + suffix, *join(parts), name, sharp=65.0 if level == 0 else 0.0)
-        out.append(ob)
-    bb = np.array([v.co[:] for v in out[0].data.vertices])
-    bb = from_blender(bb)
-    sk = bb[bb[:, 1] > 0.0]            # (the vault and the face, no jaw)
-    print("SKULL %s  L %.3f  W %.3f  H %.3f" % (name, np.ptp(sk[:, 2]), np.ptp(sk[:, 0]), np.ptp(bb[:, 1])))
+    for suffix, vox, n_skull, n_jaw in (("__bone", 0.0013, 1900, 650), ("Mid__bone", 0.0024, 520, 180)):
+        P, q = Q.mesh(skull_field(broken), voxel=vox, relax=3, log=lambda *a: None)
+        parts = [make_obj(name + suffix, P, q, name, n_skull, dark_fn=dark, remesh=vox)]
+        if jaw:
+            P, q = Q.mesh(jaw_field(), voxel=vox, relax=3, log=lambda *a: None)
+            parts.append(make_obj(name + suffix + "_jaw", P, q, name, n_jaw, dark_fn=dark, remesh=vox))
+        out.append(join(parts, name + suffix))
+    P = press(cage_points(skull_field(broken, carve=False), THETA_FAR, 6), broken)
+    out.append(make_obj(name + "Far__bone", P, cage_faces(THETA_FAR, 6), name, dark_fn=dark))
+    bb = from_blender(np.array([v.co[:] for v in out[0].data.vertices]))
+    print("SKULL %s  min %s  max %s" % (name, np.round(bb.min(0), 3), np.round(bb.max(0), 3)))
     print("BONE", name, "near", tris(out[0]), "mid", tris(out[1]), "far", tris(out[2]))
     return out
 
 
-def rib():
-    """A flattened arc (the old rib's curve), triangular in section: 4 segments, 26 triangles."""
-    pts, rad = [], []
-    n = 5
+def rib(far=False):
+    """A flattened arc (the old rib's curve). Near (1 Dec, W63: the wayside bones stand it 3-4x high, where the 26-triangle
+    wedge read as a lath): a head knob, a neck, an oval blade widest past the angle, a rounded tip, 8 sides, 10 rings.
+    Far: the old wedge, triangular in section, 26 triangles (the Ossuary's MultiMesh LOD past 22 m)."""
+    n = 5 if far else 10
+    pts = []
     for i in range(n):
         a = i / (n - 1) * 2.2
         pts.append(np.array([math.sin(a) * 0.17, 0.0, -math.cos(a) * 0.17 + 0.08]))
-        rad.append(0.0105 - 0.0045 * i / (n - 1) if i < n - 1 else 0.0055)
-    rad = [0.0105, 0.0112, 0.0095, 0.0075, 0.0055]
+    if far:
+        rad, flat, corners = [0.0105, 0.0112, 0.0095, 0.0075, 0.0055], [0.62] * n, (90, 210, 330)
+    else:
+        # head, neck, then the blade: wide and thin, narrowing to the tip
+        rad = [0.0125, 0.0085, 0.0105, 0.0125, 0.0128, 0.0122, 0.011, 0.0094, 0.0076, 0.0052]
+        flat = [0.85, 0.7, 0.5, 0.42, 0.4, 0.4, 0.42, 0.45, 0.5, 0.6]
+        corners = tuple(22.5 + 45 * k for k in range(8))
+    m = len(corners)
     verts, faces = [], []
     for i, p in enumerate(pts):
         t = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
@@ -455,18 +404,24 @@ def rib():
         side = np.cross(t, np.array([0.0, 1.0, 0.0]))
         side /= np.linalg.norm(side)
         up = np.array([0.0, 1.0, 0.0])
-        r = rad[i]
-        # a flat strip: wide in the plane of the arc, thin across it; three corners (a rounded wedge once smoothed)
-        for a in (math.radians(90), math.radians(210), math.radians(330)):
-            verts.append(p + side * math.cos(a) * r * 1.0 + up * math.sin(a) * r * 0.62)
+        # a flat strip: wide in the plane of the arc, thin across it
+        for a in corners:
+            verts.append(p + side * math.cos(math.radians(a)) * rad[i] + up * math.sin(math.radians(a)) * rad[i] * flat[i])
     for i in range(n - 1):
-        for k in range(3):
-            a, b = i * 3 + k, i * 3 + (k + 1) % 3
-            faces.append([a, b, b + 3, a + 3])
-    faces.append([0, 1, 2])
-    faces.append([(n - 1) * 3 + 2, (n - 1) * 3 + 1, (n - 1) * 3])
+        for k in range(m):
+            a, b = i * m + k, i * m + (k + 1) % m
+            faces.append([a, b, b + m, a + m])
+    # closed ends: a fan to a point just past each end ring (the head rounded, the tip blunt)
+    for end, j, d in ((0, 0, -1.0), (n - 1, n - 1, 1.0)):
+        t = pts[min(j + 1, n - 1)] - pts[max(j - 1, 0)]
+        t /= np.linalg.norm(t)
+        verts.append(pts[j] + t * d * rad[j] * (0.9 if j == 0 else 0.6))
+        c = len(verts) - 1
+        for k in range(m):
+            a, b = j * m + k, j * m + (k + 1) % m
+            faces.append([b, a, c] if j == 0 else [a, b, c])
     P = np.array(verts, dtype=np.float32)
-    return make_obj("Rib__bone", P, faces, "Rib")
+    return make_obj("RibFar__bone" if far else "Rib__bone", P, faces, "Rib")
 
 
 # ------------------------------------------------------------------------------------------ export and preview
@@ -571,13 +526,6 @@ def render(near, far):
     shoot("lods", (-0.3, 1.5, 0.35), (-0.3, 0, 0.05), 50, (1700, 500))
 
 
-def face_weight(p):
-    """Where the skull's detail is: the face (sockets, nose, cheeks, teeth, jaw) keeps its triangles; the vault gives them up."""
-    f = float(smooth(0.0, 0.07, -p[2] + 0.0)) if False else 0.0
-    f = max(0.0, min(1.0, (-p[2] - 0.02) / 0.08))
-    return 0.15 + 0.85 * f
-
-
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     near, far = [], []
@@ -594,6 +542,7 @@ def main():
         far.append(f_)
     r = rib()
     near.append(r)
+    far.append(rib(far=True))
     print("BONE Rib", tris(r))
     export(near + mids + far)
     print("TOTAL near", sum(tris(o) for o in near), "far", sum(tris(o) for o in far))

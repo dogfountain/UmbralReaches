@@ -5,6 +5,8 @@ extends RefCounted
 ## tower), and the writings (lore_db.gd, the `# --- the towns ---` block; reach_towns_texts.gd). Positions are world
 ## xz (reach_towns_plan.gd's ground). No class_name: preload by path.
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -114,13 +116,10 @@ static func dress(hosts: Dictionary, _shapes: Dictionary, space: PhysicsDirectSp
 				mmi.visibility_range_end_margin = 14.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				host.add_child(mmi)
-			if file in ["barrel", "crate", "handcart", "firewood", "trough"]:
-				var bb := AABB()
-				var first := true
-				for part2: Dictionary in SiteProps.parts(file):
-					var a := (part2.mesh as Mesh).get_aabb()
-					bb = a if first else bb.merge(a)
-					first = false
+			# every prop knee-high and up, not only the five it was (1 Dec, the collide audit: the yards' benches and sacks were walked through)
+			var bb := PropSolids.box_of(SiteProps.parts(file))
+			if file in ["barrel", "crate", "handcart", "firewood", "trough"] or (bb.size.y * pk >= PropSolids.MIN_H and not PropSolids.off()
+					and not PropSolids.soft(file)):
 				for t2: Transform3D in xfs:
 					LK.col_box(k, t2 * (bb.get_center()), bb.size * pk * 0.95, t2.basis.orthonormalized())
 		k.commit(host, "YardBody")
@@ -132,7 +131,9 @@ static func dress(hosts: Dictionary, _shapes: Dictionary, space: PhysicsDirectSp
 			if String(s[0]) != town2:
 				continue
 			var q2 := Vector2(float(s[2]), float(s[3]))
-			pm.add(String(s[1]) + ".glb", Transform3D(Basis(Vector3.UP, float(s[4])).scaled(Vector3.ONE * pk), Vector3(q2.x, _top(space, q2), q2.y)))
+			var sxf := Transform3D(Basis(Vector3.UP, float(s[4])).scaled(Vector3.ONE * pk), Vector3(q2.x, _top(space, q2), q2.y))
+			pm.add(String(s[1]) + ".glb", sxf)
+			Shelter.stall_bodies(hosts[town2], [sxf])                         # (it had no body at all: its counter, back and awning, 1 Dec)
 			any = true
 		if any:
 			pm.commit(hosts[town2], "Stall", true, true)

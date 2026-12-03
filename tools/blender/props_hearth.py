@@ -69,8 +69,9 @@ def slate_plane(p, e0, e1, r0, r1, rows=8, cols=6, thick=0.06, dark=True, kind=S
                 quad(p, under, (0.25, 0.22, 0.2), DARK, out=tuple(cen[i] + nrm[i] * 0.6 for i in range(3)))
 
 
-def wall_run(p, a, b, y0, y1, c, thick, course=0.3, kind=STONE, tone="mid", axis="x", jit=0.008):
-    """Coursed rubble: blocks of random length from a to b along `axis` at c across, from y0 to y1, thick."""
+def wall_run(p, a, b, y0, y1, c, thick, course=0.3, kind=STONE, tone="mid", axis="x", jit=0.008, closed=False):
+    """Coursed rubble: blocks of random length from a to b along `axis` at c across, from y0 to y1, thick. `closed`: the
+    staggered courses start with a short closer at a (else their first 0-0.4 m is left empty: a ragged end)."""
     rng = p.rng
     y = y0
     ci = 0
@@ -78,8 +79,12 @@ def wall_run(p, a, b, y0, y1, c, thick, course=0.3, kind=STONE, tone="mid", axis
         ch = min(course * rng.uniform(0.9, 1.1), y1 - y)
         x = a + (rng.uniform(0.0, 0.4) if ci % 2 else 0.0)
         first = True
+        if closed and x > a + 0.001:
+            x = a
         while x < b - 0.04:
             ln = min(rng.uniform(0.5, 1.0), b - x)
+            if closed and first and ci % 2:
+                ln = rng.uniform(0.22, 0.4)
             if b - (x + ln) < 0.3:
                 ln = b - x
             tk = thick * rng.uniform(0.94, 1.0)
@@ -198,15 +203,21 @@ def build_notice():
 
 # --- the shrine ---------------------------------------------------------------------------------------------
 def build_shrine():
+    """s3 fix (1 Dec): the hood jutted 0.75 m past the piers with nothing under it, its slates were open single quads (magenta under
+    the eaves, a seam at the ridge) and the candle ledges floated. Now the piers run forward to the niche's mouth and two courses
+    of corbels carry the front cornice and pediment, the hood is solid stone courses with a pediment at both ends, and each candle
+    ledge stands on a block on the plinth."""
     p = P(151)
     # stepped plinth: two steps, the upper deeper toward the niche (front is -z)
     box(p, V(0, 0.25, 0), (3.5, 0.5, 2.9), kind=STONE, col=stone_col(p, "dark"), jit=0.006)
     box(p, V(0, 0.62, 0.15), (2.8, 0.24, 2.3), kind=ASHLAR, col=stone_col(p, "mid"), jit=0.004)
     box(p, V(0, 0.76, 0.15), (2.95, 0.07, 2.45), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.002)
-    wall_run(p, -1.25, 1.25, 0.8, 3.4, 1.0, 0.5, course=0.34, kind=STONE, tone="mid")        # the back slab, coursed
-    for sx in (-1.12, 1.12):                                                                 # the piers
-        wall_run(p, 0.2, 1.25, 0.8, 3.45, sx, 0.36, course=0.32, kind=STONE, tone="mid", axis="z")
-        box(p, V(sx, 3.52, 0.72), (0.5, 0.12, 1.2), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+    wall_run(p, -1.25, 1.25, 0.8, 3.4, 1.0, 0.5, course=0.34, kind=STONE, tone="mid", closed=True)   # the back slab, coursed
+    for sx in (-1.12, 1.12):                                                                 # the piers, to the niche's mouth
+        wall_run(p, -0.05, 1.25, 0.8, 3.45, sx, 0.36, course=0.32, kind=STONE, tone="mid", axis="z", closed=True)
+        box(p, V(sx, 3.52, 0.6), (0.5, 0.12, 1.44), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+        for (y0, y1, z1) in ((3.04, 3.24, -0.3), (3.24, 3.44, -0.58)):                       # corbels under the front cornice
+            box(p, V(sx, (y0 + y1) / 2, (z1 - 0.02) / 2), (0.34, y1 - y0, -z1 + 0.02), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
     # an arch over the niche: voussoirs between the piers
     n = 9
     rad_o, rad_i, cy = 1.1, 0.78, 3.5
@@ -214,19 +225,27 @@ def build_shrine():
         a = math.pi * (i + 0.5) / n
         cx, cyy = -math.cos(a) * (rad_o + rad_i) / 2, cy + math.sin(a) * (rad_o + rad_i) / 2 * 0.62
         box(p, V(cx, cyy, 0.52), (0.34, 0.5, 0.5), R=rotm(0, 0, a - math.pi / 2), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.004)
-    # the hood: a stone gable over everything (ridge along z), a pediment on its front, a cornice
+    # the hood: a solid stone gable (ridge along z) in five courses a side, a pediment at each end, a cornice
+    pitch = math.atan2(1.02, 1.55)
+    slope = math.hypot(1.55, 1.02)
     for sg in (-1, 1):
-        slate_plane(p, (sg * 1.55, 3.7, -0.55), (sg * 1.55, 3.7, 1.5), (0.0, 4.72, -0.55), (0.0, 4.72, 1.5), rows=5, cols=5, kind=ASHLAR, tone="mid", thick=0.14)
+        R = rotm(0, 0, -sg * pitch)
+        nrm = Vector((sg * math.sin(pitch), math.cos(pitch), 0.0))
+        for r in range(5):
+            t = (r + 0.5) / 5
+            c = V(sg * 1.55 * (1 - t), 3.7 + 1.02 * t, 0.475) - nrm * 0.07
+            box(p, c, (slope / 5 + 0.03, 0.14, 2.05 + 0.02 * (r % 2)), R=R, kind=ASHLAR, col=stone_col(p, "mid"), jit=0.004)
         box(p, V(sg * 1.5, 3.62, 0.48), (0.2, 0.16, 2.2), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
     box(p, V(0, 4.76, 0.48), (0.3, 0.14, 2.15), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
     ext(p, [(-1.4, 3.62), (1.4, 3.62), (0.0, 4.62)], 0.22, V(0, 0, -0.42), kind=ASHLAR, col=stone_col(p, "mid"), jit=0.002)
+    ext(p, [(-1.4, 3.4), (1.4, 3.4), (0.0, 4.62)], 0.22, V(0, 0, 1.3), kind=ASHLAR, col=stone_col(p, "mid"), jit=0.002)     # the back gable
     box(p, V(0, 3.52, -0.4), (3.1, 0.2, 0.34), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
-    # a cross cut over the niche, an offering shelf and ledge, iron candle spikes
-    box(p, V(0, 4.1, -0.1), (0.1, 0.5, 0.06), kind=ASHLAR, col=stone_col(p, "dark"))
-    box(p, V(0, 4.2, -0.1), (0.34, 0.09, 0.06), kind=ASHLAR, col=stone_col(p, "dark"))
-    box(p, V(-1.15, 1.0, -0.38), (0.5, 0.1, 0.55), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
-    box(p, V(1.15, 1.0, -0.38), (0.5, 0.1, 0.55), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+    # a cross cut on the front pediment, the offering ledges on their blocks, iron candle spikes
+    box(p, V(0, 4.08, -0.545), (0.1, 0.5, 0.06), kind=ASHLAR, col=stone_col(p, "dark"))
+    box(p, V(0, 4.18, -0.55), (0.34, 0.09, 0.06), kind=ASHLAR, col=stone_col(p, "dark"))
     for sx in (-1.15, 1.15):
+        box(p, V(sx, 1.0, -0.33), (0.5, 0.1, 0.6), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+        box(p, V(sx, 0.875, -0.33), (0.4, 0.17, 0.5), kind=STONE, col=stone_col(p, "mid"), jit=0.003)
         beam_between(p, V(sx, 1.06, -0.38), V(sx, 1.28, -0.38), 0.05, kind=IRON, col=p.iron())
     return finish(p, "hw_shrine", (V(0, 2.3, 0.2), (3.5, 4.6, 2.9)))
 

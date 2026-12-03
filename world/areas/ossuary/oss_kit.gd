@@ -10,6 +10,7 @@ const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")
 const BONE_PIECES := ["Femur", "Rib", "Vertebra"]                ## (kind 0, 1, 2)
 const T := "res://art/textures/"
 const FLAME := preload("res://world/areas/ossuary/candle_flame.gdshader")
+const CpuMesh := preload("res://core/util/cpu_mesh.gd")
 
 var _st: Dictionary = {}        # mat key -> SurfaceTool
 var col_faces := PackedVector3Array()   # collision triangles (solid pieces only)
@@ -104,21 +105,13 @@ static func mat(key: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(1.0, 0.62, 0.3)
 			m.emission_energy_multiplier = 0.06
-		"halo":
-			var hm := ShaderMaterial.new()
-			hm.shader = HALO
-			_mats[key] = hm
-			return hm
-		"glow":
-			# lit glass and coals (oss_glow.gdshader): leaded quarries on upright faces, a mottle of coals on flat ones, dimmer
-			# edge-on (map audit, 18 Nov: an unshaded orange box read as a flat full-bright plate on every lantern, window and sconce)
-			var gm := ShaderMaterial.new()
-			gm.shader = GLOW
-			_mats[key] = gm
-			return gm
-		"flame":
-			var sm := ShaderMaterial.new()
-			sm.shader = FLAME
+		"coals":      Brazier.kit_coals(m)              # a bed of live coals (brazier.gd); "glow" drew coals as a checker
+		"halo", "glow", "flame", "lava":
+			# "glow" lit glass (oss_glow.gdshader): leaded quarries upright, a mottle flat, dimmer edge-on (not a full-bright plate; 18 Nov);
+			# "lava" the Rift's own lava at a kit box's scale (Lava.kit_mat; 1 Dec, the tour: "glow" drew the Ember Cave's seams as a checker)
+			var sm: ShaderMaterial = Lava.kit_mat() if key == "lava" else ShaderMaterial.new()
+			if key != "lava":
+				sm.shader = {"halo": HALO, "glow": GLOW, "flame": FLAME}[key]
 			_mats[key] = sm
 			return sm
 	_mats[key] = m
@@ -743,8 +736,9 @@ func append_mesh(key: String, mesh: ArrayMesh, xf: Transform3D) -> void:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_st[key] = st
-	for sf in mesh.get_surface_count():
-		(_st[key] as SurfaceTool).append_from(mesh, sf, xf)
+	var cm := CpuMesh.of(mesh)                # (W42: its arrays read once, not back from the render thread on every append)
+	for sf in cm.get_surface_count():
+		(_st[key] as SurfaceTool).append_from(cm, sf, xf)
 
 
 # --- prop meshes ----------------------------------------------------------------------------

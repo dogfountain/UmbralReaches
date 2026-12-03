@@ -10,6 +10,8 @@ extends RefCounted
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeBody := preload("res://core/world/realm/tree_body.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+static var _full_hull := {}             ## a stone mesh -> its full convex hull (the stones' colliders)
 const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 
 const CHUNK := 24.0                    ## undergrowth chunks
@@ -221,6 +223,22 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					var o := i * 16
 					var txf := Transform3D(_basis_at(buf, o), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
 					counts.y += TreeBody.add(tb, d, txf)
+			# exposed roots: a low cylinder round the tangle's core, knee-high ones only (1 Dec, the collide audit: 110 walked through)
+			if sp == "roots" and d.solid != null and not PropSolids.off():
+				var rb := (d.solid as Mesh).get_aabb()
+				var rbody: StaticBody3D = null
+				for i in n:
+					var o := i * 16
+					var sc := Vector3(buf[o], buf[o + 4], buf[o + 8]).length()
+					var top := minf(rb.end.y * sc, 1.0)
+					if top < PropSolids.MIN_H:
+						continue
+					if rbody == null:
+						rbody = _body(ch, bodies, key)
+					var cs := CollisionShape3D.new()
+					cs.shape = TreeBody.cylinder(minf(rb.size.x, rb.size.z) * sc * 0.3, top)
+					cs.position = Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + _basis_at(buf, o) * Vector3(rb.get_center().x, 0.0, rb.get_center().z) + Vector3.UP * top * 0.5
+					rbody.add_child(cs)
 			# collision: tall trunks, logs, stumps
 			var solid_r: float = d.r
 			if solid_r > 0.0 and ((tall and float(d.h) > 4.0) or sp == "log" or sp == "stump"):
@@ -230,7 +248,15 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					var sc := Vector3(buf[o], buf[o + 4], buf[o + 8]).length()
 					var org := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
 					var cs := CollisionShape3D.new()
-					if sp == "log":
+					if sp == "log" and d.solid != null and not PropSolids.off():
+						# the drawn trunk's own box (1 Dec, the collide audit: the spread-sized box held about half of each log)
+						# (the trunk's thickness high, not the box's: a branch stub standing up is no wall)
+						var ab: AABB = (d.solid as Mesh).get_aabb()
+						var bas := _basis_at(buf, o)
+						var lh := minf(ab.size.y, solid_r * 1.8) * sc
+						cs.shape = TreeBody.box(Vector3(ab.size.x * sc, lh, ab.size.z * sc))
+						cs.transform = Transform3D(bas.orthonormalized(), org + bas * Vector3(ab.get_center().x, 0.0, ab.get_center().z) + bas.y.normalized() * lh * 0.5)
+					elif sp == "log":
 						cs.shape = TreeBody.box(Vector3(float(d.spread) * 2.0 * sc, solid_r * 1.6 * sc, solid_r * 1.6 * sc))     # shared by size (tree_body.gd)
 						var bas := _basis_at(buf, o)
 						cs.transform = Transform3D(bas.orthonormalized(), org + bas.y.normalized() * solid_r * 0.55 * sc)
@@ -274,6 +300,31 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					cs.shape = TreeBody.box(Vector3(sz.x * (0.75 if kind == "cairn" else 0.95), sz.y, sz.z * (0.75 if kind == "cairn" else 0.95)) * sc)
 					cs.transform = Transform3D(bas.orthonormalized(), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + bas.y.normalized() * sz.y * sc * 0.5)
 					body.add_child(cs)
+			else:
+				# the stones in the turf, rubble and headstones: knee-high and up stop the wanderer too (1 Dec, the collide audit:
+				# stones to 2 m stood with no collider); the low ones are stepped over (PropSolids.MIN_H)
+				# (its convex hull with the instance's basis baked in, as rift_rim's rocks: a box stood off the rounded tops)
+				# (the drawn mesh's own full hull, not RockKit's simplified one: that stood 0.4 m+ off a sunk rock's flank on a quarter of them)
+				if not _full_hull.has(mesh):
+					_full_hull[mesh] = mesh.create_convex_shape(true, false)
+				var hull := _full_hull[mesh] as ConvexPolygonShape3D
+				var sb: StaticBody3D = null
+				for i in n:
+					var o := i * 16
+					var bas := _basis_at(buf, o)
+					if hull == null or PropSolids.off() or (bas * Vector3.UP * mesh.get_aabb().size.y).length() < PropSolids.MIN_H:
+						continue
+					if sb == null:
+						sb = _body(ch, bodies, ck)
+					var pts := PackedVector3Array()
+					for q: Vector3 in hull.points:
+						pts.append(bas * q)
+					var shp := ConvexPolygonShape3D.new()
+					shp.points = pts
+					var cs := CollisionShape3D.new()
+					cs.shape = shp
+					cs.position = Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
+					sb.add_child(cs)
 	var tkeys := tally.keys()
 	tkeys.sort_custom(func(a: String, b: String) -> bool: return int(tally[a][0]) > int(tally[b][0]))
 	var tline := ""
@@ -519,7 +570,8 @@ static func detail_one(mmi: Object, d: int, dens: float, rng: float) -> void:
 	var tall: bool = f[2]
 	var re: float = f[3]
 	if not tall:
-		mmi.multimesh.visible_instance_count = -1 if dens >= 1.0 else mini(mmi.multimesh.instance_count, maxi(1, int(round(float(f[4]) * dens))))
+		if f[0] != "stone" or PropSolids.off():         # (the stones are solid now: thinned, a hidden one was a wall of thin air)
+			mmi.multimesh.visible_instance_count = -1 if dens >= 1.0 else mini(mmi.multimesh.instance_count, maxi(1, int(round(float(f[4]) * dens))))
 		if re > 0.0:
 			_set_range(mmi, String(f[1]), re * rng)
 	elif f[1] == "c" or f[1] == "fc":

@@ -15,9 +15,9 @@ extends Node3D
 ## and a roof too far to leap to is not leapt to. The Living Night setting no longer takes them away (it thins the crowd only).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")
 const Kit := preload("res://core/life/wildlife/life_kit.gd")
 const Group := preload("res://core/life/wildlife/life_group.gd")
-const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Windows := preload("res://core/world/night_life/living_windows.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
 const VAudio := preload("res://core/life/village/village_audio.gd")
@@ -118,9 +118,8 @@ func _ground_rays() -> void:
 		return
 	for i in _n:
 		if _kind[i] == 0:
-			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 3, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD))
-			if not hit.is_empty():
-				_ground[i] = (hit.position as Vector3).y
+			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 1.2, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD))
+			_ground[i] = (hit.position as Vector3).y if not hit.is_empty() else maxf(_ground[i], RL.height_at(_pos[i].x, _pos[i].z))   # (a miss: sunk under the land it comes back up)
 			if _spd[i] > 0.4:
 				_wall_ray(sp, i)
 
@@ -356,10 +355,9 @@ func _step(i: int, dt: float, ray: bool) -> void:
 		if ray:
 			var w := get_world_3d()
 			if w != null:
-				var q := PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 3, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD)
+				var q := PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 1.2, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD)
 				var hit := w.direct_space_state.intersect_ray(q)
-				if not hit.is_empty():
-					_ground[i] = (hit.position as Vector3).y
+				_ground[i] = (hit.position as Vector3).y if not hit.is_empty() else maxf(_ground[i], RL.height_at(_pos[i].x, _pos[i].z))
 		var gp := _pos[i]
 		gp.y = lerpf(gp.y, _ground[i], 1.0 - exp(-10.0 * dt))
 		_pos[i] = gp

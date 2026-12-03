@@ -23,6 +23,7 @@ const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Road := preload("res://core/world/realm/lore/road.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const Kept := preload("res://core/world/realm/lamps/lamps_kept.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const Towns := preload("res://core/world/realm/reach_towns.gd")       ## the towns' lamps (lamps())
 const West := "res://core/world/realm/realm_pois_west_marches.gd"
@@ -106,7 +107,8 @@ static func _specs() -> Array[Dictionary]:
 		var as2 := Pilot.xz(Vector2(xs, 90.1))
 		out.append(_s("wf_arch_n_%d" % int(-xs - 98.0), "niche", an.x, an.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, 1), "light": false}))
 		out.append(_s("wf_arch_s_%d" % int(-xs - 98.0), "niche", as2.x, as2.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, -1), "light": false}))
-	var bw := Vector2(-310.4, 80.7) if Pilot.on() else Vector2(-317.4, 81.7)
+	# (1 Dec: the mill has a body now, so the arch candle wf_arch_n_213 hangs on its face at z 80.9: the post steps 1.7 m north, clear of it)
+	var bw := Vector2(-310.4, 79.0) if Pilot.on() else Vector2(-317.4, 81.7)
 	out.append(_s("wf_bank_w", "post", bw.x, bw.y, {"face": 0.0}))
 	out.append(_s("wf_bank_e", "post", -294.6, 79.5, {"face": PI}))
 	# --- the Sorrow's ford and the Siege Lines' palisade gate -------------------------------------------------------
@@ -295,8 +297,10 @@ static func place(host: Node3D, s: Dictionary) -> Lamp:
 	if mode == "ground" and look in ["post", "cresset"]:      # the scale pilot's ground: a standing lamp is a prop there (taller, stouter)
 		xf.basis = xf.basis.scaled(Vector3.ONE * lerpf(1.0, Pilot.PROP, Pilot.weight(xf.origin.x, xf.origin.z)))
 	lamp.global_transform = xf
-	if mode == "ground" and look in ["post", "cresset"] and not lamp.kept:
+	if mode == "ground" and look in ["post", "cresset"] and not (lamp.kept and PropSolids.off()):   # (the kept ones too: the ferryman's post was walked through, 1 Dec)
 		_pillar(lamp, 0.16 if look == "post" else 0.3, 2.2 if look == "post" else 1.0)
+	elif mode == "ground" and look == "niche" and lamp.free_niche and not PropSolids.off():
+		_pillar(lamp, 0.3, 1.4)                       # (a niche on its own plinth by the road: walked through before, 1 Dec)
 	_taken.append(lamp.global_position)
 	placed += 1
 	stats[look] = int(stats.get(look, 0)) + 1
@@ -477,6 +481,8 @@ static func _crown(host: Node3D, at: Vector3, id: String) -> Lamp:
 	lamp.scale = Vector3.ONE * 2.6                     # a beacon over the battlements, seen from the road
 	host.add_child(lamp)
 	lamp.global_position = at
+	if not PropSolids.off():
+		_pillar(lamp, 0.3, 1.0)                       # (on the roof it stands on: walked through before, 1 Dec)
 	stats["cresset"] = int(stats.get("cresset", 0)) + 1
 	return lamp
 
@@ -505,7 +511,10 @@ static func _anchorholds(host: Node3D, root: Node) -> void:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		for tries in 4:                    # either side of the cell, then further out on either side (its pages and the cairns stand near)
 			var q := m.global_position + m.global_basis * Vector3(side * (2.1 if tries < 2 else 3.3), 1.3, 1.6)
-			if place(host, _s("cell_%d" % i, "niche", q.x, q.z, {"mode": "wall", "y": q.y, "dir": Vector2(-n.x, -n.z), "light": false})) != null:
+			var cl := place(host, _s("cell_%d" % i, "niche", q.x, q.z, {"mode": "wall", "y": q.y, "dir": Vector2(-n.x, -n.z), "light": false}))
+			if cl != null:
+				if not PropSolids.off():
+					_pillar(cl, 0.25, 0.7)              # (the niche stands out of the face at chest height: walked through, 1 Dec)
 				break
 			side = -side
 			if tries < 3 and not skipped.is_empty():

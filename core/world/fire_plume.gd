@@ -50,6 +50,9 @@ void fragment() {
 	float d = clamp(core + (n - 0.5) * 1.15 + (n2 - 0.5) * 0.5, 0.0, 1.0);
 	d = smoothstep(0.12, 0.85, d);
 	d *= smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.42, 1.0, h));
+	// and to nothing at the card's sides: past mid-height the leaning, widening column is wider than the card (|x| at its edge 1.5,
+	// smoke to 2.0), so the card cut it in straight vertical edges: hard glowing columns in the sky (30 Nov tour, 152)
+	d *= smoothstep(0.0, 0.22, UV.x) * smoothstep(0.0, 0.22, 1.0 - UV.x);
 	// lit from below by the fire: strong warm only in the lowest third, then an ember-grey smoke
 	float lit = 1.0 - smoothstep(0.02, 0.30, h);
 	vec3 col = mix(smoke, warm, lit);

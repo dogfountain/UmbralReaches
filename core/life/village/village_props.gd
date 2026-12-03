@@ -21,6 +21,7 @@ const DwarfMeshG := preload("res://core/npc/dwarf_mesh.gd")
 const DwarfLookG := preload("res://core/npc/dwarf_look.gd")
 const SELF := "res://core/life/village/village_props.gd"
 const W2 := preload("res://core/world/props_w2/w2_models.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const GLASS := preload("res://core/life/village/lamp_glass.gdshader")
 const HALO := preload("res://core/life/village/lamp_halo.gdshader")
@@ -89,6 +90,16 @@ static func _commit(k: OssKit, parent: Node3D, body := "Body", far := 70.0) -> v
 			var g := c as GeometryInstance3D
 			g.visibility_range_end = far
 			g.visibility_range_end_margin = 8.0
+
+
+## A modelled prop (art/models/props/<file>, tools/blender/village_props_models.py and kit_arch_props.py, 1 Dec: the model check's
+## family 2) at a world transform, faded with the rest of its place at `far`.
+static func _glb(h: Node3D, file: String, xf: Transform3D, far := 70.0) -> void:
+	var root := WestKit.place(h, "props/" + file, xf, {})
+	if root == null:
+		return
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).visibility_range_end = far
 
 
 static func holder(parent: Node, n: String) -> Node3D:
@@ -188,43 +199,11 @@ static func cart(parent: Node, space: PhysicsDirectSpaceState3D, at: Vector2, ya
 	var b := Basis(Vector3.UP, yaw)
 	var o := Vector3(at.x, gy, at.y)
 	var bed := o + Vector3.UP * 0.72
-	k.box("lore_beam", bed, Vector3(1.5, 0.08, 0.9), b, true, 0.8)
-	for s: float in [-1.0, 1.0]:
-		k.box("lore_beam", bed + b * Vector3(0, 0.16, s * 0.43), Vector3(1.5, 0.3, 0.05), b, false, 0.7)
-		k.box("lore_beam", bed + b * Vector3(s * 0.73, 0.16, 0), Vector3(0.05, 0.3, 0.9), b, false, 0.7)
-		k.box("lore_beam", bed + b * Vector3(0.95, -0.02, s * 0.36), Vector3(0.9, 0.06, 0.06), b, false, 0.65)   # shafts
-		k.box("lore_beam", bed + b * Vector3(-0.68, -0.38, s * 0.38), Vector3(0.07, 0.72, 0.07), b, false, 0.65)  # legs
-	var wheel := _mesh("cart_wheel", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(21)
-		cm.tube(PackedVector3Array([Vector3(0, 0, -0.04), Vector3(0, 0, 0.04)]), PackedFloat32Array([0.42, 0.42]), 18, Color(0.62, 0.5, 0.4), 0.0, 0.03)
-		cm.tube(PackedVector3Array([Vector3(0, 0, -0.08), Vector3(0, 0, 0.08)]), PackedFloat32Array([0.08, 0.08]), 10, Color(0.5, 0.4, 0.32), 0.0, 0.02)
-		return cm.commit())
-	for s2: float in [-1.0, 1.0]:
-		LK.organic(k, "lore_beam", wheel, Transform3D(b, o + b * Vector3(0.25, 0.42, s2 * 0.53)))
-	k.box("iron", o + b * Vector3(0.25, 0.42, 0), Vector3(0.05, 0.05, 1.12), b, false, 0.5)
-	# ash in three bins (grey heaps), jars of oil, a rope coil, a sack
-	var heap := _mesh("ash_heap", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(22)
-		cm.blob(Vector3.ZERO, Vector3(0.2, 0.1, 0.18), Basis.IDENTITY, Color(0.62, 0.6, 0.62), 0.0, 0.25, 0.0, 6, 10)
-		return cm.commit())
-	for j in 3:
-		var bc := bed + b * Vector3(-0.45 + 0.42 * float(j), 0.1, -0.12)
-		k.box("lore_beam", bc + Vector3.UP * 0.06, Vector3(0.36, 0.16, 0.36), b, false, 0.55)
-		LK.organic(k, "lore_rock", heap, Transform3D(b, bc + Vector3.UP * 0.15))
-	var jar := _mesh("oil_jar", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(23)
-		cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.12, 0), Vector3(0, 0.22, 0), Vector3(0, 0.27, 0)]), PackedFloat32Array([0.07, 0.09, 0.05, 0.035]), 10, Color(0.56, 0.38, 0.28), 0.0, 0.05)
-		return cm.commit())
-	for j2 in 3:
-		LK.organic(k, "lore_rock", jar, Transform3D(b, bed + b * Vector3(-0.4 + 0.2 * float(j2), 0.04, 0.24)))
-	var coil := _coil()
-	LK.organic(k, "lore_beam", coil, Transform3D(b, bed + b * Vector3(0.45, 0.04, 0.2)))
-	# the lamp on a pole at the back corner
-	var pole := bed + b * Vector3(-0.72, 0.0, 0.42)
-	k.box("lore_beam", pole + Vector3.UP * 0.75, Vector3(0.05, 1.5, 0.05), b, false, 0.6)
-	k.box("iron", pole + Vector3.UP * 1.5 + b * Vector3(0.12, 0, 0), Vector3(0.25, 0.03, 0.03), b, false, 0.6)
-	var lamp := pole + Vector3.UP * 1.36 + b * Vector3(0.24, 0, 0)
-	k.box("iron", lamp + Vector3.UP * 0.1, Vector3(0.14, 0.04, 0.14), b, false, 0.6)
+	# the cart is modelled (ash_cart.glb: boarded bed, shafts, spoked wheels with tyres, bins of ash, oil jars, a rope, the lamp pole); the
+	# bed keeps its collision, the lamp its glass
+	_glb(h, "ash_cart.glb", Transform3D(b, o))
+	k.collider(bed, Vector3(1.5, 0.08, 0.9), b)
+	var lamp := bed + b * Vector3(-0.48, 1.36, 0.42)
 	k.box("glow", lamp, Vector3(0.1, 0.15, 0.1), b, false, 0.8)
 	_commit(k, h, "CartBody")
 	var l := light(h, "CartLamp", lamp + Vector3.UP * 0.05, Color(1.0, 0.6, 0.3), 0.6, 4.0)
@@ -239,41 +218,19 @@ static func hermit(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2) -
 	var k := OssKit.new()
 	k.keep_lanes = false
 	var f := Vector3(c.x, ground(space, c.x, c.y), c.y)
-	# fire pit: a ring of stones, crossed logs, embers
-	var stone := _mesh("pit_stone", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(31)
-		cm.blob(Vector3.ZERO, Vector3(0.13, 0.09, 0.11), Basis.IDENTITY, Color(0.8, 0.78, 0.74), 0.0, 0.2, 0.0, 6, 9)
-		return cm.commit())
-	for i in 9:
-		var a := TAU * float(i) / 9.0
-		LK.organic(k, "lore_rock", stone, Transform3D(Basis(Vector3.UP, a * 1.7), f + Vector3(cos(a) * 0.48, 0.03, sin(a) * 0.48)))
-	var log_m := _mesh("camp_log", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(32)
-		cm.tube(PackedVector3Array([Vector3(-0.35, 0, 0), Vector3(0.35, 0, 0)]), PackedFloat32Array([0.06, 0.055]), 8, Color(0.7, 0.6, 0.5), 0.0, 0.15)
-		return cm.commit())
-	for j in 3:
-		var a2 := float(j) * 1.05
-		LK.organic(k, "lore_beam", log_m, Transform3D(Basis(Vector3.UP, a2) * Basis(Vector3.BACK, 0.25), f + Vector3.UP * 0.1))
+	# fire pit: a ring of stones, crossed logs (camp_firepit.glb), embers
+	_glb(h, "camp_firepit.glb", Transform3D(Basis.IDENTITY, f))
 	k.box("lore_ember", f + Vector3.UP * 0.04, Vector3(0.4, 0.04, 0.4), Basis(Vector3.UP, 0.3), false, 0.7)
 	k.box("lore_char", f + Vector3.UP * 0.02, Vector3(0.7, 0.03, 0.7), Basis(Vector3.UP, 0.8), false, 0.5)
 	# log seat east of the fire
 	var seat := f + Vector3(1.5, 0, 0.3)
 	seat.y = ground(space, seat.x, seat.z)
-	var seat_m := _mesh("seat_log", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(33)
-		cm.tube(PackedVector3Array([Vector3(0, 0, -0.7), Vector3(0, 0.02, 0), Vector3(0, 0, 0.7)]), PackedFloat32Array([0.19, 0.2, 0.18]), 10, Color(0.68, 0.6, 0.52), 0.0, 0.15)
-		return cm.commit())
-	LK.organic(k, "lore_beam", seat_m, Transform3D(Basis(Vector3.UP, 0.15), seat + Vector3.UP * 0.17))
+	_glb(h, "log_seat.glb", Transform3D(Basis(Vector3.UP, 0.15), seat))
 	# lean-to: two forked posts, a ridge pole, branches and a hide
 	var lt := f + Vector3(-1.6, 0, -1.5)
 	lt.y = ground(space, lt.x, lt.z)
 	var lb := Basis(Vector3.UP, 0.6)
-	for s: float in [-1.0, 1.0]:
-		k.box("lore_beam", lt + lb * Vector3(s * 0.9, 0.7, 0.4), Vector3(0.08, 1.4, 0.08), lb, false, 0.6)
-	k.box("lore_beam", lt + lb * Vector3(0, 1.38, 0.4), Vector3(2.0, 0.08, 0.08), lb, false, 0.6)
-	for i2 in 7:
-		var x := -0.9 + 0.3 * float(i2)
-		k.box("lore_beam", lt + lb * Vector3(x, 0.72, -0.25), Vector3(0.05, 0.05, 1.6), lb * Basis(Vector3.RIGHT, 1.0), false, 0.55)
+	_glb(h, "lean_to_frame.glb", Transform3D(lb, lt))
 	# the hide over it: a two-sided sagging skin with ragged edges in the NPC hide material (it was a
 	# one-sided quad of dark cloth that rendered black from the camp side)
 	var hide_m := _mesh("lean_hide", func() -> ArrayMesh:
@@ -347,106 +304,59 @@ static func outpost(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2, 
 	var k := OssKit.new()
 	k.keep_lanes = false
 	var f := Vector3(c.x, ground(space, c.x, c.y), c.y)
-	var stone := _mesh("pit_stone", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(31)
-		cm.blob(Vector3.ZERO, Vector3(0.13, 0.09, 0.11), Basis.IDENTITY, Color(0.8, 0.78, 0.74), 0.0, 0.2, 0.0, 6, 9)
-		return cm.commit())
-	for i in 8:
-		var a := TAU * float(i) / 8.0
-		var sp := f + Vector3(cos(a) * 0.46, 0.0, sin(a) * 0.46)
-		sp.y = ground(space, sp.x, sp.z) + 0.03
-		LK.organic(k, "lore_rock", stone, Transform3D(Basis(Vector3.UP, a * 1.7), sp))
-	var log_m := _mesh("camp_log", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(32)
-		cm.tube(PackedVector3Array([Vector3(-0.35, 0, 0), Vector3(0.35, 0, 0)]), PackedFloat32Array([0.06, 0.055]), 8, Color(0.7, 0.6, 0.5), 0.0, 0.15)
-		return cm.commit())
-	for j in 3:
-		LK.organic(k, "lore_beam", log_m, Transform3D(Basis(Vector3.UP, float(j) * 1.05) * Basis(Vector3.BACK, 0.25), f + Vector3.UP * 0.1))
+	_glb(h, "camp_firepit.glb", Transform3D(Basis(Vector3.UP, 0.2), f))
 	k.box("lore_ember", f + Vector3.UP * 0.04, Vector3(0.38, 0.04, 0.38), Basis(Vector3.UP, 0.3), false, 0.7)
 	k.box("lore_char", f + Vector3.UP * 0.02, Vector3(0.7, 0.03, 0.7), Basis(Vector3.UP, 0.8), false, 0.5)
 	var seat := f + Vector3(1.5, 0, 0.3)
 	seat.y = ground(space, seat.x, seat.z)
-	var seat_m := _mesh("seat_log", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(33)
-		cm.tube(PackedVector3Array([Vector3(0, 0, -0.7), Vector3(0, 0.02, 0), Vector3(0, 0, 0.7)]), PackedFloat32Array([0.19, 0.2, 0.18]), 10, Color(0.68, 0.6, 0.52), 0.0, 0.15)
-		return cm.commit())
-	LK.organic(k, "lore_beam", seat_m, Transform3D(Basis(Vector3.UP, 0.15), seat + Vector3.UP * 0.17))
+	_glb(h, "log_seat.glb", Transform3D(Basis(Vector3.UP, 0.15), seat))
 	# a lantern on a stake behind the fire (unlit glass at the Lanternless Moor)
 	var st := f + Vector3(-1.1, 0, -1.2)
 	st.y = ground(space, st.x, st.z)
-	k.box("lore_beam", st + Vector3.UP * 0.75, Vector3(0.07, 1.5, 0.07), Basis(Vector3.BACK, 0.05), false, 0.6)
-	k.box("iron", st + Vector3(0.0, 1.47, 0.0), Vector3(0.15, 0.04, 0.15), Basis.IDENTITY, false, 0.6)
+	_glb(h, "stake_lantern.glb", Transform3D(Basis.IDENTITY, st))
 	k.box("glow" if style != "moor" else "dark", st + Vector3(0.0, 1.35, 0.0), Vector3(0.11, 0.17, 0.11), Basis.IDENTITY, false, 0.8)
-	k.box("iron", st + Vector3(0.0, 1.24, 0.0), Vector3(0.15, 0.03, 0.15), Basis.IDENTITY, false, 0.6)
 	var out := {"fire": f, "seat": seat}
 	var g := func(x: float, z: float) -> Vector3: return Vector3(f.x + x, ground(space, f.x + x, f.z + z), f.z + z)
 	match style:
 		"holds":
 			# cut turves stacked to dry, grass side down (the Rooted's way)
 			var tb: Vector3 = g.call(-2.3, -0.4)
-			for i in 6:
-				var tbb := Basis(Vector3.UP, 0.25 + 0.08 * float(i % 2))
-				k.box("lore_earth", tb + tbb * Vector3(float(i % 3) * 0.42 - 0.42, 0.1 + 0.18 * floorf(float(i) / 3.0), 0.0), Vector3(0.4, 0.16, 0.28), tbb, false, 0.7)
-			k.box("lore_moss", tb + Vector3(0.0, 0.46, 0.0), Vector3(1.2, 0.04, 0.3), Basis(Vector3.UP, 0.29), false, 0.55)
+			_glb(h, "turf_stack.glb", Transform3D(Basis.IDENTITY, tb))
 		"quarry":
 			# a squared block on two skids, to be dressed (Jory works it: the "block" anchor)
 			var bk: Vector3 = g.call(-1.9, 3.05)
-			k.box("lore_ashlar", bk + Vector3.UP * 0.36, Vector3(0.95, 0.56, 0.62), Basis(Vector3.UP, 0.1), false, 0.95)
-			for s2: float in [-0.3, 0.3]:
-				k.box("lore_beam", bk + Vector3(s2, 0.04, 0.0), Vector3(0.1, 0.08, 0.9), Basis(Vector3.UP, 0.1), false, 0.6)
-			k.box("lore_rubble", bk + Vector3(0.7, 0.05, 0.4), Vector3(0.5, 0.1, 0.4), Basis(Vector3.UP, 0.7), false, 0.8)
+			_glb(h, "quarry_block.glb", Transform3D(Basis.IDENTITY, bk))
 			out["block"] = bk + Vector3.UP * 0.62
 		"moor":
 			# a windbreak of moor stones on the windward side
-			for i in 7:
-				var a := -0.9 + 0.3 * float(i)
-				var wp: Vector3 = g.call(cos(a + PI) * 1.4, sin(a + PI) * 1.4)
-				k.box("lore_rock", wp + Vector3.UP * 0.22, Vector3(0.42, 0.44 - 0.04 * float(i % 3), 0.24), Basis(Vector3.UP, -(a + PI)), false, 0.7)
+			_glb(h, "moor_windbreak.glb", Transform3D(Basis.IDENTITY, f))
 		"foundry":
 			# a cracked bell mould on its side, and a pig of cold bronze
 			var mp: Vector3 = g.call(-2.2, 0.6)
-			for i in 6:
-				var a := float(i) * 0.5
-				var mb := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.25)
-				k.box("lore_plaster", mp + Vector3(0, 0.32, 0) + mb * Vector3(0, 0, -0.36), Vector3(0.24, 0.6, 0.07), mb, false, 0.6)
-			k.box("lore_bronze", mp + Vector3(0.6, 0.06, 0.6), Vector3(0.5, 0.12, 0.16), Basis(Vector3.UP, 0.4), false, 0.8)
+			_glb(h, "bell_mould.glb", Transform3D(Basis.IDENTITY, mp))
 		"orchard":
 			# a grafting trestle: a plank on two crossed legs, a knife, a bundle of scions
 			var tp: Vector3 = g.call(-2.2, 0.5)
 			var tb2 := Basis(Vector3.UP, 0.5)
-			k.box("lore_beam", tp + tb2 * Vector3(0, 0.72, 0), Vector3(1.3, 0.05, 0.36), tb2, false, 0.7)
-			for s3: float in [-0.5, 0.5]:
-				k.box("lore_beam", tp + tb2 * Vector3(s3, 0.36, 0), Vector3(0.06, 0.72, 0.3), tb2, false, 0.55)
-			for i in 5:
-				k.box("lore_char", tp + tb2 * Vector3(-0.3 + 0.03 * float(i), 0.77, -0.05 + 0.025 * float(i)), Vector3(0.02, 0.02, 0.5), tb2 * Basis(Vector3.UP, 0.05 * float(i)), false, 0.8)
-			k.box("lore_moss", tp + tb2 * Vector3(0.35, 0.77, 0.0), Vector3(0.12, 0.05, 0.1), tb2, false, 1.0)
+			_glb(h, "graft_trestle.glb", Transform3D(tb2, tp))
 		"necropolis":
 			# candles on a fallen headstone, all set facing the mountain
 			var hp: Vector3 = g.call(-2.0, 0.3)
-			k.box("lore_tstone", hp + Vector3.UP * 0.1, Vector3(0.62, 0.2, 0.9), Basis(Vector3.UP, 0.2), false, 0.8)
+			_glb(h, "fallen_headstone.glb", Transform3D(Basis.IDENTITY, hp))
 			for i in 4:
-				k.box("lore_plaster", hp + Vector3(-0.18 + 0.12 * float(i), 0.26, -0.2 + 0.1 * float(i % 2)), Vector3(0.04, 0.12, 0.04), Basis.IDENTITY, false, 1.0)
 				k.box("glow", hp + Vector3(-0.18 + 0.12 * float(i), 0.34, -0.2 + 0.1 * float(i % 2)), Vector3(0.02, 0.03, 0.02), Basis.IDENTITY, false, 1.0)
 		"mere":
 			# an upturned punt drawn up out of the wet, and a mooring post
 			var bp: Vector3 = g.call(-2.6, 0.2)
 			var bb := Basis(Vector3.UP, 0.4)
-			k.box("lore_beam", bp + bb * Vector3(0, 0.36, 0), Vector3(0.9, 0.05, 2.6), bb, false, 0.55)
-			for s4: float in [-1.0, 1.0]:
-				k.box("lore_beam", bp + bb * Vector3(s4 * 0.44, 0.18, 0), Vector3(0.05, 0.34, 2.5), bb, false, 0.5)
-			k.box("lore_beam", bp + bb * Vector3(0, 0.18, 1.28), Vector3(0.84, 0.34, 0.05), bb, false, 0.5)
-			var post: Vector3 = g.call(-0.6, 2.4)
-			k.box("lore_beam", post + Vector3.UP * 0.55, Vector3(0.12, 1.1, 0.12), Basis(Vector3.BACK, 0.12), false, 0.55)
+			_glb(h, "punt.glb", Transform3D(Basis.IDENTITY, bp))
+			_glb(h, "mooring_post.glb", Transform3D(Basis.IDENTITY, g.call(-0.6, 2.4)))
 		# --- south marches ---
 		"downs":
 			# a hurdle leaned on two stakes, a feed-sack and a coil of rope: a shepherd's camp
 			var dp: Vector3 = g.call(-2.2, 0.4)
 			var db := Basis(Vector3.UP, 0.3)
-			k.box("lore_beam", dp + db * Vector3(0, 0.55, 0), Vector3(1.6, 0.9, 0.05), db * Basis(Vector3.RIGHT, -0.18), false, 0.6)
-			for s6: float in [-0.7, 0.7]:
-				k.box("lore_beam", dp + db * Vector3(s6, 0.4, 0.2), Vector3(0.06, 0.8, 0.06), db, false, 0.6)
-			k.box("lore_plaster", dp + db * Vector3(1.3, 0.14, 0.7), Vector3(0.5, 0.3, 0.35), db, false, 0.7)
-			k.box("lore_beam", dp + db * Vector3(-1.2, 0.06, 0.9), Vector3(0.5, 0.1, 0.5), db * Basis(Vector3.UP, 0.7), false, 0.5)
+			_glb(h, "downs_camp.glb", Transform3D(Basis.IDENTITY, dp))
 	_commit(k, h, "OutpostBody")
 	var flame := Vfx.emitter(Color(1.0, 0.55, 0.2), {"count": 16, "life": 0.7, "speed": Vector2(0.3, 0.9), "size": 0.15, "gravity": 1.4, "radius": 0.13, "spread": 12.0, "dir": Vector3.UP, "scale_var": 0.5})
 	if flame:
@@ -496,10 +406,8 @@ static func sexton(parent: Node, space: PhysicsDirectSpaceState3D, pit: Vector2,
 	# a lantern on a stake at the head of the grave
 	var st := o + b * Vector3(-0.75, 0, -1.2)
 	st.y = ground(space, st.x, st.z)
-	k.box("lore_beam", st + Vector3.UP * 0.6, Vector3(0.06, 1.2, 0.06), Basis(Vector3.BACK, 0.06), false, 0.6)
-	k.box("iron", st + Vector3(0.0, 1.22, 0.0), Vector3(0.14, 0.04, 0.14), b, false, 0.6)
-	k.box("glow", st + Vector3(0.0, 1.1, 0.0), Vector3(0.1, 0.16, 0.1), b, false, 0.8)
-	k.box("iron", st + Vector3(0.0, 1.0, 0.0), Vector3(0.14, 0.03, 0.14), b, false, 0.6)
+	_glb(h, "stake_lantern_s.glb", Transform3D(b, st))
+	k.box("glow", st + Vector3(0.0, 1.08, 0.0), Vector3(0.1, 0.16, 0.1), b, false, 0.8)
 	_commit(k, h, "DigBody")
 	var l := light(h, "GraveLantern", st + Vector3(0, 1.15, 0), Color(1.0, 0.58, 0.28), 0.45, 4.4)
 	return {"pit": o, "heap": heap_at + Vector3.UP * 0.3, "light": l}
@@ -513,22 +421,14 @@ static func block(parent: Node, space: PhysicsDirectSpaceState3D, at: Vector2) -
 	var k := OssKit.new()
 	k.keep_lanes = false
 	var p := Vector3(at.x, ground(space, at.x, at.y), at.y)
-	var stump := _mesh("chop_stump", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(51)
-		cm.tube(PackedVector3Array([Vector3(0, -0.05, 0), Vector3(0, 0.36, 0), Vector3(0, 0.45, 0)]), PackedFloat32Array([0.3, 0.26, 0.25]), 11, Color(0.75, 0.66, 0.56), 0.0, 0.15)
-		return cm.commit())
-	LK.organic(k, "lore_beam", stump, Transform3D(Basis.IDENTITY, p))
-	var split := _mesh("split_log", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(52)
-		cm.tube(PackedVector3Array([Vector3(0, 0, -0.22), Vector3(0, 0, 0.22)]), PackedFloat32Array([0.07, 0.07]), 6, Color(0.78, 0.68, 0.56), 0.0, 0.12, 0.0, Vector2(1.0, 0.6))
-		return cm.commit())
+	_glb(h, "chop_block.glb", Transform3D(Basis(Vector3.UP, 0.6), p))          # an elm round, a hatchet in it (1 Dec, modelled)
 	for i in 6:
 		var a := float(i) * 1.1
 		var q := p + Vector3(cos(a) * (0.55 + 0.1 * float(i % 2)), 0.05, sin(a) * 0.5 + 0.35)
-		q.y = ground(space, q.x, q.z) + 0.05
-		LK.organic(k, "lore_beam", split, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, 0.3 * float(i % 3)), q))
+		q.y = ground(space, q.x, q.z) + 0.03
+		_glb(h, "split_log.glb", Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, 0.3 * float(i % 3)), q))
 	_commit(k, h, "BlockBody")
-	return p + Vector3.UP * 0.46
+	return p + Vector3.UP * 0.5
 
 
 # --- the forge's flare --------------------------------------------------------------------------
@@ -658,12 +558,8 @@ static func reed_roof(parent: Node, space: PhysicsDirectSpaceState3D) -> Node3D:
 	foot.y = ground(space, foot.x, foot.z)
 	var topp := xf * Vector3(w * 0.15, H + 0.1, -hd - 0.12)
 	var dir := (topp - foot)
-	var lb := Basis.looking_at(dir.normalized(), Vector3.UP)
-	for s2: float in [-1.0, 1.0]:
-		k.box("lore_beam", (foot + topp) * 0.5 + xf.basis * Vector3(s2 * 0.22, 0, 0), Vector3(0.06, 0.06, dir.length()), lb, false, 0.65)
-	var n := int(dir.length() / 0.3)
-	for r in n:
-		k.box("lore_beam", foot + dir * (float(r) + 0.6) / float(n + 0.4), Vector3(0.44, 0.04, 0.04), lb, false, 0.6)
+	var lb := Basis.looking_at(-dir.normalized(), Vector3.UP)              # (ladder.glb runs +z from its foot: 3.0 m, drawn to the eave)
+	_glb(h, "ladder.glb", Transform3D(lb.scaled_local(Vector3(1.0, 1.0, dir.length() / 3.0)), foot), 120.0)
 	_commit(k, h, "RoofBody", 120.0)
 	return h
 
@@ -679,12 +575,7 @@ static func well(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2) -> 
 	var shut := holder(parent, "WellShut")
 	var k := OssKit.new()
 	k.keep_lanes = false
-	for i in 5:
-		var z := (-0.8 + 0.4 * float(i)) * w
-		k.box("lore_beam", at + Vector3(0.02 * float(i % 2) * w, 0.72 * w + 0.03, z), Vector3(2.15, 0.06, 0.32) * w, Basis(Vector3.UP, 0.04 * float(i - 2)), false, 0.5 + 0.06 * float(i % 3))
-	k.box("lore_beam", at + Vector3(-0.6 * w, 0.77 * w + 0.03, 0), Vector3(0.1, 0.05, 1.9) * w, Basis.IDENTITY, false, 0.45)
-	k.box("lore_beam", at + Vector3(0.6 * w, 0.77 * w + 0.03, 0), Vector3(0.1, 0.05, 1.9) * w, Basis.IDENTITY, false, 0.45)
-	k.box("lore_char", at + Vector3(0.2 * w, 0.8 * w + 0.03, -0.2 * w), Vector3(0.5, 0.02, 0.06) * w, Basis(Vector3.UP, 0.7), false, 0.6)
+	_glb(shut, "well_boards.glb", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * w), at), 120.0)     # (modelled: warped planks, battens, nails, a chalk cross)
 	_commit(k, shut, "ShutBody")
 	var opened := holder(parent, "WellOpen")
 	var k2 := OssKit.new()

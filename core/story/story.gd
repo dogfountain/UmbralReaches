@@ -612,6 +612,7 @@ func _ending() -> void:
 	var sky := Cine.play(self, "ending_sky")      # the scene carries the three lines and the one bell (core/cine/cine_lib_story.gd)
 	if sky != null:
 		sky.finished.connect(func(skipped: bool) -> void:
+			set_flag("ending_rung")                # the scene rang the bell: the latch-stone may be found (was only set without the scene)
 			if skipped and is_instance_valid(ui):
 				ui.narrate(DialogueDB.ENDING))    # (a skip ran the bell, a `must` cue; the words are still owed)
 		return

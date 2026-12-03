@@ -10,6 +10,10 @@ extends RefCounted
 ## The summit ward stays where SummitDress makes it (RealmLayout.SUMMIT_WARD, the Crossing's head).
 
 const ScalePilot := preload("res://core/world/realm/scale_pilot.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
+const EmberPost := preload("res://core/world/ember_post.gd")
+
+static var _dry := {}                    ## fire name -> its xz, nudged off the drawn water (_dry_pad), for the reseat
 
 ## Checkpoint braziers: Zone/Braziers/<name> (kindle memory is by node name, so names are kept: StairFoot is the meadow fire).
 ## [xz, the point the fire faces (the respawn spot is 1.8 m that way)]
@@ -17,7 +21,7 @@ const BRAZIERS := {
 	"StairFoot": [Vector2(-7.5, -19.5), Vector2(-2.5, -19.5)],        # the meadow fire, at north_lane's end (the first act's first fire; the Crossing has its own)
 	"Shrine": [Vector2(-74.0, -24.5), Vector2(-79.0, -19.9)],          # the Glimmer Glade, beside west_way
 	"Landing": [Vector2(126.0, -70.5), Vector2(120.0, -74.5)],       # the Barrow Field, where fen_descent starts
-	"Threshold": [Vector2(75.9, -102.75), Vector2(80.9, -101.85)],     # on the fen, where fen_descent ends: the fen's own fire by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door stood above it until the Ossuary moved), a checkpoint, off fen_descent (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
+	"Threshold": [Vector2(78.67, -101.6), Vector2(83.67, -100.7)],     # (1 Dec: 3 m east, its ember post stood in the water) on the fen, where fen_descent ends: the fen's own fire by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door stood above it until the Ossuary moved), a checkpoint, off fen_descent (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
 }
 ## r34 places (docs/r34/places.md): one fire for each new region (RealmLayout.SLOTS "fire"), so the
 ## Ember Road and the checkpoints keep the same spacing over the doubled ground. Copies of a valley
@@ -31,7 +35,7 @@ const R34_FIRES := {
 	"MoorFire": [Vector2(189.0, -28.5), Vector2(195.0, -29.5)],           # beside moor_track, under the tor
 	"OrchardFire": [Vector2(-148.5, 139.5), Vector2(-155.5, 139.5)],     # beside orchard_lane
 	"FieldFire": [Vector2(-29.0, 167.0), Vector2(-36.0, 169.0)],            # the Waiting Field's gate, off necropolis_way
-	"MereFire": [Vector2(154.5, 130.5), Vector2(149.5, 128.5)],            # the mere's north bank, by mere_causeway
+	"MereFire": [Vector2(156.77, 138.83), Vector2(151.77, 136.83)],        # the mere's north bank, by mere_causeway (1 Dec: 7.5 m up the bank; at (153.9, 131.9) the bowl's edge and the ember post stood in the water, _dry_pad)
 	"CrossingFire": [Vector2(-5.0, -2.0) + Endgame.O2, Vector2(0.0, -2.0) + Endgame.O2],   # the Crossing's foot, by rift_rim (the far north-east: Endgame)
 	# --- south marches ---
 	"OakFire": [Vector2(-89.0, 258.0), Vector2(-95.0, 258.0)],          # beside downs_track (4 m south of its bend: at z 192 the track ran through the fire), in the Grandmother Oak's shade (the door looks this way); off the Charnel Abbey's tower (-44 was its foot)
@@ -40,7 +44,7 @@ const R34_FIRES := {
 	"WeirfordFire": [Vector2(-294.0, 94.5), Vector2(-297.0, 97.5)],     # the town square, east of the bridge
 	"SorrowFire": [Vector2(-285.0, -46.5), Vector2(-291.0, -48.5)],     # a ford on weir_track
 	"HierarchFire": [Vector2(-289.5, -136.5), Vector2(-299.5, -136.5)],   # where weir_track reaches the old valley, by the empty plinth (4 m off the line, where it meets crowns_west)
-	"SiegeFire": [Vector2(-328.5, 124.5), Vector2(-322.5, 127.5)],        # beside siege_track outside the palisade's north gate (6 m off the line)
+	"SiegeFire": [Vector2(-324.0, 124.5), Vector2(-318.0, 127.5)],        # beside siege_track outside the palisade's north gate (6 m off the line; 1 Dec: 3 m east, its ember post stood in the water)
 	# --- the east marches ---
 	"StillwaterFire": [Vector2(330.0, 61.5), Vector2(324.0, 49.5)],    # the lake's south shore, off spire_track
 	"AnchorFire": [Vector2(316.0, -165.5), Vector2(313.0, -182.5)],     # the foot of the cliff, beside the bend of anchor_track (it stood on the track itself)
@@ -155,8 +159,8 @@ static func _braziers(root: Node) -> void:
 		if b == null:
 			push_warning("RealmBosses: no brazier " + n)
 			continue
-		var at: Vector2 = _fire(n)[0]
-		var face: Vector2 = _fire(n)[1]
+		var at: Vector2 = _dry_pad(n, space, _fire(n)[0])
+		var face: Vector2 = _fire(n)[1] + (at - _fire(n)[0])
 		var g := _ground(space, at)
 		b.global_position = Vector3(at.x, g - 0.12, at.y)            # set into the ground like SeatProps.plant_solid
 		var d := face - at
@@ -164,6 +168,50 @@ static func _braziers(root: Node) -> void:
 		b.set_meta("site", "brazier_" + n.to_lower())                 # the pad below is its own
 		# a small pad: the stamp shaves bumps off it, flora and lore keep their things out of the fire
 		WorldLanes.register_site("brazier_" + n.to_lower(), Rect2(at - Vector2(1.4, 1.4), Vector2(2.8, 2.8)), g, g - 0.02)
+		# the ember post's footing and the ground round it where the wanderer stands to use it (2 Dec, zz/ember_post_test: the pad
+		# above ends 0.9 m short of the post, and since the 1 Dec collide audit the turf's stones are solid (FloraBody, WORLD): one
+		# beside the Mere fire's post hid it from the sight ray and threw him off). Open-air (cut = floor): the land is not cut
+		var o3: Vector3 = Basis(Vector3.UP, atan2(d.x, d.y)) * (EmberPost.SEAT_OFFSETS.get(n, EmberPost.OFFSET) as Vector3)
+		var pc := at + Vector2(o3.x, o3.z)
+		var pg := _ground(space, pc)
+		WorldLanes.register_site("brazier_" + n.to_lower() + "_post", Rect2(pc - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), pg, pg)
+
+
+## A fire's xz, or the nearest spot (rings 1.5 m apart out to 15 m, off the ways) where its 2.8 m pad stands over the drawn water
+## (30 Nov, floor_water: round 2's ground moved two fires' pads up to 6 m and they sank under a drawn pool; the fires are named in
+## the log line, so the table can be fixed by hand).
+static func _dry_pad(n: String, space: PhysicsDirectSpaceState3D, at: Vector2) -> Vector2:
+	_dry.erase(n)
+	var d: Vector2 = _fire(n)[1] - _fire(n)[0]
+	var o: Vector3 = Basis(Vector3.UP, atan2(d.x, d.y)) * (EmberPost.SEAT_OFFSETS.get(n, EmberPost.OFFSET) as Vector3)
+	var post := Vector2(o.x, o.z)                # the ember post beside it (ember_post.gd), turned with the fire
+	for ri in 11:
+		for ai in (1 if ri == 0 else 16):
+			var q := at + Vector2.from_angle(TAU * float(ai) / 16.0) * 1.5 * float(ri)
+			if ri > 0 and RealmLayout.path_dist(q) < 3.0:
+				continue
+			if _pad_dry(space, q, post):
+				if ri > 0:
+					_dry[n] = q
+					push_error("REALM bosses: fire %s stood in the water at %s (fix R34_FIRES: dress keep-outs read the table): moved %.1f m to %s" % [n, at, at.distance_to(q), q])
+				return q
+	push_warning("RealmBosses: fire %s has no dry ground within 15 m of %s" % [n, at])
+	return at
+
+
+## Does a fire's pad at `c` (2.8 m square) and its ember post's footing (`post`, 0.7 m square) stand over the Realm's drawn water
+## nowhere? Each point by its own ground (1 Dec: the pad's centre's ground passed the Mere fire while its bowl's edge and its post
+## stood in the sheet).
+static func _pad_dry(space: PhysicsDirectSpaceState3D, c: Vector2, post: Vector2) -> bool:
+	var pts: Array[Vector2] = []
+	for dx: float in [-1.4, 0.0, 1.4]:
+		for dz: float in [-1.4, 0.0, 1.4]:
+			pts.append(c + Vector2(dx, dz))
+			pts.append(c + post + Vector2(dx, dz) * 0.25)
+	for p: Vector2 in pts:
+		if Land.water_cell(p.x, p.y) and RealmLayout.ground(space, p.x, p.y) < Land.water_y_at(p.x, p.y) + 0.05:
+			return false
+	return true
 
 
 ## After the terrain stamp and the flora (SummitDress runs after both), stand each fire on the
@@ -180,7 +228,7 @@ static func _reseat_braziers_later(root: Node) -> void:
 	for n: String in fire_names():
 		var b := root.get_node_or_null("Zone/Braziers/" + n) as Node3D
 		if b:
-			var at: Vector2 = _fire(n)[0]
+			var at: Vector2 = _dry.get(n, _fire(n)[0])
 			b.global_position.y = _ground(space, at) - 0.12
 
 

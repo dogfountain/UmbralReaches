@@ -272,7 +272,6 @@ func _rescan() -> void:
 		if guard_set.has(Vector3i(e3.global_position.round())):
 			continue
 		_marks.append({"pos": e3.global_position, "kind": "foe", "col": Color(0.75, 0.3, 0.26)})
-	var space: PhysicsDirectSpaceState3D = null
 	for c in get_tree().get_nodes_in_group(&"loot_chest"):
 		var c3 := c as Node3D
 		if c3 == null or bool(c3.get("_opened")):
@@ -284,12 +283,9 @@ func _rescan() -> void:
 		if not _seen_chests.has(cid):
 			if d > CHEST_SPOT:
 				continue
-			if space == null:
-				var w := get_viewport().find_world_3d()
-				space = w.direct_space_state if w else null
-			if space == null or not _in_sight(space, c3):
-				continue
-			_seen_chests[cid] = true
+			if not _sight_q.has(c3):
+				_sight_q.append(c3)                   # (sight is cast in the physics step: the space is null here, W18)
+			continue
 		_marks.append({"pos": c3.global_position, "kind": "chest", "col": LANTERN})
 	_scan_markers()
 	_scan_place()
@@ -303,6 +299,24 @@ func _rescan() -> void:
 
 ## A chest in view: nothing of the world's solid stone between the wanderer's eyes and its lid (the chest's own body, if it has one,
 ## counts as seen).
+var _sight_q: Array[Node3D] = []        ## chests waiting for their line-of-sight ray (_physics_process)
+
+
+func _physics_process(_d: float) -> void:
+	if _sight_q.is_empty():
+		return
+	var w := get_viewport().find_world_3d()
+	var space := w.direct_space_state if w else null
+	for e: Variant in _sight_q:                   # (untyped: a chest freed since it was queued must not raise on the loop)
+		if not is_instance_valid(e):
+			continue
+		var c3 := e as Node3D
+		if space != null and _in_sight(space, c3):
+			_seen_chests[c3.get_instance_id()] = true
+			_scan = 0.0                              # rescan now so the chest's mark appears
+	_sight_q.clear()
+
+
 func _in_sight(space: PhysicsDirectSpaceState3D, c3: Node3D) -> bool:
 	var to := c3.global_position + Vector3.UP * 0.5
 	var q := PhysicsRayQueryParameters3D.create(_you + Vector3.UP * 1.6, to, Layers.WORLD)

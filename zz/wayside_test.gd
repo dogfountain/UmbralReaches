@@ -191,9 +191,11 @@ func _writings(plan: Array) -> void:
 		q.shape = sph
 		q.transform = Transform3D(Basis.IDENTITY, s.global_position + Vector3.UP * 0.9)
 		q.collision_mask = Layers.WORLD
-		if not space.intersect_shape(q, 1).is_empty():
+		var hits := space.intersect_shape(q, 1)
+		if not hits.is_empty():
 			inside += 1
-			print("WAYSIDE_T   writing %s's sense point inside something at %s" % [id, s.global_position])
+			var hit := hits[0].get("collider") as Node      # (30 Nov) name what it stands in
+			print("WAYSIDE_T   writing %s's sense point inside %s at %s" % [id, (str(hit.get_parent().name) + "/" + str(hit.name)) if hit and hit.get_parent() else str(hit), s.global_position])
 		(s as Interactable).interact(null)
 		if not CodexStore.has_read(id):
 			check("%s reads into the journal" % id, false)

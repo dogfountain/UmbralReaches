@@ -5,7 +5,7 @@ extends Node
 ##     [--focus=<villager id>|patron<i>|keep --off=x,y,z --lookoff=x,y,z]  camera follows an NPC
 ##     [--times=10,10.2,10.4 | --seq=10:0.25:8]  frames (seconds after the village is up)
 ##     [--trip]  the bar-going patrons get up at once   [--clock=0.3]  village clock (night fraction)
-##     [--player=x,y,z]  park the wanderer there (NPCs look at him)   [--fov=50]
+##     [--player=x,y,z]  park the wanderer there (NPCs look at him; y below -50: on the ground at x, z)   [--fov=50]
 ## Writes shots/npc_<name>[_i].png and prints draws/prims per frame.
 
 var t := 0.0
@@ -99,6 +99,8 @@ func _process(d: float) -> void:
 		return
 	if player_at != Vector3.INF:
 		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+		if pl and player_at.y < -50.0:            # --player=x,-99,z: stood on the land there
+			player_at.y = (load("res://core/world/realm/realm_land.gd") as GDScript).call(&"height_at", player_at.x, player_at.z) + 0.01
 		if pl:
 			pl.global_position = player_at
 			if "velocity" in pl:

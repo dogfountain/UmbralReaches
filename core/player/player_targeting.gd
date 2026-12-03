@@ -119,7 +119,7 @@ func _remembered_target() -> Enemy:
 		return null
 	if player.global_position.distance_to(t.global_position) > Player.LOCK_RANGE:
 		return null
-	if not player.locomotion._ray(player.global_position + Vector3.UP * 1.4, t.global_position + Vector3.UP * (t.hp_bar_y * 0.55)).is_empty():
+	if not player.locomotion._ray(player.global_position + Vector3.UP * (1.4 * Player.BODY_SCALE), t.global_position + Vector3.UP * (t.hp_bar_y * 0.55)).is_empty():
 		return null
 	return t
 
@@ -158,7 +158,7 @@ func cycle_target() -> Enemy:
 		var e: Enemy = near[(start + n) % near.size()][1]
 		if e == cur and near.size() > 1:
 			continue
-		if player.locomotion._ray(player.global_position + Vector3.UP * 1.4, e.global_position + Vector3.UP * (e.hp_bar_y * 0.55)).is_empty():
+		if player.locomotion._ray(player.global_position + Vector3.UP * (1.4 * Player.BODY_SCALE), e.global_position + Vector3.UP * (e.hp_bar_y * 0.55)).is_empty():
 			_set_lock(e)
 			return e
 	return null
@@ -199,7 +199,7 @@ func _pick_target(side: int) -> Enemy:
 			score = absf(s - cur_s) * 6.0 + d * 0.03
 		if score >= best_score:
 			continue
-		if not player.locomotion._ray(player.global_position + Vector3.UP * 1.4, chest).is_empty():
+		if not player.locomotion._ray(player.global_position + Vector3.UP * (1.4 * Player.BODY_SCALE), chest).is_empty():
 			continue
 		best_score = score
 		best = e
@@ -227,7 +227,7 @@ func _lock_tick(delta: float) -> void:
 	_lock_los_t -= delta
 	if _lock_los_t <= 0.0:
 		_lock_los_t = TickPhase.next(_lock_los_t, 0.2)     # (its own phase: L-11, 30 Nov)
-		var seen := player.locomotion._ray(player.global_position + Vector3.UP * 1.4, player._lock.global_position + Vector3.UP * (player._lock.hp_bar_y * 0.55)).is_empty()
+		var seen := player.locomotion._ray(player.global_position + Vector3.UP * (1.4 * Player.BODY_SCALE), player._lock.global_position + Vector3.UP * (player._lock.hp_bar_y * 0.55)).is_empty()
 		_lock_lost = 0.0 if seen else _lock_lost + 0.2
 		if _lock_lost > 1.4:
 			_release_lock()
@@ -247,14 +247,14 @@ func _lock_view(delta: float, body: Vector3) -> void:
 	var tp := player._lock.get_global_transform_interpolated().origin + Vector3.UP * (player._lock.hp_bar_y * 0.55)
 	# aim from the camera's own pivot (over the right shoulder), not the body: the target then sits
 	# on the crosshair, clear of the wanderer, instead of hiding behind the robe up close (r29)
-	var pivot := body + Vector3.UP * 1.3 + Basis(Vector3.UP, player._yaw) * Vector3(player._arm.position.x, 0.0, 0.0)
+	var pivot := body + Vector3.UP * (1.3 * Player.BODY_SCALE) + Basis(Vector3.UP, player._yaw) * Vector3(player._arm.position.x, 0.0, 0.0)
 	var aim := tp
 	aim.y = minf(aim.y, minf(player._lock.global_position.y + 3.0, body.y + 6.0))   # a 9 m boss or one risen into the sky: the view keeps the floor and its red
 	if player._lock._ballistic:
 		aim.y = minf(aim.y, body.y + player._lock.hp_bar_y * 0.55)   # a pounce in the air: the view keeps the ground it lands on
 	var to := aim - pivot
 	if Vector2(to.x, to.z).length() < 1.2:
-		to = tp - (body + Vector3.UP * 1.3)     # right on top of it: the shoulder offset would spin the view
+		to = tp - (body + Vector3.UP * (1.3 * Player.BODY_SCALE))     # right on top of it: the shoulder offset would spin the view
 	var flat := Vector2(to.x, to.z).length()
 	if flat > 0.4:
 		var rate := 7.0 if flat > 3.0 else 4.0

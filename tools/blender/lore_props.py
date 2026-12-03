@@ -46,7 +46,7 @@ for _s, _t in (("cloth", 0.8), ("thatch", 0.9), ("hewn", 1.5), ("lampglass", 1.0
     if _s not in ps.SETS:
         ps.SETS.append(_s)
     ps.TILE[_s] = _t
-TAG_EARTH, TAG_GRASS, TAG_INK, TAG_SACK, TAG_HAY, TAG_RAG, TAG_IRONBAND, TAG_HAT = 7, 8, 9, 10, 11, 12, 13, 14
+TAG_EARTH, TAG_GRASS, TAG_INK, TAG_SACK, TAG_HAY, TAG_RAG, TAG_IRONBAND, TAG_HAT, TAG_LEATHER = 7, 8, 9, 10, 11, 12, 13, 14, 15
 
 AO = {}                    # (x, y, z) rounded -> ambient occlusion factor (the sculpts fill it)
 _tone0 = ps.tone
@@ -66,6 +66,8 @@ def tone(st, co, n, tag, seed, moss_k=1.0):
             return (0.09, 0.075, 0.06)
         if tag == TAG_HAT:
             return (v * 0.4, v * 0.36, v * 0.33)
+        if tag == TAG_LEATHER:
+            return (v * 0.36, v * 0.22, v * 0.14)
         if tag == TAG_RAG:
             v *= 0.85 + 0.2 * smooth(0.3, 1.0, fbm(co * 2.0 + off, 2))
             return (v * 0.62, v * 0.56, v * 0.5)
@@ -228,9 +230,69 @@ def field_stone(i, moss):
 
 
 def rubble_chunk(i, moss):
-    """Unit 1 cube-ish, z 0..1: an angular tumbled block."""
+    """Unit 1 cube-ish (x, y -0.5..0.5, z 0.14..~0.95, as before: lore_kit sinks it 40 %): a broken block of stone.
+    (1 Dec review: noise-warped icospheres read as crumpled paper.) A block split by fracture planes, each a dead flat face,
+    set on a flat bed, every arris worn by a two-step bevel; flat-shaded so the facets read as stone."""
     mk = Mk(600 + i * 5 + (3 if moss else 0))
-    chunk(mk, Vector((0, 0, 0.5)), (0.5, 0.5, 0.5), rot=i * 1.7, seed=630 + i, subd=2, cuts=5 + i % 3, rough=0.1, tilt=(0.05 * i, -0.05))
+    r = random.Random(630 + i)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    sc = Vector((r.uniform(0.95, 1.1), r.uniform(0.8, 0.95), r.uniform(0.85, 1.0)))
+    R = Matrix.Rotation(i * 1.7, 3, 'Z') @ Matrix.Rotation(r.uniform(-0.5, 0.5), 3, 'X') @ Matrix.Rotation(r.uniform(-0.5, 0.5), 3, 'Y')
+    for v in bm.verts:
+        v.co = R @ Vector((v.co.x * sc.x, v.co.y * sc.y, v.co.z * sc.z))
+
+    planes = []
+
+    def split(n, d, frac=True):
+        res = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=n * d, plane_no=n, clear_outer=True)
+        cut = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        if cut:
+            bmesh.ops.contextual_create(bm, geom=cut)
+        if frac:
+            planes.append((n, d))
+
+    for k in range(4 + i % 3):                                     # fractures: big flat faces at odd angles
+        n = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1) * 0.6 + 0.25)).normalized()
+        split(n, r.uniform(0.3, 0.42))
+    split(Vector((0, 0, -1)), 0.36, False)                         # the bed it lies on
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:])
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.028, segments=2, profile=0.5, affect='EDGES', clamp_overlap=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+    # (2 Dec review: dead-flat fracture faces read as a cut gem, not broken stone.) Each fracture face, inside its worn arris,
+    # gets a fine grid pushed in and out by noise: a conchoidal, granular break; the cube's dressed faces and the bed stay flat.
+    def on_plane(f):
+        c = f.calc_center_median()
+        return next((n for n, d in planes if f.normal.dot(n) > 0.995 and abs(c.dot(n) - d) < 2e-3), None)
+
+    frac = [f for f in bm.faces if on_plane(f) is not None]
+    if frac:
+        tri = bmesh.ops.triangulate(bm, faces=frac, quad_method='BEAUTY', ngon_method='BEAUTY')["faces"]
+        bmesh.ops.subdivide_edges(bm, edges=list({e for f in tri for e in f.edges}), cuts=3, use_grid_fill=True)
+        region = {f: on_plane(f) for f in bm.faces}
+        off = Vector((i * 7.3, moss * 3.1, 2.0))
+        inner, edge = [], []
+        for v in bm.verts:
+            ns = [region[f] for f in v.link_faces]
+            if ns and all(n is not None for n in ns) and all((n - ns[0]).length < 1e-4 for n in ns):
+                inner.append((v, ns[0]))
+            elif any(n is not None for n in ns):
+                edge.append(v.co.copy())
+        for v, n in inner:                                         # faded to nothing at the arris: no fold against the bevel
+            w = smooth(0.0, 0.07, min(((v.co - e).length for e in edge), default=1.0))
+            v.co += n * w * (0.036 * fbm(v.co * 5.0 + off, 3) - 0.01)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    lo = Vector([min(v.co[a] for v in bm.verts) for a in range(3)])
+    hi = Vector([max(v.co[a] for v in bm.verts) for a in range(3)])
+    tgt = (0.92 + 0.06 * (i % 2), 0.88 + 0.05 * (i % 3), 0.78 + 0.05 * i)       # the old chunks' footprint and height
+    vm = {}
+    for v in bm.verts:                                             # fit to it: the game's scatter scales are tuned to that box
+        p = v.co - lo
+        vm[v] = mk.bm.verts.new(Vector((p.x / (hi.x - lo.x) * tgt[0] - tgt[0] / 2, p.y / (hi.y - lo.y) * tgt[1] - tgt[1] / 2, 0.14 + p.z / (hi.z - lo.z) * tgt[2])))
+    for f in bm.faces:
+        mk.face([vm[v] for v in f.verts], 0, "stone")
+    bm.free()
     return mk, 1.5 if moss else 0.4
 
 
@@ -330,43 +392,106 @@ def rune_stone():
     for k, (z, w) in enumerate(spec):
         d = 0.32 - 0.04 * smooth(0.5, 1.4, z)
         rings.append(slab_ring(r, z, w, d, 0.07, 0.015 * math.sin(z * 3), 0.012, 0.03, 0.0, zoff if k >= 6 else None, 0.025 if k >= 5 else 0.0))
-    faces, vs = mk.loft(rings, hull=False)
+    faces, vs = mk.loft(rings, top=True, bot=True, hull=False)
     allv = [v for ring in vs for v in ring]
     jitter(mk, [v for v in allv if v.co.y < 0.1], 0.02, 3.0, 5)
+    # (1 Dec review: a rune stone with no runes.) Two staves of runes cut into the dressed face as V-deep grooves (exact boolean:
+    # the stone stays one closed solid), a border line framing them, each stroke a separate cut so strokes may cross.
+    cuts = []
+    front = lambda z: (0.32 - 0.04 * smooth(0.5, 1.4, z)) / 2
+    nrm = Vector((0, 1, 0))
+
+    def stroke(pts, w=0.012, d=0.008):
+        cuts.append(ps.groove_box([Vector((x, front(z), z)) for x, z in pts], nrm, w, d, 0.03))
+
+    stroke([(-0.3, 0.17), (-0.3, 1.0), (0.29, 1.02), (0.29, 0.17)], 0.012, 0.006)       # the frame, open at the foot like a door
+    glyphs = [
+        [[(0, 0), (0, 1.6)], [(0, 1.0), (0.6, 1.45)], [(0, 0.55), (0.6, 1.0)]],                    # fehu
+        [[(0, 0), (0, 1.6)], [(0, 1.15), (0.55, 0.8), (0, 0.45)]],                                   # thurisaz
+        [[(0, 0), (0, 1.6)], [(0, 1.6), (0.55, 1.2), (0, 0.85), (0.6, 0)]],                          # raido
+        [[(0.6, 1.5), (0, 1.0), (0.6, 0.5)]],                                                        # kaunan
+        [[(0, 0), (0, 1.6)], [(0.6, 0), (0.6, 1.6)], [(0, 1.2), (0.6, 0.6)]],                       # hagalaz
+        [[(0, 0), (0, 1.6)], [(0, 1.6), (0.55, 1.15)], [(0, 1.1), (0.55, 0.65)]],                   # ansuz
+        [[(0.3, 0), (0.3, 1.6)], [(0, 1.15), (0.3, 1.6), (0.6, 1.15)]],                             # tiwaz
+        [[(0, 0), (0, 1.6)], [(0, 1.6), (0.55, 1.25), (0, 0.9)], [(0, 0.9), (0.55, 0.45), (0, 0)]],  # berkanan
+        [[(0, 0), (0, 1.6)], [(0.6, 0), (0.6, 1.6)], [(0, 1.6), (0.6, 0.9)], [(0.6, 1.6), (0, 0.9)]],  # mannaz
+        [[(0.3, 0), (0.3, 1.6)], [(0.3, 0.9), (0.6, 1.35)], [(0.3, 0.9), (0.0, 1.35)]],             # algiz
+    ]
+    k = 0
+    for cx in (0.115, -0.125):                                     # read from the viewer's left: the front looks along +y, so +x is on the left
+        for i in range(5):
+            g = glyphs[(k * 3 + 1) % len(glyphs)]
+            k += 1
+            gz = 0.85 - i * 0.165
+            for poly in g:                                         # mirrored in x so the staves' branches face the reader's right
+                stroke([(cx + 0.03 - x * 0.1 + 0.004 * r.uniform(-1, 1), gz + z * 0.088) for x, z in poly], 0.016, 0.011)   # (2 Dec: 14 cm runes, 16 mm cut: they read from the path)
+    ps.carve(mk, cuts)
     return mk, 1.7
 
 
 def lectern_book():
-    """The open book on the lectern (the board's frame: rotated -0.45 about x at z 1.10). Two curled leaves, a spine, ink lines
-    standing a hair proud of the leaf. Pivot = the lectern's."""
+    """The open book on the lectern (the board's frame: rotated -0.45 about x at z 1.10). Pivot = the lectern's.
+    (1 Dec review: two loose page slabs with an open gap for a spine, no cover, faint lines.) A bound book: two leather boards
+    a little larger than the leaves, a round spine curving under the gutter that joins them, and on each board a page block
+    whose top swells up from the gutter and rolls over at the fore-edge; the text block of each page set as rows of words
+    in dark ink, a hair proud of the paper. All closed solids, touching where they are bound."""
     mk = Mk(211, "cloth")
     r = mk.r
     M = Matrix.Translation(Vector((0, 0, 1.10))) @ Matrix.Rotation(-0.45, 4, 'X')
-    z0, th = 0.062, 0.012
+    z0 = 0.062                                                     # the board's surface (the lectern's book rest)
+    bt, hy, cw = 0.005, 0.17, 0.155                                # board thickness, half height (along y), board width (x)
+    py, pw = 0.158, 0.143                                          # the leaves: half height, width
 
-    def lift(xa):
-        t = min(1.0, xa / 0.125)
-        return 0.022 * (1 - t) ** 2 + 0.014 * t ** 3
+    def page_top(xa):
+        """The leaves' top over the board at distance xa from the gutter: up out of the gutter, a soft swell, over at the edge."""
+        t = min(1.0, xa / pw)
+        return z0 + bt + 0.004 + 0.016 * math.sin(math.pi * min(1.0, t * 1.15) ** 0.7) * (1.0 - 0.25 * t)
 
     for sx in (-1.0, 1.0):
+        # the board: a slab with its outer corners eased
+        ring = [(0.006, -hy), (cw - 0.006, -hy), (cw, -hy + 0.006), (cw, hy - 0.006), (cw - 0.006, hy), (0.006, hy)]
+        bot = [mk.bm.verts.new(M @ Vector((sx * x, y, z0))) for x, y in ring]
+        top = [mk.bm.verts.new(M @ Vector((sx * x, y, z0 + bt))) for x, y in ring]
+        n = len(ring)
+        mk.face(bot[::-1] if sx > 0 else bot, TAG_LEATHER, "cloth")
+        mk.face(top if sx > 0 else top[::-1], TAG_LEATHER, "cloth")
+        for j in range(n):
+            q = [bot[j], bot[(j + 1) % n], top[(j + 1) % n], top[j]]
+            mk.face(q if sx > 0 else q[::-1], TAG_LEATHER, "cloth")
+        # the page block: sections across x, bottom on the board, top following page_top; the fore-edge rounded over
+        xs = [0.0015, 0.01, 0.03, 0.06, 0.09, 0.115, 0.132, pw - 0.004, pw]
         rings = []
-        for k in range(6):
-            xa = 0.012 + 0.125 * k / 5
-            x, zl = sx * xa, z0 + lift(xa)
-            rings.append([M @ Vector((x, -0.16, zl)), M @ Vector((x, 0.16, zl)), M @ Vector((x, 0.16, zl + th)), M @ Vector((x, -0.16, zl + th))])
+        for xa in xs:
+            zt = page_top(xa) if xa < pw - 0.005 else page_top(pw - 0.01) - (0.004 if xa < pw else 0.009)
+            zb = z0 + bt - 0.001
+            rings.append([M @ Vector((sx * xa, -py, zb)), M @ Vector((sx * xa, py, zb)), M @ Vector((sx * xa, py, zt)), M @ Vector((sx * xa, -py, zt))])
         mk.loft(rings if sx < 0 else list(reversed(rings)), top=True, bot=True, hull=False)
-        for i in range(7):                                         # ink lines
-            y = -0.12 + 0.04 * i
-            ln = 0.095 - (0.035 if i in (3, 6) else 0.0)
-            xa0, xa1 = 0.03, 0.03 + ln
-            zt = z0 + th + max(lift(xa0), lift(xa1)) * 1.0 + 0.0006
-            q = [(xa0, y - 0.004, zt), (xa1, y - 0.004, zt), (xa1, y + 0.004, zt), (xa0, y + 0.004, zt)]
-            vb = [mk.bm.verts.new(M @ Vector((sx * a_, b_, c_))) for a_, b_, c_ in q]
-            vt = [mk.bm.verts.new(M @ Vector((sx * a_, b_, c_ + 0.0012))) for a_, b_, c_ in q]
-            mk.face(list(reversed(vb)) if sx > 0 else vb, TAG_INK, "cloth")
-            mk.face(vt if sx > 0 else list(reversed(vt)), TAG_INK, "cloth")
-            for j in range(4):
-                mk.face([vb[j], vb[(j + 1) % 4], vt[(j + 1) % 4], vt[j]][::(1 if sx > 0 else -1)], TAG_INK, "cloth")
+        # the text: rows of words across the leaf, a margin all round
+        for i in range(19):                                        # the page's top is its -y edge (the rest slopes down to the reader)
+            y = -py + 0.026 + i * 0.0145
+            xa = 0.022
+            end = pw - 0.018 - (r.uniform(0.02, 0.07) if i in (5, 12, 18) else 0.0)
+            while xa < end - 0.008:
+                wl = min(end - xa, r.uniform(0.014, 0.04))
+                wr = []                                            # a word: a thin strip laid along the page's curve
+                for q in range(4):
+                    x = xa + wl * q / 3
+                    zt = page_top(x)
+                    wr.append([M @ Vector((sx * x, y - 0.0019, zt - 0.0012)), M @ Vector((sx * x, y + 0.0019, zt - 0.0012)),
+                               M @ Vector((sx * x, y + 0.0019, zt + 0.0005)), M @ Vector((sx * x, y - 0.0019, zt + 0.0005))])
+                mk.loft(wr if sx < 0 else wr[::-1], top=True, bot=True, tag=TAG_INK, hull=False)
+                xa += wl + 0.006
+    # the spine: a half round under the gutter, its ends flush with the boards, bound to both
+    rings = []
+    for y in (-hy, hy):
+        ring = []
+        for k in range(9):
+            a = math.pi * k / 8                                    # 0..pi under the gutter
+            ring.append(M @ Vector((math.cos(a) * 0.017, y, z0 + bt * 0.6 - math.sin(a) * 0.009)))
+        ring.append(M @ Vector((-0.012, y, z0 + bt * 0.6)))
+        ring.append(M @ Vector((0.012, y, z0 + bt * 0.6)))
+        rings.append(ring)
+    mk.loft(rings, top=True, bot=True, tag=TAG_LEATHER, hull=False)
     return mk, 1.0
 
 
@@ -447,6 +572,20 @@ def _keys_at(keys, z):
     return list(ks[-1] if z > ks[-1][0] else ks[0])
 
 
+def _SubField(B):
+    """A whole quad_sdf Field used as one primitive of another: its cuts stay inside it (a bowl's hollow, not the saint's chest)."""
+    import quad_sdf as Q
+
+    class _P(Q.Prim):
+        def __init__(self, f):
+            self.f = f
+            self.lo, self.hi = f.bounds(pad=0.0)
+
+        def __call__(self, P):
+            return self.f.eval(P)
+    return _P(B)
+
+
 def saint_field(variant):
     """A hooded saint, ~2.0 m, feet at z 0, facing +y. Crisp carved folds: two tiers of pleat cones (smooth-united with a tight blend, so the
     creases stay sharp) offset at the knee, a rope belt, a pooled hem; a cowl with the face in its shadow; sleeves; hands on one object per
@@ -466,35 +605,42 @@ def saint_field(variant):
     # broad folds of different widths: each starts at the belt or the knee, tapers and merges into the flat cloth between
     folds = [(30, 0.6, 0.085, 1.08), (58, 0.95, 0.06, 1.1), (80, 0.56, 0.115, 1.14), (108, 0.95, 0.07, 1.1), (131, 0.6, 0.13, 1.16),
              (158, 0.92, 0.075, 1.1), (190, 0.9, 0.11, 1.12), (232, 0.6, 0.15, 1.16), (274, 0.95, 0.12, 1.12), (318, 0.6, 0.1, 1.14), (352, 0.9, 0.075, 1.1)]
+    def sunk(p, th, rad):
+        """A fold's axis: on the robe's surface, pushed in so the fold stands proud by about half its radius, not a whole tube."""
+        n = Vector((math.cos(th), math.sin(th), 0.0))
+        return p - n * (rad * 0.4)
+
     for deg, ztop, rad, gr in folds:
         th = math.radians(deg + rr.uniform(-3, 3))
-        zb = rr.choice((0.02, 0.05, 0.1, 0.14))                      # the hem breaks unevenly
-        a_ = surf(zb, th, gr)
-        m_ = surf((zb + ztop) * 0.5, th + 0.05 * rr.uniform(-1, 1), 1.04)
-        b_ = surf(ztop, th, 1.0)
+        zb = rr.choice((0.02, 0.05, 0.1, 0.14))                      # (kept: the draw order of the seeded folds)
+        rad *= 0.8
+        a_ = sunk(surf(-0.06, th, 1.0), th, rad)                     # (1 Dec review: the folds' fat round ends stood on the hem as a ring of
+        m_ = sunk(surf((0.0 + ztop) * 0.5, th + 0.05 * rr.uniform(-1, 1), 1.0), th, rad * 0.62)    # balls.) They now run into the ground
+        b_ = sunk(surf(ztop, th, 1.0), th, 0.02)                     # cut and stand half proud of the cloth
         F.add(Q.RoundCone(a_, m_, rad, rad * 0.62), 0.02, "fold")
         F.add(Q.RoundCone(m_, b_, rad * 0.62, 0.02), 0.02, "fold")
     # one knee pushes the cloth forward, the folds draping from it
     F.add(Q.Ell((-0.085, 0.215, 0.62), (0.115, 0.1, 0.17), (0.35, 0.0, 0.0)), 0.07, "knee")
     F.add(Q.RoundCone((-0.085, 0.24, 0.5), (-0.1, 0.27, 0.2), 0.085, 0.07), 0.05, "knee")
-    # the pooled hem and a few heavy drops of cloth over it
-    F.add(Q.Ell((0, 0, 0.05), (0.45, 0.36, 0.07)), 0.05, "hem")
-    for i in range(6):
-        th = math.tau * i / 6 + 0.5 + rr.uniform(-0.3, 0.3)
-        sz = rr.uniform(0.07, 0.15)
-        F.add(Q.Ell((math.cos(th) * 0.42, math.sin(th) * 0.34, 0.05), (sz, sz * 0.8, 0.05), (0, 0, th)), 0.05, "hem")
+    # the hem: the cloth breaking on the ground in a low flare (the six round drops that sat on it read as a ring of balls)
+    F.add(Q.Ell((0, 0.01, 0.0), (0.41, 0.31, 0.07)), 0.08, "hem")
+    for i in range(6):                                              # (kept: the seeded sequence the head and the object draw from)
+        rr.uniform(-0.3, 0.3)
+        rr.uniform(0.07, 0.15)
     # the scapular hanging down the front, the rope belt with its knot and tails
-    F.add(Q.Box((0, 0.2, 0.86), (0.07, 0.026, 0.5), 0.01), 0.012, "stole")
+    # (2 Dec: it stopped square at the chest and read as a slab held there: it now runs up under the mantle, a band down the front)
+    F.add(Q.Box((0, 0.19, 0.92), (0.07, 0.022, 0.56), 0.01), 0.012, "stole")
     for i in range(16):
         t0, t1 = math.tau * i / 16, math.tau * (i + 1) / 16
         k = _keys_at(keys, 0.98)
-        F.add(Q.RoundCone(Vector((math.cos(t0) * (k[3] + 0.012), math.sin(t0) * (k[4] + 0.012), 0.98)), Vector((math.cos(t1) * (k[3] + 0.012), math.sin(t1) * (k[4] + 0.012), 0.98)), 0.019, 0.019), 0.01, "cord")
+        F.add(Q.RoundCone(Vector((math.cos(t0) * (k[3] + 0.006), math.sin(t0) * (k[4] + 0.006), 0.98)), Vector((math.cos(t1) * (k[3] + 0.006), math.sin(t1) * (k[4] + 0.006), 0.98)), 0.019, 0.019), 0.018, "cord")   # bedded in, a soft crease: a hairline slit under it pinched the mesh
     F.add(Q.Ell((0.07, 0.205, 0.98), (0.04, 0.03, 0.04)), 0.015, "cord")
     F.add(Q.RoundCone((0.06, 0.215, 0.95), (0.075, 0.235, 0.52), 0.017, 0.02), 0.01, "cord")
     F.add(Q.RoundCone((0.09, 0.21, 0.95), (0.11, 0.23, 0.6), 0.015, 0.017), 0.01, "cord")
     # the mantle over the shoulders
     F.add(Q.Ell((0, 0.0, 1.47), (0.31, 0.225, 0.14)), 0.05, "mantle")
-    F.add(Q.Ell((0, -0.1, 1.58), (0.2, 0.13, 0.2)), 0.07, "mantle")
+    if variant != 3:                                                # (the headless one's cowl lies thrown back instead)
+        F.add(Q.Ell((0, -0.1, 1.58), (0.2, 0.13, 0.2)), 0.07, "mantle")
     # arms: upper arms, wide sleeves forward, a hanging sleeve panel below the elbow
     for s in (-1.0, 1.0):
         sh, el = Vector((0.235 * s, 0.0, 1.47)), Vector((0.27 * s, 0.05, 1.12))
@@ -513,12 +659,19 @@ def saint_field(variant):
     # the object
     ox, oy, oz = 0.0, 0.31, 1.12
     if variant == 0:
-        F.add(Q.Ell((0, 0.33, 1.1), (0.12, 0.12, 0.045)), 0.03, "bowl")
-        F.add(Q.RoundCone((0, 0.33, 1.11), (0, 0.33, 1.185), 0.095, 0.17), 0.02, "bowl")
-        F.sub(Q.Ell((0, 0.33, 1.235), (0.15, 0.15, 0.07)), 0.015)
+        # (1 Dec review: the offering read as shredded, then as a ball: the flared cone's round end closed over the hollow.) A
+        # shallow bowl on a foot, open at the top, its rim a clean lip, the coals heaped low inside it.
+        # (2 Dec: the rim's flat cut was a field-wide box, 0.6 m square: it sliced a flat notch across the chest and sleeves.)
+        # The bowl is now its own small field, cut there, and joined to the saint whole.
+        B = Q.Field()
+        B.add(Q.RoundCone((0, 0.33, 1.05), (0, 0.33, 1.09), 0.045, 0.06), 0.015, "bowl")
+        B.add(Q.Ell((0, 0.33, 1.19), (0.15, 0.15, 0.1)), 0.015, "bowl")
+        B.sub(Q.Box((0, 0.33, 1.3), (0.3, 0.3, 0.09), 0.0), 0.006)
+        B.sub(Q.Ell((0, 0.33, 1.205), (0.122, 0.122, 0.075)), 0.008)
+        F.add(_SubField(B), 0.012, "bowl")
         for q in range(7):
             ca = q * 0.9
-            F.add(Q.Ell((math.cos(ca) * 0.06 * (q > 0), 0.33 + math.sin(ca) * 0.06 * (q > 0), 1.16), (0.04, 0.04, 0.025)), 0.02, "coals")
+            F.add(Q.Ell((math.cos(ca) * 0.06 * (q > 0), 0.33 + math.sin(ca) * 0.06 * (q > 0), 1.17), (0.04, 0.04, 0.025)), 0.02, "coals")
     elif variant == 1:                                              # a lantern: a frame with its windows cut, a pyramid hat, a ring
         F.add(Q.Box((ox, oy, oz + 0.03), (0.065, 0.065, 0.1), 0.008), 0.01, "lantern")
         F.sub(Q.Box((ox, oy, oz + 0.03), (0.047, 0.1, 0.075), 0.004), 0.004)
@@ -541,13 +694,21 @@ def saint_field(variant):
         F.add(Q.Ell((0, 0.31, 1.15), (0.028, 0.028, 0.028)), 0.006, "sword")
     # the head: a pointed cowl, the face deep in its shadow, or a broken neck
     if variant == 3:
-        F.add(Q.RoundCone((0, 0, 1.55), (0, 0, 1.69), 0.13, 0.095), 0.04, "neck")
-        F.sub(Q.Box((0.0, 0.0, 1.8), (0.2, 0.2, 0.1), 0.01, (0.3, 0.2, 0.0)), 0.01)
+        # (1 Dec review: a ragged melted top.) The head struck off: the cowl thrown back in folds on the shoulders, a neck stump
+        # broken across on a slant, the break stepped where the stone sheared, not sanded smooth.
+        F.add(Q.Ell((0, -0.1, 1.53), (0.22, 0.15, 0.11)), 0.06, "hood")
+        F.add(Q.RoundCone((-0.16, -0.05, 1.5), (0.0, -0.17, 1.56), 0.06, 0.05), 0.04, "hood")
+        F.add(Q.RoundCone((0.16, -0.05, 1.5), (0.0, -0.17, 1.56), 0.06, 0.05), 0.04, "hood")
+        F.add(Q.RoundCone((0, 0.01, 1.5), (0, 0.02, 1.84), 0.088, 0.074), 0.035, "neck")
+        F.sub(Q.Box((0.0, 0.0, 1.87), (0.2, 0.2, 0.1), 0.0, (0.28, 0.16, 0.0)), 0.003)
+        F.sub(Q.Box((0.055, 0.035, 1.79), (0.04, 0.09, 0.022), 0.0, (0.1, -0.2, 0.4)), 0.003)
+        F.sub(Q.Box((-0.05, -0.045, 1.775), (0.035, 0.05, 0.016), 0.0, (-0.3, 0.1, 0.9)), 0.003)
     else:
         F.add(Q.Ell((0, -0.04, 1.78), (0.185, 0.19, 0.22)), 0.05, "hood")
         F.add(Q.RoundCone((0, -0.06, 1.86), (0, -0.13, 2.02), 0.11, 0.03), 0.06, "hood")
-        F.add(Q.RoundCone((-0.17, 0.02, 1.66), (-0.14, 0.12, 1.84), 0.04, 0.035), 0.02, "hood")    # the cowl's rolled edge
-        F.add(Q.RoundCone((0.17, 0.02, 1.66), (0.14, 0.12, 1.84), 0.04, 0.035), 0.02, "hood")
+        for s in (-1.0, 1.0):                                       # the cowl's rolled edge down the cheeks, under the crown's line
+            F.add(Q.RoundCone((0.165 * s, 0.04, 1.6), (0.135 * s, 0.095, 1.73), 0.034, 0.028), 0.04, "hood")    # (the old roll stood up
+                                                                                                                  # past the crown: bear ears)
         F.sub(Q.Ell((0, 0.235, 1.775), (0.15, 0.13, 0.19)), 0.025)
         F.add(Q.Ell((0, 0.04, 1.76), (0.095, 0.1, 0.135)), 0.02, "face")
         F.add(Q.Ell((0, 0.115, 1.805), (0.08, 0.035, 0.02)), 0.025, "face")
@@ -614,9 +775,53 @@ def sdf_into(mk, F, voxel, target, st, ao_samples=(0.03, 0.08, 0.16), wear=0.002
     return bv
 
 
+def mend_sheets(bm):
+    """Where two sheets of a sculpt touch (edges of 4 faces, bowtie verts): open the touch, cap each sheet. True when clean."""
+    for it in range(8):
+        bad = [v for v in bm.verts if not v.is_manifold or any(len(e.link_faces) != 2 for e in v.link_edges)]
+        if not bad:
+            break
+        ring = set(bad)
+        for _ in range(1 + it // 2):
+            ring |= {w for v in ring for e in v.link_edges for w in e.verts}
+        bmesh.ops.delete(bm, geom=list({f for v in ring for f in v.link_faces}), context='FACES')
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
+        for _ in range(6):                # a hole whose outline runs through a vertex twice fills folded: widen it there first
+            pin = [v for v in bm.verts if sum(1 for e in v.link_edges if len(e.link_faces) == 1) > 2]
+            if not pin:
+                break
+            bmesh.ops.delete(bm, geom=list({f for v in pin for f in v.link_faces}), context='FACES')
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+            bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if len(e.link_faces) == 1], sides=0)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    dup = {}
+    for f in bm.faces:                    # a fill whose outline ran through a vertex twice folds a zero-thickness flap: two faces
+        dup.setdefault(frozenset(f.verts), []).append(f)            # on the same corners; drop both
+    bmesh.ops.delete(bm, geom=[f for fs in dup.values() if len(fs) > 1 for f in fs], context='FACES_ONLY')
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    return all(len(e.link_faces) == 2 for e in bm.edges) and all(v.is_manifold for v in bm.verts)
+
+
 def saint(variant):
+    import quad_sdf as Q
     mk = Mk(400 + variant, "hewn")
-    sdf_into(mk, saint_field(variant), 0.013, 9000, "hewn")
+    F = saint_field(variant)
+    F.sub(Q.Box((0.0, 0.0, -0.5), (2.0, 2.0, 0.5), 0.0), 0.002)    # a flat closed foot on the plinth (the grid's edge left it open)
+    bv = sdf_into(mk, F, 0.013, 9000, "hewn")
+    # the decimation leaves a few pinched spots (edges shared by 3+ faces, slits): cut them loose and close what is left open
+    bm = mk.bm
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+    for _ in range(3):
+        if mend_sheets(bm):
+            break
+    for f in bm.faces:
+        if f[mk.sk] == 0:
+            f[mk.sk] = ps.SETS.index("hewn") + 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return mk, 1.1
 
 
@@ -659,23 +864,47 @@ def lathe_x(mk, prof, n=8, st=None, tag=0, M=None, j=0.0, r=None):
     return vs
 
 
+def band_x(mk, prof, n=24, st=None, tag=0, M=None):
+    """A closed ring solid about the x axis: prof = a closed loop of (x, radius) points (counter-clockwise in x-r), swept all
+    the way round. No caps, no seam: a tyre or a hoop."""
+    if st:
+        mk.cur = st
+    m = len(prof)
+    rings = []
+    for k in range(n):
+        a = math.tau * k / n
+        rings.append([mk.bm.verts.new(Vector((x, math.cos(a) * q, math.sin(a) * q))) for x, q in prof])
+    for k in range(n):
+        A, B = rings[k], rings[(k + 1) % n]
+        for i in range(m):
+            j = (i + 1) % m
+            mk.face([A[i], A[j], B[j], B[i]], tag, st or mk.cur)
+    vs = [v for ring in rings for v in ring]
+    if M is not None:
+        put(mk, vs, M)
+    return vs
+
+
 def wheel(mk, M, r=0.55, seed=3):
-    """A spoked cart wheel, axle along local x, rolling on local y-z: felloes, an iron tyre, eight spokes, a hub."""
+    """A spoked cart wheel, axle along local x, rolling on local y-z: felloes, an iron tyre, eight spokes, a hub.
+    (1 Dec review: the tyre was an open strip with a dark gap all round it, and the felloes had gaps between them.) The eight
+    felloes now butt end to end (each runs a hair into the next: a joint line, no gap) and the tyre is a closed iron band
+    shrunk on round them, its inner face sunk into the felloes' rim."""
     rn = random.Random(seed)
     nf = 8
-    rm = r * 0.9
+    tt = 0.013                                                     # tyre thickness (radial)
+    rm = r - tt - 0.0275 + 0.0035                                  # felloe centre line: its outer face 3.5 mm into the tyre's inner face
     for i in range(nf):
-        a0 = math.tau * i / nf + 0.02
-        a1 = math.tau * (i + 1) / nf - 0.02
+        a0 = math.tau * i / nf - 0.012
+        a1 = math.tau * (i + 1) / nf + 0.012
         path = []
-        for t in (0.0, 0.33, 0.66, 1.0):
-            a = a0 + (a1 - a0) * t
+        for t in range(7):                                         # fine enough that the chord never pulls clear of the tyre
+            a = a0 + (a1 - a0) * t / 6
             path.append(Vector((0.0, math.cos(a) * rm, math.sin(a) * rm)))
-        _, vs = sweep(mk, path, [(0.042, 0.032)] * 4, 6, 0.6, "timber", 0, True, True, 0.0, Vector((1, 0, 0)), rn, 0.003)
+        _, vs = sweep(mk, path, [(0.042, 0.03)] * 7, 6, 0.6, "timber", 0, True, True, 0.0, Vector((1, 0, 0)), rn, 0.001)
         put(mk, vs, M)
-    path = [Vector((0.0, math.cos(math.tau * k / 18) * r, math.sin(math.tau * k / 18) * r)) for k in range(19)]
-    _, vs = sweep(mk, path, [(0.046, 0.012)] * 19, 4, 0.5, "iron", TAG_IRONBAND, False, False, 0.0, Vector((1, 0, 0)))
-    put(mk, vs, M)
+    ri = r - tt
+    band_x(mk, [(-0.046, ri), (0.046, ri), (0.046, r - 0.003), (0.04, r), (-0.04, r), (-0.046, r - 0.003)], 48, "iron", TAG_IRONBAND, M)
     for i in range(8):
         a = math.tau * i / 8 + 0.1
         d = Vector((0.0, math.cos(a), math.sin(a)))
@@ -841,8 +1070,8 @@ def lamp_post(lit):
     for sx in (-0.1, 0.1):                                         # the cage: four posts, top and bottom plates
         for sy in (-0.1, 0.1):
             sweep(mk, [Vector((sx, ly + sy, lz - 0.15)), Vector((sx, ly + sy, lz + 0.2))], [(0.013, 0.013)] * 2, 4, 0.9, "iron", 0, True, True)
-    pillow(mk, Vector((0, ly, lz + 0.2)), (0.26, 0.26, 0.035), 0.0, 476, 0.01, 0.002, "iron", lite=True)
-    pillow(mk, Vector((0, ly, lz - 0.16)), (0.22, 0.22, 0.035), 0.0, 477, 0.01, 0.002, "iron", lite=True)
+    pillow(mk, Vector((0, ly, lz + 0.2)), (0.26, 0.26, 0.035), 0.0, 476, 0.01, 0.002, "iron", lite=False)     # closed: its underside is seen (1 Dec)
+    pillow(mk, Vector((0, ly, lz - 0.16)), (0.22, 0.22, 0.035), 0.0, 477, 0.01, 0.002, "iron", lite=False)     # closed: its underside is seen (1 Dec)
     hat = [ring_poly(8, rad, rad, z, 0, ly, math.pi / 8, 1.0) for z, rad in ((lz + 0.215, 0.15), (lz + 0.25, 0.1), (lz + 0.3, 0.035), (lz + 0.33, 0.012))]
     mk.cur = "iron"
     mk.loft(hat, top=True, bot=True, hull=False)
@@ -858,15 +1087,17 @@ def lamp_post(lit):
 
 # --- the bench ---------------------------------------------------------------------------------------------------------
 def bench():
+    """(1 Dec review: the seat floated 2 cm over the legs and the feet were open underneath.) The legs now run up into the
+    plank's underside and the feet are closed blocks."""
     mk = Mk(480, "timber")
     r = mk.r
     vs = pillow(mk, Vector((0, 0, 0.44)), (1.6, 0.38, 0.08), 0.0, 481, 0.02, 0.006, "timber", chip=0.012)
     for sx in (-0.6, 0.6):
-        pillow(mk, Vector((sx, 0, 0.19)), (0.22, 0.34, 0.37), r.uniform(-0.04, 0.04), r.randrange(99), 0.035, 0.007, "hewn", chip=0.01, tilt=(0.0, r.uniform(-0.02, 0.02)))
-        pillow(mk, Vector((sx, 0, 0.035)), (0.27, 0.4, 0.07), 0.0, r.randrange(99), 0.03, 0.005, "hewn", lite=True)
+        pillow(mk, Vector((sx, 0, 0.21)), (0.22, 0.34, 0.41), r.uniform(-0.04, 0.04), r.randrange(99), 0.035, 0.007, "hewn", chip=0.01, tilt=(0.0, r.uniform(-0.02, 0.02)))
+        pillow(mk, Vector((sx, 0, 0.035)), (0.27, 0.4, 0.07), 0.0, r.randrange(99), 0.03, 0.005, "hewn")
     for sx in (-0.6, 0.6):
         for sy in (-0.1, 0.1):
-            beam(mk, (sx, sy, 0.46), (sx, sy, 0.5), 0.014, 0.014, "iron", 482, None, 6, 0.8)
+            beam(mk, (sx, sy, 0.43), (sx, sy, 0.488), 0.014, 0.014, "iron", 482, None, 6, 0.8)      # peg heads just proud of the seat
     return mk, 1.0
 
 
@@ -934,7 +1165,7 @@ for _m in (True, False):
     _t = "m" if _m else "p"
     for _i, _l in enumerate("abcd"):
         reg("field_%s_%s" % (_l, _t), (lambda i=_i, m=_m: field_stone(i, m)), ("stone",), 70.0)
-        reg("rubble_%s_%s" % (_l, _t), (lambda i=_i, m=_m: rubble_chunk(i, m)), (), 40.0)
+        reg("rubble_%s_%s" % (_l, _t), (lambda i=_i, m=_m: rubble_chunk(i, m)), (), 14.0)   # (the broken faces' grain drawn sharp)
     for _i, _l in enumerate("abc"):
         reg("wall_%s_%s" % (_l, _t), (lambda i=_i, m=_m: wall_body(700 + i * 11, m)))
     reg("wall_stump_" + _t, (lambda m=_m: wall_body(790, m, stump=True)))

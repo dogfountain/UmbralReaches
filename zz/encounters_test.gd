@@ -10,6 +10,7 @@ extends Node
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Variants := preload("res://core/life/encounters/variants.gd")
 const Elites := preload("res://core/life/encounters/elites.gd")
+const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 
 var p: Player
 var main: Node
@@ -192,6 +193,21 @@ func _open_spot(cands: Array) -> Vector3:
 		var g := _ground(c.x, c.y)
 		if bool(d.call("spot_ok", g)) and not LightGrid.is_lit(g):
 			return g
+		print("ENCTEST tide spot %s skipped: fair %s, lit %s, site %s, rules %s" % [g, d.call("fair_ground", g), LightGrid.is_lit(g) or LightGrid.repel(g, 4.0) != Vector3.ZERO,
+			WorldLanes.site_at(Vector2(g.x, g.z), 0.8), SpawnRules.assess(p.get_world_3d().direct_space_state, g).why])
+	# (2 Dec) the hand-picked spots go stale as the land is dressed (FloraBody stones, ways, sites): the same checks on a 5 m
+	# grid out to 30 m round each, as enemy_ai_test._scan; the log names the spot found
+	for c: Vector2 in cands:
+		for r in range(1, 7):
+			for iz in range(-r, r + 1):
+				for ix in range(-r, r + 1):
+					if maxi(absi(ix), absi(iz)) != r:
+						continue
+					var q := c + Vector2(ix, iz) * 5.0
+					var g := _ground(q.x, q.y)
+					if bool(d.call("spot_ok", g)) and not LightGrid.is_lit(g):
+						print("ENCTEST tide spot found by the scan at %s: add it to the candidates" % q)
+						return g
 	return Vector3.INF
 
 

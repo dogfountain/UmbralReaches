@@ -271,7 +271,7 @@ def runes():
         ac = BREAK_A + 0.18 * math.sin(z * 0.9)
         for side in (-1, 1):
             a = ac + side * (0.16 + 0.05 * rnd.random())
-            r = prof(OUTER, z) + bands(z) + 0.025
+            r = prof(OUTER, z) + bands(z) + 0.006           # (6 mm proud: laid on the bronze; 2.5 cm hovered, the model audit)
             for s in range(rnd.randint(2, 3)):
                 zz = z + s * 0.12
                 ln = rnd.uniform(0.12, 0.26)
@@ -280,7 +280,12 @@ def runes():
                 t = Vector((-math.sin(a), math.cos(a), 0.0)) * math.cos(tilt) * ln + Vector((0, 0, math.sin(tilt) * ln))
                 nrm = Vector((math.cos(a), math.sin(a), 0.0))
                 w = t.cross(nrm).normalized() * 0.025
-                vs = [bm.verts.new(m @ q) for q in (p0 - w, p0 + w, p0 + t + w, p0 + t - w)]
+                qs = []
+                for q in (p0 - w, p0 + w, p0 + t + w, p0 + t - w):       # each corner laid on the bronze at its own height (bands)
+                    rq = prof(OUTER, q.z) + bands(q.z) + 0.006
+                    h = Vector((q.x, q.y, 0.0))
+                    qs.append(h.normalized() * rq + Vector((0, 0, q.z)) if h.length > 1e-6 else q)
+                vs = [bm.verts.new(m @ q) for q in qs]
                 f = bm.faces.new(vs)
                 for l in f.loops:
                     l[col] = (0.55, 0.75, 1.0, 1.0)
@@ -370,6 +375,23 @@ def far():
         f = bm.faces.new((rings[0][(k + 1) % seg], rings[0][k], inner[k], inner[(k + 1) % seg]))
         for l in f.loops:
             l[col] = (0.08, 0.07, 0.06, 1.0)
+    # (1 Dec, the model audit: the mouth was open onto the outer shell's back, magenta) the bell's inner wall on its INNER profile,
+    # closed under the crown: dark bronze, a solid you look into
+    prev = inner
+    zi = [1.6, 4.2, 7.8, 9.2]
+    for z in zi:
+        r = prof(INNER, z)
+        ring = [bm.verts.new(m @ Vector((math.cos(2 * math.pi * k / seg) * r, math.sin(2 * math.pi * k / seg) * r, z))) for k in range(seg)]
+        for k in range(seg):
+            f = bm.faces.new((prev[k], ring[k], ring[(k + 1) % seg], prev[(k + 1) % seg]))
+            for l in f.loops:
+                l[col] = (0.06, 0.055, 0.045, 1.0)
+        prev = ring
+    ci = bm.verts.new(m @ Vector((0, 0, 9.5)))
+    for k in range(seg):
+        f = bm.faces.new((prev[k], ci, prev[(k + 1) % seg]))
+        for l in f.loops:
+            l[col] = (0.05, 0.045, 0.04, 1.0)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return bm
 

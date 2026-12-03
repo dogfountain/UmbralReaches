@@ -6,7 +6,7 @@ extends RefCounted
 ## bones and dead leaves round the rims of the boss floors; rubble and leaves at the wall's breaches.
 ## Nothing is placed on a walk lane (the villagers' nav edges, a path, the squares' lanes), near an
 ## interactable or a fire, on anything that is not bare terrain, or where a collider is. One
-## MultiMesh per (zone, kind), no collision, visibility range with fade. Meshes: site_props.gd.
+## MultiMesh per (zone, kind), a box or cylinder each on PROPS (prop_solids.gd; not the flat and the bones), visibility range with fade. Meshes: site_props.gd.
 ##   godot --path . -- --realm-modules=...,dress   (it needs the village for the lanes)
 
 const Footing := preload("res://core/world/footing.gd")
@@ -16,6 +16,8 @@ const Zones := preload("res://core/world/realm/dress_zones.gd")
 const VillageScript := preload("res://core/life/village/village.gd")
 const PlacementCacheRef := preload("res://core/world/realm/placement_cache.gd")
 const FloraRef := preload("res://core/world/realm/realm_flora.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 
 const LANE_MARGIN := 0.9               ## clear of a walk lane's centreline by this plus the prop's radius
 const KEEP_OFF := 1.7                  ## from an interactable, a fire, a lamp, a stall
@@ -25,6 +27,7 @@ const FOOT := {"crate": 0.45, "barrel": 0.36, "sack": 0.3, "firewood": 0.62, "be
 	"stall": 1.5, "stall2": 1.5, "stall3": 1.5, "cross": 1.9, "saltheap": 0.9, "trestle": 0.95, "goods": 1.0, "loadcart": 1.3}
 const SMALL := ["straw", "leaf", "kindling", "bucket", "bone", "rib", "skull", "stone", "stone2", "rubble", "rubble2", "flag", "flag2"]
 const FLAT := ["straw", "leaf", "flag", "flag2", "kindling"]      ## lie on the ground: slopes do not matter
+const SOFT := ["bone", "rib", "skull"]                            ## (with FLAT) walked over: no collider (PropSolids)
 
 static var stats: Dictionary = {}      ## zone id -> {kind: count} (last build; tests)
 static var build_ms := 0
@@ -104,6 +107,26 @@ static func build(root: Node) -> void:
 	print("SITE_DRESS %d props in %d ms: %s" % [total, build_ms, line])
 
 
+## Does `n` (or the person it rides on: a peddler's Trade spot) walk about? (2 Dec, zz/rebuild_test: bodies 5629 then 5630) The
+## wayfarers, the watch's patrols and the roaming folk are villager.gd people taken out of the "villager" group, and a horse strolls
+## its paddock: where they stood when the dress ran moved its keep-outs, so the stored spots never matched (site_dress missed on every
+## boot) and the fire by Reedholm's landing was dressed with 19 props on one build and 25 on another (with its solids since 1 Dec).
+## (T-FLAKY-1, 2 Dec, probed: still 19 then 25 at ReedFire. The one keep-out that differed between the builds was an interactable
+## at (-476, 438), by Reedholm's landing, kept on the first and gone on the second: Reedholm's stall-keeper's Trade spot (trade_spot.gd,
+## a child of the person). folk_actor.gd people are plain Node3Ds the clock moves about (indoors at night, out by day), so where
+## the spot stood, or whether it stood at all, went with the hour and the build's timing.)
+const WALKERS := ["res://core/life/village/villager.gd", "res://core/world/mount/horse.gd", "res://core/items/loot_bag.gd",
+	"res://core/life/folk/folk_actor.gd"]
+static func _walker(n: Node) -> bool:
+	for q: Node in [n, n.get_parent()]:
+		var sc := q.get_script() as Script if q != null else null
+		while sc != null:
+			if sc.resource_path in WALKERS:
+				return true
+			sc = sc.get_base_script()
+	return false
+
+
 static var _zones_hit: Variant = null     ## the stored spots by zone id, or null (search)
 static var _zones_solved := {}             ## zone id -> the spots a search found (stored when the build ends)
 ## zone id -> [xz, radius] of the props it stood: the settle life (lines, banners) keeps off them (30 Nov sweep: _free
@@ -168,11 +191,17 @@ static func _gather(root: Node) -> void:
 				_avoid.append(Vector2(lp.x, lp.z))
 	# (the villagers are not kept clear of: they walk the lanes and stand at the nav nodes, both already kept clear of, and where one stands
 	# when the dress runs depends on the clock, so a result that read them could never be stored and found again)
+	# (T-FLAKY-1, 2 Dec: a light or a pickup carried by anything that moves (a folk actor's lantern, a body on a path) stood somewhere
+	# else on each build, and the group's order is the order things were added: the kept-clear list, and so the stored key and the
+	# fire by Reedholm's landing, changed between builds. Only things that stay put are kept clear of, snapped and sorted.)
+	var still: Array[Vector2] = []
 	for g: String in [Groups.INTERACTABLE, Groups.BRAZIER, Groups.LIGHT_SOURCE]:
 		for n in root.get_tree().get_nodes_in_group(g):
-			if n is Node3D and not n.is_in_group(&"villager"):
+			if n is Node3D and not n.is_in_group(&"villager") and not _moves(n):
 				var gp := (n as Node3D).global_position
-				_avoid.append(Vector2(gp.x, gp.z))
+				still.append(Vector2(gp.x, gp.z).snapped(Vector2.ONE * 0.25))
+	still.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	_avoid.append_array(still)
 	for p: Dictionary in WorldLanes.portals:
 		var at: Vector3 = p.at
 		_avoid.append(Vector2(at.x, at.z))
@@ -287,6 +316,13 @@ static func _ground(p: Vector2) -> Dictionary:
 	var gy := RealmLayout.ground(_space, p.x, p.y)
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, gy + 2.2, p.y), Vector3(p.x, gy - 1.2, p.y), Layers.WORLD | Layers.PROPS)
 	var h := _space.intersect_ray(ray)
+	var past: Array[RID] = []
+	for k in 3:                                    # (through a passer-by: where one walked when the dress ran is the clock's, not the land's)
+		if h.is_empty() or not _passing(h.collider as Node):
+			break
+		past.append(h.rid)
+		ray.exclude = past
+		h = _space.intersect_ray(ray)
 	if h.is_empty():
 		return {}
 	var c := h.collider as Node
@@ -306,9 +342,25 @@ static func _blocked(p: Vector3, rad: float, awning := false) -> bool:
 		_q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.95)
 	for h in _space.intersect_shape(_q, 64):                  # (room for the terrain's faces and a rock: with a few, which came first was Jolt's order)
 		var c := h.collider as Node
-		if c and not String(c.name).begins_with("Terrain"):
+		if c and not String(c.name).begins_with("Terrain") and not _passing(c):
 			return true
 	return false
+
+
+## A body that moves about (a person's or a horse's capsule, a foe): not the land's, so not what the dress keeps off (its spots are
+## stored and must come out the same whatever the clock was).
+## Does `n` ride on something that moves (a walker, a body the physics or a script moves, a path follower)?
+static func _moves(n: Node) -> bool:
+	var q := n
+	while q != null:
+		if q is CharacterBody3D or q is AnimatableBody3D or q is RigidBody3D or q is PathFollow3D or q.is_in_group(&"villager") or _walker(q):
+			return true
+		q = q.get_parent()
+	return false
+
+
+static func _passing(c: Node) -> bool:
+	return c is CharacterBody3D or c is AnimatableBody3D or c is RigidBody3D or (c != null and _walker(c.get_parent()))
 
 
 static func _ring(c: Vector2, d: float, ang: float) -> Vector2:
@@ -659,8 +711,10 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 			for v: int in by_v:
 				for part: Dictionary in vs[v]:
 					groups.append({"mesh": part.mesh, "mat": part.mat, "idx": by_v[v]})
+				if not (vs[v] as Array).is_empty():
+					groups[groups.size() - (vs[v] as Array).size()]["solid"] = PropSolids.box_of(vs[v])   # (one collider a prop, on its first part)
 		else:
-			groups.append({"mesh": d.mesh, "mat": d.mat, "idx": range(list.size())})
+			groups.append({"mesh": d.mesh, "mat": d.mat, "idx": range(list.size()), "solid": (d.mesh as Mesh).get_aabb()})
 		for g: Dictionary in groups:
 			var idx: Array = g.idx
 			var mm := MultiMesh.new()
@@ -688,4 +742,15 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 			mmi.set_meta("site_owned", true)
 			mmi.add_to_group(Groups.CULL_SKIP)
 			zone.add_child(mmi)
+			if g.has("solid") and kind not in FLAT and kind not in SOFT:
+				# (1 Dec, the collide audit: the dress had no collision, so its crates, barrels, stalls and rubble were walked through)
+				var xfs: Array = []
+				for k in idx.size():
+					var sx: Transform3D = list[idx[k]][0]
+					xfs.append(Transform3D(sx.basis, sx.origin - zone.position))
+				# a stall: its counter, back and awning, not one box round the whole (it sealed the space under the cloth, 1 Dec)
+				var sb := (Shelter.stall_bodies(zone, xfs, true, "Solid_" + kind) if not PropSolids.off() else null) if kind.begins_with("stall") \
+					else PropSolids.add(zone, g.solid, xfs, "Solid_" + kind)
+				if sb != null:
+					mmi.set_meta(&"solids", sb)
 		stats[id][kind] = list.size()

@@ -35,8 +35,46 @@ const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const NightReg := preload("res://core/world/night_life/night_registry.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
-## The lit coals' emission (the cold ones 0.35): they stay gold-orange under AgX, not a white blob (were 4.0, then 1.6)
+## The lit coals' emission (the cold ones 0): they stay gold-orange under AgX, not a white blob (were 4.0, then 1.6)
 const COAL_GLOW := 0.85
+const COAL_LAYER := 1 << 13                ## render layer 14: the coal bed, left out of its own fire's light (nothing else uses it)
+static var _ember_tex: Texture2D
+
+
+## The coal bed's ember mask, shared: cellular noise, black on the lumps, bright in the seams between them.
+static func ember_mask() -> Texture2D:
+	if _ember_tex == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		n.frequency = 0.06
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color.WHITE)
+		ramp.set_color(1, Color.BLACK)
+		ramp.set_offset(1, 0.2)
+		ramp.add_point(0.07, Color(0.6, 0.6, 0.6))      # (1 Dec still: 0.45 lit most of the lump: a pale peach bed; the seams only now)
+		var t := NoiseTexture2D.new()
+		t.width = 128
+		t.height = 128
+		t.seamless = true
+		t.noise = n
+		t.color_ramp = ramp
+		_ember_tex = t
+	return _ember_tex
+
+
+## The kit's "coals" (OssKit.mat; 1 Dec, section 3: "glow"'s coal mottle drew square cells on top and a leaded lattice on the sides,
+## a yellow checker with X marks at the Keg's hearth): a lit brazier bed's look, world-triplanar (the kit's boxes have no UVs).
+static func kit_coals(m: StandardMaterial3D) -> void:
+	m.albedo_color = Color(0.085, 0.075, 0.07)
+	m.roughness = 1.0
+	m.emission_enabled = true
+	m.emission_texture = ember_mask()
+	m.emission = Color(1.0, 0.36, 0.08)
+	m.emission_energy_multiplier = COAL_GLOW
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * 3.0
 
 
 func _ready() -> void:
@@ -71,7 +109,18 @@ func _ready() -> void:
 	_light.set_meta("light_class", "beacon")
 	LightPolicy.apply_fade(_light)
 	_coal_mat = (_coals.material_override as StandardMaterial3D).duplicate()
+	# (1 Dec: coals.tres glows 0.35 everywhere, so a cold bed drew as a flat orange disc) dark coal and ash, lit only in the
+	# cracks of a cellular mask: cold the mask is off (energy 0), lit the embers glow under the flame
+	_coal_mat.albedo_color = Color(0.085, 0.075, 0.07)
+	_coal_mat.roughness = 1.0
+	_coal_mat.emission_texture = ember_mask()
+	_coal_mat.emission = Color(1.0, 0.36, 0.08)       # a deep ember orange in the seams
+	_coal_mat.uv1_triplanar = true                   # (the bed's own UVs drew the mask as one flat orange)
+	_coal_mat.uv1_scale = Vector3.ONE * 3.0
 	_coals.material_override = _coal_mat
+	# the bed is not lit by its own fire (0.7 m under the light it drew as a flat peach disc, the 1 Dec still): its glow is its seams
+	_coals.layers = COAL_LAYER
+	_light.light_cull_mask &= ~COAL_LAYER
 	_set_lit(start_lit, false)
 	_crackle = AudioStreamPlayer3D.new()
 	_crackle.bus = &"Ambience"
@@ -210,7 +259,9 @@ func _loop_start() -> float:
 ## The light's range over the pool's (LL-32, verified 30 Nov: the visible light reaches 1.25 x the sanctuary once the beacon
 ## policy's x1.4 is divided out, where an omni light's falloff leaves the bright edge at about the sanctuary's own; the audit's
 ## 15.4 m against 11 was from before _set_lit used _pool_range, and set_reach dropped the 1.25, now it keeps it).
-const POOL_PAST := 1.25
+## (1 Dec: 1.25 -> 1.05 with the beacon's steeper falloff, LightPolicy.ILLUM: the light's window ends at 11.5 m, the canopies past the
+## sanctuary no longer take its tail)
+const POOL_PAST := 1.05
 ## A lit fire in rain hisses (WX-22): the rain bed on the fire, pitched up, as loud as the rain at the camera is heavy.
 const HISS := preload("res://art/audio/weather/rain_water.ogg")
 var _hiss: AudioStreamPlayer3D
@@ -311,10 +362,10 @@ func _set_lit(on: bool, animate: bool) -> void:
 	if animate:
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(self, "_energy", target_energy, 0.8).from(0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_coal_mat, "emission_energy_multiplier", COAL_GLOW, 0.8).from(0.35)
+		tw.tween_property(_coal_mat, "emission_energy_multiplier", COAL_GLOW, 0.8).from(0.0)
 	else:
 		_energy = target_energy
-		_coal_mat.emission_energy_multiplier = COAL_GLOW if on else 0.35
+		_coal_mat.emission_energy_multiplier = COAL_GLOW if on else 0.0
 	if _crackle:
 		if on:
 			_crackle.volume_db = -30.0 if animate else 0.0
@@ -364,7 +415,9 @@ func _process(delta: float) -> void:
 	# a lit fire under the sky flickers harder in the wind's gusts and gutters lower in rain (as the night's far cards and
 	# the other open fires do: night_registry shimmer, Interiors.Flicker WEATHER)
 	var wind := 1.0 + 0.9 * NightReg.gust
-	var flicker := 1.0 - 0.08 * NightReg.rain + (sin(_t * 11.0) * 0.06 + sin(_t * 17.3) * 0.04) * wind if lit else 1.0 + sin(_t * 2.0) * 0.2
+	# (W32, 30 Nov: two sines beat into a visible pulse) a slow breath under fast, incommensurate stutters, as a real fire's light moves
+	var flicker := 1.0 - 0.08 * NightReg.rain + (sin(_t * 1.7) * 0.035 + sin(_t * 7.3 + 1.1) * 0.04 + sin(_t * 13.7 + 0.4) * 0.025 \
+		+ sin(_t * 23.1 + 2.7) * 0.015) * wind if lit else 1.0 + sin(_t * 2.0) * 0.2
 	var src: Variant = _light.get_meta(&"light_class")
 	if src != _kind_src:
 		_kind_src = src

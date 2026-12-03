@@ -14,6 +14,7 @@ const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const CpuMesh := preload("res://core/util/cpu_mesh.gd")
 const SELF := "res://core/world/realm/wayside_build.gd"
 const LOD_TRIS := 4000                ## (Atmosphere's post-build pass would cut a mesh this heavy into 24 m cells)
 
@@ -152,8 +153,17 @@ static func _lods(mi: MeshInstance3D) -> void:
 	var m := mi.mesh as ArrayMesh
 	if m == null or m.get_surface_count() == 0 or DisplayServer.get_name() == "headless":
 		return                               # (nothing is drawn headless: tests skip the work)
-	if (RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []) as Array).size() > 0:
+	# (W42, 2 Dec: the renderer was asked whether every mesh had LODs, a wait for its thread each: 510 a load, in the stream
+	# that runs as play begins. A mesh given LODs here is marked; only an imported model (it may carry the import's) is asked,
+	# once per mesh. A merged mesh is new from a SurfaceTool: none.)
+	if m.has_meta(&"lods"):
 		return
+	if m.resource_path != "":
+		var id := m.get_instance_id()
+		if not _imported_lods.has(id):
+			_imported_lods[id] = (RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []) as Array).size() > 0
+		if _imported_lods[id]:
+			return
 	var tris := 0
 	for si in m.get_surface_count():
 		var n := m.surface_get_array_index_len(si)
@@ -174,7 +184,11 @@ static func _lods(mi: MeshInstance3D) -> void:
 	for si in mini(got.get_surface_count(), m.get_surface_count()):
 		if got.surface_get_material(si) == null:
 			got.surface_set_material(si, m.surface_get_material(si))
+	got.set_meta(&"lods", true)
 	mi.mesh = got
+
+
+static var _imported_lods := {}          ## an imported mesh's instance id -> it carries LODs (asked of the renderer once)
 
 
 const SMALL_K := 0.45                ## (FadeGuard scales ranges by 1.5: the small things end ~75 m off, the big ~165 m)
@@ -214,7 +228,7 @@ static func _merge(by_mat: Dictionary, mesh: Mesh, xf: Transform3D, shadows: boo
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			by_mat[m] = [st, shadows]
-		(by_mat[m][0] as SurfaceTool).append_from(mesh, si, xf)
+		(by_mat[m][0] as SurfaceTool).append_from(CpuMesh.of(mesh), si, xf)      # (W42: its arrays read once, not on every piece)
 
 
 ## Ground point of local q (world, on the ground).
@@ -291,7 +305,9 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			var ln := float(e.len)
 			var lb := Basis(Vector3.UP, yaw0 + float(e.yaw)) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, rng.randf_range(-0.2, 0.2))
 			L.rock(m, Transform3D(lb * Basis.from_scale(Vector3(0.7, ln, 0.4) / LK.UNIT_SLAB), lat + Vector3.UP * 0.05), false)
-			LK.col_box(k, lat + Vector3.UP * 0.18, Vector3(0.65, ln, 0.4), lb)
+			# the library slab's pivot is its foot (RockKit: y 0 .. its height), so laid down it runs ln one way from `lat`: the box
+			# centred on `lat` left half the slab walk-through and stood as an invisible half beyond its foot (1 Dec, the outdoor scan)
+			LK.col_box(k, lat + Vector3.UP * 0.05 + lb * Vector3(0.0, ln * 0.5, 0.0), Vector3(0.65, ln, 0.4), lb)
 		"altar":
 			var aat := _g(L, xf, e.p)
 			var ab := Basis(Vector3.UP, yaw0 + float(e.yaw))          # (square to the circle: wayside_kit lays the cairn and the box beside it)
@@ -506,8 +522,10 @@ static func _lore(L: RefCounted, e: Dictionary, xf: Transform3D, v: Dictionary, 
 		"grave":
 			if id == "":
 				return
-			var fp3: Vector3 = L.headstone(at, 0.0, rng.randi() % 3, rng.randf_range(0.9, 1.1), Vector2(rng.randf_range(-0.06, 0.08), 0.0))
-			L.scrap(id, fp3 + Vector3(0, -0.3, -0.6), fp3)
+			# faced out of the plot (the place's -z: the fence, the way), its writing in front of it there; at yaw 0 the world's
+			# -z put the writing into the next rank of a plot turned round (2 Dec: wy_rd_grave inside Way_1_0's headstone)
+			var fp3: Vector3 = L.headstone(at, face, rng.randi() % 3, rng.randf_range(0.9, 1.1), Vector2(rng.randf_range(-0.06, 0.08), 0.0))
+			L.scrap(id, fp3 + Basis(Vector3.UP, face) * Vector3(0, -0.3, -0.6), fp3)
 		"notice":
 			if id == "":
 				return

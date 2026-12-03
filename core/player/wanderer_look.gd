@@ -15,6 +15,7 @@ extends RefCounted
 ## No class_name (project rule): const WLook := preload("res://core/player/wanderer_look.gd")
 
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const ClothBody := preload("res://core/anim/cloth_body.gd")
 const D1 := 12.0                       ## metres from the camera where LOD1 starts
 const D2 := 26.0                       ## and LOD2
 const UV2_TILES := 2.2
@@ -44,7 +45,12 @@ const CLOTH_SHADER := "res://core/player/wanderer_cloth.gdshader"
 ## The body the capsules are fitted to (core/anim/cloth_body.gd): skin, hair, trousers, boots, gloves (not the satchel, the belt
 ## gear, the staff or the lantern, which hang off him).
 const BODY_MESHES: Array[String] = ["G_BodyHead", "G_Hair", "G_Thigh", "G_Shin", "G_Boot", "G_Glove"]
+const ARM_FROM := 0.6                  ## the upper arm's capsule starts this far down it (it leaves the coat's shoulder at 0.3-0.45)
+const ARM_R := 0.066                   ## m: and is the sleeve's own inside (tools/blender/aaa/wanderer_sleeves.py UP_R 0.084, its folds 0.074)
 const PUSH_PADS := {"G_Coat": 0.004, "G_Tunic": 0.002, "G_Mantle": 0.004, "G_Hood": 0.004, "G_Tail": 0.004, "G_Sleeve": 0.003, "G_Bell": 0.003}
+## The legs under the robe dyed dark (the cloth shader's `dye`: the atlas has the trousers plain grey and the wraps pale cream;
+## they show where the robe parts or lifts: in the saddle, a sprint, a strafe): charcoal wool, dark brown wraps.
+const DYES := {"G_Thigh": Color(0.43, 0.39, 0.38), "G_Shin": Color(0.43, 0.34, 0.28)}
 var _alb_cloth := Color.WHITE                 ## the cloth's and the gear's own albedo and roughness (the weather scales them)
 var _rough_cloth := 1.0
 var _spec_cloth := 0.5
@@ -177,10 +183,26 @@ func _push_material(model: Node) -> void:
 			if String(mi.name).begins_with(k):
 				pad = PUSH_PADS[k]
 		mi.set_instance_shader_parameter(&"push_pad", pad)
+		if String(mi.name).begins_with("G_Bell"):         # (the bell sleeves' inside drawn dark: wanderer_cloth.gdshader)
+			mi.set_instance_shader_parameter(&"inside_dark", 1.0)
+		for k: String in DYES:                            # (the legs under the robe, dark: wanderer_cloth.gdshader `dye`)
+			if String(mi.name).begins_with(k):
+				mi.set_instance_shader_parameter(&"dye", DYES[k])
 	_push_mats.append(cloth_sm)
 	sk.set_meta(&"cloth_push_pads", PUSH_PADS)
 	sk.set_meta(&"cloth_body_meshes", PackedStringArray(BODY_MESHES))
 	sk.set_meta(&"cloth_push_mats", _push_mats)
+	if not sk.has_meta(&"cloth_arm_fit"):
+		# his upper arms as the cloth has them (W98): he has no arm under the sleeve, so the fit took the arm's radius from the tightest
+		# cloth near it and its line from the shoulder's joint, which lies INSIDE the coat's shoulder (the coat's own cloth there was
+		# "inside the body" in every pose, and more of it each time the cloth round the arm changed: 3,900 -> 6,500 when the old
+		# sleeves' narrow end was cut away). The arm is the sleeve's: from where it has left the coat's shoulder to the elbow, as
+		# thick as the sleeve is inside: the mantle rides on a raised sleeve, the coat's side gives way to a sleeve laid on it
+		sk.set_meta(&"cloth_arm_fit", true)
+		for arm: Array in ClothBody.capsules(sk):
+			if String(arm[0]).ends_with("UpperArm"):
+				arm[1] = (arm[1] as Vector3).lerp(arm[2] as Vector3, ARM_FROM)
+				arm[3] = ARM_R
 
 
 ## lantern_glow (1 = the resting flicker), rune_boost (0..1, casting wakes the runes), orb_boost (0..~1).

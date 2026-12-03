@@ -138,22 +138,39 @@ func _run() -> void:
 		print("WORLD rain at %s: surface %s outdoor %.0f mix %s" % [s, wx.surface, wx.outdoor, str(wx.rain_mix)])
 		check(wx.surface == s and float(wx.rain_mix.get(key, 0.0)) > 0.6, "rain sounds on %s there (%s %.2f)" % [s, key, float(wx.rain_mix.get(key, 0.0))])
 		if s == "roof":
-			check(not wx._splash.emitting and not wx._rain.emitting, "no rain or splashes under the roof")
+			# (1 Dec, shelter.gd: the emitters stay on over the open ground round him; each drop and ring under a roof is taken out by the
+			# cover map, so the check is that map and the splash points laid under it, not the emitters)
+			var fy := player.global_position.y + 0.5
+			check(wx.shelter.catch_at(p.x, fy, p.z) > 0.5, "the cover map has the roof over him (%.2f)" % wx.shelter.catch_at(p.x, fy, p.z))
+			var near := 0
+			var wet := 0
+			for i in 400:
+				var px: Color = wx._splash_img.get_pixel(i, 0)
+				if Vector2(wx._splash_at.x + px.r - p.x, wx._splash_at.z + px.b - p.z).length() < 1.2:
+					near += 1
+					wet += 1 if px.g > -900.0 else 0
+			check(not wx._rain.emitting and near > 0 and wet == 0, "no rain or splashes under the roof (%d of %d splash points round him laid)" % [wet, near])
 
 	# ---- splashes on the ground
 	await _put(Vector3(-30, 0, 66))
 	await _secs(1.5)
 	check(wx.splash_on and wx._splash.emitting, "splashes where the rain lands")
 	var bad := 0
+	var sheltered := 0
 	var c: Vector3 = wx._splash_at
 	for i in 400:
 		var px: Color = wx._splash_img.get_pixel(i, 0)
 		var x := c.x + px.r
 		var z := c.z + px.b
 		var want := RL.WATER_Y if RL.in_water(x, z) else RL.height_at(x, z)
-		if absf(px.g - 0.02 - want) > 0.05:
+		if px.g < -900.0:
+			# (1 Dec, _splash_step: a point under a roof, a stall or a crown is laid at -1000, no splash; it must be under one)
+			sheltered += 1
+			if wx.shelter.catch_at(x, want, z) <= 0.5:
+				bad += 1
+		elif absf(px.g - 0.02 - want) > 0.05:
 			bad += 1
-	check(bad == 0, "every splash point on the ground (%d off)" % bad)
+	check(bad == 0, "every splash point on the ground or under cover (%d off, %d under cover)" % [bad, sheltered])
 	var cam := get_viewport().get_camera_3d()
 	check(Vector2(c.x - cam.global_position.x, c.z - cam.global_position.z).length() < 12.0, "round the camera")
 

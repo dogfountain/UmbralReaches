@@ -60,6 +60,12 @@ var _balk := 0.0                 ## seconds into the current headway window, whi
 var _balk_pos := Vector3.INF     ## where the window began
 var _balked := false
 var _balk_walled := false
+## Corners asked on a stall with the chest-high line open: a knee-high wall the ray does not see (a tree's roots, a stone:
+## the 1 Dec solids). Clear thinks do not drop them; it walks them out (2 Dec, nav_test: a wretch pinned on an oak's roots
+## asked, dropped the corners three thinks later and stalled again for 40 s).
+var _held := false
+var _ask_low := false
+var _task_low := false
 
 
 static func ready() -> bool:
@@ -119,6 +125,7 @@ func reset() -> void:
 	idx = 0
 	_task_goal = Vector3.INF                    # a search still out is of the errand before: dropped when it lands
 	_clear = 0
+	_held = false
 	_prog_pos = Vector3.INF
 	_prog_t = 0.0
 	stalled = false
@@ -185,6 +192,7 @@ func next_point(pos: Vector3, goal: Vector3, blocked: bool, dt: float) -> Vector
 	if not pts.is_empty() and Vector2(goal.x - _goal.x, goal.z - _goal.z).length() > 8.0:
 		reset()                                 # a different errand (chase -> home, a teleport): old corners are void
 	var need := blocked or stalled
+	_ask_low = not blocked
 	if pts.is_empty():
 		if not need or _since < _wait:
 			return Vector3.INF
@@ -197,7 +205,7 @@ func next_point(pos: Vector3, goal: Vector3, blocked: bool, dt: float) -> Vector
 				_query(pos, goal)
 		else:
 			_clear += 1
-			if _clear >= CLEAR_THINKS:
+			if _clear >= CLEAR_THINKS and (not _held or Vector2(goal.x - _goal.x, goal.z - _goal.z).length() > 3.0):
 				pts = PackedVector3Array()
 				return Vector3.INF
 	stalled = false
@@ -244,6 +252,7 @@ func _query(pos: Vector3, goal: Vector3) -> void:
 	_task_us = us
 	_task_from = pos
 	_task_goal = goal
+	_task_low = _ask_low
 	_task = TaskLedger.add(_search.bind(q, r, us), "NavAssist path")
 	_running.append(_task)
 	queries += 1
@@ -297,4 +306,5 @@ func _take(pos: Vector3, goal: Vector3, p: PackedVector3Array) -> void:
 		return
 	pts = p
 	idx = 1
+	_held = _task_low
 	_wait = REQUERY

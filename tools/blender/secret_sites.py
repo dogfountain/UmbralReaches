@@ -39,7 +39,7 @@ def G(x, y, z):
     return V((x, -z, y))
 
 
-def course_wall(mk, a, b, y0, y1, thick, courses, per, seed, st="stone", jit=0.012, bev=0.03):
+def course_wall(mk, a, b, y0, y1, thick, courses, per, seed, st="stone", jit=0.012, bev=0.03, closed=False):
     """Worn stones in courses along the game-plane line a -> b ((x, z) pairs), between heights y0 and y1."""
     r = random.Random(seed)
     ax, az = a
@@ -62,7 +62,7 @@ def course_wall(mk, a, b, y0, y1, thick, courses, per, seed, st="stone", jit=0.0
             cx = ax + dx * L * tm + r.uniform(-jit, jit)
             cz = az + dz * L * tm + r.uniform(-jit, jit)
             pillow(mk, G(cx, y0 + ch * c + ch / 2, cz), (max(w - 0.02, 0.1), thick + r.uniform(-0.03, 0.03), hh), ang + r.uniform(-0.04, 0.04), r.randrange(99999), bev, 0.01, st,
-                   chip=0.015, tilt=(r.uniform(-0.03, 0.03), r.uniform(-0.04, 0.04)), lite=True)
+                   chip=0.015, tilt=(r.uniform(-0.03, 0.03), r.uniform(-0.04, 0.04)), lite=not closed)
 
 
 def slab(mk, c, size, yaw, seed, st="hewn", bev=0.04, tilt=None):
@@ -114,38 +114,64 @@ def barrow():
 def crypt():
     mk = Mk(1200, "hewn")
     hx, hz, wh = 1.9, 2.4, 2.9
-    slab(mk, (0, -1.25, 0), (5.6, 2.5, 6.4), 0.0, 1201, "hewn", 0.06)                                                    # the plinth, sunk
+    slab(mk, (0, -1.25, 0), (5.5, 2.5, 6.3), 0.0, 1201, "hewn", 0.06)                                                    # the plinth's core, sunk
+    # (2 Dec, the plinth read as a plain box: dressed facing in two courses of long blocks round the core, a projecting coping
+    # course of slabs at the top, a battered footing course at the water line)
+    rp = random.Random(1270)
+    for ci, (y0, y1, proud) in enumerate(((-1.25, -0.75, 0.1), (-0.75, -0.3, 0.05), (-0.3, 0.0, 0.1))):
+        for (ax_, az_, bx_, bz_) in ((-2.75, -3.15, 2.75, -3.15), (2.75, -3.15, 2.75, 3.15), (2.75, 3.15, -2.75, 3.15), (-2.75, 3.15, -2.75, -3.15)):
+            L_ = math.hypot(bx_ - ax_, bz_ - az_)
+            dx_, dz_ = (bx_ - ax_) / L_, (bz_ - az_) / L_
+            nx_, nz_ = dz_, -dx_                                                                                         # outward
+            t = -proud
+            while t < L_ + proud - 0.05:
+                ln = min(rp.uniform(0.9, 1.5) if ci != 2 else rp.uniform(0.7, 1.1), L_ + proud - t)
+                m = t + ln / 2
+                cx_ = ax_ + dx_ * m + nx_ * (proud - 0.12)
+                cz_ = az_ + dz_ * m + nz_ * (proud - 0.12)
+                yaw = math.atan2(-dz_, dx_)
+                slab(mk, (cx_, (y0 + y1) / 2, cz_), (ln - 0.025, y1 - y0 - 0.02, 0.3), yaw, rp.randrange(99999), "hewn", 0.035)
+                t += ln
     for i in range(3):                                                                                                   # the steps up out of the water
         sy = -0.14 * (i + 1)
         slab(mk, (-3.05 - 0.38 * i, (sy - 2.5) / 2, 0), (0.4, sy + 2.5, 2.2), 0.0, 1202 + i, "hewn", 0.03)
     for s in (-1.0, 1.0):
-        course_wall(mk, (-hx - 0.2, s * hz), (hx + 0.2, s * hz), 0.0, wh, 0.4, 5, 3, 1210 + int(s), "hewn", 0.006, 0.03)
+        course_wall(mk, (-hx - 0.2, s * hz), (hx + 0.2, s * hz), 0.0, wh, 0.4, 5, 3, 1210 + int(s), "hewn", 0.006, 0.03, closed=True)
         for sx in (-1.2, 1.2):
             slab(mk, (sx, 0.9, s * (hz + 0.3)), (0.5, 1.8, 0.4), 0.0, 1215 + int(s + sx * 3), "hewn", 0.04)             # the buttresses
-    course_wall(mk, (hx, -hz), (hx, hz), 0.0, wh, 0.4, 5, 3, 1220, "hewn", 0.006, 0.03)                                  # the east wall
+    course_wall(mk, (hx, -hz), (hx, hz), 0.0, wh, 0.4, 5, 3, 1220, "hewn", 0.006, 0.03, closed=True)                                  # the east wall
     # the west gable: jambs either side of the arched door (1.3 half width, springing at 1.5), voussoirs, the fill over it
     for s in (-1.0, 1.0):
-        course_wall(mk, (-hx, s * 1.3), (-hx, s * hz), 0.0, 1.5, 0.4, 3, 1, 1225 + int(s), "hewn", 0.004, 0.03)
-        course_wall(mk, (-hx, s * 1.3), (-hx, s * hz), 1.5, wh, 0.4, 3, 1, 1228 + int(s), "hewn", 0.004, 0.03)
+        course_wall(mk, (-hx, s * 1.3), (-hx, s * hz), 0.0, 1.5, 0.4, 3, 1, 1225 + int(s), "hewn", 0.004, 0.03, closed=True)
+        course_wall(mk, (-hx, s * 1.3), (-hx, s * hz), 1.5, wh, 0.4, 3, 1, 1228 + int(s), "hewn", 0.004, 0.03, closed=True)
     for j in range(7):                                                                                                   # the arch's voussoirs
         a = math.pi * (j + 0.5) / 7
         cz = -math.cos(a) * 1.3
         cy = 1.5 + math.sin(a) * 0.9
         slab(mk, (-hx, cy, cz), (0.42, 0.3, 0.34), 0.0, 1231 + j, "hewn", 0.03, tilt=(0.0, 0.0))
     slab(mk, (-hx, 2.45, 0), (0.4, 0.9, 2.2), 0.0, 1240, "hewn", 0.03)                                                   # over the arch
+    # the walls' rubble core behind the dressed faces (1 Dec, the model eye review: the chamfered blocks' ends left diamond holes
+    # through every wall between the courses)
+    for s in (-1.0, 1.0):
+        slab(mk, (0, wh / 2 - 0.03, s * hz), (2 * hx + 0.3, wh - 0.02, 0.26), 0.0, 1241 + int(s), "hewn", 0.01)      # (2 Dec: down into the plinth)
+        slab(mk, (-hx, wh / 2 - 0.03, s * (1.36 + hz) / 2), (0.26, wh - 0.02, hz - 1.36), 0.0, 1243 + int(s), "hewn", 0.01)
+    slab(mk, (hx, wh / 2 - 0.03, 0), (0.26, wh - 0.02, 2 * hz), 0.0, 1245, "hewn", 0.01)
     rise = 1.5
     slope = math.atan2(rise, hz + 0.35)
     ln = math.hypot(rise, hz + 0.35)
     for s in (-1.0, 1.0):                                                                                                # the slate gable roof
         for k in range(5):
             f = (k + 0.5) / 5
-            vs = pillow(mk, V((0, 0, 0)), (2 * hx + 0.7, ln / 5 * 1.4, 0.1), 0.0, 1250 + k, 0.02, 0.006, "slate", lite=True)
+            vs = pillow(mk, V((0, 0, 0)), (2 * hx + 0.7, ln / 5 * 1.4, 0.1), 0.0, 1250 + k, 0.02, 0.006, "slate", lite=False)   # (closed, 1 Dec: open slivers)
             cz = s * (hz + 0.35) * (1 - f)
-            cy = wh + rise * f + 0.05
+            cy = wh + rise * f + 0.05 + 0.03 * k                                                                        # (2 Dec: courses not coplanar)
             put(mk, vs, Matrix.Translation(G(0, cy, cz)) @ Matrix.Rotation(s * slope, 4, 'X'))
     beam(mk, G(-hx - 0.35, wh + rise + 0.1, 0), G(hx + 0.35, wh + rise + 0.1, 0), 0.22, 0.22, "hewn", 1260, None, 6, 0.55)
     for sx in (-1.0, 1.0):                                                                                               # the gable triangles
-        tri = [G(sx * hx, wh, -hz), G(sx * hx, wh, hz), G(sx * hx, wh + rise - 0.05, 0)]
+        # (2 Dec: five-sided, its rakes up under the slates (a wedge of sky showed at each eave) and its foot sunk into the
+        # wall's top course)
+        rf = wh + rise * (1.0 - hz / (hz + 0.35)) + 0.07                                                            # (into the slates: level with their underside the flicker pass dropped their faces)
+        tri = [G(sx * hx, wh - 0.15, -hz), G(sx * hx, wh - 0.15, hz), G(sx * hx, rf, hz), G(sx * hx, wh + rise - 0.05, 0), G(sx * hx, rf, -hz)]
         t2 = [v + V((sx * 0.2, 0, 0)) for v in tri]
         mk.cur = "hewn"
         mk.loft([tri, t2] if sx > 0 else [t2, tri], top=True, bot=True, hull=False)

@@ -95,20 +95,74 @@ def build_well(DATA, objs):
     b = B("CaveMouth", mats)
     R = 3.3
     n = 15
+    # (1 Dec, the model eye review: the ring was 15 cubes rolled round the arch, overlapping and holed, over a flat black panel
+    # square across the arch. Now cut wedges between the intrados and the extrados with 15 mm joints, alternate stones' tails
+    # longer, and the throat a dark barrel running back into the wall)
+    def wedge(cs, mat, inward=False):
+        ctr = sum((Vector(c) for c in cs), Vector()) / 8.0
+        for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            pts = [Vector(cs[k]) for k in q]
+            nrm = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+            fc = sum(pts, Vector()) / 4.0
+            if (nrm.dot(fc - ctr) < 0.0) != inward:
+                pts = pts[::-1]
+            f = b.face(pts, mat)
+            if f is not None:
+                b._box_uv([f], cu)
+
+    r_ = rr(70)
     for i in range(n):
-        a0 = math.pi * i / n
-        a1 = math.pi * (i + 1) / n
-        am = (a0 + a1) / 2
-        rm = R + 0.55
-        b.box((math.cos(am) * rm, 1.2 + math.sin(am) * rm, 0), (1.05, 1.05, 2.6), "ash", roll=am - math.pi / 2, cuts=1, jit=0.04, seed=70 + i, scale_uv=cu)
+        a0 = math.pi * i / n + (0.0022 if i else 0.0)
+        a1 = math.pi * (i + 1) / n - (0.0022 if i < n - 1 else 0.0)
+        ro = R + 1.1 + (r_.uniform(0.05, 0.22) if i % 2 else 0.0)
+        pr = r_.uniform(0.0, 0.05)
+        cs = []
+        for z in (-1.3 - pr, 1.3):
+            for rad in (R, ro):
+                for a in (a0, a1):
+                    cs.append((math.cos(a) * rad, 1.2 + math.sin(a) * rad, z))
+        # corner order for wedge(): bit0 a, bit1 radius, bit2 z
+        wedge(cs, "ash")
     for sx in (-1.0, 1.0):
-        b.box((sx * (R + 0.55), 0.7, 0), (1.05, 2.6, 2.6), "ash", cuts=2, jit=0.04, seed=90, scale_uv=cu)
+        b.box((sx * (R + 0.55), 0.6, 0), (1.1, 1.24, 2.6), "ash", cuts=2, jit=0.03, seed=90, scale_uv=cu)     # the springers' jambs
         b.box((sx * (R + 2.2), 1.9, -0.4), (2.4, 3.8, 2.2), "chalk", cuts=3, jit=0.25, seed=91 + int(sx), scale_uv=cu)
-    b.box((0, 0.9, 1.15), (R * 2 + 0.2, 4.2, 0.1), "dark")                 # the black throat
-    b.box((0, 0.03, 1.2), (R * 2 - 0.4, 0.06, 2.4), "dark")
+    # the throat: the arch's own section carried 3 m back into the dark and closed, a shell of chalk round it (the pool wall's
+    # rock, buried in the game; a closed body for whoever sees the kit from behind)
+    m = 16
+    Ro, ZB, ZE, Ri = R + 0.75, 3.2, 3.9, R - 0.01
+
+    def path(rad):                                       # up the -x leg, over the arch, down the +x leg
+        pts = [(-rad, -0.2)]
+        pts += [(-math.cos(math.pi * k / m) * rad, 1.2 + math.sin(math.pi * k / m) * rad) for k in range(m + 1)]
+        return pts + [(rad, -0.2)]
+
+    inner, outer = path(Ri), path(Ro)
+    n_ = len(inner)
+    for k in range(n_ - 1):                                                  # the U-shaped tube: inner (dark), outer, both caps
+        (a0, b0), (a1, b1) = inner[k], inner[k + 1]
+        (c0, d0), (c1, d1) = outer[k], outer[k + 1]
+        b.face([(a0, b0, 0.2), (a1, b1, 0.2), (a1, b1, ZE), (a0, b0, ZE)], "dark")
+        b.face([(c0, d0, 0.2), (c0, d0, ZE), (c1, d1, ZE), (c1, d1, 0.2)], "chalk")
+        for z in (0.2, ZE):
+            b.face([(a0, b0, z), (c0, d0, z), (c1, d1, z), (a1, b1, z)], "chalk")
+    for k in (0, n_ - 1):                                                    # the legs' feet
+        (a0, b0), (c0, d0) = inner[k], outer[k]
+        b.face([(a0, b0, 0.2), (a0, b0, ZE), (c0, d0, ZE), (c0, d0, 0.2)], "chalk")
+    # the plug that ends the throat (its face toward the mouth dark)
+    pc = (0.0, 0.6)
+    for k in range(n_ - 1):
+        (a0, b0), (a1, b1) = inner[k], inner[k + 1]
+        b.face([(pc[0], pc[1], ZB), (a0, b0, ZB), (a1, b1, ZB)], "dark")
+        b.face([(pc[0], pc[1], ZE - 0.005), (a1, b1, ZE - 0.005), (a0, b0, ZE - 0.005)], "chalk")
+        b.face([(a0, b0, ZB), (a0, b0, ZE - 0.005), (a1, b1, ZE - 0.005), (a1, b1, ZB)], "chalk")
+    (a0, b0), (a1, b1) = inner[-1], inner[0]
+    b.face([(a0, b0, ZB), (a0, b0, ZE - 0.005), (a1, b1, ZE - 0.005), (a1, b1, ZB)], "chalk")
+    b.face([(pc[0], pc[1], ZB), (a0, b0, ZB), (a1, b1, ZB)], "dark")
+    b.face([(pc[0], pc[1], ZE - 0.005), (a1, b1, ZE - 0.005), (a0, b0, ZE - 0.005)], "chalk")
+    b.box((0, 0.03, 1.7), (R * 2 - 0.2, 0.06, 3.0), "dark")
     b.box((0.3, 0.45, 2.2), (1.1, 0.9, 0.9), "ash", roll=0.3, yaw=0.5, cuts=1, jit=0.05, seed=95, scale_uv=cu)
     rubble(b, -2.0, 2.4, 9, 1.8, 0.7, 96)
-    objs.append(b.finish())
+    objs.append(b.finish(recalc=True))                                     # (every piece here closed: turned outward)
 
     # ---- the spillway: the stone sluice the stream leaves by, a plank stop-gate raised on its winch
     b = B("Spillway", mats)

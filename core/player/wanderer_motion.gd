@@ -85,6 +85,7 @@ var robe_turb := 0.0                          ## its turbulence (0..1: the flutt
 const ROBE_WIND := 12.0                       ## m/s of wind at the weather's full strength (a gale's gusts reach ~25)
 var soak := 0.0                               ## 0..1 how wet his clothes are (minutes to soak, longer to dry)
 var snow := 0.0                               ## 0..1 snow settled on his hood and shoulders (about 5 s of heavy snowfall covers them)
+var _gnoise := FastNoiseLite.new()            ## the robe's gusts (fbm noise in time)
 var _gclock := 0.0                            ## the gust field's travel (m), integrated as weather_wind.gd does for the foliage
 # --- round 9: the air, starts and stops (Luke: no held pose; the walk's start too gentle; a stroll's stop dead still) ---
 var air_t := -1.0                             ## seconds in the air this jump or fall (-1 on the ground): WandererClips sets it
@@ -374,7 +375,11 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var flutter := side * (sin(_t * 9.1) * 0.6 + sin(_t * 14.3 + 1.7) * 0.4) + Vector3.UP * (sin(_t * 11.7 + 0.4) * 0.2 + sin(_t * 22.9) * 0.1) \
 		+ wd3 * sin(_t * 7.3 + 2.1) * 0.5
 	cloth_wind = wd3 * (wst * 1.7 * gk) * (1.0 - 0.5 * soak) + flutter * fl * 1.4 * (1.0 - 0.8 * soak)
-	robe_wind = wd3 * (wst * ROBE_WIND * gk)
+	# its gusts on the robe (W30): noise, not a sine (the crest above is a 90 m wave: a slow swell), so the skirt is pushed back and
+	# forth irregularly, about a gust a second, and the gusts veer
+	var gn := _gnoise.get_noise_1d(_t * 90.0)                        # (FastNoiseLite's default frequency 0.01: ~0.9 Hz features)
+	var gv := _gnoise.get_noise_1d(_t * 70.0 + 5000.0)
+	robe_wind = wd3.rotated(Vector3.UP, gv * (0.25 + 0.35 * turb)) * (wst * ROBE_WIND * gk * maxf(1.0 + (0.6 + 0.2 * turb) * gn * 1.6, 0.25))
 	robe_turb = clampf(turb * (0.5 + 0.5 * gale) + 0.2 * gale, 0.0, 1.0)
 	# the chains (mantle, hood, sleeves, bells, tail, the lantern's chain; the skirt is its own simulation since round 10): at most
 	# ~45 degrees off the hang (the chains' gravity is 2.2). The 1.5 cap (~35 degrees) was set when the chains carried the skirt
@@ -405,10 +410,11 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var rn := 0.0
 	for k: String in kinds:
 		rn = maxf(rn, float(kinds[k]) * float(RAIN.get(k, 0.0)))
-	rn = maxf(rn, 0.6 * WxState.front_rain) * open            # (the slow front's ordinary rain wets him too; a roof keeps him dry)
+	var dry: float = open * (1.0 - clampf(float(wx.get("cover", WxState.cover)), 0.0, 1.0))      # (a porch, a stall or a crown keeps the rain off; not the wind)
+	rn = maxf(rn, 0.6 * WxState.front_rain) * dry             # (the slow front's ordinary rain wets him too; a roof keeps him dry)
 	rn = float(wx.get("soak", rn))
 	soak = clampf(soak + dt * (0.045 * rn if rn > soak else -0.006), 0.0, maxf(rn, soak))
-	var sf: float = wx.get("snowfall", maxf(WxState.snowfall, float(kinds.get("blizzard", 0.0))) * open)
+	var sf: float = wx.get("snowfall", maxf(WxState.snowfall, float(kinds.get("blizzard", 0.0))) * dry)
 	snow = clampf(snow + dt * (0.2 * sf - 0.004 - 0.05 * rn * (1.0 - sf)), 0.0, maxf(sf, snow)) if sf > 0.01 or snow > 0.0 else 0.0
 	if wx.has("soak_set"):                                    # (a review scene: soaked or snowed on at once)
 		soak = float(wx["soak_set"])

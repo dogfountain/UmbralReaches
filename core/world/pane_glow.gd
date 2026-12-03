@@ -1,21 +1,24 @@
 extends RefCounted
-## THE LIT WINDOW'S SOFT LIGHT (Luke, 28 Nov: "fix all": AreaLight3D, new in Godot 4.7). A lit window already throws a warm cone
-## onto the yard (Interiors.shaft: a SpotLight3D with the pane gobo). What it lacked is the pane itself as a source: a glowing
-## rectangle lights the sill, the wall either side, the ground under it and a face that comes close with a soft, wide falloff a
-## spot cannot make. The nearest few lit windows (shaft lights the budget kept, within REACH m of the camera) each get one
-## pooled AreaLight3D standing in the pane, facing out level, the shaft's colour, its energy following the shaft's (and so its
-## flicker) and eased in and out over ~0.9 s as windows come and go. Shadowless; PANE_N by tier (0 Low, 2 Medium, 4 High).
-## Owned and driven by LightDirector (its budget pass hands over the ranked lights). Load by path (no class_name).
-
+## THE LIT WINDOW'S SOFT LIGHT (Luke, 28 Nov: "fix all"). A lit window already throws a warm cone onto the yard (Interiors.shaft: a
+## SpotLight3D with the pane gobo). What it lacked is the pane itself as a source: the glow lights the sill, the wall either side,
+## the ground under it and a face that comes close, with a soft, wide falloff a spot cannot make. The nearest few lit windows
+## (shaft lights the budget kept, within REACH m of the camera) each get one pooled light just out of the pane, the shaft's
+## colour, its energy following the shaft's (and so its flicker) and eased in and out over ~0.9 s as windows come and go.
+## Shadowless; PANE_N by tier (0 Low, 2 Medium, 4 High). Owned and driven by LightDirector (its budget pass hands over the ranked
+## lights). Load by path (no class_name).
+## W28 (2 Dec): these were AreaLight3Ds (new in Godot 4.7). On the Mac (Metal) a lit area light drew the screen tiles it touched as
+## black/white static with a bloomed white rim (big stepped "cards" round the wanderer outside the Kindled Keg, at a run, in clear
+## weather): tools/w28_run.gd's bisect, every light within 14 m hidden -> static 392 to 1, glow off -> 2, Pane0 alone 392 -> 229,
+## every other light alone no change. Now an OmniLight3D standing OUT metres in front of the pane: no area light anywhere.
 const LightingQuality := preload("res://core/world/lighting_quality.gd")
 const PANE_N := [0, 2, 4]               ## area lights kept, by LightingQuality tier
 const REACH := 26.0                     ## m: a window farther than this from the camera gets none
-const SIZE := Vector2(0.85, 1.15)       ## m: a pane's lit rectangle (the kit's and the models' windows are about this)
-const RANGE := 7.0                      ## m it reaches
-const GAIN := 3.0                       ## x the shaft's energy (the area light spreads it over a hemisphere; at 1.6 it lifted the ground under a window by 3-6 levels of 255: too faint to see)
+const RANGE := 5.5                      ## m it reaches
+const OUT := 0.3                        ## m in front of the pane it stands (on the glass, the sill and the reveal flared)
+const GAIN := 1.3                       ## x the shaft's energy (an omni puts it all near the window; the area light took 3.0 to spread over a hemisphere)
 const EASE := 1.1                       ## per second a slot's weight moves
 
-var lights: Array[AreaLight3D] = []
+var lights: Array[OmniLight3D] = []
 var _src: Array = []                    ## slot -> the shaft it stands in (or null)
 var _k := PackedFloat32Array()
 var _want := PackedFloat32Array()
@@ -31,15 +34,14 @@ func build(host: Node) -> void:
 	holder.name = "PaneGlow"
 	host.add_child(holder)
 	for i in PANE_N[2]:
-		var l := AreaLight3D.new()
+		var l := OmniLight3D.new()
 		l.name = "Pane%d" % i
 		l.set_meta(&"light_class", &"pane")
 		l.set_meta(&"policy_own", true)         # (LightPolicy leaves it: this module sets its energy)
 		l.set_meta(&"ld_gov", true)             # (the budget's own: not governed or budgeted)
-		l.area_size = SIZE
-		l.area_range = RANGE
-		l.area_attenuation = 1.0
-		l.area_normalize_energy = true
+		l.omni_range = RANGE
+		l.omni_attenuation = 1.6                # soft near the pane, gone well before the range's edge
+		l.light_size = 0.0
 		l.shadow_enabled = false
 		l.light_specular = 0.25
 		l.light_volumetric_fog_energy = 0.0
@@ -98,7 +100,7 @@ func pick(cand: Array, keep: int, cut: Dictionary) -> void:
 		print("PANES active %d of %d" % [active, n])
 
 
-## In the pane (the shaft stands 5 cm out of it), facing out level, its light's colour.
+## Out of the pane (the shaft stands 5 cm out of it) by OUT, level, its light's colour.
 func _place(i: int, src: Light3D) -> void:
 	var l := lights[i]
 	var out := -src.global_basis.z
@@ -107,8 +109,7 @@ func _place(i: int, src: Light3D) -> void:
 		out = Vector3.FORWARD
 	out = out.normalized()
 	l.light_color = src.light_color
-	l.global_position = src.global_position + out * 0.04
-	l.look_at(l.global_position + out, Vector3.UP)
+	l.global_position = src.global_position + out * OUT
 	l.visible = true
 
 

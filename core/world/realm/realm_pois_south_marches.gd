@@ -21,6 +21,7 @@ extends RefCounted
 ## build (after the flora). Meshes come from the Blender kits (south_marches_kit.gd); the numbers they were
 ## made with, from south_marches_kit_data.gd (written by tools/blender/r37_south.py). No class_name.
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const WellRush := preload("res://core/world/realm/well_rush.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -133,6 +134,21 @@ static func reserve(root: Node) -> void:
 	# --- the wall: two lanes keep the flora and the props off the line
 	for side in [-1, 1]:
 		WorldLanes.register_lane("r37s_wall_%d" % side, (RealmMarch.WALL_WEST if side < 0 else RealmMarch.WALL_EAST) as Array, 2.6)
+	# the gates' passages: the ground cut to just under the road's sill (30 Nov tour, 098: the land ran up over the sill and
+	# buried the road under the west arch). The gate is set on the cut ground at build (_gatehouse), the sill 5 cm proud of it.
+	for gv: Vector2 in RealmLayout.MARCH_GATES:
+		var gside := -1 if gv.x < 0.0 else 1
+		var gl := line_of(gside)
+		var gu := _u_of_z(gl, gv.y)
+		var gc := _at(gl, gu)
+		var gt := (_at(gl, gu + 4.0) - _at(gl, gu - 4.0)).normalized()
+		var gn := Vector2(gt.y, -gt.x)
+		var gk := Pilot.wall_k(gside, gv.y)                          # (4.9 m along the road: the old road gate's fallen lintel lies 5 m east, road.gd; realm_lore_test)
+		var grc := Rect2(gc, Vector2.ZERO)
+		for e: Vector2 in [gt * 2.6 * gk + gn * 4.9, gt * 2.6 * gk - gn * 4.9, -gt * 2.6 * gk + gn * 4.9, -gt * 2.6 * gk - gn * 4.9]:
+			grc = grc.expand(gc + e)
+		var gy := RealmLayout.ground(space, gc.x, gc.y) - 0.15
+		WorldLanes.register_site("r37s_gate_road_%d" % gside, grc, gy, gy)
 	if Pilot.on():         # Weirford's face of the wall: the ground of its stair and of its lean-to is clear of trees
 		Flora.tree_clear.append([Vector2(-240.5, 60.0), 11.0])
 		Flora.tree_clear.append([Vector2(-237.0, 104.0), 8.0])
@@ -522,7 +538,7 @@ static func _tower(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, 
 static func _gatehouse(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, c: Vector2, yaw: float, side: int) -> void:
 	var x := c.x
 	var z := c.y
-	var by := RealmLayout.ground(space, x, z) - 0.1
+	var by := RealmLayout.ground(space, x, z) - 0.06         # the sill's top (0.11 over the origin) 5 cm over the passage's cut ground
 	var k := Pilot.wall_k(side, z)                # the scale pilot's west gate: the model, its colliders and what stands by it
 	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * k), Vector3(x, by, z))
 	var id := "r37s_gate_w" if side < 0 else "r37s_gate_e"
@@ -557,20 +573,20 @@ static func _stub(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 	# the joint and fought (zz/flicker_scan.tscn: Seg_* <> Stub_* all along the March Wall): the stub stands ~1 cm proud of each face
 	var sc := Vector3(-1.0 if mirror else 1.0, 1.004, 1.012)
 	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), Vector3(c.x, by, c.y))
-	Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, true, "Stub_%d_%d" % [int(c.x), int(c.y)])
+	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, true, "Stub_%d_%d" % [int(c.x), int(c.y)]))   # (its broken top over the boxes)
 	shapes.append_array(Parts.stub_shapes(xf, by, Basis(Vector3.UP, yaw)))
 
 
 static func _breach(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, line: Dictionary, side: int, u: float, rng: RandomNumberGenerator) -> void:
 	_stub(wh, space, shapes, line, side, u - 10.2, 1)
 	_stub(wh, space, shapes, line, side, u + 10.2, -1)
-	# the rubble the wall left in the gap: low enough to walk over, never a wall
+	# the rubble the wall left in the gap: low enough to climb over, never walked into (its own triangles: PropSolids.trimesh)
 	var c := _at(line, u)
 	var gy := _span(space, c, 2.0).x
-	Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(c.x, gy - 0.1, c.y)), WALL_VIS, false, "Rubble_%d_%d" % [side, int(c.y)])
+	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(c.x, gy - 0.1, c.y)), WALL_VIS, false, "Rubble_%d_%d" % [side, int(c.y)]))
 
 
-## The long fall: a stub at each end, between them heaps of rubble and low fallen lengths, nothing that bars the way.
+## The long fall: a stub at each end, between them heaps of rubble and low fallen lengths, solid but spaced: nothing bars the way.
 static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, line: Dictionary, side: int, u0: float, u1: float, rng: RandomNumberGenerator) -> void:
 	_stub(wh, space, shapes, line, side, u0 + 3.6, 1)
 	_stub(wh, space, shapes, line, side, u1 - 3.6, -1)
@@ -586,8 +602,8 @@ static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 		var sy := rng.randf_range(0.7, 1.1)
 		var gs := _span(space, q, 2.0 * sc)                     # a heap sits on its low side; on a drop it is not laid at all
 		if gs.y - gs.x < 1.6:
-			Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, yaw_r) * Basis.from_scale(Vector3(sc, sc * sy, sc)), Vector3(q.x, gs.x - 0.12, q.y)), WALL_VIS, false, "Fall_%d_%d" % [side, k])
-		# every third heap has a length of the wall lying in it, low, walk-through
+			PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, yaw_r) * Basis.from_scale(Vector3(sc, sc * sy, sc)), Vector3(q.x, gs.x - 0.12, q.y)), WALL_VIS, false, "Fall_%d_%d" % [side, k]))
+		# every third heap has a length of the wall lying in it, low (climbed over, not walked into: Luke, 1 Dec)
 		if k % 3 == 1:
 			var pa := _at(line, u - 4.0)
 			var pb := _at(line, u + 4.0)
@@ -595,7 +611,7 @@ static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 			var yaw := _yaw_of(side, pa, pb) + rng.randf_range(-0.35, 0.35)
 			var flip := -0.8 if k % 2 == 0 else 0.8
 			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(flip, 0.32, 0.9)), Vector3(c.x, by - 0.7, c.y))
-			Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, false, "Fallen_%d_%d" % [side, k])
+			PropSolids.trimesh(Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, false, "Fallen_%d_%d" % [side, k]))
 		u += rng.randf_range(6.5, 9.5)
 		k += 1
 
@@ -644,7 +660,10 @@ static func _hut(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if absf(wrapf(a + PI * 0.5, -PI, PI)) < step * 0.6:
 			continue
 		var p := Vector3(fo.x + cos(a) * r, 0.0, fo.z + sin(a) * r)
-		p.y = RealmLayout.ground(space, p.x, p.z) - 0.1
+		# (TC6 223, 2 Dec: a 4 m piece set on the ground at its middle showed the land falling away under one end on the downs'
+		# slope: it stands on the lowest ground along its length, the high end deeper in the turf)
+		var tg := Vector3(-sin(a), 0.0, cos(a)) * 2.0
+		p.y = minf(RealmLayout.ground(space, p.x, p.z), minf(RealmLayout.ground(space, p.x + tg.x, p.z + tg.z), RealmLayout.ground(space, p.x - tg.x, p.z - tg.z))) - 0.1
 		var yaw := -a + PI * 0.5
 		var part := "FoldWallB" if (i == 3 or i == 8) else "FoldWall"
 		var xf := Transform3D(Basis(Vector3.UP, yaw), p)
@@ -836,7 +855,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if k % 2 == 1:
 			var gnd := RealmLayout.ground(space, pos.x, pos.z)
 			if pos.y - gnd > 1.0:
-				Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.5), Vector2(0.0, 90.0), false, "Corbel_%d" % k)
+				PropSolids.trimesh(Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.5), Vector2(0.0, 90.0), false, "Corbel_%d" % k), "TrimeshSolid", null, Layers.PROPS)   # (walked through, 1 Dec)
 		n_slab += 1
 		th += dth * 0.96
 		k += 1

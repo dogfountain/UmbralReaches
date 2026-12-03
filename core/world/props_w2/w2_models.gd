@@ -11,6 +11,8 @@ extends RefCounted
 ## StaticBody3D): place() puts them on the WORLD layer and rebuilds them unscaled when the model is scaled.
 ## No class_name: preload by path.
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 const M := "res://art/models/props_w2/"
 const T := "res://art/textures/"
 const SURFACE := preload("res://core/world/props_w2/w2_surface.gdshader")
@@ -29,13 +31,18 @@ const SETS := {
 }
 ## light kind -> [colour, energy, flicker, grain, dark glass colour]
 const GLOWS := {
-	"window": [Color(1.0, 0.55, 0.22), 3.2, 0.2, 0.45, Color(0.05, 0.045, 0.04)],
+	"window": [Color(1.0, 0.55, 0.22), 1.05, 0.2, 0.45, Color(0.05, 0.045, 0.04)],      ## (1 Dec: 3.2 was a flat orange slab over the 1.15 glow line; leaded lights now, PANES)
+	"pane": [Color(1.0, 0.58, 0.26), 0.9, 0.15, 0.6, Color(0.07, 0.055, 0.04)],     ## small leaded panes lit from inside (the Salt Ship's stern windows, 1 Dec)
 	"glass": [Color(1.0, 0.5, 0.18), 1.3, 0.3, 0.3, Color(0.35, 0.2, 0.08)],
 	"flame": [Color(1.0, 0.52, 0.16), 7.0, 0.5, 0.2, Color(0.3, 0.12, 0.03)],
 	"rune": [Color(0.45, 0.66, 1.0), 2.4, 0.08, 0.15, Color(0.05, 0.06, 0.09)],
 	"orb": [Color(0.5, 0.7, 1.0), 2.6, 0.12, 0.1, Color(0.4, 0.5, 0.7)],
 	"coal": [Color(1.0, 0.3, 0.07), 2.6, 0.35, 0.8, Color(0.08, 0.03, 0.02)],
 }
+
+## Lit windows drawn as leaded lights (w2_glow.gdshader `panes`: panes per metre across); the Salt Ship's small panes are each one
+## light already (its own pane mesh), so they keep a faint leading only
+const PANES := {"window": 4.5, "pane": 0.0}
 
 static var _mats := {}
 static var _scenes := {}
@@ -87,6 +94,8 @@ static func mat(name: String) -> Material:
 			m.set_shader_parameter(&"glass_col", g[4])
 			if rest != "glass":
 				m.set_shader_parameter(&"grain", float(g[3]))
+			if PANES.has(rest):
+				m.set_shader_parameter(&"panes", float(PANES[rest]))
 	if m != null:
 		m.resource_name = name
 	_mats[name] = m
@@ -229,6 +238,18 @@ static func place(parent: Node3D, file: String, xf: Transform3D, opts := {}) -> 
 				((c as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true   # a hull, a gable: solid from either side
 	if not sc.is_equal_approx(Vector3.ONE):
 		unscale_bodies(root, xf)
+	if Shelter.roofed(file):
+		Shelter.roof_of(parent, root)               # its drawn roof, which its own collision leaves out (the rain's shelter finds it)
+	if bool(opts.get("solid", true)) and root.find_children("*", "StaticBody3D", true, false).is_empty():
+		# a model with no -colonly of its own collides with its drawn LOD0 (1 Dec, the collide audit: Weirford's watch hut was walked through)
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			var soft := false                          # (cloth that the wind moves and the light parts: never solid)
+			for si in (mi.mesh.get_surface_count() if mi.mesh != null else 0):
+				var sm := mi.mesh.surface_get_material(si)
+				soft = soft or (sm != null and (sm.resource_name.begins_with("w2c") or sm.resource_name.begins_with("w2e")))
+			if not soft and not String(mi.name).contains("_LOD") and mi.mesh != null and not mi.is_queued_for_deletion():
+				PropSolids.trimesh(mi, "ModelSolid", parent)
 	return root
 
 

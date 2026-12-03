@@ -56,6 +56,10 @@ global uniform float sky_time;
 // VERTEX is view-space inside fragment(), which would make the crust swim as the camera moves.
 // Carry the world position across explicitly so the pattern stays welded to the world.
 varying vec3 world_pos;
+varying vec3 world_nrm;
+// 1 Dec (the tour, the Ember Cave): a kit box of lava (OssKit "lava": a seam in a cave wall) lays the plates on each face's own plane;
+// the lake (false) keeps them on the ground plane
+uniform bool upright_too = false;
 
 // sin-free hashes (Dave Hoskins, "Hash without Sine")
 float hash(vec2 p) {
@@ -125,6 +129,7 @@ float bank_at(vec2 xz) {
 void vertex() {
 	float lava_t = sky_time > 0.0 ? sky_time : TIME;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float bank_v = bank_at(world_pos.xz);
 	// slow swells, damped to nothing at the banks so the sheet never lifts off the rock
 	float s = sin(world_pos.x * 0.21 + lava_t * 0.6) * sin(world_pos.z * 0.17 - lava_t * 0.45);
@@ -137,7 +142,12 @@ void fragment() {
 	float lava_t = sky_time > 0.0 ? sky_time : TIME;
 	// welded to the sheet (its own middle as the origin), so the sheet never shows UV seams and the patterns stay small numbers where
 	// the endgame stands, 310 m east of the world's origin
-	vec2 uv = (world_pos.xz - (bank_origin + bank_size * 0.5)) * noise_scale;
+	vec2 wp = world_pos.xz;
+	if (upright_too && abs(normalize(world_nrm).y) < 0.6) {
+		vec2 t2 = normalize(world_nrm.xz);
+		wp = vec2(dot(world_pos.xz, vec2(-t2.y, t2.x)), world_pos.y);      // an upright face: across it and up it
+	}
+	vec2 uv = (wp - (bank_origin + bank_size * 0.5)) * noise_scale;
 	float t = lava_t * flow_speed;
 	float bank = bank_at(world_pos.xz);
 	float heatz = 1.0 - smoothstep(heat_z1, heat_z0, world_pos.z);       // 1 molten .. 0 crusted

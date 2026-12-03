@@ -24,4 +24,19 @@ bool flora_lod_cut(float d, vec2 fragcoord) {
 	}
 	return ign < smoothstep(lod_band.z, lod_band.w, d);    // going out: give up the lowest values first
 }
+
+// How much of this LOD the hand-over keeps at d (0 gone .. 1 whole): the leaf cards' far hand-overs fade by it instead of the dither
+// (flora_leaf.gdshader: past FLORA_LOD_SMOOTH m the screen dither, still without a temporal resolve, drew a hatched rim round every
+// crown where only one LOD's outline covers the sky, 1 Dec)
+const float FLORA_LOD_SMOOTH = 50.0;
+float flora_lod_keep(float d) {
+	if (lod_band.w <= 0.0) {
+		return 1.0;
+	}
+	float k = 1.0 - smoothstep(lod_band.z, lod_band.w, d);
+	if (lod_band.y > lod_band.x) {
+		k *= smoothstep(lod_band.x, lod_band.y, d);
+	}
+	return k;
+}
 #endif

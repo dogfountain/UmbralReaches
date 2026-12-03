@@ -20,13 +20,14 @@ const WonderKit := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Sleeper := preload("res://core/world/realm/wonders/r39/the_sleeper.gd")
 
 const OSS_KEYS := ["hub", "stone", "plaster", "brick", "ruin", "floor", "dark", "iron", "wood", "slate", "stone_big", "ruin_big", "brick_big", "wood_big", "bark", "chalk",
-	"cave", "cave_moss", "crystal", "bone", "bone_cm", "wax", "halo", "glow", "flame"]
+	"cave", "cave_moss", "crystal", "bone", "bone_cm", "wax", "halo", "glow", "coals", "lava", "flame"]
 
 ## the wonders builders' files that make a material of their own -> how it is warmed
 const COVERED := {
 	"wonder_kit.gd": "the water plane (WonderKit._water_mat) on a plane (show)",
 	"shorelines.gd": "the wet band: the same flags as its StandardMaterial3D, on a quad (show)",
 	"the_sleeper.gd": "the sculpt's stone-and-lava body and its all-molten twin (TheSleeper._mat: sleeper_body.gdshader), on a box each (show)",
+	"ground_marks.gd": "the puddles beside the ways (ground_puddle.gdshader, W29) on a quad (show); the ruts' StandardMaterial3D is the wet band's flags",
 }
 
 
@@ -68,6 +69,9 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 	wet.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	wet.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh(host, out, plane, wet, base + right * 6.5 + Vector3.UP * 0.05)
+	var pud := ShaderMaterial.new()                     # the puddles beside the ways (ground_marks.gd, W29: their rings)
+	pud.shader = preload("res://core/world/realm/wonders/r39/ground_puddle.gdshader")
+	_mesh(host, out, plane, pud, base + right * 7.2 + Vector3.UP * 0.05)
 	# the Sleeper's body (hewn stone, its seams of lava) and the furnace's all-molten parts
 	_mesh(host, out, BoxMesh.new(), Sleeper._mat(false), base + right * 8.0 + Vector3.UP * 0.4)
 	_mesh(host, out, BoxMesh.new(), Sleeper._mat(true), base + right * 8.8 + Vector3.UP * 0.4)

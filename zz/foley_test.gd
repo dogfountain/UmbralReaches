@@ -140,7 +140,7 @@ func _horse_hooks() -> void:
 	h.breed = "draught"
 	add_child(h)
 	var counts := {}
-	for gait: Array in [["walk", 2.2], ["trot", 5.5], ["gallop", 9.0]]:
+	for gait: Array in [["walk", 2.2], ["trot", 5.5], ["gallop", 11.5]]:          # the draught's own gallop (9 m/s is its three-beat canter now)
 		h.speed = float(gait[1])
 		var n := 0
 		var steps := 400

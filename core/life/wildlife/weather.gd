@@ -35,6 +35,7 @@ const WxFx := preload("res://core/weather/weather_fx.gd")
 const WxBolts := preload("res://core/weather/weather_bolts.gd")
 const WxAudio := preload("res://core/weather/weather_audio.gd")
 const WxPlay := preload("res://core/weather/weather_play.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 const LEAF_MAT := "res://art/materials/realm_foliage.tres"
 const GROUND_MAT := "res://art/materials/realm_foliage_ground.tres"
 
@@ -89,7 +90,10 @@ var speed := 1.0                ## time multiplier (tests)
 var gust := 0.0                 ## wind with its gusts, 0..1+
 var wind_dir := Vector3(0.8, 0.0, 0.6).normalized()
 var flash := 0.0
-var outdoor := 1.0
+var outdoor := 1.0              ## the open sky the wanderer hears and feels: his shelter (shelter.gd) x the camera's own sky
+var sky := 1.0                  ## the camera's own sky (eased): the lens's drops and frost, the rain heard; the drawn drops do not read it, each drop under a
+                                ## roof, stall or crown is taken out by the shelter map itself (weather_mote/weather_air: cover_shelter)
+var shelter: Node               ## the shelter measure (core/weather/shelter.gd): WxState.cover, the cover map
 var base := {}                  ## the Environment values read at start
 var flashes := 0
 var strikes := 0                ## near strikes (bolts) so far
@@ -155,6 +159,8 @@ var _gust_p: AudioStreamPlayer  ## the gust swells (one-shots, played as a gust 
 var _gust_slow := 0.0           ## the gust, slowly followed: a swell plays when the gust runs well above it
 var _gust_cd := 3.0
 var _rumble: AudioStreamPlayer3D
+var _fog_tint_d := Color(0, 0, 0, 0)   ## what _fog_light_tint added to the depth fog's light
+var _cam_sky := 1.0             ## 1 open sky over the camera, 0 a roof (no drops drawn inside a porch seen from inside)
 var _cover_t := 0.21
 var _biome_t := 0.53
 var _foliage: Array[Dictionary] = []    ## {mat, sway, flutter}
@@ -176,6 +182,8 @@ func setup(root: Node, seed_v: int) -> void:
 		Interiors.warm_ambient(_env, 0.0, _amb)
 		for k: String in _applied:
 			base[k] = float(_env.get(k))
+	shelter = Shelter.new()
+	add_child(shelter)
 	_build_rain()
 	_build_splash()
 	_build_debris()
@@ -184,6 +192,7 @@ func setup(root: Node, seed_v: int) -> void:
 	_build_bolt()
 	if not off:
 		_build_intense(seed_v)
+		shelter.trees = wx_bolts.trees
 	Sounds.warm()
 	for k: String in ["rain_light", "rain_heavy", "rain_torrential"]:      # the open ground: crossfaded by the rain's strength (_open_rain)
 		_beds[k] = _bed(Sounds.stream(k))
@@ -369,9 +378,23 @@ func _apply_env() -> void:
 	# (a tail of the eased fog under a hundredth of the haze is clear sky: the offset lands on exactly 0 and the Environment on its base)
 	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT if haze >= 0.01 else 0.0, 0.01)
 	_env_offset("volumetric_fog_sky_affect", minf(haze_v * SKY_HAZE_AFFECT, 1.0 - Atmosphere.VOL_SKY_AFFECT) if haze_v * SKY_HAZE_AFFECT >= 0.01 else 0.0, 0.01)       # (at most a whole sky: the clear night's base already gives it the far land's veil)
+	WxState.air_k = clampf(maxf(maxf(mist, rain), maxf(haze, haze_v)), 0.0, 1.0)
+	_fog_light_tint()
 	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY * LightingQuality.ground_mist(), 0.0002)
 	_env_offset("ambient_light_energy", flash * OFF_AMBIENT_FLASH * _flash_gain * (1.0 - _indoor) + _pulse + _indoor * INDOOR_AMBIENT, 0.0)
 	Interiors.warm_ambient(_env, _indoor, _amb)
+
+
+## The depth fog's light in moon-white as the weather comes in (W81), an offset like _env_offset's: the colour another system set is kept
+## under it (Atmosphere, the gloom, the arenas write it absolutely), and leaving takes exactly it off.
+func _fog_light_tint() -> void:
+	var base := _env.fog_light_color - _fog_tint_d
+	var want := WxState.moon_white(base, WxState.air_k) - base
+	var moved := absf(want.r - _fog_tint_d.r) + absf(want.g - _fog_tint_d.g) + absf(want.b - _fog_tint_d.b)
+	if moved == 0.0 or (moved < 0.002 and want != Color(0, 0, 0, 0)):     # (clearing always lands exactly on the base)
+		return
+	_env.fog_light_color = base + want
+	_fog_tint_d = want
 
 
 ## Move one Environment offset to `want` once it is more than `eps` away (exactly to 0 at the end).
@@ -392,6 +415,8 @@ func _exit_tree() -> void:
 		for k: String in _applied:
 			_env.set(k, float(_env.get(k)) - float(_applied[k]))
 			_applied[k] = 0.0
+		_env.fog_light_color -= _fog_tint_d
+		_fog_tint_d = Color(0, 0, 0, 0)
 	for f in _foliage:
 		var m: ShaderMaterial = f.mat
 		m.set_shader_parameter("sway", f.sway)
@@ -538,12 +563,14 @@ func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 			var y := RL.height_at(x, z)
 			if RL.in_water(x, z):
 				y = RL.WATER_Y
+			if shelter.catch_at(x, y, z) > 0.5:
+				y = -1000.0                     # under a roof, a stall or a crown: no splash (1 Dec)
 			_splash_img.set_pixel(i, 0, Color(x - _splash_c.x, y + 0.02, z - _splash_c.z))
 		_splash_job = end
 		if _splash_job >= n:
 			_splash_job = -1
 			_splash_at = _splash_c
-			_splash_tex.update(_splash_img)
+			_splash_tex.update(_splash_img.duplicate() as Image)     # a copy: the next job's writes raced the render thread's upload (W41)
 			_splash.global_position = Vector3(_splash_c.x, 0.0, _splash_c.z)
 	if _splash_at == Vector3.INF:
 		return
@@ -658,7 +685,7 @@ func _build_banks() -> void:
 			fv.size = Vector3(rr.randf_range(30, 44), 6.0, rr.randf_range(30, 44))
 			var fm := FogMaterial.new()
 			fm.density = 0.0
-			fm.albedo = Color(0.6, 0.68, 0.84)
+			fm.albedo = Color(0.759, 0.807, 0.988)          # (W81: WxState.moon_white of the old 0.6, 0.68, 0.84)
 			fm.emission = Color(0.02, 0.035, 0.07)
 			fm.edge_fade = 0.75
 			fm.height_falloff = 0.12
@@ -966,14 +993,17 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 
 # --- following the camera ---------------------------------------------------------------------------
 
-## A roof over the camera (the rain stops under it), looked for by a ray straight up.
+## A roof over the camera itself, looked for by a ray straight up: no drops drawn inside a porch seen from inside. What falls round the
+## wanderer is his own shelter's (shelter.gd, 1 Dec: this ray alone decided, so under a porch the rain fell on screen until the camera
+## tucked in, then snapped off).
 func _cover_look() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var sp := Phys.space(self)
 	if cam == null or sp == null:
 		return
 	var cp := cam.global_position
-	outdoor = 0.0 if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cp, cp + Vector3(0, 30, 0), 1)).is_empty() else 1.0
+	# WORLD and PROPS, as the shelter's own rays: a stall's awning, a gate's or a shed's roof are props (1 Dec, under Hearthward's gate)
+	_cam_sky = 0.0 if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cp, cp + Vector3(0, 30, 0), Layers.WORLD | Layers.PROPS)).is_empty() else 1.0
 
 
 func _follow(cam: Camera3D, dt: float) -> void:
@@ -985,12 +1015,16 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	if _cover_t <= 0.0:
 		_cover_t = TickPhase.next(_cover_t, 0.4)
 		Phys.at_tick(_cover_look)                # its ray on the physics tick (single-threaded, at once)
+	sky = move_toward(sky, _cam_sky, dt / 0.3)
+	outdoor = sky * (1.0 - shelter.cover)
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
-	var rr := float(state.rain) * outdoor
+	# not scaled by the camera's sky (1 Dec: under a porch the square beyond lay dry and ringless): each splash under a roof is taken out
+	# by the shelter map (_splash_step, catch_at), so the rings fall past the eave and not under it
+	var rr := float(state.rain)
 	# 27 Nov: the front's rain is drawn by the weather's renderer (weather_fx.gd _targets: the same streaks, depth layers and far
-	# curtains as a storm's, lighter). These streaks are what is left for --scape-off, which builds no renderer.
-	var dz := rr if wx_fx == null else 0.0
+	# curtains as a storm's, lighter). These streaks are what is left for --scape-off, which builds no renderer (no per-drop shelter: the camera's sky).
+	var dz := rr * sky if wx_fx == null else 0.0
 	if _rain.amount_ratio != dz:
 		_rain.amount_ratio = dz
 	if _rain.emitting != (dz > 0.01):
@@ -1029,7 +1063,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 		var crypt := RealmLayout.in_ossuary(cp) or (amb != null and String(amb.get("reverb_zone")) == "ossuary")
 		if crypt:
 			surface = "under"                  # deep in the Ossuary: no rain on any roof you could hear
-		elif outdoor < 0.5:
+		elif shelter.roof > 0.5 or sky < 0.5:
 			surface = "roof"
 		elif biome in ["oldforest", "glade"]:
 			surface = "leaves"
@@ -1078,6 +1112,7 @@ func _beds_step(dt: float) -> void:
 	match surface:
 		"roof":
 			want.rain_roof = 1.0
+			want.rain_open = 0.3          # (the street past the eaves)
 		"leaves":
 			want.rain_leaves = 0.85
 			want.rain_open = 0.35

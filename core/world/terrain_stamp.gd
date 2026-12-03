@@ -28,6 +28,11 @@ static var _dh_grid: _Grid
 static var _dh_owner := 0
 static var _arrays: Array = []     ## the terrain mesh's surface arrays as last written (the build's CPU copy)
 static var _arrays_id := 0         ## ... and the mesh they are
+## Cave and hall mouths (DungeonKit.portal, TA7): a heightfield cannot make a doorway. `keep`: the land's vertices past a stair's foot,
+## left where they are by the cut and its falloff (the falloff sank the hill into the first room's roof); `hole`: the one row of cells
+## between the cut and that hill (it stood across every door), taken out of the mesh and its body by punch_portals at the build's end.
+static var portals: Array[Dictionary] = []
+static var punched: Array[Rect2] = []      ## the holes punch_portals took out on the last build (tests skip them)
 
 
 ## The terrain's own height at (x, z), from its triangles as the build last wrote them; NAN where that is not
@@ -69,6 +74,20 @@ static func settle_delta_at(x: float, z: float) -> float:
 	if _dh_grid == null or _settled.is_empty() or not is_instance_valid(instance_from_id(_dh_owner)):
 		return 0.0
 	return _dh_grid.field(_settled, x, z)
+
+
+## The `cell` m squares where settle() moved the ground (by 2 cm or more): a pass that follows it skips the rest of the land.
+static func settled_cells(cell: float) -> Dictionary:
+	var out := {}
+	if _dh_grid == null or _settled.is_empty() or _dh_grid.nx < 1:
+		return out
+	for idx: int in _settled:
+		if absf(float(_settled[idx])) < 0.02:
+			continue
+		var x := _dh_grid.x0 + float(idx % _dh_grid.nx) * _dh_grid.step
+		var z := _dh_grid.z0 + float(idx / _dh_grid.nx) * _dh_grid.step
+		out[Vector2i(floori(x / cell), floori(z / cell))] = true
+	return out
 
 
 static func _own(body: StaticBody3D, grid: _Grid) -> void:
@@ -153,6 +172,13 @@ static func apply(root: Node) -> void:
 				delta[idx] = dy
 				if st.get("hard", false):
 					hard[idx] = true
+	for pt: Dictionary in portals:
+		var kr: Rect2 = pt.keep
+		for idx in grid.indices_in(kr.position.x, kr.position.y, kr.end.x, kr.end.y):
+			var kw := grid.world(idx)
+			if kr.has_point(Vector2(kw.x, kw.z)):
+				delta[idx] = 0.0                # (a core vertex: no falloff reaches it)
+				hard.erase(idx)
 	var heaped := {}
 	for m: Dictionary in mounds:
 		heaped.merge(_mound_delta(grid, m))
@@ -180,6 +206,58 @@ static func apply(root: Node) -> void:
 	WorldLanes.clear_cache()
 	Realm.prof_add("stamp: write", t_a)
 	print("TERRAIN_STAMP %d vertices stamped, %d blended" % [delta.size(), out.size() - delta.size()])
+
+
+## The mouths' rows of cells (portals' `hole`, by cell centre) taken out of the terrain: its index triples made degenerate (the
+## mesh keeps its layout: terrain_tiles.gd drops them), their faces out of its body. Last of the build's writes, before release().
+static func punch_portals(root: Node) -> int:
+	var terrain := root.find_child("Terrain", true, false) as MeshInstance3D
+	var body := root.find_child("TerrainBody", true, false) as StaticBody3D
+	var g := _dh_grid
+	if portals.is_empty() or terrain == null or body == null or g == null or not g.exact:
+		portals.clear()
+		return 0
+	var arrays := terrain_arrays(terrain)
+	var tri: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var cw := g.nx - 1
+	var cells := {}
+	punched.clear()
+	for pt: Dictionary in portals:
+		var r: Rect2 = pt.hole
+		punched.append(r)
+		for cj in range(maxi(floori((r.position.y - g.z0) / g.step), 0), mini(floori((r.end.y - g.z0) / g.step), g.nz - 2) + 1):
+			for ci in range(maxi(floori((r.position.x - g.x0) / g.step), 0), mini(floori((r.end.x - g.x0) / g.step), cw - 1) + 1):
+				if r.has_point(Vector2(g.x0 + (ci + 0.5) * g.step, g.z0 + (cj + 0.5) * g.step)):
+					cells[cj * cw + ci] = true
+	portals.clear()
+	for cell: int in cells:
+		for k: int in [cell * 6, cell * 6 + 3]:
+			tri[k + 1] = tri[k]
+			tri[k + 2] = tri[k]
+	arrays[Mesh.ARRAY_INDEX] = tri
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, terrain.mesh.surface_get_material(0))
+	terrain.mesh = mesh
+	_arrays = arrays
+	_arrays_id = mesh.get_instance_id()
+	g.mesh_id = _arrays_id
+	for c in body.get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or not (cs.shape is ConcavePolygonShape3D):
+			continue
+		var faces := (cs.shape as ConcavePolygonShape3D).get_faces()
+		if faces.size() != tri.size():
+			push_warning("TerrainStamp: the terrain's body is not its grid's cells; the mouths keep their collision")
+			continue
+		for cell: int in cells:              # (degenerate, as the mesh's: Jolt's mesh shape drops them, and the body keeps its layout)
+			for q in 6:
+				faces[cell * 6 + q] = faces[cell * 6 + q - q % 3]
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = (cs.shape as ConcavePolygonShape3D).backface_collision
+		shape.set_faces(faces)
+		cs.shape = shape
+	return cells.size()
 
 
 ## Falloff: every stamped vertex pushes its neighbours within FALLOFF, smoothstep-weighted; a

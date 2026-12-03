@@ -786,7 +786,7 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	for i in 10:
 		var a := TAU * float(i) / 10.0
 		k.box("lore_rock", xf * (hearth + Vector3(cos(a) * 0.7, 0.12, sin(a) * 1.1)), Vector3(0.36, 0.26, 0.32), b * Basis(Vector3.UP, a), false, 0.8)
-	k.box("glow", xf * (hearth + Vector3(0, 0.1, 0)), Vector3(0.5, 0.05, 0.9), b, false, 0.25)
+	k.box("coals", xf * (hearth + Vector3(0, 0.1, 0)), Vector3(0.5, 0.05, 0.9), b, false, 0.25)
 	for sx: float in [-1.0, 1.0]:
 		k.box("wood", xf * Vector3(sx * (hx - t - 0.3), 0.3, 0.6), Vector3(0.5, 0.45, 5.4), b, true, 0.75)
 	var seat := Vector3(0, 0, -hz + t + 0.55)
@@ -911,7 +911,7 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	k.box("dark", xf * Vector3(0.0, FURN_TOP + 4.02, zc - 1.6), Vector3(1.5, 0.04, 1.3), b, false, 0.3)
 	# the mouth: an arch of dark firebrick on the front, glowing deep inside
 	k.box("dark", xf * Vector3(0, 1.3, zc + h + 0.6 + 0.01), Vector3(1.9, 2.6, 0.06), b, false, 0.35)
-	k.box("glow", xf * Vector3(0, 0.6, zc + h + 0.6 + 0.02), Vector3(1.4, 0.9, 0.04), b, false, 0.45)
+	k.box("coals", xf * Vector3(0, 0.6, zc + h + 0.6 + 0.02), Vector3(1.4, 0.9, 0.04), b, false, 0.45)      # (1 Dec: "glow" drew the fire as a leaded lattice)
 	k.box("stone", xf * Vector3(0, 2.85, zc + h + 0.75), Vector3(2.6, 0.5, 0.5), b, true, 0.9)
 	for sx: float in [-1.0, 1.0]:
 		k.box("stone", xf * Vector3(sx * 1.25, 1.3, zc + h + 0.75), Vector3(0.45, 2.6, 0.5), b, true, 0.9)
@@ -1109,8 +1109,9 @@ static func _moor_shrine(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		var low := g.y                                  # the stone stands in the lowest ground under it (the moor slopes)
 		for c: Vector3 in [Vector3(0.3, 0, 0.2), Vector3(-0.3, 0, 0.2), Vector3(0.3, 0, -0.2), Vector3(-0.3, 0, -0.2)]:
 			low = minf(low, _gl(space, xf, q + xf.basis.inverse() * (rb * c)).y)
-		pm.add(SHRINE, Transform3D(rb.scaled(Vector3.ONE * rng.randf_range(0.94, 1.06)), Vector3(g.x, lerpf(g.y, low, 0.7), g.z)), ring_parts[i])
-		k.collider(g + Vector3.UP * 0.2, Vector3(0.7, 0.6, 0.5), Basis(Vector3.UP, -a))
+		var rxf := Transform3D(rb.scaled(Vector3.ONE * rng.randf_range(0.94, 1.06)), Vector3(g.x, lerpf(g.y, low, 0.7), g.z))
+		pm.add(SHRINE, rxf, ring_parts[i])
+		PropModels.collide(k, SHRINE, rxf, ring_parts[i])         # its own box (the capstone lay 1.7 m long in a 0.7 m one)
 	# lanterns left on the ground, glass broken, every one cold
 	for i in 5:
 		var a := rng.randf_range(-1.2, 1.2)
@@ -1437,7 +1438,9 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 	# the climb: two heaps of fallen tracery against the west wall, the wall top (walk it back to the
 	# tower), two corbels on the tower's west face, the loft
 	var route: Array[Vector3] = []
-	route.append_array(_steps(k, xf, [[-nx - 1.0, -1.4, base + 1.6 - o.y, Vector2(1.3, 1.3)], [-nx - 0.85, -2.9, base + 3.2 - o.y, Vector2(1.2, 1.3)]], "stone", 0.05, rng))
+	# W34: the upper heap stands 0.75 m off the wall, so the body hanging from the wall top clears it
+	# (hard against the wall it filled the hang, no grab could fit, and he bounced under the lip)
+	route.append_array(_steps(k, xf, [[-nx - 1.0, -1.4, base + 1.4 - o.y, Vector2(1.3, 1.3)], [-nx - 1.35, -2.9, base + 3.0 - o.y, Vector2(1.2, 1.3)]], "stone", 0.05, rng))
 	route.append(Vector3(o.x, wy, o.z) + b * Vector3(-nx + t * 0.5, 0, -3.0))
 	route.append(Vector3(o.x, wy, o.z) + b * Vector3(-nx + t * 0.5, 0, nz0 + 0.45))
 	var cx := -tw * 0.5 - 0.55

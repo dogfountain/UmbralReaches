@@ -6,8 +6,10 @@ are driven in script from the gait phase, core/world/mount/horse.gd) and the bak
 art/textures/horse_<breed>_{albedo,normal,orm,emit}.png (2048). The .blend source goes to art/blender/.
 
 The flesh is fused (torso+neck metaballs, a lofted head, lofted legs, one voxel remesh), the tack is
-draped on it by ray casts, hair is wide opaque locks (no alpha, so nothing shimmers with AA off). The
-fused high mesh bakes normal / AO / colour onto a ~6k-triangle skinned body.
+draped on it by ray casts, mane, forelock and feathers are wide opaque locks (no alpha, so nothing
+shimmers with AA off). The fused high mesh bakes normal / AO / colour onto a ~6k-triangle skinned body.
+The tail is not built here: once the glb is written, horse_tail.py puts its hair cards into it (a mesh
+of their own, "horse_tail", on the same skeleton; core/world/mount/horse_tail.gdshader draws them).
 """
 import bpy
 import bmesh
@@ -23,6 +25,7 @@ import boss_kit as K
 import grunt_kit as GK
 import horse_kit as HK
 import horse_tack as HT
+import horse_tail
 from boss_kit import G
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -35,16 +38,16 @@ BODY_TRIS = 4300
 
 # scale (sx lateral, sy height, sz length) and the shape knobs of each breed; coat colours.
 BREEDS = {
-    "palfrey": dict(S=(1.0, 1.0, 1.0), neck=1.0, crest=1.0, head=1.0, headw=1.0, barrel=0.93, bone=1.0, fetlock=1.0, hoof=1.0, feather=0.0, mane=1.0, tail=1.0, ear=1.0,
+    "palfrey": dict(S=(1.0, 1.0, 1.0), neck=1.0, crest=1.0, head=1.0, headw=1.0, barrel=0.93, bone=1.0, fetlock=1.0, hoof=1.0, feather=0.0, mane=1.0, ear=1.0,
                     coat=(0.14, 0.058, 0.032), points=(0.025, 0.021, 0.019), mane_col=(0.035, 0.03, 0.03), socks="", blaze=0.5, dapple=0.0, dorsal=0.0,
                     cloth=(0.28, 0.05, 0.05), trim=(0.5, 0.36, 0.14), leather=(0.2, 0.1, 0.05), seed=3),
-    "garron": dict(S=(1.04, 0.935, 0.97), neck=1.1, crest=1.2, head=1.04, headw=1.1, barrel=1.02, bone=1.15, fetlock=1.12, hoof=1.12, feather=0.7, mane=1.35, tail=1.25, ear=0.95,
+    "garron": dict(S=(1.04, 0.935, 0.97), neck=1.1, crest=1.2, head=1.04, headw=1.1, barrel=1.02, bone=1.15, fetlock=1.12, hoof=1.12, feather=0.7, mane=1.35, ear=0.95,
                    coat=(0.1, 0.1, 0.108), points=(0.05, 0.05, 0.052), mane_col=(0.26, 0.26, 0.27), socks="", blaze=0.0, dapple=0.8, dorsal=0.0,
                    cloth=(0.09, 0.15, 0.27), trim=(0.45, 0.45, 0.48), leather=(0.16, 0.1, 0.06), seed=5),
-    "fenpony": dict(S=(0.98, 0.865, 0.9), neck=0.95, crest=1.1, head=0.93, headw=1.05, barrel=1.04, bone=1.1, fetlock=1.05, hoof=1.0, feather=0.5, mane=1.55, tail=1.35, ear=0.9,
+    "fenpony": dict(S=(0.98, 0.865, 0.9), neck=0.95, crest=1.1, head=0.93, headw=1.05, barrel=1.04, bone=1.1, fetlock=1.05, hoof=1.0, feather=0.5, mane=1.55, ear=0.9,
                     coat=(0.12, 0.085, 0.045), points=(0.03, 0.024, 0.018), mane_col=(0.07, 0.05, 0.035), socks="", blaze=0.0, dapple=0.0, dorsal=1.0,
                     cloth=(0.1, 0.19, 0.09), trim=(0.38, 0.32, 0.2), leather=(0.18, 0.1, 0.05), seed=9),
-    "draught": dict(S=(1.18, 1.14, 1.1), neck=1.25, crest=1.45, head=1.1, headw=1.2, barrel=1.07, bone=1.35, fetlock=1.3, hoof=1.4, feather=1.0, mane=1.25, tail=1.1, ear=1.0,
+    "draught": dict(S=(1.18, 1.14, 1.1), neck=1.25, crest=1.45, head=1.1, headw=1.2, barrel=1.07, bone=1.35, fetlock=1.3, hoof=1.4, feather=1.0, mane=1.25, ear=1.0,
                     coat=(0.045, 0.04, 0.04), points=(0.03, 0.026, 0.026), mane_col=(0.03, 0.026, 0.026), socks="all", blaze=1.0, dapple=0.0, dorsal=0.0,
                     cloth=(0.36, 0.2, 0.04), trim=(0.2, 0.1, 0.04), leather=(0.12, 0.07, 0.04), seed=7),
 }
@@ -227,9 +230,9 @@ for t in tack:
     add(t)
 print("TACK", info)
 
-# hair: wide opaque locks (no alpha)
+# hair: wide opaque locks (no alpha); the tail's cards go into the finished glb (horse_tail.py, below)
 HAIR = []
-for o in HK.mane(P, J, rng, 1, 78) + HK.forelock(P, J, rng, 8) + HK.tail(P, J, rng, 40) + HK.feathers(P, J, rng):
+for o in HK.mane(P, J, rng, 1, 78) + HK.forelock(P, J, rng, 8) + HK.feathers(P, J, rng):
     HAIR.append(o)
     add(o)
 
@@ -392,8 +395,6 @@ def sock_w(o):
     if s.startswith("mane_"):
         k = s[-1]
         return lambda p: {"neck" + k: 1.0}
-    if s == "tail":
-        return lambda p: GK.chain_w(p, [("tail0", J["tail0"]), ("tail1", J["tail1"]), ("tail2", J["tail2"]), ("tail3", J["tail3"])], [0.1, 0.1, 0.1])
     if s == "neck_rein":
         return SPINE_W
     return lambda p: {s: 1.0}        # ear_r, fr_fet, hl_leg, ...
@@ -526,3 +527,4 @@ if EXPORT:
                               export_materials='NONE', export_normals=True, export_texcoords=True, export_skins=True,
                               export_animations=False, export_all_influences=False)
     print("EXPORTED", path)
+    print(horse_tail.splice(path, BREED))

@@ -24,6 +24,7 @@ static var _kit_cache := {}
 var brazier: Brazier
 var _coal_mat: StandardMaterial3D
 var _sparks: GPUParticles3D
+var _flame: MeshInstance3D                ## the flame licking off the coal (Lamp.flame_card), shown while the fire burns
 var _was_lit := false
 var _seat_t := 0.0
 var _seats := 0
@@ -87,6 +88,13 @@ func _seat_tick() -> void:
 		_arm(_seat_t)
 
 
+## Seat now (Realm.build, in the physics window just before it marks the night "realm_done"): the fires were moved after this
+## post's first seat, so until its next 2 s look it hung at the old ground (2 Dec, zz/ember_post_test: the Mere's 2.3 m over
+## its new bank, and the wanderer stood beside it fell 2.6 m away from it).
+func seat_now() -> void:
+	_seat()
+
+
 func _arm(t: float) -> void:
 	get_tree().create_timer(t, false, true).timeout.connect(_seat_tick, CONNECT_ONE_SHOT)   # a physics timer: the seat's ray is in the physics window
 
@@ -119,10 +127,13 @@ func _seat() -> void:
 func _apply(on: bool) -> void:
 	_was_lit = on
 	if _coal_mat:
-		_coal_mat.emission_energy_multiplier = 1.6 if on else 0.0    # emissive cap (was 5.0)
-		_coal_mat.albedo_color = Color(1.0, 0.55, 0.25) if on else Color(0.12, 0.1, 0.1)
+		# (1 Dec: it was albedo 1.0 with emission 1.6, a flat orange lump over the 1.15 glow line) a dark coal lit in its seams,
+		# as the brazier's bed (Brazier.COAL_GLOW)
+		_coal_mat.emission_energy_multiplier = Brazier.COAL_GLOW if on else 0.0
 	if _sparks:
 		_sparks.emitting = on
+	if _flame:
+		_flame.visible = on
 
 
 func _build() -> void:
@@ -134,16 +145,23 @@ func _build() -> void:
 		mi.name = String(part.name)
 	_coal_mat = StandardMaterial3D.new()
 	_coal_mat.emission_enabled = true
-	_coal_mat.emission = Color(1.0, 0.45, 0.15)
-	_coal_mat.roughness = 0.9
-	_coal_mat.vertex_color_use_as_albedo = true
+	_coal_mat.emission = Color(1.0, 0.36, 0.08)
+	_coal_mat.emission_texture = Brazier.ember_mask()
+	_coal_mat.uv1_triplanar = true
+	_coal_mat.uv1_scale = Vector3.ONE * 6.0
+	_coal_mat.albedo_color = Color(0.085, 0.075, 0.07)
+	_coal_mat.roughness = 1.0
 	if kit.coal != null:
 		var ci := _mesh(kit.coal, _coal_mat, Vector3.ZERO)
 		ci.name = "Coal"
 		ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sparks = Vfx.emitter(Color(3.0, 1.3, 0.4), {"count": 10, "life": 1.6, "speed": Vector2(0.15, 0.5), "size": 0.035,
-		"gravity": 0.7, "spread": 25.0, "dir": Vector3.UP, "radius": 0.05, "turbulence": true})
-	_sparks.position = Vector3(0.62, 2.35, 0)
+	# the brazier fire's flame and sparks at a coal's size (1 Dec, Luke: "the actual lamp particles remain unchanged": the sparks were
+	# Vfx's 3.0-bright squares over the cage)
+	_flame = Lamp.flame_card(Vector2(0.17, 0.27), 3.0, Lamp.CARD_OPEN)
+	_flame.position = Vector3(0.62, 1.995, 0)
+	add_child(_flame)
+	_sparks = DressedProps.embers(0.05, 5, 0.4)
+	_sparks.position = Vector3(0.62, 2.04, 0)
 	add_child(_sparks)
 	# a thin collider so the wanderer walks round it, not through
 	var body := StaticBody3D.new()

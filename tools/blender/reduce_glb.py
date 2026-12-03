@@ -60,6 +60,9 @@ def do_file(path, opt, baseline):
                               guess_original_bind_pose=False, import_scene_extras=True, merge_vertices=True)
     has_anim = len(bpy.data.actions) > 0
     skinned = any(o.type == 'ARMATURE' for o in bpy.context.scene.objects)
+    if not skinned:                  # static models are never cut (1 Dec, docs/model_audit_2026-12-01.md: the collapse wrecked hard surface)
+        print("KEPT static", rel)
+        return rel, 0, 0
     b, a, changed = reduce_lib.reduce_scene(opt["factor"], opt["floor"], opt["planar"] and not skinned, opt["normals"], baseline, rel, overrides=opt["overrides"])
     dst = os.path.join(opt["out"], rel) if opt["out"] else path
     os.makedirs(os.path.dirname(dst), exist_ok=True)

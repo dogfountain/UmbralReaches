@@ -144,6 +144,7 @@ func _fwd() -> Vector3:
 ## A dark, open, level spot: lit zones are sanctuaries foes may not be dragged into
 ## (Enemy._light_barrier), and the core tests need foes standing level with the aim.
 var _spot_cache := Vector3.INF
+var _lane_q := PhysicsShapeQueryParameters3D.new()
 
 
 func _spot() -> Vector3:
@@ -151,6 +152,10 @@ func _spot() -> Vector3:
 		return _spot_cache
 	var space := p.get_world_3d().direct_space_state
 	var right := _fwd().cross(Vector3.UP)
+	var ball := SphereShape3D.new()
+	ball.radius = 0.4
+	_lane_q.shape = ball
+	_lane_q.collision_mask = Layers.WORLD
 	for z in range(60, -60, -8):
 		for x in range(-90, 90, 8):
 			if x > -34 and x < 34 and z < -8:
@@ -167,11 +172,15 @@ func _spot() -> Vector3:
 						ok_spot = false
 						break
 			if ok_spot:                                   # r39: nothing standing in the lane (a camp's seat, a post, a wall)
-				for k2 in 6:                              # three lanes, at the knee and at the chest
-					var q0: Vector3 = Vector3(c.x, y0 + (0.5 if k2 < 3 else 1.2), c.y) + right * float([-3.0, 0.0, 3.0][k2 % 3])
-					var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(q0, q0 + _fwd() * 18.0, Layers.WORLD))
-					if not hit.is_empty():
-						ok_spot = false
+				for k2 in 12:                             # three lanes: a ray at the knee, a 0.4 m ball at the chest and the bolt's line
+					var q0: Vector3 = Vector3(c.x, y0 + [0.5, 1.2, 1.9, 2.6][k2 / 3], c.y) + right * float([-3.0, 0.0, 3.0][k2 % 3])
+					if k2 < 3:
+						ok_spot = space.intersect_ray(PhysicsRayQueryParameters3D.create(q0, q0 + _fwd() * 18.0, Layers.WORLD)).is_empty()
+					else:                                 # (1 Dec: a 0.13 m sapling 6 cm off the middle ray took every bolt)
+						_lane_q.transform = Transform3D(Basis.IDENTITY, q0)
+						_lane_q.motion = _fwd() * 18.0
+						ok_spot = space.cast_motion(_lane_q)[1] >= 1.0
+					if not ok_spot:
 						break
 			if ok_spot:
 				print("  test spot %s" % c)
@@ -534,6 +543,12 @@ func _s_well() -> void:
 	ok(_cast(&"well"), "Umbral Well casts")
 	var well: Node3D = book.slots[2].get("last")
 	ok(well != null and float(book.slots[2].call("active", book)) > 0.5, "an open well (the hotbar shows it working)")
+	if well:
+		# (30 Nov) the well opens on the foe: the aim's ground point moves with the camera (round 1's spring 3.7,
+		# fov 54, offsets put it 4.2 m off, the foe walked out of the 4.5 m rim and the collapse missed). The aim
+		# is the camera's test, the pull and the collapse are the well's. 3 m off the foe, inside the 4.5 m rim, so the pull
+		# still has ground to drag it over.
+		well.global_position = r0 + Vector3(3.0, 0.0, 0.0)
 	var c0 := well.global_position if well else Vector3.ZERO
 	await _wait(1.6)
 	var dd0 := Vector2(r0.x - c0.x, r0.z - c0.z).length()

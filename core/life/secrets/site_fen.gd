@@ -244,14 +244,8 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	var grate := Node3D.new()
 	grate.name = "Grate"
 	node.add_child(grate)
-	var gk := OssKit.new()
-	gk.keep_lanes = false
-	for i in 7:
-		var zz := c.z - 0.6 + 0.2 * float(i)
-		gk.box("iron", Vector3(c.x - hx - 0.05, fy + 1.15, zz), Vector3(0.06, 2.3, 0.06), Basis.IDENTITY, false)
-	for yy: float in [0.3, 1.2, 2.1]:
-		gk.box("iron", Vector3(c.x - hx - 0.05, fy + yy, c.z), Vector3(0.08, 0.07, 1.36), Basis.IDENTITY, false)
-	gk.commit(grate, "GrateUnused")
+	# wrought bars with spear heads through three rails (props/crypt_grate.glb, 1 Dec: they were kit boxes); the body below is unchanged
+	WestKit.place(grate, "props/crypt_grate.glb", Transform3D(Basis.IDENTITY, Vector3(c.x - hx - 0.05, fy, c.z)))
 	var grate_body := Kit.box_body(node, Vector3(c.x - hx - 0.05, fy + 1.3, c.z), Vector3(0.3, 2.6, 1.5))
 	# the five lamps standing in the water
 	var lamps := {}
@@ -265,18 +259,16 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		var side := facing.cross(Vector3.UP).normalized()
 		var bas := Basis(side, Vector3.UP, facing)
 		var base := Vector3(p.x, pg, p.y)
+		post.visual = false                         # the post, cap, tray, stays and hat are modelled (props/rite_lamp.glb); the post keeps its collision
 		post.box("stone", base + Vector3.UP * 0.95, Vector3(0.42, 1.9, 0.42), bas, true, 0.85)
 		post.box("stone", base + Vector3.UP * 1.98, Vector3(0.58, 0.16, 0.58), bas, true, 0.8)
-		post.box("iron", base + Vector3.UP * 2.08, Vector3(0.36, 0.04, 0.36), bas, false)
-		for q in 4:
-			var o := Vector3(0.15 if q % 2 == 0 else -0.15, 0, 0.15 if q < 2 else -0.15)
-			post.box("iron", base + Vector3.UP * 2.3 + bas * o, Vector3(0.03, 0.42, 0.03), bas, false)
-		post.box("iron", base + Vector3.UP * 2.54, Vector3(0.38, 0.05, 0.38), bas, false)
+		post.visual = true
 		_emblem(post, String(l[0]), base + Vector3.UP * 1.45 + facing * 0.22, bas)
 		var pn := Node3D.new()
 		pn.name = "Lamp_" + String(l[0])
 		node.add_child(pn)
 		post.commit(pn, "LampBody")
+		WestKit.place(pn, "props/rite_lamp.glb", Transform3D(bas, base))
 		var glass := Kit.mi(pn, _box(Vector3(0.24, 0.32, 0.24)), Kit.mat("lamp_dark"), Transform3D(bas, base + Vector3.UP * 2.3), 90.0, false)
 		var flame := QuadMesh.new()
 		flame.size = Vector2(0.12, 0.26)
@@ -465,16 +457,10 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	gate.name = "Gate"
 	node.add_child(gate)
 	gate.global_transform = Transform3D(sb, gc + side * -0.75)       # hinged at the left pier
-	var gk := OssKit.new()
-	gk.keep_lanes = false
-	for i in 7:
-		gk.box("iron", Vector3(0.12 + 0.22 * float(i), 1.25, 0), Vector3(0.06, 2.5, 0.06), Basis.IDENTITY, false)
-	for yy: float in [0.2, 1.3, 2.4]:
-		gk.box("iron", Vector3(0.75, yy, 0), Vector3(1.5, 0.08, 0.07), Basis.IDENTITY, false)
-	gk.box("wood", Vector3(0.75, 1.3, 0.22), Vector3(1.9, 0.16, 0.14), Basis.IDENTITY, false)      # the bar (fen side)
+	# the leaf: spear-headed bars, rails, a hinge post with straps, the oak bar on the fen side (props/postern_gate.glb, 1 Dec: kit boxes)
 	var tmp := Node3D.new()
 	gate.add_child(tmp)
-	gk.commit(tmp, "GateUnused")
+	WestKit.place(tmp, "props/postern_gate.glb", gate.global_transform)
 	var gate_body := Kit.box_body(node, gc + Vector3.UP * 1.3, Vector3(1.6, 2.6, 0.3), sb)
 	var sync := func(animate: bool) -> void:
 		var open := State.has("open", "postern")

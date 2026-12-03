@@ -56,7 +56,7 @@ def blaze():
     P = L.Parts()
     post(P, V(0, -0.2, 0), V(0.0, 1.8, 0), 0.075, 0.058, rng, 0.012)
     for z in (0.9, 1.4):                                        # an iron band and a notch-cut blaze, painted pale on the face
-        L.cyl(P, IR, V(0, z, 0), V(0, z + 0.03, 0), 0.075, 0.075, seg=8, cap=False)
+        L.cyl(P, IR, V(0, z, 0), V(0, z + 0.03, 0), 0.075, 0.075, seg=8, cap=True)     # (closed: an open band showed its inside)
     L.box(P, CL, V(0, 1.1, -0.058), (0.08, 0.02, 0.36), None, bevel=0.004)
     # the pennant: a pale cloth strip from the post's head, forward, tapering to a swallowtail, sagging in folds
     import math as m
@@ -66,7 +66,10 @@ def blaze():
         def pt(t, v):
             h = 0.5 * (1 - 0.82 * t)
             return V(0.0, 1.72 - v * h + 0.035 * m.sin(t * 9.0) - 0.05 * t * t, 0.06 + t * 1.0)
-        L.quad(P, CL, pt(t0, 0), pt(t1, 0), pt(t1, 1), pt(t0, 1), two_sided=True)
+        # two faces 8 mm apart, each wound outward (1 Dec, the model audit: two_sided laid a coincident back face on the front one)
+        off = V(0.004, 0.0, 0.0)
+        L.quad(P, CL, pt(t0, 0) + off, pt(t1, 0) + off, pt(t1, 1) + off, pt(t0, 1) + off)
+        L.quad(P, CL, pt(t0, 1) - off, pt(t1, 1) - off, pt(t1, 0) - off, pt(t0, 0) - off)
     L.roughen(P, TM, 0.004, 14.0, seed=3)
     return P
 

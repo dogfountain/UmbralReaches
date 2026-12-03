@@ -158,7 +158,7 @@ static func _put(layer: String, sp: String, x: float, z: float, near := 0.0, s :
 	if wet:
 		if y < WATER - 0.35 or y > WATER + 0.5:
 			return false
-	elif y < WATER + 0.15 and Tables.wet(x, z):
+	elif (y < WATER + 0.15 or Tables.Land.water_cell(x, z)) and Tables.wet(x, z, y - 0.15):      # the plant's own ground against its own water (flora_tables.gd wet, as realm_flora.gd)
 		return false
 	if (sp == "log" or sp == "stump") and Tables.on_walk_route(Vector2(x, z)):
 		return false

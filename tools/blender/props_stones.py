@@ -302,6 +302,131 @@ def rest_on_ground(bm, verts, sink=0.015):
         v.co.z -= zmin + sink
 
 
+def densify(ring, k):
+    """k extra points on every edge of a closed ring (straight: the shape is kept), so a break can bite into its outline."""
+    out = []
+    for i, p in enumerate(ring):
+        q = ring[(i + 1) % len(ring)]
+        out += [p.lerp(q, s / (k + 1)) for s in range(k + 1)]
+    return out
+
+
+def rough_cap(mk, f, amp, seed, steps=(0.35, 0.7)):
+    """Replace cap face f by concentric rings and a centre point, pushed in and out along its normal by noise: a fracture
+    surface, not a sawn one. Returns the new verts."""
+    f.normal_update()
+    n, c = f.normal.copy(), f.calc_center_median()
+    st, tg = SETS[f[mk.sk] - 1], f[mk.tag]
+    outer = list(f.verts)
+    off = Vector((seed * 1.3, seed * 0.7, seed * 2.1))
+    bmesh.ops.delete(mk.bm, geom=[f], context='FACES_ONLY')
+    rings, new = [outer], []
+    for t in steps:
+        ring = []
+        for v in outer:
+            p = v.co.lerp(c, t)
+            p += n * (amp * noise.noise(p * 14.0 + off) + amp * 0.6 * (1.0 - t) * noise.noise(p * 31.0 + off))
+            ring.append(mk.bm.verts.new(p))
+        rings.append(ring)
+        new += ring
+    mid = mk.bm.verts.new(c + n * amp * noise.noise(c * 14.0 + off))
+    new.append(mid)
+    m = len(outer)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(m):
+            j = (i + 1) % m
+            mk.face([a[i], a[j], b[j], b[i]], tg, st)
+    for i in range(m):
+        mk.face([rings[-1][i], rings[-1][(i + 1) % m], mid], tg, st)
+    return new
+
+
+def cap_of(mk, ring):
+    """The cap face a loft closed `ring` with."""
+    s = set(ring)
+    return next(f for f in ring[0].link_faces if len(f.verts) == len(ring) and set(f.verts) == s)
+
+
+def carve(mk, boxes, tag=None):
+    """Sink grooves into mk's closed solid: exact boolean differences of closed prisms (groove_box: a bottom ring and a top
+    ring), one modifier per prism so prisms may cross (one cutter of overlapping parts makes the solver drop the stone). The
+    groove walls and floors take `tag` (dark by default). The result stays one closed manifold solid; mk.bm is replaced (its
+    hull points become the carved mesh's)."""
+    tag = TAG_CRACK if tag is None else tag
+    st = mk.cur
+    bmesh.ops.triangulate(mk.bm, faces=mk.bm.faces[:], quad_method='BEAUTY', ngon_method='EAR_CLIP')   # warped quads trip the solver
+    bmesh.ops.recalc_face_normals(mk.bm, faces=mk.bm.faces[:])    # wound outward, or the solver takes the stone for a hole
+    me = bpy.data.meshes.new("carve_a")
+    mk.bm.to_mesh(me)
+    ob = bpy.data.objects.new("carve_a", me)
+    bpy.context.scene.collection.objects.link(ob)
+    cutters = []
+    for lo, hi in boxes:
+        cb = bmesh.new()
+        ctag = cb.faces.layers.int.new("tag")
+        csk = cb.faces.layers.int.new("sk")
+        a = [cb.verts.new(p) for p in lo]
+        b = [cb.verts.new(p) for p in hi]
+        m = len(lo)
+        for q in [a[::-1], b] + [[a[i], a[(i + 1) % m], b[(i + 1) % m], b[i]] for i in range(m)]:
+            f = cb.faces.new(q)
+            f[ctag] = tag
+            f[csk] = SETS.index(st) + 1
+        bmesh.ops.recalc_face_normals(cb, faces=cb.faces[:])
+        cme = bpy.data.meshes.new("carve_b")
+        cb.to_mesh(cme)
+        cb.free()
+        co = bpy.data.objects.new("carve_b", cme)
+        bpy.context.scene.collection.objects.link(co)
+        cutters.append((co, cme))
+        md = ob.modifiers.new("cut", 'BOOLEAN')
+        md.operation = 'DIFFERENCE'
+        md.solver = 'EXACT'
+        md.use_self = False                              # True re-meets the stone's own warped faces into 4-face edges
+        md.object = co
+    dg = bpy.context.evaluated_depsgraph_get()
+    me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    mk.bm.free()
+    mk.bm = bmesh.new()
+    mk.bm.from_mesh(me2)
+    mk.tag = mk.bm.faces.layers.int.get("tag")
+    mk.sk = mk.bm.faces.layers.int.get("sk")
+    bmesh.ops.triangulate(mk.bm, faces=mk.bm.faces[:], quad_method='BEAUTY', ngon_method='BEAUTY')   # ear-clipping the cut's
+    bmesh.ops.dissolve_degenerate(mk.bm, dist=1e-5, edges=mk.bm.edges[:])   # n-gons (collinear runs) left zero-area slivers
+    for f in mk.bm.faces:                                  # faces the cutter made keep its tag; anything unset is the stone's
+        if f[mk.sk] == 0:
+            f[mk.sk] = SETS.index(st) + 1
+    mk.hullv = list(mk.bm.verts)
+    bpy.data.objects.remove(ob)
+    for co, cme in cutters:
+        bpy.data.objects.remove(co)
+        bpy.data.meshes.remove(cme)
+    for m in (me, me2):
+        bpy.data.meshes.remove(m)
+
+
+def groove_box(pts, n, wdt, depth, lift=0.01):
+    """The cutter for a groove along the polyline `pts` on a face with normal n: `depth` into it, `lift` proud of it (so the cut
+    opens). One closed prism with mitred joints (overlapping cutters make the solver drop the stone). For `carve`."""
+    pts = [Vector(p) for p in pts]
+    m = len(pts)
+    side = []
+    for i in range(m):
+        d0 = (pts[i] - pts[i - 1]).normalized() if i > 0 else None
+        d1 = (pts[i + 1] - pts[i]).normalized() if i < m - 1 else None
+        if d0 is None or d1 is None:
+            d = d0 or d1
+            y = n.cross(d).normalized()
+            k = 1.0
+        else:
+            y0, y1 = n.cross(d0).normalized(), n.cross(d1).normalized()
+            y = (y0 + y1).normalized()
+            k = 1.0 / max(0.4, y.dot(y0))
+        side.append((pts[i], y * (wdt * 0.5 * k)))
+    ring = [p - y for p, y in side] + [p + y for p, y in reversed(side)]
+    return [[p + n * zz for p in ring] for zz in (-depth, lift)]
+
+
 # --- tone (vertex colour multiplies the tiling albedo) -------------------------------------------------
 def tone(st, co, n, tag, seed, moss_k=1.0):
     if tag == TAG_MARK:
@@ -341,6 +466,11 @@ def finish(mk, name, moss_k=1.0, smooth_sets=(), sharp=40.0, split=True, exact=N
     """Triangulate, box-UV and tone the bmesh, then make one object per material set: `<name>__<set>`.
     `exact` = {set: node name} keeps legacy node names; with split=False the single set keeps `name`."""
     bm = mk.bm
+    # (1 Dec, the model audit: the carved panels' re-triangulated floors and the tablets' base caps came out wound inward: magenta on
+    # the sheets. The stones are closed solids: one consistent outward winding for the lot)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    if all(len(e.link_faces) == 2 for e in bm.edges):      # closed only: an open piece (a rune mark, a single face) keeps its winding
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method='BEAUTY', ngon_method='EAR_CLIP')
     bm.normal_update()
     for e in bm.edges:
@@ -461,46 +591,72 @@ def rect(hw, hh, du=0.0, dv=0.0):
 
 # --- tablets (0.42 x 0.62 x 0.08) ---------------------------------------------------------------------
 def tablet(variant):
+    """(1 Dec, the model audit: the cut-through glyphs re-triangulated the panel floor into open, overlapping faces and the loft had no
+    base: magenta on the sheet, the leaning one showing its inside. Now one closed loft with its base, the stepped sunk panel (two
+    insets, manifold), and the lettering and the crack as sunk grooves: closed blocks let into the panel floor, dark-tagged.)"""
     seed = {"weathered": 11, "cracked": 23, "leaning": 37}[variant]
     mk = Mk(seed)
     r = mk.r
     j = 0.009
     W, D = 0.42, 0.08
-    zoff = None
-    if variant == "cracked":
-        zoff = lambda x, y: -max(0.0, x - 0.05) * 0.8 - (0.04 if x > 0.14 else 0.0)   # the right shoulder sheared off
+    zoff = None                    # (the cracked one's shoulder is broken off below, by a plane: dropping its ring points folded the loft)
     arch = [(0.50, 0.405), (0.565, 0.36), (0.605, 0.27), (0.62, 0.15)]
     zs = [(-0.10, 0.40), (0.04, W), (0.14, 0.43), (0.50, 0.415)] + arch
     rings = []
     for z, w in zs:
         zo = zoff if (variant == "cracked" and z >= 0.5) else None
         rings.append(oct_ring(r, 0, 0, z, w, D, 0.014, j, r.uniform(-0.02, 0.02), zo, 0.012 if z > 0.4 else 0.0))
-    faces, vs = mk.loft(rings)
+    faces, vs = mk.loft(rings, bot=True)
     floor = mk.panel(faces[(2, 2)], 0.05, 0.016)
     fr = mk.frame(floor)
     hw, hh = fr["hw"], fr["hh"]
-    holes = []
-    for k, (wf, dz) in enumerate(([(0.7, 0.03)] if variant == 'cracked' else [(0.55, 0.07), (0.7, 0.0)] + ([(0.4, -0.07)] if variant == 'weathered' else []))):
-        holes.append(rect(hw * wf * 0.5, 0.008, -hw * 0.25 if variant == "cracked" else 0.0, dz))
+    c, n, up, right = fr["c"], fr["n"], fr["up"], fr["right"]
+
+    cuts = []
+
+    def groove(u0, v0, u1, v1, wdt=0.012, depth=0.006):
+        """A sunk groove from (u0, v0) to (u1, v1) on the panel floor (cut by `carve`: open to the eye, closed solid)."""
+        a = c + right * u0 + up * v0
+        b = c + right * u1 + up * v1
+        if (b - a).length > 1e-4:
+            cuts.append(groove_box([a, b], n, wdt, depth))
+
+    lines = [(0.7, 0.03)] if variant == "cracked" else [(0.55, 0.07), (0.7, 0.0)] + ([(0.4, -0.07)] if variant == "weathered" else [])
+    for wf, dz in lines:                                       # the inscription's lines, each a row of word-length grooves
+        du = -hw * 0.25 if variant == "cracked" else 0.0
+        x0, x1 = du - hw * wf * 0.5, du + hw * wf * 0.5
+        x = x0
+        while x < x1 - 0.01:
+            wl = min(x1 - x, r.uniform(0.03, 0.07))
+            groove(x, dz, x + wl, dz, 0.008, 0.005)
+            x += wl + 0.014
     if variant == "cracked":
-        # a crack down the right of the panel: a thin dark pit, zig-zagging
-        us = [hw * 0.55 + r.uniform(-0.02, 0.02) for _ in range(3)]
-        vs_ = [hh * 0.97 - k * (hh * 1.94) / 2 for k in range(3)]
-        left = [(us[k] - 0.006, vs_[k]) for k in range(3)]
-        right = [(us[k] + 0.006, vs_[k]) for k in range(3)]
-        holes.append(left + right[::-1])
-    pits, _ = mk.cut(floor, holes, 0.012)
+        us = [hw * 0.55 + r.uniform(-0.035, 0.035) for _ in range(4)]
+        vs_ = [hh * 0.97 - k * (hh * 1.94) / 3 for k in range(4)]
+        cuts.append(groove_box([c + right * us[k] + up * vs_[k] for k in range(4)], n, 0.007, 0.012))   # one zig-zag crack
+        # the right shoulder broken off: a plane through the stone, its cut closed and roughened into a fracture
+        pn = Vector((0.22, 0.0, 0.11)).normalized()
+        res = bmesh.ops.bisect_plane(mk.bm, geom=mk.bm.verts[:] + mk.bm.edges[:] + mk.bm.faces[:], dist=1e-5, plane_co=(0.1, 0.0, 0.62),
+                                     plane_no=pn, clear_outer=True)
+        cut = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        cap = bmesh.ops.contextual_create(mk.bm, geom=cut)["faces"]
+        for f in cap:
+            f[mk.tag] = 0
+            f[mk.sk] = SETS.index("stone") + 1
+            f.normal_update()
+            if f.normal.dot(pn) < 0:
+                f.normal_flip()
+            rough_cap(mk, f, 0.016, seed)
+    carve(mk, cuts)
     if variant == "cracked":
-        # make the crack pit read as black
-        pits[-1][mk.tag] = TAG_CRACK
-        lr = []
-        for z, w in [(0.0, 0.17), (0.08, 0.12)]:
-            lr.append(oct_ring(r, 0, 0, z, w, 0.075, 0.012, 0.006, 0.3))
-        _, lv = mk.loft(lr, hull=False)
-        rm = Matrix.Translation((0.24, 0.20, 0.0)) @ Matrix.Rotation(0.7, 4, 'Z') @ Matrix.Rotation(1.35, 4, 'X')
-        vl = [v for ring in lv for v in ring]
-        bmesh.ops.transform(mk.bm, matrix=rm, verts=vl)
-        rest_on_ground(mk.bm, vl)
+        # the shoulder that came off lies at the foot: its broken face rough, its old dressed top chamfered, bedded in the turf
+        lr = [densify(oct_ring(r, 0, 0, z, w, 0.07, 0.012, 0.004, 0.3), 2) for z, w in [(0.0, 0.17), (0.07, 0.16), (0.1, 0.12)]]
+        _, lv = mk.loft(lr, bot=True, hull=False)
+        rough_cap(mk, cap_of(mk, lv[0]), 0.012, seed)
+        piece = list({v for v in mk.bm.verts if v not in set(mk.hullv)})
+        rm = Matrix.Translation((0.22, 0.12, 0.0)) @ Matrix.Rotation(0.7, 4, 'Z') @ Matrix.Rotation(1.45, 4, 'X')
+        bmesh.ops.transform(mk.bm, matrix=rm, verts=piece)
+        rest_on_ground(mk.bm, piece, 0.022)
     mk.point("TextPoint", fr["c"] + fr["n"] * 0.004 + fr["up"] * 0.05)
     if variant == "leaning":
         for (x, y, s) in [(-0.1, -0.1, 0.07), (0.12, -0.12, 0.06)]:
@@ -604,47 +760,123 @@ def headstone(kind):
                 for z, w in [(0.675, 0.5), (0.70, 0.60), (0.82, 0.59), (0.845, 0.50)]]
         mk.loft(arms, bot=True)
     else:
-        sp = [(-0.30, W + 0.01), (0.0, W), (0.14, W), (0.46, W), (0.56, W), (0.60, W * 0.97)]
-        slope = lambda x, y: -x * 0.45 + 0.05 * math.sin(x * 25)
-        rings = []
-        for k, (z, w) in enumerate(sp):
-            rings.append(oct_ring(r, 0, 0, z, w, T, 0.02, j, 0.0, slope if k >= 4 else None))
-        faces, _ = mk.loft(rings)
-        fl = mk.panel(faces[(2, 2)], 0.05, 0.02)
+        # (1 Dec review: the head hung in the air beside a sawn-flat stump.) The stump's top is a fracture: a jagged outline
+        # (dense rings, the slope bitten by noise) and a rough surface; the head lies face down on the turf in front, its own
+        # underside the matching break, its dressed shoulders rounded.
+        K = 3
+        sp = [(-0.30, W + 0.01), (0.0, W), (0.14, W), (0.42, W), (0.61, W * 0.98)]
+        rings = [densify(oct_ring(r, 0, 0, z, w, T, 0.02, j), K) for z, w in sp]
+        off = Vector((seed, 3.0, 0.0))
+        for p in rings[-1]:                # only the top ring slopes: its lowest point stays above the ring under it (no fold)
+            p.z += -p.x * 0.42 + 0.035 * noise.noise(Vector((p.x * 7.0, p.y * 3.0, 0.0)) + off)
+        faces, vs = mk.loft(rings, top=True, bot=True)
+        front = [faces[(2, s)] for s in range(2 * (K + 1), 3 * (K + 1))]
+        pf = bmesh.ops.dissolve_faces(mk.bm, faces=front)["region"][0]
+        fl = mk.panel(pf, 0.05, 0.02)
         fr = mk.frame(fl)
         mk.point("TextPoint", fr["c"] + fr["n"] * 0.004)
-        pr = []
-        for z, w in [(0.0, 0.48), (0.2, 0.46), (0.36, 0.30)]:
-            pr.append(oct_ring(r, 0, 0, z, w, T, 0.02, 0.008, 0.2, (lambda x, y: -x * 0.5) if z > 0.3 else None))
-        _, pv = mk.loft(pr, bot=True, hull=False)
-        rm = Matrix.Translation((0.08, 0.62, 0.0)) @ Matrix.Rotation(0.5, 4, 'Z') @ Matrix.Rotation(-math.pi / 2 + 0.12, 4, 'X')
-        vl = [v for ring in pv for v in ring]
-        bmesh.ops.transform(mk.bm, matrix=rm, verts=vl)
-        rest_on_ground(mk.bm, vl)          # the head lies on the ground, not hovering over it
+        rough_cap(mk, cap_of(mk, vs[-1]), 0.018, seed)
+        mk.hullv = [v for v in mk.bm.verts]
+        pr = [densify(oct_ring(r, 0, 0, z, w, T, 0.02, 0.008), K) for z, w in [(0.0, W * 0.98), (0.12, W * 0.97), (0.2, W * 0.94), (0.25, W * 0.8), (0.27, W * 0.6)]]
+        for p in pr[0]:
+            p.z += p.x * 0.42 + 0.035 * noise.noise(Vector((p.x * 7.0, p.y * 3.0, 0.0)) + off) - 0.12
+        _, pv = mk.loft(pr, top=True, bot=True, hull=False)
+        rough_cap(mk, cap_of(mk, pv[0]), 0.018, seed + 1)
+        piece = [v for v in mk.bm.verts if v not in set(mk.hullv)]
+        rm = Matrix.Translation((0.1, 0.42, 0.0)) @ Matrix.Rotation(0.45, 4, 'Z') @ Matrix.Rotation(-math.pi / 2 + 0.04, 4, 'X')
+        bmesh.ops.transform(mk.bm, matrix=rm, verts=piece)
+        rest_on_ground(mk.bm, piece, 0.03)          # the head lies bedded in the turf, not hovering over it
     return mk
 
 
 # --- cairn --------------------------------------------------------------------------------------------
-def cairn_stack(seed=81, size=(0.5, 0.5, 0.6), layers=(6, 5, 4, 2, 1), loose=3, npts=10):
+def stone_geo(size, seed, cuts=2, box=0.78, cleave=3):
+    """A rounded fieldstone as (verts, faces): a subdivided cube pulled toward a sphere (box = how square it stays), cleaved by
+    random planes (flat fracture faces), a flat bed under it, warped by noise. size = full extents. (Copied from
+    cairn_field.stone_geo, which runs its build on import.)"""
+    r = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2.0)
+    if cuts > 0:
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    planes = []
+    for _ in range(cleave):
+        n = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 0.7))).normalized()
+        planes.append((n, r.uniform(0.62, 0.84)))
+    sx, sy, sz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    amp = min(size) * 0.16
+    off = Vector((r.uniform(0, 50), r.uniform(0, 50), r.uniform(0, 50)))
+    bed = r.uniform(0.74, 0.82)
+    for v in bm.verts:
+        p = v.co.copy()
+        q = p.normalized().lerp(p, box)
+        for n, d in planes:
+            k = q.dot(n) - d
+            if k > 0.0:
+                q -= n * k
+        q.z = max(-bed, min(0.97, q.z))
+        w = Vector((q.x * sx, q.y * sy, q.z * sz))
+        f = 1.5 / max(min(size), 0.2) ** 0.35
+        w += Vector((noise.noise(w * f + off), noise.noise(w * f + off + Vector((9, 0, 0))), noise.noise(w * f + off + Vector((0, 9, 0))) * 0.3)) * amp
+        v.co = w
+    vs = [v.co.copy() for v in bm.verts]
+    idx = {v: i for i, v in enumerate(bm.verts)}
+    fs = [[idx[v] for v in f.verts] for f in bm.faces]
+    bm.free()
+    return vs, fs
+
+
+def drop_stone(mk, placed, size, at, yaw, pitch, roll, seed, cuts=2, embed=0.006, hull=True, box=0.5, cleave=1):
+    """Make a stone, turn it, hold it over `at` and let it fall straight down until its first contact touches the stones
+    already `placed` (lists of world verts + faces) or the ground: every stone rests on the one below, none hovers or sinks in."""
+    from mathutils.bvhtree import BVHTree
+    vs, fs = stone_geo(size, seed, cuts, box, cleave)
+    m = Matrix.Translation((at[0], at[1], 0.0)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'Y') @ Matrix.Rotation(roll, 4, 'X')
+    vs = [m @ v for v in vs]
+    top = max([v.z for sv, _ in placed for v in sv] + [0.0])
+    lift = top + 0.5 - min(v.z for v in vs)
+    vs = [v + Vector((0, 0, lift)) for v in vs]
+    drop = min(v.z for v in vs)
+    if placed:
+        allv, allf, base = [], [], 0
+        for sv, sf in placed:
+            allv += sv
+            allf += [[base + i for i in f] for f in sf]
+            base += len(sv)
+        bvh = BVHTree.FromPolygons(allv, allf, all_triangles=False)
+        for v in vs:
+            hit = bvh.ray_cast(v, Vector((0, 0, -1)))
+            if hit[0] is not None:
+                drop = min(drop, v.z - hit[0].z)
+    vs = [v - Vector((0, 0, drop + embed)) for v in vs]
+    placed.append((vs, fs))
+    bv = [mk.bm.verts.new(v) for v in vs]
+    for f in fs:
+        mk.face([bv[i] for i in f])
+    if hull:
+        mk.hullv += bv
+
+
+def cairn_stack(seed=81, size=(0.5, 0.5, 0.44), n=5, loose=3):
+    """(1 Dec review: a heap of interpenetrating boxes.) Rounded fieldstones, each narrower than the last, each dropped onto
+    the one below (ray by ray, cairn_field's way) a little off centre; a few loose stones at the foot."""
     mk = Mk(seed, "stone")
     r = mk.r
-    z = 0.0
     sx, sy, H = size
-    for li, n in enumerate(layers):
-        t = li / max(1, len(layers) - 1)
-        rad = (0.20 * (1 - t * 0.75)) if n > 1 else 0.0
-        hh = H / (len(layers) + 0.6)
-        for i in range(n):
-            a = math.tau * i / max(n, 1) + r.uniform(-0.3, 0.3) + li * 0.7
-            rr = rad * r.uniform(0.85, 1.1)
-            c = Vector((math.cos(a) * rr * sx, math.sin(a) * rr * sy, z + hh * 0.5 * 0.92))
-            size_k = (1 - t * 0.35)
-            half = (0.20 * sx * size_k * r.uniform(0.85, 1.1), 0.18 * sy * size_k * r.uniform(0.85, 1.1), hh * 0.62 * r.uniform(0.9, 1.1))
-            mk.pebble(c, half, r.random() * 6.28, npts)
-        z += hh * 0.72
-    for i in range(loose):
-        a = r.random() * math.tau
-        mk.pebble(Vector((math.cos(a) * 0.3 * sx, math.sin(a) * 0.3 * sy, 0.02)), (0.05, 0.045, 0.03), r.random() * 6, 8)
+    placed = []
+    ws = [(0.78 - 0.5 * (k / max(n - 1, 1)) ** 0.85) * r.uniform(0.92, 1.08) for k in range(n)]
+    hs = [w * r.uniform(0.42, 0.62) for w in ws]
+    sc = H / sum(hs)
+    for k in range(n):
+        w = ws[k]
+        at = (r.uniform(-0.05, 0.05) * w * sx, r.uniform(-0.05, 0.05) * w * sy)
+        drop_stone(mk, placed, (w * sx * r.uniform(0.95, 1.15), w * sy * r.uniform(0.75, 0.95), hs[k] * sc), at, r.uniform(0, math.tau),
+                   r.uniform(-0.06, 0.06), r.uniform(-0.06, 0.06), seed * 131 + k * 17, 3 if k < 3 else 2)
+    for i in range(loose):                                         # offerings at the foot, clear of the base stone
+        a = math.tau * i / max(loose, 1) + r.uniform(-0.5, 0.5)
+        s = r.uniform(0.07, 0.1)
+        drop_stone(mk, placed, (s * 1.3, s, s * 0.7), (math.cos(a) * 0.52 * sx, math.sin(a) * 0.52 * sy), r.uniform(0, math.tau),
+                   r.uniform(-0.15, 0.15), r.uniform(-0.15, 0.15), seed * 131 + 300 + i, 2, 0.004)
     return mk
 
 
@@ -688,7 +920,7 @@ def rune_slab():
     rings = []
     for k, (z, w) in enumerate(spec):
         rings.append(oct_ring(r, 0, 0, z, w, 0.129, 0.016, j, r.uniform(-0.01, 0.01), zoff if k >= 4 else None, 0.01 if k >= 3 else 0.0))
-    faces, _ = mk.loft(rings)
+    faces, _ = mk.loft(rings, bot=True)
     floor = mk.panel(faces[(2, 2)], 0.045, 0.012)
     # one rune cut into the panel: a stave with two rising branches, a single simple polygon
     glyph = [(-0.015, -0.19), (0.015, -0.19), (0.015, -0.115), (0.095, -0.035), (0.095, 0.005), (0.015, -0.075), (0.015, 0.08),
@@ -699,7 +931,11 @@ def rune_slab():
     stone = finish(mk, "Stone", split=False, exact={"stone": "Stone"})
     mm = Mk(102, "rune")
     top = [mm.bm.verts.new(ffr["c"] + ffr["right"] * u + ffr["up"] * v + ffr["n"] * 0.003) for u, v in poly]
-    mm.face(top, TAG_MARK, "rune")
+    mf = mm.face(top, TAG_MARK, "rune")
+    if mf is not None:
+        mf.normal_update()
+        if mf.normal.dot(ffr["n"]) < 0.0:                    # the mark faces out of the panel, as the stone does
+            mf.normal_flip()
     mark = finish(mm, "Mark", split=False, exact={"rune": "Mark"})
     return mk, stone + mark
 
@@ -782,7 +1018,7 @@ def build(name):
     elif name == "lectern":
         mk = lectern()
     elif name == "legacy_cairn":
-        mk = cairn_stack(seed=84, size=(0.39 / 0.5 * 1.2, 0.29 / 0.5 * 1.2, 0.61), layers=(5, 4, 3, 2, 1), loose=3, npts=10)
+        mk = cairn_stack(seed=84, size=(0.48, 0.44, 0.61), n=7, loose=0)     # built at the old box's size: the fit below only trims
         fit_bbox(mk, (-0.19, -0.125, 0.005), (0.2, 0.165, 0.615))
         objs = finish(mk, "Stone.001", moss_k=1.1, smooth_sets=("stone",), sharp=55.0, split=False, exact={"stone": "Stone.001"})
         return dict(objs=objs, col=None, empties=[], path=os.path.join(LEGACY, "cairn.glb"))

@@ -899,11 +899,13 @@ func _physics_process(delta: float) -> void:
 		_ballistic = false
 		reset_physics_interpolation()
 		_set_state(IDLE)
+	if _evading:
+		_evade_t += delta                        # (30 Nov) frame clock: thinks land every 7th tick, so 12 s of them took 14 s
 	_think_cd -= delta
 	if _think_cd <= 0.0:
-		_think_cd = 1.0 / think_hz
+		_think_cd = maxf(_think_cd + 1.0 / think_hz, 0.0)  # keep the remainder: 10 Hz, not 8.6 (30 Nov, Luke); no backlog after a hitch
 		if _evading:
-			_tick_evade(1.0 / think_hz)          # r33: leashed: home, nothing else (no kind's own think)
+			_tick_evade()                        # r33: leashed: home, nothing else (no kind's own think)
 		else:
 			_leash_check()
 			if not _evading:
@@ -1346,8 +1348,8 @@ func _move(delta: float) -> void:
 		_stuck_t = 0.0
 	if steer.length_squared() > 0.01:
 		steer += _sep * walk_speed
-	if steer.length_squared() > 0.01 and not boss and StepUp.ledge(self, steer):
-		steer = Vector3.ZERO                         # a lip it will not walk off after you (step_up.gd, audit EN-14)
+	if steer.length_squared() > 0.01 and not boss and not _evading and StepUp.ledge(self, steer):
+		steer = Vector3.ZERO                         # a lip it won't walk off after you (EN-14); going home it does (30 Nov)
 	velocity.x = steer.x + _knock.x
 	velocity.z = steer.z + _knock.z
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
@@ -2328,8 +2330,7 @@ func _begin_evade() -> void:
 			en._set_state(IDLE)                  # its _set_state starts its own evade
 
 
-func _tick_evade(step: float) -> void:
-	_evade_t += step
+func _tick_evade() -> void:
 	var back := home - global_position
 	back.y = 0.0
 	if back.length() < 0.9 or _evade_t > EVADE_MAX:

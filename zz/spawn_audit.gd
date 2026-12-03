@@ -301,20 +301,23 @@ func _surges() -> void:
 	for s: Dictionary in we.call("sites"):
 		var at: Vector3 = s.at
 		var got := 0
+		var why: Array[String] = []                 # (each refused spot, named when the site falls short)
 		for i in 18:
 			var a := TAU * float(i) / 18.0
-			var d := 9.0 + 6.0 * float(i % 3) / 2.0
+			var d := float(s.get("r", 9.0)) + 6.0 * float(i % 3) / 2.0      # (the site's own ring: WorldEvents.RING or its surge_r)
 			var q := at + Vector3(cos(a) * d, 0.0, sin(a) * d)
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 25.0, q + Vector3.DOWN * 25.0, Layers.WORLD))
 			if hit.is_empty() or (hit.normal as Vector3).y < 0.75:
 				continue
 			var spot: Vector3 = hit.position
 			if not bool(enc.call("spot_ok", spot, true)) and (i < 12 or not SpawnRules.ok(space, spot, {"ways": false})):
+				why.append("%s fair %s rules '%s'" % [_v(spot), enc.call("fair_ground", spot), SpawnRules.assess(space, spot).why])
 				continue
 			got += 1
 			_add("surge", String(s.id), spot, {"ways": false})
 		if got < 2:
 			problems.append("surge     %-28s %s: only %d spots to rise on" % [String(s.id), _v(at), got])
+			print("AUDIT surge %s refused: %s" % [String(s.id), "; ".join(why)])
 
 
 func _watch() -> void:

@@ -11,7 +11,7 @@ var after := 0
 func _ready() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	add_child(main)
-func _process(_d: float) -> void:
+func _physics_process(_d: float) -> void:      # (the drain builds with the physics space: from _process it was null, every job dropped)
 	if not main.has_meta("realm_done"):
 		return
 	var rs := RealmStream.of(main)

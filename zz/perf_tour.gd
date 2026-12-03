@@ -373,7 +373,7 @@ func _unpause() -> void:
 ## is put to sleep for good (sleep_range below zero: every tick puts it to sleep, which it already is) and only its
 ## parts are hidden (the body, the bar, a rare's shimmer), so nothing toggles.
 func _quiet_enemies() -> void:
-	if "--with-enemies" in OS.get_cmdline_user_args() or _camps_run:
+	if "--with-enemies" in OS.get_cmdline_user_args() or _camps_run or phase == "bosses":
 		return
 	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not (n is Node3D):
@@ -1648,11 +1648,33 @@ func _features() -> Array:
 							(c as Node3D).visible = on if k != "actors" else (on and bool(c.get("awake")) and not bool(c.get("held")))
 						if k == "actors":
 							c.set_process(on and bool(c.get("awake")) and not bool(c.get("held")))])
+	# --boss-attrib: the fight's boss (its meshes' shadows, its meshes, its thinking) and the fight's own spawns
+	if _bs_fight > 0.0:
+		var bosses := get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e: Node) -> bool: return e.has_meta(&"boss_id") or e is Enemy and (e as Enemy).max_hp >= 1000)
+		var meshes: Array = []
+		for b: Node in bosses:
+			meshes.append_array(b.find_children("*", "GeometryInstance3D", true, false))
+		var sh := meshes.map(func(m: GeometryInstance3D) -> int: return m.cast_shadow)
+		out.append(["boss shadow (%d meshes)" % meshes.size(), func(on: bool) -> void:
+			for k in meshes.size():
+				if is_instance_valid(meshes[k]):
+					(meshes[k] as GeometryInstance3D).cast_shadow = sh[k] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+		out.append(["boss drawn (%d meshes)" % meshes.size(), func(on: bool) -> void:
+			for m: Node in meshes:
+				if is_instance_valid(m):
+					(m as GeometryInstance3D).visible = on])
+		out.append(["boss thinking (%d)" % bosses.size(), func(on: bool) -> void:
+			for b: Node in bosses:
+				if is_instance_valid(b):
+					b.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED])
 	return out
 
 
 func _attrib_step(d: float) -> void:
 	_hold()
+	if _bs_fight > 0.0 and p != null:
+		p.wounds = 0.0                           # (--boss-attrib) the fight goes on round him
+		p.gloom = 0.0
 	_pan()
 	settle -= d
 	if settle > 0.0:
@@ -2015,13 +2037,28 @@ var _bs_t := 0.0
 var _bs_stage := 0
 var _bs_worst := 0.0
 var _bs_over := 0
+## --boss-only=thornwarden,bone_abbot: only these arenas; --fight-secs=N: after the pull, N s of the fight measured like a point
+var _bs_only: PackedStringArray = []
+var _bs_fight := 0.0
+var _bs_queued := false
+var _bs_yaw := 0.0
 
 
 func _bosses_begin() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--boss-only="):
+			_bs_only = a.trim_prefix("--boss-only=").split(",")
+		elif a.begins_with("--fight-secs="):
+			_bs_fight = float(a.trim_prefix("--fight-secs="))
+	for id: String in _bs_only:
+		Travel.bosses_slain.erase(id)            # in memory (Travel._busy: nothing saved): a slain boss's arena is measured too
 	BossArena.staging = not ("--no-stage" in OS.get_cmdline_user_args())
 	for a: Node in get_tree().get_nodes_in_group(&"boss_arena"):
 		var ar := a as BossArena
-		if ar != null and not ar.slain() and ar.boss_script != null:
+		if ar != null and not ar.slain() and ar.boss_script != null and (_bs_only.is_empty() or ar.boss_id in _bs_only):
+			if not _bs_only.is_empty():
+				ar.requires_bosses = []           # (in memory) the fight wakes whatever the save's progress
+				ar.requires_bells = 0
 			_bs_arenas.append(ar)
 	print("BOSSES %d arenas" % _bs_arenas.size())
 	_bs_i = -1
@@ -2035,20 +2072,44 @@ func _bosses_next() -> void:
 	_bs_worst = 0.0
 	_bs_over = 0
 	if _bs_i >= _bs_arenas.size():
-		_finish()
+		if "--and-points" in OS.get_cmdline_user_args():
+			phase = "points"                     # --and-points: the points after the arenas, in the same load
+			i = -1
+			_next_point()
+		else:
+			_finish()
 
 
 func _bosses_stand(a: BossArena, off: Vector3) -> void:
 	var at := a.global_position + off
 	var sp := Phys.try_space(p)
 	if sp == null:
-		return                                   # (on the next physics tick: the boss steps run there too)
-	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN * 40.0, Layers.WORLD))
+		if not _bs_queued:
+			_bs_queued = true                    # physics on its own thread: stand on the next tick
+			Phys.at_tick(func() -> void:
+				_bs_queued = false
+				_bosses_stand(a, off))
+		return
+	# the pull: down from just over the floor (from 30 m up the ray met the Ossuary over the Abbot's crypt and stood him on it)
+	var up := 30.0 if off != Vector3.ZERO else a.ceiling * 0.5
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * 40.0, Layers.WORLD))
 	at.y = (hit.position as Vector3).y + 0.2 if not hit.is_empty() else a.global_position.y + 0.2
 	if p.global_position.distance_to(at) > 0.3:
 		p.global_position = at
 		p.reset_physics_interpolation()
 	p.velocity = Vector3.ZERO
+
+
+## Outside the arena on the way a player comes in: through its gate when it has one (east of the summit dais the
+## ground is 30 m below, out of the warm zone's height, so the Warden was never warmed or staged), else east.
+func _bosses_approach(a: BossArena) -> Vector3:
+	var dir := Vector3.RIGHT
+	if a.gate != null and is_instance_valid(a.gate):
+		var g := a.gate.global_position - a.global_position
+		g.y = 0.0
+		if g.length() > 0.5:
+			dir = g.normalized()
+	return dir * (a.radius + APPROACH_R)
 
 
 func _bosses_step(d: float) -> void:
@@ -2062,17 +2123,51 @@ func _bosses_step(d: float) -> void:
 		if d > 0.016:
 			_bs_over += 1
 	if _bs_stage == 0:
-		_bosses_stand(a, Vector3(a.radius + APPROACH_R, 0.0, 0.0))
+		_bosses_stand(a, _bosses_approach(a))
 		if _bs_t > 6.0:
-			print("BOSSES %s approach: worst frame %.1f ms, %d frames over 16 ms" % [a.boss_id, _bs_worst, _bs_over])
+			print("BOSSES %s approach: worst frame %.1f ms, %d frames over 16 ms (stood %s, arena %s, warmed %s, staged %s)" % [a.boss_id,
+				_bs_worst, _bs_over, p.global_position.snapped(Vector3.ONE * 0.1), a.global_position.snapped(Vector3.ONE * 0.1),
+				a.get("_warmed"), a.get("_staged") != null])
 			_bs_stage = 1
 			_bs_t = 0.0
 			_bs_worst = 0.0
 			_bs_over = 0
-	else:
+	elif _bs_stage == 1:
 		_bosses_stand(a, Vector3.ZERO)
 		if _bs_t > 4.0:
 			print("BOSSES %s pull: worst frame %.1f ms, %d frames over 16 ms, fight %s" % [a.boss_id, _bs_worst, _bs_over, "begun" if bool(a.get("_active")) else "NOT begun"])
+			if _bs_fight <= 0.0:
+				_bosses_next()
+				return
+			_bs_stage = 2
+			acc = {}
+			ft = PackedFloat32Array()
+	else:
+		# the fight measured as a point: the wanderer stands at the arena's centre facing the boss, kept alive
+		_bosses_stand(a, Vector3.ZERO)
+		p.wounds = 0.0
+		p.gloom = 0.0
+		var bs := get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e: Node) -> bool: return e is Node3D and e.get_script() == a.boss_script)
+		if not bs.is_empty():
+			var to := (bs[0] as Node3D).global_position - p.global_position
+			if Vector2(to.x, to.z).length() > 0.5:
+				_bs_yaw = atan2(-to.x, -to.z)
+				p.set_view(_bs_yaw, -0.08)
+		_sample(d)
+		if float(acc.time) >= _bs_fight:
+			var r := _report("PERF boss_%-9s" % a.boss_id)
+			summary.append(["boss_" + a.boss_id] + r)
+			for x in OS.get_cmdline_user_args():
+				if x.begins_with("--shots="):
+					get_viewport().get_texture().get_image().save_png(x.trim_prefix("--shots=").path_join("boss_%s.png" % a.boss_id))
+			if "--boss-attrib" in OS.get_cmdline_user_args():
+				# the render features priced in paired windows here, the fight going on (the wanderer held where he stands)
+				var nm := "boss_" + a.boss_id
+				realm_points.append([nm, p.global_position, _bs_yaw])
+				attrib = true
+				attrib_at = [nm]
+				_start_attrib()
+				return
 			_bosses_next()
 
 

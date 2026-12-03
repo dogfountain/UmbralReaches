@@ -275,6 +275,24 @@ def finish(p, name, col_box):
     if loose:
         bmesh.ops.delete(bm, geom=loose, context='VERTS')
     bm.verts.index_update()
+    # (1 Dec, the model audit: lofted discs, the camp rack's shields among them, came out wound inside out) each CLOSED piece turned
+    # outward; an open piece (a sheet, a strip) keeps the facing it was built with
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        isl, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        if all(len(e.link_faces) == 2 for f in isl for e in f.edges):
+            bmesh.ops.recalc_face_normals(bm, faces=isl)
     bm.normal_update()
     out = {}
     for f in bm.faces:
@@ -663,41 +681,48 @@ def build_sack(open_=False):
         """crumple a point about its ring centre: burlap never holds a clean curve"""
         return c + (q - c) * (1.0 + amp * fbm(q * fr + Vector((5, 2, 7)), 2))
     if not open_:
-        # standing, slumped, the neck gathered in pleats and bound with cord, a frill above
-        seg = 10
-        spec = [(0.0, 0.20, 0.17), (0.04, 0.245, 0.205), (0.14, 0.255, 0.215), (0.25, 0.215, 0.18), (0.33, 0.13, 0.11),
-                (0.385, 0.062, 0.055), (0.425, 0.058, 0.052), (0.47, 0.12, 0.105), (0.52, 0.145, 0.125)]
+        # standing, slumped, the neck gathered in pleats and bound with cord, a frill above (1 Dec, section 3: the file was the
+        # old hook's 40-triangle cut, an open cone; now 24 around, 14 rings, the base closed on the ground)
+        seg = 24
+        spec = [(0.0, 0.19, 0.16), (0.012, 0.225, 0.19), (0.04, 0.245, 0.205), (0.09, 0.255, 0.215), (0.14, 0.255, 0.215),
+                (0.2, 0.24, 0.2), (0.25, 0.215, 0.18), (0.3, 0.17, 0.145), (0.34, 0.115, 0.1), (0.385, 0.062, 0.055),
+                (0.405, 0.056, 0.05), (0.425, 0.058, 0.052), (0.47, 0.12, 0.105), (0.52, 0.145, 0.125)]
         rings = []
         for ki, (y, rx, rz) in enumerate(spec):
             lean = 0.09 * (y / 0.5) ** 2
             ring = []
-            pl = 0.0 if ki < 4 else (0.18 if ki < 7 else 0.3)
+            pl = 0.0 if y < 0.25 else (0.06 if y < 0.3 else (0.16 if y < 0.43 else 0.26))
             for i in range(seg):
                 a = 2 * math.pi * i / seg + 0.2
-                m = 1.0 + pl * math.sin(5 * a + ki * 0.3)
+                m = 1.0 + pl * math.sin(8 * a + ki * 0.3) + (0.025 * math.sin(3 * a + 1.1) if y < 0.25 else 0.0)
                 q = V(lean + rx * m * math.cos(a), y, rz * m * math.sin(a))
-                q = wob(q, V(lean, y, 0), 0.22 if ki < 4 else 0.08, 9.0)
+                q = wob(q, V(lean, y, 0), 0.2 if y < 0.3 else 0.07, 9.0)
                 if ki == 0:
                     q.y = 0.0
                 ring.append(q)
             rings.append(ring)
 
         def fcol(k, i):
-            m = rng.uniform(0.88, 1.0)
-            base = patch if (k in (1, 2) and i in (6, 7)) else cloth
-            if k >= 4:
+            m = rng.uniform(0.9, 1.0)
+            base = patch if (k in (2, 3, 4) and i in (12, 13, 14)) else cloth
+            if spec[k][0] >= 0.3:
                 base = (0.92, 0.8, 0.6)
             return (base[0] * m, base[1] * m, base[2] * m)
-        loft(p, rings, cloth, CLOTH, True, False, False, facecol=fcol)
-        top = [p.vt(q) for q in rings[-1]]
+        top = loft(p, rings, cloth, CLOTH, True, True, False, facecol=fcol, cap_cols=((0.6, 0.52, 0.4), None))[-1]
         tc = p.vt(sum(rings[-1], Vector()) / seg + V(0, -0.025, 0))
         for i in range(seg):
             j = (i + 1) % seg
             p.fc([top[i], top[j], tc], (0.55, 0.45, 0.32), CLOTH, True, out=V(0.1, 0.1, 0))
-        cen = sum(rings[5], Vector()) / seg
-        cr = [cen + (q - cen) * 1.3 + V(0, 0.016, 0) for q in rings[5]]
-        cr2 = [cen + (q - cen) * 1.3 - V(0, 0.016, 0) for q in rings[5]]
-        loft(p, [cr2, cr], cord, CLOTH, True, False, False)
+        cen = sum(rings[10], Vector()) / seg                                      # the cord: a closed band round the gathered neck
+        cr = [cen + (q - cen) * 1.25 + V(0, 0.016, 0) for q in rings[10]]
+        cr2 = [cen + (q - cen) * 1.25 - V(0, 0.016, 0) for q in rings[10]]
+        ci = [cen + (q - cen) * 0.8 + V(0, 0.016, 0) for q in rings[10]]
+        ci2 = [cen + (q - cen) * 0.8 - V(0, 0.016, 0) for q in rings[10]]
+        vr = [[p.vt(q) for q in r] for r in (cr2, cr, ci, ci2)]
+        for a_, b_ in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            for i in range(seg):
+                j = (i + 1) % seg
+                p.fc([vr[a_][i], vr[a_][j], vr[b_][j], vr[b_][i]], cord, CLOTH, True)
         return finish(p, "sack", (V(0.04, 0.26, 0.0), (0.52, 0.52, 0.44)))
     # standing, slumped, the mouth rolled down, grain showing
     seg = 9
@@ -724,14 +749,14 @@ def build_sack(open_=False):
         if k >= 4:
             base = (0.92, 0.8, 0.6)
         return (base[0] * m, base[1] * m, base[2] * m)
-    loft(p, rings, cloth, CLOTH, True, False, False, facecol=fcol)
+    body = loft(p, rings, cloth, CLOTH, True, True, False, facecol=fcol, cap_cols=((0.6, 0.52, 0.4), None))
     top = rings[-1]
     lean = 0.10
     inner = []
     for i in range(seg):
         a = 2 * math.pi * i / seg + 0.3
         inner.append(V(lean + 0.17 * math.cos(a), top[i].y - 0.045, 0.15 * math.sin(a)))
-    vt_top = [p.vt(q) for q in top]
+    vt_top = body[-1]                                   # (1 Dec, section 3: the rim on the body's own ring, not a loose copy)
     vt_in = [p.vt(q) for q in inner]
     for i in range(seg):
         j = (i + 1) % seg
@@ -752,6 +777,7 @@ def build_sack(open_=False):
     for i in range(7):
         j = (i + 1) % 7
         p.fc([sp[i], sp[j], top_], [(0.8, 0.65, 0.35), (0.8, 0.65, 0.35), (1.0, 0.85, 0.45)], GRAIN, False, out=V(0.2, -0.1, 0.17))
+    p.fc(sp[::-1], (0.7, 0.58, 0.32), GRAIN, False, out=V(0.2, 0.1, 0.17))          # the spill's underside: a closed heap
     return finish(p, "sack_open", (V(0.07, 0.24, 0.0), (0.58, 0.5, 0.46)))
 
 
@@ -1120,31 +1146,89 @@ def build_chandelier():
     return finish(p, "chandelier", (V(0, 0.4, 0), (1.15, 1.1, 1.15)))
 
 
+def wire(p, path, r, kind=IRON, n=7, closed=False, col=None):
+    """A round bar along `path` (Godot points): rings square to the run, closed ends or a closed loop (a link, a ring)."""
+    m = len(path)
+    rings = []
+    prev = None
+    for i in range(m):
+        if closed:
+            t = (path[(i + 1) % m] - path[(i - 1) % m]).normalized()
+        else:
+            t = (path[min(i + 1, m - 1)] - path[max(i - 1, 0)]).normalized()
+        sd = prev if prev is not None else (V(1, 0, 0) if abs(t.x) < 0.8 else V(0, 1, 0))
+        sd = (sd - t * sd.dot(t)).normalized()
+        prev = sd
+        up = t.cross(sd).normalized()
+        rings.append([p.vt(path[i] + sd * (math.cos(math.tau * k / n) * r) + up * (math.sin(math.tau * k / n) * r)) for k in range(n)])
+    c = col or p.iron()
+    for i in range(m if closed else m - 1):
+        A, B_ = rings[i], rings[(i + 1) % m]
+        mid = (path[i] + path[(i + 1) % m]) * 0.5
+        for k in range(n):
+            k2 = (k + 1) % n
+            p.fc([A[k], A[k2], B_[k2], B_[k]], c, kind, True, out=mid)
+    if not closed:
+        for ring, e, o in ((rings[0], path[0], path[1]), (rings[-1], path[-1], path[-2])):
+            cv = p.vt(e + (e - o).normalized() * r * 0.5)
+            for k in range(n):
+                p.fc([ring[k], ring[(k + 1) % n], cv], c, kind, True, out=o)
+
+
+def link(p, c, ax_w, ax_h, w, h, r):
+    """An oval chain link centred c in the plane of unit axes ax_w (its width) and ax_h (its length)."""
+    pts = []
+    for k in range(16):
+        t = math.tau * k / 16
+        st = 0.35 * h if math.sin(t) > 0 else -0.35 * h
+        pts.append(c + ax_w * (w * math.cos(t)) + ax_h * ((h - abs(st)) * math.sin(t) + st))
+    wire(p, pts, r, closed=True, n=6)
+
+
 def build_inn_sign():
-    """The Hollow Lantern's sign: a wrought bracket off the wall (+z is the wall, the arm runs to -z) with a scroll
-    brace, a framed plank board hanging from two rings, its face toward +-x."""
+    """The Hollow Lantern's sign: a wrought bracket off the wall (+z is the wall, the arm runs to -z) with a scrolled brace,
+    a framed plank board hanging from two short chains, its face toward +-x. (1 Dec, section 3: the old file's links flew out
+    diagonally; every hanger is now collar -> link -> link -> eye, each wire through the next, round bar throughout.)"""
     p = P(56)
-    box(p, V(0, 0.0, -0.55), (0.045, 0.045, 1.1), kind=IRON)                                     # arm
-    box(p, V(0, -0.02, -0.015), (0.08, 0.16, 0.03), kind=IRON)                                    # wall plate
-    seg = 10
-    pts = [V(0, -0.42 + 0.42 * (i / seg) ** 0.8, -0.03 - 0.62 * (i / seg)) for i in range(seg + 1)]  # the brace, curving up
-    for a, b in zip(pts, pts[1:]):
-        d = b - a
-        box(p, (a + b) / 2, (0.03, d.length + 0.006, 0.03), rotm(0, -math.atan2(d.z, d.y)), kind=IRON)
-    sc = [V(0, -0.2 + 0.07 * math.sin(t), -0.3 + 0.07 * math.cos(t)) for t in [math.tau * i / 9 for i in range(10)]]
-    for a, b in zip(sc, sc[1:]):                                                                   # a scroll in the brace
-        d = b - a
-        box(p, (a + b) / 2, (0.022, d.length + 0.004, 0.022), rotm(0, -math.atan2(d.z, d.y)), kind=IRON)
+    box(p, V(0, 0.0, -0.56), (0.045, 0.045, 1.12), kind=IRON)                                    # arm, square bar
+    box(p, V(0, -0.2, -0.012), (0.09, 0.56, 0.024), kind=IRON)                                    # wall plate, arm to brace
+    for dy in (-0.42, -0.09, 0.05):
+        for dx in (-0.03, 0.03):
+            wire(p, [V(dx, -0.02 + dy, -0.02), V(dx, -0.02 + dy, -0.036)], 0.009, n=6)           # its nail heads
+    seg = 14
+    pts = [V(0, -0.42 + 0.42 * (i / seg) ** 0.8, -0.03 - 0.62 * (i / seg)) for i in range(seg + 1)]   # the brace, curving up
+    pts[-1] = V(0, -0.005, -0.65)
+    wire(p, [V(0, -0.42, 0.005)] + pts, 0.014)
+    sc = [V(0, -0.2 + 0.075 * (1 - t / (math.tau * 1.4)) * math.sin(t), -0.3 + 0.075 * (1 - t / (math.tau * 1.4)) * math.cos(t))
+          for t in [math.tau * 1.4 * i / 22 for i in range(23)]]
+    sc = [pts[5], pts[6]] + sc                                                                     # (rooted on the brace)
+    wire(p, sc, 0.009)
+    fin = [V(0, 0.0, -1.1)] + [V(0, 0.035 * math.sin(t) * (1 - t / 9), -1.14 - 0.035 * (1 - math.cos(t)) * (1 - t / 9)) for t in
+                               [i * 0.45 for i in range(1, 15)]]
+    wire(p, fin, 0.016)                                                                             # the arm's scrolled end
+    bz, by = -0.95, -0.555
+    top = by + 0.32 + 0.025
     for zz in (-0.62, -1.05):
-        box(p, V(0, -0.085, zz), (0.015, 0.16, 0.015), kind=IRON)                                 # hanging rings
-        box(p, V(0, -0.012, zz), (0.03, 0.03, 0.05), kind=IRON)                                   # their eyes on the arm
-    bz, by = -0.95, -0.5
+        wire(p, [V(0.034 * math.cos(t), 0.034 * math.sin(t), zz) for t in [math.tau * k / 14 for k in range(14)]], 0.009, closed=True, n=6)
+        link(p, V(0, -0.072, zz), V(0, 0, 1), V(0, 1, 0), 0.02, 0.05, 0.0065)                     # through the collar
+        link(p, V(0, -0.152, zz), V(1, 0, 0), V(0, 1, 0), 0.02, 0.05, 0.0065)                     # through the first
+        wire(p, [V(0, top + 0.022 + 0.024 * math.sin(t), zz + 0.024 * math.cos(t)) for t in [math.tau * k / 14 for k in range(14)]],
+             0.0075, closed=True, n=6)                                                                 # the board's eye
+        box(p, V(0, top + 0.004, zz), (0.03, 0.012, 0.05), kind=IRON)                              # its strap on the frame
     for i in range(3):                                                                              # planks
         box(p, V(0, by - 0.2 + 0.2 * i, bz), (0.05, 0.19, 0.84), jit=0.002, tone=["mid", "pale", "mid"][i])
     for dz in (-0.43, 0.43):                                                                        # frame
         box(p, V(0, by, bz + dz), (0.07, 0.66, 0.05), tone="dark")
     for dy in (-0.32, 0.32):
         box(p, V(0, by + dy, bz), (0.07, 0.05, 0.9), tone="dark")
+    for sx in (-1.0, 1.0):                                                                          # the hollow lantern, in iron on each face, round the
+        # kit's painted glow (tavern.gd _sign: at + (0, -0.5, -0.95))
+        e = sx * 0.03
+        wire(p, [V(e, by + 0.055 + 0.17 * math.sin(t), bz + 0.12 * math.cos(t)) for t in [math.tau * k / 20 for k in range(20)]], 0.012,
+             closed=True, n=6)
+        wire(p, [V(e, by + 0.225, bz - 0.07), V(e, by + 0.285, bz), V(e, by + 0.225, bz + 0.07)], 0.012, n=6)
+        wire(p, [V(e, by + 0.285, bz), V(e, by + 0.325, bz)], 0.012, n=6)
+        wire(p, [V(e, by - 0.115, bz - 0.08), V(e, by - 0.115, bz + 0.08)], 0.012, n=6)
     return finish(p, "inn_sign", (V(0, -0.4, -0.6), (0.1, 0.85, 1.2)))
 
 

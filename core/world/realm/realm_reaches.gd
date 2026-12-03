@@ -166,9 +166,6 @@ const CRATER_C := Vector2(525.0, 136.5)      ## the Bellfall crater (under Lastl
 const CRATER_R := 13.0
 const NAVE_C := Vector2(477.0, 229.5)        ## the Drowned Nave's mere (fen pools at the fen's water line)
 const NAVE_DOOR := Vector2(450.0, 193.5)     ## the Nave's west door as the pilgrims come to it: where nave_track ends on the last dry ground before the flooded basin (the front itself stands in the water, NAVE_C + (0, -28.5))
-const NAVE_R := Vector2(30.0, 44.0)
-const TOWN_E := Vector2(483.0, 49.5)         ## Lastlight's flat
-const TOWN_F := Vector2(-240.0, 433.5)       ## Fallowmere's flat
 const ARCH_Z := 496.5                        ## the aqueduct's line (it runs east-west); the valley under it is x ~0
 const SCARP_Z := Vector2(358.5, 418.5)       ## the downs' rise falls away south between these z
 

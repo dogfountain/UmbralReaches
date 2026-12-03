@@ -74,6 +74,25 @@ static func _clear(out: Array, q: Vector2, r: float) -> bool:
 	return true
 
 
+## The line pieces a box or a writing keeps off, with their half-thickness: a fence's posts (0.11 m boxes that lean,
+## lore_models.gd fence) and a dry-stone wall's courses (0.55 m deep). (30 Nov: the graves' writing settled on its fence.)
+const _LINES := {"fence": 0.15, "wall": 0.32}
+
+
+## True when a piece `r` round at q keeps off every fence and wall in `out` (their whole length, not a centre).
+static func _off_lines(out: Array, q: Vector2, r: float) -> bool:
+	for e: Dictionary in out:
+		var ext: float = _LINES.get(String(e.t), -1.0)
+		if ext < 0.0 or not e.has("a") or not e.has("b"):
+			continue
+		var a: Vector2 = e.a
+		var ab: Vector2 = (e.b as Vector2) - a
+		var k := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if q.distance_to(a + ab * k) < ext + r:
+			return false
+	return true
+
+
 ## A scattered point: `pick` re-rolled up to six times until `r` round it is clear; INF when it never is.
 static func _scatter(out: Array, pick: Callable, r: float) -> Vector2:
 	for i in 7:
@@ -83,14 +102,15 @@ static func _scatter(out: Array, pick: Callable, r: float) -> Vector2:
 	return Vector2.INF
 
 
-## The nearest clear point to q (q itself when clear) on rings out to 3 m; q when nothing is.
+## The nearest clear point to q (q itself when clear) on rings out to 3 m; q when nothing is. Clear of the solid
+## pieces and of the fences' and walls' lines (the scatter does not look at those: its re-rolls keep their draws).
 static func _free_at(out: Array, q: Vector2, r: float) -> Vector2:
-	if _clear(out, q, r):
+	if _clear(out, q, r) and _off_lines(out, q, r):
 		return q
 	for d: float in [0.6, 1.0, 1.5, 2.1, 3.0]:
 		for k in 12:
 			var c := q + Vector2.from_angle(TAU * float(k) / 12.0) * d
-			if _clear(out, c, r):
+			if _clear(out, c, r) and _off_lines(out, c, r):
 				return c
 	return q
 

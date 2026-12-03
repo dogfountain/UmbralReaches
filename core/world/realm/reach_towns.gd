@@ -567,8 +567,8 @@ const LAMPS := [
 	# Lastlight: the road gate's brackets, the watch's lanterns at the shut gate, the inn, the tower door, the platform
 	{"id": "ll_gate_w_n", "look": "hang", "x": 446.65, "z": 77.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_gate_w_s", "look": "hang", "x": 446.65, "z": 84.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
-	{"id": "ll_east_n", "look": "post", "x": 508.85, "z": 70.45, "kept": true, "face": -PI * 0.5},
-	{"id": "ll_east_s", "look": "post", "x": 508.85, "z": 83.0, "kept": true, "face": -PI * 0.5},
+	{"id": "ll_east_n", "look": "post", "x": 509.85, "z": 70.45, "kept": true, "face": -PI * 0.5},
+	{"id": "ll_east_s", "look": "post", "x": 509.85, "z": 83.0, "kept": true, "face": -PI * 0.5},
 	{"id": "ll_inn_l", "look": "hang", "x": 483.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_inn_r", "look": "hang", "x": 490.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_tower_door", "look": "hang", "x": 504.25, "z": 61.05, "mode": "wall", "dir": Vector2(0, -1), "h": 3.0},

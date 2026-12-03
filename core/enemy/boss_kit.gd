@@ -104,18 +104,9 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 	if host == null or not host.is_inside_tree():
 		return
 	if stage == 0 and boss != &"":
-		if AUTHORED.has(boss):                  # a Blender-authored boss (ClipRig, the villagers' look): just its glb
-			TaskLedger.warm(AUTHORED[boss])
-			# an AAA boss's baked maps (2K body, 4K gear) too: ClipRig's first dress loads them, and that load was the
-			# staging step's main-thread cost (it now finds them in the cache)
-			if is_aaa(boss):
-				var base := _aaa_tex(boss)
-				for set_: String in ["body", "gear"]:
-					for map: String in ["albedo", "orm", "emit"]:
-						if ResourceLoader.exists("%s_%s_%s.jpg" % [base, set_, map]):
-							TaskLedger.warm("%s_%s_%s.jpg" % [base, set_, map])
-					if ResourceLoader.exists("%s_%s_normal.png" % [base, set_]):
-						TaskLedger.warm("%s_%s_normal.png" % [base, set_])
+		if AUTHORED.has(boss):                  # a Blender-authored boss (ClipRig, the villagers' look): its glb and maps
+			for path in warm_paths(boss):
+				TaskLedger.warm(path)
 		else:
 			EnemyBody.prefetch(boss)            # the boss's model and textures load on a worker, ready for the rig
 	if stage == 0 or stage < 0:
@@ -152,6 +143,33 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 	Vfx.burst(at, Color(0.08, 0.06, 0.06, 0.8), {"count": 4, "life": 0.3, "speed": Vector2(0.1, 0.2), "size": 0.01, "gravity": 0.6, "radius": 0.02, "additive": false, "turbulence": true})
 	Vfx.light(at, Color(0.1, 0.1, 0.1), 0.01, 1.0, 0.1, 0)
 	SpellFx.rift_in(at + Vector3.DOWN * 600.0)  # the gate's and the boss's rising: its emitters built now, far below the world (the first one was 7.6 ms in the pull)
+
+
+## What warm stage 0 has the loader read on its threads for a Blender-authored boss: its glb and, for an AAA boss, the
+## baked maps (2K body, 4K gear). ClipRig's first dress loads them; read here on the main thread they were the Abbot's
+## 79 ms pull (1 Dec), so the arena stages the boss only once they have landed (warm_landed).
+static func warm_paths(boss: StringName) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not AUTHORED.has(boss):
+		return out
+	out.append(AUTHORED[boss])
+	if is_aaa(boss):
+		var base := _aaa_tex(boss)
+		for set_: String in ["body", "gear"]:
+			for map: String in ["albedo", "orm", "emit"]:
+				if ResourceLoader.exists("%s_%s_%s.jpg" % [base, set_, map]):
+					out.append("%s_%s_%s.jpg" % [base, set_, map])
+			if ResourceLoader.exists("%s_%s_normal.png" % [base, set_]):
+				out.append("%s_%s_normal.png" % [base, set_])
+	return out
+
+
+## Has every file warm stage 0 asked for landed (or failed)? Building the boss then finds them in the cache.
+static func warm_landed(boss: StringName) -> bool:
+	for path in warm_paths(boss):
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	return true
 
 
 ## Build a throwaway copy of the boss as a speck in front of the camera so its rig, meshes and

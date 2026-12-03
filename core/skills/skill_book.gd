@@ -518,10 +518,6 @@ func gcd_left() -> float:
 	return 0.0
 
 
-func gcd_total() -> float:
-	return 0.0
-
-
 func queued_slot() -> int:
 	return -1
 

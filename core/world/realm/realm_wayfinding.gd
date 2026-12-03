@@ -26,6 +26,7 @@ const LANTERN_GLB := "way_lanterns.glb"
 const LANTERN_CELL := 96.0              ## metres: one MultiMesh per variant per cell (culled and faded by cell)
 const LANTERN_NEAR := 70.0              ## the full model to here, its 40% copy (glass and flame still lit) to LANTERN_FAR
 const LANTERN_FAR := 420.0
+const LANTERN_FLAME := {"LanternB": Vector3(0.09, 2.05, 0.23)}   ## B's shaft leans, its flame 0.25 m off the plinth's axis (way_lanterns.py)
 
 ## (30 Nov, MAP-25) necropolis_way, the story's road from Hearthward to the Waiting Field and the Ossuary, had none: the best-lit
 ## road was fen_descent, which led to the Ossuary's old fen door. The descent keeps its lanterns: it ends at the fen's fire, by the
@@ -119,8 +120,9 @@ static func lanterns(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	host.add_child(body)
 	var cells := {}                         # [variant, cell] -> Array[Transform3D]
 	for p in spots:
-		var xf := _lantern(holder, body, p)
-		var key := [_lantern_variant(p), Vector2i(floori(p.x / LANTERN_CELL), floori(p.z / LANTERN_CELL))]
+		var v := _lantern_variant(p)
+		var xf := _lantern(holder, body, p, v)
+		var key := [v, Vector2i(floori(p.x / LANTERN_CELL), floori(p.z / LANTERN_CELL))]
 		if not cells.has(key):
 			cells[key] = []
 		(cells[key] as Array).append(xf)
@@ -183,7 +185,7 @@ static func _lantern_ok(holder: Node3D, q: Vector2) -> bool:
 
 
 ## One lantern's place: its turn, its collision (the plinth and the shaft, solid) and its light. Returns its transform.
-static func _lantern(holder: Node3D, body: StaticBody3D, p: Vector3) -> Transform3D:
+static func _lantern(holder: Node3D, body: StaticBody3D, p: Vector3, variant: String) -> Transform3D:
 	var yaw := fposmod(p.x * 1.7 + p.z * 0.9, 0.6) - 0.3     # deterministic, per spot
 	var b := Basis(Vector3.UP, yaw)
 	for box: Array in [[Vector3(0.0, 0.05, 0.0), Vector3(0.66, 0.8, 0.66)], [Vector3(0.0, 1.2, 0.0), Vector3(0.36, 1.4, 0.36)]]:
@@ -202,7 +204,7 @@ static func _lantern(holder: Node3D, body: StaticBody3D, p: Vector3) -> Transfor
 	l.set_meta(&"light_class", "fill")
 	l.set_meta(&"base", {"e": 0.5, "r": 5.0, "a": 1.0})
 	holder.add_child(l)
-	l.global_position = p + Vector3.UP * 2.05
+	l.global_position = p + b * (LANTERN_FLAME.get(variant, Vector3.UP * 2.05) as Vector3)
 	LightPolicy.apply_fade(l)
 	l.light_volumetric_fog_energy = 0.0           # a mark on the road: it throws no shaft into the fog
 	LightPolicy.apply_illumination(l)

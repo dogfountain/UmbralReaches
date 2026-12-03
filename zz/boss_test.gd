@@ -52,8 +52,8 @@ func _tp(at: Vector3) -> void:
 	p.velocity = Vector3.ZERO
 	p.reset_physics_interpolation()
 func _boss() -> Enemy:
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if (e as Node).has_meta(&"boss_id"): return e
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):     # a living one (30 Nov: a slain boss now stays up for its death line, EN-2)
+		if (e as Node).has_meta(&"boss_id") and (e as Enemy).is_alive(): return e
 	return null
 ## Under --realm the zone is built over many frames: wait for the camps to be planted.
 func _realm_ready() -> bool:
@@ -156,6 +156,10 @@ func _physics_process(_d: float) -> void:
 			if b: _slay(b)
 			step = 12; wait = 40
 		12:
+			if Cine.scene_up():                    # (30 Nov) the Warden's fall plays its scene (round 1): skipped, as a player would
+				Cine._active.skip()
+				wait = 10
+				return
 			check("warden slain saved", Travel.bosses_slain.has("ascended_warden"))
 			var cfg := ConfigFile.new()
 			check("save file has seals and bosses", cfg.load(Travel.SAVE_PATH) == OK and (cfg.get_value("progress", "bosses", {}) as Dictionary).size() == 3)
@@ -167,7 +171,8 @@ func _physics_process(_d: float) -> void:
 			for s in sat._slots:
 				if String(ItemDB.def(String(s.id)).kind) == "relic":
 					relic_shown = true
-			check("the Pack shows trophies and materials, no relics (%d)" % sat._slots.size(), sat._slots.size() >= 2 and not relic_shown and get_tree().paused)
+			check("the Pack shows trophies and materials, no relics (%d, relic %s, paused %s, cine %s)" % [sat._slots.size(), relic_shown, get_tree().paused, Cine.scene_up()],
+				sat._slots.size() >= 2 and not relic_shown and get_tree().paused)
 			sat.close_menu()
 			check("satchel closes and unpauses", not sat.is_open() and not get_tree().paused)
 			get_tree().quit()

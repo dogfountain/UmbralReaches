@@ -127,7 +127,8 @@ static func _crown(id: String, ctx: Dictionary) -> Dictionary:
 ## The Ascended Warden: over the wanderer's shoulder to the dais; the crane up him; his face. Aurel's bar names him later.
 static func _warden(id: String, ctx: Dictionary) -> Dictionary:
 	return _boss_base(id, ctx, [
-		shot(2.4, P("player", Vector3(0.55, 1.9, -1.6), "boss"), B(Vector3(0.0, 0.6, 0.0)), 52.0, {"pos_to": P("player", Vector3(0.4, 1.85, -0.9), "boss"), "fov_to": 46.0,
+		# (1 Dec: over his left shoulder: the right one put the staff's light in the lens)
+		shot(2.4, P("player", Vector3(-0.6, 1.85, -1.7), "boss"), B(Vector3(0.0, 0.6, 0.0)), 52.0, {"pos_to": P("player", Vector3(-0.45, 1.8, -1.0), "boss"), "fov_to": 46.0,
 			"dof": 0.4, "focus": B(Vector3(0.0, 0.6, 0.0)), "shake": 0.04}),
 		shot(2.5, B(Vector3(0.7, 0.1, 1.2)), B(Vector3(0.0, 0.3, 0.0)), 55.0, {"pos_to": B(Vector3(0.4, 0.9, 1.0)), "look_to": B(Vector3(0.0, 0.95, 0.0)), "fov_to": 45.0,
 			"dof": 0.5, "focus": B(Vector3(0.0, 0.3, 0.0)), "focus_to": B(Vector3(0.0, 0.95, 0.0))}),

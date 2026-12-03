@@ -26,6 +26,8 @@ static var ground_wet := 0.0             ## 0..1 the ground's wetness now (weath
 static var ground_frost := 0.0           ## 0..1 the ground's frost now (the "frost" shader global carries the same)
 # what the weather has LEFT on the world (core/weather/cover_sim.gd: the cover map; docs/world_aaa/weather_world.md)
 static var shelter := 0.0                ## 0..1 the camera is roofed or walled in (a room, a crypt, underground: Weather's own `shut`): no wind, rain or snow reaches the wanderer
+static var air_k := 0.0                  ## 0..1 how much weather is in the air at the camera (weather.gd _apply_env): how far the fog takes MOON_WHITE
+static var cover := 0.0                  ## 0..1 what is over the WANDERER catches of what falls: roofs, stalls, bridges, tree crowns (shelter.gd, eased)
 static var front_rain := 0.0             ## 0..1 the slow front's ordinary rain (Weather.state.rain): it wets him too, more slowly than a downpour
 static var forest := 0.0                 ## 0..1 how wooded the camera's surroundings are (NightAir counts the trees twice a second): calm-night leaf fall, canopy haze
 static var snowfall := 0.0               ## 0..1 snow falling at the camera now (prints fill, the trodden trail fills faster)
@@ -116,6 +118,8 @@ static func reset_ground() -> void:
 static func reset() -> void:
 	w.clear()
 	shelter = 0.0
+	cover = 0.0
+	air_k = 0.0
 	front_rain = 0.0
 	active = 0.0
 	dominant = ""
@@ -177,3 +181,22 @@ static func life(kind: String) -> float:
 			k *= 1.0 - 0.6 * smoothstep(0.4, 0.9, wind_k)
 			k *= 1.0 - 0.8 * smoothstep(0.2, 0.7, grit)
 	return clampf(k, 0.0, 1.0)
+
+
+## The weather's air in the night's own light (W81, Luke's pick 1 Dec: "the fog is grey, and not white and blue/purple like the
+## night"): a fog, haze, sheet or bank colour keeps its luminance and goes MOON_WHITE_S of the way to the moon-white hue, x MOON_WHITE_LIFT,
+## by k. Coloured air (saturation 0.45 and over, or warm: dust, embers, a blood moon) keeps its own.
+const MOON_WHITE := Color(0.86, 0.9, 1.1)
+const MOON_WHITE_S := 0.8
+const MOON_WHITE_LIFT := 1.2
+
+
+static func moon_white(c: Color, k := 1.0) -> Color:
+	if k <= 0.0 or c.s >= 0.45 or c.r > c.b:
+		return c
+	var l := maxf(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 1e-4)
+	var hl := 0.2126 * MOON_WHITE.r + 0.7152 * MOON_WHITE.g + 0.0722 * MOON_WHITE.b
+	var own := Color(c.r / l, c.g / l, c.b / l)
+	var to := Color(MOON_WHITE.r / hl, MOON_WHITE.g / hl, MOON_WHITE.b / hl)
+	var t := own.lerp(to, MOON_WHITE_S) * (l * MOON_WHITE_LIFT)
+	return c.lerp(Color(t.r, t.g, t.b, c.a), clampf(k, 0.0, 1.0))

@@ -51,6 +51,17 @@ const KEEP := [
 	[Vector2(477.0, 229.5), 50.0, 74.0],       # the Drowned Nave's mere (RealmReaches.NAVE_C)
 ]
 
+## Raised ground: [centre, radius where the rise is whole, radius where it is none]. Inside, the macro ground is lifted to at
+## least RISE_CLEAR over the standing water there (never lowered). (30 Nov: the Siege Lines' palisade gate. Round 2 put the
+## siege ring's KEEP on its live centre, so the gate, 35 m north of it, lost the swell it had stood on, and its west post
+## (lamp sg_gate_w, lamp_places.gd) sank under the Sorrow's reach: LampPlaces refuses a ground lamp in the water. The east
+## post, 9 m inland, stayed dry. Luke chose to mend the ground, not move the post.)
+const RISE := [
+	[Vector2(-313.6, 170.5), 4.0, 13.0],       # the palisade gate's west post (lamp_places.gd sg_gate_w)
+]
+const RISE_CLEAR := 0.9
+const POOL_Y := -0.9                          ## RealmLand.WATER_Y, the fen pools' surface where no reach stands (no preload: RealmLand preloads this)
+
 static var _n_swell := _noise(5101, 0.0058, 2)
 static var _n_hill := _noise(5102, 0.017, 2)
 static var _n_dale := _noise(5103, 0.0075, 1)
@@ -91,6 +102,11 @@ static func _noise(seed_n: int, freq: float, octaves: int) -> FastNoiseLite:
 
 ## The macro height `h` at (x, z) with the open country's relief added. `bw`: RealmLand's biome weights there.
 static func relief(x: float, z: float, h: float, bw: PackedFloat32Array) -> float:
+	h = _rise(Vector2(x, z), h)
+	# the March Wall stands on a crest (30 Nov, layout_r34: with the masks in the world frame its rim was 0.2 m over the ground 20 m
+	# in): a low swell under the line, 0.8 m at the wall, gone 16 m off it
+	if absf(x) > 150.0:
+		h += 0.8 * (1.0 - smoothstep(4.0, 16.0, RealmMarch.wall_dist(Vector2(x, z))))
 	var open := 0.0
 	for i in OPEN.size():
 		open += float(OPEN[i]) * bw[i]
@@ -198,6 +214,18 @@ static func downs(x: float, z: float) -> float:
 	return _n_downs.get_noise_2d(q.x, q.y) * 3.4 + _n_hill.get_noise_2d(x * 0.6, z * 0.6) * 0.8
 
 
+## h lifted inside RISE to RISE_CLEAR over the water level there (eased out to the rim); elsewhere h.
+static func _rise(p: Vector2, h: float) -> float:
+	for e: Array in RISE:
+		var w := 1.0 - smoothstep(float(e[1]), float(e[2]), p.distance_to(e[0]))
+		if w <= 0.0:
+			continue
+		var wl := RealmLayout.water_level_at(p.x, p.y)
+		var top := (POOL_Y if is_nan(wl) else wl) + RISE_CLEAR
+		h = lerpf(h, maxf(h, top), w)
+	return h
+
+
 ## 1 in open country, 0 on designed ground, eased between.
 static func _free(p: Vector2) -> float:
 	var f := 1.0
@@ -210,6 +238,10 @@ static func _free(p: Vector2) -> float:
 		f = minf(f, smoothstep(rr + 4.0, rr + 26.0, p.distance_to(rd.c)))
 	# the kept core (the rift and the summit, the Ossuary's pit) and the Ossuary's quarry face
 	f = minf(f, smoothstep(10.0, 30.0, RealmLayout._out_dist(p, Rect2(Vector2(-30.0, -122.0) + Endgame.O2, Vector2(60.0, 110.0)))))
+	# ... and the same rectangle where it stood before round 2 moved it by Endgame.O2 (30 Nov): the secrets' shortcut (the rift
+	# rim's start ~(24, 4), the fen crest x 47-52 site_fen.gd, the stair and causeway placed for flat ground) stands on it,
+	# and took up to +-6 m of swell once it was open country
+	f = minf(f, smoothstep(10.0, 30.0, RealmLayout._out_dist(p, Rect2(-30.0, -122.0, 60.0, 110.0))))
 	var ob := RealmLayout.OSSUARY
 	f = minf(f, smoothstep(8.0, 28.0, RealmLayout._out_dist(p, Rect2(ob.position.x, ob.position.z, ob.size.x, ob.size.z))))
 	# the White Pans (flat by design)
@@ -218,9 +250,10 @@ static func _free(p: Vector2) -> float:
 	f *= smoothstep(-190.5, -154.5, p.y)
 	var bd := RealmLayout.BOUNDS
 	f *= smoothstep(12.0, 38.0, minf(minf(p.x - bd.position.x, bd.end.x - p.x), bd.end.y - p.y))
-	# the March Wall stands on its crest
+	# the March Wall stands on its crest. (30 Nov: held 24-44 m off, was 10-30: with the masks in the world frame the road
+	# plain's raise lifted the flanks to within 0.5 m of the rim at x -232, so the crest no longer read)
 	var side := -1 if p.x < 0.0 else 1
-	f *= smoothstep(10.0, 30.0, absf(absf(p.x) - RealmMarch.wall_x(side, p.y)))
+	f *= smoothstep(24.0, 44.0, absf(absf(p.x) - RealmMarch.wall_x(side, p.y)))
 	return f
 
 

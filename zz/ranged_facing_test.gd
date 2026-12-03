@@ -75,6 +75,8 @@ func _run() -> void:
 	if sp:
 		sp.process_mode = Node.PROCESS_MODE_DISABLED
 	main.find_child("Rares", true, false).process_mode = Node.PROCESS_MODE_DISABLED
+	for b: Node in main.find_child("RealmFlora", true, false).find_children("FloraBody", "StaticBody3D", true, false):
+		(b as StaticBody3D).collision_layer = 0    # the flora moves with every planting pass (a trunk stood on the @0 line, 30 Nov): the bearing is the test, not the trees
 	_clear()
 	await _frames(3)
 	for k: String in KINDS:

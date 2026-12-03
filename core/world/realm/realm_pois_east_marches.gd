@@ -18,6 +18,7 @@ extends RefCounted
 ##                derricks, heaps of salt. `crust`: the crystal crust, the Pans' secret's ground.
 ## Built by RealmPois (reserve: before the stamp and the flora; build: after the flora). No class_name.
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const LitGlass := preload("res://core/world/lit_glass.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -758,11 +759,14 @@ static func _crust(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		var cmi := piece(host, WORKS, "Crystal_A" if i % 2 == 0 else "Crystal_B", xf, Vector2(0, 190))
 		if cmi != null:
 			cmi.material_override = _crystal(cmi.mesh)
-		if big or r < 3.0:
+			# every crystal stops the wanderer, at its own drawn box (its footprint pulled in to the spires' core): only the big one and
+			# those within 3 m had a fixed 0.9 m box, and he walked into the rest (1 Dec, the outdoor scan's NOCOL: 1,168 of 1,297 faces)
+			var cb := cmi.mesh.get_aabb()
 			var k := P._gk(space)
 			k.keep_lanes = false
-			LK.col_box(k, xf.origin + Vector3.UP * 0.9, Vector3(0.9, 1.8, 0.9) * (2.0 if big else 1.0), xf.basis.orthonormalized())
+			LK.col_box(k, xf * cb.get_center(), cb.size * xf.basis.get_scale() * Vector3(0.7, 1.0, 0.7), xf.basis.orthonormalized())
 			k.commit(host, "CrystalBody")
+			PropSolids.trimesh(cmi, "CrystalSpires", null, Layers.PROPS)      # (and the spires' own triangles: he tucked in between them, 1 Dec)
 	P._lore(host, "r37e_crust_slate", Vector3(c.x - 5.0, _gy(space, c.x - 5.0, c.z + 3.0) + 0.9, c.z + 3.0))
 
 
@@ -923,7 +927,7 @@ static func _cells(host: Node3D, space: PhysicsDirectSpaceState3D, C: Vector3, r
 			var xf := Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), Vector3(p.x, y - (0.0 if lvl == 0 else 0.0), p.z) + n * 0.3)
 			if lvl == 0:
 				xf.origin.y = _gy(space, xf.origin.x, xf.origin.z)
-			piece(host, CELLS, "Cell_Portal" if (made + lvl) % 3 != 2 else "Cell_Slit", xf, Vector2(0, 160))
+			PropSolids.trimesh(piece(host, CELLS, "Cell_Portal" if (made + lvl) % 3 != 2 else "Cell_Slit", xf, Vector2(0, 160)), "CellSolid", null, Layers.PROPS)   # (the slit had no body, the portal's boxes missed its jambs: 1 Dec)
 			if (made + lvl) % 3 != 2:
 				cols(host, "CellBody", _tbl("CELL_PORTAL_BOXES"), xf)
 			made += 1

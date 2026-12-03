@@ -54,7 +54,7 @@ func _run(root: Node) -> void:
 		if n >= COUNT:
 			break
 		tried += 1
-		if Land.in_water(f.x, f.y):
+		if Land.in_water(f.x, f.y) or not dry_ground(f):
 			WK.rej(t, "water")
 			continue
 		var close := false
@@ -96,6 +96,21 @@ func _run(root: Node) -> void:
 	var line := "WONDER hidden_finds: %d of %d (%d of %d candidates tried); rejected: %s" % [n, COUNT, tried, cands.size(), WK.rejected(t)]
 	print(line)
 	Plan.save_plan(pk, SELF, {"trails": picks, "log": line})
+
+
+## Ground a chest can stand on through any weather (1 Dec, the tour: caches stood half-sunk in the marsh and in puddles): not in a hollow
+## where the weather's water lies (cover_sim.gd's `cup`, the same rings: 6 m and 18 m round, 0.05 / 0.2 m under their mean) and not on
+## a bank within 1 m of the water's level.
+static func dry_ground(q: Vector2) -> bool:
+	var hc := Land.height_at(q.x, q.y)
+	if hc < Land.water_y_at(q.x, q.y) + 1.0:
+		return false
+	var s3 := 0.0
+	var s8 := 0.0
+	for o: Vector2 in [Vector2(6, 0), Vector2(-6, 0), Vector2(0, 6), Vector2(0, -6), Vector2(4, 4), Vector2(-4, 4), Vector2(4, -4), Vector2(-4, -4)]:
+		s3 += Land.height_at(q.x + o.x, q.y + o.y)
+		s8 += Land.height_at(q.x + o.x * 3.0, q.y + o.y * 3.0)
+	return s3 * 0.125 - hc < 0.05 and s8 * 0.125 - hc < 0.2
 
 
 func _spot(q: Vector2, t: Dictionary, strict := false) -> bool:

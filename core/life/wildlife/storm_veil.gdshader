@@ -26,5 +26,6 @@ void fragment() {
 	float horizon = smoothstep(-0.05, 0.25, d.y);
 	ALPHA = clamp(cover * (0.45 + 0.55 * dens) * mix(0.85, 1.0, horizon), 0.0, 0.9);
 	// lit from within by a flash: the thick masses most, never brighter than a dim blue-grey
-	ALBEDO = mix(vec3(0.03, 0.04, 0.065), vec3(0.2, 0.25, 0.42), clamp(flash * (0.1 + dens * 0.6), 0.0, 1.0));
+	// (W81: the rain clouds in the night's moon-white, WxState.moon_white of the old 0.03, 0.04, 0.065 and 0.2, 0.25, 0.42)
+	ALBEDO = mix(vec3(0.0434, 0.0474, 0.0619), vec3(0.2773, 0.3, 0.3941), clamp(flash * (0.1 + dens * 0.6), 0.0, 1.0));
 }

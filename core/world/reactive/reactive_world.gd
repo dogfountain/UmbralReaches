@@ -19,6 +19,7 @@ const RipplesScript := preload("res://core/world/reactive/ripples.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
+const GroundMarks := preload("res://core/world/realm/wonders/r39/ground_marks.gd")
 
 const MAXN := 16
 enum { PLAYER, HORSE, FOE }
@@ -115,7 +116,7 @@ func _process(dt: float) -> void:
 
 func _air(dt: float) -> void:
 	var nd: Node3D = _node[0] if _node.size() > 0 else null
-	var on := nd != null and is_instance_valid(nd) and nd.is_inside_tree() and WxState.shelter < 0.5
+	var on := nd != null and is_instance_valid(nd) and nd.is_inside_tree() and WxState.shelter < 0.5 and WxState.cover < 0.5
 	if not on:
 		_air_last = Vector3.INF
 		_air_vel = Vector3.ZERO
@@ -261,8 +262,11 @@ func _print(i: int, k: int, p: Vector3, dir: Vector2, spd: float) -> void:
 	var g := 5
 	# the weather's cover under the wanderer (or the horse he rides): snow, ash or mud take a print even over stone, and a puddle splashes
 	var cg := FootprintsScript.cover_ground(WxState.underfoot) if i == 0 else -1
-	if i == 0 and WxState.underfoot == "puddle":
-		var wy := RL.height_at(p.x, p.z) + 0.04
+	# a puddle: the cover's water under him (its probe is read twice a second), or one of the puddles laid beside the ways
+	# (W29, 30 Nov: those are meshes, the cover never saw them, and a short crossing fell between two probes)
+	var laid := GroundMarks.puddle_at(Vector2(p.x, p.z)) if i == 0 else NAN
+	if i == 0 and (WxState.underfoot == "puddle" or not is_nan(laid)):
+		var wy := laid if not is_nan(laid) else RL.height_at(p.x, p.z) + 0.04
 		rings.add(p.x + randf_range(-0.15, 0.15), p.z + randf_range(-0.15, 0.15), (0.03 + 0.006 * minf(spd, 8.0)) * (1.6 if k == HORSE else 1.0))
 		prints.puff(Vector3(p.x, wy, p.z), 4, (0.22 + 0.03 * minf(spd, 8.0)) * (1.5 if k == HORSE else 1.0), 0.5)
 	if k == HORSE:

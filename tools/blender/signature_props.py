@@ -168,17 +168,31 @@ def b_notice_board(P, rnd):
 
 
 def b_cairn_stack(P, rnd):
-    # a waymark cairn: stones piled in courses, a long one standing on top (the kit's five stepped blocks are its collider)
+    # a waymark cairn: stones piled in courses, a long one standing on top (the kit's five stepped blocks are its collider).
+    # s3 fix (1 Dec: a toy ring-stacker, dark gaps between the tiers, the top stone floating): each course is as tall as the
+    # kit's step and bedded 4 cm into the one below, the stones are odd sizes, tipped and set at odd radii, the courses drift
+    # off the axis, and the top stone is sunk into the last course
+    off = Vector((0.0, 0.0, 0.0))
     for i in range(5):
         r = (1.3 - 0.22 * i) * 0.5
         n = max(4, int(math.tau * r / 0.32))
         z = 0.2 + 0.36 * i
+        off += Vector((rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03), 0.0))
+        a0 = i * 0.7 + rnd.uniform(0, 1)
         for q in range(n):
-            a = math.tau * q / n + i * 0.7 + rnd.uniform(-0.15, 0.15)
-            L.dbox(P, "ashlar", (math.cos(a) * r * 0.75, math.sin(a) * r * 0.65, z), (r * math.tau / n * 1.1, 0.26, 0.3), yaw=a + 1.57,
-                   bevel=0.06, warp=0.03)
-        L.dbox(P, "ashlar", (0, 0, z), (r * 1.2, r * 1.0, 0.32), yaw=rnd.random(), bevel=0.08, warp=0.04)
-    L.dbox(P, "ashlar", (0, 0, 2.15), (0.22, 0.2, 0.6), yaw=0.3, roll=0.08, bevel=0.05, warp=0.03)
+            a = a0 + math.tau * q / n + rnd.uniform(-0.12, 0.12)
+            rr = r * rnd.uniform(0.66, 0.8)
+            h = rnd.uniform(0.38, 0.46)
+            L.dbox(P, "ashlar", (off.x + math.cos(a) * rr, off.y + math.sin(a) * rr * 0.87, z - 0.2 + h / 2 - 0.02),
+                   (r * math.tau / n * rnd.uniform(0.95, 1.25), rnd.uniform(0.24, 0.34), h), yaw=a + 1.57 + rnd.uniform(-0.25, 0.25),
+                   pitch=rnd.uniform(-0.1, 0.1), roll=rnd.uniform(-0.12, 0.12), bevel=0.06, warp=0.05)
+        L.dbox(P, "ashlar", (off.x, off.y, z), (r * 1.2, r * 1.0, 0.42), yaw=rnd.random(), bevel=0.08, warp=0.04)
+    for q in range(7):                                                # fallen stones round the foot
+        a = rnd.uniform(0, math.tau)
+        rr = 0.72 + rnd.uniform(0.0, 0.25)
+        sz = (rnd.uniform(0.18, 0.3), rnd.uniform(0.14, 0.24), rnd.uniform(0.1, 0.16))
+        L.dbox(P, "ashlar", (math.cos(a) * rr, math.sin(a) * rr, sz[2] * 0.4), sz, yaw=rnd.uniform(0, 3), pitch=rnd.uniform(-0.2, 0.2), bevel=0.04, warp=0.02)
+    L.dbox(P, "ashlar", (off.x, off.y, 1.84 + 0.3 - 0.08), (0.22, 0.2, 0.6), yaw=0.3, roll=0.08, bevel=0.05, warp=0.03)
 
 
 def b_grave_mound(P, rnd):
@@ -195,13 +209,13 @@ def b_grave_mound(P, rnd):
             z = hh * math.sin(math.pi * u) * (1.0 + rnd.uniform(-0.05, 0.05))
             ring.append(Vector((x, y, z)))
         rings.append(ring)
-    ring_loft(P, "stone", rings, close_ends=False)
+    ring_loft(P, "stone", rings, close_ends=True)          # (its ends closed, 1 Dec: an open shell from either end)
     for j in range(10):
         t = j / 9.0
         for s in (-1.0, 1.0):
             L.dbox(P, "ashlar", (s * 0.86, -1.4 + t * 2.8, 0.08), (0.2, 0.28, 0.18), yaw=rnd.uniform(-0.3, 0.3), bevel=0.04, warp=0.02)
     L.dbox(P, "ashlar", G(0.0, 0.8, -0.95), (0.7, 0.2, 1.45), roll=rnd.uniform(-0.08, 0.08), bevel=0.06, warp=0.02)
-    box(P, "iron", G(0.0, 1.1, -1.06), (0.35, 0.01, 0.06))
+    box(P, "iron", G(0.0, 1.1, -1.052), (0.35, 0.01, 0.06))      # (2 Dec: the plate stood 5 mm off the stone: set 3 mm into it)
 
 
 def b_wreath_stake(P, rnd):
@@ -261,10 +275,23 @@ def b_pews(P, rnd):
 
 
 def b_fallen_arch(P, rnd):
-    for i in range(5):
-        a3 = math.pi * i / 4.0
-        L.dbox(P, "ashlar", G(math.cos(a3) * 1.6, 0.3 + math.sin(a3) * 0.5, (i % 2) * 0.4), (0.9, 1.0, 0.5),
-               roll=a3 - math.pi * 0.5, bevel=0.07, warp=0.03)
+    # s3 fix (1 Dec: five loose boxes, the crown floating 0.5 m over nothing): the half-sunk ring of a ruined arch over the kit's
+    # five colliders, eleven voussoirs that bear on each other from springers below the ground, settled and slipped in depth,
+    # two that have dropped out lying in front of it
+    N = 11
+    a0, a1 = -0.35, math.pi + 0.35
+
+    def pt(a, off):                                                   # a point on the ring's centre ellipse, `off` along its normal
+        n = Vector((0.7 * math.cos(a), 1.6 * math.sin(a))).normalized()     # (its tightest bend, 0.31 m, stays wider than the
+        return (math.cos(a) * 1.6 + n.x * off, 0.1 + math.sin(a) * 0.7 + n.y * off)   # ring's half depth: no folded stones)
+    for i in range(N):                                                # wedge voussoirs, joint to joint
+        lo, hi = a0 + (a1 - a0) * i / N - 0.02, a0 + (a1 - a0) * (i + 1) / N + 0.02      # each laps 2-3 cm into the next (no coplanar joints)
+        slip = rnd.uniform(-0.08, 0.08) + (0.12 if i in (3, 4) else 0.0)
+        sag = -0.03 if i == N // 2 else 0.0
+        q = [pt(lo, -0.25), pt(lo, 0.25), pt(hi, 0.25), pt(hi, -0.25)]
+        L.MASON.hexa([G(x, y + sag, 0.5 + slip) for x, y in q] + [G(x, y + sag, -0.5 + slip) for x, y in q], bevel=0.06)
+    for (x, z, yw) in ((0.5, 1.05, 0.5), (-0.7, 0.95, -0.3)):          # dropped out: lying on the ground in front
+        L.dbox(P, "ashlar", G(x, 0.22, z), (0.62, 0.9, 0.46), yaw=yw, pitch=rnd.uniform(-0.06, 0.06), bevel=0.07, warp=0.03)
 
 
 def b_pipe(P, rnd):
@@ -290,10 +317,23 @@ def b_sluice_wheel(P, rnd):
 
 
 def b_shield_pole(P, rnd):
+    # s3 fix (1 Dec: the shield hung 4 cm clear of the pole): its back against the pole, nailed through the boss into it, a rope
+    # lashing round the pole over its top edge
     post(P, (0, 0, -0.3), (0, 0, 4.2), 0.1, 0.07)
-    ring_loft(P, "timber", [[G(math.cos(a) * 0.4, 3.2 + math.sin(a) * 0.48, -0.12) for a in [math.tau * k / 12 for k in range(12)]],
-                            [G(math.cos(a) * 0.4, 3.2 + math.sin(a) * 0.48, -0.18) for a in [math.tau * k / 12 for k in range(12)]]])
-    cyl(P, "iron", G(0, 3.2, -0.18), G(0, 3.2, -0.27), 0.12, 0.08, seg=8)
+    rp = 0.1 + (0.07 - 0.1) * 3.5 / 4.5                               # the pole's radius at the shield
+    zb = -rp * 0.85                                                   # (a 7-sided pole: its flats are at 0.9 r)
+    ring_loft(P, "timber", [[G(math.cos(a) * 0.4, 3.2 + math.sin(a) * 0.48, zb) for a in [math.tau * k / 16 for k in range(16)]],
+                            [G(math.cos(a) * 0.4, 3.2 + math.sin(a) * 0.48, zb - 0.06) for a in [math.tau * k / 16 for k in range(16)]]])
+    rim = [G(math.cos(a) * 0.4, 3.2 + math.sin(a) * 0.48, zb - 0.03) for a in [math.tau * k / 16 for k in range(17)]]
+    for a, b in zip(rim, rim[1:]):                                    # the iron rim
+        cyl(P, "iron", a, b, 0.022, 0.022, seg=6)
+    cyl(P, "iron", G(0, 3.2, zb - 0.055), G(0, 3.2, zb - 0.15), 0.12, 0.08, seg=10)                     # the boss
+    cyl(P, "iron", G(0, 3.2, 0.0), G(0, 3.2, zb - 0.16), 0.018, 0.018, seg=6)                           # the spike, into the pole
+    for k in range(3):                                                # the lashing: turns of rope round the pole above the shield
+        zz = 3.72 + 0.028 * k
+        ring_loft(P, "timber", [[G(math.cos(a) * (rp + 0.012), zz + h, math.sin(a) * (rp + 0.012)) for a in [math.tau * q / 10 for q in range(10)]]
+                                for h in (0.0, 0.024)])
+    beam(P, "timber", G(0.0, 3.73, -rp - 0.008), G(0.0, 3.66, zb - 0.05), 0.04, 0.012)               # and down over the rim
 
 
 def b_pikes(P, rnd):
@@ -323,6 +363,20 @@ def b_wind_flag(P, rnd):
 def b_windbreak(P, rnd):
     L.wall_run(P, None, "ashlar", (-2.25, 0.0), (2.25, 0.0), -0.2, 1.4, 0.55, lambda u, v: v < 1.15 + 0.22 * math.sin(u * 1.9), rnd,
                ch=0.28, col=False, blk=(0.35, 0.75), dress_ends=True)
+    # the hearting between the two faces (1 Dec, the model eye review: the ends, the top and the foot showed it hollow): a closed
+    # body under the face stones' tops, its ends just inside the dressed ends
+    bm = P.of("ashlar")
+    us = [0.05 + 4.4 * k / 30 for k in range(31)]
+    top = [min(1.2, 1.15 + 0.22 * math.sin(u * 1.9)) - 0.2 for u in us]
+    rows = [[bm.verts.new((u - 2.25, yy, z)) for u, z in zip(us, top)] for yy in (-0.2, 0.2)]
+    bot = [[bm.verts.new((u - 2.25, yy, -0.2)) for u in us] for yy in (-0.2, 0.2)]
+    for k in range(30):
+        bm.faces.new((rows[0][k], rows[1][k], rows[1][k + 1], rows[0][k + 1]))
+        bm.faces.new((bot[0][k], bot[0][k + 1], bot[1][k + 1], bot[1][k]))
+        bm.faces.new((bot[0][k], rows[0][k], rows[0][k + 1], bot[0][k + 1]))
+        bm.faces.new((bot[1][k + 1], rows[1][k + 1], rows[1][k], bot[1][k]))
+    for k in (0, 30):
+        bm.faces.new((bot[0][k], bot[1][k], rows[1][k], rows[0][k]))
 
 
 
@@ -492,37 +546,158 @@ def b_plough(P, rnd):
         beam(P, "iron", ring[q], ring[q + 1], 0.02, 0.02)
 
 
+def cairn_stone(size, seed, box=0.55, cleave=2):
+    """A rounded fieldstone (verts, faces): a subdivided cube pulled toward a sphere, cleaved flat by a plane or two, a flat bed,
+    warped by noise; size = full extents. (Copied from props_stones.stone_geo, which builds on import.)"""
+    import bmesh
+    from mathutils import noise
+    r = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    planes = [(Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 0.7))).normalized(), r.uniform(0.62, 0.84)) for _ in range(cleave)]
+    sx, sy, sz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    amp = min(size) * 0.14
+    off = Vector((r.uniform(0, 50), r.uniform(0, 50), r.uniform(0, 50)))
+    bed = r.uniform(0.74, 0.82)
+    for v in bm.verts:
+        q = v.co.normalized().lerp(v.co, box)
+        for n, d in planes:
+            k = q.dot(n) - d
+            if k > 0.0:
+                q -= n * k
+        q.z = max(-bed, min(0.97, q.z))
+        w = Vector((q.x * sx, q.y * sy, q.z * sz))
+        f = 1.5 / max(min(size), 0.2) ** 0.35
+        w += Vector((noise.noise(w * f + off), noise.noise(w * f + off + Vector((9, 0, 0))), noise.noise(w * f + off + Vector((0, 9, 0))) * 0.3)) * amp
+        v.co = w
+    vs = [v.co.copy() for v in bm.verts]
+    idx = {v: i for i, v in enumerate(bm.verts)}
+    fs = [[idx[v] for v in f.verts] for f in bm.faces]
+    bm.free()
+    return vs, fs
+
+
+def _bvh(placed):
+    from mathutils.bvhtree import BVHTree
+    allv, allf, base = [], [], 0
+    for sv, sf in placed:
+        allv += sv
+        allf += [[base + i for i in f] for f in sf]
+        base += len(sv)
+    return BVHTree.FromPolygons(allv, allf, all_triangles=False) if allv else None
+
+
+def settle(placed, vs, embed):
+    """Lower verts `vs` straight down until they first touch `placed` or the ground, then `embed` into it."""
+    vs = [v + Vector((0, 0, max([w.z for sv, _ in placed for w in sv] + [0.0]) + 0.5 - min(v.z for v in vs))) for v in vs]
+    drop = min(v.z for v in vs)
+    bvh = _bvh(placed)
+    if bvh is not None:
+        for v in vs:
+            hit = bvh.ray_cast(v, Vector((0, 0, -1)))
+            if hit[0] is not None:
+                drop = min(drop, v.z - hit[0].z)
+    return [v - Vector((0, 0, drop + embed)) for v in vs]
+
+
 def b_helmet_cairn(P, rnd):
-    # a heap of dressed stones (the kit's four) crowned with the fallen's helms: nasal helms and a kettle hat, tipped over,
-    # a sword driven in among them
-    for i in range(4):
-        L.dbox(P, "ashlar", (0, 0, 0.25 + 0.4 * i), (1.4 - 0.25 * i, 1.2 - 0.2 * i, 0.4), yaw=i * 1.0 + rnd.uniform(-0.2, 0.2), bevel=0.07, warp=0.04)
-    spots = [(0.0, 0.0, 1.85, 0.0, 0.0), (0.42, 0.3, 1.47, 0.5, 0.35), (-0.45, -0.25, 1.47, -0.6, 2.0), (0.35, -0.4, 1.07, 1.1, 4.0), (-0.5, 0.42, 1.07, 0.4, 1.0)]
-    for n, (x, y, z, tilt, yaw) in enumerate(spots):
-        c = Vector((x, y, z))
-        if n % 2 == 0:
-            prof = [(0.17, -0.02), (0.175, 0.06), (0.16, 0.14), (0.12, 0.22), (0.05, 0.29), (0.01, 0.31)]
-        else:
-            prof = [(0.28, -0.02), (0.27, 0.02), (0.15, 0.04), (0.15, 0.14), (0.1, 0.22), (0.02, 0.25)]
-        rings = []
-        for (r, zz) in prof:
-            ring = []
-            for q in range(10):
-                a = math.tau * q / 10
-                p = Vector((math.cos(a) * r, math.sin(a) * r * 0.92, zz))
-                p = Vector((p.x, p.y * math.cos(tilt) - p.z * math.sin(tilt), p.y * math.sin(tilt) + p.z * math.cos(tilt)))
-                p = Vector((p.x * math.cos(yaw) - p.y * math.sin(yaw), p.x * math.sin(yaw) + p.y * math.cos(yaw), p.z))
-                ring.append(c + p)
-            rings.append(ring)
-        ring_loft(P, "iron", rings)
-        if n % 2 == 0:
-            nb = Vector((0.0, -0.17, 0.12))
-            nb = Vector((nb.x, nb.y * math.cos(tilt) - nb.z * math.sin(tilt), nb.y * math.sin(tilt) + nb.z * math.cos(tilt)))
-            nb = Vector((nb.x * math.cos(yaw) - nb.y * math.sin(yaw), nb.x * math.sin(yaw) + nb.y * math.cos(yaw), nb.z))
-            box(P, "iron", tuple(c + nb), (0.04, 0.03, 0.2), yaw=yaw, pitch=tilt)
-    beam(P, "iron", (0.25, -0.1, 0.9), (0.33, -0.05, 2.0), 0.08, 0.012)
-    beam(P, "iron", (0.31, -0.06, 1.85), (0.31, -0.06, 1.86), 0.3, 0.04)
-    cyl(P, "timber", (0.335, -0.045, 2.02), (0.345, -0.04, 2.22), 0.025, 0.025, seg=6)
+    # a cairn of fieldstones crowned with the fallen's helms (nasal helms and kettle hats, hollow, tipped over), a sword driven
+    # in among them. s3 (1 Dec): the stones were four dressed boxes and the helms solid cones; now ~20 rounded stones each
+    # dropped onto the ones below (none hovers), and every helm a hollow shell (brow band, nasal, a kettle hat's brim) set down
+    # where it first touches stone
+    from mathutils import Matrix
+    bm = P.of("ashlar")
+    placed = []
+    courses = [(0.0, 8, 0.6, (0.44, 0.36, 0.3)), (0.0, 7, 0.44, (0.38, 0.32, 0.26)), (0.0, 5, 0.28, (0.34, 0.28, 0.24)),
+               (0.0, 3, 0.13, (0.3, 0.25, 0.21)), (0.0, 1, 0.0, (0.3, 0.26, 0.18))]
+    seed = 9100
+    for ci, (_z, n, rad, sz) in enumerate(courses):
+        for q in range(n):
+            a = math.tau * q / n + ci * 0.6 + rnd.uniform(-0.15, 0.15)
+            at = (math.cos(a) * rad + rnd.uniform(-0.04, 0.04), math.sin(a) * rad * 0.9 + rnd.uniform(-0.04, 0.04))
+            size = tuple(x * rnd.uniform(0.85, 1.15) for x in sz)
+            vs, fs = cairn_stone(size, seed, box=0.3)
+            seed += 1
+            m = Matrix.Translation((at[0], at[1], 0.0)) @ Matrix.Rotation(a + rnd.uniform(-0.4, 0.4), 4, 'Z') @ \
+                Matrix.Rotation(rnd.uniform(-0.15, 0.15), 4, 'Y') @ Matrix.Rotation(rnd.uniform(-0.15, 0.15), 4, 'X')
+            vs = settle(placed, [m @ v for v in vs], 0.012 if placed else 0.04)
+            placed.append((vs, fs))
+            bv = [bm.verts.new(v) for v in vs]
+            for f in fs:
+                bm.faces.new([bv[i] for i in f])
+    bvh = _bvh(placed)
+
+    def ground_at(x, y):
+        hit = bvh.ray_cast(Vector((x, y, 5.0)), Vector((0, 0, -1)))
+        return hit[0].z if hit[0] is not None else 0.0
+    top = ground_at(0.0, 0.0)
+    ib = P.of("iron")
+    spots = [(0.02, 0.0, 0.35, 0.3, 0), (0.5, 0.25, 1.2, 0.5, 1), (-0.5, -0.2, 1.4, 2.2, 0), (0.25, -0.55, 0.9, 4.0, 1),
+             (-0.45, 0.45, 1.6, 1.0, 0)]
+    for (x, y, tilt, yaw, kind) in spots:
+        if kind == 0:     # a nasal helm: a ridged cone, a brow band
+            outer = [(0.125, 0.0), (0.128, 0.04), (0.12, 0.1), (0.095, 0.17), (0.055, 0.22), (0.022, 0.243)]
+        else:             # a kettle hat: a brim turned down, a round crown
+            outer = [(0.124, 0.0), (0.123, 0.1), (0.1, 0.16), (0.05, 0.195), (0.022, 0.203)]
+        # the inner face 10 mm in along the profile's normal (2 Dec: offset straight in and up, it crossed the outer face round the
+        # crown and the rim showed a ring of the inside, magenta)
+        inner = []
+        for i in range(len(outer)):
+            a_, b_ = outer[max(0, i - 1)], outer[min(len(outer) - 1, i + 1)]
+            tr, tz = b_[0] - a_[0], b_[1] - a_[1]
+            ln = math.hypot(tr, tz)
+            inner.append((max(0.008, outer[i][0] - tz / ln * 0.01), outer[i][1] + tr / ln * 0.01 if i else 0.0))
+        inner = inner[::-1]
+        prof = outer + inner
+        N = 16
+        rot = Matrix.Rotation(yaw, 3, 'Z') @ Matrix.Rotation(tilt, 3, 'X')
+        loc = [[rot @ Vector((math.cos(math.tau * k / N) * r, math.sin(math.tau * k / N) * r * 0.92, z)) for k in range(N)] for r, z in prof]
+        # set it down: its lowest point onto the stone under it
+        c = Vector((x, y, max(ground_at(x + p.x, y + p.y) - p.z for ring in loc[:len(outer)] for p in ring) - 0.015))
+        vr = [[ib.verts.new(c + p) for p in ring] for ring in loc]
+        for i in range(len(vr) - 1):
+            if i == len(outer) - 1:                                    # (the crown: outer and inner each shut by its own cap)
+                continue
+            for k in range(N):
+                ib.faces.new((vr[i][k], vr[i][(k + 1) % N], vr[i + 1][(k + 1) % N], vr[i + 1][k]))
+        for k in range(N):                                             # the rim: outer to inner
+            ib.faces.new((vr[-1][k], vr[-1][(k + 1) % N], vr[0][(k + 1) % N], vr[0][k]))
+        ib.faces.new(vr[len(outer) - 1])
+        ib.faces.new(vr[len(outer)][::-1])
+        if kind == 1:                                                  # the kettle hat's brim: its own closed ring, turned down
+            sec = [(0.116, 0.004), (0.215, -0.022), (0.218, -0.008), (0.116, 0.022)]
+            br = [[ib.verts.new(c + rot @ Vector((math.cos(math.tau * k / N) * r, math.sin(math.tau * k / N) * r * 0.92, z)))
+                   for k in range(N)] for r, z in sec]
+            for i in range(4):
+                A, B = br[i], br[(i + 1) % 4]
+                for k in range(N):
+                    ib.faces.new((A[k], A[(k + 1) % N], B[(k + 1) % N], B[k]))
+        if kind == 0:
+            nb_a = c + rot @ Vector((0.0, -0.128, 0.12))
+            nb_b = c + rot @ Vector((0.0, -0.13, -0.06))
+            beam(P, "iron", tuple(nb_a), tuple(nb_b), 0.035, 0.012, up=rot @ Vector((0, -1, 0)))           # the nasal
+            ring_loft(P, "iron", [[c + rot @ Vector((math.cos(math.tau * k / N) * r, math.sin(math.tau * k / N) * r * 0.92, z))
+                                   for k in range(N)] for r, z in ((0.13, 0.005), (0.136, 0.012), (0.136, 0.045), (0.13, 0.052))])
+    # a sword driven in among the top stones: blade, cross, grip, pommel
+    sx, sy = 0.12, -0.08
+    zt = ground_at(sx, sy)
+    beam(P, "iron", (sx, sy, zt - 0.3), (sx + 0.03, sy + 0.02, zt + 0.42), 0.055, 0.01)
+    beam(P, "iron", (sx + 0.03 - 0.12, sy + 0.02, zt + 0.43), (sx + 0.03 + 0.12, sy + 0.02, zt + 0.43), 0.03, 0.025)
+    cyl(P, "timber", (sx + 0.03, sy + 0.02, zt + 0.44), (sx + 0.035, sy + 0.022, zt + 0.6), 0.016, 0.016, seg=8)
+    cyl(P, "iron", (sx + 0.035, sy + 0.022, zt + 0.6), (sx + 0.036, sy + 0.022, zt + 0.645), 0.028, 0.02, seg=8)
+    import bmesh
+    bmesh.ops.recalc_face_normals(ib, faces=ib.faces[:])            # (every helm a closed shell: turned outward)
+    for q in range(6):                                                # loose stones round the foot, each on the ground
+        a = rnd.uniform(0, math.tau)
+        vs, fs = cairn_stone((rnd.uniform(0.18, 0.3), rnd.uniform(0.14, 0.24), rnd.uniform(0.1, 0.16)), seed)
+        seed += 1
+        m = Matrix.Translation((math.cos(a) * 0.95, math.sin(a) * 0.85, 0.0)) @ Matrix.Rotation(rnd.uniform(0, 3), 4, 'Z')
+        vs = [m @ v for v in vs]
+        dz = min(v.z for v in vs) + 0.02
+        bv = [bm.verts.new(v - Vector((0, 0, dz))) for v in vs]
+        for f in fs:
+            bm.faces.new([bv[i] for i in f])
 
 
 def b_fish_rack(P, rnd):
@@ -685,6 +860,55 @@ def _tone_dark(key, co, n, flat):
 
 
 W.tone_for = _tone_dark
+CLOSE_CORE = ("windbreak",)
+
+
+def close_core(objs):
+    """(2 Dec: the windbreak's rubble core, masonry_lib's, was open at its two ends: its pitched top stood above the dressed end
+    stones and showed its inside.) Each open outline of the core (found on a welded copy: the mesh is split at its sharp edges)
+    is shut with a face wound outward; the core's own faces are left as they are. The new corners take the UVs and tone of the
+    core's corners at the same place."""
+    import bmesh
+    for o in objs:
+        if "Core" not in o.name:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        cp = bm.copy()
+        bmesh.ops.remove_doubles(cp, verts=cp.verts[:], dist=1e-5)
+        old = set(cp.faces)
+        bmesh.ops.holes_fill(cp, edges=[e for e in cp.edges if e.is_boundary], sides=0)
+        bmesh.ops.triangulate(cp, faces=[f for f in cp.faces if f not in old], quad_method='BEAUTY', ngon_method='BEAUTY')
+        bmesh.ops.recalc_face_normals(cp, faces=cp.faces[:])
+        vol = sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in cp.faces for i in range(1, len(f.verts) - 1))
+        flip = vol < 0.0                                     # (recalc can settle on the inside: the solid's volume says which)
+        caps = [[v.co.copy() for v in (f.verts[::-1] if flip else f.verts)] for f in cp.faces if f not in old]
+        cp.free()
+        uvs = list(bm.loops.layers.uv.values())
+        cols = list(bm.loops.layers.color.values()) + list(bm.loops.layers.float_color.values())
+        vcols = list(bm.verts.layers.color.values()) + list(bm.verts.layers.float_color.values())
+        src = {}
+        for v in bm.verts:
+            src.setdefault(v.co.to_tuple(5), v)
+        for cap in caps:
+            vs = [bm.verts.new(c) for c in cap]
+            f = bm.faces.new(vs)
+            for lp in f.loops:
+                ov = src.get(lp.vert.co.to_tuple(5))
+                if ov is None or not ov.link_loops:
+                    continue
+                ol = ov.link_loops[0]
+                for ly in uvs:
+                    lp[ly].uv = ol[ly].uv
+                for ly in cols:
+                    lp[ly] = ol[ly]
+                for ly in vcols:
+                    lp.vert[ly] = ov[ly]
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+
+
 os.makedirs(OUT, exist_ok=True)
 done = []
 for kind, fn in BUILD.items():
@@ -699,6 +923,8 @@ for kind, fn in BUILD.items():
     L.mason_begin(seed)
     fn(P, rnd)
     objs = finish(P, "Sig") + L.mason_end("Sig")
+    if kind in CLOSE_CORE:
+        close_core(objs)
     export(objs, os.path.join(OUT, "sig_%s.glb" % kind), kind)
     lo = Vector((1e9, 1e9, 1e9))
     hi = -lo

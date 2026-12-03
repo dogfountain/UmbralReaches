@@ -28,7 +28,6 @@ static var eclipse_done := false
 var moon: DirectionalLight3D
 var env: Environment
 var fill: DirectionalLight3D
-var _sky_dir := Vector3.ZERO            ## the moon direction last given the sky (its radiance reads it: re-baked on a write)
 var _sky_dim := -1.0
 var _t := 0.0
 var _tick := 0.0
@@ -144,13 +143,9 @@ func _apply() -> void:
 		fill.global_basis = Basis.looking_at(-to_fill, Vector3.UP)
 		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e)
 	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
-		var mat := env.sky.sky_material as ShaderMaterial
-		# the radiance cubemap reads moon_dir, and QUALITY re-bakes it in one frame on any uniform write: given only once the moon
-		# has moved half a degree (every ten seconds or so of its course), not ten times a second (Living Night costs, 21 Nov)
-		var md := moon.global_basis.z
-		if _sky_dir == Vector3.ZERO or md.dot(_sky_dir) < 0.99996:
-			_sky_dir = md
-			mat.set_shader_parameter("moon_dir", md)
+		# (F0, 2 Dec) the sky follows the moon through the global `moon_dir_w` (light_director.gd), not its `moon_dir` uniform:
+		# a uniform write re-baked the radiance, and the half-degree writes here were the ~20 ms frame about every 32 s of play.
+		# The uniform keeps the build's direction (atmosphere.gd _aim_sky_moon) for the frames before the global is first set.
 		# the eclipse dims the vortex: a global (sky_dim) times the material's own intensity, so nothing re-bakes for it
 		var dim := lerpf(1.0, 0.62, e)
 		if absf(dim - _sky_dim) > 0.0005:

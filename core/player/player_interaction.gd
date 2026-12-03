@@ -83,7 +83,7 @@ func _scan_interactables() -> void:
 func _seen(it: Interactable) -> bool:
 	if not player.is_inside_tree():
 		return true
-	var a := player.global_position + Vector3.UP * 1.2
+	var a := player.global_position + Vector3.UP * (1.2 * Player.BODY_SCALE)
 	var b := it.global_position + Vector3.UP * 1.0
 	if a.distance_squared_to(b) < 0.64 or it.ignores_sight():
 		return true

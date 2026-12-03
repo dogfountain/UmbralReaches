@@ -5,7 +5,7 @@ extends RefCounted
 ##   guard   holding a landmark's approach or a gate          lair    a nest, a den, a ruin they live in
 ##   choke   a ford, a bridge's foot, a pass on a way          patrol  a round along a road or over open ground,
 ##                                                                     kept PATROL_MARGIN off the towns
-## Positions come from the contract's anchors and slots (RealmReaches.SLOTS, KEEP_C, CRATER_C, NAVE_C, TOWN_E/F,
+## Positions come from the contract's anchors and slots (RealmReaches.SLOTS, KEEP_C, CRATER_C, NAVE_C,
 ## ARCH_Z); every camp is 10 m+ inside the bounds, 13 m+ from every fire, 4 m+ off the ways and CAMP_MARGIN past
 ## the safe places (SpawnRules), and the spawner sets it on fair ground near its point when a place built over it
 ## (EnemySpawner._camp_move). "name" is for the audit and the map (zz/spawn_audit); the spawner ignores it.

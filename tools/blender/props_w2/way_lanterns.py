@@ -110,7 +110,7 @@ def hood(P):
     for sx in (-1, 1):
         L.box(P, ST, (sx * 0.21, 0, 2.15), (0.1, 0.34, 0.58), bevel=0.015)
     for s in (-1, 1):
-        L.box(P, ST, (0, s * 0.14, 2.54), (0.62, 0.34, 0.07), L.rot(0, s * 0.62, 0), bevel=0.012)
+        L.box(P, ST, (0, s * 0.14, 2.54), (0.62, 0.34, 0.07), L.rot(0, -s * 0.62, 0), bevel=0.012)   # eaves down (was +s: a V)
     L.box(P, ST, (0, 0, 2.64), (0.64, 0.07, 0.06), bevel=0.01)
     L.box(P, ST, (0, 0.27, 1.78), (0.44, 0.18, 0.05), bevel=0.01)
     # offerings on the ledge: a wax stub and a small stone
@@ -140,13 +140,18 @@ def wall_lantern(name, x=0.0):
     (the origin, the wall's face at y = 0, the lantern standing out toward -Y), a forged arm with a scroll under it, a hook
     and a short chain, the cage below (its flame at -0.45 out, -0.58 down from the origin)."""
     P = L.Parts()
-    L.box(P, IR, (0, 0.015, 0.0), (0.09, 0.03, 0.42), bevel=0.008)
+    # (1 Dec: the plate stood in the wall, y 0..0.03, its bolt heads loose on the face; the brace jumped 15 cm into a kinked,
+    # open-ended curl) the plate on the wall's face, a curved brace from its foot up into the arm, a volute under the arm
+    L.box(P, IR, (0, -0.015, 0.0), (0.09, 0.03, 0.42), bevel=0.008)
     for z in (-0.15, 0.15):
-        L.cyl(P, IR, (0, -0.0, z), (0, -0.02, z), 0.018, 0.016, seg=6)
+        L.cyl(P, IR, (0, -0.028, z), (0, -0.045, z), 0.018, 0.016, seg=6)
     L.beam(P, IR, (0, 0, 0.12), (0, -0.5, 0.12), 0.035, 0.035)
-    scroll = [Vector((0, -0.02 - 0.3 * t, 0.12 - 0.22 * math.sin(t * math.pi * 0.5))) for t in [k / 8 for k in range(9)]]
-    scroll += [Vector((0, -0.32 - 0.06 * math.sin(a), 0.0 + 0.06 * math.cos(a))) for a in [math.pi * k / 6 for k in range(1, 7)]]
-    L.tube(P, IR, scroll, [0.014] * len(scroll), sides=5, cap=False)
+    brace = [Vector((0, -0.025 - 0.335 * math.sin(t * math.pi * 0.5), -0.14 + 0.26 * (1.0 - math.cos(t * math.pi * 0.5))))
+             for t in [k / 8 for k in range(9)]]
+    L.tube(P, IR, brace, [0.014] * len(brace), sides=6, cap=True)
+    vol = [Vector((0, -0.17 + math.cos(math.pi * 0.5 + 6.6 * k / 20) * 0.05 * (1.0 - 0.7 * k / 20),
+                   0.0525 + math.sin(math.pi * 0.5 + 6.6 * k / 20) * 0.05 * (1.0 - 0.7 * k / 20))) for k in range(21)]
+    L.tube(P, IR, vol, [0.01 * (1.0 - 0.4 * k / 20) for k in range(21)], sides=5, cap=True)
     L.tube(P, IR, [Vector((0, -0.48, 0.12)), Vector((0, -0.48, 0.08)), Vector((0, -0.45, 0.04))], [0.01] * 3, sides=5)
     for k in range(3):
         c = Vector((0, -0.45, 0.02 - k * 0.05))

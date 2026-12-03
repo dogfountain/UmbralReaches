@@ -27,7 +27,7 @@ static func modelled(piece: String, far := false) -> ArrayMesh:
 	return _models.get(piece + ("Far" if far else "")) as ArrayMesh
 
 
-## The lower levels of a piece, nearest first (Skull: mid, far; Femur and Vertebra: far; Rib: none).
+## The lower levels of a piece, nearest first (Skull: mid, far; Femur, Vertebra and Rib: far).
 static func lods(piece: String) -> Array:
 	var out := []
 	for suffix: String in ["Mid", "Far"]:

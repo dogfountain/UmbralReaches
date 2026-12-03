@@ -49,6 +49,7 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 		ankles := PackedVector3Array(), hips := PackedVector3Array()) -> void:
 	var inv := skel_basis.inverse()
 	var rel := 1.0 - exp(-18.0 * dt)
+	var kw := k * rig_xf.basis.get_scale().y            # k in world metres (the wanderer's rig is scaled: Player.BODY_SCALE)
 	for i in 2:
 		var h := (balls[i].y - rest[i]) / k + 0.02         # over its own rest, on the clips' scale (rest 0.02)
 		var w := rig_xf * balls[i]
@@ -59,7 +60,7 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 				step_t[i] += dt
 				var u := minf(step_t[i] / STEP_T, 1.0)
 				var o := _from[i] * (1.0 - u * u * (3.0 - 2.0 * u))
-				o.y = LIFT * k * sin(PI * u) * (1.0 - smoothstep(ON, OFF * 2.0, h))     # a foot the clip lifts needs no more
+				o.y = LIFT * kw * sin(PI * u) * (1.0 - smoothstep(ON, OFF * 2.0, h))     # a foot the clip lifts needs no more
 				off[i] = o
 				if u >= 1.0:
 					step_t[i] = -1.0
@@ -78,11 +79,11 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 		if on[i] == 1:
 			var o := at[i] - w
 			o.y = 0.0
-			var lim := MAX * k
-			if o.length() > 1.0 * k:                    # a teleport: a new hold
+			var lim := MAX * kw
+			if o.length() > 1.0 * kw:                    # a teleport: a new hold
 				at[i] = w
 				o = Vector3.ZERO
-			elif (o.length() > STEP * k and step_t[1 - i] < 0.0) or o.length() > lim or (o.length() > 0.01 * k and _short(i, o, rig_xf, ankles, hips)):
+			elif (o.length() > STEP * kw and step_t[1 - i] < 0.0) or o.length() > lim or (o.length() > 0.01 * kw and _short(i, o, rig_xf, ankles, hips)):
 				on[i] = 0                                # let go: a step to where the clips have the foot
 				step_t[i] = 0.0
 				_from[i] = o
@@ -97,7 +98,7 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 func _short(i: int, o: Vector3, rig_xf: Transform3D, ankles: PackedVector3Array, hips: PackedVector3Array) -> bool:
 	if ankles.size() != 2 or hips.size() != 2 or reach[i] <= 0.0:
 		return false
-	ratio[i] = (rig_xf * ankles[i] + o - rig_xf * hips[i]).length() / reach[i]
+	ratio[i] = (rig_xf * ankles[i] + o - rig_xf * hips[i]).length() / (reach[i] * rig_xf.basis.get_scale().y)     # (reach: skeleton metres)
 	return ratio[i] > REACH
 
 

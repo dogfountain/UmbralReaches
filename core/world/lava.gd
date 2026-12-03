@@ -58,3 +58,15 @@ func _on_body_entered(body: Node3D) -> void:
 	elif body.has_method("hollow"):
 		Events.toast.emit("The molten dark takes you.")
 		body.hollow()
+
+
+## The kit's "lava" (OssKit.mat caches it; 1 Dec, the tour: the Ember Cave's seams were kit "glow", an orange leaded checker): the one
+## lava look (world/zones/lava.gdshader) at a kit box's scale, its plates laid on each face's own plane, no swell, the lake's tuning above.
+static func kit_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/zones/lava.gdshader")
+	# half cooled everywhere (heat_z1 .. heat_z0 spans the world 2000 times over): crust with fire in its cracks, not a white-hot plate (the
+	# first try, molten, blew out white under the bloom)
+	for kv: Array in [["upright_too", true], ["swell", 0.0], ["noise_scale", 0.22], ["plate_dark", 0.16], ["crack_width", 0.34], ["heat_z1", -1.0e6], ["heat_z0", 1.0e6]]:
+		m.set_shader_parameter(kv[0], kv[1])
+	return m

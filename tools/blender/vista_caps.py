@@ -138,11 +138,41 @@ def mushroom(name, H, R, lean, seed, warts=40, gills=72):
             for l, v in zip(f.loops, q):
                 l[col] = v[1]
                 l[uv].uv = (v[2][0] * R / 2.0, v[2][1] * R / 2.0)
+    # the cap's flesh (1 Dec, the model audit: a one-sided dome, its turned-down rim showing its inside from below): an inner shell
+    # th under the skin, joined to it at the torn rim, closed at the crown: the cap is a solid
+    th = 0.03 * R
+    igrid = []
+    for i in range(1, nr + 1):
+        row = []
+        for k in range(cseg):
+            v = grid[i][k][0].co
+            core = top + Vector((0, 0, 0.12 * R))                     # inward toward the cap's core: along -Z under a vertical rim it crossed the skin
+            row.append(bm.verts.new(v + (core - v).normalized() * th))
+        igrid.append(row)
+    icrown = bm.verts.new(crown.co - Vector((0, 0, th)))
+    fc = skin_col(top, "cap", seed)
+    under_col = (fc[0] * 0.6, fc[1] * 0.6, fc[2] * 0.6, 1.0)
+    for k in range(cseg):
+        f = bm.faces.new((icrown, igrid[0][(k + 1) % cseg], igrid[0][k]))
+        for l in f.loops:
+            l[col] = under_col
+            l[uv].uv = (0.0, 0.0)
+    for i in range(nr - 1):
+        for k in range(cseg):
+            f = bm.faces.new((igrid[i][k], igrid[i][(k + 1) % cseg], igrid[i + 1][(k + 1) % cseg], igrid[i + 1][k]))
+            for l in f.loops:
+                l[col] = under_col
+                l[uv].uv = (0.0, 0.0)
+    for k in range(cseg):                                          # the rim's edge, outer skin to inner
+        f = bm.faces.new((grid[nr][k][0], grid[nr][(k + 1) % cseg][0], igrid[-1][(k + 1) % cseg], igrid[-1][k]))
+        for l in f.loops:
+            l[col] = skin_col(l.vert.co, "cap", seed)
+            l[uv].uv = (0.0, 0.0)
     # the underside: a shallow cone from the rim in to the stem (glow), then the gills
     under = []
     for k in range(cseg):
         a = 2 * math.pi * k / cseg
-        p = cap_pt(1.0, a) + Vector((0, 0, 0.01))
+        p = cap_pt(1.0, a) - Vector((0, 0, th + 0.01))
         q = top + Vector((math.cos(a) * sr * 0.9, math.sin(a) * sr * 0.9, 0.02 * H))
         under.append((gbm.verts.new(p), gbm.verts.new(q)))
     for k in range(cseg):
@@ -187,7 +217,24 @@ def mushroom(name, H, R, lean, seed, warts=40, gills=72):
                 l[col] = skin_col(l.vert.co, "wart", seed)
                 l[uv].uv = (0, 0)
         tmp.free()
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    # each closed piece turned outward (the cap, the warts); an open one (the stem, the ring) keeps its built facing: a whole-mesh
+    # recalc turned the open stem inside out
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        isl, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        if all(len(e.link_faces) == 2 for f in isl for e in f.edges):
+            bmesh.ops.recalc_face_normals(bm, faces=isl)
     # collision: the stem as a prism, the cap as a flat disc
     cb = bmesh.new()
     for (z0, z1, r0, r1, c0) in ((0.0, H, sr * 1.6, sr * 0.85, Vector((0, 0, 0))),):

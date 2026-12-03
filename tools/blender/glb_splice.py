@@ -209,6 +209,11 @@ def splice(old, new, tol=0.03, skinned_tol=0.06, only=None):
                 okprims = False
                 break
             pairs.append((src, q))
+        if not okprims and len(nm['primitives']) == len(om['primitives']):
+            # materials renamed since (a dedupe): the builder writes primitives in slot order, so pair them by order
+            pairs = list(zip(om['primitives'], nm['primitives']))
+            okprims = True
+            report.append("primitives of %s paired by order (material names differ)" % name)
         if not okprims or not pairs:
             report.append("primitive material mismatch on %s (kept)" % name)
             continue
@@ -349,3 +354,18 @@ def repack(j, binb):
     j['bufferViews'] = nbvs
     j['buffers'] = [{'byteLength': len(nb)}]
     return build(j, bytes(nb))
+
+
+def write_safe(path, data):
+    """Write `data` over `path` without a half-written file: the old bytes go to $TMPDIR/glb_backup/<name>.bak first (git cannot bring back
+    an uncommitted model), then a per-process temp beside it is renamed over it."""
+    import os
+    import shutil
+    if os.path.exists(path):
+        bak = os.path.join(os.environ.get("TMPDIR", "/tmp"), "glb_backup")
+        os.makedirs(bak, exist_ok=True)
+        shutil.copy2(path, os.path.join(bak, os.path.basename(path) + ".bak"))
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)

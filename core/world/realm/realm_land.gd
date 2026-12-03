@@ -365,7 +365,6 @@ static func _designed_w(x: float, z: float) -> float:
 	return maxf(w, RealmReaches.calm(x, z))          # the Far Reaches' slot pads and the keep's crag top
 
 
-
 static func _make_profiles() -> void:
 	_profiles = []
 	for path: Dictionary in RealmLayout.PATHS:
@@ -579,15 +578,18 @@ static func water_y_at(x: float, z: float) -> float:
 
 
 static func in_water(x: float, z: float) -> bool:
-	if _water.is_empty():
-		return false
+	return water_cell(x, z) and height_at(x, z) < water_y_at(x, z)
+
+
+## Is (x, z) in a cell the water sheet is drawn over, whatever the ground? (30 Nov: the flora asks with its own cut ground, Tables.wet)
+static func water_cell(x: float, z: float) -> bool:
 	var i := floori((x - GX0) / STEP)
 	var j := floori((z - GZ0) / STEP)
-	if i < 0 or j < 0 or i >= GNX - 1 or j >= GNZ - 1:
+	if _water.is_empty() or i < 0 or j < 0 or i >= GNX - 1 or j >= GNZ - 1:
 		return false
 	if z > 128.0 and z < 196.0 and OssFrame.pit_d(Vector2(x, z)) < 8.0:
 		return false                               # the Ossuary's pool is no pond: no frogs, reeds or mist over a 29 m drop
-	return _water[j * GNX + i] == 1 and height_at(x, z) < water_y_at(x, z)
+	return _water[j * GNX + i] == 1
 
 
 ## A SHA-256 of the final ground and its pools: a placement cache keyed on it notices a moved hill or a changed lake.
@@ -740,9 +742,6 @@ static func _mesh_row(j: int) -> Array:
 	return [rn, rc, ru, ru2]
 
 
-
-
-
 ## Horizon ring: a 4 m grid over OUTER minus the inner grid, in four meshes (N, S, W, E). Its
 ## inner edge takes the inner grid's heights so the two meet without cracks.
 static func _ring(zone: Node3D, parts: Array) -> int:
@@ -878,10 +877,12 @@ static func _pool_data() -> Array:
 			var lo := minf(minf(_h[k], _h[k + 1]), minf(_h[k + GNX], _h[k + GNX + 1]))
 			var x := GX0 + (i + 0.5) * STEP
 			var z := GZ0 + (j + 0.5) * STEP
-			if lo < lvl[k] - 0.01 and keep_weight(x, z) < 0.05:
+			if RealmReaches.CRATER_C.distance_to(Vector2(x, z)) < RealmReaches.CRATER_R + 3.0:
+				wet[k] = 2              # (30 Nov, Luke: the bell-fall crater stays dry) its floor dips under the fen's line: no pool, no flood
+			elif lo < lvl[k] - 0.01 and keep_weight(x, z) < 0.05:
 				wet[k] = 1
-	# pools reaching into the kept core's blend band follow their own shore (flood fill), but never
-	# down into the chasm: a cell joins only if its ground stays shallow
+	# pools reaching into the kept core's blend band follow their own shore (flood fill), never down into the chasm (only shallow ground
+	# joins); 3: ground a flood reaches (0.2 m, realm_water FLOOD_RISE_MAX), drawn only (30 Nov tour, 162: a sheet cut short stood as blocks)
 	var front: Array[int] = []
 	for k in wet.size():
 		if wet[k] == 1:
@@ -896,11 +897,12 @@ static func _pool_data() -> Array:
 			if ii < 0 or jj < 0 or ii >= GNX - 1 or jj >= GNZ - 1:
 				continue
 			var n := jj * GNX + ii
-			if wet[n] == 1:
+			if wet[n] == 1 or wet[n] == 2:
 				continue
 			var lo2 := minf(minf(_h[n], _h[n + 1]), minf(_h[n + GNX], _h[n + GNX + 1]))
-			if lo2 < lvl[n] - 0.01 and lo2 > lvl[n] - 2.0:
-				wet[n] = 1
+			var to := 1 if wet[k] == 1 and lo2 < lvl[n] - 0.01 and lo2 > lvl[n] - 2.0 else (3 if wet[n] == 0 and lo2 < lvl[n] + 0.2 and absf(lvl[n] - lvl[k]) < 0.01 else 0)
+			if to != 0:
+				wet[n] = to
 				front.append(n)
 	var cells := 0
 	var verts := PackedVector3Array()
@@ -910,22 +912,19 @@ static func _pool_data() -> Array:
 	on_cell.fill(0)
 	for j in GNZ - 1:
 		for i in GNX - 1:
-			var on := false
+			var m := 0                         # bit 1 << wet of the cells round it: 2 by the still water (the water grid), 8 by a flood's reach
 			for dj in range(-1, 2):
 				for di in range(-1, 2):
-					var ii := i + di
-					var jj := j + dj
-					if ii >= 0 and jj >= 0 and ii < GNX - 1 and jj < GNZ - 1 and wet[jj * GNX + ii] == 1:
-						on = true
-			if not on:
+					if i + di >= 0 and j + dj >= 0 and i + di < GNX - 1 and j + dj < GNZ - 1: m |= 1 << wet[(j + dj) * GNX + i + di]
+			if m & 10 == 0 or wet[j * GNX + i] == 2:   # (the crater stays dry: a flood's reach round its rim drew a sheet over its floor)
 				continue
-			# skip cells wholly above the water (the grown ring outside the shore)
+			# skip cells wholly above the highest flood (the grown ring); the water grid only by the still water
 			var k := j * GNX + i
 			var lo := minf(minf(_h[k], _h[k + 1]), minf(_h[k + GNX], _h[k + GNX + 1]))
 			var wy := lvl[k]
-			if lo > wy + 0.02:
+			if lo > wy + 0.22:
 				continue
-			water[k] = 1
+			water[k] = 1 if m & 2 and lo <= wy + 0.02 else 0
 			on_cell[k] = 1
 			cells += 1
 			var x := GX0 + i * STEP

@@ -1594,13 +1594,12 @@ var ride := 0.0                     ## r36: astride a horse (core/world/mount): 
 ## r36: the horse's barrel under the saddle in the coat's space (x half-width, y centre, z half-height);
 ## the coat drapes over it while `ride` is on (robe_skin.gdshader `saddle`)
 var saddle := Vector3.ZERO
+var croup := Vector3.ZERO           ## the horse's croup against its saddle this frame, world metres (horse.gd: the gallop's beats drop it under the saddle)
 var render_placed := false          ## placed every rendered frame by its mount (horse.gd): blend the bones with the tick fraction though off the physics interpolation
-var ride_roll := 0.0                ## the rider's sway with the horse's bank and rock (rad, + leaning left)
 var ride_lean := 0.0                ## the horse leaps (horse.gd): the rider's lean with it, rad, + forward
 var wclips: WClips                  ## the wanderer on authored clips (wanderer_clips.gd): null until the model and its clips are in
 var ride_gait := 0.0                ## the horse's gait for the seat's clips, 0 standing .. 4 gallop (horse.gd sets it)
 var ride_phase := 0.0               ## the horse's stride phase in cycles (0..1), for the seat's clips
-var ride_bob := 0.0                 ## the seat's vertical speed (m/s, horse.gd): the head and hood nod a beat behind it
 var _saddle_sent := 0.0
 ## r36: climbing on (horse.gd): 0..1 through the mount (-1 when not), and the rig's offset from its
 ## seat meanwhile (rig space: +x right, +y up, +z back). The left foot finds the stirrup, the
@@ -2268,9 +2267,9 @@ func _pose_ride(k: float) -> void:
 	_pelvis.position.y = lerpf(_pelvis.position.y, H_PELVIS + bob, k)
 	_torso.rotation.x = lerpf(_torso.rotation.x, 0.06 + ride_lean, k)
 	_torso.rotation.y = lerpf(_torso.rotation.y, 0.0, k)
-	_torso.rotation.z = lerpf(_torso.rotation.z, ride_roll, k)
-	_head.rotation.z = lerpf(_head.rotation.z, -ride_roll * 0.5, k)
-	_head.rotation.x = lerpf(_head.rotation.x, -0.05 - ride_lean * 0.5 + clampf(ride_bob, -1.0, 1.0) * 0.09, k * 0.6)
+	_torso.rotation.z = lerpf(_torso.rotation.z, 0.0, k)
+	_head.rotation.z = lerpf(_head.rotation.z, 0.0, k)
+	_head.rotation.x = lerpf(_head.rotation.x, -0.05 - ride_lean * 0.5, k * 0.6)
 	# the staff is slung along the horse's flank, head back over the haunches, clear of the neck and head
 	# the staff is carried slung across the body: head up over the left shoulder, butt low and outside the right flank, clear of the horse's neck and head
 	_staff_frame = _staff_frame.slerp(Basis(Vector3.BACK, 0.95) * Basis(Vector3.RIGHT, -0.1), k)

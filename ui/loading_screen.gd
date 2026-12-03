@@ -50,6 +50,8 @@ const NightWarm := preload("res://core/world/night_life/night_warm.gd")
 const LootWarm := preload("res://ui/loot_warm.gd")
 const PipelineWarm := preload("res://core/world/pipeline_warm.gd")
 const Foley := preload("res://core/vfx/foley.gd")
+const LoadHush := preload("res://core/audio/load_hush.gd")   ## W23: the load is silent; a 0.8 s fade-in as the cover lifts
+const STREAM_CAP_S := 40.0          ## the steady phase holds the cover this long at most for the far wayside's build (RealmStream)
 const FOLEY_BUDGET_US := 8000        # a frame's share of the foley takes (3 a frame took 2.6 s of a warm load for 75 cached reads)
 const PauseScope := preload("res://core/world/pause_scope.gd")
 const WarmAttackKit := preload("res://core/enemy/attack_kit.gd")
@@ -155,6 +157,7 @@ func _ready() -> void:
 	if not ("--cover-3d" in OS.get_cmdline_user_args()):
 		get_viewport().disable_3d = true
 		_cover_3d_off = true
+	LoadHush.hush()                  # everything still plays (and warms) under the cover, at -80 dB on Master
 	print("LOADING open")
 	print("LOADING_PHASE boot_before_cover %d" % Time.get_ticks_msec())
 	_phase_start_ms = Time.get_ticks_msec()
@@ -173,6 +176,7 @@ func _show_3d() -> void:
 
 func _exit_tree() -> void:
 	_show_3d()
+	LoadHush.lift(get_tree())        # (freed without _finish: a scene change mid-load never leaves the game silent)
 
 
 func _build_ui() -> void:
@@ -301,10 +305,16 @@ func _process(delta: float) -> void:
 			var pace := _median(_paces)
 			var lw := get_tree().get_first_node_in_group(&"lava_works") as LavaWorks
 			var busy := (lw != null and lw.mapping > 0) or (not zone.has_meta("post_done") and _phase_t < 25.0)
-			_steady = _steady + 1 if not busy and _paces.size() >= 10 and delta < maxf(pace * 1.35, 0.012) and delta < 0.05 else 0
+			# the far wayside is built here, behind the cover, once the post-build pass is done (W24, 30 Nov: pumped from the
+			# lift it was the first 13 s of play at 60-140 ms frames); held to STREAM_CAP_S, what is left goes on in play
+			var rs := RealmStream.of(zone)
+			if rs != null and zone.has_meta("post_done"):
+				rs.start_pumping()
+			var streaming := rs != null and rs.pending() > 0 and _phase_t < STREAM_CAP_S
+			_steady = _steady + 1 if not busy and not streaming and _paces.size() >= 10 and delta < maxf(pace * 1.35, 0.012) and delta < 0.05 else 0
 			# (while the post-build pass or the lava's map is still at work the cover holds to 25 s: at 12 s whatever, it
 			# lifted on a world still busy, and the wait for "post_done" above could never run its 25 s)
-			if _steady >= 20 or _phase_t > (25.0 if busy else 12.0):
+			if _steady >= 20 or _phase_t > (STREAM_CAP_S if streaming else 25.0 if busy else 12.0):
 				_next("fade")
 		"fade":
 			_fade = maxf(0.0, _fade - delta / 0.4)
@@ -757,6 +767,7 @@ func _end_tour(keep_cam := false) -> void:
 
 func _finish() -> void:
 	_show_3d()
+	LoadHush.lift(get_tree())
 	remove_from_group(&"loading_screen")
 	_phase = "done"
 	if is_instance_valid(_player):

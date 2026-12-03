@@ -18,6 +18,7 @@ const FadeGuard := preload("res://core/world/fade_guard.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const PlacementCache := preload("res://core/world/realm/placement_cache.gd")
 const DiskHygiene := preload("res://core/util/disk_hygiene.gd")
+const EmberPost := preload("res://core/world/ember_post.gd")
 
 const MODULES := {
 	"land": "res://core/world/realm/realm_land.gd",
@@ -123,6 +124,7 @@ const _STATIC_CACHES := {
 	"res://core/world/far_detail.gd": ["_shell_mat", "_far_mat", "crown_tops"],
 	"res://world/areas/ossuary/ossuary.gd": ["_plate", "_ribs"],
 	"res://world/areas/ossuary/oss_kit.gd": ["_mats", "_skulls", "_bones", "_candles", "_puddle", "_flame_mesh", "_halo_mesh"],
+	"res://core/util/cpu_mesh.gd": ["_cache"],
 	# --- south marches ---
 	"res://core/world/realm/south_marches_kit.gd": ["_cache"],
 	"res://core/world/realm/site_props.gd": ["_meshes", "_cloth"],
@@ -233,9 +235,12 @@ static func build(root: Node) -> void:
 	await Phys.window(root.get_tree())
 	w = Time.get_ticks_usec()
 	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
+	FinalSeat.flora(root)                        # and the flora's ground cover (W105)
 	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
-	print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
+	if not ("--no-merge" in OS.get_cmdline_user_args()):          # (zz/collide_audit: each prop keeps its own batch)
+		print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
 	GroundFollow.settle(root)                    # chests stand on the floors as built and the ground as settled
+	print("TERRAIN_STAMP %d cells taken out at the cave and hall mouths" % TerrainStamp.punch_portals(root))
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
 	own_add("stage: terrain settle", w)
 	prof_add("stage: terrain settle", t)
@@ -261,6 +266,9 @@ static func build(root: Node) -> void:
 	print("PLACEMENT %d skipped" % PlacementLog.entries.size())
 	for b: Node in root.get_tree().get_nodes_in_group(Groups.BRAZIER):
 		(b as Brazier).spawn_point()               # found on the ground as built, in the physics window: kept for a call outside it
+		var ep := b.get_node_or_null("EmberPost") as EmberPost
+		if ep != null:
+			ep.seat_now()                            # on the fire's final ground before anyone reads it (it kept its first seat through the build)
 	root.set_meta("realm_done", true)              # waiters (camps, tests) can key on this
 	Atmosphere.post_build(root)                    # the post-build performance pass (terrain occluder, flora detail, merges): the build's own, not a debug node's (perf audit PERF-10)
 	DiskHygiene.start()

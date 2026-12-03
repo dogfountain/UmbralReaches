@@ -225,6 +225,8 @@ func _bridges(root: Node, rng: RandomNumberGenerator) -> int:
 				for sgn: float in [-1.0, 1.0]:
 					var ab := mid3 + d3 * (sgn * 7.4)
 					var gy := WK.h(ab.x, ab.z)
+					for o: Vector3 in [d3 * 1.4, -d3 * 1.4, s3 * 0.7, -s3 * 0.7]:      # (tour D 327: on a gorge's lip the block hung over the drop) its lowest ground
+						gy = minf(gy, WK.h(ab.x + o.x, ab.z + o.z))
 					k.kit.box("stone_big", Vector3(ab.x, (gy - 0.6 + deck) * 0.5, ab.z), Vector3(2.8, deck - gy + 0.6, 1.4), b, true, 0.85)
 				var lp := mid3 + s3 * 1.1
 				k.tube("wood_big", Vector3(lp.x, deck, lp.z), Vector3(lp.x, deck + 2.4, lp.z), 0.06, 0.05, 4, false, 0.65)

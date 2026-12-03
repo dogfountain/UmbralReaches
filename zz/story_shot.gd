@@ -1,5 +1,5 @@
 extends Node
-## In-game NPC renders with the colour grade ON (zz/spot_shot hides every CanvasLayer, the grade
+## In-game NPC renders with the colour grade ON (tools/spot_shot hides every CanvasLayer, the grade
 ## too): godot --path . res://zz/story_shot.tscn -- --at=x,y,z --look=x,y,z --name=n [--times=9,10]
 ##   [--keep=x] parks the keep at x (behind the counter) for the frames.
 ## Exits with OS.kill so nothing saves (the real save is never written by a render).

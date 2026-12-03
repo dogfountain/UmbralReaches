@@ -41,7 +41,7 @@ const FOG_SH := preload("res://core/weather/weather_fog.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
 const LEAF_COUNT := [36, 64, 96]         ## the calm-night leaf pool's size by tier (ten-second leaves: ~10 on screen at Medium under a full wood)
-const CANOPY_SHELTER := 0.45           ## the share of the rain, snow and hail a full wood's crowns catch before it reaches the eye
+const CANOPY_SHELTER := 0.45           ## the share of the far rain sheets a full wood's crowns catch (the near drops: the crowns in shelter.gd's map)
 const LEAF_DENS := 0.85                 ## its amount_ratio under a full wood on a still night
 const AIR_PUSH_LAYER := 1 << 15         ## render layer 16: only the near weather pools feel the air attractors (spell and fire particles keep their own paths)
 
@@ -115,7 +115,8 @@ var _fog_c := {"d": 0.0, "alb": Color(0.7, 0.75, 0.8), "emit": Color(0, 0, 0), "
 var shapes: Node                 ## the weather's bodies: funnel, wisps, figures, tremor (weather_shapes.gd)
 var _fallback: Array[OmniLight3D] = []
 var _clock := 0.0
-var _out := 1.0                   ## 0..1 the camera is under the open sky (eased: a roof does not snap the rain off)
+var _out := 1.0                   ## 0..1 the camera is under the open sky (eased): the lens's drops, frost, vignette and tint
+var _open := 1.0                  ## 0..1 the camera is not in a room (eased): the drawn drops and the haze
 var _wall_k := 0.0
 var _wall_ang := 0.0
 var _wall_w := 0.5
@@ -280,7 +281,11 @@ static func _noise() -> ImageTexture:
 	n.seed = 11
 	n.frequency = 0.02
 	n.fractal_octaves = 5
-	_noise_tex = ImageTexture.create_from_image(n.get_seamless_image(128, 128))
+	var img := n.get_seamless_image(128, 128)
+	# its mips (1 Dec): the air's far curtains read it minified under a hard crosswind; without mips the samples aliased into a
+	# lattice of crossing lines and arcs over the sky (tornado, gale)
+	img.generate_mipmaps()
+	_noise_tex = ImageTexture.create_from_image(img)
 	return _noise_tex
 
 
@@ -368,8 +373,11 @@ func _process(delta: float) -> void:
 	if _ground_t <= 0.0:
 		_ground_t = TickPhase.next(_ground_t, 0.25)
 		_ground_y = RL.height_at(cam.global_position.x, cam.global_position.z)
-	var roof := float(weather.get("outdoor")) if weather != null else 1.0
+	var roof := float(weather.get("sky")) if weather != null else 1.0      # (the camera's sky: the lens only)
 	_out = lerpf(_out, roof * (1.0 - Reg.indoor), 1.0 - exp(-delta / 0.6))
+	# the drawn drops and the haze read only a room: under a porch the rain still falls out past the eave (1 Dec, Hearthward's gate);
+	# each drop under a roof is the shelter map's to take out (weather_mote.gdshaderinc, weather_air.gdshader)
+	_open = lerpf(_open, 1.0 - Reg.indoor, 1.0 - exp(-delta / 0.6))
 	_pools_step(cam, delta)
 	_attractors_step()
 	_air_step(cam, delta)
@@ -569,9 +577,7 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 		var want: Dictionary = _dens.get(p, {"id": "", "dens": 0.0})
 		var g: GPUParticles3D = pl.node
 		var want_id := String(want.id)
-		var dens := float(want.dens) * _out
-		if p == "streak" or p == "flake" or p == "chunk":
-			dens *= 1.0 - CANOPY_SHELTER * WxState.forest       # (the crowns catch rain, snow and hail; the leaves are the wood's own)
+		var dens := float(want.dens) * _open
 		var cur := String(pl.cur)
 		# a profile change: fade the pool out, swap while it is empty, fade in
 		var goal := dens
@@ -656,7 +662,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	var k := 1.0 - exp(-delta / 1.0)
 	# the drop field: fade out across a profile swap, like a pool
 	var want_id := String(_air_want.id)
-	var goal := float(_air_want.d) * _out
+	var goal := float(_air_want.d) * _open
 	if want_id != _air_cur and goal > 0.01:
 		if _air_k > 0.02 and _air_cur != "":
 			goal = 0.0
@@ -671,7 +677,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 		_haze[key] = lerpf(float(_haze[key]), float(_haze_t[key]), k)
 	_haze.col = (_haze.col as Color).lerp(_haze_t.col, k)
 	_air_light = _air_light.lerp(_air_light_t, k)
-	var hd := float(_haze.d) * (0.25 + 0.75 * _out)
+	var hd := float(_haze.d) * (0.25 + 0.75 * _open)
 	var vis := (_air_k > 0.004 and _air_cur != "") or hd > 0.0002
 	if _air.visible != vis:
 		_air.visible = vis
@@ -695,7 +701,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	_s(m, c, "flash", flash)
 	_s(m, c, "flash_col", WxState.flash_col)
 	_s(m, c, "amb", _air_light)
-	_s(m, c, "hcol", _haze.col)
+	_s(m, c, "hcol", WxState.moon_white(_haze.col))          # (W81: the murk in the night's moon-white, not grey)
 	_s(m, c, "hden", hd)
 	_s(m, c, "hmax", float(_haze.max))
 	_s(m, c, "hlow", float(_haze.low))
@@ -712,7 +718,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 		_s(m, c, "mode", int(pr.mode))
 		_s(m, c, "push_k", float(pr.get("push", 0.25 if int(pr.mode) == 0 else 1.0)))   # (rain and hail are heavy: they barely swerve)
 		_s(m, c, "pcol", pr.pcol)
-		_s(m, c, "scol", pr.get("scol", Color(0.5, 0.55, 0.65, 0.3)))
+		_s(m, c, "scol", WxState.moon_white(pr.get("scol", Color(0.5, 0.55, 0.65, 0.3))))
 		_s(m, c, "rad", float(pr.rad))
 		_s(m, c, "cw0", float(pr.cw0))
 		_s(m, c, "ch", float(pr.ch))

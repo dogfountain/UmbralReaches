@@ -14,10 +14,10 @@ extends Node
 ## butter): the authored pose is never put on the lens directly. The lens FOLLOWS it through a critically damped spring (position,
 ## look point and field of view each, omega 8), so a join between two shots, the start from the wanderer's camera and the hand-back
 ## to it have no corner in velocity; only a shot marked `cut: true` snaps (a deliberate cut), and a skip dips through black. The
-## lens never ends up inside a wall: a sphere (0.2 m) cast from what it looks at to where it wants to be, asked 20 times a second
-## (PhysLate: the physics thread's late answer), and the lens drawn in short of what it meets, eased (30 Nov: audit CAM-13, the
-## old single ray with a 20 % floor could leave the lens past a near wall). Letterbox bars slide in, a veil fades, the subtitle
-## plate sits in the lower bar (CineStage). Skip: hold `interact`.
+## lens never ends up inside a wall: a sphere (0.2 m) cast from its subject (the nearer of what it looks at and the figure it is
+## placed by) to where it wants to be, asked 20 times a second (PhysLate: the physics thread's late answer), and the lens drawn
+## in short of what it meets, eased (30 Nov: audit CAM-13, the old single ray with a 20 % floor could leave the lens past a near
+## wall). Letterbox bars slide in, a veil fades, the subtitle plate sits in the lower bar (CineStage). Skip: hold `interact`.
 ##
 ## The world runs under a scene unless `paused` (a boss rises, a fire catches, the sky turns). A world-running scene pauses with
 ## the world (the settings menu, CAM-9); a paused one runs always. The wanderer stands deaf to input (Player.input_locked when the
@@ -38,7 +38,12 @@ const SKIP_HOLD := 0.7
 const WALL_HZ := 0.05
 const DRIFT := 0.03                 ## the handheld float every shot has unless it says otherwise (metres)
 const OMEGA := 8.0                  ## the lens's spring (1/s): 10 % off a moved target at 0.49 s, 2 % at 0.73 s (critically damped)
-const OMEGA_BACK := 5.0             ## the hand-back's: slower, so the follow camera is arrived at, not snapped to
+const OMEGA_BACK := 5.0             ## the hand-back's settle once its arc is done: the follow camera is arrived at, not snapped to
+const OMEGA_LOOK := 5.5             ## the look point's spring: a touch behind the lens, so a pan settles like an operator's (1 Dec)
+const MAX_SPEED := 16.0             ## the lens never travels faster (m/s): a long join glides instead of whipping across the world
+const FLOOR := 0.5                  ## the lens stays this far over the designed ground (RealmLand)
+const BLEND_IN := 1.2               ## seconds from the follow camera into the first shot, on an arc round the wanderer
+const ORBIT_R := 12.0               ## an end of a blend farther than this from the wanderer is not orbited (a boss's rise cuts in)
 const E_SMOOTH := 0
 const E_LINEAR := 1
 const E_IN := 2
@@ -52,6 +57,7 @@ const ScoreDirector := preload("res://core/audio/score_director.gd")
 const AurelVoice := preload("res://core/story/aurel_voice.gd")
 const Access := preload("res://ui/access.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
 const WALL_R := 0.2                 ## the wall cast's radius (the lens's own clearance)
 
 static var _active: Cine = null
@@ -73,6 +79,7 @@ var _s0 := 0.0
 var _slen := 1.0
 var _ease_id := 0
 var _curve: Curve3D
+var _lcurve: Curve3D                 ## the shot's look spline (`look_path`) or null
 var _cue_i := 0
 var _sub_i := 0
 var _sub_until := 0.0
@@ -86,11 +93,21 @@ var _sl_v := Vector3.ZERO
 var _sf := 60.0
 var _sf_v := 0.0
 var _curves: Array = []              ## per shot: its Curve3D (made once in begin) or null
+var _lcurves: Array = []             ## per shot: its look Curve3D or null
+var _in_pos := Vector3.ZERO          ## the blend in: where the follow camera was and what it looked at (_in_t < 0: no blend)
+var _in_look := Vector3.ZERO
+var _in_t := -1.0
+var _back_pos := Vector3.ZERO        ## the hand-back's arc: where the last pose was when the shots ended (_back_set false: not yet)
+var _back_look := Vector3.ZERO
+var _back_len := 1.0
+var _back_fov := 60.0
+var _back_set := false
 var _out := -1.0                     ## after a skip or the end: the veil lifting, seconds left (the scene is over, its screen is not)
 var _skipping := -1.0
 var _wall := 1.0
 var _wall_goal := 1.0
 var _wall_t := 0.0
+var _from_body := -1                    ## the shot's lens is drawn in toward its figure (1) or its look point (0); -1 not chosen yet
 var _dof := false
 var _prev_mode := Node.PROCESS_MODE_INHERIT
 var _was_paused := false
@@ -243,11 +260,23 @@ func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 		_hold_boss(ctx.boss as Enemy, sc.length() + sc.give_back + 0.3)
 	_end_t = sc.length()
 	_make_curves()
+	# the first shot is glided into on an arc round the wanderer (never a straight line through him); a first pose far from him
+	# (a boss's rise at the far side of its arena) is cut to, the way a film cuts into a scene (1 Dec, Luke: "all the panning shots are bad")
+	var s0: Dictionary = sc.shots[0]
+	var p0 := rig.eval((s0.path[0] if s0.has("path") else s0.pos) as Dictionary)
+	var cut_in := false
+	if from.is_empty() and not bool(s0.get("cut", false)):
+		cut_in = p0.distance_to(_pivot()) >= ORBIT_R or _sp.distance_to(_pivot()) >= ORBIT_R   # (a follow camera not yet by him: a cut, never a flight)
+		if not cut_in:
+			_in_pos = _sp
+			_in_look = _sl
+			_in_t = 0.0
 	for an: String in sc.life:
 		CineActor.life(self, rig.node_of(an))
 	add_to_group(&"cine")
 	_active = self
 	_enter_shot(0)
+	_cut_pending = _cut_pending or cut_in
 	_process(0.0)
 	return true
 
@@ -263,7 +292,7 @@ func _anchors_ok(sc: CineScene) -> bool:
 		for k: String in ["pos", "pos_to", "look", "look_to", "focus", "focus_to"]:
 			if s.has(k) and not _spec_ok(s[k]):
 				return false
-		for p: Variant in s.get("path", []):
+		for p: Variant in s.get("path", []) + s.get("look_path", []):
 			if not _spec_ok(p):
 				return false
 	for n: String in sc.lights:
@@ -432,6 +461,7 @@ func _face_boss() -> void:
 
 func _enter_shot(i: int) -> void:
 	_si = i
+	_from_body = -1
 	var s: Dictionary = scene.shots[i]
 	_s0 = 0.0
 	for j in i:
@@ -449,6 +479,7 @@ func _enter_shot(i: int) -> void:
 		_:
 			_ease_id = E_SMOOTH
 	_curve = _curves[i] as Curve3D
+	_lcurve = _lcurves[i] as Curve3D
 	_cut_pending = bool(s.get("cut", false))
 	shot_started.emit(i)
 
@@ -456,20 +487,52 @@ func _enter_shot(i: int) -> void:
 ## Every spline, once, in begin (no allocation when a shot starts, no hitch at a join).
 func _make_curves() -> void:
 	_curves.clear()
+	_lcurves.clear()
 	for s: Dictionary in scene.shots:
-		if not s.has("path"):
-			_curves.append(null)
-			continue
-		var cv := Curve3D.new()
-		var v: Array[Vector3] = []
-		for p: Dictionary in s.path:
-			v.append(rig.eval(p))
-		for n in v.size():
-			var a := v[maxi(n - 1, 0)]
-			var b := v[mini(n + 1, v.size() - 1)]
-			var tg := (b - a) / 6.0
-			cv.add_point(v[n], -tg, tg)
-		_curves.append(cv)
+		_curves.append(_spline(s.path) if s.has("path") else null)
+		_lcurves.append(_spline(s.look_path) if s.has("look_path") else null)
+
+
+## A Catmull-Rom spline through the specs (Bezier handles of a sixth of the neighbours' chord), sampled by arc length (_at), so a
+## move's speed is its ease alone, not how unevenly its points are spaced (1 Dec: samplef ran fast on the long legs, slow on short).
+func _spline(specs: Array) -> Curve3D:
+	var cv := Curve3D.new()
+	cv.bake_interval = 0.1
+	var v: Array[Vector3] = []
+	for p: Dictionary in specs:
+		v.append(rig.eval(p))
+	for n in v.size():
+		var tg := (v[mini(n + 1, v.size() - 1)] - v[maxi(n - 1, 0)]) / 6.0
+		cv.add_point(v[n], -tg, tg)
+	return cv
+
+
+static func _at(cv: Curve3D, e: float) -> Vector3:
+	return cv.sample_baked(e * cv.get_baked_length(), true)
+
+
+## Where the wanderer's head is: the pivot every blend orbits.
+func _pivot() -> Vector3:
+	return _player.global_position + Vector3.UP * 1.5
+
+
+## From `a` to `b` on an arc round `c` (angle and distance eased together), so a lens going from behind the wanderer to before
+## him swings round him instead of through his hood; ends far from him are a straight glide.
+static func _orbit(c: Vector3, a: Vector3, b: Vector3, e: float) -> Vector3:
+	var da := a - c
+	var db := b - c
+	if da.length() > ORBIT_R or db.length() > ORBIT_R or da.length() < 0.2 or db.length() < 0.2:
+		return a.lerp(b, e)
+	if da.normalized().dot(db.normalized()) < -0.995:      # straight through him: swing over the top
+		da += Vector3.UP * 0.3
+	return c + da.slerp(db, e)
+
+
+## Ground clearance: the lens over the designed ground. shortcut: only within 3 m under it (a stamped hollow, the Rift's chasm,
+## is below RealmLand's ground and must not be lifted out); upgrade to the site floors if a scene films one from a hole.
+static func _floor(p: Vector3) -> Vector3:
+	var g := Land.height_at(p.x, p.z) + FLOOR
+	return Vector3(p.x, g, p.z) if p.y < g and p.y > g - 3.0 else p
 
 
 func _ease(k: float) -> float:
@@ -489,35 +552,54 @@ func _frame(delta: float) -> void:
 	var s: Dictionary = scene.shots[_si]
 	var st := _t - _s0
 	var e := _ease(clampf(st / _slen, 0.0, 1.0))
-	var look := rig.eval(s.look)
-	if s.has("look_to"):
+	var look := rig.eval(s.look) if _lcurve == null else _at(_lcurve, e)
+	if s.has("look_to") and _lcurve == null:
 		look = look.lerp(rig.eval(s.look_to), e)
 	var pos: Vector3
 	if _curve != null:
-		pos = _curve.samplef(e * float(_curve.point_count - 1))
+		pos = _at(_curve, e)
 	else:
 		pos = rig.eval(s.pos)
 		if s.has("pos_to"):
 			pos = pos.lerp(rig.eval(s.pos_to), e)
-	# the lens is drawn in from a wall (a sphere cast from what it looks at, 20 times a second, eased): it stops short of what the
-	# sphere meets, however near that is to the subject (no floor that could put it past the wall)
+	if _in_t >= 0.0:                                  # the blend in: from the follow camera, round the wanderer, into the shot (before the wall cast: the arc is kept out of walls too)
+		_in_t += delta
+		var k := smoothstep(0.0, 1.0, minf(_in_t / BLEND_IN, 1.0))
+		pos = _orbit(_pivot(), _in_pos, pos, k)
+		look = _in_look.lerp(look, k)
+		if _in_t >= BLEND_IN:
+			_in_t = -1.0
+	# the lens is drawn in from a wall (a sphere cast from its subject, 20 times a second, eased): it stops short of what the
+	# sphere meets, however near that is to the subject (no floor that could put it past the wall). The subject is the nearer of
+	# what it looks at and the figure it is placed against (1 Dec, Luke: the Rift's crane looked at the sky over the summit 90 m
+	# off, so the cast from there met the mountain and drew the lens through it to the far side, framing nothing)
 	if s.get("clear", true):
+		var from := look
+		var an := String((s.path[0] if _curve != null else s.pos).get("a", ""))
+		if an != "" and rig.has(an):
+			var body := rig.where(an) + Vector3.UP * rig.height_of(an) * 0.6
+			if _from_body < 0:                        # chosen once a shot: a flip mid-shot jumped the drawn-in lens (1 Dec audit 8)
+				_from_body = 1 if body.distance_squared_to(pos) < look.distance_squared_to(pos) else 0
+			if _from_body == 1:
+				from = body
 		_wall_t -= delta
 		if _wall_t <= 0.0:
 			_wall_t = TickPhase.next(_wall_t, WALL_HZ)
-			var full := look.distance_to(pos)
-			_wq.transform = Transform3D(Basis.IDENTITY, look)
-			_wq.motion = pos - look
+			var full := from.distance_to(pos)
+			_wq.transform = Transform3D(Basis.IDENTITY, from)
+			_wq.motion = pos - from
 			var frac := _late.cast(1, _wq)
 			var safe := full * (frac[0] if frac.size() > 0 else 1.0)
 			_wall_goal = 1.0 if full < 0.1 or safe >= full - 0.01 else clampf(maxf(safe - 0.15, minf(0.3, safe * 0.5)) / full, 0.0, 1.0)
 		_wall = lerpf(_wall, _wall_goal, 1.0 - exp(-(10.0 if _wall_goal < _wall else 2.5) * delta))
-		pos = look + (pos - look) * _wall
+		pos = from + (pos - from) * _wall
 	var fov := float(s.get("fov", 0.0))
 	if fov <= 0.0:
 		fov = Settings.fov
 	if s.has("fov_to"):
 		fov = lerpf(fov, float(s.fov_to), e)
+	if s.has("third"):
+		look = _third(pos, look, (s.third as Vector2).lerp(s.get("third_to", s.third), e), fov)
 	if _cut_pending:                                  # a deliberate cut: the spring is where the shot starts, at rest
 		_cut_pending = false
 		_sp = pos
@@ -535,18 +617,40 @@ func _frame(delta: float) -> void:
 		_focus(s, e, _sp, delta)
 
 
-## The lens follows the authored pose through a critically damped spring: position, look point and field of view.
+## Rule of thirds: the aim moved off `look` so the subject sits on a third line of the frame (`third` x: -1 the left line, 1 the
+## right; y: 1 the upper line, -1 the lower), the way an operator frames a figure against the place it looks into.
+func _third(pos: Vector3, look: Vector3, th: Vector2, fov: float) -> Vector3:
+	var d := look - pos
+	var dist := d.length()
+	if dist < 0.1:
+		return look
+	var fwd := d / dist
+	var right := fwd.cross(Vector3.UP).normalized()
+	if right.length_squared() < 0.5:
+		return look
+	var up := right.cross(fwd)
+	var ty := tan(deg_to_rad(fov) * 0.5) / 3.0
+	var vp := _cam.get_viewport().get_visible_rect().size if _cam.is_inside_tree() else Vector2(16.0, 9.0)
+	return look - right * (dist * ty * (vp.x / maxf(vp.y, 1.0)) * th.x) - up * (dist * ty * th.y)
+
+
+## The lens follows the authored pose through a critically damped spring: position, look point (a little slower: OMEGA_LOOK) and
+## field of view. The lens never moves faster than MAX_SPEED and never sits under the ground.
 func _spring(pos: Vector3, look: Vector3, fov: float, omega: float, dt: float) -> void:
 	var x := omega * dt
 	var ex := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var was := _sp
 	var ch := _sp - pos
 	var tp := (_sp_v + ch * omega) * dt
-	_sp_v = (_sp_v - tp * omega) * ex
-	_sp = pos + (ch + tp) * ex
+	_sp_v = ((_sp_v - tp * omega) * ex).limit_length(MAX_SPEED)
+	_sp = _floor(was + (pos + (ch + tp) * ex - was).limit_length(MAX_SPEED * dt))
+	var ol := minf(omega, OMEGA_LOOK)
+	x = ol * dt
+	var el := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
 	ch = _sl - look
-	tp = (_sl_v + ch * omega) * dt
-	_sl_v = (_sl_v - tp * omega) * ex
-	_sl = look + (ch + tp) * ex
+	tp = (_sl_v + ch * ol) * dt
+	_sl_v = (_sl_v - tp * ol) * el
+	_sl = look + (ch + tp) * el
 	var cf := _sf - fov
 	var tf := (_sf_v + cf * omega) * dt
 	_sf_v = (_sf_v - tf * omega) * ex
@@ -590,11 +694,24 @@ func _focus(s: Dictionary, e: float, cam_pos: Vector3, dt: float) -> void:
 	_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.03 + 0.1 * amt, 0.48 * dt)
 
 
-## The hand-back: the same spring, its target the follow camera. True once the lens has arrived (position, direction, field of view).
+## The hand-back: an eased arc round the wanderer from the last pose to the follow camera (never a straight line through him or the
+## ground), then the same spring settles on it. True once the lens has arrived (position, direction, field of view).
 func _arrived(delta: float) -> bool:
 	var tp := _pcam.global_position
 	var tl := tp - _pcam.global_basis.z * 8.0
-	_spring(tp, tl, _pcam.fov, OMEGA_BACK, delta)
+	if not _back_set:
+		_back_set = true
+		_back_pos = _sp
+		_back_look = _sl
+		_back_fov = _sf
+		var c := _pivot()
+		var ang := (_sp - c).angle_to(tp - c)
+		_back_len = maxf(scene.give_back, 0.7 + ang / PI * 1.1)
+	var k := smoothstep(0.0, 1.0, minf((_t - _end_t) / _back_len, 1.0))
+	if k < 1.0:
+		_spring(_orbit(_pivot(), _back_pos, tp, k), _back_look.lerp(tl, k), lerpf(_back_fov, _pcam.fov, k), OMEGA, delta)
+	else:
+		_spring(tp, tl, _pcam.fov, OMEGA_BACK, delta)
 	_lens(0.0, 0.0)
 	if _dof:
 		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.48 * delta)   # (per second: it was 0.004 a frame, CAM-25)

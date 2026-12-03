@@ -14,6 +14,7 @@ const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const T := 0.8                          ## wall thickness
 const DOOR_W := 2.6
 const DOOR_H := 3.4
+const MOUTH := 4.5                      ## m the cold room (Interiors) reaches back up the stair from its foot: the trailing camera's place
 
 var k: WK
 var o := Vector3.ZERO                   ## the stair's top: on the surface
@@ -28,6 +29,7 @@ var ceil_key := "stone_big"
 var light := Color(1.0, 0.66, 0.36)
 var water_y := NAN
 var count := {"rooms": 0}
+var stair_key := ""                     ## the stair's treads and trench walls ("" = wall: the cellar's bark drew as metre-long streaks on them)
 var kerb_l := 7.0                       ## lateral distance of the kerb that keeps walkers out of the trench's flank (see kerb())
 
 
@@ -42,8 +44,12 @@ func zone(u0: float, u1: float, v0: float, v1: float, hh: float, room: String, l
 	WK.acoustic(pts, room, label)
 	# and a cold room (Interiors: no weather, no ground haze, no moths or mist banks; map audit: the night's blue haze and
 	# its mist banks filled every hall and cave, because only the reverb knew they were indoors)
-	var c := p((u0 + u1) * 0.5, (hh - 0.6) * 0.5, (v0 + v1) * 0.5)
-	Interiors.add("under_%d_%d" % [roundi(c.x), roundi(c.z)], c, atan2(-side.z, side.x), Vector3((u1 - u0) * 0.5, (hh + 0.6) * 0.5, (v1 - v0) * 0.5), false)
+	# (TA7, 2 Dec: the box began at the stair's foot, and the camera trails him by 2.4-4 m: in the whole first room it stood on the
+	# stair under the lintel, outside the box, and the drizzle's fog and rain filled the room. It reaches MOUTH m back up the stair;
+	# the floor's -0.6 and the room's height cover the stair's rise there and the camera over it)
+	var b0 := v0 - MOUTH if v0 <= 0.0 else v0
+	var c := p((u0 + u1) * 0.5, (hh - 0.6) * 0.5, (b0 + v1) * 0.5)
+	Interiors.add("under_%d_%d" % [roundi(c.x), roundi(c.z)], c, atan2(-side.z, side.x), Vector3((u1 - u0) * 0.5, (hh + 0.6) * 0.5, (v1 - b0) * 0.5), false)
 
 
 func basis() -> Basis:
@@ -281,13 +287,16 @@ func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void
 	else:
 		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
 	_ceiling(u0 - T, u1 + T, v0 - T, v1 + T, h)
+	# (W31's scan, 1 Dec: under the ribbed vault bays the walls stopped at the springing line, h, and every lunette between two ribs
+	# along a wall looked out into the dark of the hill: a long slit over each wall. The walls rise into the slab, to its top.)
+	var wh := h + 0.9 if (module("CeilBay") != null and ceil_key in MASONRY) else h
 	if bool(r.get("front", false)):
-		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), h)
-	wall_u(v1, u0 - T, u1 + T, r.get("gaps_back", []), h)
+		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), wh)
+	wall_u(v1, u0 - T, u1 + T, r.get("gaps_back", []), wh)
 	if not bool(r.get("no_left", false)):
-		wall_v(u0 - T, v0, v1, r.get("gaps_left", []), h)
+		wall_v(u0 - T, v0, v1, r.get("gaps_left", []), wh)
 	if not bool(r.get("no_right", false)):
-		wall_v(u1, v0, v1, r.get("gaps_right", []), h)
+		wall_v(u1, v0, v1, r.get("gaps_right", []), wh)
 
 
 ## A room's ceiling slab: the kit's solid (visual off) and, in the masonry halls, ribbed vault bays (ossuary_kit.glb CeilBay) under it.
@@ -353,10 +362,11 @@ func water(u0: float, u1: float, v0: float, v1: float, y: float) -> void:
 ## The stair from the surface down to the floor, with walls up each side to the ground.
 func stair(width := 3.2) -> void:
 	var top := o
+	var sk := stair_key if stair_key != "" else wall
 	var bot := Vector3(o.x + fwd.x * run, yf, o.z + fwd.z * run)
 	var rise := top.y - yf
 	var steps := maxi(8, int(ceilf(rise / WK.RISER)))           # (the one riser: 0.4 m was knee height)
-	k.kit.stairs(wall, top, bot, width, steps, yf - 0.6)
+	k.kit.stairs(sk, top, bot, width, steps, yf - 0.6)
 	forecourt(width)
 	kerb()
 	var n := 10
@@ -371,7 +381,7 @@ func stair(width := 3.2) -> void:
 		var ybot := lerpf(top.y, yf, t1) - 0.8
 		for s: float in [-1.0, 1.0]:
 			var c := mid + side * (s * (width * 0.5 + 0.5))
-			k.kit.box(wall, Vector3(c.x, (ytop + ybot) * 0.5, c.z), Vector3(0.9, ytop - ybot, (v1 - v0) + 0.05), basis(), true, 0.9)
+			k.kit.box(sk, Vector3(c.x, (ytop + ybot) * 0.5, c.z), Vector3(0.9, ytop - ybot, (v1 - v0) + 0.05), basis(), true, 0.9)
 		if j % 3 == 1:
 			# the lamp's iron sits on the trench wall, on a bracket sunk into it (grounding check: it hung 2.4 m over the stair, 16 m over the
 			# flank at cave 3: the height was added to the mouth's own height)
@@ -380,6 +390,121 @@ func stair(width := 3.2) -> void:
 			lp.y = minf(sy + 2.4, ytop - 0.3)
 			k.kit.box("iron", lp + side * 0.1, Vector3(0.4, 0.12, 0.12), basis(), false, 0.6)
 			k.lamp(lp, light, 0.8, 6.5)
+
+
+## The mouth at the stair's foot (TA7, 1 Dec: a heightfield cannot make a doorway; the one row of 2 m land cells between the stair's cut
+## and the hill over the first room stood across every cave's and hall's door, and the cut's falloff sank the hill into the first room's
+## roof). The hill past the foot stays where it is and that row comes out of the land (TerrainStamp.portals; registered on every build).
+## The land's grid and every cave's and hall's way are axis-aligned (quarter-turn yaws).
+func portal() -> void:
+	var row := _row()
+	TerrainStamp.portals.append({"keep": _wrect(-9.0, 9.0, 0.01, 6.0), "hole": _wrect(-9.0, 9.0, row.x + 0.5, row.y - 0.5)})
+	# (TA7, 1 Dec) a hermit's place built earlier on this stair's ground moves off it (caches 0 and 5 stood on the Root Cave's and the
+	# King's Undercroft's stairs: those keep fixed spots, or test only their rooms)
+	var way := _wrect(-4.5, 4.5, -run - 7.0, 1.0)
+	for st: Dictionary in WorldLanes.sites.duplicate():
+		var nm := String(st.name)
+		if nm.begins_with("wonder_hermit_") and WorldLanes.site_hits_rect(st, way, 0.0):
+			_move_hermit(st, way)
+
+
+## A hermit's place (its kit's host, a Node3D at the origin holding everything in world space, and its levelled terrace) carried whole
+## to the nearest spot that suits a hermit as hermit_caches.gd chooses one (off the ways and the towns, dry, a 14 m pad clear of every
+## site and this way, at most 1.0 m of fall: its pad's footing reaches 1.8 m down), rings 4 m apart out to 240 m. Where none is found it stays.
+func _move_hermit(st: Dictionary, way: Rect2) -> void:
+	var nm := String(st.name)
+	var host := k.host.get_parent().get_node_or_null("HermitCache" + nm.trim_prefix("wonder_hermit_")) as Node3D
+	var c0 := Vector2((st.circle as Vector3).x, (st.circle as Vector3).y)
+	if host == null:
+		return
+	WorldLanes.sites.erase(st)
+	var why := {}
+	for strict: bool in [true, false]:                         # (then only the masses: a wonder's, hall's, cave's, place's or raid's ground)
+		for ri in range(1, 61):
+			for ai in 24:
+				var q := c0 + Vector2.from_angle(TAU * float(ai) / 24.0) * 4.0 * float(ri)
+				var pad := Rect2(q - Vector2(7.0, 7.0), Vector2(14.0, 14.0))
+				if not RealmLayout.BOUNDS.grow(-20.0).has_point(q) or WK.in_town(q, 20.0):
+					WK.rej(why, "edge/town")
+					continue
+				if WK.wet(q.x, q.y) or RealmLayout.path_dist(q) < 12.0:
+					WK.rej(why, "water/way")
+					continue
+				if pad.grow(2.0).intersects(way) or (WK.site_hit(pad, 0.0) if strict else _mass(pad)):
+					WK.rej(why, "site")
+					continue
+				var sp := WK.span(q, Vector2(7.0, 7.0), 0.0)
+				if sp.x == INF or sp.y - sp.x > 1.0:
+					WK.rej(why, "slope")
+					continue
+				var lvl := (sp.x + sp.y) * 0.5
+				var d := Vector3(q.x - c0.x, lvl - float(st.floor_y), q.y - c0.y)
+				for ch in host.get_children():                       # (the host stays at the origin: the layout audit reads its pieces)
+					if ch is Node3D:
+						(ch as Node3D).position += d
+				for key: StringName in host.get_meta_list():
+					if host.get_meta(key) is Vector3:
+						host.set_meta(key, (host.get_meta(key) as Vector3) + d)
+				WorldLanes.register_terrace(nm, q, 8.0, lvl)
+				print("WONDER %s: hermit's place %s stood on its stair: moved %.0f m to %s" % [k.host.name, nm, d.length(), q])
+				return
+	WorldLanes.sites.append(st)
+	print("WONDER %s: hermit's place %s stands on its stair and found no spot within 240 m: %s" % [k.host.name, nm, WK.rejected(why)])
+
+
+## A wonder's, a hall's, a cave's, a place's or a raid's ground in `r` (the wayside's small dressing sites left out).
+static func _mass(r: Rect2) -> bool:
+	for st: Dictionary in WorldLanes.sites:
+		var nm := String(st.name)
+		if (nm.begins_with("wonder_") or nm.begins_with("raid_") or nm.begins_with("poi_") or nm.begins_with("hall_") or nm.begins_with("cave")) and WorldLanes.site_hits_rect(st, r, 1.0):
+			return true
+	return false
+
+
+## The land's cell row the stair's foot lies in, as a v range [v0, v1] (v0 in (-2, 0]).
+func _row() -> Vector2:
+	var ax := 0 if absf(fwd.x) > 0.5 else 2
+	var s := signf(fwd[ax])
+	var g0: float = WK.Land.GX0 if ax == 0 else WK.Land.GZ0
+	var f := o[ax] + fwd[ax] * run                              # the foot along the way
+	var c0 := g0 + floorf((f - g0) / WK.Land.STEP) * WK.Land.STEP
+	var va := (c0 - f) * s
+	var vb := (c0 + WK.Land.STEP - f) * s
+	return Vector2(minf(va, vb), maxf(va, vb))
+
+
+## The rock that fills the mouth's row round the way in (kit geometry, solid): jambs from under the floor to over the hill beside the
+## trench (`width`, the stair's: its walls' outer faces) and beside the room (`room_half`, its walls' outer faces), a lintel over both from
+## `head` up; the top in 2 m lengths across, each 0.35 over the highest natural ground under it (the cut only lowers it).
+func portal_frame(width: float, room_half: float, head: float) -> void:
+	var row := _row()
+	var v0 := row.x - 0.4
+	var v1 := row.y + 0.4
+	var tw := width * 0.5 + 0.9
+	var n := 10
+	for j in n:
+		var ua := -10.4 + 20.8 * float(j) / float(n)
+		var ub := ua + 20.8 / float(n)
+		var top := head + 1.0
+		for uq: float in [ua, (ua + ub) * 0.5, ub]:
+			for vq: float in [v0, (v0 + v1) * 0.5, v1]:
+				var q := p(uq, 0.0, vq)
+				top = maxf(top, WK.h(q.x, q.z) - yf + 0.35)
+		blk("cave", ua, ub, v0, v1, head, top, 0.9)
+		for sgn: float in [-1.0, 1.0]:                          # the jambs: this length's part outside the way in
+			var lo := minf(ua * sgn, ub * sgn)
+			var hi := maxf(ua * sgn, ub * sgn)
+			for part: Array in [[tw, v0, 0.0, -1.2], [room_half, 0.0, v1, -0.6]]:
+				var a := maxf(lo, float(part[0]))
+				if a < hi:
+					blk("cave", minf(a * sgn, hi * sgn), maxf(a * sgn, hi * sgn), float(part[1]), float(part[2]), float(part[3]), head, 0.9)
+
+
+## The world rect (xz) of the kit-frame rect u0..u1 x v0..v1.
+func _wrect(u0: float, u1: float, v0: float, v1: float) -> Rect2:
+	var a := p(u0, 0.0, v0)
+	var b := p(u1, 0.0, v1)
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), Vector2(absf(a.x - b.x), absf(a.z - b.z)))
 
 
 ## A low stone kerb along each side of the open trench, beyond the cut's edge: the ground beside a deep stair is lowered in a flank

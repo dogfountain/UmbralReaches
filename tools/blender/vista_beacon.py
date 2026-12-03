@@ -326,21 +326,16 @@ def tower():
     # copings on the merlons
     # the floor slab (stone flags) over the corbels
     disc(bm, col, uv, FLOOR, r_in + 0.02, 0.78)
-    # the stair: cantilevered slabs from the wall, a kerb on every third
+    # the stair: cantilevered slabs from the wall, each 4 cm deeper than the rise so it bears on the one below (30 Nov tour,
+    # 131-133: 24 cm slabs on a 30 cm rise left a slot of light under every tread, and the brackets under every second
+    # tread and the kerbs on every third read as treads crossing; a cantilevered stair's treads rest on each other instead)
     for i, (a, z) in enumerate(stair_steps()):
         r = radius(z) if z < TOP else rt
         rr = r + STAIR_W * 0.5 - 0.05
         tread = 0.66
-        box(bm, col, uv, (math.cos(a) * rr, math.sin(a) * rr, z - 0.12), (STAIR_W + 0.1, tread + 0.08, 0.24), yaw=a,
+        th = STEP_RISE + 0.04
+        box(bm, col, uv, (math.cos(a) * rr, math.sin(a) * rr, z - th * 0.5), (STAIR_W + 0.1, tread + 0.08, th), yaw=a,
             tone=0.72 + 0.07 * math.sin(i * 2.3), bevel=0.03, warp=0.015, seed=i)
-        if i % 2 == 0 and z > 1.2:
-            rb = r + 0.22
-            box(bm, col, uv, (math.cos(a) * rb, math.sin(a) * rb, z - 0.42), (0.5, 0.34, 0.36), yaw=a,
-                tone=0.66 + 0.05 * math.sin(i), bevel=0.03, warp=0.012, seed=i + 90)
-        if i % 3 == 1 and z > 1.5:
-            ro = r + STAIR_W - 0.08
-            box(bm, col, uv, (math.cos(a) * ro, math.sin(a) * ro, z + 0.09), (0.16, tread * 0.9, 0.22), yaw=a,
-                tone=0.66, bevel=0.02, warp=0.01, seed=i + 50)
     # the walled-up door at the foot (north-east, away from the stair's start), the Order's star cut over it
     a = math.radians(55.0)
     for side in (-1, 1):

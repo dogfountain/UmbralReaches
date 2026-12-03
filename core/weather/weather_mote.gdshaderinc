@@ -11,6 +11,18 @@ uniform float shape = 0.0;                // 0 streak, 1 round speck, 2 leaf car
 uniform float near_fade = 0.5;
 uniform float spin = 0.0;                 // leaf tumble (rad/s)
 
+global uniform sampler2D cover_shelter;   // the roofs, stalls, bridges and crowns round the wanderer (core/weather/shelter.gd)
+
+// that map's catch at p (surface_cover.gdshaderinc cover_roofed's twin): a drop under a roof is not drawn, under a crown its share is
+float mote_roofed(vec3 p) {
+	if (textureSize(cover_shelter, 0).x < 32) {
+		return 0.0;
+	}
+	vec2 cl = floor(p.xz / 1.25);
+	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, 32.0)), 0);
+	return (abs(s.x - cl.x) < 0.5 && abs(s.y - cl.y) < 0.5 && p.y < s.z) ? s.w : 0.0;
+}
+
 varying float v_a;
 varying float v_age;
 varying float v_seed;
@@ -30,6 +42,9 @@ void mote_vertex(inout vec3 vtx, inout vec3 nrm, mat4 model, mat4 view, mat4 pro
 	float w = width * sc;
 	float we = max(w, px * 0.75);
 	o_a = clamp(w / we, 0.0, 1.0) * smoothstep(near_fade * 0.45, near_fade, dist);
+	if (shape < 1.5 && seed < mote_roofed(c)) {
+		o_a = 0.0;                        // falling under a roof, a stall or a crown (1 Dec): rain past the eave, none under it
+	}
 	vec3 side = cross(ax, tc);
 	side = length(side) > 1e-4 ? normalize(side) : inv_view[0].xyz;
 	vec3 along = ax;

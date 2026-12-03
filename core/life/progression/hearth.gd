@@ -564,12 +564,7 @@ func why_not_smelt() -> String:
 
 
 ## The equipment system (core/items/gear_runtime.gd) spends "ember_shard" from Travel's items. (30 Nov: the shards rode
-## a save of their own on every smelt; they ride the next one now. `shards_supported` is always true: why_not_smelt no
-## longer asks it; core/life/village/village_shop.gd still does, so it stays.)
-static func shards_supported() -> bool:
-	return true
-
-
+## a save of their own on every smelt; they ride the next one now.)
 static func give_shards(n: int) -> void:
 	Travel.give("ember_shard", n, false)
 
@@ -640,16 +635,6 @@ func smelt() -> String:
 
 
 # --- Brannoc's bells: the Ember Road's toll waived ------------------------------------------------------
-
-## What a fire is called (the Ember Road's and the map's name: Brazier.display_name, the one table; 30 Nov: this kept a
-## third table that named the henge fire differently and fell back to node names).
-static func fire_name(b: Node3D) -> String:
-	if b == null:
-		return "?"
-	if b is Brazier:
-		return (b as Brazier).display_name()
-	return String(b.name)
-
 
 static func service_open(h: Dictionary, id: String) -> bool:
 	return HearthDB.service_open(h, id)

@@ -10,11 +10,10 @@ extends Node
 ##                         time (the camera).
 ##   THE FUNNEL            a tornado drags a wanderer in its body toward and around its centre: a push of up to 7 m/s that a sprint can beat.
 ##   GRASS FIRE            a dry strike's fire burns 22-34 s: within 2.4 m of it hurts (4 wounds a 1.1 s).
-## SHELTER is his, not the camera's (30 Nov, WX-5: the camera's ray straight up decided, so under an archway with the camera out in the
-## open he was hit, and no tree's crown counted, though the hail drawn under it thinned by half): a ray from his head straight up on the
-## world and the props (four times a second, on the physics tick), and the crown of a tree over him (the lightning's tree grid) or a
-## dense wood round him (WxState.forest > 0.6). Published as WxState.open_sky (the bolts' strike on a rise reads it too). Indoors and
-## underground none of it reaches him. Cost: a timer step four times a second, one ray, a physics hook only while a tornado is near.
+## SHELTER is his, not the camera's (30 Nov, WX-5): what is over his head (WxState.cover, shelter.gd: rays up on the world and the
+## props, and the tree crowns, 1 Dec) or a dense wood round him (WxState.forest > 0.6). Published as WxState.open_sky (the bolts' strike
+## on a rise reads it too). Indoors and underground none of it reaches him. Cost: a timer step four times a second, a physics hook only
+## while a tornado is near.
 ## Load by path.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -24,9 +23,7 @@ const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const CoverSim := preload("res://core/weather/cover_sim.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
-const Flora := preload("res://core/world/realm/realm_flora.gd")
 const HEAD := 1.7                      ## m: where his head is, over his feet
-const CROWN_R := 3.4                   ## m: a tree this close (the tallest of them) holds its crown over him
 
 var weather: Variant
 var director: Variant
@@ -64,7 +61,7 @@ func _process(delta: float) -> void:
 		return
 	var dt := 0.25
 	_tick = TickPhase.next(_tick, dt)
-	Phys.at_tick(_look_up)                     # his head's sky, for the next tick (the ray runs in the physics window)
+	_look_up()
 	var open := WxState.open_sky > 0.5
 	var pos := p.global_position
 	for id: String in WxState.w:
@@ -112,31 +109,10 @@ func _process(delta: float) -> void:
 						v2.take_wound(4.0, fp)
 
 
-## Open sky over the wanderer's head: no roof, archway or ledge on the world or props layers within 30 m straight up, no tree's crown
-## over him, not walled in (WxState.shelter) and not in a dense wood.
+## Open sky over the wanderer's head: nothing over him catches the most of what falls (WxState.cover: shelter.gd's rays and crowns), not
+## walled in (WxState.shelter) and not in a dense wood.
 func _look_up() -> void:
-	var p := _player()
-	var sp := Phys.space(self) if p != null else null
-	if sp == null:
-		return
-	var head := p.global_position + Vector3(0, HEAD, 0)
-	var q := PhysicsRayQueryParameters3D.create(head, head + Vector3(0, 30, 0), Layers.WORLD | Layers.PROPS)
-	if p is CollisionObject3D:
-		q.exclude = [(p as CollisionObject3D).get_rid()]
-	var roofed := not sp.intersect_ray(q).is_empty()
-	WxState.open_sky = 0.0 if (roofed or WxState.shelter > 0.5 or WxState.forest > 0.6 or _under_crown(p.global_position)) else 1.0
-
-
-func _under_crown(pos: Vector3) -> bool:
-	var tr: Variant = bolts.get("trees") if bolts != null else null
-	if tr == null:
-		return false
-	var i: int = tr.near(Vector2(pos.x, pos.z), CROWN_R)
-	if i < 0 or i >= Flora.trees.size():
-		return false
-	var t: Array = Flora.trees[i]
-	var h := float(t[3])
-	return h > 4.0 and pos.y + HEAD < (t[0] as Vector3).y + h
+	WxState.open_sky = 0.0 if (WxState.cover > 0.5 or WxState.shelter > 0.5 or WxState.forest > 0.6) else 1.0
 
 
 func tremor_on(id: String, we: float) -> bool:

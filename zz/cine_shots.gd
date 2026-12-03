@@ -7,14 +7,16 @@ extends Node
 const TownPlan := preload("res://core/world/realm/reach_towns_plan.gd")
 const StoryScenes := preload("res://core/cine/cine_lib_story.gd")
 const DeepenA := preload("res://core/story/quest_chains_deepen_a.gd")
-const IDS := ["first_fire", "first_hollowed", "bell_first", "maud_door", "brannoc_bell", "ending_door", "town_reedholm",
+const Land := preload("res://core/world/realm/realm_land.gd")
+const IDS := ["first_fire", "first_hollowed", "bell_first", "maud_door", "brannoc_bell", "town_reedholm",
 	"town_fallowmere", "town_lastlight", "wonder_sky_chain", "wonder_upward_falls", "wonder_star_crater", "rift_first",
-	"summit_ward", "aurel_summit", "latch", "fall_thornwarden", "ending_sky"]
+	"summit_ward", "aurel_summit", "latch", "fall_thornwarden", "ending_sky", "ending_door"]   # ending_door last: the night plays no scene after it
 var main: Node
 var out := "/tmp/cine"
 var only: Array[String] = []
 var t := 0.0
 var _ran := false
+var _late := PhysLate.new(self)
 
 
 func _ready() -> void:
@@ -77,8 +79,16 @@ func _setup(id: String, pl: Node3D) -> Dictionary:
 		"brannoc_bell", "ending_door":
 			var who := _talker("brannoc" if id == "brannoc_bell" else "keep")
 			return {} if who == null else {"at": who.global_position - who.global_basis.z * 1.6 + Vector3.UP * 0.3, "ctx": {"npc": who}}
-		"rift_first", "aurel_summit", "latch", "ending_sky":
-			return {} if warden == null else {"at": warden.global_position + Vector3(0, 1.0, 26.0 if id == "rift_first" else 9.0), "ctx": {}}
+		"rift_first":       # where the region is first walked: the Descent's second flight under the south-west wall (rift_way_layout.json)
+			var lay: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/models/rift_way_layout.json"))
+			for fl: Dictionary in lay.flights:
+				if String(fl.name) == "rift_d2":
+					var a := Vector3(fl.b[0], fl.b[1], fl.b[2])
+					var b := Vector3(fl.a[0], fl.a[1], fl.a[2])
+					return {} if warden == null else {"at": a.lerp(b, 0.2) + Endgame.O + Vector3.UP * 1.2, "ctx": {}}
+			return {}
+		"aurel_summit", "latch", "ending_sky":
+			return {} if warden == null else {"at": warden.global_position + Vector3(0, 1.0, 9.0), "ctx": {}}
 		"summit_ward":
 			for w: Node in get_tree().get_nodes_in_group(&"ward_seal"):
 				if String(w.get("seal_id")) == "summit":
@@ -92,15 +102,55 @@ func _setup(id: String, pl: Node3D) -> Dictionary:
 		if d.is_empty():
 			return {}
 		var c: Vector2 = d.c
-		return {"at": Vector3(c.x, pl.global_position.y + 30.0, c.y + float(d.r) + 4.0), "ctx": {"at": Vector3(c.x, 0.0, c.y)}, "ground": "at"}
+		var tz := c.y + float(d.r) + 4.0                   # dropped from 2.5 m over the land, not 30 (a long drop wakes the fall tip, which pauses): the town's ground is read once he stands
+		return {"at": Vector3(c.x, Land.height_at(c.x, tz) + 2.5, tz), "ctx": {"at": Vector3(c.x, 0.0, c.y)}, "ground": "at"}
 	if id.begins_with("wonder_"):
 		var site := String((StoryScenes.WONDERS.get(id.trim_prefix("wonder_"), {}) as Dictionary).get("site", ""))
 		for s: Dictionary in WorldLanes.sites:
 			if String(s.get("name", "")) == site:
 				var r: Rect2 = s.rect
 				var mid := Vector3(r.get_center().x, float(s.get("floor_y", 0.0)), r.get_center().y)
-				return {"at": mid + Vector3(0, 30.0, 40.0), "ctx": {"at": mid}}
+				return {"at": Vector3(mid.x, Land.height_at(mid.x, mid.z + 40.0) + 2.5, mid.z + 40.0), "ctx": {"at": mid}}
 	return {}
+
+
+## The lens at `p`: under the ground (RealmLand), or inside a collider of the world's layer. "" when clear.
+func _probe(p: Vector3, pl: Node3D) -> String:
+	var g := Land.height_at(p.x, p.z)
+	if p.y < g + 0.3:
+		return "under ground %.1f m" % (g - p.y)
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.2
+	q.shape = sph
+	q.transform = Transform3D(Basis.IDENTITY, p)
+	q.collision_mask = Layers.WORLD
+	var ex: Array[RID] = [(pl as CollisionObject3D).get_rid()]
+	q.exclude = ex
+	var hit: Array = await _asked(func() -> Variant: return _late.shape(1, q, 1))
+	return "" if hit.is_empty() else "in %s" % (hit[0].collider as Node).name
+
+
+## A PhysLate question asked, then asked again after two physics ticks (physics runs on its own thread: the answer is a tick late).
+func _asked(q: Callable) -> Variant:
+	q.call()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	return q.call()
+
+
+## The last pose's line of sight to what it looks at: the first thing the ray meets short of the target (within 2 m of it is the target).
+func _sight(from: Vector3, to: Vector3, pl: Node3D) -> String:
+	var rq := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD, [(pl as CollisionObject3D).get_rid()])
+	var h: Dictionary = await _asked(func() -> Variant: return _late.ray(2, rq))
+	if not h.is_empty() and (h.position as Vector3).distance_to(to) > 2.0:
+		return "blocked by %s %.0f m out of %.0f" % [(h.collider as Node).name, from.distance_to(h.position), from.distance_to(to)]
+	var n := 24                                         # the ground between (RealmLand) where the land has no collider streamed in
+	for i in range(1, n):
+		var p := from.lerp(to, float(i) / n)
+		if p.y < Land.height_at(p.x, p.z) - 0.5:
+			return "blocked by the land %.0f m out of %.0f" % [from.distance_to(p), from.distance_to(to)]
+	return ""
 
 
 func _run() -> void:
@@ -114,24 +164,48 @@ func _run() -> void:
 		if st.is_empty():
 			print("CINE_SHOT %s skipped: no anchor in this world" % id)
 			continue
+		story.call("set_flag", "cine_" + id, false)
 		pl.global_position = st.at
 		pl.reset_physics_interpolation()
-		await _secs(4.0)                                  # streaming, and the fall to the ground
+		var w := 0.0
+		while w < 4.0 and not Cine.scene_up():           # streaming, and the fall to the ground; or the game's own trigger (CineTriggers) plays it
+			await _secs(0.1)
+			w += 0.1
 		var ctx: Dictionary = st.ctx
+		if get_tree().paused:                            # a level's vow panel (or a tip) the harness cannot answer paused the night: every later scene was refused
+			print("CINE_SHOT %s: the night was paused, closed its panel" % id)
+			get_tree().call_group(&"vow_panel", &"close")
+			get_tree().paused = false
 		if String(st.get("ground", "")) == "at":
 			var g: Vector3 = ctx.at
 			ctx["at"] = Vector3(g.x, pl.global_position.y, g.z)
-		story.call("set_flag", "cine_" + id, false)
-		var c := Cine.play(story, id, ctx)
+		var c: Cine = Cine._active if Cine.scene_up() else Cine.play(story, id, ctx)
+		if c != null:
+			print("CINE_AT %s wanderer %s door %s" % [id, pl.global_position, c.rig.where("door") if c.rig.has("door") else "-"])
+		if c != null and c.scene.id != id:
+			print("CINE_SHOT %s: the game played %s instead" % [id, c.scene.id])
 		if c == null:
-			print("CINE_SHOT %s skipped: Cine.play refused" % id)
+			var tr := get_tree()
+			print("CINE_SHOT %s skipped: Cine.play refused (playing %s enabled %s has %s opening %s dialogue %s paused %s)" % [id, Cine.playing(),
+				Cine.enabled(), CineLib.has(id), tr.get_first_node_in_group(&"opening_shot") != null, tr.get_first_node_in_group(&"dialogue_open") != null, tr.paused])
 			continue
 		var k := 0
+		var bad: Array[String] = []
+		var last := {}
 		while is_instance_valid(c) and k < 60:
 			await RenderRead.drawn()
 			get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, id, k])
+			if is_instance_valid(c) and c._cam != null and c._t < c._end_t:
+				last = {"pos": c._cam.global_position, "look": c._sl}
+				var why := await _probe(c._cam.global_position, pl)
+				if why != "":
+					bad.append("%02d %s" % [k, why])
 			k += 1
 			await _secs(0.4)
+		var los := "" if last.is_empty() else await _sight(last.pos, last.look, pl)
+		if not last.is_empty():
+			print("CINE_END %s lens %s look %s" % [id, last.pos, last.look])
+		print("CINE_CHECK %s %s%s" % [id, "ok" if bad.is_empty() and los == "" else "BAD", "" if bad.is_empty() else " lens: " + ", ".join(bad)] + ("" if los == "" else " end: " + los))
 		print("CINE_SHOT %s %d frames" % [id, k])
 		await _secs(1.0)
 	get_tree().quit(0)

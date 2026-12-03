@@ -3,8 +3,8 @@
   tools/blender/run.sh wardens_stone.py -- [--preview DIR]
 
   art/models/wardens_stone.glb
-      Step__hewn          one step of the door stair, placed per step: a dressed tread (nosing chamfered, slightly warped), the skirt that runs down
-                          into the ground, a parapet cheek each side (a coursed lower block, an upper block, a coping) 0.9 m over the tread.
+      Step__hewn          one step of the door stair, placed per step: a dressed tread (nosing chamfered, slightly warped), a solid body 3 m down
+                          into the ground, a parapet cheek each side (one block from 3 m down, a coping) 1.0 m over the tread.
                           Frame (the game's): origin at the tread's top, the middle of the step; +x across (the 2.4 m flight, cheeks at +-1.45),
                           +y up, +z along the climb, the step 1.0 long (the game scales z to the tread's length).
       Rubble1..5__hewn    a fallen ashlar: a chamfered block with a fractured face or two, in a unit cube centred on the origin (the game scales it).
@@ -79,12 +79,13 @@ def block(c, size, bevel=0.0, warp=0.0, rnd=None, cleave=0, sub=0):
 
 def step_module():
     rnd = random.Random(17)
+    # (1 Dec, W66) solid masonry: the body and cheeks are each ONE closed block from 3 m down up to the coping, the full step long, so
+    # neighbouring steps abut face to face (no slit between skirts, no gap under the coping, no warped faces to crack apart: the old
+    # 0.94-long skirts, the 6.5 cm slot between cheek and coping and the warped cheek blocks showed the void through the flight)
     block((0.0, -0.17, 0.0), (2.4, 0.34, 1.0), 0.04, 0.006, rnd)                  # the tread, its arrises chamfered
-    block((0.0, -0.74, 0.0), (2.3, 0.8, 0.94))                                    # the skirt (down into the ground)
-    block((0.0, -1.5, 0.0), (2.3, 0.8, 0.94))
+    block((0.0, -1.67, 0.0), (2.44, 2.66, 1.0))                                   # the body under it, down into the ground
     for s in (-1.0, 1.0):
-        block((s * 1.45, -0.94, 0.0), (0.5, 1.7, 1.0))                            # the cheek's foot, buried
-        block((s * 1.45, 0.2, 0.0), (0.5, 1.15, 1.0), 0.03, 0.006, rnd)           # the cheek above the tread
+        block((s * 1.45, -1.07, 0.0), (0.5, 3.86, 1.0))                           # the cheek, ground to coping (into it 2 cm)
         block((s * 1.45, 0.92, 0.0), (0.64, 0.16, 1.04), 0.04, 0.005, rnd)        # its coping
 
 

@@ -88,7 +88,17 @@ def tube(p, pts, r, colour, seg=7, char=0.0):
             for v in vs:
                 kk = 1.0 - char * (0.5 + 0.5 * noise.noise(v.co * 2.3))
                 cs.append((colour[0] * kk, colour[1] * kk, colour[2] * kk, 1.0))
-            face(p, vs, cs, [(k / seg, i * 0.5)] * 4)
+            # each corner its own uv (30 Nov tour, 126: one uv for all four drew every root and the trunk one flat texel)
+            face(p, vs, cs, [(k / seg, i * 0.5), ((k + 1) / seg, i * 0.5), ((k + 1) / seg, (i + 1) * 0.5), (k / seg, (i + 1) * 0.5)])
+    # closed ends (1 Dec, the model audit: open billets, stubs and roots showed their insides): a fan to each end's middle
+    for ring, sgn in ((rings[0], -1), (rings[-1], 1)):
+        c = sum((v.co for v in ring), Vector()) / len(ring)
+        cv = p.bm.verts.new(c)
+        kk = 1.0 - char * 0.7
+        cc = (colour[0] * kk, colour[1] * kk, colour[2] * kk, 1.0)
+        for k in range(seg):
+            vs = [ring[k], ring[(k + 1) % seg], cv] if sgn > 0 else [ring[(k + 1) % seg], ring[k], cv]
+            face(p, vs, [cc] * 3, [(0.5, 0.5)] * 3)
 
 
 def dome(p, R, H, seed, colour_fn, rings=12, seg=36, vents=0):
@@ -233,7 +243,12 @@ def hollow():
             for v in vs:
                 m = sstep(0.2, 0.8, noise.noise(v.co * 0.4 + Vector((2, 0, 0))) + 0.3) * max(0.0, (v.co.z - 2.0) / 2.5)
                 cs.append((bark[0] * (1 - m) + 0.2 * m, bark[1] * (1 - m) + 0.27 * m, bark[2] * (1 - m) + 0.14 * m, 1.0))
-            face(wood, vs, cs, [(k / seg * 3.0, i * 0.5)] * 4)
+            face(wood, vs, cs, [(k / seg * 3.0, i * 0.5), ((k + 1) / seg * 3.0, i * 0.5), ((k + 1) / seg * 3.0, (i + 1) * 0.5), (k / seg * 3.0, (i + 1) * 0.5)])
+    # its far end sawn off where the wood took it (a closed end, pale heartwood: it was open)
+    endc = sum((v.co for v in rings[-1]), Vector()) / seg
+    ev = wood.bm.verts.new(endc + Vector((0.15, 0, 0)))
+    for k in range(seg):
+        face(wood, [rings[-1][k], rings[-1][(k + 1) % seg], ev], [(0.46, 0.38, 0.28, 1.0)] * 3)
     for b in range(5):
         t = 0.2 + 0.15 * b
         c = Vector((1.0 + t * 22.0, 0.0, 2.7 - 0.6 * t))
@@ -261,6 +276,20 @@ def hollow():
     for j in range(4):
         for k in range(seg):
             vs = [rings[j][k], rings[j + 1][k], rings[j + 1][(k + 1) % seg], rings[j][(k + 1) % seg]]
+            face(earth, vs, [earth_col(v.co) for v in vs])
+    # the plate's back, toward the trunk (1 Dec: a one-sided disc, its back magenta on the audit sheet): a second, domed face of
+    # earth 0.7-1.4 m behind, joined to the front at the ragged rim, so the plate is a solid slab
+    back = [rings[4]]
+    for j in (3, 2, 1, 0):
+        rb = []
+        for k in range(seg):
+            v = rings[j][k].co
+            th = 0.7 + 0.7 * (1.0 - (j / 4.0) ** 2)
+            rb.append(earth.bm.verts.new(Vector((v.x + th, v.y * 0.98, ctr.z + (v.z - ctr.z) * 0.98))))
+        back.append(rb)
+    for j in range(4):
+        for k in range(seg):
+            vs = [back[j][k], back[j][(k + 1) % seg], back[j + 1][(k + 1) % seg], back[j + 1][k]]
             face(earth, vs, [earth_col(v.co) for v in vs])
     # roots: a fan of them out of the plate's rim and face, each a tapering curve that arches out and down into the
     # ground, splitting into rootlets; the big ones over the hut make its rafters
@@ -310,16 +339,19 @@ def hollow():
         for t in range(rnd.randint(1, 3)):
             gnarl(start + rad * rnd.uniform(0.2, 0.8), rad + tang * rnd.uniform(-0.8, 0.8), tang, rnd.uniform(0.6, 1.5), 0.05, steps=5, sag=0.2)
         k += 1
-    # soil still clinging in the roots: clods on the plate's face
+    # soil still clinging in the roots: clods on the plate's face, half sunk in it (30 Nov tour, 126: set at the middle's
+    # depth they stood up to 0.7 m proud of the dished face out at the rim, light showing behind them)
+    def surf(rr):
+        return -0.8 * (1.0 - (rr / R) ** 2)
     for i in range(18):
         aa = rnd.uniform(0, 2 * math.pi)
         rr = rnd.uniform(0.6, 4.8)
-        box(earth, ctr + Vector((-0.75 - rnd.uniform(0, 0.4), math.cos(aa) * rr, math.sin(aa) * rr * 0.75)), (rnd.uniform(0.4, 0.9), rnd.uniform(0.5, 1.1), rnd.uniform(0.4, 0.9)),
+        box(earth, ctr + Vector((surf(rr) - rnd.uniform(0.05, 0.2), math.cos(aa) * rr, math.sin(aa) * rr * 0.75)), (rnd.uniform(0.4, 0.9), rnd.uniform(0.5, 1.1), rnd.uniform(0.4, 0.9)),
             yaw=rnd.uniform(0, 3), colour=(0.36, 0.3, 0.23, 1), warp=0.15, seed=i)
     for i in range(14):
         aa = rnd.uniform(0, 2 * math.pi)
         rr = rnd.uniform(0.5, 4.4)
-        p0 = ctr + Vector((-0.75, math.cos(aa) * rr, math.sin(aa) * rr * 0.75))
+        p0 = ctr + Vector((surf(rr) + 0.1, math.cos(aa) * rr, math.sin(aa) * rr * 0.75))        # rooted in the face, not before it
         gnarl(p0, Vector((-1.0, rnd.uniform(-0.4, 0.4), rnd.uniform(-0.5, 0.1))), Vector((0, 1, 0)), rnd.uniform(0.4, 1.2), rnd.uniform(0.07, 0.16), steps=4, sag=0.2)
     for yy in (-1.6, 0.2, 1.8):
         root(ctr + Vector((-0.7, yy, 1.6)), Vector((-6.2, yy * 0.4, 0.0)), 2.2, 0.38, 0)
@@ -341,18 +373,25 @@ def hollow():
     for sy in (-1, 1):
         tmp = [Vector((hx - hd / 2 - 0.5, 0.0, hh + 1.3)), Vector((hx + hd / 2 + 0.3, 0.0, hh + 1.3)),
                Vector((hx + hd / 2 + 0.3, sy * (hw / 2 + 0.5), hh - 0.1)), Vector((hx - hd / 2 - 0.5, sy * (hw / 2 + 0.5), hh - 0.1))]
+        # 30 cm of thatch, closed all round (1 Dec: a single sheet, its underside magenta on the audit sheet)
         vs = [thatch.bm.verts.new(v) for v in tmp]
+        lo = [thatch.bm.verts.new(v - Vector((0, 0, 0.3))) for v in tmp]
         face(thatch, vs if sy > 0 else list(reversed(vs)), (0.34, 0.3, 0.2, 1))
+        face(thatch, list(reversed(lo)) if sy > 0 else lo, (0.22, 0.19, 0.13, 1))
+        for q in range(4):
+            q2 = (q + 1) % 4
+            face(thatch, [vs[q2], vs[q], lo[q], lo[q2]] if sy > 0 else [vs[q], vs[q2], lo[q2], lo[q]], (0.28, 0.24, 0.16, 1))
         for k, t in enumerate((0.0, 0.33, 0.66)):
             a = tmp[0].lerp(tmp[3], t)
             b = tmp[1].lerp(tmp[2], t)
             tube(thatch, [a + Vector((0, 0, 0.12)), b + Vector((0, 0, 0.12))], 0.07, (0.3, 0.27, 0.18, 1), seg=5)
-    # chimney of stacked stones beside the plate
+    # chimney of stacked stones beside the plate, outside the hut's side wall and clear of the eave (30 Nov tour, 126: it stood
+    # inside the hut, through its roof)
     z = 0.0
     k = 0
     while z < hh + 2.0:
         ch = rnd.uniform(0.22, 0.32)
-        box(stone, (hx + hd / 2 - 0.3, hw / 2 - 0.5, z + ch / 2), (0.7, 0.7, ch - 0.02), yaw=rnd.uniform(-0.1, 0.1), colour=(0.42, 0.4, 0.36, 1), warp=0.05, seed=k)
+        box(stone, (hx + hd / 2 - 0.3, hw / 2 + 0.95, z + ch / 2), (0.7, 0.7, ch - 0.02), yaw=rnd.uniform(-0.1, 0.1), colour=(0.42, 0.4, 0.36, 1), warp=0.05, seed=k)
         z += ch
         k += 1
     return [("Hollow", "daub", earth), ("Hollow", "timber", wood), ("Hollow", "hewn", stone), ("Hollow", "thatch", thatch), ("Hollow", "wax", glow)]

@@ -1,34 +1,24 @@
 extends Node3D
-## THE FOLK (r-round "villager acts"): the ambient people of Hearthward that the village's own cast does not cover, kept
-## by one node. Thirteen people are built once (progressively, a frame apart, once the Realm is up: the mesh is a
-## GenCache hit after the first run) and then only woken and slept by distance:
-##   a sweeper at the Keg's step, a fiddler and a dancer in the street before it, a porter with a sack, a water-bearer,
-##   three children (tag, then hide and seek), a watchman with a lantern, a mourner at the graves, a net-mender, and
-##   two people talking on logs by the green.
-## They answer the night: a wave at the wanderer (readier the better the village regards him, from the village's
-## restorations), a nod to a passer-by, a look up at the eclipse, a run for the Keg when the Gloom tide rises (they
-## vanish into the door and come out of it again when it breaks).
+## THE FOLK (r-round "villager acts"): the ambient people of Hearthward the village's own cast does not cover, kept by one node.
+## Built once (progressively, a frame apart, once the Realm is up), then only woken and slept by distance: a sweeper, a fiddler,
+## a dancer, a porter, a water-bearer, three children (tag, hide and seek), a watchman, a mourner, a net-mender, two talkers on logs.
+## They answer the night: a wave at the wanderer (readier the better the village regards him), a nod to a passer-by, a look up at
+## the eclipse, a run for the Keg when the Gloom tide rises.
 ## (30 Nov) What changed with the audit (docs: audit 03):
-##   the Living Night setting (Settings.night_life, mirrored as night_registry `enabled`) no longer empties the towns: off, it
-##     thins the crowd (every other nameless person stays in) and wakes people nearer (THIN_WAKE): cost, not content (NPC-5);
-##   the folk have bodies (folk_actor.gd: a capsule on PROPS, as the villagers): the wanderer and the horse no longer walk
-##     through them (NPC-2);
+##   the Living Night setting off (Settings.night_life) thins the crowd and wakes people nearer (THIN_WAKE): cost, not content (NPC-5);
+##   the folk have bodies (folk_actor.gd: a capsule on PROPS): the wanderer and the horse no longer walk through them (NPC-2);
 ##   a fight or a spell near them is a fright (`ctx.fright`: a blow, a cast, the wanderer hurt, a kill), answered as a foe is:
 ##     hush and look within FRIGHT_HUSH, the timid run in within FRIGHT_SHELTER (folk_trades.gd), as the dogs and the birds do (NPC-9);
 ##   the rain is settle_clock.gd's one rule (`ctx.rain`), the race at the Hearthward rail draws watchers (`ctx.race`);
 ##   the stalls, the smithies and the logs are the valley's own models (art/models/props: market_stall_a/b/c, works_smithy,
 ##     camp_log), the smith's forge has a hearth and a fire you can see, banked when he sleeps, and its registry row with it
 ##     (NPC-6/NPC-7: pillar 2, no glow from nothing); a stall-keeper sells (trade_spot.gd, village_shop.gd stall_*);
-##   the towns' folk are dressed for their town (settle_crowd.gd `dress`; the roles each town keeps by its own number, not a
-##     string hash: reedholm and fallowmere had come out the same), and nobody is anybody's twin (NPC-3);
-##   at the tide's end people come out of the doors they went in by, out of view where they are seen, not set back on their
-##     marks in plain sight (NPC-11);
-##   a town seen from the road has its lanterns (NPC-15): every lantern-bearer (the watchman, the lamplighters, the guards) is a
-##     warm point past the rigs' fade, the road lanterns' own shader (wayfarer_lamp.gdshader), one small MultiMesh.
+##   the towns' folk are dressed for their town (settle_crowd.gd `dress`, roles by the town's own number), nobody is anyone's twin (NPC-3);
+##   at the tide's end people come out of the doors they went in by, out of view, not set back on their marks in plain sight (NPC-11);
+##   a town seen from the road has its lanterns: each lantern-bearer is a warm point past the rigs' fade (wayfarer_lamp.gdshader) (NPC-15);
 ## Cost: nothing runs for a person beyond SLEEP_R metres; awake, each person poses at the villagers' distance rates and eases
-## between poses (folk_actor.gd), no allocation per frame. Rigs are never built mid-play after the first seconds. Load by path
-## (no class_name).
-
+## Cost: nothing runs for a person beyond SLEEP_R metres; awake, each person poses at the villagers' distance rates and eases between
+## poses (folk_actor.gd), no allocation per frame; rigs are never built mid-play after the first seconds. Load by path (no class_name).
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Actor := preload("res://core/life/folk/folk_actor.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
@@ -39,6 +29,7 @@ const Clock := preload("res://core/life/settle/settle_clock.gd")
 const Sites := preload("res://core/life/settle/settle_sites.gd")
 const Crowd := preload("res://core/life/settle/settle_crowd.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")      ## the modelled props' meshes and materials (art/models/props)
 const LifeKit := preload("res://core/life/wildlife/life_kit.gd")        ## (the far lanterns' quad)
 
@@ -203,7 +194,8 @@ func _build_step(delta: float) -> void:
 	var a := Actor.new()
 	a.setup(String(d.id), String(d.role), d.look, ctx)
 	add_child(a)
-	var at: Vector2 = d.at
+	var at := _off_walk(d.at as Vector2, float(d.face), String(d.role) == "trader")
+	d["at"] = at
 	a.global_position = Vector3(at.x, _ground(at), at.y)
 	a.gy = a.global_position.y
 	a.rotation.y = float(d.face)
@@ -551,12 +543,7 @@ func _free_spot(c: Vector2, start: float, pair: float) -> Vector2:
 	if world == null:
 		return Vector2.INF
 	var space := world.direct_space_state
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.5
-	shape.height = 1.8
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.collision_mask = Layers.WORLD | Layers.PROPS
+	var q := _body_q()
 	var r := start
 	while r < 18.0:
 		for k in 12:
@@ -568,10 +555,44 @@ func _free_spot(c: Vector2, start: float, pair: float) -> Vector2:
 	return Vector2.INF
 
 
-func _clear(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, p: Vector2) -> bool:
-	var gy := _ground(p)
+static func _body_q() -> PhysicsShapeQueryParameters3D:          # a standing person: 0.5 m by 1.8 m, on WORLD and PROPS
+	var shape := CapsuleShape3D.new()                                 # (radius 0.5 is the default)
+	shape.height = 1.8
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	return q
+
+
+func _clear(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, p: Vector2, face := 0.0, stall := false) -> bool:
+	if _walk_gap(p, face, stall) < WALK_OFF:                         # (W1: folk stood on the walks, the villagers walked through them)
+		return false
+	var gy := _ground(p)       # (1 Dec, tour C 180/229: the netmender knelt on Lastlight inn's roof) over 2.5 m above the land: a roof
 	q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 1.0, p.y))
-	return space.intersect_shape(q, 1).is_empty()
+	return gy - preload("res://core/world/realm/realm_land.gd").height_at(p.x, p.y) <= 2.5 and space.intersect_shape(q, 1).is_empty()
+
+
+const Yards := preload("res://core/world/realm/settlement_yards.gd")   ## its _town_walk_dist: every villagers' walk
+const WALK_OFF := 0.9                ## a person stands no nearer than this to a villagers' walk (_clear, _off_walk)
+func _off_walk(p: Vector2, face := 0.0, stall := false) -> Vector2:   # `p` moved the least way (to 4 m) to a clear spot off every walk (W1)
+	if _walk_gap(p, face, stall) >= WALK_OFF:
+		return p
+	var space := get_world_3d().direct_space_state                   # (built from _build_step, in the tree)
+	var body := _body_q()
+	for r: float in [0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 3.2, 4.0]:
+		for k in 12:
+			var q := p + Vector2.from_angle(TAU * float(k) / 12.0) * r
+			if _clear(space, body, q, face, stall):     # (off the walk, and not into a wall or a stall)
+				return q
+	return p
+
+
+static func _walk_gap(p: Vector2, face: float, stall: bool) -> float:   # a trader's: his whole stall's (_stall: 3 m, both ends; W43)
+	var d := Yards._town_walk_dist(p)
+	var fwd := Vector2(-sin(face), -cos(face))
+	for c: Vector2 in ([Vector2(-1.5, -0.5), Vector2(1.5, -0.5), Vector2(-1.5, 1.3), Vector2(1.5, 1.3)] if stall else []):
+		d = minf(d, Yards._town_walk_dist(p + fwd.orthogonal() * c.x + fwd * c.y))
+	return d
 
 
 func _ground(at: Vector2) -> float:
@@ -953,7 +974,7 @@ func _on_boss_slain(_id: String) -> void:
 
 ## A trader's stall (30 Nov, NPC-6/NPC-7): the square's modelled stall (art/models/props/market_stall_a/b/c.glb, made by
 ## tools/blender/props_market.py: posts, a plank back, a counter, a striped cloth awning, goods; its front on +z), set round the
-## trader so he stands behind the counter facing the street; a body for the counter and the back; and the trader sells
+## trader so he stands behind the counter facing the street; bodies for the counter, back and awning (Shelter); and he sells
 ## (trade_spot.gd: village_shop.gd stall_<settlement>_<n>). It was a bark-textured box under the net-mender's net.
 func _stall(a: Variant, at: Vector2, face: float) -> void:
 	var fwd := Vector2(-sin(face), -cos(face))
@@ -962,8 +983,7 @@ func _stall(a: Variant, at: Vector2, face: float) -> void:
 	var sid := String(a.data.get("group", "h"))
 	var n := int(a.data.get("stall", 0))
 	_place_parts(SiteProps.parts(String(STALLS[absi(hash(sid)) % STALLS.size()])), o, yaw, 70.0)
-	_solid(o, yaw, Vector3(3.0, 0.95, 0.85), 0.5)                     # the counter
-	_solid(o, yaw, Vector3(3.0, 2.0, 0.12), -0.86)                    # the plank back
+	Shelter.stall_bodies(self, [global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), Vector3(o.x, _ground(o), o.y))])   # counter, back, awning (1 Dec: the rain's shelter finds the cloth)
 	var spot: Node3D = (load("res://core/life/folk/trade_spot.gd") as GDScript).new()
 	spot.name = "Trade"
 	spot.set("who", "stall_%s_%d" % [sid, n])

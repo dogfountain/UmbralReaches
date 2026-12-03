@@ -14,6 +14,14 @@ uniform vec3 col_lilac = vec3(0.663, 0.545, 1.000); // lilac  #A98BFF
 uniform vec3 col_hex   = vec3(0.753, 0.302, 1.000); // hex    #C04DFF
 uniform vec3 vortex_dir = vec3(0.0, 0.35, -1.0);
 uniform vec3 moon_dir   = vec3(0.6, 0.45, -0.4);
+// (F0, 2 Dec) the moon's course as a global (light_director.gd `moon_dir_w`): moon_course.gd wrote the uniform above every
+// half degree of the course, and every uniform write re-baked the radiance (the ~20 ms frame about every 32 s). A global
+// write re-bakes nothing: the sky and the half-res pass follow it each frame; the radiance keeps the moon of its last bake
+// (a tenth of a degree a few seconds old in the reflections). The uniform stands until the global is first set.
+global uniform vec3 moon_dir_w;
+vec3 moon_now() {
+    return dot(moon_dir_w, moon_dir_w) > 0.25 ? moon_dir_w : moon_dir;
+}
 uniform float twist = 3.8;          // arm tightness
 uniform float arm_scale = 3.4;      // size of the star clouds
 uniform float detail_scale = 9.0;   // fine filaments
@@ -149,7 +157,7 @@ void sky() {
         // the band follows the moon: silver-lilac on its side, a deeper teal-blue away from it, so the far land
         // (fog takes this radiance) goes warm-pale toward the moon and cool-dark the other way; same mean light
         vec2 hd = normalize(EYEDIR.xz + vec2(1e-4));
-        vec2 mh = normalize(moon_dir.xz + vec2(1e-4));
+        vec2 mh = normalize(moon_now().xz + vec2(1e-4));
         float toward = dot(hd, mh) * 0.5 + 0.5;
         vec3 band = mix(vec3(0.052, 0.098, 0.168), vec3(0.108, 0.122, 0.178), toward);
         // haze is densest low and thins with height: peaks (higher in the sky than the valley floor) take a
@@ -181,7 +189,7 @@ void sky() {
         col += vec3(0.30, 0.34, 0.52) * mw * 0.05 * above_h;   // the band's own soft light
         col += col_rift * dust * 0.02 * above_h;              // (unmasked until 30 Nov: it showed under the horizon and through the cloud)
         // a faint high haze, streaked, that the moon silvers near itself (what the moon lights; the cloud deck is the weather's)
-        vec3 mdh = normalize(moon_dir);
+        vec3 mdh = normalize(moon_now());
         vec2 cp = EYEDIR.xz / (EYEDIR.y + 0.45);
         float cir = smoothstep(0.5, 0.85, noise(vec2(cp.x * 1.4, cp.y * 4.5) + sky_time * 0.0025));
         float cir_lit = 0.25 + 3.0 * pow(max(dot(EYEDIR, mdh), 0.0), 8.0);
@@ -202,7 +210,7 @@ void sky() {
         vec3 stars = sky_star_layer(EYEDIR, 150.0, 0.012, sky_time);
         stars += sky_star_layer(EYEDIR, 420.0, 0.035 + 0.06 * mw, sky_time) * 0.34;
         col += stars * above * 0.8;
-        vec3 md = normalize(moon_dir);
+        vec3 md = normalize(moon_now());
         float mu = max(dot(EYEDIR, md), 0.0);
         if (mu > 0.5) {   // the moon's disc, halo, streaks and ghost fall to nothing (pow 10 at 0.5 is 0.001) away from it: the sky's other pixels skip them
             vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));

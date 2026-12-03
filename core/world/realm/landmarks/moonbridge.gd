@@ -55,6 +55,9 @@ func _run(root: Node) -> void:
 	var ring_local := Vector3(APERTURE.x + dir.x * drop, 0.0, APERTURE.z + dir.z * drop)
 	var ring := xf * ring_local
 	ring.y = maxf(WK.h(ring.x, ring.z), g - 1.5) + 0.15
+	# (1 Dec, the tour: the ring's flat paved disc, 7 m round, stood on the crest's slope, its downhill slabs hung over the grass with
+	# the sky under them) the ground under the disc is levelled to its foot (the stamp cuts and fills a terrace, easing out round it)
+	WorldLanes.register_terrace("moonbridge_ring_pad", Vector2(ring.x, ring.z), 7.6, ring.y + 0.03)
 
 	var k := WK.new()
 	k.setup(root, "MoonbridgeRing", 4301)

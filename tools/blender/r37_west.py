@@ -20,6 +20,7 @@ import bpy
 import bmesh
 import math
 import os
+import random
 import sys
 from mathutils import Vector, Matrix, Quaternion, noise
 
@@ -556,8 +557,13 @@ def build_debris(P, seed=8):
         s = rnd.uniform(1.8, 5.0)
         for part in range(rnd.randint(1, 3)):
             ox, oy = rnd.uniform(-2, 2), rnd.uniform(-2, 2)
-            box(P, "stone", (x + ox, y + oy, -s * 0.12), (s * rnd.uniform(0.8, 1.6), s * rnd.uniform(0.7, 1.4), s * rnd.uniform(0.5, 1.0)),
-                yaw=rnd.random() * 6.28, pitch=rnd.uniform(-0.3, 0.3), roll=rnd.uniform(-0.3, 0.3))
+            sz = (s * rnd.uniform(0.8, 1.6), s * rnd.uniform(0.7, 1.4), s * rnd.uniform(0.5, 1.0))
+            rot = dict(yaw=rnd.random() * 6.28, pitch=rnd.uniform(-0.3, 0.3), roll=rnd.uniform(-0.3, 0.3))
+            # (30 Nov tour, 110: the siege tower stands at about (-12.8, 37.3) in this frame and this heap went through its
+            # side; the draws are kept so the other heaps stay where they were)
+            if (x, y) == (-10, 38):
+                continue
+            box(P, "stone", (x + ox, y + oy, -s * 0.12), sz, **rot)
 
 
 def asset_statue():
@@ -641,29 +647,51 @@ def asset_mill():
     # shutters
     for (x, y) in ((-17.0, 3.9), (-12.0, 3.9), (-17.0, -3.9), (-12.0, -3.9)):
         box(P, "timber", (x, y, 5.0), (1.1, 0.12, 1.3))
-    # sluice flume: a trough on trestles from the weir's pond over the wheel's top
+    # the wheel's race (1 Dec, Luke: "goes straight through a brick wall", "not even in the water"): the wheel turns in a stone race
+    # along the east wall (its plane parallel to the wall, 0.11 clear of the timber face at x -9.7), its axle through a bearing
+    # block into the wall and out to a post on the race's outer wall. A backshot wheel: the flume comes in from the pond (+Y) and
+    # pours onto the wheel's near side just short of its crown, the buckets go down on that side and up out of the water on the
+    # far side, the tail water runs on (-Y) and turns east under the mill's north end to the river. The weir's west wing wall
+    # (r37_weir.glb, moved 1.4 east) closes the race's outer side where the river runs beside it. The water itself is drawn by the
+    # game (realm_pois_west_marches.gd _mill_race): its surface at z 0.65, the race floor's top 0.2.
+    WX = -8.75                                                            # the wheel's plane (axle along X); its faces -9.59 / -7.91
+    WZ = 3.75                                                             # its axle: the rim's foot at 0.38, 0.27 in the water
+    box(P, "ashlar", (-8.475, 0.0, -0.3), (3.05, 8.8, 1.0))               # the race floor, x -10 .. -6.95, y -4.4 .. 4.4
+    box(P, "ashlar", (-5.775, -4.7, -0.3), (2.35, 1.4, 1.0))              # the tail's floor, east to x -4.6
+    box(P, "ashlar", (-7.2, 1.95, 0.1), (0.5, 3.9, 1.8))                  # the outer wall (x -7.45 .. -6.95), y 0 .. 3.9; the weir's wing on
+    box(P, "ashlar", (-8.475, 4.15, 0.1), (3.05, 0.5, 1.8))               # the head wall
+    box(P, "ashlar", (-10.25, -4.7, 0.1), (0.5, 2.2, 1.8))                # the tail's west wall, past the mill's corner
+    box(P, "ashlar", (-7.55, -5.6, 0.1), (6.4, 0.4, 1.8))                 # the tail's north wall, x -10.5 .. -4.35
+    box(P, "ashlar", (-5.46, -3.8, 0.1), (1.72, 0.4, 1.8))                # its south wall, from the wing's end east
+    # the bearings: a block let into the wall (the axle goes on into the mill) and a post with its block on the outer wall
+    box(P, "ashlar", (-9.79, 0.0, WZ), (0.3, 1.0, 1.0))                   # face at -9.64 (the spokes turn at -9.55)
+    cyl(P, "iron", (-9.66, 0.0, WZ), (-9.63, 0.0, WZ), 0.42, seg=12)      # its iron cap round the axle
+    beam(P, "timber", (-7.2, 0.0, 0.9), (-7.2, 0.0, WZ - 0.25), 0.34)
+    box(P, "timber", (-7.2, 0.0, WZ), (0.4, 0.62, 0.56))
+    box(P, "iron", (-7.2, 0.0, WZ + 0.3), (0.44, 0.66, 0.06))             # the bearing's iron cap
+    # the flume: a trough on trestles from the pond to just short of the crown, narrower than the wheel (the roof's eave
+    # stands at x -9.1 under its line), its floor 0.15 over the rim's top
+    FZ = WZ + 3.37 + 0.15
+    box(P, "timber", (-8.55, 5.45, FZ), (0.96, 9.9, 0.2))                 # y 0.5 .. 10.4
+    for s in (-1, 1):
+        box(P, "timber", (-8.55 + s * 0.42, 5.45, FZ + 0.32), (0.12, 9.9, 0.48))
     for k in range(4):
-        x = -8.0 + 0.0
-        beam(P, "timber", (-8.2, 3.2 + 1.7 * k, 0.0), (-8.2, 3.2 + 1.7 * k, 4.6 - 0.1 * k), 0.3)
-    box(P, "timber", (-8.2, 6.6, 4.9), (1.6, 7.6, 0.2))
-    for s in (-1, 1):
-        box(P, "timber", (-8.2 + s * 0.8, 6.6, 5.35), (0.15, 7.6, 0.75))
-    # the wheel's housing: the race below, stone walls
-    for s in (-1, 1):
-        box(P, "ashlar", (-8.2, s * 1.0, 0.7), (0.5, 0.6, 1.4)) if False else None
-    box(P, "ashlar", (-8.2, -2.2, -0.6), (4.6, 0.8, 2.6))
-    box(P, "ashlar", (-8.2, 2.2, -0.6), (4.6, 0.8, 2.6))
+        y = 4.2 + 1.7 * k
+        for s in (-1, 1):
+            beam(P, "timber", (-8.55 + s * 0.55, y, -0.4), (-8.55 + s * 0.38, y, FZ - 0.1), 0.24)
+        beam(P, "timber", (-8.55 - 0.5, y, FZ - 0.25), (-8.55 + 0.5, y, FZ - 0.25), 0.2)
+        beam(P, "timber", (-8.55 - 0.5, y, 1.6), (-8.55 + 0.5, y, FZ - 0.4), 0.14)
     # the weir: a stone spillway across the river (x -8 .. 8), a timber apron, wing walls
     box(WP, "ashlar", (0.0, 0.0, -0.9), (17.0, 3.6, 2.2))
     box(WP, "ashlar", (0.0, 0.2, 0.05), (17.0, 1.2, 0.25), pitch=0.0)
     box(WP, "ashlar", (0.0, -2.6, -1.5), (17.0, 2.4, 1.0))
     for k in range(9):
         beam(WP, "timber", (-8 + 2 * k, 1.9, -0.2), (-8 + 2 * k, 1.9, 1.6), 0.3)       # the stop-log posts
-    box(WP, "ashlar", (-9.4, 0, 0.6), (2.0, 5.0, 2.6))
+    box(WP, "ashlar", (-8.0, 0, 0.6), (2.0, 5.0, 2.6))                   # (1 Dec: 1.4 east, clear of the mill's wheel)
     box(WP, "ashlar", (9.4, 0, 0.6), (2.0, 5.0, 2.6))
     # wheel: rim rings, spokes, buckets (an overshot wheel, 6.4 m across, 1.5 m wide), axle along Y
     R = 3.2
-    c = Vector((-8.2, 0.0, 3.4))
+    c = Vector((0.0, 0.0, 0.0))                                          # built about its axle (Y), turned onto X below
     for yy in (-0.7, 0.7):
         for k in range(24):
             a0, a1 = math.tau * k / 24, math.tau * (k + 1) / 24
@@ -678,15 +706,15 @@ def asset_mill():
         bpos = c + Vector((math.cos(a) * (R - 0.1), 0, math.sin(a) * (R - 0.1)))
         box(W, "timber", bpos, (0.12, 1.45, 0.7), pitch=0.0, yaw=0.0) if False else None
         beam(W, "timber", c + Vector((math.cos(a) * (R - 0.55), 0, math.sin(a) * (R - 0.55))), c + Vector((math.cos(a + 0.25) * R, 0, math.sin(a + 0.25) * R)), 1.45, 0.07)
-    cyl(W, "iron", c + Vector((0, -1.4, 0)), c + Vector((0, 1.4, 0)), 0.3, seg=12)
+    cyl(W, "iron", c + Vector((0, -1.45, 0)), c + Vector((0, 1.6, 0)), 0.3, seg=12)        # -X: 0.6 into the wall; +X: through the post
     cyl(W, "timber", c + Vector((0, -0.6, 0)), c + Vector((0, 0.6, 0)), 0.6, seg=12)
     bpy.ops.object.select_all(action='DESELECT')
     mill = finish(P, "Mill")
     wheel = finish(W, "Wheel")
-    # the wheel's origin on its axle (so it turns about it)
+    # the wheel's origin on its axle, turned so the axle runs into the wall (local Y -> world +X: the game turns it about Y)
     for o in wheel:
-        o.data.transform(Matrix.Translation(-c))
-        o.location = c
+        o.location = (WX, 0.0, WZ)
+        o.rotation_euler = (0.0, 0.0, -math.pi * 0.5)
     col = make_collision(mill, "Mill", 1.0)
     export(mill + wheel + [col], os.path.join(MODELS, "r37_mill.glb"), "mill")
     weir = finish(WP, "Weir")
@@ -702,33 +730,94 @@ def asset_bridge():
     # span 11.2) meeting on a pier at 0; the springline at z -4.6, the arch crowns at about -1.0
     span, rise, Z0, T = 11.2, 3.6, -4.6, 1.0
     cxs = (-6.3, 6.3)
+    # (1 Dec, the model eye review: the rings were 15 rotated cubes an arch, overlapping in open slivers, over a spandrel of
+    # 0.7 m box columns. Now each ring is cut stones: wedges between the intrados and the extrados ellipses, a 12 mm joint,
+    # the face stones 4 cm proud of the spandrel; the spandrel is one walled body down to the extrados)
+    def hexa(key, cs):
+        bm = P.of(key)
+        vs = [bm.verts.new(c) for c in cs]
+        for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            bm.faces.new([vs[i] for i in f])
+
+    a_in, b_in = span / 2, rise
+    a_out, b_out = span / 2 + T, rise + T * rise / (span / 2)
+
+    def ell(cx, a_, b_, t):
+        return (cx - math.cos(t) * a_, Z0 + math.sin(t) * b_)
+
+    rr = random.Random(37)
     for cx in cxs:
-        n = 15
+        n = 21
         for k in range(n):
-            am = math.pi * (k + 0.5) / n
-            r_in, r_out = span / 2, span / 2 + T
-            m_in = Vector((cx - math.cos(am) * r_in, 0, Z0 + math.sin(am) * rise))
-            m_out = Vector((cx - math.cos(am) * r_out, 0, Z0 + math.sin(am) * (rise + T * rise / (span / 2))))
-            d = m_out - m_in
-            ang = math.atan2(d.z, d.x)
-            M = Matrix.Translation((m_in + m_out) * 0.5) @ Matrix.Rotation(-ang, 4, 'Y') @ Matrix.Diagonal((d.length * 1.04, 4.4, 1.25, 1.0))
-            bmesh.ops.create_cube(P.of("ashlar"), size=1.0, matrix=M)
-    # spandrel fill in columns, from the arch's outer ring up to the deck's underside; solid at the pier and abutments
-    xi = -13.6
-    while xi < 13.6:
+            t0 = math.pi * k / n + (0.003 if k else 0.0)                       # (2 Dec: joints >= 2 cm, the 12 mm ones were within the
+            t1 = math.pi * (k + 1) / n - (0.003 if k < n - 1 else 0.0)         # flicker pass's 8 mm and lost faces: open stones)
+            proud = 0.04 + rr.uniform(-0.01, 0.015)
+            tail = rr.uniform(-0.06, 0.1) if k % 2 else 0.0                  # alternate stones run deeper into the spandrel
+            cs = []
+            for (a_, b_) in ((a_in, b_in), (a_out + tail, b_out + tail * rise / (span / 2))):
+                for t in (t0, t1):
+                    x, z = ell(cx, a_, b_, t)
+                    cs.append((x, z))
+            # corners: bit0 t, bit1 in/out, bit2 y
+            pts = []
+            for yy in (-2.2 - proud, 2.2 + proud):
+                for (x, z) in cs:
+                    pts.append(Vector((x, yy, z)))
+            hexa("ashlar", pts)
+        # the mortar bed behind the ring's joints (2 Dec: through the 12 mm joints the eye met nothing): a closed band just inside
+        # the intrados and short of the extrados, in 42 pieces
+        m_ = 42
+        for k in range(m_):
+            t0, t1 = math.pi * k / m_, math.pi * (k + 1) / m_
+            cs = []
+            for (a_, b_) in ((a_in + 0.03, b_in + 0.03), (a_out - 0.08, b_out - 0.08)):
+                for t in (t0, t1):
+                    cs.append(ell(cx, a_, b_, t))
+            hexa("ashlar", [Vector((x, yy, z)) for yy in (-2.17, 2.17) for (x, z) in cs])
+        # the springers' bed stones under each ring's feet
+        for sx in (-1, 1):
+            x = cx + sx * (a_in + T * 0.5)
+            box(P, "ashlar", (x, 0.0, Z0 - 0.2), (T + 0.3, 4.6, 0.4))
+    # the spandrel: one walled body from the deck's underside down to the rings' extrados (and the ground past the abutments)
+    def zb_at(xi):
         zb = -7.0
         for cx in cxs:
             dx = abs(xi - cx)
-            ro = span / 2 + T
-            if dx < ro:
-                zb = max(zb, Z0 + (rise + T * rise / (span / 2)) * math.sqrt(max(0.0, 1.0 - (dx / ro) ** 2)))
-        if zb < -0.4:
-            box(P, "ashlar", (xi, 0.0, (zb - 0.4) * 0.5), (0.72, 4.4, -0.4 - zb))
-        xi += 0.7
-    box(P, "ashlar", (0.0, 0.0, -0.2), (28.0, 4.4, 0.4))                    # the deck's stones
+            if dx < a_out:
+                zb = max(zb, Z0 + b_out * math.sqrt(max(0.0, 1.0 - (dx / a_out) ** 2)) - 0.03)
+        return min(zb, -0.46)
+
+    xs = [-14.0 + 0.2 * i for i in range(141)]
+    bm = P.of("ashlar")
+    fr = [[bm.verts.new((x, yy, -0.4)) for x in xs] for yy in (-2.2, 2.2)]
+    bo = [[bm.verts.new((x, yy, zb_at(x))) for x in xs] for yy in (-2.2, 2.2)]
+    for i in range(len(xs) - 1):
+        bm.faces.new((fr[0][i], fr[0][i + 1], bo[0][i + 1], bo[0][i]))             # the -y face
+        bm.faces.new((fr[1][i + 1], fr[1][i], bo[1][i], bo[1][i + 1]))             # the +y face
+        bm.faces.new((bo[0][i], bo[0][i + 1], bo[1][i + 1], bo[1][i]))             # the underside along the rings
+        bm.faces.new((fr[1][i], fr[1][i + 1], fr[0][i + 1], fr[0][i]))             # the top (under the deck)
+    for j in (0, -1):
+        bm.faces.new((fr[0][j], bo[0][j], bo[1][j], fr[1][j]))
+    # a string course along each face at the deck's foot
+    for s_ in (-1, 1):
+        box(P, "ashlar", (0.0, s_ * 2.27, -0.5), (28.0, 0.2, 0.16))            # (2 Dec: 3 cm lower, its top was 1 cm under the deck stones: the flicker pass opened it)
+    box(P, "ashlar", (0.0, 0.0, -0.2), (28.0, 4.48, 0.4))                   # the deck's stones (2 Dec: 4 cm proud of the spandrel faces, they were coplanar)
+    # (2 Dec, the deck read as one plain slab: a kerb of long stones along each parapet's foot, the parapet's coping laid as
+    # separate weathered stones with a drip under each edge, and a plinth course where the parapet meets the deck)
+    rk = random.Random(41)
     for s in (-1, 1):
-        box(P, "ashlar", (0.0, s * 2.0, 0.55), (28.0, 0.5, 0.95))            # parapets
-        box(P, "ashlar", (0.0, s * 2.0, 1.1), (28.2, 0.7, 0.18))             # coping
+        box(P, "ashlar", (0.0, s * 2.0, 0.57), (28.0, 0.5, 1.0))             # parapets (top 4 cm up into the coping: no near-coplanar faces)
+        x = -14.1
+        while x < 14.1:                                                      # the coping, stone by stone
+            ln = min(rk.uniform(0.9, 1.4), 14.1 - x)
+            box(P, "ashlar", (x + ln / 2, s * 2.0, 1.1 + rk.uniform(-0.01, 0.01)), (ln - 0.02, 0.7, 0.18), yaw=rk.uniform(-0.006, 0.006))
+            x += ln
+        box(P, "ashlar", (0.0, s * 1.72, 0.085), (28.0, 0.12, 0.23))          # the parapet's plinth course (its foot 3 cm into the deck)
+        x = -14.0
+        while x < 14.0:                                                      # the kerb
+            ln = min(rk.uniform(1.6, 2.4), 14.0 - x)
+            box(P, "ashlar", (x + ln / 2, s * 1.53, 0.055), (ln - 0.015, 0.3, 0.17 + rk.uniform(-0.01, 0.01)))
+            x += ln
     for s in (-1, 1):
         box(P, "ashlar", (0.0, s * 2.2, -5.0), (2.6, 1.0, 5.0))              # the pier's cutwaters
     box(P, "ashlar", (0.0, 0.0, -5.0), (2.2, 4.0, 5.0))
@@ -949,11 +1038,12 @@ def asset_tower():
                 continue
             beam(P, "timber", (-2.7 + 1.35 * k, s * 3.0 * 0.86, 14.5), (-2.7 + 1.35 * k, s * 3.0 * 0.86, 15.5), 0.18)
         beam(P, "timber", (-2.9, s * 2.6, 15.45), (2.9, s * 2.6, 15.45), 0.2, 0.18)
-    # wheels
-    for sx in (-3.2, 3.2):
+    # wheels, standing on the ground (30 Nov tour, 110: the axle at 0.7 sank the 0.92 tyre 0.37 m under the pad, so each wheel
+    # drew cut flat; the tower is set 0.1 under its pad's lowest ground): the axle at 1.0, the hubs outside the bottom beam
+    for sx in (-3.36, 3.36):
         for sy in (-2.6, 2.6):
-            cyl(P, "timber", (sx - 0.18, sy, 0.7), (sx + 0.18, sy, 0.7), 0.85, seg=14)
-            cyl(P, "iron", (sx - 0.12, sy, 0.7), (sx + 0.12, sy, 0.7), 0.92, 0.9, seg=14)
+            cyl(P, "timber", (sx - 0.18, sy, 1.0), (sx + 0.18, sy, 1.0), 0.85, seg=24)
+            cyl(P, "iron", (sx - 0.12, sy, 1.0), (sx + 0.12, sy, 1.0), 0.92, 0.9, seg=24)
     # the drawbridge (the +Y face): a plank ramp from the second floor down to the ground, 12 m long (a walkable 26 degrees)
     beam(P, "timber", (-2.0, 3.0, 6.9), (-2.0, 15.0, 0.2), 0.3, 0.25)
     beam(P, "timber", (2.0, 3.0, 6.9), (2.0, 15.0, 0.2), 0.3, 0.25)

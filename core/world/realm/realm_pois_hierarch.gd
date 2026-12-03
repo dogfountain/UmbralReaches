@@ -31,6 +31,8 @@ const STAIR_Z0 := 1.6                                  ## and starts here, climb
 const HAND_LOCAL := Vector3(38.0, 2.7, 37.5)          ## the palm's top, model frame in Godot axes (x along the body, z = -Blender y)
 ## The empty plinth, in the valley he was taken from (it faces south, the way he went).
 const PLINTH_C := Vector2(-321.0, -172.5)
+## The Drowned Shrine in the Sorrow (realm_pois_west_marches.gd _shrine builds it here: keep the two the same).
+const SHRINE_C := Vector2(-311.5, -65.5)
 const PLINTH_Y := 0.2                  ## the model's z 0: the valley floor under it (its foundation is sunk 1.5 m; the ramp's foot, 2.8 m up, lands on the saddle to the south)
 const PLINTH_YAW := 0.0
 ## The haul's logs, left lying south of the ramp's foot (offset from the plinth's centre: x, z, yaw), a few kicked aside.
@@ -132,6 +134,10 @@ static func reserve(space: PhysicsDirectSpaceState3D) -> void:
 	WorldLanes.register_site("r37w_plinth", _bx(PLINTH_C, Vector2(21.0, 19.0)), PLINTH_Y, 60.0)
 	WorldLanes.register_site("r37w_plinth_haul", Rect2(PLINTH_C.x - 9.0, PLINTH_C.y + 19.0, 18.0, 62.0), PLINTH_Y, 60.0)
 	Flora.tree_clear.append([PLINTH_C, 28.0])
+	# the Drowned Shrine's plinth in the shallows (30 Nov): it claimed no ground, so a river crossing (waterworks.gd _site_near)
+	# was laid over it. Claimed like the plinth (9 m: the 6.6 m plinth and its fallen drums): floor the plinth top (as _shrine
+	# builds it), nothing cut
+	WorldLanes.register_site("r37w_shrine", _bx(SHRINE_C, Vector2(4.5, 4.5)), RealmLayout.river_level(SHRINE_C.y) + 0.35, 60.0)
 	Flora.tree_clear.append([PLINTH_C + Vector2(0.0, 50.0), 24.0])
 
 

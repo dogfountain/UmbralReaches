@@ -58,12 +58,45 @@ def is_collision(name):
 # keeps its _LOD1/_LOD2 twins, whose budget is their build's own. The export hook (run.sh, key "") keeps them in every file.
 # G_Coat (Luke, 26 Nov): the wanderer's robe is simulated cloth; reduced 4.5x its skirt's triangles ran 12-19 cm (up to 63) and
 # the cloth drew faceted. Its levels come from tools/blender/wanderer_aaa.py stage_lods (LOD_RATIOS_PART).
-KEEP = {"aaa/wanderer.glb": ("G_Coat",),
+KEEP = {"aaa/wanderer.glb": ("G_Coat",
+                            # (2 Dec) his gloves: cut 4.5x they were mittens whose fingers barely read (666 triangles); rebuilt
+                            # as jointed pieces at their own budget, ~1,800 (tools/blender/aaa/wanderer_gloves.py). And his staff,
+                            # hard surface (the 1 Dec rule: never collapse-cut): its bound grip, cords and iron bands are pieces
+                            # of their own that the cut pinched
+                            "G_GloveL", "G_GloveR", "G_Staff", "G_Gear",       # (and the belt gear: its strap and clasp set right there)
+                            # (2 Dec) the bell sleeves: built ring by ring with their own levels (wanderer_sleeves.py); cut, their
+                            # straight ends and bands went back to a sawtooth
+                            "G_BellL", "G_BellR", "G_SleeveL", "G_SleeveR",
+                            # (2 Dec) his legs under the robe: trousers and spiral wraps (wanderer_legs.py); cut 4.5x they were
+                            # 133-triangle tubes
+                            "G_ThighL", "G_ThighR", "G_ShinL", "G_ShinR"),
         # the hero rock silhouettes (30 Nov, the assets audit ART-1/ART-4: the 10x cut left the Moonbridge's arch 1,599 triangles and
         # the Falling Mountain's cliff 2,948 while two buildings kept 100k): authored at their own hero budget, 15-25k, with a baked
         # atlas (tools/blender/hero_rock_lib.py), never cut again
         "landmarks/moonbridge.glb": ("Arch__rock",),
-        "landmarks/falling_mountain.glb": ("Cliff__rock",)}
+        "landmarks/falling_mountain.glb": ("Cliff__rock",),
+        # the pen animals (30 Nov, W17): built by tools/blender/yard_animals.py at their game budget (240-380 triangles)
+        # the Kindled Keg (1 Dec, W47: the cut pinched every bevelled stone and quoin into a tilted slab, collapsed the roof's slates into
+        # big facets and thinned the upper storey's frame): the first building the wanderer sees, whole, 26,664 triangles
+        "tavern_shell.glb": ("TavernMasonry__hewn", "Tavern__hewn", "Tavern__timber", "Tavern__slate", "Tavern__daub", "Tavern__iron",
+                             "TavernMasonryCore__stone"),
+        # Hearthward's five cottages (1 Dec, W47 again: the cut that wrecked the tavern's stone did the same to the cottages round the
+        # spawn, ~5k triangles each as authored; their own _far models carry them at distance)
+        "cottages": ('WindowGlow', 'cobb__daub', 'cobb__stone', 'cobb__timber', 'harrow__daub', 'harrow__iron', 'harrow__slate', 'harrow__stone', 'harrow__timber', 'maud__daub', 'maud__iron', 'maud__stone', 'maud__thatch', 'maud__timber', 'reed__daub', 'reed__iron', 'reed__slate', 'reed__stone', 'reed__timber', 'south__daub', 'south__iron', 'south__stone', 'south__thatch', 'south__timber'),
+        # the Wardens' keeps (1 Dec, W50/W61: even the 3x cut left the coursed stone pinched into diagonal wedges close to; whole, as built
+        # by wonder_towers.py; their WardensFar__far silhouettes carry them past 150 m) and their door stair's step (wardens_stone.py:
+        # cut to 80 triangles its cheeks and skirt turned inside out, the steps' sides drew hollow)
+        "wonder_wardens_tower": ("Wardens__hewn", "WardensCore__stone", "Wardens__timber", "Wardens__iron", "Wardens__stone"),
+        "wardens_stone.glb": ("Step__hewn",),
+        # the Ossuary's skulls and femurs (1 Dec, W63: cut 576 -> 58 the near skull was a crumpled shell, worst at the wayside
+        # bones' 3.2x skulls; whole, as sculpted by ossuary_bones.py, their Mid/Far LODs carry the crypt's thousands; the rib remodelled)
+        "ossuary_bones.glb": ("Skull0__bone", "Skull0Mid__bone", "Skull1__bone", "Skull1Mid__bone", "Femur__bone", "Rib__bone"),
+        # the checkpoint brazier (30 Nov, W32): tools/blender/brazier_hero.py's hero build at its own budget (~3.6k triangles)
+        "brazier.glb": ("Plinth", "Bowl", "IronRim", "EmberCoals", "IronLeg0", "IronLeg1", "IronLeg2", "IronLeg3"),
+        "props/yard_animals": tuple("%s__%s" % (n, st) for n in ("SheepA", "SheepB", "PigA", "PigB", "GooseA", "GooseB")
+                                    for st in ("cloth", "daub")),
+        # the horses' tails (2 Dec): hair cards cut by a mask (tools/blender/horse_tail.py); a collapse would tear the cards
+        **{"horse_%s.glb" % b: ("horse_tail",) for b in ("palfrey", "garron", "fenpony", "draught")}}
 
 # Models drawn with a WORLD-TRIPLANAR material (OssKit's stone): the projected normals of a fine relief (a frieze, mouldings, treads)
 # leaned up to 90 degrees off the reduced faces, and the triplanar blend follows the vertex normal, so the stone smeared in long
@@ -394,21 +427,30 @@ def lod_chains(objs, log=print):
     return fixed
 
 
-def lod_order_problems(tris_by_name):
-    """[(name, tris, previous name, its tris)] for each LODn with as many triangles as LOD(n-1) or more (pure Python: reduce_check)."""
-    import re
-    out = []
-    for name, t in tris_by_name.items():
-        m = re.match(r"(.*)_LOD(\d)$", name)
-        if not m:
+def fix_colour_slots(objs):
+    """The glTF export writes the ACTIVE colour attribute as COLOR_0, the one the game reads (W53: a white default layer was
+    active and the built tone went out as COLOR_1). A mesh whose active layer is a flat colour while another layer varies gets
+    the varying one made active and render colour."""
+    import numpy as np
+    for o in objs:
+        ca = o.data.color_attributes
+        if not len(ca):
             continue
-        base, k = m.group(1), int(m.group(2))
-        if k == 0:
+
+        def flat(c):
+            v = np.empty(len(c.data) * 4, dtype=np.float32)
+            c.data.foreach_get("color", v)
+            return v.size == 0 or float(v.std()) < 1e-3
+        act = ca.active_color
+        pick = act if act is not None and not flat(act) else next((c for c in ca if not flat(c)), None)
+        if pick is None:
             continue
-        prev = base if k == 1 and base in tris_by_name else "%s_LOD%d" % (base, k - 1)
-        if prev in tris_by_name and t > tris_by_name[prev]:
-            out.append((name, t, prev, tris_by_name[prev]))
-    return out
+        ri = ca.find(pick.name)
+        if act is not None and act.name == pick.name and ca.render_color_index == ri:
+            continue
+        ca.active_color = pick                  # both: the exporter's 'ACTIVE' reads one, its attribute order the other
+        ca.render_color_index = ri
+        print("  colour slot: %s -> %s" % (o.name, pick.name))
 
 
 def _selected_meshes():
@@ -431,12 +473,17 @@ def install_export_hook(factor, floor=40, planar=False):
             skinned = any(o.find_armature() for o in objs)
             path = str(kw.get("filepath", "")).replace("\\", "/")
             by_angle = any(path.endswith(k) for k in NORMALS_BY_ANGLE)
+            fix_colour_slots(objs)
             if path.endswith("_far.glb"):                         # a far file is its own budget (landmark_*.py's <name>_far.glb)
                 print("REDUCE export", kw.get("filepath"), "(a far silhouette: kept as authored)")
                 return base_gltf(*a, **kw)
-            b, a2, _ch = reduce_scene(factor, floor, planar and not skinned, not by_angle, None, "", objs)
-            if not skinned:
-                lod_chains(objs)
+            if not skinned or factor <= 1.0:
+                # hard surface and architecture are exported as authored (1 Dec, docs/model_audit_2026-12-01.md): the collapse
+                # pinched every bevelled stone and plank into wedges and turned bands inside out (W47, W50, the Salt Ship); their
+                # _LOD1/_LOD2 and __far meshes carry them at distance. Only skinned bodies (organic, gated per bone) are still cut.
+                print("REDUCE export", kw.get("filepath"), "(static: kept as authored)" if factor > 1.0 else "")
+                return base_gltf(*a, **kw)
+            b, a2, _ch = reduce_scene(factor, floor, False, not by_angle, None, "", objs)
             print("REDUCE export", kw.get("filepath"), b, "->", a2)
             return base_gltf(*a, **kw)
 

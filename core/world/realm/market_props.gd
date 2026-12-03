@@ -9,14 +9,21 @@ const SALT := Color(0.95, 0.97, 1.0)
 const SACK := Color(0.52, 0.42, 0.28)
 
 
-## A trestle table with a cloth, jars and loaves.
-static func trestle(wood_mat: Material, cloth_mat: Material) -> ArrayMesh:
-	var k := OssKit.new()
-	k.keep_lanes = false
-	k.box("wood", Vector3(0, 0.8, 0), Vector3(1.7, 0.06, 0.75), Basis.IDENTITY, false, 0.9)
-	for sx: float in [-0.7, 0.7]:
-		k.box("wood", Vector3(sx, 0.4, 0.2), Vector3(0.06, 0.82, 0.06), Basis(Vector3.RIGHT, 0.25), false, 0.75)
-		k.box("wood", Vector3(sx, 0.4, -0.2), Vector3(0.06, 0.82, 0.06), Basis(Vector3.RIGHT, -0.25), false, 0.75)
+## A trestle table's cloth, jars and loaves, its top at 0.83 m (1.7 x 0.75 m). The table under them is the modelled one
+## (site_props.gd _trestle(): tavern_table.glb at that size; 30 Nov, the model check's code-built list, item 7: it was a board on
+## four sticks); `boards` builds the old board and legs instead.
+const TRESTLE := Vector3(1.7, 0.83, 0.75)
+
+
+static func trestle(wood_mat: Material, cloth_mat: Material, boards := true) -> ArrayMesh:
+	var k: OssKit = null
+	if boards:
+		k = OssKit.new()
+		k.keep_lanes = false
+		k.box("wood", Vector3(0, 0.8, 0), Vector3(1.7, 0.06, 0.75), Basis.IDENTITY, false, 0.9)
+		for sx: float in [-0.7, 0.7]:
+			k.box("wood", Vector3(sx, 0.4, 0.2), Vector3(0.06, 0.82, 0.06), Basis(Vector3.RIGHT, 0.25), false, 0.75)
+			k.box("wood", Vector3(sx, 0.4, -0.2), Vector3(0.06, 0.82, 0.06), Basis(Vector3.RIGHT, -0.25), false, 0.75)
 	var cloth := SurfaceTool.new()
 	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_quad(cloth, Vector3(-0.8, 0.84, -0.37), Vector3(0.8, 0.84, -0.37), Vector3(0.8, 0.84, 0.37), Vector3(-0.8, 0.84, 0.37), Color(0.62, 0.58, 0.46))

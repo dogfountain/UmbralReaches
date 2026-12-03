@@ -237,8 +237,30 @@ def shell(bm, uvl, mat_out, mat_in, nc, ys, rim=True, jambs=True, smooth_f=True,
                 if f is not None:
                     c = f.calc_center_median()
                     tang = Vector((math.cos(0.0), 0.0, -math.sin(0.0)))        # +X at the split
-                    if f.normal.dot(tang) * sgn > 0.0:                          # each jamb looks into the gap
-                        f.normal_flip()
+                    if f.normal.dot(tang) * sgn < 0.0:                          # each jamb looks into the gap (2 Dec: the test
+                        f.normal_flip()                                          # was the wrong way round: both faced the wood)
+    if rim and inner:
+        # (2 Dec, the model review: the hollow was an open tube to the sky) the burned crown fell in: a charred plug closes the
+        # hollow a little under the lowest point of the rim: its underside a shallow dome over the hollow, its top a low mound
+        lo = min(top(col_angle(j, nc)) for j in range(nc))
+        L = max(i for i, y in enumerate(ys) if y < lo - 0.5)
+        ring = [grid_i[L][j] for j in range(nc)]
+        yc = ys[L]
+        for (dy, want_up) in ((0.35, -1), (0.55, 1)):
+            c = bm.verts.new(Vector((0.0, yc + dy, 0.0)))
+            for j in range(nc):
+                j2 = (j + 1) % nc
+                try:
+                    f = bm.faces.new([c, ring[j][0], ring[j2][0]])
+                except ValueError:
+                    continue
+                f.material_index = mat_in
+                f.smooth = smooth_f
+                f.normal_update()
+                if f.normal.y * want_up < 0.0:
+                    f.normal_flip()
+                for l in f.loops:
+                    l[uvl].uv = (l.vert.co.x / 1.5, l.vert.co.z / 1.5)
 
 
 def _preview(path, mode, look_at, dist, views, res, lens):
@@ -312,8 +334,11 @@ def build():
             end = ctl[-1]
             d = (ctl[-1] - ctl[-2]).normalized()
             for s in range(5):
-                off = Vector((hash3(s * 1.9, k, 0.0, 71), hash3(s * 1.9, k, 5.0, 72), hash3(s * 1.9, k, 9.0, 73))) * rad[-1] * 1.5
-                lb.tube(end + off * 0.6 - d * 0.1, end + off + d * (0.35 + 0.5 * abs(hash3(s, k, 3.0, 74))), 0.045, 0.008, "heart", sides=4, bark=1.5, cap=False)
+                # (2 Dec: 1.5x the radius out, from 0.1 back, stood them in the air) across the break, inside its rim, rooted in the wood
+                off = Vector((hash3(s * 1.9, k, 0.0, 71), hash3(s * 1.9, k, 5.0, 72), hash3(s * 1.9, k, 9.0, 73)))
+                off = (off - d * off.dot(d)) * rad[-1] * 0.75
+                lb.tube(end + off * 0.6 - d * 0.3, end + off + d * (0.35 + 0.5 * abs(hash3(s, k, 3.0, 74))), 0.045, 0.008, "heart", sides=4,
+                        bark=1.5, cap=True)
             continue
         # a fork two thirds out, and a lesser one nearer the trunk
         for (at, turn, ln, r0) in ((3, 0.5 if k % 2 == 0 else -0.5, 2.6, 0.2), (2, -0.42 if k % 2 == 0 else 0.42, 1.9, 0.16)):
@@ -328,23 +353,40 @@ def build():
         for s in range(6):
             t = 0.25 + 0.12 * s
             i0 = min(int(t * (len(ctl) - 1)), len(ctl) - 2)
-            p = ctl[i0].lerp(ctl[i0 + 1], t * (len(ctl) - 1) - i0)
+            # on the drawn limb: the same Catmull-Rom curve tube_path sweeps through ctl (2 Dec: a point on the straight
+            # line between two joints lay up to 0.3 m off the wood, and a spike from it floated)
+            u = t * (len(ctl) - 1) - i0
+            c0, c1, c2, c3 = ctl[max(i0 - 1, 0)], ctl[i0], ctl[i0 + 1], ctl[min(i0 + 2, len(ctl) - 1)]
+            p = 0.5 * ((2 * c1) + (-c0 + c2) * u + (2 * c0 - 5 * c1 + 4 * c2 - c3) * u * u + (-c0 + 3 * c1 - 3 * c2 + c3) * u * u * u)
             dirv = Vector((hash3(s * 2.3, k, 1.0, 101), 0.5 + 0.5 * abs(hash3(s * 2.3, k, 2.0, 102)), hash3(s * 2.3, k, 3.0, 103))).normalized()
-            lb.tube(p, p + dirv * (0.5 + 0.5 * abs(hash3(s, k, 7.0, 104))), 0.05, 0.008, "bark", sides=4, bark=1.5, cap=False)
+            fr = t * (len(ctl) - 1) - i0
+            rr = rad[i0] + (rad[i0 + 1] - rad[i0]) * fr                 # rooted just under the bark (1 Dec: from the limb's axis it touched
+            base = p + dirv * rr                                           # no surface: the audit's FLOATING); a ring at the bark
+            tip = base + dirv * (0.5 + 0.5 * abs(hash3(s, k, 7.0, 104)))
+            # (2 Dec: the drawn limb is a smooth curve through ctl, off the straight line p is on: rooted 0.6 rr out, five spikes
+            # still stood clear of it; now from behind the axis, so the spike runs through the wood wherever the curve lies)
+            lb.tube_path([p - dirv * rr * 0.8, base - dirv * 0.06, tip], [0.05, 0.05, 0.008], "bark", sides=4, bark=1.5, jit=0.0, seed=120 + s + 7 * k,
+                         cap_end=False)
     objs.append(lb.finish())
 
     # ------------------------------------------------------------------ the far silhouette
     fb = B("MotherFar", {"bark": bark})
     fb.lathe([(2.2, -0.8), (1.75, 0.6), (1.55, 2.6), (1.55, 5.2), (1.2, 6.4)], "bark", sides=8, bark=3.0)
+    # (2 Dec: the lathe leaves its top open, an empty octagon from any rise) a cap on the same eight points, welded by finish()
+    capf = fb.bm.faces.new([fb.bm.verts.new(Vector((math.cos(-math.tau * j / 8) * 1.2, 6.4, math.sin(-math.tau * j / 8) * 1.2))) for j in range(8)])
+    capf.material_index = 0
+    capf.normal_update()
+    if capf.normal.y < 0.0:
+        capf.normal_flip()
     for (ctl, rad) in limb_paths:
         if len(ctl) < 3:
             continue
-        fb.tube(ctl[1], ctl[len(ctl) // 2 + 1], rad[1] * 1.1, rad[len(ctl) // 2 + 1], "bark", sides=4, bark=3.0, cap=False)
+        fb.tube(ctl[1], ctl[len(ctl) // 2 + 1], rad[1] * 1.1, rad[len(ctl) // 2 + 1], "bark", sides=4, bark=3.0, cap=True)
         if len(ctl) > 4:
-            fb.tube(ctl[len(ctl) // 2 + 1], ctl[-1], rad[len(ctl) // 2 + 1], 0.06, "bark", sides=4, bark=3.0, cap=False)
+            fb.tube(ctl[len(ctl) // 2 + 1], ctl[-1], rad[len(ctl) // 2 + 1], 0.06, "bark", sides=4, bark=3.0, cap=True)
     for ra in ROOTS:
-        fb.tube(pos(ra, 1.5, 0.8), pos(ra, 4.2, -0.5), 0.5, 0.15, "bark", sides=3, bark=3.0, cap=False)
-    objs.append(fb.finish())
+        fb.tube(pos(ra, 1.5, 0.8), pos(ra, 4.2, -0.5), 0.5, 0.15, "bark", sides=3, bark=3.0, cap=True)
+    objs.append(fb.finish(recalc=True))
 
     # ------------------------------------------------------------------ collision
     cmat = {"bark": L.flat("ColMat", (1.0, 0.0, 1.0)), "heart": L.flat("ColMat2", (1.0, 0.0, 1.0))}

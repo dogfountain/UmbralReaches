@@ -19,6 +19,7 @@ const Cresset := preload("res://core/world/realm/wonders/r39/wardens_cresset.gd"
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
 
 const STATIONS := [-338.0, -232.0, -128.0, 124.0, 226.0, 330.0]
 const ALLOW := ["lanternwood", "kingsbarrows", "greyfell", "lastlight", "nave", "bellfall", "weirford", "sorrow", "downs"]
@@ -112,6 +113,11 @@ func _run(root: Node) -> void:
 		var tp: Array[Vector3] = [_w(-4.0, 0.2, -4.0), _w(4.0, 11.0, -4.0), _w(-4.0, 11.0, 4.0), _w(4.0, 0.2, 4.0)]
 		WK.acoustic(tp, "hall", "tower", true)          # the plank door in the west wall (wonder_towers.py ward_door)
 		meshes += k.commit(0.0)
+		# the slits' lit panes and the hall lantern's glass: the Realm's clear lit glass (1 Dec, W61: the leaded quarries of the kit's
+		# "glow" drew as a coarse orange checker filling an arrow slit)
+		var glass := k.host.get_node_or_null("Mesh_glow") as MeshInstance3D
+		if glass != null:
+			glass.material_override = LitGlass.mat("slit")          # (1 Dec: the clear "lamp" glass drew a flat orange panel in the slit)
 		k.far(150.0, 0.08)
 		fires += k.fires
 		lights += k.lights
@@ -151,7 +157,13 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		_blk("stone_big", HI, HI + WALL, -HI - WALL, HI + WALL, fl, top, 1.0)
 		_blk("stone_big", -HI, HI, -HI - WALL, -HI, fl, top, 1.0)
 		_blk("stone_big", -HI, HI, HI, HI + WALL, fl, top, 1.0)
-		_blk("ruin_big", -HI - WALL - 0.25, HI + WALL + 0.25, -HI - WALL - 0.25, HI + WALL + 0.25, 11.0, 11.5, 0.84)     # a string course
+		# the string course: a band round the outer faces only (1 Dec, W61: one slab over the whole keep at 11.0-11.5 capped the well, so
+		# the last flight's climber met an invisible ceiling under the open sky and could not step out on the deck)
+		var sc := HI + WALL + 0.37
+		_blk("ruin_big", -sc, sc, -sc, -HI - WALL, 11.0, 11.5, 0.84)
+		_blk("ruin_big", -sc, sc, HI + WALL, sc, 11.0, 11.5, 0.84)
+		_blk("ruin_big", -sc, -HI - WALL, -HI - WALL, HI + WALL, 11.0, 11.5, 0.84)
+		_blk("ruin_big", HI + WALL, sc, -HI - WALL, HI + WALL, 11.0, 11.5, 0.84)
 		# the stair: four flights round the walls, corner landings, the roof deck with the well open over the climb
 		_flight(Vector3(-2.5, fl, -3.4), Vector3(2.5, fl + rise, -3.4), 1.8)
 		_blk("stone_big", 2.5, HI, -HI, -2.5, fl, fl + rise, 0.95)
@@ -179,13 +191,15 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		# windows: lit slits on all four faces at two heights, a lamp in the hall, a fire by the door
 		var ex := rot * Vector3(1.0, 0.0, 0.0)
 		var ez := rot * Vector3(0.0, 0.0, 1.0)
-		var e := HI + WALL + 0.01
+		# (1 Dec, W61: the pane stood flush on the outer face, a flat orange plate over the slit; set back to the wall's middle, the slit's
+		# reveals frame it, and 0.92 x 2.1 its edges and head tuck into the stone round the 0.86 m arched slit)
+		var e := HI + WALL * 0.5
 		for y: float in [4.3, 7.9]:
 			var o := 1.9 if y < 6.0 else -1.9
-			k.window(_w(o, y, -e), ex, -ez, 0.8, 1.7)
-			k.window(_w(-o, y, e), ex, ez, 0.8, 1.7)
-			k.window(_w(e, y, o), ez, ex, 0.8, 1.7)
-			k.window(_w(-e, y, -2.6 if y < 6.0 else 3.0), ez, -ex, 0.8, 1.7)
+			k.window(_w(o, y, -e), ex, -ez, 0.92, 2.1)
+			k.window(_w(-o, y, e), ex, ez, 0.92, 2.1)
+			k.window(_w(e, y, o), ez, ex, 0.92, 2.1)
+			k.window(_w(-e, y, -2.6 if y < 6.0 else 3.0), ez, -ex, 0.92, 2.1)
 		# (light scan: both lamps had no lantern or flame within 1.2 m) the hall's lamp is a lantern standing on the floor by the chest; the lamp
 		# over the door is dropped: the two braziers beside it light that ground
 		var hl := _w(-0.7, fl + 0.2, -2.2)
@@ -257,6 +271,7 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 	cr.set("cold", cold)
 	cr.set("beacon_at", cc + Vector3.UP * 2.0)
 	cr.set("beacon_parent", k.host)
+	cr.set_meta(&"keep_rot", rot)                  # (tools/spot_shot.gd keep: views and probes in the keep's own frame)
 	k.host.add_child(cr)
 	cr.position = cc + Vector3.UP * 1.0
 
@@ -330,7 +345,8 @@ func _dress(no: int) -> void:
 	var ex := rot * Vector3(1.0, 0.0, 0.0)
 	var ez := rot * Vector3(0.0, 0.0, 1.0)
 	var e := HI + WALL + 0.15
-	Dress.banner(k, _w(2.0, 10.5, -e), ex, 2.0, 5.0, -ez)
+	# (the -z banner hangs between the slits at +-1.9, -1..1: from 2.0 it hung across the lower lit slit, 1 Dec; `top` is its end)
+	Dress.banner(k, _w(-1.0, 10.5, -e), ex, 2.0, 5.0, -ez)
 	Dress.banner(k, _w(-3.5, 10.0, e), ex, 2.0, 4.5, ez)
 	Dress.banner(k, _w(e, 10.2, -1.0), ez, 2.0, 4.8, ex)
 	Dress.chain(k, _w(-HI - WALL - 0.2, 4.5, -1.2), _w(-HI - WALL - 0.2, 4.5, 2.4), 0.5)

@@ -18,7 +18,26 @@ const TOWNS := [[Vector2(6.0, 38.0), 36.0], [Vector2(-469.0, 415.5), 32.0], [Vec
 	[Vector2(WK.WEIRFORD_YARD.x, WK.WEIRFORD_YARD.y), 28.0]]
 
 
+## The puddles laid this build: [centre, along (unit), half-width, water y] (W29, 30 Nov: the wanderer splashes and rings in them;
+## ReactiveWorld asks puddle_at each stride. They are meshes, not the weather's cover water, so the cover's probe never saw them).
+static var puddles: Array = []
+
+
+## The water level of a laid puddle under p (pad m of rim counted in), NAN where there is none.
+static func puddle_at(p: Vector2, pad := 0.15) -> float:
+	for e: Array in puddles:
+		var d := p - (e[0] as Vector2)
+		var t: Vector2 = e[1]
+		var r := float(e[2]) + pad
+		var u := d.dot(t) / (r * 1.5)
+		var v := d.dot(Vector2(-t.y, t.x)) / r
+		if u * u + v * v <= 1.0:
+			return float(e[3])
+	return NAN
+
+
 static func build(root: Node) -> void:
+	puddles.clear()
 	var w := new()
 	w._run(root)
 
@@ -80,15 +99,8 @@ func _run(root: Node) -> void:
 	rut_mat.roughness = 0.55
 	rut_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	rut_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pool_mat := StandardMaterial3D.new()
-	pool_mat.albedo_color = Color(0.04, 0.06, 0.09, 0.8)
-	pool_mat.vertex_color_use_as_albedo = true
-	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pool_mat.roughness = 0.02
-	pool_mat.metallic = 0.0
-	pool_mat.metallic_specular = 1.0
-	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	pool_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pool_mat := ShaderMaterial.new()          # the same dark glassy pool, and the wading rings on it (W29, ground_puddle.gdshader)
+	pool_mat.shader = preload("res://core/world/realm/wonders/r39/ground_puddle.gdshader")
 	var host := Node3D.new()
 	host.name = "GroundMarks"
 	root.add_child(host)
@@ -173,6 +185,7 @@ func _pool_mesh(list: Array, rng: RandomNumberGenerator) -> ArrayMesh:
 		if high - low > 0.16:
 			continue
 		var y := low + 0.04
+		puddles.append([c, t, r, y])
 		var i := v.size()
 		v.append(Vector3(c.x, y, c.y))
 		col.append(Color(1.0, 1.0, 1.0, 1.0))

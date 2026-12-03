@@ -2,6 +2,7 @@
 
     tools/blender/run_guarded.sh blender -b --python tools/blender/wanderer_aaa.py -- --stage body
     stages (each opens art/blender/aaa_wanderer.blend, does its part, saves): body, fit, garments, rig, weights, game, bake, export, review
+    (later: clothfix, skirt, coat: the robe's cut, its sheet below the belt, the coat alone into the shipped glb)
 
 body      MakeHuman body (kit), shaped lean and adult, legs shortened to the wanderer's hip height, joints saved
 fit       the old garments appended from wanderer.blend, arms re-posed to the A-pose rest, hands and head fitted
@@ -1437,11 +1438,19 @@ LOD_RATIOS_PART = {"Coat": {"LOD1": 0.25, "LOD2": 0.125}}
 def stage_lods(parts=None):
     """G_<part>_LOD1 (50% of the triangles) and _LOD2 (25%): decimated copies, same weights, UVs and materials; the game shows them by distance
     (WandererLook sets their visibility ranges and the cloth chains' level of detail). The coat: its own ratios, and its layers cleaned
-    again on each level (wanderer_clothfix.clean_layers: the decimation moves the cloth's and the lining's facets apart differently)."""
+    again on each level (wanderer_clothfix.clean_layers: the decimation moves the cloth's and the lining's facets apart differently).
+    The coat's sheet below the belt (stage skirt) is never decimated: it is cut off each level and every 2nd / 4th column and row
+    of the full sheet hung under it again (wanderer_skirt.lod): a level's hem stays level, its bands straight on their texels."""
     from aaa import wanderer_clothfix as CF
+    from aaa import wanderer_skirt as SKT
+    from aaa import wanderer_sleeves as SLV
     out = {}
     for part in parts or LOD_PARTS:
         base = bpy.data.objects["G_" + part]
+        if part.startswith("Bell") and SLV.built(part):       # (the rebuilt bell sleeves bring their own levels: rings thinned)
+            continue
+        if part.startswith("Sleeve") and int(base.get("clothfix_sleeve_end", 0)) > 0 and bpy.data.objects.get("G_%s_LOD1" % part):
+            continue                                          # (the upper sleeves' levels are cut with them: wanderer_sleeves.trim_upper)
         for tag, ratio in LOD_RATIOS_PART.get(part, LOD_RATIOS).items():
             nm = "G_%s_%s" % (part, tag)
             old = bpy.data.objects.get(nm)
@@ -1453,6 +1462,9 @@ def stage_lods(parts=None):
             for c in base.users_collection:
                 c.objects.link(g)
             g.hide_render = True
+            sheet = part == "Coat" and SKT.is_built(base)
+            if sheet:
+                SKT.lod_strip(g)
             for m in list(g.modifiers):
                 if m.type == "DECIMATE":
                     g.modifiers.remove(m)
@@ -1462,6 +1474,8 @@ def stage_lods(parts=None):
             K._apply_mod(g, dec)
             if part == "Coat":
                 CF.clean_layers(g, force=True)
+            if sheet:
+                SKT.lod(g, base, tag)
             out[nm] = _tris(g)
     print("WA lods", out)
 
@@ -1518,10 +1532,13 @@ def stage_export():
 def stage_coat():
     """the coat alone into the shipped glb (round 13, Luke: the full-detail coat back): G_Coat and its own levels (and the tunic that
     clothfix trims to it) exported with the rig and spliced into art/models/aaa/wanderer.glb (tools/blender/glb_splice.py), so every
-    other mesh stays as the 4.5x reduction left it. The reduction keeps the coat (reduce_lib.KEEP). Run after clothfix:
-    tools/blender/run_guarded.sh blender -b --python tools/blender/wanderer_aaa.py -- --stage clothfix,coat"""
+    other mesh stays as the 4.5x reduction left it. The reduction keeps the coat (reduce_lib.KEEP). Run after clothfix and skirt:
+    tools/blender/run_guarded.sh blender -b --python tools/blender/wanderer_aaa.py -- --stage clothfix,skirt,coat
+    The cloth atlas maps in the glb are replaced by the files where they differ (the skirt's new texels: wanderer_skirt.stamp).
+    Then tools/blender/aaa/wanderer_hoodfix.py, as after every export (this stage leaves the hood as the glb has it)."""
     import tempfile
     import glb_splice
+    from aaa import wanderer_skirt as SKT
     for im in bpy.data.images:                        # (the blend's atlases pointed into a deleted worktree: relative to the blend)
         if "/art/blender/textures/" in im.filepath:
             im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
@@ -1553,15 +1570,17 @@ def stage_coat():
     print("WA coat: inverse binds differ by at most %.2e" % worst)
     if worst > 1e-3:
         raise SystemExit("WA coat: the rig's binds differ from the shipped glb's")
-    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names})
+    # (the box test at 0.5 m: stage skirt takes the tunic's faces under the belt away, 0.36 m of its box)
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names}, skinned_tol=0.5)
     os.remove(tmp)
     for r in report:
         print("WA coat splice:", r)
     if report:
         raise SystemExit("WA coat: the splice kept the old coat (see above)")
+    glb, maps = SKT.glb_images(glb)
     with open(OUTGLB, "wb") as f:
         f.write(glb)
-    print("WA coat spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
+    print("WA coat spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names}, "cloth maps replaced:", maps or "none")
 
 
 def stage_clothfix():
@@ -1569,6 +1588,163 @@ def stage_clothfix():
     coat, smoothed weights, the mantle's collar under the hood's rim (tools/blender/aaa/wanderer_clothfix.py); then export"""
     from aaa import wanderer_clothfix as CF
     CF.run()
+
+
+def stage_skirt():
+    """the coat below the belt rebuilt (Luke, 2 Dec): one sheet with a wrap-over front, a level hem, a straight gold band round the
+    hem and one down the centre front on new texels (tools/blender/aaa/wanderer_skirt.py); after clothfix, before coat or export"""
+    from aaa import wanderer_skirt as SKT
+    SKT.run()
+
+
+def stage_gloves():
+    """the gloves rebuilt with forearms and the staff's grip brought under the fist (Luke, 2 Dec; tools/blender/aaa/wanderer_gloves.py),
+    their levels made, and they alone exported and spliced into the shipped glb as stage coat does it. Run WITHOUT the reduction
+    hook (run_guarded.sh blender -b --python ..., not run.sh): the gloves and the staff ship as built (reduce_lib.KEEP)."""
+    import tempfile
+    import glb_splice
+    from aaa import wanderer_gloves as GL
+    for im in bpy.data.images:
+        if "/art/blender/textures/" in im.filepath:
+            im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
+    _prop_rolls()
+    GL.run()
+    stage_lods(["GloveL", "GloveR", "Staff", "Gear"])
+    gear = _game_mat("WA_Gear", "gear", True)
+    names = ["%s%s" % (p, t) for p in ("GloveL", "GloveR", "Staff", "Gear") for t in ("", "_LOD1", "_LOD2")]
+    for p in names:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(gear)
+        g.hide_render = False
+    tmp = os.path.join(tempfile.gettempdir(), "wanderer_gloves_%d.glb" % os.getpid())
+    K.export(tmp, names)
+    with open(OUTGLB, "rb") as f:
+        old = f.read()
+    with open(tmp, "rb") as f:
+        new = f.read()
+    os.remove(tmp)
+    # (the box test at 0.5 m: a glove now reaches 0.17 m up the forearm)
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names}, skinned_tol=0.5)
+    for r in report:
+        print("WA gloves splice:", r)
+    if report:
+        raise SystemExit("WA gloves: the splice kept the old meshes (see above)")
+    with open(OUTGLB, "wb") as f:
+        f.write(glb)
+    print("WA gloves spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
+
+
+def stage_belt():
+    """the belt's band: its rims on its own leather texels, the thighs out of its weights (tools/blender/aaa/wanderer_belt.py); the
+    gear's levels made again from it and G_Gear alone spliced into the shipped glb, as stage gloves does it. Run WITHOUT the
+    reduction hook."""
+    import tempfile
+    import glb_splice
+    from aaa import wanderer_belt as BT
+    for im in bpy.data.images:
+        if "/art/blender/textures/" in im.filepath:
+            im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
+    _prop_rolls()
+    BT.run()
+    BT.coat_lining()                  # (2 Dec, late: the coat's lining under the band, spliced with the gear)
+    stage_lods(["Gear"])
+    gear = _game_mat("WA_Gear", "gear", True)
+    cloth = _game_mat("WA_Cloth", "cloth", True)
+    names = ["Gear%s" % t for t in ("", "_LOD1", "_LOD2")] + ["Coat%s" % t for t in ("", "_LOD1", "_LOD2")]
+    for p in names:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(cloth if p.startswith("Coat") else gear)
+        g.hide_render = False
+    tmp = os.path.join(tempfile.gettempdir(), "wanderer_belt_%d.glb" % os.getpid())
+    K.export(tmp, names)
+    with open(OUTGLB, "rb") as f:
+        old = f.read()
+    with open(tmp, "rb") as f:
+        new = f.read()
+    os.remove(tmp)
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names}, skinned_tol=0.5)
+    for r in report:
+        print("WA belt splice:", r)
+    if report:
+        raise SystemExit("WA belt: the splice kept the old meshes (see above)")
+    with open(OUTGLB, "wb") as f:
+        f.write(glb)
+    print("WA belt spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
+
+
+def stage_legs():
+    """his legs under the robe made new (tools/blender/aaa/wanderer_legs.py: trousers and puttee wraps on the old legs' line, weighted,
+    on their own clean texels), exported alone and spliced into the shipped glb as stage belt does it. Run WITHOUT the reduction
+    hook: the legs ship as built (reduce_lib.KEEP)."""
+    import tempfile
+    import glb_splice
+    from aaa import wanderer_legs as LG
+    for im in bpy.data.images:
+        if "/art/blender/textures/" in im.filepath:
+            im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
+    _prop_rolls()
+    LG.run()
+    cloth = _game_mat("WA_Cloth", "cloth", True)
+    names = [p for p in ("ThighL", "ThighR", "ShinL", "ShinR")]
+    for p in names:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(cloth)
+        g.hide_render = False
+    tmp = os.path.join(tempfile.gettempdir(), "wanderer_legs_%d.glb" % os.getpid())
+    K.export(tmp, names)
+    with open(OUTGLB, "rb") as f:
+        old = f.read()
+    with open(tmp, "rb") as f:
+        new = f.read()
+    os.remove(tmp)
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names}, skinned_tol=0.5)
+    for r in report:
+        print("WA legs splice:", r)
+    if report:
+        raise SystemExit("WA legs: the splice kept the old meshes (see above)")
+    with open(OUTGLB, "wb") as f:
+        f.write(glb)
+    print("WA legs spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
+
+
+def stage_sleeves():
+    """the bell sleeves rebuilt from the elbow down: straight ends, a straight band at the end on the skirt's texels, no lining; the
+    upper sleeves made new from the shoulder (one tube round the arm, its cap inside the coat's shoulder) and the bells' weights
+    set round the arm (tools/blender/aaa/wanderer_sleeves.py: its own levels of detail), exported alone and spliced into the
+    shipped glb as stage coat does it. Run WITHOUT the reduction hook, after stage skirt (its tiles must be in the atlas)."""
+    import tempfile
+    import glb_splice
+    from aaa import wanderer_sleeves as SL
+    for im in bpy.data.images:
+        if "/art/blender/textures/" in im.filepath:
+            im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
+    _prop_rolls()
+    SL.run()
+    cloth = _game_mat("WA_Cloth", "cloth", True)
+    names = ["%s%s" % (p, t) for p in ("BellL", "BellR", "SleeveL", "SleeveR") for t in ("", "_LOD1", "_LOD2")]
+    for p in names:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(cloth)
+        g.hide_render = False
+    tmp = os.path.join(tempfile.gettempdir(), "wanderer_sleeves_%d.glb" % os.getpid())
+    K.export(tmp, names)
+    with open(OUTGLB, "rb") as f:
+        old = f.read()
+    with open(tmp, "rb") as f:
+        new = f.read()
+    os.remove(tmp)
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names}, skinned_tol=0.5)
+    for r in report:
+        print("WA sleeves splice:", r)
+    if report:
+        raise SystemExit("WA sleeves: the splice kept the old meshes (see above)")
+    with open(OUTGLB, "wb") as f:
+        f.write(glb)
+    print("WA sleeves spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
 
 
 def stage_recolor():

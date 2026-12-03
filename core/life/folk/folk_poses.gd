@@ -309,13 +309,26 @@ static func _run(a: Variant, r: Variant, k: float) -> float:
 	return off
 
 
+## A cheer comes in bursts (W103, Luke 2 Dec: three folk stood with both arms straight up through a whole conversation, the boss
+## cheer's 75 s held as one pose): the arms thrown up and pumped for a beat, then down to the sides and a clap, each person
+## on their own phase (one arm up some of the time), so a crowd never holds one frozen shape.
 static func _cheer(a: Variant, r: Variant, k: float) -> float:
 	var t: float = a._t
-	var hop := absf(sin(float(a.act_t) * 7.0)) * 0.07 * (1.0 - smoothstep(0.8, 1.4, float(a.act_t)))
+	var at := float(a.act_t)
+	var hop := absf(sin(at * 7.0)) * 0.07 * (1.0 - smoothstep(0.8, 1.4, at))
 	var off := _legs(a, r, k, 0.016)
-	r.arm_to("r", Vector3(0.28, 1.78 + 0.06 * sin(t * 12.0), -0.04) * k, Vector3(0.9, 0.4, 0.0), null)
-	r.arm_to("l", Vector3(-0.28, 1.78 + 0.06 * sin(t * 12.0 + 1.0), -0.04) * k, Vector3(-0.9, 0.4, 0.0), null)
-	r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.RIGHT, 0.12))
+	var ph := float(absi(hash(String(a.id))) % 100) * 0.0628
+	var cyc := fposmod(at * 0.32 + ph * 0.159, 1.0)               # ~3.1 s: up from the start, then down, then up again
+	var up := smoothstep(0.0, 0.08, cyc) * (1.0 - smoothstep(0.42, 0.55, cyc))
+	var one := sin(ph * 3.0) > 0.3                               # some throw one arm up, the other a fist at the hip
+	var pump := 0.1 * sin(t * 9.0) * up
+	var down_r := Vector3(0.2, 1.02, -0.2)                       # the hands down before the chest: a clap in the off beat
+	var down_l := Vector3(-0.2, 1.02, -0.2)
+	var clap := 0.12 * maxf(0.0, sin(t * 11.0)) * (1.0 - up)
+	r.arm_to("r", down_r.lerp(Vector3(0.28, 1.72 + pump, -0.06), up) * k - Vector3(clap, 0, 0) * k, Vector3(0.9, 0.4, 0.0), null)
+	var lu := up if not one else 0.0
+	r.arm_to("l", down_l.lerp(Vector3(-0.28, 1.72 - pump, -0.06), lu) * k + Vector3(clap, 0, 0) * k, Vector3(-0.9, 0.4, 0.0), null)
+	r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.RIGHT, 0.12 * up))
 	return off + hop
 
 

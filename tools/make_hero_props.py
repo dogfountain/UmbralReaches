@@ -300,29 +300,49 @@ def build_lantern(wood, iron, glass, ember) -> bpy.types.Object:
 
 
 def build_menhir(stone) -> bpy.types.Object:
+	"""A rough standing stone, 3.2 m. s3 fix (1 Dec: a coarse 10-sided extrusion, flat boxes glued on as chips, one hanging a hand
+	off the stone): an 18-sided, 14-ring body weathered by noise, wide at the shoulder, its top broken on a slant; the four extra
+	parts (the game hides them on the realm's menhirs and paints them stone elsewhere) are knobs of the same rock grown out of the
+	body, half sunk in it, and a band of raised runes on the face."""
+	from mathutils import noise
 	root = empty("SM_Menhir")
-	sections = [
-		(0.00, 0.42, 0.20, 0.00, 0.00),
-		(0.22, 0.44, 0.22, 0.00, 0.00),
-		(0.90, 0.34, 0.17, 0.05, 0.02),
-		(1.55, 0.30, 0.15, 0.09, 0.04),
-		(2.15, 0.27, 0.14, 0.04, 0.06),
-		(2.75, 0.20, 0.11, 0.00, 0.10),
-		(3.20, 0.07, 0.045, 0.00, 0.16),
+	sections = [                                    # (z, half width x, half depth y, lean shift x)
+		(0.00, 0.42, 0.21, 0.00),
+		(0.22, 0.44, 0.23, 0.00),
+		(0.90, 0.35, 0.18, 0.02),
+		(1.55, 0.31, 0.16, 0.04),
+		(2.15, 0.27, 0.145, 0.06),
+		(2.75, 0.22, 0.125, 0.10),
+		(3.05, 0.17, 0.1, 0.13),
 	]
+
+	def sec(z):
+		for (z0, a0, b0, s0), (z1, a1, b1, s1) in zip(sections, sections[1:]):
+			if z <= z1:
+				t = (z - z0) / (z1 - z0)
+				t = t * t * (3 - 2 * t) * 0.5 + t * 0.5
+				return a0 + (a1 - a0) * t, b0 + (b1 - b0) * t, s0 + (s1 - s0) * t
+		return sections[-1][1:]
+
+	def surf(z, ang, push=0.0):
+		rx, ry, sh = sec(z)
+		p = Vector((math.cos(ang), math.sin(ang), 0.0))
+		n = noise.fractal(Vector((math.cos(ang) * 1.3, math.sin(ang) * 1.3, z * 0.9)), 1.0, 2.0, 4) * 0.1
+		n += noise.noise(Vector((math.cos(ang) * 4.0, math.sin(ang) * 4.0, z * 3.0))) * 0.018
+		k = 1.0 + n + push
+		return Vector((p.x * rx * k + sh + z * 0.035, p.y * ry * k, z))
 	bm = bmesh.new()
+	sides = 18
+	zs = [0.0, 0.1, 0.22, 0.45, 0.7, 0.95, 1.25, 1.55, 1.85, 2.15, 2.45, 2.75, 2.95, 3.05]
 	rings = []
-	sides = 10
-	for z, rx, ry, notch, shift in sections:
+	for z in zs:
 		ring = []
 		for i in range(sides):
-			angle = -math.pi / 2 + math.tau * i / sides
-			wobble = 1.0 + 0.035 * math.sin(angle * 3.0 + z * 2.1)
-			x = math.cos(angle) * rx * wobble + shift + z * 0.035
-			y = math.sin(angle) * ry * wobble
-			if i == 0:
-				y += notch
-			ring.append(bm.verts.new((x, y, z)))
+			ang = -math.pi / 2 + math.tau * i / sides
+			p = surf(z, ang)
+			if z == zs[-1]:
+				p.z = 3.04 + 0.1 * math.cos(ang) + 0.03 * noise.noise(p * 5.0)          # the broken top, on a slant
+			ring.append(bm.verts.new(p))
 		rings.append(ring)
 	for i in range(len(rings) - 1):
 		for s in range(sides):
@@ -331,24 +351,40 @@ def build_menhir(stone) -> bpy.types.Object:
 		acc = Vector((0, 0, 0))
 		for v in ring:
 			acc += v.co
-		center = bm.verts.new(acc / len(ring))
+		center = bm.verts.new(acc / len(ring) + Vector((0, 0, 0.0 if flip else 0.04)))
 		for s in range(sides):
 			bm.faces.new((center, ring[(s + 1) % sides], ring[s]) if flip else (center, ring[s], ring[(s + 1) % sides]))
-	chip = bmesh.new()
-	box(chip, (0.18, 0.02, 2.55), (0.22, 0.16, 0.55))
-	# Extra weathered bites so the silhouette reads dark-fantasy, not a smooth pillar.
-	chip2 = bmesh.new()
-	box(chip2, (-0.12, -0.08, 1.35), (0.18, 0.14, 0.42))
-	chip3 = bmesh.new()
-	box(chip3, (0.08, 0.10, 0.55), (0.20, 0.12, 0.28))
-	# Shallow carved face recess on the front.
-	carve = bmesh.new()
-	box(carve, (0.02, 0.20, 1.85), (0.16, 0.04, 0.55))
+
+	def knob(z, ang, size, seed):                  # a lump of the same rock, its middle a little inside the surface
+		k = bmesh.new()
+		bmesh.ops.create_icosphere(k, subdivisions=2, radius=1.0)
+		c = surf(z, ang, -0.2)
+		out = Vector((math.cos(ang), math.sin(ang) * 1.6, 0.0)).normalized()
+		for v in k.verts:
+			d = 1.0 + 0.18 * noise.noise(v.co * 1.6 + Vector((seed, 0, 0)))
+			q = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) * d
+			v.co = c + out * q.x + Vector((-out.y, out.x, 0.0)) * q.y + Vector((0, 0, q.z))
+		return k
+	sh = knob(2.45, 0.15, (0.08, 0.2, 0.38), 3.0)                      # the shoulder: low bulges of the rock, 2-4 cm proud
+	bite = knob(1.35, math.pi + 0.5, (0.07, 0.17, 0.3), 7.0)
+	foot = knob(0.4, 0.9, (0.09, 0.2, 0.3), 11.0)
+	carve = bmesh.new()                             # raised runes on the face (+y): short strokes standing 1.7 cm proud
+	for (dz, ax, h, w, tilt) in ((0.0, -0.06, 0.2, 0.025, 0.0), (0.02, 0.0, 0.16, 0.025, 0.5), (0.0, 0.07, 0.2, 0.025, 0.0),
+	                             (0.28, -0.03, 0.14, 0.025, -0.6), (0.3, 0.05, 0.16, 0.025, 0.0), (-0.28, 0.0, 0.18, 0.025, 0.0),
+	                             (-0.28, 0.0, 0.08, 0.025, 1.57)):
+		z = 1.85 + dz
+		ang = math.pi / 2 + ax / 0.17
+		c = surf(z, ang)
+		t = bmesh.ops.create_cube(carve, size=1.0)["verts"]
+		ca, sa = math.cos(tilt), math.sin(tilt)
+		for v in t:
+			x, zz = v.co.x * w, v.co.z * h
+			v.co = Vector((c.x + x * ca - zz * sa, c.y + v.co.y * 0.034, c.z + x * sa + zz * ca))
 	mesh_object("Stone", bm, root, stone, 0.010)
-	mesh_object("StoneShoulder", chip, root, stone, 0.018)
-	mesh_object("StoneBite", chip2, root, stone, 0.014)
-	mesh_object("StoneFootChip", chip3, root, stone, 0.012)
-	mesh_object("StoneCarve", carve, root, stone, 0.006)
+	mesh_object("StoneShoulder", sh, root, stone, 0.0)
+	mesh_object("StoneBite", bite, root, stone, 0.0)
+	mesh_object("StoneFootChip", foot, root, stone, 0.0)
+	mesh_object("StoneCarve", carve, root, stone, 0.0)
 	return root
 
 
@@ -386,46 +422,175 @@ def build_staff(wood, iron, grip_m) -> bpy.types.Object:
 	return root
 
 
+# --- carried kit helpers (hand lantern, boot, gauntlet) -----------------------
+
+def _sp(u: float, n: float) -> float:
+	# superellipse axis term: n=2 a circle, higher n squarer
+	return math.copysign(abs(u) ** (2.0 / n), u)
+
+
+def _interp(x: float, keys) -> float:
+	"""Smoothstep between (x, value) keys, clamped at the ends."""
+	if x <= keys[0][0]:
+		return keys[0][1]
+	for (x0, v0), (x1, v1) in zip(keys, keys[1:]):
+		if x <= x1:
+			t = (x - x0) / (x1 - x0)
+			return v0 + (v1 - v0) * t * t * (3.0 - 2.0 * t)
+	return keys[-1][1]
+
+
+def path_frames(pts, closed=False, n0=None):
+	"""(point, tangent, normal, binormal) per point: bisector tangents, normal carried along without twist."""
+	pts = [Vector(p) for p in pts]
+	k = len(pts)
+	ts = []
+	for i in range(k):
+		d = Vector((0.0, 0.0, 0.0))
+		if closed or i > 0:
+			d += (pts[i] - pts[i - 1]).normalized()
+		if closed or i < k - 1:
+			d += (pts[(i + 1) % k] - pts[i]).normalized()
+		ts.append(d.normalized())
+	n = Vector(n0) if n0 is not None else ts[0].orthogonal()
+	out = []
+	for p, t in zip(pts, ts):
+		n = (n - t * n.dot(t)).normalized()
+		out.append((p, t, n, t.cross(n)))
+	return out
+
+
+def section(frame, rn, rb, sides, n=2.0, off=0.0):
+	p, _t, nn, bb = frame
+	return [p + nn * (rn + off) * _sp(math.cos(math.tau * i / sides), n)
+			+ bb * (rb + off) * _sp(math.sin(math.tau * i / sides), n) for i in range(sides)]
+
+
+def shell_section(frame, rn, rb, phi, n, off_in, off_out, steps=6):
+	"""A closed arc-band cross-section (+-phi around the frame normal) for plates and straps laid on a body."""
+	p, _t, nn, bb = frame
+	arc = [phi * (2.0 * i / steps - 1.0) for i in range(steps + 1)]
+
+	def pt(a, o):
+		return p + nn * (rn + o) * _sp(math.cos(a), n) + bb * (rb + o) * _sp(math.sin(a), n)
+	return [pt(a, off_out) for a in arc] + [pt(a, off_in) for a in reversed(arc)]
+
+
+def loft(bm, rings, closed=False):
+	"""Bridge equal-count rings; a closed loop, or flat n-gon caps at both ends (always a shut solid)."""
+	vs = [[bm.verts.new(p) for p in r] for r in rings]
+	k = len(vs[0])
+	pairs = list(zip(vs, vs[1:]))
+	if closed:
+		pairs.append((vs[-1], vs[0]))
+	for r0, r1 in pairs:
+		for s in range(k):
+			bm.faces.new((r0[s], r0[(s + 1) % k], r1[(s + 1) % k], r1[s]))
+	if not closed:
+		bm.faces.new(list(reversed(vs[0])))
+		bm.faces.new(vs[-1])
+
+
+def tube(bm, pts, radii, sides=8, closed=False, dome=False, n0=None):
+	"""Round tube along a path (radius per point); open paths are capped, `dome` rounds the far end."""
+	fr = path_frames(pts, closed, n0)
+	rings = [section(f, r, r, sides) for f, r in zip(fr, radii)]
+	if dome:
+		p, t, nn, bb = fr[-1]
+		r = radii[-1]
+		for deg in (35.0, 62.0, 82.0):
+			a = math.radians(deg)
+			rings.append(section((p + t * r * math.sin(a), t, nn, bb), r * math.cos(a), r * math.cos(a), sides))
+	loft(bm, rings, closed)
+
+
+def stadium(center, u, w, r, half_len, steps=8):
+	"""Closed chain-link path: two half circles of radius r joined by straights, long axis w, short axis u."""
+	c = Vector(center)
+	u = Vector(u)
+	w = Vector(w)
+	pts = []
+	for end, sign in ((half_len, 1.0), (-half_len, -1.0)):
+		for i in range(steps + 1):
+			a = math.pi * i / steps
+			pts.append(c + w * (end + sign * r * math.sin(a)) + u * (sign * r * math.cos(a)))
+	return pts
+
+
+def ball(bm, radius, loc, u=8, v=5):
+	made = bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=radius)
+	for vert in made["verts"]:
+		vert.co += Vector(loc)
+
+
 def build_hand_lantern(iron, glass, ember) -> bpy.types.Object:
+	# Origin at the top of the bail ring (the hand socket); Z up. Ember / glass / light height as before.
 	root = empty("SM_HandLantern")
+	X = Vector((1, 0, 0))
+	Y = Vector((0, 1, 0))
+	Z = Vector((0, 0, 1))
 	chain = bmesh.new()
-	for i, z in enumerate((-0.018, -0.048, -0.078)):
-		cx, cz = (0.0, z)
-		for k in range(10):
-			a0 = math.tau * k / 10.0
-			a1 = math.tau * (k + 1) / 10.0
-			major, minor = 0.016, 0.004
-			# torus in XY or XZ alternating
-			if i % 2 == 0:
-				def pt(a):
-					return Vector((math.cos(a) * major, math.sin(a) * major, cz))
-			else:
-				def pt(a):
-					return Vector((math.cos(a) * major, 0.0, cz + math.sin(a) * major))
-			bar(chain, pt(a0) + Vector((0, 0, 0)), pt(a1), minor, 5)
+	# Bail ring (XZ plane), then two links each resting on the bar above it: wire radii touch, so every piece hangs on the next.
+	ring_c, ring_r, ring_w = -0.030, 0.018, 0.004
+	tube(chain, [Vector((math.cos(a) * ring_r, 0.0, ring_c + math.sin(a) * ring_r)) for a in (math.tau * i / 28 for i in range(28))],
+		[ring_w] * 28, 8, closed=True)
+	link_r, link_half, link_w = 0.008, 0.007, 0.0028
+	bar_z, bar_w = ring_c - ring_r, ring_w
+	for u in (Y, X):
+		top = bar_z + bar_w + link_w
+		centre = (0.0, 0.0, top - link_r - link_half)
+		pts = stadium(centre, u, Z, link_r, link_half)
+		tube(chain, pts, [link_w] * len(pts), 8, closed=True)
+		bar_z, bar_w = centre[2] - link_half - link_r, link_w
 	mesh_object("IronChain", chain, root, iron, 0.0)
+
 	cap = bmesh.new()
-	lathe(cap, [(0.016, -0.10), (0.075, -0.125), (0.018, -0.155)], 8)
-	mesh_object("IronCap", cap, root, iron, 0.002)
+	# Eye on the finial (YZ plane), through the last link: its top bar rests on the link's bottom bar (2 Dec: it sat wholly
+	# under the link, the two only touching at a point, and read as a chain floating over the cap), its lower half sunk in a
+	# forged neck that rises from the knob.
+	eye_w, eye_r = 0.003, 0.007
+	eye_c = bar_z + bar_w + eye_w - eye_r
+	tube(cap, [Vector((0.0, math.cos(a) * eye_r, eye_c + math.sin(a) * eye_r)) for a in (math.tau * i / 20 for i in range(20))],
+		[eye_w] * 20, 6, closed=True)
+	neck_top = eye_c - eye_r + 0.0015
+	# Neck, finial knob, vent roof over a pierced chimney, stepped crown, flared hood with a rolled brim.
+	lathe(cap, [
+		(0.001, neck_top), (0.0040, neck_top - 0.0005), (0.0045, neck_top - 0.003), (0.0034, -0.1066), (0.0034, -0.1090),
+		(0.004, -0.1100), (0.0075, -0.1125), (0.0090, -0.1165), (0.0080, -0.1205), (0.0045, -0.1230),
+		(0.0040, -0.1255), (0.0110, -0.1260), (0.0155, -0.1272), (0.0165, -0.1290), (0.0135, -0.1300),
+		(0.0085, -0.1300), (0.0085, -0.1420),
+		(0.0175, -0.1420), (0.0285, -0.1428), (0.0298, -0.1445), (0.0302, -0.1462),
+		(0.0420, -0.1510), (0.0560, -0.1570), (0.0670, -0.1625), (0.0735, -0.1650), (0.0748, -0.1672), (0.0722, -0.1692),
+		(0.001, -0.1692),
+	], 24)
+	for k in range(10):
+		a = math.tau * (k + 0.5) / 10.0
+		bar(cap, (math.cos(a) * 0.0115, math.sin(a) * 0.0115, -0.1305), (math.cos(a) * 0.0115, math.sin(a) * 0.0115, -0.1415), 0.0024, 5)
+	mesh_object("IronCap", cap, root, iron, 0.0)
+
 	cage = bmesh.new()
-	for z, r in ((-0.155, 0.062), (-0.335, 0.058)):
-		lathe(cage, [(r - 0.006, z), (r + 0.006, z)], 10, cap=False)
+	# Top band under the hood, six posts, and a stepped foot that seats the glass; a pricket cup holds the flame.
+	lathe(cage, [(0.044, -0.1688), (0.0645, -0.1688), (0.0665, -0.1715), (0.0665, -0.1800), (0.0645, -0.1830), (0.044, -0.1830)],
+		24, close_loop=True)
 	for k in range(6):
 		a = math.tau * k / 6.0
-		bar(cage, (math.cos(a) * 0.06, math.sin(a) * 0.06, -0.155), (math.cos(a) * 0.058, math.sin(a) * 0.058, -0.335), 0.005, 6)
-	lathe(cage, [(0.07, -0.34), (0.07, -0.36)], 10)
-	mesh_object("IronCage", cage, root, iron, 0.0015)
+		c, s = math.cos(a) * 0.0595, math.sin(a) * 0.0595
+		bar(cage, (c, s, -0.1820), (c, s, -0.3180), 0.0045, 6)
+	lathe(cage, [
+		(0.001, -0.3210), (0.044, -0.3210), (0.044, -0.3170), (0.0645, -0.3170), (0.0665, -0.3200), (0.0665, -0.3320),
+		(0.0650, -0.3340), (0.0705, -0.3380), (0.0730, -0.3420), (0.0730, -0.3520), (0.0700, -0.3570), (0.0600, -0.3600),
+		(0.001, -0.3600),
+	], 24)
+	lathe(cage, [
+		(0.001, -0.3205), (0.0140, -0.3205), (0.0160, -0.3120), (0.0130, -0.3105), (0.0045, -0.3090),
+		(0.0032, -0.2730), (0.001, -0.2700),
+	], 10)
+	mesh_object("IronCage", cage, root, iron, 0.0)
+
 	panes = bmesh.new()
-	r = 0.048
-	for k in range(6):
-		a0 = math.tau * k / 6.0
-		a1 = math.tau * (k + 1) / 6.0
-		panes.faces.new((
-			panes.verts.new((math.cos(a0) * r, math.sin(a0) * r, -0.32)),
-			panes.verts.new((math.cos(a1) * r, math.sin(a1) * r, -0.32)),
-			panes.verts.new((math.cos(a1) * r, math.sin(a1) * r, -0.17)),
-			panes.verts.new((math.cos(a0) * r, math.sin(a0) * r, -0.17)),
-		))
+	# One shut, gently bellied drum of glass between hood and foot.
+	lathe(panes, [(0.001, -0.3200), (0.0460, -0.3200), (0.0490, -0.2900), (0.0500, -0.2450), (0.0490, -0.2000),
+		(0.0460, -0.1700), (0.001, -0.1700)], 24)
 	mesh_object("GlassPane", panes, root, glass, 0.0)
 	glow = bmesh.new()
 	sphere(glow, 0.026, (0.0, 0.0, -0.245), 12, 8)
@@ -436,56 +601,208 @@ def build_hand_lantern(iron, glass, ember) -> bpy.types.Object:
 def build_boot(leather, sole, metal) -> bpy.types.Object:
 	# Socket: +Z Blender = +Y Godot (up shin). +Y Blender = -Z Godot (toe forward).
 	root = empty("SM_Boot")
-	shaft = bmesh.new()
-	lathe(shaft, [(0.058, 0.03), (0.062, 0.08), (0.068, 0.155)], 12)
-	mesh_object("LeatherShaft", shaft, root, leather, 0.004)
-	cuff = bmesh.new()
-	lathe(cuff, [(0.070, 0.14), (0.072, 0.16), (0.068, 0.17)], 12)
-	mesh_object("LeatherCuff", cuff, root, leather, 0.003)
-	last = bmesh.new()
-	box(last, (0.0, 0.03, 0.035), (0.09, 0.13, 0.055))
-	mesh_object("LeatherLast", last, root, leather, 0.005)
-	toe = bmesh.new()
-	sphere(toe, 0.042, (0.0, 0.08, 0.032), 10, 6, 1.05, 1.25, 0.7)
-	mesh_object("LeatherToe", toe, root, leather, 0.004)
+	yb, yt = -0.062, 0.132
+
+	def width(y):  # outsole half width: heel, waist, ball, toe, rounded at both ends
+		w = _interp(y, [(-0.062, 0.037), (-0.030, 0.040), (0.010, 0.036), (0.062, 0.050), (0.100, 0.045), (0.132, 0.034)])
+		for edge, rad, d in ((yb, 0.026, yb + 0.026 - y), (yt, 0.034, y - (yt - 0.034))):
+			if d > 0.0:
+				w *= math.sqrt(max(0.02, 1.0 - (d / rad) ** 2))
+		return w
+
+	def bottom(y):  # tread line: heel lift, shank arch, flat ball, toe spring
+		return _interp(y, [(-0.062, 0.0065), (-0.004, 0.0065), (0.050, -0.010), (0.092, -0.010), (0.132, -0.003)])
+
+	def top(y):  # upper: heel counter, instep falling to a rounded toe box
+		return _interp(y, [(-0.062, 0.034), (-0.030, 0.060), (0.000, 0.080), (0.020, 0.075), (0.045, 0.065), (0.075, 0.054), (0.100, 0.045), (0.132, 0.034)])
+
+	stations = [yb + (yt - yb) * 0.5 * (1.0 - math.cos(math.pi * i / 30)) for i in range(31)]
+
+	def foot_frame(y, zc):
+		return (Vector((0.0, y, zc)), Vector((0, 1, 0)), Vector((0, 0, 1)), Vector((1, 0, 0)))
+
 	sol = bmesh.new()
-	box(sol, (0.0, 0.025, 0.008), (0.095, 0.15, 0.018))
-	mesh_object("Sole", sol, root, sole, 0.003)
+	loft(sol, [section(foot_frame(y, bottom(y) + 0.0058), 0.0058, width(y), 20, 4.0) for y in stations])
+	mesh_object("Sole", sol, root, sole, 0.0)
+
 	heel = bmesh.new()
-	box(heel, (0.0, -0.03, 0.004), (0.08, 0.05, 0.028))
-	mesh_object("SoleHeel", heel, root, sole, 0.003)
+	hy = [s for s in stations if s <= -0.004]
+	hy[-1] = -0.004
+	heel_rings = []
+	for y in hy:
+		w = width(y) - 0.001
+		ring = []
+		for i in range(20):
+			a = math.tau * i / 20
+			ring.append(Vector((w * _sp(math.sin(a), 4.0), y, 0.0)))
+		heel_rings.append(ring)
+	# A heel block: the sole's heel outline run straight down to the ground, slightly tapered (built as one prism).
+	outline = [r[5] for r in heel_rings] + [r[15] for r in reversed(heel_rings)]
+	top_v = [heel.verts.new((p.x, p.y, 0.0075)) for p in outline]
+	bot_v = [heel.verts.new((p.x * 0.94, p.y * 0.97, -0.0100)) for p in outline]
+	k = len(outline)
+	for s in range(k):
+		heel.faces.new((top_v[s], top_v[(s + 1) % k], bot_v[(s + 1) % k], bot_v[s]))
+	heel.faces.new(top_v)
+	heel.faces.new(list(reversed(bot_v)))
+	mesh_object("SoleHeel", heel, root, sole, 0.0015)
+
+	def upper_ring(y, off=0.0, n=2.8):
+		zb = bottom(y) + 0.009
+		zt = top(y)
+		d = y - (yt - 0.030)
+		if d > 0.0:  # round the toe box in side view too
+			zt = zb + (zt - zb) * math.sqrt(max(0.05, 1.0 - (d / 0.030) ** 2))
+		heel_in = 0.007 * min(1.0, max(0.0, (-0.015 - y) / 0.035))  # the heel counter stays inside the shaft
+		return section(foot_frame(y, (zb + zt) * 0.5), (zt - zb) * 0.5, max(0.004, width(y) - 0.0035 - heel_in), 24, n, off)
+
+	last = bmesh.new()
+	loft(last, [upper_ring(y) for y in stations[1:-1] if y > -0.030])  # the heel counter is the shaft's
+	mesh_object("LeatherLast", last, root, leather, 0.0)
+
+	toe = bmesh.new()
+	toe_y = [0.072, 0.0745] + [s for s in stations[1:-1] if s > 0.0745]
+	loft(toe, [upper_ring(y, 0.0 if i == 0 else 0.0016) for i, y in enumerate(toe_y)])
+	mesh_object("LeatherToe", toe, root, leather, 0.0)
+
+	# Shaft: leans forward 12 mm over its height; hollow mouth (rim, inner wall, floor) under a turned-down cuff.
+	lean = Vector((0.0, 0.12, 1.0)).normalized()
+
+	def shaft_ring(z, off, sides=24):
+		cy = -0.010 + 0.12 * (z - 0.012)
+		t = (z - 0.012) / 0.14
+		rx = _interp(t, [(0.0, 0.041), (0.30, 0.0368), (1.0, 0.0495)])
+		ry = _interp(t, [(0.0, 0.048), (0.30, 0.0465), (1.0, 0.0530)])
+		nn = Vector((1, 0, 0)).cross(lean)
+		return section((Vector((0.0, cy, z)), lean, nn, lean.cross(nn)), ry, rx, sides, 2.2, off)
+
+	shaft = bmesh.new()
+	loft(shaft, [shaft_ring(z, 0.0) for z in (0.012, 0.030, 0.050, 0.075, 0.100, 0.125, 0.152)]
+		+ [shaft_ring(0.152, -0.0065), shaft_ring(0.125, -0.0065)])
+	mesh_object("LeatherShaft", shaft, root, leather, 0.0)
+
+	cuff = bmesh.new()
+	loft(cuff, [shaft_ring(z, o) for z, o in (
+		(0.134, -0.002), (0.1325, 0.0045), (0.1355, 0.0062), (0.162, 0.0068), (0.1675, 0.0060), (0.1712, 0.0034),
+		(0.1722, 0.0), (0.1705, -0.0035), (0.166, -0.0056), (0.150, -0.0056))], closed=True)
+	mesh_object("LeatherCuff", cuff, root, leather, 0.0)
+
+	# Instep strap over the vamp, buckled on the outer side.
 	strap = bmesh.new()
-	box(strap, (0.0, 0.04, 0.11), (0.08, 0.016, 0.012))
-	mesh_object("LeatherStrap", strap, root, leather, 0.002)
+	sy = (0.044, 0.051, 0.058)
+	rings = []
+	for y in sy:
+		zb = bottom(y) + 0.009
+		zt = top(y)
+		rings.append(shell_section(foot_frame(y, (zb + zt) * 0.5), (zt - zb) * 0.5, width(y) - 0.0035, math.radians(150), 2.8,
+			-0.001, 0.0032, 16))
+	loft(strap, rings)
+	mesh_object("LeatherStrap", strap, root, leather, 0.0)
+
 	buckle = bmesh.new()
-	box(buckle, (0.0, 0.055, 0.11), (0.022, 0.018, 0.008))
-	mesh_object("MetalBuckle", buckle, root, metal, 0.002)
+	y = sy[1]
+	zb = bottom(y) + 0.009
+	zc = (zb + top(y)) * 0.5
+	bx = width(y) - 0.0035 + 0.0032 + 0.0012
+	frame_pts = stadium((bx, y, zc), Vector((0, 0, 1)), Vector((0, 1, 0)), 0.0065, 0.0045, 6)
+	tube(buckle, frame_pts, [0.0012] * len(frame_pts), 6, closed=True)
+	bar(buckle, (bx, y, zc - 0.0065), (bx + 0.0006, y, zc + 0.0045), 0.0009, 5)
+	mesh_object("MetalBuckle", buckle, root, metal, 0.0)
 	return root
 
 
 def build_gauntlet(leather, metal) -> bpy.types.Object:
-	# Fingers toward +Y Blender = Godot -Z.
+	# Forearm up +Z into the cuff; the hand bends forward, back of hand up, fingers toward +Y Blender = Godot -Z
+	# curled into a loose grip, thumb tucked under the index (one mesh serves both hands, so it sits near the middle).
 	root = empty("SM_Gauntlet")
+	X = Vector((1, 0, 0))
+
+	palm_path = [Vector(p) for p in ((0, -0.004, 0.046), (0, -0.004, 0.030), (0, -0.002, 0.016), (0, 0.006, 0.004),
+		(0, 0.018, -0.002), (0, 0.028, -0.004), (0, 0.037, -0.005))]
+	palm_r = [(0.029, 0.033), (0.029, 0.034), (0.025, 0.036), (0.018, 0.038), (0.015, 0.038), (0.0135, 0.037), (0.010, 0.032)]
+	pf = path_frames(palm_path, n0=X.cross(Vector((0, 0, -1))))
 	palm = bmesh.new()
-	sphere(palm, 0.042, (0, 0, 0), 12, 8, 0.95, 1.15, 0.75)
-	mesh_object("LeatherPalm", palm, root, leather, 0.004)
+	loft(palm, [section(f, rn, rb, 20, 2.6) for f, (rn, rb) in zip(pf, palm_r)])
+	# Thumb: from the heel of the hand, curled under to rest against the index finger.
+	thumb_pts = [Vector(p) for p in ((-0.020, 0.004, -0.004), (-0.029, 0.015, -0.015), (-0.026, 0.029, -0.025), (-0.016, 0.039, -0.030))]
+	tube(palm, thumb_pts, [0.0100, 0.0095, 0.0088, 0.0080], 10, dome=True)
+	mesh_object("LeatherPalm", palm, root, leather, 0.0)
+
 	cuff = bmesh.new()
-	lathe(cuff, [(0.048, 0.02), (0.050, 0.058)], 12)
-	mesh_object("MetalCuff", cuff, root, metal, 0.003)
+	lathe(cuff, [(r * 0.92, z - 0.003) for r, z in (
+		(0.027, 0.026), (0.034, 0.0205), (0.0405, 0.0185), (0.0430, 0.0215), (0.0418, 0.0260), (0.0440, 0.0400),
+		(0.0450, 0.0455), (0.0462, 0.0470), (0.0458, 0.0490),
+		(0.0480, 0.0540), (0.0520, 0.0605), (0.0540, 0.0632), (0.0522, 0.0660), (0.0480, 0.0652), (0.0460, 0.0610),
+		(0.0420, 0.0500), (0.0400, 0.0470))], 28)
+	for k in range(8):
+		a = math.tau * (k + 0.5) / 8.0
+		ball(cuff, 0.0024, (math.cos(a) * 0.0412, math.sin(a) * 0.0412, 0.036))
+	mesh_object("MetalCuff", cuff, root, metal, 0.0)
+
+	def palm_frame(i, t):  # a frame between palm path points i and i+1
+		p0, t0, n0, b0 = pf[i]
+		p1, t1, n1, b1 = pf[i + 1]
+		tt = (t0.lerp(t1, t)).normalized()
+		nn = (n0.lerp(n1, t)).normalized()
+		rn = palm_r[i][0] + (palm_r[i + 1][0] - palm_r[i][0]) * t
+		rb = palm_r[i][1] + (palm_r[i + 1][1] - palm_r[i][1]) * t
+		return (p0.lerp(p1, t), tt, nn, tt.cross(nn)), rn, rb
+
+	def palm_shell(bm, spots, phi, off_in):
+		rings = []
+		for i, t, off_out in spots:  # thin at the ends, domed between: plates lie on the leather, no tile edges
+			f, rn, rb = palm_frame(i, t)
+			rings.append(shell_section(f, rn, rb, math.radians(phi), 2.6, off_in, off_out, 12))
+		loft(bm, rings)
+
 	plate = bmesh.new()
-	box(plate, (0.0, 0.02, 0.012), (0.05, 0.036, 0.016))
-	mesh_object("MetalPlate", plate, root, metal, 0.003)
+	palm_shell(plate, [(2, 0.15, 0.0006), (2, 0.6, 0.0022), (3, 0.0, 0.0026), (3, 0.5, 0.0026), (4, 0.0, 0.0024), (4, 0.6, 0.0008)],
+		76, -0.0012)
+	mesh_object("MetalPlate", plate, root, metal, 0.0)
+
 	knuckle = bmesh.new()
-	box(knuckle, (0.0, 0.028, -0.004), (0.052, 0.018, 0.014))
-	mesh_object("MetalKnuckle", knuckle, root, metal, 0.002)
-	for i in range(3):
-		x = (i - 1) * 0.016
+	palm_shell(knuckle, [(4, 0.45, 0.0012), (4, 0.75, 0.0040), (5, 0.1, 0.0042), (5, 0.6, 0.0012)], 76, -0.0010)
+
+	fingers = (  # x, radius, length scale, knuckle y
+		(-0.0255, 0.0080, 0.95, 0.031),
+		(-0.0085, 0.0085, 1.00, 0.034),
+		(0.0085, 0.0082, 0.95, 0.032),
+		(0.0255, 0.0072, 0.80, 0.028),
+	)
+	for i, (x, r, sc, ky) in enumerate(fingers):
+		pts = [Vector((x, ky - 0.010, -0.001)), Vector((x, ky, -0.002))]
+		for length, deg in ((0.024, -20.0), (0.017, -70.0), (0.013, -116.0)):
+			a = math.radians(deg)
+			pts.append(pts[-1] + Vector((0.0, math.cos(a), math.sin(a))) * length * sc)
+		radii = [r, r, r * 0.97, r * 0.90, r * 0.84]
 		finger = bmesh.new()
-		bar(finger, (x, 0.02, -0.01), (x, 0.062, -0.028), 0.009, 8)
-		mesh_object("LeatherFinger%d" % i, finger, root, leather, 0.002)
-		nail = bmesh.new()
-		box(nail, (x, 0.068, -0.032), (0.009, 0.012, 0.006))
-		mesh_object("MetalNail%d" % i, nail, root, metal, 0.001)
+		tube(finger, pts, radii, 10, dome=True, n0=Vector((0, 0, 1)))
+		mesh_object("LeatherFinger%d" % i, finger, root, leather, 0.0)
+		# Jointed plate lames over the first two phalanges; a tip plate over the last.
+		for s in range(1, 4):
+			a, b = pts[s], pts[s + 1]
+			t = (b - a).normalized()
+			nn = X.cross(t)
+			ra, rb_ = radii[s], radii[s + 1]
+			lo, hi = (0.06, 0.94) if s < 3 else (0.12, 1.0)
+			rings = []
+			for u, o in ((lo, 0.0003), (lo + (hi - lo) * 0.3, 0.0012), (lo + (hi - lo) * 0.7, 0.0012), (hi, 0.0003 if s < 3 else 0.0008)):
+				rr = ra + (rb_ - ra) * u
+				rings.append(shell_section((a.lerp(b, u), t, nn, t.cross(nn)), rr, rr, math.radians(66), 2.0, -0.0009, o, 8))
+			if s < 3:
+				loft(knuckle, rings)
+			else:
+				nail = bmesh.new()
+				loft(nail, rings)
+				mesh_object("MetalNail%d" % i, nail, root, metal, 0.0)
+	# Thumb tip plate.
+	ta, tb = thumb_pts[2], thumb_pts[3]
+	t = (tb - ta).normalized()
+	nn = Vector((-0.6, 0.0, -0.8))
+	nn = (nn - t * nn.dot(t)).normalized()
+	loft(knuckle, [shell_section((ta.lerp(tb, u), t, nn, t.cross(nn)), 0.0084, 0.0084, math.radians(60), 2.0, -0.0009, 0.0016, 8)
+		for u in (0.15, 0.6, 1.0)])
+	mesh_object("MetalKnuckle", knuckle, root, metal, 0.0)
 	return root
 
 
@@ -535,10 +852,10 @@ def build_column(stone) -> bpy.types.Object:
 	root = empty("SM_Column")
 	bm = bmesh.new()
 	profile = [
-		(0.56, -1.0), (0.52, -0.88), (0.40, -0.72),
+		(0.0005, -1.0), (0.56, -1.0), (0.52, -0.88), (0.40, -0.72),
 		(0.36, -0.50), (0.34, 0.10), (0.36, 0.55),
-		(0.42, 0.78), (0.54, 0.92), (0.50, 1.0),
-	]
+		(0.42, 0.78), (0.54, 0.92), (0.50, 1.0), (0.0005, 1.0),
+	]	# (the foot and the top closed, 1 Dec: a hole through the base, no top cap)
 	lathe(bm, profile, 14)
 	mesh_object("Stone", bm, root, stone, 0.010)
 	return root
@@ -693,9 +1010,9 @@ def main() -> None:
 		os.makedirs(os.path.dirname(BLEND), exist_ok=True)
 		bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 		print("SAVED", BLEND)
-	only = os.environ.get("HERO_ONLY", "")      # HERO_ONLY=brazier.glb: export just that model (the others are left as they are)
+	only = os.environ.get("HERO_ONLY", "")      # HERO_ONLY=brazier.glb[,boot.glb]: export just those models (the others are left as they are)
 	for root, name in jobs:
-		if only and name != only:
+		if only and name not in only.split(","):
 			continue
 		kept = root.location.copy()
 		root.location = (0.0, 0.0, 0.0)

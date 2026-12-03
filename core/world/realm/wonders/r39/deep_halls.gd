@@ -41,6 +41,10 @@ const NAVE_Y := 0.55                   ## the Nave's Crypt: the hall and the wes
 const NAVE_END_Y := 0.3                ## ... the end room (its daises, 0.4, stand over it)
 
 var _ids: Array = []
+static var _boxes := {}
+## Each complex's footprint (world xz, its rooms and walls with a metre round them): the caves keep off them (TA7: the Drowned Cave
+## was placed into the Nave's Crypt, whose rooms no site covers).
+static var footprints: Array[Rect2] = []
 
 
 static func build(root: Node) -> void:
@@ -49,6 +53,7 @@ static func build(root: Node) -> void:
 
 
 func _run(root: Node) -> void:
+	footprints.clear()
 	for reg: Dictionary in RealmLayout.REGIONS:
 		_ids.append(String(reg.id))
 	# the four spots are searched once and stored (wonder_plan.gd): a warm boot builds the halls on the last picks
@@ -111,9 +116,12 @@ func _hall(root: Node, spec: Dictionary, c: Vector2, yaw: float) -> bool:
 	d.k.host.set_meta("threshold_at", d.o)
 	WorldLanes.register_flight("hall_" + String(spec.id), d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), 2.6, true)
 	WK.reserve("hall_gate_" + String(spec.id), Vector2(d.o.x, d.o.z), Vector2(9.0, 7.0), yaw, d.o.y - 2.0, d.o.y + 8.0)
+	d.portal()                                                             # the land opens at the stair's foot (TA7)
+	footprints.append(d._wrect(-16.6, 16.6, -1.8, 45.6))
 	if not d.k.cached(WK.fp(SELF, [String(spec.id), d.o, d.yf, d.fwd, WK.tsig(Vector2(d.o.x, d.o.z) + Vector2(d.fwd.x, d.fwd.z) * 32.0, 40.0)])):
 		d.stair()
 		d.gate()
+		d.portal_frame(3.2, 4.0 + DK.T, 4.4 + 0.9)                          # (the lintel from the antechamber's ceiling slab's top)
 		match String(spec.theme):
 			"crypt": _crypt(d, spec)
 			"cistern": _cistern(d, spec)
@@ -138,6 +146,7 @@ func _theme(d, theme: String) -> void:
 			d.trim = "wood_big"
 			d.ceil_key = "bark"
 			d.floor_key = "wood_big"
+			d.stair_key = "cave"             # (TA10, place 317: the stair and its trench in bark read as stretched streaks)
 			d.light = Color(0.95, 0.8, 0.4)
 		"flooded":
 			d.wall = "chalk"
@@ -161,15 +170,17 @@ func _rooms(d, hall_h: float, hidden := true) -> void:
 	# that room. So the side rooms were open along their whole front (9 x 4.6 m, v 11.2..12), the hall's front corners (u 4.8..6.8)
 	# and the strip over the antechamber's ceiling (y 5.3..hall_h), the end room's front corners and the hidden room's front stood
 	# open on the dark under the hill
-	d.wall_u(8.0, -6.8, -4.8, [], hall_h)
-	d.wall_u(8.0, 4.8, 6.8, [], hall_h)
-	d.bays(d.wall, -4.8, 4.8, 8.0, 8.8, 5.3, hall_h, 0.96, true)       # (from the antechamber's ceiling slab's top: 4.4 + 0.9)
-	d.wall_u(11.2, -15.8, -6.8, [], 4.6)
-	d.wall_u(11.2, 6.8, 15.8, [], 4.6)
-	d.wall_u(30.0, -7.8, -6.8, [], 6.4)
-	d.wall_u(30.0, 6.8, 7.8, [], 6.4)
+	# (1 Dec, W31: each up into its ceiling slab, + 0.9, as room() now does: under the vault bays a wall that stopped at the springing
+	# line left the lunettes over it open on the dark)
+	d.wall_u(8.0, -6.8, -4.8, [], hall_h + 0.9)
+	d.wall_u(8.0, 4.8, 6.8, [], hall_h + 0.9)
+	d.bays(d.wall, -4.8, 4.8, 8.0, 8.8, 5.3, hall_h + 0.9, 0.96, true)       # (from the antechamber's ceiling slab's top: 4.4 + 0.9)
+	d.wall_u(11.2, -15.8, -6.8, [], 4.6 + 0.9)
+	d.wall_u(11.2, 6.8, 15.8, [], 4.6 + 0.9)
+	d.wall_u(30.0, -7.8, -6.8, [], 6.4 + 0.9)
+	d.wall_u(30.0, 6.8, 7.8, [], 6.4 + 0.9)
 	if hidden:
-		d.wall_u(33.2, 7.8, 14.8, [], 3.8)
+		d.wall_u(33.2, 7.8, 14.8, [], 3.8 + 0.9)
 
 
 ## (30 Nov, MAP-2: the water's edge hung 0.45-0.7 m in the air over every dry doorway floor) A sill across the doorway centred on `g` in
@@ -201,6 +212,37 @@ func _end_chest(d, tier: String, id: String, loot: Dictionary) -> void:
 	d.k.chest(id, tier, d.p(0.0, 0.8, 40.2), atan2(-d.fwd.x, -d.fwd.z), loot)
 
 
+## A modelled prop (art/models/props/<file>.glb) standing at the hall's (u, y, v), its front (+Z: the interior set's doors, hinges
+## and shelves face +Z) turned to `face` (u, v), `ht` its
+## height (0: as authored). The kit's prop batches draw it, not seated (the ground the kit seats props on is the hill overhead).
+## `col` (u, y, v extents, 0: none) keeps the solid box it replaces as collision only: a kit prop carries none.
+## (30 Nov, the model check's code-built list, item 1: the halls' braziers, beds, tables, benches, shelves and kneelers were kit boxes.)
+## The turn is a plain yaw, never d.basis(): that frame is mirrored (side x up = -fwd), harmless on a box, a mirrored model.
+func _prop(d, file: String, u: float, y: float, v: float, face: Vector2, ht := 0.0, col := Vector3.ZERO) -> void:
+	if not _boxes.has(file):
+		var box := AABB()
+		var ps: Array = WK.Props.parts(file)
+		for i in ps.size():
+			var b: AABB = ((ps[i] as Dictionary).mesh as Mesh).get_aabb()
+			box = b if i == 0 else box.merge(b)
+		_boxes[file] = box
+	var bx: AABB = _boxes[file]
+	if bx.size.y <= 0.001:
+		return
+	var s := ht / bx.size.y if ht > 0.0 else 1.0
+	var dir: Vector3 = d.side * face.x + d.fwd * face.y
+	var foot := Vector3(bx.get_center().x, bx.position.y, bx.get_center().z)
+	d.k.prop_xf(file, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)).scaled(Vector3(s, s, s)), d.p(u, y, v)) * Transform3D(Basis.IDENTITY, -foot), false)
+	if col != Vector3.ZERO:
+		d.k.kit.collider(d.p(u, y + col.y * 0.5, v), col, d.basis())
+
+
+## A brazier (the hero brazier as a kit prop, tools/blender/prop_brazier.py) on the floor or a dais at (u, y, v), its bowl's rim at
+## `rim` over the floor, where the kit fire burns (it was a 0.7 m iron cube under the flame).
+func _brazier(d, u: float, y: float, v: float, rim: float) -> void:
+	_prop(d, "prop_brazier", u, y, v, Vector2(0.0, -1.0), rim - y, Vector3(0.65, rim - y, 0.65))
+
+
 ## The hidden room: reached through a doorway half-hidden behind a leaning slab and rubble in the end room's east wall.
 func _hidden(d, id: String, loot: Dictionary) -> void:
 	var slab: Vector3 = d.p(6.2, 1.2, 36.6)
@@ -218,8 +260,8 @@ func _crypt(d, spec: Dictionary) -> void:
 	d.k.fire(d.p(-3.2, 0.9, 1.5), 0.7, 1.4)
 	d.k.fire(d.p(3.2, 0.9, 1.5), 0.7, 1.4)
 	for s: float in [-1.0, 1.0]:
-		d.k.kit.box("iron", d.p(s * 3.2, 0.4, 1.5), Vector3(0.7, 0.8, 0.7), d.basis(), true, 0.7)
-		d.k.kit.box("wood_big", d.p(s * 3.1, 0.4, 5.5), Vector3(0.6, 0.8, 2.4), d.basis(), true, 0.8)
+		_brazier(d, s * 3.2, 0.0, 1.5, 0.95)
+		_prop(d, "bench", s * 3.1, 0.0, 5.3, Vector2(-s, 0.0), 0.0, Vector3(0.4, 0.5, 1.55))
 	d.k.chest("uc_ante", "wood", d.p(-3.0, 0.1, 7.0), 0.0, {"grave_ash": 8, "grave_iron": 1})
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	# the hall: two rows of columns, sarcophagi in the bays, sconces
@@ -251,7 +293,7 @@ func _crypt(d, spec: Dictionary) -> void:
 		d.k.tube("iron", d.p(rx, 0.0, 12.8), d.p(rx + 0.3, 3.0, 12.7), 0.05, 0.03, 4, false, 0.55)
 		d.k.tube("wood_big", d.p(rx + 0.2, 0.0, 12.8), d.p(rx + 0.3, 2.5, 12.8), 0.04, 0.04, 4, false, 0.6)
 		d.k.kit.box("iron", d.p(rx, 1.2, 20.3), Vector3(0.8, 0.8, 0.12), Basis(d.side, Vector3.UP, d.fwd) * Basis(Vector3.RIGHT, 0.2), false, 0.5)
-	d.k.kit.box("wood_big", d.p(11.0, 0.5, 16.5), Vector3(3.0, 0.9, 1.2), d.basis(), true, 0.8)
+	_prop(d, "tavern_table", 11.0, 0.0, 16.5, Vector2(0.0, -1.0), 0.9, Vector3(2.05, 0.9, 1.0))
 	d.lamp(11.0, 2.8, 16.5, 0.9, 8.0)
 	# the crypt: a dais with the king's tomb, braziers, the reliquary chest, the hidden room's door
 	d.blk(d.trim, -4.0, 4.0, 33.0, 37.5, 0.0, 0.4, 0.9)
@@ -261,18 +303,20 @@ func _crypt(d, spec: Dictionary) -> void:
 		d.column(s * 5.6, 33.0, 6.4, 0.5)
 		d.column(s * 5.6, 41.0, 6.4, 0.5)
 		d.k.fire(d.p(s * 3.2, 1.2, 33.4), 0.9, 1.8)
-		d.k.kit.box("iron", d.p(s * 3.2, 0.7, 33.4), Vector3(0.7, 0.4, 0.7), d.basis(), true, 0.7)
+		_brazier(d, s * 3.2, 0.4, 33.4, 1.25)
 	_end_chest(d, "reliquary", "uc_main", {"grave_ash": 30, "grave_iron": 4, "relic_fragment": 3})
 	d.lamp(0.0, 4.6, 36.0, 1.4, 12.0)
 	_hidden(d, "uc_secret", {"grave_ash": 14, "grave_iron": 2, "relic_fragment": 1})
-	Dress.camp(d.k, d.p(-2.0, 0.0, 3.0), 0.0, false)
+	# (TA7, 1 Dec: at yaw 0 its crates fell in the world's +x, on the way in from the door for this hall's way: turned so the camp's
+	# own +x runs along the way, its crates and barrels stand by the -u wall and the door's line stays clear)
+	Dress.camp(d.k, d.p(-2.4, 0.0, 4.0), atan2(-d.fwd.z, d.fwd.x), false)
 
 
 func _cistern(d, spec: Dictionary) -> void:
 	_rooms(d, 6.4)
 	var rng: RandomNumberGenerator = d.k.rng
 	d.k.fire(d.p(-3.2, 0.9, 1.5), 0.7, 1.4)
-	d.k.kit.box("iron", d.p(-3.2, 0.4, 1.5), Vector3(0.7, 0.8, 0.7), d.basis(), true, 0.7)
+	_brazier(d, -3.2, 0.0, 1.5, 0.95)
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	d.k.chest("cc_ante", "wood", d.p(3.0, 0.1, 6.8), 0.0, {"grave_ash": 8, "grave_iron": 1})
 	# (30 Nov, MAP-2) the water 0.3 (it was 0.7: the walk's two end boards, 0.4, lay 0.3 under it and the next two, 0.68, 0.02 under), so
@@ -312,12 +356,12 @@ func _cistern(d, spec: Dictionary) -> void:
 	d.k.fire(d.p(-12.0, 1.9, 19.5), 0.5, 1.2)
 	d.lamp(-11.0, 3.0, 16.5, 1.0, 8.0)
 	# the keeper's quarters (east): a bed, a desk with the log, a shelf, a stove
-	d.k.kit.box("wood_big", d.p(14.0, 0.4, 14.0), Vector3(1.0, 0.8, 2.2), d.basis(), true, 0.8)
-	d.k.kit.box("wax", d.p(14.0, 0.85, 14.0), Vector3(0.9, 0.12, 2.0), d.basis(), false, 0.9)
-	d.k.kit.box("wood_big", d.p(10.0, 0.5, 20.0), Vector3(2.4, 1.0, 1.0), d.basis(), true, 0.8)
-	d.k.kit.box("wax", d.p(10.0, 1.05, 20.0), Vector3(0.7, 0.05, 0.5), d.basis(), false, 0.95)
-	d.k.kit.box("wood_big", d.p(14.5, 1.5, 18.0), Vector3(0.5, 3.0, 3.0), d.basis(), true, 0.8)
-	d.k.kit.candle_cluster(d.p(10.6, 1.1, 20.0), 3, 0.15, rng)
+	_prop(d, "prop_bed_straw", 14.0, 0.0, 14.0, Vector2(0.0, -1.0), 0.0, Vector3(1.0, 0.6, 2.0))
+	_prop(d, "tavern_table", 10.0, 0.0, 20.0, Vector2(0.0, -1.0), 1.0, Vector3(2.25, 1.0, 1.1))
+	d.k.kit.box("wax", d.p(10.0, 1.025, 20.0), Vector3(0.7, 0.05, 0.5), d.basis(), false, 0.95)       # the log on the desk
+	for i in 2:
+		_prop(d, "prop_bookshelf", 14.7, 0.0, 17.27 + 1.46 * float(i), Vector2(-1.0, 0.0), 2.2, Vector3(0.45, 2.2, 1.46))
+	d.k.kit.candle_cluster(d.p(10.6, 1.05, 20.0), 3, 0.15, rng)
 	d.lamp(10.5, 2.6, 17.0, 1.0, 8.0)
 	d.k.chest("cc_keeper", "wood", d.p(13.0, 0.1, 19.6), PI, {"grave_ash": 9, "grave_iron": 1})
 	# the sluice vault: a great wheel on the end wall, a dais and the reliquary chest
@@ -351,9 +395,13 @@ func _cellar(d, spec: Dictionary) -> void:
 		for v: float in [9.5, 29.5]:
 			d.k.tube("bark", d.p(s * 5.6, 0.0, v), d.p(s * 4.2, 5.5, v + 0.5), 0.6, 0.25, 6, false, 0.75)
 	# the hall: long tables, benches, hanging herbs on lines, jars on shelves, lamps
-	d.k.kit.box("wood_big", d.p(0.0, 0.5, 16.0), Vector3(1.6, 0.9, 8.0), d.basis(), true, 0.8)
+	for i in 4:                                    # four trestle tables end to end down the hall, benches along both sides
+		_prop(d, "tavern_table", 0.0, 0.0, 12.97 + 2.02 * float(i), Vector2(1.0, 0.0), 0.9)
+	d.k.kit.collider(d.p(0.0, 0.45, 16.0), Vector3(1.0, 0.9, 8.1), d.basis())
 	for s: float in [-1.0, 1.0]:
-		d.k.kit.box("wood_big", d.p(s * 1.6, 0.25, 16.0), Vector3(0.5, 0.5, 8.0), d.basis(), true, 0.75)
+		for i in 5:
+			_prop(d, "bench", s * 1.1, 0.0, 12.96 + 1.52 * float(i), Vector2(-s, 0.0))
+		d.k.kit.collider(d.p(s * 1.1, 0.25, 16.0), Vector3(0.4, 0.5, 7.6), d.basis())
 	for i in 3:
 		Dress.rope(d.k, d.p(-5.5, 3.9, 12.0 + 5.0 * float(i)), d.p(5.5, 3.9, 12.0 + 5.0 * float(i)), 0.4, 0.03)
 		Dress.strands(d.k, d.p(-4.5, 3.9, 12.0 + 5.0 * float(i)), d.p(4.5, 3.9, 12.0 + 5.0 * float(i)), 8, 1.1, "bark")
@@ -364,12 +412,12 @@ func _cellar(d, spec: Dictionary) -> void:
 		d.k.kit.lantern(d.p(0.0, 3.2, 11.0 + 8.0 * float(i)), Vector3(0.22, 0.3, 0.22), d.basis())
 	# the herb store (west): drying racks, sacks, a mortar bench; the bedroom (east): a nest of furs, a chest, a mirror
 	for i in 4:
-		d.k.kit.box("wood_big", d.p(-14.0, 0.8, 13.0 + 2.2 * float(i)), Vector3(0.6, 1.6, 1.6), d.basis(), true, 0.75)
+		_prop(d, "sig_bark_rack", -13.7, 0.0, 13.0 + 2.2 * float(i), Vector2(0.0, -1.0), 1.6, Vector3(2.37, 1.6, 0.5))
 		Dress.strands(d.k, d.p(-14.4, 3.3, 12.5 + 2.2 * float(i)), d.p(-13.6, 3.3, 12.5 + 2.2 * float(i)), 4, 1.0, "bark")
 	Dress.barrel(d.k, d.p(-8.0, 0.0, 19.5), 0.0, 1.1)
 	Dress.crate(d.k, d.p(-8.2, 0.0, 13.0), 0.3, 0.9)
 	d.lamp(-11.0, 2.8, 16.5, 0.9, 7.0)
-	d.k.kit.box("wax", d.p(11.0, 0.3, 17.0), Vector3(3.0, 0.5, 2.0), d.basis(), false, 0.75)
+	_prop(d, "prop_bed_straw", 11.0, 0.0, 17.0, Vector2(0.0, -1.0))
 	d.k.kit.box("wood_big", d.p(14.2, 1.3, 15.5), Vector3(0.1, 2.0, 1.2), d.basis(), false, 0.5)
 	d.k.chest("wc_bed", "wood", d.p(8.8, 0.1, 13.2), 0.0, {"grave_ash": 9, "grave_iron": 1})
 	d.lamp(11.0, 2.6, 16.5, 0.9, 7.0)
@@ -390,7 +438,7 @@ func _flooded(d, spec: Dictionary) -> void:
 	_rooms(d, 6.4)
 	var rng: RandomNumberGenerator = d.k.rng
 	d.k.fire(d.p(3.2, 0.9, 1.5), 0.7, 1.4)
-	d.k.kit.box("iron", d.p(3.2, 0.4, 1.5), Vector3(0.7, 0.8, 0.7), d.basis(), true, 0.7)
+	_brazier(d, 3.2, 0.0, 1.5, 0.95)
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	d.k.chest("nc_ante", "wood", d.p(-3.0, 0.1, 7.0), 0.0, {"grave_ash": 8, "grave_iron": 1})
 	# (30 Nov, MAP-2) the hall's water takes in the west chapel (the drowned one) and stops at the hall's east wall: the vestry is dry (the
@@ -433,9 +481,10 @@ func _flooded(d, spec: Dictionary) -> void:
 	# the side rooms: west a drowned chapel (an altar, kneelers), east the vestry (chests, vestments on rails)
 	d.k.kit.box(d.trim, d.p(-11.0, 0.5, 16.5), Vector3(2.4, 1.0, 1.2), d.basis(), true, 0.9)
 	for i in 4:                                    # four kneelers in a row before the altar (30 Nov: all four stood in one spot)
-		d.k.kit.box("wood_big", d.p(-12.2 + 0.8 * float(i), 0.25, 14.4), Vector3(0.4, 0.5, 0.5), Basis(Vector3.UP, 0.06 * (float(i) - 1.5)) * d.basis(), false, 0.7)
+		_prop(d, "prop_stool", -12.2 + 0.8 * float(i), 0.0, 14.4, Vector2(0.06 * (float(i) - 1.5), 1.0).normalized(), 0.5)
 	d.lamp(-11.0, 2.8, 16.5, 0.9, 7.0)
-	d.k.kit.box("wood_big", d.p(11.0, 0.6, 20.0), Vector3(3.0, 1.2, 0.8), d.basis(), true, 0.8)
+	for i in 2:                                    # the vestment presses against the back wall
+		_prop(d, "prop_cupboard", 10.2 + 1.6 * float(i), 0.0, 20.4, Vector2(0.0, -1.0), 0.0, Vector3(1.08, 1.87, 0.56))
 	d.k.beam("wood_big", d.p(8.0, 3.2, 13.0), d.p(14.0, 3.2, 13.0), 0.1, 0.1, false, 0.7)
 	Dress.banner(d.k, d.p(8.5, 3.2, 13.0), d.side, 2.0, 2.4, d.fwd, "chalk")
 	d.lamp(11.0, 2.8, 16.5, 0.9, 7.0)

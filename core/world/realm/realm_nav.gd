@@ -40,6 +40,11 @@ const SPLIT_Z := 112.5
 const SOUTH_Z := 352.5
 const NORTH_Z := -70.5               ## the middle's north half stood past one bake's 65,535 vertices at the 1.5x spread and baked empty (24 Nov): split again
 const REACH_X := 393.0
+## The middle's south tile (past SOUTH_Z) stood past rcBuildPolyMesh's vertex limit on 2 Dec and baked empty (no nav south of
+## z 355: every camp, guardian and chase there off the mesh). Cut in three at these x: west of the castellum's stair
+## (x -60) and the aqueduct's walkable deck (x -54..78), east of it and short of the Southwood (x 208); Fallowmere
+## (x -267..-199) and the scarecrow field stay whole in the west third.
+const DEEP_XS := [-130.0, 140.0]
 const SEAM := 3.0
 
 
@@ -53,9 +58,15 @@ static func tiles() -> Array[AABB]:
 	for xi in xs.size():
 		var x0: float = xs[xi][0]
 		var x1: float = xs[xi][1]
-		var zs := [[a.position.z, a.end.z]] if xi != 1 else [[a.position.z, NORTH_Z + SEAM], [NORTH_Z - SEAM, SPLIT_Z + SEAM], [SPLIT_Z - SEAM, SOUTH_Z + SEAM], [SOUTH_Z - SEAM, a.end.z]]
+		var zs := [[a.position.z, a.end.z]] if xi != 1 else [[a.position.z, NORTH_Z + SEAM], [NORTH_Z - SEAM, SPLIT_Z + SEAM], [SPLIT_Z - SEAM, SOUTH_Z + SEAM]]
 		for zz: Array in zs:
 			out.append(AABB(Vector3(x0, y0, float(zz[0])), Vector3(x1 - x0, hy, float(zz[1]) - float(zz[0]))))
+		if xi == 1:
+			var cuts: Array = [x0] + DEEP_XS + [x1]
+			for ci in cuts.size() - 1:
+				var cx0: float = cuts[ci] - (SEAM if ci > 0 else 0.0)
+				var cx1: float = cuts[ci + 1] + (SEAM if ci < cuts.size() - 2 else 0.0)
+				out.append(AABB(Vector3(cx0, y0, SOUTH_Z - SEAM), Vector3(cx1 - cx0, hy, a.end.z - SOUTH_Z + SEAM)))
 	return out
 
 
@@ -100,6 +111,7 @@ static func build(root: Node) -> void:
 	var seals := root.get_tree().get_nodes_in_group(&"ward_seal")
 	for sn in seals:
 		(sn as WardSeal).nav_pass(true)
+	var streamed := _lift_streamed(root)
 	# The warm path never parses: parsing 34,000 colliders into source geometry and hashing it is what keyed the cache, and it
 	# held ~2 GB of the load's peak (heap 2.9 -> 4.8 GB, measured headless 26 Nov). The key is the colliders' own description
 	# (_collider_key); a miss, or a shape it cannot describe, parses as before and the bake stores under the same key.
@@ -111,6 +123,8 @@ static func build(root: Node) -> void:
 		NavigationServer3D.parse_source_geometry_data(nm, source, root)
 	for sn in seals:
 		(sn as WardSeal).nav_pass(false)
+	for e: Array in streamed:
+		(e[0] as CollisionObject3D).collision_layer = int(e[1])
 	info.parse_ms = Time.get_ticks_msec() - t0
 	if hit == null and not source.has_data():
 		push_warning("RealmNav: no collision geometry parsed")
@@ -158,6 +172,31 @@ static func build(root: Node) -> void:
 	else:
 		print("REALM_NAV bake still running after %d ms: enemies keep flat steering until it lands" % WAIT_MS)
 		_land_late(root, nms, tile_done, t0, key)
+
+
+## The wayside cells the night streams (realm_wayside.gd `Way_<x>_<z>`, realm_stream.gd) are left out of the nav while it
+## streams: which of them are built by now depends on where the wanderer woke (the ring round the wake is built at the commit,
+## the rest after the cover), so their colliders made the cache key differ with every save's position and the nav baked again,
+## ~8 s, on most launches (2 Dec). Left out, the mesh is the same wherever he wakes; the far cells were never on it anyway.
+## Their WORLD bit is lifted for the parse (as the seals are) and put back. A run that does not stream builds them in place: kept.
+static func _lift_streamed(root: Node) -> Array:
+	var out: Array = []
+	if not RealmStream.active:
+		return out
+	var way := root.find_child("Wayside", true, false)
+	if way == null:
+		return out
+	var cell := RegEx.create_from_string("^Way_-?\\d+_-?\\d+$")
+	for c: Node in way.get_children():
+		if cell.search(String(c.name)) == null:
+			continue
+		for n: Node in c.find_children("*", "CollisionObject3D", true, false):
+			var co := n as CollisionObject3D
+			if co.collision_layer & Layers.WORLD != 0:
+				out.append([co, co.collision_layer])
+				co.collision_layer &= ~Layers.WORLD
+	info.streamed_bodies = out.size()
+	return out
 
 
 const BAKE_WORKERS := 3                     ## tiles baked at once at most (each bake holds a few hundred MB of voxels: not all five together)
@@ -259,7 +298,8 @@ static func _install(root: Node, nms: Array[NavigationMesh], t0: int, key: Strin
 	_stitch(root)
 	info.ms = Time.get_ticks_msec() - t0
 	info.ready = true
-	print("REALM_NAV %d polygons, %d vertices in %d ms (parse %d ms, %s)" % [info.polys, info.verts, info.ms, info.parse_ms, "cached" if info.cached else "baked"])
+	print("REALM_NAV %d polygons, %d vertices in %d ms (parse %d ms, %s; %d streamed wayside bodies left out; key %s)" % [info.polys, info.verts, info.ms, info.parse_ms,
+		"cached" if info.cached else "baked", int(info.get("streamed_bodies", 0)), key.md5_text().left(8)])
 
 
 ## A point on `nm` well inside `tile`, clear of the seams, where a neighbour's polygons overlap and would answer
@@ -298,6 +338,8 @@ static func _stitch(root: Node) -> void:
 		lines.append([Vector2(sx, a.position.z), Vector2(sx, a.end.z), Vector2(1.0, 0.0)])
 	for sz: float in [NORTH_Z, SPLIT_Z, SOUTH_Z]:
 		lines.append([Vector2(-REACH_X, sz), Vector2(REACH_X, sz), Vector2(0.0, 1.0)])
+	for dx: float in DEEP_XS:
+		lines.append([Vector2(dx, SOUTH_Z), Vector2(dx, a.end.z), Vector2(1.0, 0.0)])
 	for ln: Array in lines:
 		var p0: Vector2 = ln[0]
 		var p1: Vector2 = ln[1]

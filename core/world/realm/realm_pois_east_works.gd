@@ -16,6 +16,7 @@ extends RefCounted
 ## Skyline: the Pump Tower and the chimney, then the Spire's beacon beyond Saltmarket; rhythm: kerbs, bents, racks, pans.
 ## Switch: the East Marches switch (all of the East Marches); `--no-scale-pilot` builds the works as it was.
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const K := preload("res://core/world/realm/east_works_kit.gd")
 const Boxes := preload("res://core/world/realm/east_works_boxes.gd")
 const OldBoxes := preload("res://core/world/realm/east_marches_boxes.gd")
@@ -114,9 +115,8 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	bents.append(K.xf(_at(space, spine_x - 15.0, gz), 0.0))
 	var cis: Array = [K.xf(_at(space, spine_x - 17.0, gz), 0.0), K.xf(_at(space, spine_x, Pilot.FIELD_A_Z + 1.0), 0.0), K.xf(_at(space, spine_x, Pilot.FIELD_B_Z + 0.9), 0.0)]
 	K.many(host, "Flumes", W, "Flume_5", flumes, 300.0)
-	K.many(host, "Bents", W, "Flume_Bent", bents, 300.0)
+	K.many(host, "Bents", W, "Flume_Bent", bents, 300.0, true)          # (their own triangles, not FLUME_BENT_BOXES: 1 Dec, the collide audit)
 	K.many(host, "Cisterns", W, "Flume_End", cis, 240.0)
-	K.cols(host, "FlumeBody", _tbl("FLUME_BENT_BOXES"), bents)
 	K.cols(host, "CisternBody", _tbl("FLUME_END_BOXES"), cis)
 	# --- the pans' channels and their sluice gates ---
 	var chans: Array = []
@@ -127,9 +127,8 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 			var len_m := 3.0 if kind == "s" else 6.0
 			(gates if kind == "s" else chans).append(K.xf(_at(space, x0 + len_m * 0.5, cz), 0.0))
 			x0 += len_m
-	K.many(host, "Channels", W, "Channel_6", chans, 220.0)
-	K.many(host, "Sluices", W, "Sluice_Gate", gates, 220.0)
-	K.cols(host, "SluiceBody", _tbl("SLUICE_BOXES"), gates)
+	K.many(host, "Channels", W, "Channel_6", chans, 220.0, true)
+	K.many(host, "Sluices", W, "Sluice_Gate", gates, 220.0, true)
 	# --- the boiling house, at building scale, its door on the forecourt ---
 	var hk := Pilot.WORKS_HALL_K
 	var hx := K.xf(_at(space, Pilot.WORKS_HALL.x, Pilot.WORKS_HALL.y), -PI * 0.5, hk)
@@ -148,8 +147,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 		dts.append(K.xf(dp, d.z, Pilot.DERRICK_K))
 		derricks.append(dp)
 	for t: Transform3D in dts:
-		K.piece(host, H, "Derrick", t, Vector2(0, 300))
-	K.cols(host, "DerrickBody", _old("DERRICK_BOXES"), dts)
+		PropSolids.trimesh(K.piece(host, H, "Derrick", t, Vector2(0, 300)), "DerrickSolid", null, Layers.PROPS)   # (not DERRICK_BOXES: they missed the frame)
 	# --- the forecourt and the yards: carts, sledges, stacks, heaps, bins, racks, sheds ---
 	_things(host, space, rng)
 	return {"derricks": derricks, "approach": hx * Vector3(-3.0, 0.0, 7.0)}
@@ -210,8 +208,7 @@ static func _legacy(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionar
 		var dp := _at(space, d.x, d.y)
 		dts.append(K.xf(dp, d.z))
 		derricks.append(dp)
-		K.piece(host, H, "Derrick", dts[dts.size() - 1], Vector2(0, 250))
-	K.cols(host, "DerrickBody", _old("DERRICK_BOXES"), dts)
+		PropSolids.trimesh(K.piece(host, H, "Derrick", dts[dts.size() - 1], Vector2(0, 250)), "DerrickSolid", null, Layers.PROPS)
 	return {"derricks": derricks, "approach": _at(space, 334.0, 229.5)}
 
 

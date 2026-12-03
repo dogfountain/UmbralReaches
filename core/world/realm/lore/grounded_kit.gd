@@ -32,12 +32,12 @@ static func make() -> OssKit:
 
 func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := true, shade := 1.0) -> void:
 	var grow := 0.0
-	if size.x > 0.12 and size.y > 0.12 and size.z > 0.12 and key != "glow":
+	if size.x > 0.12 and size.y > 0.12 and size.z > 0.12 and key != "glow" and key != "coals":
 		# every block DRAWN a few millimetres larger by its own hash: two blocks that met flush (a wall and its quoin, a course on a
 		# course) no longer lay faces in one plane for the depth buffer to shimmer between. The collision keeps the size asked: grown
 		# too, a Singing Stone took the ground under Perrin's kneeling spot (village_test, 22 Nov)
 		grow = 0.003 + 0.006 * float(absi(hash(Vector3i((c * 50.0).round()))) % 1000) / 1000.0
-	if ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y > 0.95 and key != "glow" and not key.begins_with("flame"):
+	if ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y > 0.95 and key != "glow" and key != "coals" and not key.begins_with("flame"):
 		var ex := b.x.normalized()
 		var ey := b.y.normalized()
 		var ez := b.z.normalized()
@@ -68,6 +68,12 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 	# under the roof
 	var thin := minf(size.x, minf(size.y, size.z))
 	if fam == "wood" and thin < 0.25 and size.x + size.y + size.z - maxf(size.x, maxf(size.y, size.z)) - thin > 0.6:
+		fam = ""
+	# (1 Dec, the tour: the Almonry's walls and gables read as giant rounded jars with streaked faces) a stone box over 2.4 m on a side is
+	# a wall run or a slab, not a block: the 1 m worn block stretched to it swelled its rounded edges to a barrel's and smeared its grain
+	# (tour part C 237: the chapel's buttress blocks, 0.75-0.9 x 1.8-2.4 m, were still jars) nor one over 0.6 m stretched over 1.8 times its thinnest side (its sill and plinth courses: black capsules)
+	var longest := maxf(size.x, maxf(size.y, size.z))
+	if fam == "stone" and (longest > 2.4 or (longest > 0.6 and longest > 1.8 * minf(size.x, minf(size.y, size.z)))):
 		fam = ""
 	if fam != "" and minf(size.x, minf(size.y, size.z)) > (0.14 if fam == "stone" else 0.07):
 		_bx.append([c, size + Vector3.ONE * grow, b, key, fam])         # (drawn the grown size: two blocks that meet flush never share a face plane)
@@ -118,7 +124,7 @@ static func _tint(key: String) -> Color:
 
 ## Materials of pieces that lean on purpose (beams, planks, cloth, paper): not given a footing.
 static func _slender(key: String) -> bool:
-	for w: String in ["beam", "wood", "paper", "rune", "cloth", "thatch", "char", "slate", "plaster", "iron", "glow", "flame", "leaf", "bone"]:
+	for w: String in ["beam", "wood", "paper", "rune", "cloth", "thatch", "char", "slate", "plaster", "iron", "glow", "coals", "flame", "leaf", "bone"]:
 		if key.contains(w):
 			return true
 	return false

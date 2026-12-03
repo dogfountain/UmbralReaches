@@ -53,6 +53,11 @@ def house():
     for s in (-1.0, 1.0):                                                                    # the front wall either side of the door
         plank_wall(mk, V((s * (hw * 0.5 + 0.45), -hd, z0 + wh / 2)), (hw - 0.9, 0.3, wh), 6, 906 + int(s))
     pillow(mk, V((0, -hd, wh + 0.05)), (1.8, 0.35, 0.6), 0.0, 909, 0.03, 0.006, "timber")   # the lintel
+    # the chinking behind the logs (1 Dec, the model eye review: dark holes through the walls at every log-end notch)
+    pillow(mk, V((0, hd, z0 + wh / 2)), (hw * 2 - 0.05, 0.16, wh - 0.02), 0.0, 896, 0.005, 0.002, "timber", lite=False)
+    for s in (-1.0, 1.0):
+        pillow(mk, V((s * hw, 0, z0 + wh / 2)), (0.16, hd * 2 - 0.05, wh - 0.02), 0.0, 897, 0.005, 0.002, "timber", lite=False)
+        pillow(mk, V((s * (hw * 0.5 + 0.45), -hd, z0 + wh / 2)), (hw - 0.9, 0.16, wh - 0.02), 0.0, 898, 0.005, 0.002, "timber", lite=False)
     for s in (-1.0, 1.0):                                                                    # door jambs, and a post at each corner
         beam(mk, (s * 0.92, -hd - 0.02, z0), (s * 0.92, -hd - 0.02, z0 + wh), 0.08, 0.08, "timber", 910 + int(s))
         for t in (-1.0, 1.0):
@@ -74,32 +79,58 @@ def house():
             f = (k + 0.5) / 5
             cx_ = s * (ex * (1 - f))
             cz_ = eave_z + (ridge_z - eave_z) * f
-            vs = pillow(mk, V((0, 0, 0)), (ln / 5 * 1.4, hd * 2 + 0.8, 0.1), 0.0, 930 + k, 0.02, 0.006, "slate", lite=True)
-            put(mk, vs, Matrix.Translation(V((cx_, 0, cz_ + 0.05))) @ Matrix.Rotation(s * slope, 4, 'Y'))
+            vs = pillow(mk, V((0, 0, 0)), (ln / 5 * 1.4, hd * 2 + 0.8, 0.1), 0.0, 930 + k, 0.02, 0.006, "slate", lite=False)   # closed: seen from inside (1 Dec)
+            # (2 Dec: each course 15 mm proud of the one below: the courses' faces were coplanar where they overlap and the
+            # flicker pass dropped them, leaving open slivers)
+            put(mk, vs, Matrix.Translation(V((cx_, 0, cz_ + 0.05)) + V((s * math.sin(slope), 0, math.cos(slope))) * (0.015 * k)) @ Matrix.Rotation(s * slope, 4, 'Y'))
     beam(mk, (0, -hd - 0.4, ridge_z + 0.12), (0, hd + 0.4, ridge_z + 0.12), 0.3, 0.3, "timber", 940, None, 6, 0.55)
     for yy in (-hd, hd):
         d = 0.07 if yy > 0 else -0.07
-        tri = [(-hw - 0.15, wh + 0.25), (hw + 0.15, wh + 0.25), (0.0, ridge_z - 0.02)]
-        rings = [[V((x_, yy - d, z_)) for x_, z_ in tri], [V((x_ * 0.97, yy + d, z_)) for x_, z_ in tri]]
+        # (down onto the top log, 1 Dec: a slot under it; 2 Dec: up under the slates at the eaves too, a wedge of sky showed
+        # between the gable's raked edge and the roof: a five-sided plate whose raked edges follow the slates' underside)
+        def under(x_):
+            return eave_z + (ridge_z - eave_z) * (1.0 - abs(x_) / ex) + 0.02 + 0.06 * (1.0 - abs(x_) / ex)
+        gx = hw + 0.15
+        tri = [(-gx, z0 + wh - 0.08), (gx, z0 + wh - 0.08), (gx, under(gx)), (0.0, ridge_z - 0.02), (-gx, under(gx))]
+        rings = [[V((x_, yy - d, z_)) for x_, z_ in tri], [V((x_, yy + d, z_)) for x_, z_ in tri]]
         mk.cur = "timber"
         mk.loft(rings if yy < 0 else list(reversed(rings)), top=True, bot=True, hull=False)
+        # barge boards up each rake, just outside the gable under the slates' overhang (they close the joint the stepped
+        # courses leave over the gable's straight edge)
+        for s in (-1.0, 1.0):
+            vs = pillow(mk, V((0, 0, 0)), (ln, 0.07, 0.28), 0.0, 945 + int(s) + (2 if yy > 0 else 0), 0.015, 0.003, "timber", lite=False)
+            zc = (eave_z + ridge_z) / 2 - 0.1
+            put(mk, vs, Matrix.Translation(V((s * ex / 2, yy + (0.11 if yy > 0 else -0.11), zc))) @ Matrix.Rotation(s * slope, 4, 'Y'))
     return mk, 1.0
 
 
 def flight(side):
-    """A flight: three steps down the run (-y), foot at the origin (the kit's lo), rail on x = side * 1.25."""
+    """A flight: six steps down the run (-y), foot at the origin (the kit's lo), rail on x = side * 1.25.
+    (1 Dec, the model eye review: three 0.36 m box steps with a stringer slab through them did not read as a stair. Now six 0.18
+    risers on a solid carriage with a sloped soffit (the flights spiral up the trunk: their undersides are seen), nosed treads,
+    riser boards, close strings on both sides above the nosing line; the kit's ramp is still the walk.)"""
     mk = Mk(950 + (1 if side > 0 else 0), "timber")
-    r = mk.r
     L = 4.6
-    tread = L / 3
-    for i in range(3):
-        top = 0.36 * (i + 1)
+    n = 6
+    rise = 1.08 / n
+    tread = L / n
+    pitch = 1.08 / L
+
+    def line(y):                                                                       # the nosings' line
+        return rise + pitch * (-y)
+
+    for i in range(n):
+        top = rise * (i + 1)
         y0, y1 = -tread * i, -tread * (i + 1)
-        h = top + 0.9
-        pillow(mk, V((0, (y0 + y1) / 2, top - h / 2)), (2.36 - 0.01 * (i % 2), tread - 0.02, h), 0.0, 951 + i, 0.03, 0.006, "timber", lite=True)
-        pillow(mk, V((0, (y0 + y1) / 2 - 0.02, top - 0.03)), (2.46, tread + 0.1, 0.07), 0.0, 960 + i, 0.025, 0.004, "timber", chip=0.01)
-    for s in (-1.0, 1.0):                                                                # stringers along both sides
-        beam(mk, (s * 1.22, 0.0, -0.5), (s * 1.22, -L, 1.08 - 0.5), 0.06, 0.22, "timber", 970, None, 6, 0.55, ref=V((1, 0, 0)))
+        zs0, zs1 = line(y0) - 0.34, line(y1) - 0.34
+        mk.cur = "timber"
+        rings = [[V((x_, y0, top - 0.05)), V((x_, y1, top - 0.05)), V((x_, y1, zs1)), V((x_, y0, zs0))] for x_ in (-1.17, 1.17)]
+        mk.loft(rings, top=True, bot=True, hull=False)                                  # the carriage under this step
+        pillow(mk, V((0, (y0 + y1) / 2 + 0.02, top - 0.03)), (2.34, tread + 0.05, 0.06), 0.0, 960 + i, 0.012, 0.003, "timber", chip=0.008)
+        pillow(mk, V((0, y0 - 0.015, top - rise / 2 - 0.03)), (2.3, 0.035, rise - 0.06), 0.0, 952 + i, 0.006, 0.002, "timber", lite=False)   # (closed, 2 Dec)
+    for s_ in (-1.0, 1.0):                                                               # the close strings, above the nosing line
+        beam(mk, (s_ * 1.215, 0.3, line(0.3) - 0.13), (s_ * 1.215, -L + 0.45, line(-L + 0.45) - 0.13), 0.07, 0.42, "timber", 970, None, 6, 0.55,
+             ref=V((1, 0, 0)))
     x = side * 1.25
     beam(mk, (x, 0.0, 1.0), (x, -L, 1.0 + 1.08), 0.11, 0.11, "timber", 971, None, 6, 0.55, ref=V((1, 0, 0)))          # the handrail
     beam(mk, (x, 0.0, 0.5), (x, -L, 0.5 + 1.08), 0.06, 0.06, "timber", 972, None, 6, 0.6, ref=V((1, 0, 0)))           # the knee rail
@@ -111,7 +142,7 @@ def flight(side):
 def landing():
     mk = Mk(980, "timber")
     for i in range(5):
-        pillow(mk, V((-1.04 + 0.52 * i, 0, -0.16)), (0.5, 2.6, 0.32), 0.0, 981 + i, 0.03, 0.006, "timber", chip=0.01, lite=True)
+        pillow(mk, V((-1.04 + 0.52 * i, 0, -0.16)), (0.5, 2.6, 0.32), 0.0, 981 + i, 0.03, 0.006, "timber", chip=0.01, lite=False)   # (closed, 1 Dec: hollow underneath)
     for s in (-1.0, 1.0):
         beam(mk, (s * 1.0, -1.25, -0.4), (s * 1.0, 1.25, -0.4), 0.14, 0.12, "timber", 990, None, 6, 0.6)
     return mk, 1.0
@@ -120,7 +151,7 @@ def landing():
 def deck():
     mk = Mk(1000, "timber")
     for i in range(5):
-        pillow(mk, V((0, -1.36 + 0.68 * i, 0)), (5.6, 0.66, 0.3), 0.0, 1001 + i, 0.03, 0.006, "timber", chip=0.01, lite=True)
+        pillow(mk, V((0, -1.36 + 0.68 * i, 0)), (5.6, 0.66, 0.3), 0.0, 1001 + i, 0.03, 0.006, "timber", chip=0.01, lite=False)   # (closed, 1 Dec)
     for s in (-1.8, 1.8):
         beam(mk, (s, -1.7, -0.3), (s, 1.7, -0.3), 0.2, 0.2, "timber", 1010, None, 6, 0.6)
     beam(mk, (-1.5, 1.8, 0.65), (1.5, 1.8, 0.65), 0.14, 0.14, "timber", 1011, None, 6, 0.55)

@@ -175,7 +175,7 @@ void fragment() {
 	goA.r *= mix(1.0, 0.22, rain_k) * mix(1.0, 0.05, heat_k);
 	goA.g *= 1.0 + hollow * 2.2 + bank * 1.5;
 	goA.b *= mix(1.0, 0.15, rain_k);
-	goA.a *= mix(1.0, 0.1, heat_k) * mix(1.0, 0.5, rain_k * step(tA.a, 0.01));
+	goA.a *= mix(1.0, 0.1, heat_k) * mix(1.0, 0.2, rain_k * step(tA.a, 0.01));      // (rain takes a restored or left-over ice in about a minute)
 	goB.g *= mix(1.0, 0.3, rain_k);
 	goB.b *= mix(1.0, 0.25, rain_k);
 	vec4 snow_old = A;

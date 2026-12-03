@@ -29,6 +29,7 @@ const WONDERS := {
 
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 const TownPlan := preload("res://core/world/realm/reach_towns_plan.gd")
+const Crossing := preload("res://core/world/realm/rift/crossing.gd")
 
 
 static func has(id: String) -> bool:
@@ -111,24 +112,45 @@ static func S(len_s: float, pos: Dictionary, look: Dictionary, fov: float, extra
 	return CineLib.shot(len_s, pos, look, fov, extra)
 
 
-## The first fire: the flame from the ground (low, the heat of it), up the sparks toward where the Stair stands, Aurel's line from
-## there, and down to the wanderer's face in its light. World running (the fire is catching); 12 s. The focus pulls are near-only.
+## A place first seen (1 Dec, Luke: "all the panning shots, wherever they happen, are bad": the old reveals were three stop-start
+## lerps over the right shoulder, the staff's light flaring in the lens, then a climb into the trees looking at the sky). One eased
+## Catmull-Rom move: it opens on the wanderer from his left (the staff's light off the lens), him on the left third looking into
+## the frame; the crane rises and swings up behind him to his right while the look climbs off his hood to the place, so he slides
+## down the frame as the foreground the place is measured against (parallax); it settles on a held, composed view: the place right
+## of centre, him low on the left. The hand-back's arc brings the lens down behind him. `up`: how high the crane ends (m).
+static func _reveal(place: String, look: Dictionary, up: float, move: float, hold: float, fov := 52.0) -> Array:
+	var end := P("player", Vector3(0.55, up, -up * 1.2), place)   # (behind him: a swing out to his side met walls and towers)
+	return [
+		{"len": move, "ease": "inout", "fov": fov - 8.0, "fov_to": fov, "shake": 0.015, "third": Vector2(-0.5, 0.0), "third_to": Vector2(0.55, 0.0),
+			"path": [P("player", Vector3(-1.25, 1.55, -1.25), place), P("player", Vector3(-0.2, 1.1 + up * 0.5, -0.8 - up * 0.7), place), end],
+			"look_path": [P("player", Vector3(0.0, 1.45, 0.0)), P("player", Vector3(0.0, 1.9, 6.0), place), look]},
+		S(hold, end, look, fov, {"pos_to": P("player", Vector3(0.5, up + 0.12, -up * 1.2 + 0.45), place), "fov_to": fov - 3.0, "third": Vector2(0.55, 0.0), "shake": 0.0}),
+	]
+
+
+## The first fire: the flame from the ground (low, the heat of it), round the fire to its far side, the wanderer held through the
+## flame while Aurel speaks, and a cut to his face in its light. World running (the fire is catching); 12 s. The focus pulls are near-only.
 static func _first_fire(ctx: Dictionary) -> Dictionary:
 	var au := _aurel("fire_1", 4.6, 7.0, ctx)
 	return {
 		"id": "first_fire", "bars": 0.11, "flag": "cine_first_fire", "give_back": 1.2, "life": ["player"],
 		"anchors": {"fire": {"ctx": "fire", "h": 1.2}, "door": {"boss_arena": "ascended_warden", "h": 1.0}},
 		"shots": [
-			S(2.4, P("fire", Vector3(0.75, 0.2, 0.95), "player"), P("fire", Vector3(0.0, 1.1, 0.0)), 58.0,
-				{"pos_to": P("fire", Vector3(0.55, 0.32, 0.72), "player"), "look_to": P("fire", Vector3(0.0, 1.6, 0.0)), "fov_to": 52.0,
-				"dof": 0.5, "focus": P("fire", Vector3(0.0, 1.0, 0.0))}),
+			# (1 Dec: it opened inside the bowl; it starts beside the fire now, the flame filling the right of the frame)
+			S(2.4, P("fire", Vector3(1.5, 0.55, 1.9), "player"), P("fire", Vector3(0.0, 1.1, 0.0)), 58.0,
+				{"pos_to": P("fire", Vector3(1.2, 0.65, 1.5), "player"), "look_to": P("fire", Vector3(0.0, 1.6, 0.0)), "fov_to": 52.0,
+				"dof": 0.5, "focus": P("fire", Vector3(0.0, 1.0, 0.0)), "ease": "in"}),
 			# (30 Nov, story audit ST-6: the sparks' tilt climbs toward the Stair, not toward whatever lay past the fire from the wanderer)
-			{"len": 3.2, "path": [P("fire", Vector3(0.55, 0.32, 0.72), "player"), P("fire", Vector3(1.6, 2.2, 2.2), "player"), P("fire", Vector3(3.0, 5.6, 4.2), "player")],
-				"look": P("fire", Vector3(0.0, 1.6, 0.0)), "look_to": P("fire", Vector3(0.0, 14.0, 6.0), "door"), "fov": 52.0, "fov_to": 46.0, "shake": 0.04},
-			S(3.8, P("fire", Vector3(3.0, 5.6, 4.2), "player"), P("fire", Vector3(0.0, 14.0, 6.0), "door"), 46.0,
-				{"look_to": P("door", Vector3(0.0, 30.0, 0.0)), "fov_to": 40.0, "pos_to": P("fire", Vector3(2.4, 5.2, 3.6), "player")}),
-			S(2.6, P("player", Vector3(0.5, 1.7, 2.1), "fire"), P("player", Vector3(0.0, 1.55, 0.0)), 40.0,
-				{"pos_to": P("player", Vector3(0.36, 1.62, 1.55), "fire"), "fov_to": 34.0, "dof": 0.7, "focus": P("player", Vector3(0.0, 1.55, 0.0))}),
+			# (1 Dec: the tilt to the Stair rose into the birch over the fire and held on its leaves for 8 s. It circles the fire at
+			# its own height now, to the far side of it, and holds the wanderer through the flame while Aurel speaks)
+			{"len": 3.2, "ease": "out", "path": [P("fire", Vector3(1.2, 0.65, 1.5), "player"), P("fire", Vector3(1.8, 1.2, 0.1), "player"), P("fire", Vector3(0.9, 1.6, -1.6), "player")],
+				"look": P("fire", Vector3(0.0, 1.6, 0.0)), "look_to": P("player", Vector3(0.0, 1.45, 0.0)), "fov": 52.0, "fov_to": 46.0, "shake": 0.03},
+			S(3.8, P("fire", Vector3(0.9, 1.6, -1.6), "player"), P("player", Vector3(0.0, 1.45, 0.0)), 46.0,
+				{"pos_to": P("fire", Vector3(0.6, 1.65, -1.95), "player"), "fov_to": 40.0, "third": Vector2(0.3, 0.2), "ease": "out", "shake": 0.015}),
+			# a cut down to his face (from his left, the fire's side of the line: the staff's light is off the lens)
+			S(2.6, P("player", Vector3(-0.55, 1.68, 2.1), "fire"), P("player", Vector3(0.0, 1.43, 0.0)), 40.0,
+				{"pos_to": P("player", Vector3(-0.4, 1.62, 1.55), "fire"), "fov_to": 34.0, "dof": 0.7, "focus": P("player", Vector3(0.0, 1.43, 0.0)),
+				"cut": true, "third": Vector2(0.35, 0.25)}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "stinger", "music": -8.0, "amb": -4.0, "hold": 4.0, "release": 3.0}, {"t": 1.0, "do": "music", "kind": "bed", "secs": 12.0}],
 		"subs": au.subs,
@@ -141,13 +163,14 @@ static func _aurel_summit(ctx: Dictionary) -> Dictionary:
 	return {
 		"id": "aurel_summit", "bars": 0.11, "flag": "cine_aurel_summit", "give_back": 1.2, "life": ["player"],
 		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "sky": {"above": "door", "up": 90.0}},
+		# (1 Dec: it tilted off the dais into 60 m of empty sky and held there. From his left it sinks low behind him, the look
+		# climbing off his hood to the summit over the dais: he is held small at the foot of the frame against it while Aurel speaks)
 		"shots": [
-			S(3.0, P("player", Vector3(0.55, 1.9, -1.7), "door"), P("door", Vector3(0.0, 5.0, 0.0)), 54.0,
-				{"pos_to": P("player", Vector3(0.45, 1.85, -1.1), "door"), "fov_to": 50.0}),
-			S(3.4, P("player", Vector3(0.45, 1.85, -1.1), "door"), P("door", Vector3(0.0, 5.0, 0.0)), 50.0,
-				{"pos_to": P("player", Vector3(0.4, 2.7, -1.5), "door"), "look_to": P("sky", Vector3(0.0, -30.0, 0.0)), "fov_to": 56.0}),
-			S(2.6, P("player", Vector3(0.4, 2.7, -1.5), "door"), P("sky", Vector3(0.0, -30.0, 0.0)), 56.0,
-				{"pos_to": P("player", Vector3(0.34, 3.0, -1.9), "door"), "fov_to": 60.0}),
+			{"len": 5.0, "ease": "inout", "fov": 50.0, "fov_to": 56.0, "shake": 0.015, "third": Vector2(-0.5, 0.0), "third_to": Vector2(0.3, 0.0),
+				"path": [P("player", Vector3(-1.25, 1.55, -1.25), "door"), P("player", Vector3(-0.7, 1.1, -2.4), "door"), P("player", Vector3(0.4, 0.8, -3.2), "door")],
+				"look_path": [P("player", Vector3(0.0, 1.45, 0.0)), P("door", Vector3(0.0, 6.0, 0.0)), P("door", Vector3(0.0, 10.0, 0.0))]},
+			S(4.0, P("player", Vector3(0.4, 0.8, -3.2), "door"), P("door", Vector3(0.0, 10.0, 0.0)), 56.0,
+				{"pos_to": P("player", Vector3(0.5, 0.85, -3.6), "door"), "fov_to": 53.0, "third": Vector2(0.3, 0.0), "shake": 0.0}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "music", "kind": "dread", "secs": 9.0}],
 		"subs": au.subs,
@@ -167,14 +190,14 @@ static func _ending_sky(_ctx: Dictionary) -> Dictionary:
 		"id": "ending_sky", "bars": 0.115, "give_back": 1.6, "skippable": true, "life": ["player"], "fade_in": 0.0,
 		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "sky": {"above": "door", "up": 90.0}},
 		"shots": [
-			S(4.0, P("player", Vector3(0.6, 1.5, -2.3), "door"), P("sky", Vector3(0.0, -35.0, 0.0)), 56.0,
-				{"pos_to": P("player", Vector3(0.5, 1.9, -1.8), "door"), "fov_to": 60.0}),
-			S(5.0, P("player", Vector3(0.5, 1.9, -1.8), "door"), P("sky", Vector3(0.0, -35.0, 0.0)), 60.0,
+			S(4.0, P("player", Vector3(-0.6, 1.5, -2.3), "door"), P("sky", Vector3(0.0, -35.0, 0.0)), 56.0,
+				{"pos_to": P("player", Vector3(-0.5, 1.9, -1.8), "door"), "fov_to": 60.0, "ease": "in"}),
+			S(5.0, P("player", Vector3(-0.5, 1.9, -1.8), "door"), P("sky", Vector3(0.0, -35.0, 0.0)), 60.0,
 				{"pos_to": P("player", Vector3(0.0, 8.5, -4.5), "door"), "look_to": P("sky", Vector3(0.0, 0.0, 0.0)), "fov_to": 66.0, "ease": "inout"}),
 			S(3.4, P("player", Vector3(0.0, 8.5, -4.5), "door"), P("sky", Vector3(0.0, 0.0, 0.0)), 66.0,
 				{"pos_to": P("player", Vector3(0.0, 9.2, -5.0), "door"), "shake": 0.0}),
 			S(2.6, P("player", Vector3(0.0, 9.2, -5.0), "door"), P("sky", Vector3(0.0, 0.0, 0.0)), 66.0,
-				{"pos_to": P("player", Vector3(0.45, 1.9, 1.6), "door"), "look_to": P("player", Vector3(0.0, 1.55, 0.0)), "fov_to": 38.0, "ease": "inout"}),
+				{"pos_to": P("player", Vector3(-0.45, 1.9, 1.6), "door"), "look_to": P("player", Vector3(0.0, 1.43, 0.0)), "fov_to": 38.0, "ease": "inout"}),
 		],
 		"cues": [{"t": 0.3, "do": "silence", "secs": 9.0}, {"t": 5.6, "do": "bell", "must": true}, {"t": 9.6, "do": "music", "kind": "grief", "secs": 5.0}],
 		"subs": subs,
@@ -189,13 +212,14 @@ static func _ending_door(_ctx: Dictionary) -> Dictionary:
 		"id": "ending_door", "bars": 0.115, "give_back": 1.4, "life": ["player"],
 		"anchors": {"hearth": {"group": "brazier", "h": 1.2}},
 		"shots": [
-			S(3.8, P("player", Vector3(0.45, 1.62, 1.35), "hearth"), P("player", Vector3(0.0, 1.55, 0.0)), 36.0,
-				{"pos_to": P("player", Vector3(0.38, 1.6, 1.1), "hearth"), "fov_to": 32.0, "dof": 0.8, "focus": P("player", Vector3(0.0, 1.55, 0.0))}),
-			S(4.6, P("player", Vector3(0.38, 1.6, 1.1), "hearth"), P("player", Vector3(0.0, 1.55, 0.0)), 32.0,
-				{"pos_to": P("player", Vector3(0.2, 1.7, -1.6), "hearth"), "look_to": P("hearth", Vector3(0.0, 1.4, 0.0)), "fov_to": 44.0,
-				"dof": 0.8, "focus": P("player", Vector3(0.0, 1.55, 0.0)), "focus_to": P("hearth", Vector3(0.0, 1.2, 0.0)), "ease": "inout"}),
-			S(3.6, P("player", Vector3(0.2, 1.7, -1.6), "hearth"), P("hearth", Vector3(0.0, 1.4, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(0.1, 1.75, -1.0), "hearth"), "fov_to": 40.0, "dof": 0.6, "focus": P("hearth", Vector3(0.0, 1.2, 0.0))}),
+			S(3.8, P("player", Vector3(-0.45, 1.62, 1.35), "hearth"), P("player", Vector3(0.0, 1.43, 0.0)), 36.0,
+				{"pos_to": P("player", Vector3(-0.38, 1.6, 1.1), "hearth"), "fov_to": 32.0, "dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "ease": "in"}),
+			# (1 Dec: the dolly went straight from before his face to behind him, through his hood; it swings round his left side now)
+			{"len": 4.6, "ease": "inout", "fov": 32.0, "fov_to": 44.0, "look": P("player", Vector3(0.0, 1.43, 0.0)), "look_to": P("hearth", Vector3(0.0, 1.4, 0.0)),
+				"path": [P("player", Vector3(-0.38, 1.6, 1.1), "hearth"), P("player", Vector3(-1.3, 1.68, -0.2), "hearth"), P("player", Vector3(-0.2, 1.7, -1.6), "hearth")],
+				"dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "focus_to": P("hearth", Vector3(0.0, 1.2, 0.0))},
+			S(3.6, P("player", Vector3(-0.2, 1.7, -1.6), "hearth"), P("hearth", Vector3(0.0, 1.4, 0.0)), 44.0,
+				{"pos_to": P("player", Vector3(-0.1, 1.75, -1.0), "hearth"), "fov_to": 40.0, "dof": 0.6, "focus": P("hearth", Vector3(0.0, 1.2, 0.0)), "ease": "out"}),
 		],
 		"cues": [{"t": 0.0, "do": "silence", "secs": 5.0}, {"t": 5.0, "do": "music", "kind": "bed", "secs": 8.0}],
 		"subs": [],
@@ -250,12 +274,13 @@ static func _bell_first(ctx: Dictionary) -> Dictionary:
 		"id": "bell_first", "bars": 0.11, "flag": "cine_bell_first", "give_back": 1.2, "life": ["player"],
 		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "sky": {"above": "door", "up": 90.0}},
 		"shots": [
-			S(2.8, P("player", Vector3(1.3, 0.5, 2.0), "door"), P("player", Vector3(0.0, 1.8, 0.0)), 50.0,
-				{"pos_to": P("player", Vector3(1.0, 0.6, 1.7), "door"), "look_to": P("player", Vector3(0.0, 4.0, 0.4), "door"), "fov_to": 56.0}),
-			S(2.4, P("player", Vector3(0.45, 1.9, -1.4), "door"), P("sky", Vector3(0.0, -40.0, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(0.4, 2.0, -1.2), "door"), "fov_to": 40.0, "cut": true}),
-			S(2.8, P("player", Vector3(0.4, 2.0, -1.2), "door"), P("sky", Vector3(0.0, -40.0, 0.0)), 40.0,
-				{"pos_to": P("player", Vector3(0.35, 2.1, -1.0), "door"), "fov_to": 36.0, "shake": 0.0}),
+			# (1 Dec: both shots sat on his right, the staff's light blooming over half the frame; his left side now, one side of the line)
+			S(2.8, P("player", Vector3(-1.3, 0.5, 2.0), "door"), P("player", Vector3(0.0, 1.8, 0.0)), 50.0,
+				{"pos_to": P("player", Vector3(-1.0, 0.6, 1.7), "door"), "look_to": P("player", Vector3(0.0, 4.0, 0.4), "door"), "fov_to": 56.0, "ease": "in"}),
+			S(2.4, P("player", Vector3(-0.9, 2.5, -3.0), "door"), P("sky", Vector3(0.0, -40.0, 0.0)), 44.0,
+				{"pos_to": P("player", Vector3(-0.85, 2.6, -2.7), "door"), "fov_to": 40.0, "cut": true, "ease": "out", "third": Vector2(0.4, 0.0)}),
+			S(2.8, P("player", Vector3(-0.85, 2.6, -2.7), "door"), P("sky", Vector3(0.0, -40.0, 0.0)), 40.0,
+				{"pos_to": P("player", Vector3(-0.8, 2.7, -2.4), "door"), "fov_to": 36.0, "shake": 0.0, "third": Vector2(0.4, 0.0)}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "stinger", "music": -9.0, "amb": -5.0, "hold": 6.0, "release": 2.5}],
 		"subs": au.subs,
@@ -269,30 +294,34 @@ static func _summit_ward(_ctx: Dictionary) -> Dictionary:
 		"id": "summit_ward", "bars": 0.11, "flag": "cine_summit_ward", "give_back": 1.1, "life": ["player"],
 		"anchors": {"ward": {"ctx": "ward", "h": 3.0}, "door": {"boss_arena": "ascended_warden", "h": 1.0}},
 		"shots": [
-			S(2.6, P("player", Vector3(0.7, 1.7, -1.6), "ward"), P("ward", Vector3(0.0, 1.8, 0.0)), 48.0,
-				{"pos_to": P("player", Vector3(0.55, 1.8, -1.2), "ward"), "look_to": P("ward", Vector3(0.0, 3.6, 0.0)), "fov_to": 44.0}),
-			S(3.4, P("player", Vector3(0.55, 1.8, -1.2), "door"), P("door", Vector3(0.0, 6.0, 0.0)), 50.0,
-				{"pos_to": P("player", Vector3(0.3, 2.6, -2.0), "door"), "look_to": P("door", Vector3(0.0, 18.0, 0.0)), "fov_to": 46.0, "ease": "inout"}),
+			S(2.6, P("player", Vector3(-0.7, 1.7, -1.6), "ward"), P("ward", Vector3(0.0, 1.8, 0.0)), 48.0,
+				{"pos_to": P("player", Vector3(-0.55, 1.8, -1.2), "ward"), "look_to": P("ward", Vector3(0.0, 3.6, 0.0)), "fov_to": 44.0, "ease": "in"}),
+			S(3.4, P("player", Vector3(-0.55, 1.8, -1.2), "door"), P("door", Vector3(0.0, 6.0, 0.0)), 50.0,
+				{"pos_to": P("player", Vector3(-0.3, 2.6, -2.0), "door"), "look_to": P("door", Vector3(0.0, 18.0, 0.0)), "fov_to": 46.0, "ease": "out"}),
 		],
 		"cues": [{"t": 0.0, "do": "stinger", "music": -6.0, "amb": -4.0, "hold": 4.0, "release": 2.0}],
 		"subs": [],
 	}
 
 
-## The first sight of the Rift (the region first walked, from the Crossing's lip): over the wanderer's shoulder to the summit,
-## the crane up and back over the burning ground, the turning sky held while Aurel speaks. 10 s.
+## The first sight of the Rift (the region first walked, the Descent under its south-west wall): over the wanderer's shoulder to the
+## summit, then the crane up and out over the chasm (right of him: the wall is behind), held on the lava, the lavafall out of the Ward
+## Crag and the summit beyond while Aurel speaks. 10 s. (1 Dec, Luke: the crane looked at the sky 90 m over the summit, and the lens's
+## wall cast from there pulled it across the chasm into the dais; it frames the place itself now: the lavafall's foot is the rift's
+## own record, rift_way_layout.json, put where the endgame stands.)
 static func _rift_first(ctx: Dictionary) -> Dictionary:
 	var au := _aurel("rift", 2.2, 7.2, ctx)
+	var lf: Array = (Crossing.read_layout().get("lavafall", {}) as Dictionary).get("foot", [0.0, -16.0, -48.0])
 	return {
 		"id": "rift_first", "bars": 0.11, "flag": "cine_rift_first", "give_back": 1.3, "life": ["player"],
-		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "sky": {"above": "door", "up": 90.0}},
+		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "fall": {"point": Vector3(lf[0], lf[1], lf[2]) + Endgame.O}},
+		# (1 Dec: one eased crane now, from his left shoulder up over his head and out over the chasm, not two stop-start lerps)
 		"shots": [
-			S(3.4, P("player", Vector3(0.6, 1.8, -1.9), "door"), P("door", Vector3(0.0, 8.0, 0.0)), 54.0,
-				{"pos_to": P("player", Vector3(0.5, 1.8, -1.4), "door"), "fov_to": 48.0}),
-			S(3.4, P("player", Vector3(0.5, 1.8, -1.4), "door"), P("door", Vector3(0.0, 8.0, 0.0)), 48.0,
-				{"pos_to": P("player", Vector3(0.0, 6.5, -5.0), "door"), "look_to": P("sky", Vector3(0.0, -45.0, 0.0)), "fov_to": 56.0, "ease": "inout"}),
-			S(3.2, P("player", Vector3(0.0, 6.5, -5.0), "door"), P("sky", Vector3(0.0, -45.0, 0.0)), 56.0,
-				{"pos_to": P("player", Vector3(0.0, 7.0, -5.6), "door"), "fov_to": 52.0, "shake": 0.0}),
+			{"len": 5.2, "ease": "inout", "fov": 50.0, "fov_to": 58.0, "shake": 0.015,
+				"path": [P("player", Vector3(-0.9, 1.65, -1.7), "door"), P("player", Vector3(0.6, 3.8, -1.4), "door"), P("player", Vector3(4.0, 9.0, 2.0), "door")],
+				"look_path": [P("door", Vector3(0.0, 8.0, 0.0)), P("door", Vector3(0.0, 4.0, 0.0)), P("fall", Vector3(-6.0, 8.0, 4.0))]},
+			S(4.2, P("player", Vector3(4.0, 9.0, 2.0), "door"), P("fall", Vector3(-6.0, 8.0, 4.0)), 58.0,
+				{"pos_to": P("player", Vector3(4.4, 9.4, 2.8), "door"), "fov_to": 55.0, "shake": 0.0}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "music", "kind": "dread", "secs": 10.0}],
 		"subs": au.subs,
@@ -305,13 +334,15 @@ static func _latch(_ctx: Dictionary) -> Dictionary:
 	return {
 		"id": "latch", "bars": 0.115, "flag": "cine_latch", "give_back": 1.4, "life": ["player"],
 		"anchors": {"door": {"boss_arena": "ascended_warden", "h": 1.0}, "sky": {"above": "door", "up": 90.0}},
+		# (1 Dec: it looked at the sky 40-60 m over the dais the whole time: rain and nothing; a crane up lost him off the bottom of
+		# the frame. Low behind him, his hood against the summit over the dais, and one slow low dolly across (the braziers slide
+		# past him: the parallax) that ends with him on the left third under the door he has chosen)
 		"shots": [
-			S(3.0, P("player", Vector3(0.5, 0.6, -1.6), "door"), P("sky", Vector3(0.0, -50.0, 0.0)), 58.0,
-				{"pos_to": P("player", Vector3(0.4, 0.7, -1.3), "door"), "fov_to": 54.0}),
-			S(3.4, P("player", Vector3(0.4, 0.7, -1.3), "door"), P("sky", Vector3(0.0, -50.0, 0.0)), 54.0,
-				{"pos_to": P("player", Vector3(0.0, 6.0, -4.0), "door"), "look_to": P("sky", Vector3(0.0, -30.0, 0.0)), "fov_to": 60.0, "ease": "inout"}),
-			S(2.6, P("player", Vector3(0.0, 6.0, -4.0), "door"), P("sky", Vector3(0.0, -30.0, 0.0)), 60.0,
-				{"pos_to": P("player", Vector3(0.0, 6.4, -4.4), "door"), "shake": 0.0}),
+			{"len": 5.4, "ease": "inout", "fov": 58.0, "fov_to": 56.0, "shake": 0.015, "third": Vector2(0.4, 0.0), "third_to": Vector2(0.35, 0.0),
+				"path": [P("player", Vector3(-0.9, 0.75, -1.8), "door"), P("player", Vector3(0.1, 0.85, -2.6), "door"), P("player", Vector3(1.0, 1.0, -3.3), "door")],
+				"look_path": [P("door", Vector3(0.0, 13.0, 0.0)), P("door", Vector3(0.0, 11.5, 0.0)), P("door", Vector3(0.0, 10.0, 0.0))]},
+			S(3.6, P("player", Vector3(1.0, 1.0, -3.3), "door"), P("door", Vector3(0.0, 10.0, 0.0)), 56.0,
+				{"pos_to": P("player", Vector3(1.1, 1.05, -3.7), "door"), "third": Vector2(0.35, 0.0), "shake": 0.0}),
 		],
 		"cues": [{"t": 0.0, "do": "silence", "secs": 7.0}],
 		"subs": [],
@@ -330,16 +361,9 @@ static func _town(ctx: Dictionary) -> Dictionary:
 	return {
 		"id": id, "bars": 0.11, "flag": "cine_" + id, "give_back": 1.3, "life": ["player"],
 		"anchors": {"town": {"point": at, "h": 1.0}},
-		"shots": [
-			S(3.0, P("player", Vector3(0.7, 1.8, -2.0), "town"), P("town", Vector3(0.0, 3.0, 0.0)), 50.0,
-				{"pos_to": P("player", Vector3(0.55, 1.9, -1.4), "town"), "fov_to": 44.0}),
-			S(3.2, P("player", Vector3(0.55, 1.9, -1.4), "town"), P("town", Vector3(0.0, 3.0, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(0.0, 7.0, -4.5), "town"), "look_to": P("town", Vector3(0.0, 1.5, 0.0)), "fov_to": 52.0, "ease": "inout"}),
-			S(1.8, P("player", Vector3(0.0, 7.0, -4.5), "town"), P("town", Vector3(0.0, 1.5, 0.0)), 52.0,
-				{"pos_to": P("player", Vector3(0.0, 7.3, -4.9), "town"), "shake": 0.0}),
-		],
-		"cues": [{"t": 3.4, "do": "title", "text": String(t.get("name", "")).to_upper(), "sub": line[0].to_upper() + line.substr(1) if line != "" else "", "secs": 3.4},
-			{"t": 0.0, "do": "music", "kind": "bed", "secs": 8.0}],
+		"shots": _reveal("town", P("town", Vector3(0.0, 2.5, 0.0)), 5.0, 3.9, 2.0),   # 5 m: over a town wall, under its trees
+		"cues": [{"t": 2.6, "do": "title", "text": String(t.get("name", "")).to_upper(), "sub": line[0].to_upper() + line.substr(1) if line != "" else "", "secs": 3.2},
+			{"t": 0.0, "do": "music", "kind": "bed", "secs": 7.0}],
 		"subs": [],
 	}
 
@@ -354,14 +378,8 @@ static func _wonder(ctx: Dictionary) -> Dictionary:
 	return {
 		"id": id, "bars": 0.11, "flag": "cine_" + id, "give_back": 1.3, "life": ["player"],
 		"anchors": {"wonder": {"point": at, "h": h}},
-		"shots": [
-			S(3.0, P("player", Vector3(0.6, 1.8, -1.8), "wonder"), P("wonder", Vector3(0.0, 0.25, 0.0), "", true), 50.0,
-				{"pos_to": P("player", Vector3(0.5, 1.9, -1.4), "wonder"), "fov_to": 46.0}),
-			S(3.4, P("player", Vector3(0.5, 1.9, -1.4), "wonder"), P("wonder", Vector3(0.0, 0.25, 0.0), "", true), 46.0,
-				{"pos_to": P("player", Vector3(0.3, 3.0, -3.2), "wonder"), "look_to": P("wonder", Vector3(0.0, 0.95, 0.0), "", true), "fov_to": 58.0, "ease": "inout"}),
-			S(1.6, P("player", Vector3(0.3, 3.0, -3.2), "wonder"), P("wonder", Vector3(0.0, 0.95, 0.0), "", true), 58.0,
-				{"pos_to": P("player", Vector3(0.25, 3.2, -3.5), "wonder"), "shake": 0.0}),
-		],
+		# (1 Dec: the tilt climbed to 0.95 of its height: sky and the dark. The hold frames the body of it, its top in the frame's upper third)
+		"shots": _reveal("wonder", P("wonder", Vector3(0.0, 0.4, 0.0), "", true), 3.0, 4.2, 2.2, 58.0),
 		"cues": [{"t": 0.0, "do": "stinger", "music": -6.0, "amb": -3.0, "hold": 5.0, "release": 2.5}],
 		"subs": [],
 	}
@@ -379,10 +397,11 @@ static func _maud_door(ctx: Dictionary) -> Dictionary:
 		"shots": [
 			S(3.0, P("door", Vector3(0.6, 1.5, 1.6), "player"), P("door", Vector3(0.0, 1.3, 0.0)), 40.0,
 				{"pos_to": P("door", Vector3(0.45, 1.5, 1.25), "player"), "fov_to": 36.0, "dof": 0.4, "focus": P("door", Vector3(0.0, 1.3, 0.0))}),
-			S(2.6, P("player", Vector3(1.8, 1.5, 0.3), "door"), P("player", Vector3(0.0, 1.5, 0.5), "door"), 40.0,
-				{"pos_to": P("player", Vector3(1.6, 1.55, 0.4), "door"), "cut": true}),
-			S(2.4, P("player", Vector3(1.6, 1.55, 0.4), "door"), P("door", Vector3(0.0, 1.6, 0.0)), 40.0,
-				{"pos_to": P("player", Vector3(1.2, 2.6, -4.0), "door"), "fov_to": 48.0, "ease": "inout"}),
+			# (1 Dec: the cut to his profile was from his right: across the line from the door shot. His left now, the door shot's side)
+			S(2.6, P("player", Vector3(-1.8, 1.5, 0.3), "door"), P("player", Vector3(0.0, 1.5, 0.5), "door"), 40.0,
+				{"pos_to": P("player", Vector3(-1.6, 1.55, 0.4), "door"), "cut": true, "ease": "in"}),
+			S(2.4, P("player", Vector3(-1.6, 1.55, 0.4), "door"), P("door", Vector3(0.0, 1.6, 0.0)), 40.0,
+				{"pos_to": P("player", Vector3(-1.2, 2.6, -4.0), "door"), "fov_to": 48.0, "ease": "out"}),
 		],
 		"cues": [{"t": 0.0, "do": "silence", "secs": 6.0}, {"t": 2.0, "do": "music", "kind": "grief", "secs": 6.0}],
 		"subs": [],
@@ -396,12 +415,12 @@ static func _iorweth_home(_ctx: Dictionary) -> Dictionary:
 		"id": "iorweth_home", "bars": 0.11, "flag": "cine_iorweth_home", "give_back": 1.3, "life": ["player", "npc"],
 		"anchors": {},
 		"shots": [
-			S(3.2, P("player", Vector3(0.7, 1.8, -1.8), "npc"), P("npc", Vector3(0.0, 1.5, 0.0)), 40.0,
-				{"pos_to": P("player", Vector3(0.6, 1.85, -1.5), "npc"), "fov_to": 36.0}),
-			S(3.6, P("player", Vector3(0.6, 1.85, -1.5), "npc"), P("npc", Vector3(0.0, 1.4, 0.0)), 36.0,
-				{"pos_to": P("player", Vector3(0.3, 3.2, -3.5), "npc"), "fov_to": 44.0, "ease": "inout"}),
-			S(3.2, P("player", Vector3(0.3, 3.2, -3.5), "npc"), P("npc", Vector3(0.0, 1.0, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(0.0, 4.5, -5.0), "npc"), "shake": 0.0}),
+			S(3.2, P("player", Vector3(-0.7, 1.75, -1.8), "npc"), P("npc", Vector3(0.0, 1.5, 0.0)), 40.0,
+				{"pos_to": P("player", Vector3(-0.6, 1.8, -1.5), "npc"), "fov_to": 36.0, "ease": "in", "third": Vector2(0.4, 0.0)}),
+			S(3.6, P("player", Vector3(-0.6, 1.8, -1.5), "npc"), P("npc", Vector3(0.0, 1.4, 0.0)), 36.0,
+				{"pos_to": P("player", Vector3(-0.3, 3.2, -3.5), "npc"), "fov_to": 44.0, "ease": "linear", "third": Vector2(0.4, 0.0)}),
+			S(3.2, P("player", Vector3(-0.3, 3.2, -3.5), "npc"), P("npc", Vector3(0.0, 1.0, 0.0)), 44.0,
+				{"pos_to": P("player", Vector3(0.0, 4.5, -5.0), "npc"), "shake": 0.0, "ease": "out", "third": Vector2(0.4, 0.0)}),
 		],
 		"cues": [{"t": 0.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 2.0}, {"t": 0.5, "do": "music", "kind": "bed", "secs": 10.0}],
 		"subs": [],
@@ -416,11 +435,12 @@ static func _first_hollowed(ctx: Dictionary) -> Dictionary:
 		"id": "first_hollowed", "bars": 0.11, "flag": "cine_first_hollowed", "give_back": 1.2, "life": ["player"],
 		"anchors": {"fire": {"group": "brazier", "h": 1.2}},
 		"shots": [
-			S(2.6, P("player", Vector3(0.8, 0.5, 1.6), "fire"), P("player", Vector3(0.0, 1.2, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(0.7, 0.6, 1.4), "fire"), "look_to": P("player", Vector3(0.0, 1.6, 0.0)), "fov_to": 40.0,
+			S(2.6, P("player", Vector3(-0.8, 0.5, 1.6), "fire"), P("player", Vector3(0.0, 1.2, 0.0)), 44.0,
+				{"pos_to": P("player", Vector3(-0.7, 0.6, 1.4), "fire"), "look_to": P("player", Vector3(0.0, 1.6, 0.0)), "fov_to": 40.0,
 				"dof": 0.4, "focus": P("player", Vector3(0.0, 1.5, 0.0))}),
-			S(3.4, P("player", Vector3(0.5, 2.2, -2.4), "fire"), P("fire", Vector3(0.0, 1.0, 0.0)), 46.0,
-				{"pos_to": P("player", Vector3(0.4, 2.4, -2.9), "fire"), "look_to": P("player", Vector3(0.0, 1.2, -6.0), "fire"), "fov_to": 50.0, "ease": "inout"}),
+			# a cut behind him (it was a glide from before him to behind him: through his body), his left side as before
+			S(3.4, P("player", Vector3(-0.5, 2.2, -2.4), "fire"), P("fire", Vector3(0.0, 1.0, 0.0)), 46.0,
+				{"pos_to": P("player", Vector3(-0.4, 2.4, -2.9), "fire"), "look_to": P("player", Vector3(0.0, 1.2, -6.0), "fire"), "fov_to": 50.0, "ease": "inout", "cut": true}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "music", "kind": "grief", "secs": 6.0}],
 		"subs": au.subs,

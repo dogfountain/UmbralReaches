@@ -126,7 +126,9 @@ func _trunk() -> void:
 		var sp := _p(a, 4.6, 0.3)
 		k.kit.box("bark", sp + Vector3.UP * 0.4, Vector3(1.6, 0.8, 1.1), Basis(Vector3.UP, -a), true, 0.9)
 	k.kit.visual = true
-	k.disc("wood_big", _p(0.0, 0.0, 0.3), 6.2, 12, true, true, 0.8)      # the hall's floor stays the kit's
+	# the hall's floor stays the kit's. (TA10, place 004: at 6.2 m its rim stood out of the sculpt's bark between the roots, a fan of
+	# twelve plank wedges seen from below on the north side, "jumbled planks"; the shell inside the bark is 6.1 .. 5.6)
+	k.disc("wood_big", _p(0.0, 0.0, 0.3), 5.7, 12, true, true, 0.8)
 	k.fire(_p(0.0, 0.0, 0.5), 1.0, 2.2)
 	k.kit.box("dark", _p(0.0, 0.0, 0.5) + Vector3.DOWN * 0.1, Vector3(1.8, 0.4, 1.8), Basis.IDENTITY, false, 0.5)
 	k.lamp(_p(0.0, 0.0, 3.8), Color(1.0, 0.66, 0.36), 1.6, 9.0)
@@ -371,4 +373,6 @@ func _dress() -> void:
 			var w := 1.0 - 0.15 * float(j)
 			# a bracket's width runs out from the bark (its local x is radial): its inner 0.2 m in the bark, the rest standing proud
 			var p := _p(a, float((FUNGUS_R[i] as Array)[j]) + w * 0.5 - 0.2, 4.0 + 5.0 * float(j) + float(i))
-			k.kit.box("chalk", p, Vector3(w, 0.14, 0.7), Basis(Vector3.UP, -a), false, 0.85)      # bracket fungus on the trunk
+			# bracket fungus on the trunk (props/bracket_fungus.glb, 1 Dec: it was a pale box): its back edge in the bark, its shelf out
+			var fb := Basis(Vector3.UP, -a)
+			k.prop_xf("bracket_fungus", Transform3D((fb * Basis(Vector3.UP, PI * 0.5)).scaled_local(Vector3(0.7, 1.4, (w - 0.1) / 0.35)), p - fb.x * (w * 0.5 - 0.2)), false)

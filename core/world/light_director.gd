@@ -28,8 +28,9 @@ extends Node
 ##     30 Nov (the visuals audit, VIS-3): Luke cut SSAO on 14 Nov, SSIL is +2.8-5.6 ms, either one brings back the macOS depth
 ##     pre-pass (DECISIONS.md, 16 Nov), the shading changed with combat, and most of what it added sat under the grade's black crush.
 ##     `--calm-ao` attaches it for a Mac A/B that prices it; nothing else does.
-##   7 PANES (28 Nov): the nearest lit windows (shaft lights kept by the budget) each get a pooled AreaLight3D in the pane
-##     (core/world/pane_glow.gd; Godot 4.7): the glowing rectangle lights the sill, the wall and a face that comes near.
+##   7 PANES (28 Nov): the nearest lit windows (shaft lights kept by the budget) each get a pooled OmniLight3D just out of
+##     the pane (core/world/pane_glow.gd): it lights the sill, the wall and a face that comes near. (It was an AreaLight3D, new in
+##     Godot 4.7, until W28, 2 Dec: on Metal a lit area light drew the screen tiles it touched as black/white static.)
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -132,6 +133,7 @@ func _govern_later(w: WeakRef) -> void:
 		_hazed_fires.append(l)
 	if not (kind == &"hero" and l.shadow_enabled):
 		LightPolicy.apply_shadows(l)            # one shadow policy for every light
+	_vol.append(l)
 	if kind in BUDGETED and not _under_enemy(l):
 		_own[l] = l.distance_fade_begin
 		# a room's key lights can ask to be kept first (meta ld_prio, the distance multiplier): in the Bone Abbot's hall the
@@ -179,6 +181,7 @@ func _process(dt: float) -> void:
 		_cand.clear()
 	if _sweep >= 0:
 		_budget(at)
+	_vol_step(at)
 	if not _moving.is_empty():
 		_ease(at, dt)
 	if _fire != null or _best != null:
@@ -187,6 +190,40 @@ func _process(dt: float) -> void:
 		_bounce_ease(dt)
 	if _panes != null and _panes.active > 0:
 		_panes.step(dt)
+
+
+## (1 Dec, tour C 220/239 and D 293/299/300: hard-edged glow columns and haze sheets over fires, chimneys and the summit) the
+## froxels end at Environment.volumetric_fog_length (atmosphere.gd, 50 m) and their last slice is laid, in screen tiles, over all
+## that lies past it: a light whose reach touched that slice lit a tile-edged column up the sky. A light's fog share fades out as
+## its reach nears the slice (VOL_FADE m short of it); its own light on the land is untouched. A pass a slice of the list a frame.
+const VOL_END := 46.0                       ## m: where the last slice begins (50 m grid, detail spread 1.15)
+const VOL_FADE := 14.0
+var _vol: Array = []                        ## governed lights (untyped: a freed one is dropped here)
+var _vol_i := 0
+
+
+func _vol_step(at: Vector3) -> void:
+	var n := ceili(float(_vol.size()) / float(SLICES))
+	while n > 0 and not _vol.is_empty():
+		n -= 1
+		_vol_i = _vol_i % _vol.size()
+		var lv: Variant = _vol[_vol_i]
+		if not is_instance_valid(lv):
+			_vol.remove_at(_vol_i)
+			continue
+		_vol_i += 1
+		var l := lv as Light3D
+		var cur := l.light_volumetric_fog_energy
+		# the energy as its owner set it: what this pass last wrote stands for the stored one; anything else is a new setting
+		var base := float(l.get_meta(&"vol_e", 0.0)) if l.has_meta(&"vol_w") and is_equal_approx(cur, float(l.get_meta(&"vol_w"))) else cur
+		if base <= 0.0:
+			continue
+		var r: float = l.omni_range if l is OmniLight3D else ((l as SpotLight3D).spot_range if l is SpotLight3D else 0.0)
+		var w := base * (1.0 - smoothstep(VOL_END - VOL_FADE, VOL_END, at.distance_to(l.global_position) + r))
+		l.set_meta(&"vol_e", base)
+		l.set_meta(&"vol_w", w)
+		if not is_equal_approx(w, cur):
+			l.light_volumetric_fog_energy = w
 
 
 ## Rank the lights in reach; mark the nearest BUDGET kept and the rest cut; find the nearest lit brazier.

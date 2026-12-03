@@ -150,16 +150,3 @@ static func _kinds_of(c: Dictionary) -> Array[String]:
 			out.append(s)
 	return out
 
-
-## (30 Nov: audit EN-16) Where the camps thinned() leaves out stand, for the camp dressing to lay them cold (no fire, no
-## light: an abandoned camp, not a lit one no one sits at). Works on its own copy (thinned edits the camps it is given; the
-## table is a const), and gives the same answer as the spawner's own call (thinned is deterministic).
-static func dropped_ats(camps: Array) -> Array[Vector3]:
-	var kept := {}
-	for c: Dictionary in thinned(camps.duplicate(true)):
-		kept[c.at] = true
-	var out: Array[Vector3] = []
-	for c: Dictionary in camps:
-		if not kept.has(c.at):
-			out.append(c.at as Vector3)
-	return out

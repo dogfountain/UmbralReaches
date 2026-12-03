@@ -227,18 +227,25 @@ func _henge() -> void:
 		waited += 0.5
 	check("henge: the Thornwarden's theme plays (not the shared danger pad)", themes != null and String(themes.get("playing_id")) == "thornwarden" and float(themes.get("theme_k")) > 0.3,
 		"%s %.2f" % [themes.get("playing_id") if themes else "-", float(themes.get("theme_k")) if themes else 0.0])
-	# phase I: the Thornstorm, line of sight
+	# the Thornstorm (phase II since EN-8, thornwarden.gd: called here directly), line of sight
 	b.global_position = C + Vector3.UP * 0.2
 	b.velocity = Vector3.ZERO
 	_tp(C + gout * 10.0)
 	await _frames(3)
+	# (30 Nov) another cast holding the bar (a Bramble Lash since EN-8) makes BossKit.cast run the storm
+	# unshown; in play the boss chooses no move while it casts, so end that one first (quietly, no hooks)
+	if b.casting():
+		b.call("_finish_cast", true, false)
 	b.call("_thornstorm")
-	check("henge: Thornstorm is a cast that cannot be broken", b.cast_name == "Thornstorm" and not b.cast_interruptible)
+	check("henge: Thornstorm is a cast that cannot be broken", b.cast_name == "Thornstorm" and not b.cast_interruptible,
+		"cast %s, interruptible %s" % [b.cast_name if b.cast_name != "" else "-", b.cast_interruptible])
 	# r35: world cues, not text: one short line, no instruction (the lee of each stone lights up instead)
 	check("henge: ...and it is announced in one short line", arena.last_emote != "" and arena.last_emote.length() <= 48 and not arena.last_emote.contains("!"), arena.last_emote)
 	var g0 := p.wounds
 	b.call("_storm_lands")
-	check("henge: in the open, the storm hits", p.wounds > g0 + 20.0, "%.1f -> %.1f" % [g0, p.wounds])
+	# (30 Nov) it hits for STORM_WOUNDS times the boss's damage scale: round 1's acts tune the first great one down (Acts.tune)
+	var want := float(b.get("STORM_WOUNDS")) * b.dmg_mult * 0.9
+	check("henge: in the open, the storm hits", p.wounds > g0 + want, "%.1f -> %.1f (want +%.1f)" % [g0, p.wounds, want])
 	var stone := (room.get("stones") as Array)[2] as Node3D
 	var out := stone.global_position - C
 	out.y = 0.0

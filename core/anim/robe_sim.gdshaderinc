@@ -6,6 +6,7 @@
 // tighter than the cut's flattened as wool does, not stretched); normal and tangent turned with that frame. The grid lives in robe_tex (RGBA32F, robe_cols x 2 robe_rows: the particles as simulated in the skeleton's space,
 // then the cut). Columns past an open row's edge (the front split below its top) are extended along the row's last step;
 // rows at or above robe_closed wrap round. robe_sim.gd embed_weights() / embed_fast() are this function on the CPU (the review's twin).
+const float ROBE_UNDER = 0.012;      // m: the inner front drawn at least this far behind the outer front's cloth where it is covered
 uniform sampler2D robe_tex : filter_nearest, repeat_disable;
 uniform int robe_cols = 0;
 uniform int robe_rows = 0;
@@ -130,6 +131,28 @@ float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 
 	vec3 o = transpose(f0) * (c1.xyz - s0);
 	o.z *= robe_flatten(o.z, k0, k1);
 	vec3 p = s1 + f1 * o;
+	if (c0.w > 32.0) {
+		// (round 14) the inner front under the outer front: never nearer the eye than ROBE_UNDER behind the outer front's cloth
+		// where that cloth covers it. Its place on the outer front as cut (c0.w - 64), moved along the outer row to where this
+		// vertex now lies under it (the fronts slide over each other); past the outer front's edge nothing covers it.
+		float u0 = c0.w - 64.0;
+		vec3 sa;
+		vec3 sb;
+		vec3 so;
+		mat3 fa;
+		mat3 fo;
+		vec2 ka;
+		robe_surface(u0, c0.y, 0, sa, fa, ka);
+		robe_surface(u0 + 0.25, c0.y, 0, sb, fa, ka);
+		vec3 tu = (sb - sa) * 4.0;
+		float un = u0 + clamp(dot(p - sa, tu) / max(dot(tu, tu), 1e-6), -2.0, 2.0);
+		robe_surface(max(un, 0.0), c0.y, 0, so, fo, ka);
+		vec3 dd = p - so;
+		float depth = dot(dd, fo[2]);                  // (+ toward him)
+		float lat = length(dd - fo[2] * depth);
+		float cover = smoothstep(-0.2, 0.0, un) * (1.0 - smoothstep(0.04, 0.10, lat));
+		p += fo[2] * (max(ROBE_UNDER - depth, 0.0) * cover);
+	}
 	vec3 rn = normalize(rot * c2.xyz);
 	vec3 rt = normalize(rot * c3.xyz);
 	float w = c0.z;

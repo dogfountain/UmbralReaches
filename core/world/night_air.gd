@@ -78,7 +78,6 @@ var _flare_last := Vector3(-1.0, -1.0, -1.0)   ## gain, level, tint's red last w
 var _flare_tint := Color.BLACK
 var _light_hot := 3.0
 var _afterglow := 0.0                   ## 0..1: what is left of the last lightning flash's light
-var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
 var _cards_on := false                  ## realm_vistas.gd builds its shaft cards hidden unless the tier is Low
 var _derived := {}                      ## weather_light.gd's fields, reused every frame (every key rewritten, nothing allocated)
@@ -424,7 +423,7 @@ func _apply_light() -> void:
 	# (written only while the weather has a say in them, and once more to hand them back: on a clear night these are the
 	# night's own and another system's to move. It restored the base every frame the Environment differed from it, which
 	# undid the boss arenas' own colour in the air, arena_light.gd, the frame after it was set)
-	var alb := _base_albedo.lerp(fog_albedo, fog_albedo_k)
+	var alb := WxState.moon_white(_base_albedo.lerp(fog_albedo, fog_albedo_k), maxf(float(_derived.get("fog_albedo_w", 0.0)), WxState.air_k) * fog_albedo_k)     # (W81: by the weather in the air, not the contract's white multiplier a clear night also carries)
 	var alb_on := not alb.is_equal_approx(_base_albedo)
 	if alb_on or _alb_held:
 		_alb_held = alb_on

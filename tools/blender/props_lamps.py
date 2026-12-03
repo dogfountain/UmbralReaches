@@ -380,6 +380,9 @@ def build_niche():
     bm = P.of("dark")
     bk = [bm.verts.new(B((x, y, 0.045))) for (x, y) in inner]
     bm.faces.new(bk)
+    # the frame's back on the wall plane, facing the wall (1 Dec, the model audit: the free-standing niche showed its open back)
+    ba = P.of("ashlar")
+    ba.faces.new([ba.verts.new(B((x, y, 0.0))) for (x, y) in reversed(outer)])
     # a keystone and a corbelled sill lip, a chipped corner, a fallen chip
     box(P, "ashlar", (0, 0.9, 0.2), (0.15, 0.09, 0.12), jitter=0.004, taper=0.8)
     box(P, "ashlar", (0, 0.03, 0.22), (0.7, 0.06, 0.12), jitter=0.005, bevel=0.01)
@@ -459,8 +462,11 @@ def build_cresset():
         box(P, "iron", mid1, (0.058, 0.05, 0.058), yaw=-a)                          # a wrapped collar
     # the basket: a floor, a rim and a hoop with slats bowing outward, a coal bed and charred logs inside
     lathe(P, "iron", (0, 0.84, 0), [(0.06, 0.0), (0.14, 0.03), (0.14, 0.05)], 8, cap_top=False, cap_bot=True)
-    lathe(P, "iron", (0, 1.1, 0), [(0.29, -0.03), (0.335, 0.0), (0.29, 0.035)], 8, rot=0.15, cap_top=False)
-    lathe(P, "iron", (0, 0.97, 0), [(0.205, -0.014), (0.205, 0.014)], 8, cap_top=False)
+    # the rim and the hoop are solid bands (1 Dec, the model audit: open strips, their insides seen from below)
+    lathe(P, "iron", (0, 1.1, 0), [(0.29, -0.03), (0.335, 0.0), (0.29, 0.035), (0.272, 0.0), (0.29, -0.03)], 8, rot=0.15, cap_top=False,
+          cap_bot=False)
+    lathe(P, "iron", (0, 0.97, 0), [(0.205, -0.014), (0.215, 0.0), (0.205, 0.014), (0.195, 0.0), (0.205, -0.014)], 8, cap_top=False,
+          cap_bot=False)
     for i in range(8):
         a = math.tau * i / 8 + 0.2
         bar(P, "iron", (math.cos(a) * 0.1, 0.86, math.sin(a) * 0.1), (math.cos(a) * 0.31, 1.1, math.sin(a) * 0.31), 0.028, 0.022)
@@ -574,7 +580,26 @@ def finish(P, name, prefix="Body"):
     for key, bm in P.bm.items():
         if key in ("glass",):
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if key in ("stone", "dark", "moss") and False else None
+        if key != "glass":
+            # (1 Dec, the model audit: the bars, lathes and boxes came out inverted here and there) each CLOSED piece turned outward,
+            # welded first so a piece's seams join; an open piece keeps its built facing
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            seen = set()
+            for f0 in list(bm.faces):
+                if f0 in seen:
+                    continue
+                isl, stack = [], [f0]
+                seen.add(f0)
+                while stack:
+                    f = stack.pop()
+                    isl.append(f)
+                    for e in f.edges:
+                        for g in e.link_faces:
+                            if g not in seen:
+                                seen.add(g)
+                                stack.append(g)
+                if all(len(e.link_faces) == 2 for f in isl for e in f.edges):
+                    bmesh.ops.recalc_face_normals(bm, faces=isl)
         bm.normal_update()
         zs = [v.co.z for v in bm.verts] or [0.0]
         zlo, zhi = min(zs), max(zs)

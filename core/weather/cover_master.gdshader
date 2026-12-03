@@ -59,7 +59,10 @@ void vertex() {
 	TANGENT = normalize(vec3(0.0, 0.0, -1.0) * abs(NORMAL.x) + vec3(1.0, 0.0, 0.0) * abs(NORMAL.y) + vec3(1.0, 0.0, 0.0) * abs(NORMAL.z));
 	BINORMAL = normalize(vec3(0.0, 1.0, 0.0) * abs(NORMAL.x) + vec3(0.0, 0.0, -1.0) * abs(NORMAL.y) + vec3(0.0, 1.0, 0.0) * abs(NORMAL.z));
 #ifdef COVER_TRI_WORLD
-	cv_tw = pow(abs(mat3(MODEL_MATRIX) * NORMAL), vec3(uv1_blend_sharpness));
+	// the world normal by the normal matrix (30 Nov tour, 83-97: mat3(MODEL_MATRIX) * NORMAL, as BaseMaterial3D does, is unnormalised
+	// and skewed by a non-uniform scale: the kits' unit blocks stretched to a 16 m spire or a 3 m wall turned their worn faces' normals
+	// upward, the top projection took the walls and drew them as vertical streaks)
+	cv_tw = pow(abs(normalize(transpose(inverse(mat3(MODEL_MATRIX))) * NORMAL)), vec3(uv1_blend_sharpness));
 	cv_tp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * uv1_scale + uv1_offset;
 #else
 	cv_tw = pow(abs(NORMAL), vec3(uv1_blend_sharpness));

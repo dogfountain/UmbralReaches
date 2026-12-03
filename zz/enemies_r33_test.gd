@@ -150,7 +150,7 @@ func _leash() -> void:
 		if not w.is_evading():
 			break
 	var back := Vector2(w.global_position.x - home.x, w.global_position.z - home.z).length()
-	check("it gets home and keeps its wounds (r35: no heal)", not w.is_evading() and is_equal_approx(w.hp, hp0) and back < 1.6, "hp %.1f/%d, %.1f m from home" % [w.hp, w.max_hp, back])
+	check("it gets home and keeps its wounds (r35: no heal)", not w.is_evading() and is_equal_approx(w.hp, hp0) and back < 1.6, "hp %.1f/%d, %.1f m from home, evading %s, evade clock %.1f s" % [w.hp, w.max_hp, back, w.is_evading(), float(w.get("_evade_t"))])
 	_clear()
 	await _frames(3)
 

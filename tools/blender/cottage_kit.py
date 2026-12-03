@@ -567,7 +567,7 @@ def door_fit(M, W, o, st, wall_h):
     wbox(M, "body", "stone", W, at - w * 0.5 - 0.1, at + w * 0.5 + 0.1, 0.0, 0.07, -0.55, 0.4, jit=0.015, ao=None)
     for i in range(6):          # the doorstep and five steps down (the village ground falls away from the floor)
         top = 0.06 - 0.24 * i
-        wbox(M, "body", "stone", W, at - 0.75 + 0.04 * i, at + 0.75 - 0.04 * i, -1.6, top, -0.4 - 0.45 * (i + 1), -0.4 - 0.45 * i, jit=0.015, skip=("+y", "-z"))
+        wbox(M, "body", "stone", W, at - 0.75 + 0.04 * i, at + 0.75 - 0.04 * i, -1.6, top, -0.4 - 0.45 * (i + 1), -0.4 - 0.45 * i, jit=0.015)   # (closed: 1 Dec, open-backed shells)
     if st in ("lived", "shuttered"):
         # plank door in the reveal, iron straps and hinges, a latch
         pw = (w - 0.02) / 5.0
@@ -827,7 +827,10 @@ def thatch_roof(M, w, d, st):
             lo0 = top[-1][i] - N * (0.42 + rng.uniform(-0.05, 0.06))
             lo1 = top[-1][i + 1] - N * (0.42 + rng.uniform(-0.05, 0.06))
             M.face("roof", [top[-1][i], top[-1][i + 1], lo1, lo0], "thatch", normal=dv, ao=[1.0, 1.0, 0.55, 0.55], tint=0.7 + 0.3 * rng.random())
-            M.face("roof", [lo0, lo1, under[-1][i + 1] - N * 0.0, under[-1][i]], "deck", normal=-N)
+            # (the strip from the lip's ragged foot back to the underside: faced away from inside the thatch, 2 Dec; by -N it
+            # came out inside out wherever the lip's foot hung under the deck)
+            inside = (under[-1][i] + under[-1][i + 1]) * 0.5 + N * 0.23 - dv * 0.2
+            M.face("roof", [lo0, lo1, under[-1][i + 1] - N * 0.0, under[-1][i]], "deck", away=inside)
         # underside deck
         M.face("roof", [under[0][0], under[0][nx], under[-1][nx], under[-1][0]], "deck", normal=-N)
         # gable verges
@@ -1164,7 +1167,9 @@ def build_near(name, spec):
                 o["keep_head"] = topv > o["v1"] + 0.25
                 window_fit(M, W, o, st, stone)
     # foundation skirt and floor
-    M.box("body", "stone", (0, 0, -0.35), (w + 0.3, d + 0.3, 0.7), skip=("+z", "-z"), ao=None)
+    # (its foot closed, 1 Dec: the open floor; its top closed 5 mm under the floor's, 2 Dec: the ring round the walls and the
+    # door sills showed the skirt's inside from above)
+    M.box("body", "stone", (0, 0, -0.3525), (w + 0.3, d + 0.3, 0.695), ao=None)
     M.box("body", "floor", (0, 0, -0.04), (w - 2 * T, d - 2 * T, 0.08), skip=("-z",))
     # corner posts / quoins
     for sx in (-1, 1):
@@ -1277,7 +1282,7 @@ def build_far(name, spec, frames):
     wall_tone = "stone" if walls == "stone" else "daub"
     ruined = st in ("ruined", "burned")
     # foot
-    M.box("body", "stone", (0, 0, -0.3), (w + 0.2, d + 0.2, 0.9), skip=("-z",))
+    M.box("body", "stone", (0, 0, -0.3), (w + 0.2, d + 0.2, 0.9))          # (closed below, 2 Dec: the open floor from below)
     if not ruined:
         # walls + gable prism (pentagonal) in one go
         gh = H + SLOPE * hd
@@ -1298,7 +1303,7 @@ def build_far(name, spec, frames):
             xs = w * 0.5 + ext
             pts = [Vector((-xs, a.y, a.z)), Vector((xs, a.y, a.z)), Vector((xs, b.y, b.z)), Vector((-xs, b.y, b.z))]
             cs = [pts[0], pts[1], pts[3], pts[2], pts[0] + N * th, pts[1] + N * th, pts[3] + N * th, pts[2] + N * th]
-            M.hexa("roof", rt, cs, skip=("-z",))
+            M.hexa("roof", rt, cs)                      # (its underside closed, 2 Dec: seen from inside under the eaves)
         # chimney
         top = gh + (1.55 if roof == "thatch" else 1.05)
         cy = -hd * 0.25
@@ -1306,7 +1311,7 @@ def build_far(name, spec, frames):
         # door and windows as dark / glowing patches
         for W in (frames["front"], frames["back"], frames["west"]):
             for o in W.ops:
-                dd = -0.03
+                dd = -0.015                             # 1.5 cm proud of the wall (3 cm hovered: the model audit, 1 Dec)
                 tone = "dark" if o["door"] else ("glow" if st == "lived" else "dark")
                 key = "glow" if tone == "glow" else "body"
                 M.face(key, [W.P(o["u0"], o["v0"], dd), W.P(o["u1"], o["v0"], dd), W.P(o["u1"], o["v1"], dd), W.P(o["u0"], o["v1"], dd)], tone, normal=W.n)

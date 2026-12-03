@@ -28,38 +28,7 @@ case "$*" in
 		fi
 		;;
 esac
-GUARD_SLOTS=${GUARD_SLOTS:-4}
-SLOTDIR=/tmp/umbral_guard_slots
-mkdir -p $SLOTDIR
-slot=""
-waited=0
-while [ -z "$slot" ]; do
-	for n in $(seq 1 $GUARD_SLOTS); do
-		d=$SLOTDIR/slot_$n
-		if mkdir $d 2>/dev/null; then echo $$ > $d/pid; slot=$d; break; fi
-		owner=$(cat $d/pid 2>/dev/null)
-		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $d; fi
-	done
-	if [ -z "$slot" ]; then
-		[ $waited -eq 0 ] && echo "GUARD waiting for a free slot ($GUARD_SLOTS heavy runs at once)" >&2
-		waited=$((waited + 5)); sleep 5
-	fi
-done
-# Wired memory (GPU and kernel, never swapped) the Mac holds with no guarded run open: on 26 Nov it had leaked to 14.7 GB
-# (2.6 GB after a restart) and every capture died at its load. Logged at each start; when it is over GUARD_WIRED_GB with no other
-# guarded run live, the run is refused with the fix (a restart) instead of being started to be killed.
-GUARD_WIRED_GB=${GUARD_WIRED_GB:-11}
-wired_gb=$(vm_stat | awk -v p=$(pagesize) '/wired down/ {gsub("\\.","",$4); print $4 * p / 1073741824}')
-others=0
-for d in $SLOTDIR/slot_*(N); do [ "$d" = "$slot" ] && continue; o=$(cat $d/pid 2>/dev/null); [ -n "$o" ] && kill -0 $o 2>/dev/null && others=1; done
-printf "GUARD start: wired %.1f GB%s\n" $wired_gb "$([ $others -eq 1 ] && echo ' (other runs live)')" >&2
-if [ $others -eq 0 ] && awk -v w=$wired_gb -v g=$GUARD_WIRED_GB 'BEGIN {exit !(w > g)}'; then
-	printf "GUARD refused: the Mac holds %.1f GB of wired memory with no run open (over %s GB; a leak only a restart frees). Restart the Mac, then run again.\n" $wired_gb $GUARD_WIRED_GB >&2
-	rm -rf $slot
-	exit 3
-fi
-guard_t0=$(date +%s)
-trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
+# (2 Dec: this wait comes BEFORE taking a slot; after it, four Blender runs held every slot waiting on a capture that waited on a slot: deadlock)
 # A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
 # GUARD_LOAD_S seconds (its load peaks ~6.2 GB; a bake beside it held pressure at warn and the guard killed the load, 25 Nov).
 GUARD_LOAD_S=${GUARD_LOAD_S:-300}
@@ -80,6 +49,38 @@ case "${GUARD_IS_CAPTURE:-0}:$1" in
 		done
 		;;
 esac
+GUARD_SLOTS=${GUARD_SLOTS:-4}
+SLOTDIR=/tmp/umbral_guard_slots
+mkdir -p $SLOTDIR
+slot=""
+waited=0
+while [ -z "$slot" ]; do
+	for n in $(seq 1 $GUARD_SLOTS); do
+		d=$SLOTDIR/slot_$n
+		if mkdir $d 2>/dev/null; then echo $$ > $d/pid; slot=$d; break; fi
+		owner=$(cat $d/pid 2>/dev/null)
+		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $d; fi
+	done
+	if [ -z "$slot" ]; then
+		[ $waited -eq 0 ] && echo "GUARD waiting for a free slot ($GUARD_SLOTS heavy runs at once)" >&2
+		waited=$((waited + 5)); sleep 5
+	fi
+done
+# Wired memory (GPU and kernel, never swapped) the Mac holds with no guarded run open: on 26 Nov it had leaked to 14.7 GB
+# (2.6 GB after a restart) and every capture died at its load. Logged at each start; when it is over GUARD_WIRED_GB with no other
+# guarded run live, the run is refused with the fix (a restart) instead of being started to be killed.
+GUARD_WIRED_GB=${GUARD_WIRED_GB:-11}   # 1 Dec: 11 refused every run at 12.9 GB; captures ran clean to ~14 today, died at 14.7 on 26 Nov
+wired_gb=$(vm_stat | awk -v p=$(pagesize) '/wired down/ {gsub("\\.","",$4); print $4 * p / 1073741824}')
+others=0
+for d in $SLOTDIR/slot_*(N); do [ "$d" = "$slot" ] && continue; o=$(cat $d/pid 2>/dev/null); [ -n "$o" ] && kill -0 $o 2>/dev/null && others=1; done
+printf "GUARD start: wired %.1f GB%s\n" $wired_gb "$([ $others -eq 1 ] && echo ' (other runs live)')" >&2
+if [ $others -eq 0 ] && awk -v w=$wired_gb -v g=$GUARD_WIRED_GB 'BEGIN {exit !(w > g)}'; then
+	printf "GUARD refused: the Mac holds %.1f GB of wired memory with no run open (over %s GB; a leak only a restart frees). Restart the Mac, then run again.\n" $wired_gb $GUARD_WIRED_GB >&2
+	rm -rf $slot
+	exit 3
+fi
+guard_t0=$(date +%s)
+trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
 # No debug run may hang (Luke, 25 Nov). Two watchdogs: a wall-clock cap, GUARD_MAX_S (Godot 1800 s, anything else 3600 s; a
 # 20-minute soak fits; raise it on the command line only for a run known to need longer), and a stall check: when the run and
 # every process under it use under GUARD_IDLE_PCT (5 %) of one core for GUARD_IDLE_S (default 120) seconds it is deadlocked (a Godot window or a bake

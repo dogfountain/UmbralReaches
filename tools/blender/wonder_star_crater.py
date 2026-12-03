@@ -659,6 +659,11 @@ def build_case():
         inner = [lid.bm.verts.new((x - sx * 0.02, v.co.y, v.co.z)) for v in rim]
         f2 = lid.bm.faces.new(inner[::-1] if sx > 0 else inner)
         f2.material_index = 1
+        for i in range(13):                      # the panel's edge: it was two loose n-gons, open all round
+            k = (i + 1) % 13
+            fe = lid.bm.faces.new((rim[i], rim[k], inner[k], inner[i]))
+            fe.material_index = 1
+            fe.smooth = False
     # straps over the dome and the lid's rim band
     for x in (-0.2, 0.2):
         pts = []
@@ -690,10 +695,11 @@ def build_case():
         a = math.pi * 2 * i / 12
         r = 0.04 if i % 2 == 0 else 0.018
         star.append(lid.bm.verts.new(top + Vector((math.cos(a) * r, math.sin(a) * r, 0.013))))
+    c1 = lid.bm.verts.new(top + Vector((0, 0, 0.008)))      # its underside, sunk in the bezel: a closed star, not a fan
     for i in range(12):
-        f = lid.bm.faces.new([star[i], star[(i + 1) % 12], c0])
-        f.material_index = 3
-        f.smooth = False
+        for f in (lid.bm.faces.new([star[i], star[(i + 1) % 12], c0]), lid.bm.faces.new([star[(i + 1) % 12], star[i], c1])):
+            f.material_index = 3
+            f.smooth = False
     out.append(lid.finish())
     # the slate: a split tablet, chipped round its edge (origin at its foot, face toward -Y)
     sl = Kitbash("case_slate", [slate_m, iron])

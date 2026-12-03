@@ -119,10 +119,22 @@ def build_rack():
         beam(p, V(x, 0.0, 0.42), top, 0.035, tone="pale")
         hd = top + V(0, 0.2, -0.02)
         ext(p, [(-0.04, 0.0), (0.04, 0.0), (0.0, 0.26)], 0.012, top + V(0, 0.0, -0.02), axis='z', kind=IRON)
-    for sx, col in ((-0.78, (0.46, 0.34, 0.26)), (0.62, (0.36, 0.38, 0.45))):                      # two round shields on the low bar
-        rings = [[V(sx + 0.33 * math.cos(a) * k, 0.5 + 0.33 * math.sin(a) * k + 0.3, 0.3 - 0.08 * k * math.sin(a)) for a in [2 * math.pi * i / 12 for i in range(12)]] for k in (1.0, 0.9)]
+    # two round shields leaning on the low bar (1 Dec, the model audit: two near-coincident capped rings made a self-crossing lens,
+    # both faces showing at once): a closed disc, its back flat, a rim, the face dished out to the boss, leaning back on the bar
+    for sx, col in ((-0.78, (0.46, 0.34, 0.26)), (0.62, (0.36, 0.38, 0.45))):
+        prof = [(0.33, 0.0), (0.335, 0.025), (0.31, 0.045), (0.2, 0.06), (0.07, 0.07)]
+        rings = []
+        for r, dz in prof:
+            ring = []
+            for a in [2 * math.pi * i / 16 for i in range(16)]:
+                y = 0.8 + r * math.sin(a)
+                ring.append(V(sx + r * math.cos(a), y, 0.27 + dz - 0.18 * (y - 0.8)))
+            rings.append(ring)
         loft(p, rings, col, WOOD, True, True, True)
-        box(p, V(sx, 0.8, 0.36), (0.13, 0.13, 0.05), kind=IRON)
+        bc = V(sx, 0.8, 0.27 + 0.075)
+        loft(p, [[bc + V(0.07 * math.cos(a), 0.07 * math.sin(a), -0.01) for a in [2 * math.pi * i / 10 for i in range(10)]],
+                 [bc + V(0.05 * math.cos(a), 0.05 * math.sin(a), 0.035) for a in [2 * math.pi * i / 10 for i in range(10)]]],
+             (0.2, 0.2, 0.22), IRON, True, True, True)
     return finish(p, "camp_rack", (V(0, 0.95, 0.0), (2.2, 1.9, 0.9)))
 
 

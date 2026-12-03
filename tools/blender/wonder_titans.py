@@ -18,7 +18,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from reach_west_lib import *     # noqa: F401,F403
 import reach_west_lib as L
 
@@ -99,11 +99,18 @@ def titan(mirror, variant="spear", raid=""):
     for j in range(5):
         box(P, "iron", ((j - 2) * 0.22, -1.29, 14.55), (0.06, 0.12, 0.5))
     # the crest fin: a ridge of stone over the helm, sweeping back (the kit's crest tube toward -f, i.e. Blender +y)
-    for j in range(7):
-        t = j / 6.0
-        if variant == "broken" and j >= 4:
+    # (1 Dec: the old pitched blocks stood up to 0.7 m clear of the helm: a comb of overlapping blocks, each sunk 0.15 into the helm's
+    # crown or its back slope, highest fore and aft of the fire bowl that sits on it)
+    def crown(y):                                      # the helm's surface under the comb: flat top to 0.95, then the rounded back
+        a = abs(y)
+        return 16.5 if a < 0.95 else (16.5 - (a - 0.95) / 0.23 * 0.4 if a < 1.18 else 16.1 - (a - 1.18) / 0.12 * 0.5)
+    for j in range(9):
+        y = -1.0 + j * 0.26
+        if variant == "broken" and y > 0.3:
             continue                                   # (the broken warden: the crest's back half gone)
-        L.dbox(P, "hewn", (0.0, -0.9 + t * 2.4, 16.6 + math.sin(t * math.pi) * 0.9), (0.28, 0.5, 0.75 - 0.3 * t), pitch=-0.4 + t * 0.6, bevel=0.05)
+        h = 0.22 + 0.3 * min(1.0, max(0.0, (abs(y) - 0.45) / 0.5))
+        z0 = crown(y) - 0.15
+        L.dbox(P, "hewn", (0.0, y, z0 + (h + 0.15) * 0.5), (0.28, 0.34, h + 0.15), bevel=0.05)
     # the fire bowl on the helm (kit iron 1.5 x 0.4 x 1.5 at 16.8 .. 17.2)
     cyl(P, "iron", (0.0, 0.0, 16.55), (0.0, 0.0, 16.85), 0.35, 0.55, seg=12)
     cyl(P, "iron", (0.0, 0.0, 16.85), (0.0, 0.0, 17.2), 0.55, 0.8, seg=14)
@@ -138,12 +145,20 @@ def titan(mirror, variant="spear", raid=""):
             beam(P, "timber", hand + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 5.9)),
                  hand + Vector((math.cos(a) * 0.08, math.sin(a) * 0.08, 6.25 + 0.2 * (k % 3))), 0.07)       # the splinters
         cyl(P, "iron", hand + Vector((0, 0, 2.0)), hand + Vector((0, 0, 2.3)), 0.29, 0.27, seg=8)
-        lie_a = Vector((-sx * 0.8, -3.4, 2.3))
-        lie_b = lie_a + Vector((sx * 7.5, -1.2, 0.35))
+        # (1 Dec: it hung 7 m out past the plinth at shin height) the butt rests on the plinth's front edge, the head on the ground
+        # (2 Dec: the blade's point still stood 0.2-0.6 m over the ground: the slope now set so the point bites the ground at -0.05,
+        # the leaf blade laid flat to it)
+        lie_a = Vector((-sx * 1.4, -2.7, 2.05 + 0.23))
+        span = 7.47 + 2.4                                     # the shaft, then the blade, along one line
+        sin_t = (lie_a.z + 0.05) / span
+        d = Vector((sx * 0.55, -0.83, 0.0)).normalized() * math.sqrt(1.0 - sin_t * sin_t) + Vector((0, 0, -sin_t))
+        lie_b = lie_a + d * 7.47
         cyl(P, "timber", lie_a, lie_b, 0.23, 0.2, seg=8)
-        d = (lie_b - lie_a).normalized()
         blade = [section(0.0, 0.0, 0.0, 0.42 * math.sin(math.pi * (0.15 + 0.85 * t)) + 0.03, 0.1 * (1.0 - t) + 0.02, 8, 2.0) for t in (0.0, 0.25, 0.55, 0.85, 1.0)]
         R = Vector((0, 0, 1)).rotation_difference(d).to_matrix()
+        flat = R @ Vector((1, 0, 0))                          # roll the blade about d so its broad face lies on the ground
+        side = d.cross(Vector((0, 0, 1))).normalized()
+        R = (Matrix.Rotation(flat.angle(side) * (1 if flat.cross(side).dot(d) > 0 else -1), 3, d) @ R)
         blade = [[lie_b + R @ (Vector(q) + Vector((0, 0, 2.4 * t))) for q in ring] for ring, t in zip(blade, (0.0, 0.25, 0.55, 0.85, 1.0))]
         ring_loft(P, "iron", blade)
     else:
@@ -213,9 +228,14 @@ def asset_obelisk():
             z += ch
         # a carved band of runes (sunk panels) a third of the way up
         bz = 3.0 if h > 6 else 2.4
-        for side in range(4):
-            a = side * math.pi * 0.5
-            box(P, "iron", (math.cos(a) * 0.67, math.sin(a) * 0.67, bz + 1.0), (0.06 if side % 2 == 0 else 0.7, 0.7 if side % 2 == 0 else 0.06, 1.6))
+        # (1 Dec, the model eye review: four 1.6 m plates stood 0.16 m off the tapered shaft, rods in the air beside it. Now two
+        # iron bands clasp the shaft at the band's head and foot, each plate on the shaft's face at its height)
+        for zb in (bz + 0.25, bz + 1.75):
+            hb = (0.85 - 0.35 * (zb - 0.9) / (h - 0.9)) * 0.7071 + 0.012
+            for side in range(4):
+                a = side * math.pi * 0.5
+                box(P, "iron", (math.cos(a) * (hb + 0.02), math.sin(a) * (hb + 0.02), zb),
+                    (0.04 if side % 2 == 0 else 2 * hb + 0.08, 2 * hb + 0.08 if side % 2 == 0 else 0.04, 0.2))
         # the pyramidion
         ring_loft(P, "ashlar", [section(0, 0, h, 0.37, 0.37, 4, 50.0), section(0, 0, h + 0.88, 0.02, 0.02, 4, 50.0)])
         objs = finish(P, "Obelisk") + L.mason_end("Obelisk")

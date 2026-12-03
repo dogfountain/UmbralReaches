@@ -23,6 +23,7 @@ const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Pit := preload("res://core/world/realm/rift/pit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const TreeBody := preload("res://core/world/realm/tree_body.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 
 const SEED := 7307
 const CHAR := Color(0.24, 0.215, 0.2)          ## a burned trunk's tint over its bark
@@ -88,6 +89,8 @@ static func _normal(space: PhysicsDirectSpaceState3D, x: float, z: float) -> Vec
 static func _blocked(p: Vector2, pad: float) -> bool:
 	if RealmLayout.path_dist(p) < 1.6 + pad or p.distance_to(Scorch.HERMIT) < 12.0 + pad:
 		return true                                  # (the Ash-Hermit's Perch, a secret built later, needs its rim)
+	if p.distance_to(Scorch.SPILL) < 5.0 + pad:
+		return true                                  # (a charred log lay across the hidden stair's head once logs got bodies, 1 Dec)
 	if absf(p.x - Endgame.O.x) < 25.5 + absf(Pit.shift(p.x, p.y)) and p.y > -123.0 and p.y < -10.0:
 		return true                                  # the chasm and its lip (where the pit's walls stand back, as far back as they do)
 	for s: Dictionary in WorldLanes.sites:
@@ -263,14 +266,14 @@ static func _commit_rocks(host: Node3D, rocks: Dictionary) -> void:
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		host.add_child(mmi)
-		# the bigger ones stop the wanderer (one body each, its hull scaled into the shape: bodies take no scale;
+		# the knee-high ones stop the wanderer (one body each, its hull scaled into the shape: bodies take no scale;
 		# the small clots are walked over)
 		# (30 Nov sweep: one body per mesh with a shape per rock, not a StaticBody3D each: half the nodes, one broadphase owner)
 		var hull := RockKit.collision_shape(m) as ConvexPolygonShape3D
 		var body: StaticBody3D = null
 		for xf: Transform3D in xfs:
-			if hull == null or xf.basis.get_scale().x * m.get_aabb().size.x < 1.1:
-				continue
+			if hull == null or xf.basis.get_scale().y * m.get_aabb().size.y < 0.5 or (PropSolids.off() and xf.basis.get_scale().x * m.get_aabb().size.x < 1.1):
+				continue                                  # (by height, 1 Dec: 0.9-1.7 m rocks under 1.1 m wide were walked through)
 			if body == null:
 				body = StaticBody3D.new()
 				body.name = "ScorchRockBody%d" % i
@@ -328,7 +331,14 @@ static func _logs(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNum
 			continue
 		var tb := TreeBody.body(host, "CharredLogBody")       # (they had none: the wanderer walked through the logs)
 		for xf: Transform3D in by_id[id]:
-			TreeBody.add(tb, d, xf)
+			if TreeBody.add(tb, d, xf) == 0 and not PropSolids.off():
+				# a log kind has no capsules ("col"): the drawn trunk's box, its thickness high (1 Dec, the collide audit)
+				var ab: AABB = mesh.get_aabb()
+				var lh := minf(ab.size.y, 1.0) * xf.basis.get_scale().y
+				var cs := CollisionShape3D.new()
+				cs.shape = TreeBody.box(Vector3(ab.size.x, 0.0, ab.size.z) * xf.basis.get_scale() + Vector3.UP * lh)
+				cs.transform = Transform3D(xf.basis.orthonormalized(), xf * Vector3(ab.get_center().x, 0.0, ab.get_center().z) + Vector3.UP * lh * 0.5)
+				tb.add_child(cs)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true

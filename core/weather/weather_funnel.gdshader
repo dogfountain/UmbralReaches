@@ -73,8 +73,10 @@ void fragment() {
 	if (skirt > 0.5) {
 		a = alpha * smoothstep(0.15, 0.75, n) * env_k * (0.35 + 0.65 * face);
 	} else {
-		float bands = smoothstep(0.25, 0.7, n);
-		a = alpha * (0.45 + 0.55 * bands) * (0.4 + 0.6 * pow(face, 0.6)) * env_k;
+		// (30 Nov tour, 112/115/141/153: 45 % solid between the bands and 40 % at the silhouette, the 32-sided cone read as a dark
+		// faceted sheet hung in the sky, stars through it; now the torn bands carry it and its edge melts into the air like smoke)
+		float bands = smoothstep(0.3, 0.75, n);
+		a = alpha * (0.18 + 0.82 * bands) * smoothstep(0.08, 0.6, face) * env_k;
 	}
 	a *= near_k;
 	if (a < 0.004) {

@@ -23,6 +23,7 @@ const Paddock := preload("res://core/world/mount/horse_paddock.gd")   ## a horse
 const HorseLate := preload("res://core/world/mount/horse_late.gd")
 const Care := preload("res://core/world/mount/horse_care.gd")       ## the tack's work and the shy (30 Nov)
 const Call := preload("res://core/world/mount/horse_call.gd")       ## the run to a whistle
+const Ground := preload("res://core/world/mount/horse_ground.gd")   ## how it stands on the ground: two supports, followed
 const TickPhase := preload("res://core/util/tick_phase.gd")
 var care := Care.new()
 @onready var late := HorseLate.new(self)    ## its rays for rendered frames (physics runs on its own thread)
@@ -34,6 +35,10 @@ const LEAP_H := 1.2                  ## apex of a gallop leap (m)
 const GATHER_T := 0.11               ## the crouch before the push-off
 const JUMP_CD := 0.35                ## after a landing
 const SINK := 0.075                  ## the pelvis sits this far into the saddle (the barrel and stirrups rise by as much in the rider's frame)
+const SEAT_LIFT := 0.02              ## m: the seat's top over the breed's `seat` (the saddle's leather): the pelvis sits SINK - this under `seat`
+const SEAT_BACK := 0.04              ## the seat behind the horse's origin, in OLD_UNIT (x _scale()): core/anim/robe_ride.gd reads these
+const OLD_UNIT := 1.315              ## the old unit's seat (deer-built horses): _scale() is a breed's seat over it
+const BARREL_PAD := 1.05             ## the barrel's half width and length as the rider's rig is handed them (CharacterRig.saddle), over the breed's
 const JUMP_BUFFER := 0.2             ## a press just before landing still leaps
 const AIR_MAX := 2.5                 ## s: a leap that never finds ground is set down where it began (the take-off point, x, y and z)
 
@@ -50,6 +55,7 @@ var _d: Dictionary
 var _yaw := 0.0
 var _phase := 0.0
 var _phase_prev := 0.0                ## r36 smooth: the phase a tick ago (drawn blended to the frame)
+var _speed_prev_tick := 0.0           ## the speed a tick ago: the gait is drawn at the frame's speed too (it stepped at 60 Hz)
 var _head := 0.0                 ## head pitch (grazing lowers it)
 var _graze_t := 0.0
 var _snort_t := 8.0                 ## seconds to the next idle breath or snort
@@ -73,7 +79,7 @@ var _dis_to := Vector3.ZERO          ## where the rider's feet come down (the ne
 var _tilt := Vector2.ZERO            ## the body's pitch (x, + nose up) and roll (y, + right side up) to the ground, this tick
 var _tilt_prev := Vector2.ZERO
 var _defl := 0.0                     ## the line of travel's turn off the heading along a face (rad), eased
-var _yv := 0.0                       ## the body's vertical speed following the ground (m/s)
+var _gnd := Ground.new()             ## how it stands: the ground under the fore hooves and the hind, followed, and under each hoof (horse_ground.gd)
 ## the saddle's seat top, the stirrup tread and the barrel under the rider are the breed's own metres
 ## (horse_db.gd: seat, stirrup_y, stirrup_x, bw / bc / bl), measured off the built model
 var _space: PhysicsDirectSpaceState3D
@@ -89,12 +95,9 @@ var _land := 0.0                     ## 1 at touchdown, easing to 0: the squat
 var _jump_cd := 0.0
 var _jump_buf := 0.0
 var _lean := 0.0                     ## the rider's lean into the leap (rad, + forward)
-var _rs := Vector3.ZERO              ## the rider's damped follow of the horse: height (m), pitch (rad, + forward), roll (rad)
-var _rv := Vector3.ZERO
-var _vis: Node3D                     ## the rider's Visual while the horse draws it (placed each rendered frame)
+var _vis: Node3D                     ## the rider's Visual while the horse draws it (bound to the saddle each rendered frame)
 var _vis_yaw := 0.0
 var _vis_local := Transform3D.IDENTITY   ## the rider Visual's own place under the Player, given back on dismount
-var _back := INF                     ## the back's drop, smoothed (the seat's floor)
 var _mv := Move.new()                ## the way round things: probe, slide, shoulder, unwedge (horse_move.gd)
 var _trampled := {}                ## enemy instance id -> msec of the last trample on it
 
@@ -180,9 +183,10 @@ static func state() -> Dictionary:
 	return st
 
 
-## A rider who is not the wanderer (the race's rivals: horse_race_field.gd), a child of the drawn rig (it goes where the saddle
-## goes), its hips `drop` above its origin set on the saddle's top.
+## A rider who is not the wanderer (the race's rivals: horse_race_field.gd), a child of the drawn rig, its hips `drop` above
+## its origin set on the saddle's top, and bound to the saddle as the wanderer is (_write: it goes where the saddle goes).
 var _seated: Node3D
+var _seated_at := Transform3D.IDENTITY   ## its place on a standing horse (the rig's space)
 
 
 func seat_rider(rig: Node3D, drop: float) -> void:
@@ -190,7 +194,8 @@ func seat_rider(rig: Node3D, drop: float) -> void:
 		return
 	_seated = rig
 	_rig.add_child(rig)
-	rig.position = Vector3(0.0, float(_d.seat) - drop, -0.04 * _scale())
+	rig.position = Vector3(0.0, float(_d.seat) - drop, -SEAT_BACK * _scale())
+	_seated_at = rig.transform
 
 
 func seated_rider() -> Node3D:
@@ -246,16 +251,14 @@ func _get_off(to: Vector3) -> void:
 	_lean = 0.0
 	_dis_t = -1.0
 	_dis_wait = 0.0
-	var rig := p.get_node_or_null("Visual") if p != null and is_instance_valid(p) else null
-	var yaw0 := _vis_yaw if _vis != null else NAN
+	var rig := (p.get_node_or_null("Visual") as Node3D) if p != null and is_instance_valid(p) else null
 	_release_visual()
-	_rs = Vector3.ZERO
-	_rv = Vector3.ZERO
-	_back = INF
+	if rig != null:
+		# upright, facing as he sat (no turn on the ground): thrown off part way through the climb he is still laid to the
+		# saddle's tilt, and on foot only his heading is ever set
+		rig.rotation = Vector3(0.0, rig.rotation.y, 0.0)
 	if rig != null and "ride_lean" in rig:
 		rig.set("ride_lean", 0.0)
-	if rig != null and "ride_roll" in rig:
-		rig.set("ride_roll", 0.0)
 	if rig != null and "mount" in rig:
 		rig.set("mount", -1.0)
 	if p != null and is_instance_valid(p):
@@ -263,8 +266,6 @@ func _get_off(to: Vector3) -> void:
 		if to == Vector3.INF:
 			to = _ground(global_position + global_basis.x.normalized() * 1.1) + Vector3.UP * 0.1
 		p.teleport(to)
-		if rig != null and not is_nan(yaw0):
-			(rig as Node3D).global_rotation.y = yaw0             # facing as it sat: no turn on the ground
 		var left: Dictionary = state().get("left", {}) if state().get("left") is Dictionary else {}
 		left[breed] = [roundi(global_position.x), roundi(global_position.z), snappedf(rotation.y, 0.01)]     # it waits where it was left
 		state()["left"] = left
@@ -276,11 +277,8 @@ func _begin_dismount() -> void:
 	_dis_t = 0.0
 	var left := -global_basis.x.normalized()
 	var at := global_position + left * 1.1 * _scale()
-	_dis_to = _ground(at) + Vector3.UP * 0.1
-	_release_visual()                              # the Visual is the Player's again: the tick places the Player along the climb
-	var v := (rider as Player).get_node_or_null("Visual") as Node3D
-	if v != null:
-		v.global_rotation.y = _vis_yaw
+	_dis_to = _ground(at) + Vector3.UP * 0.03       # (it was 0.1: the climb ended a hand above the ground and he, and the view, dropped it in one tick)
+	_release_visual(true)                          # the Visual is the Player's again: the tick places the Player along the climb
 
 
 ## The jump key on horseback (PlayerMount): a gather, then the push-off. Only from the ground, once the
@@ -329,7 +327,9 @@ func _vertical(dt: float, ground_y: float) -> void:
 	if (_vy <= 0.0 and ny <= ground_y) or _air_t > AIR_MAX:
 		var impact := clampf(-_vy / 7.0, 0.0, 1.0)
 		if _air_t <= AIR_MAX:
-			global_position.y = ground_y
+			# down onto the ground; a ground that came up over it in the air (a ledge flown into below its top) is not
+			# stepped onto in a tick: it lands where it is and the supports close the rest (Ground.stand)
+			global_position.y = clampf(ground_y, ny, maxf(ny, global_position.y))
 		else:
 			global_position = _air_from                    # never found ground: back where it left it
 			reset_physics_interpolation()
@@ -341,24 +341,6 @@ func _vertical(dt: float, ground_y: float) -> void:
 		Kit.fx_dust(global_position + Vector3.UP * 0.1, Color(0.5, 0.46, 0.4, 0.55), 8 + int(10.0 * impact))
 	else:
 		global_position.y = ny
-
-
-## While airborne the body is not lerped to the ground; on it, it follows with a critically damped spring (a kerb or a
-## step is climbed with a velocity that builds, not a jump) and is never far in the ground.
-func _follow_y(ground_y: float, dt: float) -> float:
-	if _air:
-		_yv = 0.0
-		return global_position.y
-	var w := 12.0
-	var e := exp(-w * dt)
-	var x := global_position.y - ground_y
-	var j := _yv + w * x
-	var nx := (x + j * dt) * e
-	_yv = (_yv - w * j * dt) * e
-	if nx < -0.15:
-		nx = -0.15
-		_yv = maxf(_yv, 0.0)
-	return ground_y + nx
 
 
 ## Player.riding: move the horse from the rider's wish (world xz) and sprint; seat the rider.
@@ -380,6 +362,7 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	else:
 		_leave_t = 0.0
 	_phase_prev = _phase
+	_speed_prev_tick = speed
 	_tilt_prev = _tilt
 	if _dis_wait > 0.0:
 		_dis_wait -= dt
@@ -422,9 +405,10 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	speed = move_toward(speed, want, (6.0 if want > speed else 9.0) * dt * lerpf(0.5, 1.0, smoothstep(0.0, 1.5, speed)) * (1.0 / float(_d.get("heft", 1.0))))
 	var fwd := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 	_advance(p, fwd, w, want, driven, dt)
-	# the vertical: the crouch, the climb and fall, the landing on the ground under the hooves
-	_vertical(dt, _ground(global_position).y)
+	# the vertical: the supports under the hooves, then the crouch, the climb and fall, the landing
+	_vertical(dt, _gnd.stand(self, fwd, dt))
 	_tilt_step(dt)
+	_gnd.hooves(self)
 	var s_air := clampf(_vy / 7.0, -1.0, 1.0)
 	var lean_want := 0.0
 	if _air:
@@ -442,12 +426,13 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	_accel = Vector2((speed - _speed_prev) / maxf(dt, 0.001), speed * _turn_v)
 	_speed_prev = speed
 	_hooves(dt)
-	# the rider sits the saddle, facing where the horse faces
-	# the pelvis on the saddle's seat (the seat's top is `seat` above the horse's origin; the rig's
-	# pelvis stands 0.955 above its feet), a hand's width behind the pommel
-	var seat := global_position + Vector3.UP * _seat_lift() + fwd * (0.04 * _scale())
+	# the rider sits the saddle where it is: this tick's place and tilt, the back as the gait last posed it. The pelvis on
+	# the seat's top (`seat` above the horse's origin; the rig's pelvis stands 0.955 above its feet), a hand's width behind the pommel
+	var sad := _seat_on(global_transform * Transform3D(_tilt_basis(_tilt), Vector3.ZERO))
+	var seat := sad.origin
 	var vis := p.get_node_or_null("Visual") as Node3D
 	var climbing := _mount_t < MOUNT_T or _dis_t >= 0.0
+	var settle := 0.0                            # 0..1: how far into the saddle's own tilt he is laid (the last of the climb)
 	if climbing:
 		# getting on, from the near (left) side: a step to the stirrup, the left foot in it and a spring up, the right
 		# leg over the rump, down into the saddle; getting down is the same path run backwards. The rig poses the legs
@@ -467,6 +452,7 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 		var stand := global_position + left * float(_d.stirrup_x) + fwd * 0.03 * sc + Vector3.UP * float(_d.stirrup_y)
 		var over := seat + Vector3.UP * 0.16 + left * 0.06 * sc
 		var at := _climb_at(lerpf(m, smoothstep(0.0, 1.0, m), 0.7), _mount_from if _dis_t < 0.0 else _dis_to, [side, stand, over, seat])      # eased at both ends only
+		settle = smoothstep(0.7, 1.0, m)
 		if vis and "mount" in vis:
 			var d := at - seat
 			vis.set("mount", m if m < 1.0 else -1.0)
@@ -480,20 +466,19 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	if vis and "saddle" in vis:
 		# the barrel under the rider, in the coat's space (origin at the pelvis): its half width, its
 		# centre below the seat, its half length
-		vis.set("saddle", Vector3(float(_d.bw) * 1.05, float(_d.bc) - float(_d.seat) - 0.02 + SINK, float(_d.bl) * 1.05))
+		vis.set("saddle", Vector3(float(_d.bw) * BARREL_PAD, float(_d.bc) - float(_d.seat) - SEAT_LIFT + SINK, float(_d.bl) * BARREL_PAD) / (vis as Node3D).scale.y)     # (the rig's metres: Player.BODY_SCALE)
 	if vis and "ride_gait" in vis:
 		_seat_clock(vis, _phase)
 	if vis and "ride_lean" in vis:
-		vis.set("ride_lean", _rs.y)
-	if vis and "ride_roll" in vis:
-		vis.set("ride_roll", _rs.z)
-		vis.set("ride_bob", _rv.x)
+		var k := clampf(speed / float(_d.gallop), 0.0, 1.0)             # (the procedural body's torso: into the leap, down into the gallop)
+		vis.set("ride_lean", _lean + 0.1 * smoothstep(0.35, 0.65, k) + 0.28 * smoothstep(0.6, 1.0, k))
 	if vis and _vis == null:
-		# facing where the horse faces, in WORLD space (the Visual's own yaw: the Player root never turns, its basis
-		# is the identity, world/main.tscn; the camera rig is top-level)
-		var cur := vis.global_rotation.y
-		vis.global_rotation.y = lerp_angle(cur, _yaw, 1.0 - exp(-12.0 * dt))
-		_vis_yaw = vis.global_rotation.y
+		# climbing on or off: turned to where the horse faces, in WORLD space (the Player root never turns, its basis is the
+		# identity, world/main.tscn; the camera rig is top-level), and laid to the saddle's own tilt over the last of the
+		# climb, wholly by its end: sitting down into the saddle (and rising out of it) is no turn
+		var b := vis.global_basis
+		_vis_yaw = lerp_angle(atan2(b.z.x, b.z.z), _yaw, 1.0 - exp(-12.0 * dt))
+		vis.global_basis = Basis(Vector3.UP, _vis_yaw).slerp(sad.basis.orthonormalized(), settle) * Basis.from_scale(b.get_scale())
 	p.velocity = fwd * speed
 	if _dis_t >= DISMOUNT_T:
 		_get_off(_dis_to)
@@ -516,25 +501,20 @@ func _climb_at(m: float, from: Vector3, mid: Array) -> Vector3:
 	return a.cubic_interpolate_in_time(b, pre, post, (m - t0) / dt, dt, tpre, tpost)
 
 
-## The ground's slope under the horse (four short rays across the barrel and along it): the body pitches and rolls to it
-## through a damped blend (drawn interpolated between ticks), as the hooves would find it. A rise too tall to be climbed
-## (a wall, a stair's riser) is no slope.
+## The ground's slope under the horse: its pitch is the two supports' (the forehand's ground over the quarters', followed:
+## horse_ground.gd), its roll two short rays across the barrel; both through a damped blend (drawn interpolated between ticks), as
+## the hooves would find it. A rise too tall to be climbed (a wall, a stair's riser) is no slope.
 func _tilt_step(dt: float) -> void:
 	var want := Vector2.ZERO
 	if not _air:
 		var sc := _scale()
-		var f := -global_basis.z
 		var r := global_basis.x
 		var at := global_position
-		var y0 := _ground(at).y
 		var climb := float(_d.climb)
-		var gf := _slope_rise(at + f * 0.85 * sc, y0, climb)
-		var gh := _slope_rise(at - f * 0.8 * sc, y0, climb)
-		var gr := _slope_rise(at + r * 0.3 * sc, y0, climb)
-		var gl := _slope_rise(at - r * 0.3 * sc, y0, climb)
-		want = Vector2(atan2(gf - gh, 1.65 * sc), atan2(gr - gl, 0.6 * sc))
+		want = Vector2(_gnd.pitch(1.65 * sc), atan2(_slope_rise(at + r * 0.3 * sc, _gnd.under, climb) - _slope_rise(at - r * 0.3 * sc, _gnd.under, climb), 0.6 * sc))
 		want = want.clamp(Vector2(-TILT_MAX, -TILT_MAX), Vector2(TILT_MAX, TILT_MAX))
-	_tilt = _tilt.lerp(want, 1.0 - exp(-TILT_RATE * dt))
+	# (the pitch at twice the roll's rate: its supports are followed already)
+	_tilt = Vector2(lerpf(_tilt.x, want.x, 1.0 - exp(-2.0 * TILT_RATE * dt)), lerpf(_tilt.y, want.y, 1.0 - exp(-TILT_RATE * dt)))
 
 
 func _slope_rise(at: Vector3, y0: float, climb: float) -> float:
@@ -590,13 +570,17 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 		if dir.dot(-n) > safe.dot(-n) + 0.001:
 			dir = safe
 			_defl = fwd.signed_angle_to(safe, Vector3.UP)
-	if not _air and _gather <= 0.0 and speed > 3.5 and _mv.hop_cd <= 0.0 and _land < 0.3:
-		# a knee-high rise right ahead (a stone, a kerb, a log): a hop over it, not a stumble
+	if not _air and _gather <= 0.0 and speed > 3.5 and _mv.hop_cd <= 0.0:
+		# a knee-high rise right ahead (a stone, a kerb, a log): a hop over it, not a stumble. Looked for in the half metre it
+		# always was, and in the half metre before that: a rise met too near to have been seen coming (the stride after a
+		# landing, which used to wait out the squat first) is hopped too, a bounce
 		var da := 0.55 * sc + 0.05 * speed
+		var gn := _ground(global_position + dir * maxf(da - 0.5, 0.2)).y
 		var ga := _ground(global_position + dir * da).y
 		var gb := _ground(global_position + dir * (da + 0.5)).y
-		var rise := gb - global_position.y
-		if gb - ga >= 0.18 and rise >= 0.18 and rise <= float(_d.climb) + 0.1:
+		var top := gb if gb - ga >= 0.18 else (ga if ga - gn >= 0.18 else -INF)
+		var rise := top - global_position.y
+		if rise >= 0.18 and rise <= float(_d.climb) + 0.1:
 			_vy = sqrt(2.0 * GRAVITY * (rise * 1.3 + 0.22))          # the arc grows with the obstacle: the hooves clear its top by 0.3 m or more
 			_air = true
 			_air_t = 0.0
@@ -605,7 +589,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 			_mv.hop_cd = 0.3
 	var next := global_position + dir * speed * dt
 	var g := _ground(next)
-	if g.y - global_position.y > climb:
+	if g.y - (global_position.y if _air else maxf(global_position.y, _gnd.under)) > climb:       # (a riser over the ground it stands on; the body may be a little under it, climbing)
 		speed = move_toward(speed, 0.0, maxf(speed, 3.0) / 0.4 * dt)       # eased to a stop in ~0.4 s (it was 0.2: a hard knock)
 		return
 	if not _air and global_position.y - g.y > FALL_DROP:
@@ -614,7 +598,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 		_air_t = 0.0
 		_air_y0 = g.y
 		_air_from = Vector3(global_position.x, g.y, global_position.z)
-	global_position = Vector3(next.x, _follow_y(g.y, dt), next.z)
+	global_position = Vector3(next.x, global_position.y, next.z)          # (its height: Ground.stand, this tick)
 	_phase += TAU * _rig.freq(speed) * dt            # unwrapped: a wrap would swing the legs back a frame
 
 
@@ -627,8 +611,8 @@ func _free_step(skip: Array[RID], sc: float, dt: float) -> void:
 		return
 	var next := global_position + dir * 1.8 * dt
 	var g := _ground(next)
-	if g.y - global_position.y <= float(_d.climb):
-		global_position = Vector3(next.x, _follow_y(g.y, dt), next.z)
+	if g.y - maxf(global_position.y, _gnd.under) <= float(_d.climb):
+		global_position = Vector3(next.x, global_position.y, next.z)
 		_phase += TAU * _rig.freq(speed) * dt
 
 
@@ -647,10 +631,15 @@ func _claim_visual(vis: Node3D) -> void:
 	_vis_yaw = _vis.global_rotation.y
 
 
-func _release_visual() -> void:
+## The Visual is the Player's again: upright on the heading he sat at, or `as_sat`, turned as he sat (the saddle's heading and
+## tilt: the swing off eases him upright). Set before the interpolation is reset: set after it, the turn from the heading he
+## mounted at was drawn over a tick.
+func _release_visual(as_sat := false) -> void:
 	if _vis != null and is_instance_valid(_vis):
+		var b := _vis.global_basis
 		_vis.top_level = false
 		_vis.transform = _vis_local
+		_vis.global_basis = b if as_sat else Basis(Vector3.UP, _vis_yaw) * Basis.from_scale(b.get_scale())
 		_vis.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 		if "render_placed" in _vis:
 			_vis.set("render_placed", false)
@@ -662,78 +651,46 @@ func _exit_tree() -> void:
 	_release_visual()
 
 
-## Where the rider's pelvis sits relative to the horse's origin at the rendered moment (m above it).
-func _seat_lift() -> float:
-	return _seat_base() + _rs.x
+## The rider's seat in the world for a horse rig standing at `rig_xf` (the drawn rig's transform, or a tick's): on the
+## saddle as the gait last posed it (horse_rig.saddle(): the bone that carries it), turned as it is turned.
+func _seat_on(rig_xf: Transform3D) -> Transform3D:
+	return rig_xf * _rig.saddle() * Transform3D(Basis.IDENTITY, Vector3(0.0, _seat_base(), -SEAT_BACK * _scale()))
+
+
+func _tilt_basis(tl: Vector2) -> Basis:
+	return Basis(Vector3.RIGHT, tl.x) * Basis(Vector3.BACK, tl.y)
 
 
 func _seat_base() -> float:
-	return float(_d.seat) - CharacterRig.H_PELVIS + 0.02 - SINK
+	return float(_d.seat) - CharacterRig.H_PELVIS * Player.BODY_SCALE + SEAT_LIFT - SINK     # (the wanderer's pelvis, at his scale)
 
 
 ## What the follow camera aims at while this horse is ridden (the Player's body origin, were the rider bolted to the horse):
 ## the interpolated root a seat's height up, without the rider's spring or the gait's bounce, which are not the camera's.
 func camera_anchor() -> Vector3:
 	var xf := get_global_transform_interpolated()
-	return xf.origin + Vector3.UP * _seat_base() + xf.basis * Vector3(0.0, 0.0, -0.04 * _scale())
+	return xf.origin + Vector3.UP * _seat_base() + xf.basis * Vector3(0.0, 0.0, -SEAT_BACK * _scale())
 
 
-## The rider is seated and not getting down: the camera may follow the horse's own motion.
+## The rider is seated, bound to the saddle (from the end of the climb on to the start of the swing off, the brake before
+## it included): the camera follows the horse's own motion, which is then the pair's.
 func camera_ready() -> bool:
-	return rider != null and _mount_t >= MOUNT_T and _dis_t < 0.0 and _dis_wait <= 0.0
+	return rider != null and _vis != null
 
 
-## The rider is not bolted to the saddle: height, pitch and roll chase the horse's through damped springs
-## (so they lag and settle), with a post at the trot, a crouch into the gallop and a lean into turns.
-## Stepped every rendered frame (sub-stepped for a stable spring) from the pose drawn that frame.
-func _ride_follow(dt: float, ph: float) -> void:
-	if _rig == null or dt <= 0.0:
-		return
-	var trot_w := smoothstep(float(_d.walk), float(_d.trot), speed) * (1.0 - smoothstep(float(_d.trot), float(_d.gallop), speed))
-	var k := clampf(speed / float(_d.gallop), 0.0, 1.0)
-	var acc := clampf(_accel.x / 6.0, -1.0, 1.0)
-	var t := Vector3.ZERO
-	# the seat rides the back (most of it: the hips take the rest), rises out of the saddle once a trot
-	# stride (a posting trot, ~9 cm) and rocks fore-and-aft with the gallop's bound
-	var gal_w := smoothstep(float(_d.trot), float(_d.gallop), speed)
-	t.x = _rig.seat_dy * 0.85 + trot_w * 0.045 * (1.0 + sin(ph + 0.3)) \
-			+ gal_w * 0.035 * (0.5 + 0.5 * sin(ph + 1.2)) + (0.12 if _air else 0.0)
-	t.y = _lean + 0.1 * smoothstep(0.35, 0.65, k) + 0.28 * smoothstep(0.6, 1.0, k) + 0.1 * _rig.rock - _rig.body_pitch * (0.2 if _air else 0.7) - acc * 0.07
-	t.z = -_rig.body_roll * 0.9
-	var n := clampi(ceili(dt / (1.0 / 240.0)), 1, 12)
-	var d := minf(dt, 0.1) / float(n)
-	# the back as the seat feels it: its quick ripples (the legs' reach) are taken out
-	var raw: float = _rig.seat_dy
-	var prev: float = _back if _back < INF else raw
-	_back = lerpf(prev, raw, 1.0 - exp(-dt / (0.004 if raw > prev else 0.012))) if _back < INF else raw
-	var back_v := clampf((_back - prev) / dt, -6.0, 6.0)
-	# the seat rides the whole back (it took 92 % and the horse out-bounced its rider), its quick ripples (the legs' reach)
-	# taken out, a hand's breadth clear of the floor below so the two never fight (it reads the back through horse_rig.seat_dy)
-	t.x = _back + 0.012 + (t.x - raw * 0.85)
-	for _i in n:
-		_rv += ((t - _rs) * Vector3(450.0, 45.0, 60.0) - _rv * Vector3(38.0, 7.0, 8.0)) * d      # the seat sits the back it is on: stiff (the back is smooth now)
-		_rs += _rv * d
-		# never far under the saddle: pushed out by the back, its speed matched, whatever the spring lags
-		var pen := _back - 0.015 - _rs.x
-		if pen > 0.0:
-			_rv.x += (pen * 1500.0 + (back_v - _rv.x) * 40.0) * d
-			if pen > 0.04:
-				_rs.x = _back - 0.06
-
-
-## Draw the rider at the rendered moment: the horse's interpolated transform, the back's motion and the
-## rider's spring, all of this frame.
-func _place_rider(dt: float, ph: float) -> void:
-	_ride_follow(dt, ph)
+## Draw the rider at the rendered moment, BOUND to the saddle: where the horse's interpolated transform, its tilt and this
+## frame's gait pose put the saddle, there he sits, turned as it is turned. Horse and rider are one body (Luke, 2 Dec: "why
+## does the horse and player not move at once, as a uniform object, why do they try catch up with each other"). Until then his
+## height chased the back through a damped spring, his heading through a lag, and he rode the horse's root, not the saddle
+## the hips and barrel carry: 10 cm apart from it at the walk, 23 at the gallop, 48 over a leap, every stride (ride_sync_test).
+func _place_rider() -> void:
 	if _vis == null or not is_instance_valid(_vis):
 		return
-	if "ride_gait" in _vis:
-		_seat_clock(_vis, ph)
-	var xf := _rig.global_transform
-	var yaw := atan2(xf.basis.z.x, xf.basis.z.z)        # Basis(UP, a).z = (sin a, 0, cos a): the negated form was a + PI (the rider faced the tail)
-	_vis.global_position = xf.origin + xf.basis * Vector3(0.0, _seat_lift(), -0.04 * _scale())          # the saddle tilts with the body
-	_vis_yaw = lerp_angle(_vis_yaw, yaw, 1.0 - exp(-40.0 * dt))                                      # locked to the horse's heading
-	_vis.global_rotation.y = _vis_yaw
+	var xf := _seat_on(_rig.global_transform)
+	_vis.global_transform = Transform3D(xf.basis.orthonormalized() * Basis.from_scale(_vis_local.basis.get_scale()), xf.origin)
+	_vis_yaw = atan2(xf.basis.z.x, xf.basis.z.z)
+	if "croup" in _vis:              # the croup's own place against the saddle (the rider's cloth lies on it: robe_sim.gd croup)
+		_vis.set("croup", (_rig.global_basis * _rig.saddle().basis) * _rig.croup())
 
 
 func _process(dt: float) -> void:
@@ -746,7 +703,7 @@ func _process(dt: float) -> void:
 			_tilt = _tilt.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
 			_tilt_prev = _tilt
 			tl = _tilt
-		_rig.global_transform = get_global_transform_interpolated() * Transform3D(Basis(Vector3.RIGHT, tl.x) * Basis(Vector3.BACK, tl.y), Vector3.ZERO)
+		_rig.global_transform = get_global_transform_interpolated() * Transform3D(_tilt_basis(tl), Vector3.ZERO)
 	# a rider that died, was hollowed or was moved off (a respawn, travel) is no longer riding
 	if rider != null and (not is_instance_valid(rider) or rider.get("riding") != self):
 		_release_visual()
@@ -755,8 +712,8 @@ func _process(dt: float) -> void:
 	if rider != null:
 		# ridden: drive() steps the gait on the tick; draw it at the frame's moment, as the body is
 		var ph := lerpf(_phase_prev, _phase, Engine.get_physics_interpolation_fraction())
-		_write(ph, dt)
-		_place_rider(dt, ph)
+		_write(ph, dt, lerpf(_speed_prev_tick, speed, Engine.get_physics_interpolation_fraction()))
+		_place_rider()
 		return
 	if _air or _land > 0.0:
 		_vertical(dt, late.ground(global_position).y)   # left in the air (got down mid-leap): it comes down
@@ -798,7 +755,7 @@ func _seat_clock(v: Node3D, ph: float) -> void:
 	v.set("ride_phase", fposmod(ph / TAU, 1.0))
 
 
-func _write(ph := NAN, dt := 0.0) -> void:
+func _write(ph := NAN, dt := 0.0, spd := -1.0) -> void:
 	if _rig == null:
 		return
 	_rig.ik_on = rider != null                      # hoof IK probes the ground under a ridden horse only (4 rays a tick)
@@ -809,7 +766,9 @@ func _write(ph := NAN, dt := 0.0) -> void:
 	_rig.gather = clampf(_gather / GATHER_T, 0.0, 1.0) if _gather > 0.0 else 0.0
 	_rig.land = _land
 	_rig.turn = _turn_v
-	_rig.pose(ph, speed, _head, dt, _accel)
+	_rig.pose(ph, speed if spd < 0.0 else spd, _head, dt, _accel)
+	if _seated != null and is_instance_valid(_seated):
+		_seated.transform = _rig.saddle() * _seated_at
 
 
 ## Flat direction from the nearest boss ring's centre out through the horse.
@@ -829,7 +788,7 @@ func _away_from_ring() -> Vector3:
 
 
 func _scale() -> float:
-	return float(_d.seat) / 1.315                  # the old unit (deer-built horses), for the reach and trample distances
+	return float(_d.seat) / OLD_UNIT                  # the old unit (deer-built horses), for the reach and trample distances
 
 
 ## Hoofbeats off the gait's own footfalls (horse_rig.footfalls): which hoof, where under the body, how hard.

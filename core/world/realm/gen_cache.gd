@@ -118,6 +118,15 @@ static func _note_salt(script_path: String, s: int) -> void:
 		f.store_var(m)
 
 
+## Where entries are read: the shipped cache, then the run's own. A bake reads the shipped one only (1 Dec: a hit in the capture
+## cache, filled by another run on the same code, was used and never written to art/realm_cache, so the pack shipped without the
+## land's heights and the first launch rebuilt them, 9.8 s). `user_first`: load_vars' order.
+static func _read_dirs(user_first := false) -> Array[String]:
+	if baking():
+		return [RES_DIR]
+	return [user_dir(), RES_DIR] if user_first else [RES_DIR, user_dir()]
+
+
 static func _file(dir: String, key: String, ext: String) -> String:
 	return dir + key.md5_text() + ext
 
@@ -135,7 +144,7 @@ static func load_mesh(key: String, script_path: String) -> ArrayMesh:
 		return _primed[key]
 	if not enabled:
 		return null
-	for dir: String in [RES_DIR, user_dir()]:
+	for dir: String in _read_dirs():
 		var path := _file(dir, key, ".res")
 		if ResourceLoader.exists(path):
 			var m := ResourceLoader.load(path, "ArrayMesh", ResourceLoader.CACHE_MODE_IGNORE) as ArrayMesh
@@ -189,7 +198,7 @@ static func load_vars(key: String, script_path: String) -> Array:
 	var out: Array = []
 	if not enabled:
 		return out
-	for dir: String in [user_dir(), RES_DIR]:
+	for dir: String in _read_dirs(true):
 		var path := _file(dir, key, ".bin")
 		if FileAccess.file_exists(path):
 			var f := FileAccess.open(path, FileAccess.READ)
@@ -204,7 +213,7 @@ static func load_vars(key: String, script_path: String) -> Array:
 static func load_var(key: String, script_path: String) -> Variant:
 	if not enabled:
 		return null
-	for dir: String in [RES_DIR, user_dir()]:
+	for dir: String in _read_dirs():
 		var path := _file(dir, key, ".bin")
 		if FileAccess.file_exists(path):
 			var f := FileAccess.open(path, FileAccess.READ)

@@ -118,6 +118,9 @@ void vertex() {
 	float t = TIME * 0.9 + phase * 6.2831;
 	pulse = 0.55 + 0.45 * sin(t);
 	vec3 drift = vec3(sin(t * 0.7) * 0.03, sin(t * 0.5 + 1.3) * 0.06, 0.0);
+	// (W105, 2 Dec: a mote on a notice, a plaque or a wall half sank into the face it marks and read as a speck stuck in the wall: it
+	// stands 0.22 m nearer the eye than its mark, so the face never cuts it)
+	drift += normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz) * 0.22;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3] + vec4(drift, 0.0));
 }
 void fragment() {

@@ -520,9 +520,11 @@ func quake_dust(at: Vector3, amt: float) -> void:
 	var sp := Phys.space(self)
 	if sp == null:
 		return
-	if not _trickle.emitting:
-		_trickle.emitting = true
-		_trickle.amount_ratio = 0.0
+	# emit_particle only spawns while the node is NOT emitting (the engine's sub-emit mode is `!emitting and a request`): emitting with
+	# amount_ratio 0, as this was, drew no dust at all (1 Dec). The node sits at the quake so its culling box holds the roofs round it.
+	_trickle.emitting = false
+	_trickle.amount_ratio = 1.0
+	_trickle.global_position = at
 	var found := 0
 	for i in 10:
 		var a := _rng.randf() * TAU

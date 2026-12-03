@@ -51,7 +51,11 @@ void fragment() {
 	float lipf = (1.0 - smoothstep(0.0, 0.035, mf)) * (1.0 - top_foam) * 0.55;
 	float fo = clamp(foot + top + lipf + streak * 0.28 * lip, 0.0, 1.0);
 	// moon glints on the running water
-	float gl = step(0.955, hs(floor(vec2(u * 46.0, (m - t * 0.7) * 2.6)))) * (0.45 + 0.55 * sin(TIME * 6.0 + u * 40.0));
+	// (1 Dec, the tour: a lit cell drew as a hard pale rectangle) each glint a soft short streak inside its cell, not the cell itself
+	vec2 gq = vec2(u * 46.0, (m - t * 0.7) * 2.6);
+	vec2 gf = fract(gq) - 0.5;
+	float gs = (1.0 - smoothstep(0.08, 0.32, abs(gf.x))) * (1.0 - smoothstep(0.1, 0.42, abs(gf.y)));
+	float gl = step(0.955, hs(floor(gq))) * gs * (0.45 + 0.55 * sin(TIME * 6.0 + u * 40.0));
 	vec3 col = mix(deep, teal, streak * 0.8 + 0.1);
 	col = mix(col, foam, fo);
 	col += moon * max(gl, 0.0) * 0.55 * lip;

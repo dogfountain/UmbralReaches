@@ -6,6 +6,7 @@ extends RefCounted
 ## as it now is, never moved more than MAX_MOVE, and a prop buried by more than BURIED is raised to a hand under. Build-time only.
 
 const SeatProps := preload("res://core/world/seat_props.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const MAX_MOVE := 1.3
 const FLOAT_OVER := 0.07
 const BURIED := 0.45
@@ -25,6 +26,7 @@ static func settle(root: Node) -> int:
 		var buf := mm.buffer
 		var stride := SeatProps._stride(mm)
 		if buf.size() != mm.instance_count * stride:
+			mmi.remove_meta(&"solids")
 			continue
 		var gx := mmi.global_transform
 		var inv := gx.affine_inverse()
@@ -52,11 +54,63 @@ static func settle(root: Node) -> int:
 				ny = g - 0.1
 			if ny != p.y:
 				SeatProps._put_xf(buf, o, inv * Transform3D(xf.basis, Vector3(p.x, ny, p.z)))
+				PropSolids.follow(mmi, i, ny - p.y)       # (its collider, when the placer gave it one)
 				changed += 1
+		mmi.remove_meta(&"solids")                     # (read only here: a meta left on would keep the batch out of the merges)
 		if changed > 0:
 			SeatProps._commit(mm, buf)
 			mmi.multimesh = mm
 			moved += changed
 	last = "%d of %d instances put on the settled ground" % [moved, seen]
 	print("FINAL_SEAT ", last)
+	return moved
+
+
+## The flora's ground cover on the settled ground (W105, 2 Dec). RealmFlora (and flora_layers, ground_detail into its chunks) grows
+## before TerrainStamp.settle moves the land under the floors; grass, ferns and flowers next to a floor were left at the old ground,
+## in the air or under the turf. Each chunk batch that meets a settled square has every instance moved by the settle's own change
+## there (TerrainStamp.settle_delta_at: no rays). Run right after settle(), before the merges.
+const FOLLOW_CELL := 16.0
+static func flora(root: Node) -> int:
+	var cells := TerrainStamp.settled_cells(FOLLOW_CELL)
+	var host := root.find_child("RealmFlora", true, false)
+	if cells.is_empty() or host == null:
+		return 0
+	var moved := 0
+	for n in host.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if mmi.multimesh == null or mmi.multimesh.transform_format != MultiMesh.TRANSFORM_3D or mmi.multimesh.instance_count == 0:
+			continue
+		var wb := mmi.global_transform * mmi.get_aabb()
+		var hit := false
+		for cx in range(floori(wb.position.x / FOLLOW_CELL), floori(wb.end.x / FOLLOW_CELL) + 1):
+			for cz in range(floori(wb.position.z / FOLLOW_CELL), floori(wb.end.z / FOLLOW_CELL) + 1):
+				if cells.has(Vector2i(cx, cz)):
+					hit = true
+		if not hit:
+			continue
+		var src := mmi.multimesh
+		var mm := SeatProps._clone_mm(src)
+		var buf: PackedFloat32Array = src.get_meta("cpu_buffer") if src.has_meta("cpu_buffer") else src.buffer
+		var stride := SeatProps._stride(mm)
+		if buf.size() != mm.instance_count * stride:
+			continue
+		var gx := mmi.global_transform
+		var inv := gx.affine_inverse()
+		var changed := 0
+		for i in mm.instance_count:
+			var o := i * stride
+			var xf := gx * SeatProps._xf_at(buf, o)
+			if not cells.has(Vector2i(floori(xf.origin.x / FOLLOW_CELL), floori(xf.origin.z / FOLLOW_CELL))):
+				continue
+			var dy := TerrainStamp.settle_delta_at(xf.origin.x, xf.origin.z)
+			if absf(dy) < 0.02:
+				continue
+			SeatProps._put_xf(buf, o, inv * Transform3D(xf.basis, xf.origin + Vector3(0.0, dy, 0.0)))
+			changed += 1
+		if changed > 0:
+			SeatProps._commit(mm, buf)
+			mmi.multimesh = mm
+			moved += changed
+	print("FINAL_SEAT flora %d instances follow the settled ground" % moved)
 	return moved

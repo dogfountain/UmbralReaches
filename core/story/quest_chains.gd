@@ -575,7 +575,9 @@ const _QUESTS := {
 	# --- the finale's first beat (quest_chains_ending.gd): the latch fell out of Aurel's hand into yours, on his dais, as he fell.
 	# Found there (no trip back up the mountain); told to Brannoc, whose bell the door was hung to, at the Keg.
 	"the_latch": {"name": "Shut Is Not Latched", "giver": "brannoc", "where": "The Warden's dais, under the door", "zone": "summit",
-		"avail": "boss:ascended_warden,flag:ending_rung|boss:ascended_warden,flag:ending_told", "found_at": Vector2(0.0, -103.9) + Endgame.O2, "found_r": 18.0,
+		# `offer` stays (30 Nov): turn-in lines are only built for offer quests (quest_giver.gd gossip), so without it Brannoc
+		# could never take the_latch in. A `found_at` quest is still never offered (quest_giver.gd _base).
+		"offer": true, "avail": "boss:ascended_warden,flag:ending_rung|boss:ascended_warden,flag:ending_told", "found_at": Vector2(0.0, -103.9) + Endgame.O2, "found_r": 18.0,
 		"found_say": "The Ascension Seal fell out of his fingers into yours, and it is warm. Under the door, in the dais stone, there is a slot the shape of it.",
 		"text": "The Ascension Seal fell out of his opened fingers into yours. Under the door, in the dais stone, there is a slot the shape of it: a latch-stone. A door can be shut and not latched. Put the Seal in the latch, or don't. Then go down and tell Brannoc, who cast the bell this door was hung to, what you did. He will want to know which; he will not say which his mother would have done.",
 		"steps": [

@@ -319,14 +319,32 @@ def castle(P, Pc, Pw):
     for k in range(4):
         gbox(P, TIM, hinge + R @ Vector((0.2 + k * 0.4, 1.0, 0)), (0.38, 1.95, 0.06), R)
     # the stern windows (lit: the crew's lamps still burn), their frames, and the stern's carved board
+    # (1 Dec, Luke's screenshot: each was one 1.4 x 1.1 m slab of the bright window glow flush with its frame: a flat orange board.
+    # Now a real window: a reveal 0.26 m deep with a dark cabin wall behind, a sill and a head, iron cames over 3 x 4 small panes of
+    # dim warm glass (w2e_pane) set back in the reveal, the timber frame and mullion in front)
     for sx in (-1.0, 0.0, 1.0):
         c = Vector((sx * 2.4, y0 + 0.9 + 0.6, -21.1))
-        gbox(Pw, "w2e_window", c + Vector((0, 0, -0.02)), (1.4, 1.1, 0.04))
+        z_out, z_in = -0.14, 0.12                                  # the frame's face (stern side, -z) and the glass plane
+        for dx in (-0.75, 0.75):                                   # the reveal's jambs, head and sill board
+            gbox(P, TIM, c + Vector((dx, 0, (z_out + 0.3) * 0.5)), (0.06, 1.2, 0.3 - z_out))
+        gbox(P, TIM, c + Vector((0, 0.6, (z_out + 0.3) * 0.5)), (1.56, 0.06, 0.3 - z_out))
+        gbox(P, TIM, c + Vector((0, -0.6, (z_out + 0.3) * 0.5)), (1.56, 0.06, 0.3 - z_out))
+        gbox(P, "w2s_iron", c + Vector((0, 0, 0.3)), (1.5, 1.14, 0.03))          # the cabin's dark back, never the void
+        gbox(P, TIM, c + Vector((0, -0.7, z_out - 0.05)), (1.75, 0.08, 0.22), bevel=0.015)   # the sill, standing proud
+        gbox(P, TIM, c + Vector((0, 0.7, z_out - 0.02)), (1.7, 0.12, 0.16), bevel=0.015)     # the head
         for dx in (-0.72, 0.72):
-            gbox(P, TIM, c + Vector((dx, 0, -0.08)), (0.1, 1.3, 0.12))
+            gbox(P, TIM, c + Vector((dx, 0, z_out)), (0.1, 1.3, 0.12), bevel=0.012)
         for dy in (-0.6, 0.6):
-            gbox(P, TIM, c + Vector((0, dy, -0.08)), (1.5, 0.1, 0.12))
-        gbox(P, TIM, c + Vector((0, 0, -0.07)), (0.06, 1.1, 0.08))
+            gbox(P, TIM, c + Vector((0, dy, z_out)), (1.5, 0.1, 0.12), bevel=0.012)
+        gbox(P, TIM, c + Vector((0, 0, z_out + 0.01)), (0.07, 1.1, 0.09), bevel=0.01)       # the mullion
+        for i in range(3):                                         # the panes, each its own, a little uneven
+            for j in range(4):
+                pc = c + Vector((-0.47 + 0.47 * i, -0.41 + 0.273 * j, z_in + 0.004 * ((i + j) % 2)))
+                gbox(Pw, "w2e_pane", pc, (0.43, 0.25, 0.012))
+        for i in range(4):                                         # the cames: lead / iron strips over the panes' joints
+            gbox(P, "w2s_iron", c + Vector((-0.705 + 0.47 * i, 0, z_in - 0.012)), (0.025, 1.1, 0.02))
+        for j in range(5):
+            gbox(P, "w2s_iron", c + Vector((0, -0.546 + 0.273 * j, z_in - 0.012)), (1.42, 0.025, 0.02))
     gbox(P, TIM, (0, y0 + 2.4, -21.3), (wd * 2.0, 0.5, 0.18), bevel=0.03)
     # a bunk, a table inside
     gbox(P, TIM, (-2.2, y0 + 0.45, -19.4), (2.0, 0.9, 1.0), bevel=0.02)
@@ -543,6 +561,17 @@ def main():
     ground(P, Pc)
     L.roughen(P, TIM, 0.012, 1.5, seed=3.0)
     objs = L.finish(P, "Ship", smooth_keys=(ROPE, IRON, SALT))
+    # the torn sails get a body (1 Dec: a single sheet showed its back, magenta on the audit sheet): 12 mm of cloth, both faces fronts
+    import bmesh
+    for o in objs:
+        if o.name.endswith(CLOTH):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            bm.to_mesh(o.data)
+            bm.free()
+            bm = None
     # the hull's tone: tar-black low, salt-crusted near the flats, sun- and salt-silvered high
     for o in objs:
         if o.name.endswith("w2s_timber"):

@@ -218,26 +218,27 @@ static func shader_mat(path: String, params := {}) -> ShaderMaterial:
 
 ## A vertical ribbon through `pts` (local, top to bottom), `widths[i]` across at each along local X, facing local +Z:
 ## UV.x across 0..1, UV.y the metres along the path (what fall_sheet.gdshader reads).
-static func ribbon(pts: Array, widths: Array) -> ArrayMesh:
+static func ribbon(pts: Array, widths: Array, bow := 0.0) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var nrm := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var run := 0.0
+	var cols := 2 if bow == 0.0 else 9       # (1 Dec, the tour: a flat two-vertex sheet read as a thin plane from the side) `bow` bellies it out
 	for i in pts.size():
 		var p: Vector3 = pts[i]
 		if i > 0:
 			run += p.distance_to(pts[i - 1])
 		var hw := float(widths[i]) * 0.5
-		verts.append(p + Vector3(-hw, 0.0, 0.0))
-		verts.append(p + Vector3(hw, 0.0, 0.0))
-		uvs.append(Vector2(0.0, run))
-		uvs.append(Vector2(1.0, run))
-		nrm.append(Vector3.BACK)
-		nrm.append(Vector3.BACK)
+		for c in cols:
+			var sx := float(c) / float(cols - 1) * 2.0 - 1.0
+			verts.append(p + Vector3(sx * hw, 0.0, bow * hw * (1.0 - sx * sx)))
+			uvs.append(Vector2((sx + 1.0) * 0.5, run))
+			nrm.append(Vector3(2.0 * bow * sx, 0.0, 1.0).normalized())
 		if i > 0:
-			var b := (i - 1) * 2
-			idx.append_array(PackedInt32Array([b, b + 1, b + 2, b + 1, b + 3, b + 2]))
+			for c in cols - 1:
+				var b := (i - 1) * cols + c
+				idx.append_array(PackedInt32Array([b, b + 1, b + cols, b + 1, b + cols + 1, b + cols]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

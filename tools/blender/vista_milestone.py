@@ -188,6 +188,14 @@ def timbers():
             for l in f.loops:
                 l[col] = (0.32, 0.26, 0.2, 1.0)
                 l[uv].uv = (k / 6.0, (l.vert.co - A).length / 2.0)
+        for ring, P_, rev in ((rings[0], A, True), (rings[1], B, False)):      # the sawn ends (1 Dec: open log ends), as fans
+            c_ = bm.verts.new(P_)
+            for k in range(6):
+                tri = [c_, ring[k], ring[(k + 1) % 6]]
+                f = bm.faces.new(tri[::-1] if rev else tri)
+                for l in f.loops:
+                    l[col] = (0.4, 0.33, 0.25, 1.0)
+                    l[uv].uv = ((l.vert.co - P_).dot(u) * 2.0, (l.vert.co - P_).dot(w) * 2.0)
     return bm
 
 

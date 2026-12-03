@@ -101,7 +101,7 @@ vec3 vnoise_d(vec2 p) {
 }
 
 // The flowing surface at p: (slope x, slope z, streak - 0.5). dir is the unit flow, spd its 0..3 speed.
-vec3 flow_layer(vec2 p, vec2 dir, float spd, float t) {
+vec3 flow_layer_at(vec2 p, vec2 dir, float spd, float t) {
 	vec2 perp = vec2(-dir.y, dir.x);
 	const float T = 2.6;                                // s per cycle of one layer
 	vec3 acc = vec3(0.0);
@@ -123,6 +123,30 @@ vec3 flow_layer(vec2 p, vec2 dir, float spd, float t) {
 		wsum += w * w;
 	}
 	return acc * inversesqrt(wsum);                      // keeps the contrast through the cross-fade
+}
+
+// The flowing pattern is the noise turned into the flow's frame. Turned about the world's origin, a degree of change in the flow
+// between two texels of the flow map moved the pattern by metres hundreds of metres out (30 Nov tour, 103: Weirford's water a stair
+// of pixel blocks). Turned about the corners of a FLOW_CELL grid instead, each corner's pattern weighted by where the pixel stands
+// in its cell (no seam: neighbouring cells share their corners), so a turn shears it by centimetres.
+const float FLOW_CELL = 10.0;
+vec3 flow_layer(vec2 p, vec2 dir, float spd, float t) {
+	vec2 g = p / FLOW_CELL;
+	vec2 c0 = floor(g);
+	vec2 f = g - c0;
+	vec3 acc = vec3(0.0);
+	float w2 = 0.0;
+	for (int k = 0; k < 4; k++) {
+		vec2 o = vec2(float(k & 1), float(k >> 1));
+		float w = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y);
+		if (w < 0.002) {
+			continue;
+		}
+		vec2 a = (c0 + o) * FLOW_CELL;
+		acc += flow_layer_at(p - a, dir, spd, t) * w;
+		w2 += w * w;
+	}
+	return acc * inversesqrt(max(w2, 1e-4)) * 0.85;
 }
 
 // one rain ring per cell that has a drop: the slope of an expanding ring
@@ -434,10 +458,15 @@ void fragment() {
 	float sn = vnoise(p * 3.4 + vec2(t * 0.12, -t * 0.08));
 	float edge = 1.0 - smoothstep(lap * 0.3, lap * 1.5, thick * (0.65 + 0.7 * sn));
 	float rim = exp(-pow((thick - lap) / 0.04, 2.0)) * smoothstep(0.35, 0.7, sn);
+	// a shore is where the water's depth falls away fast; an even film over a flat (a flood over a bank, a shallow plain) is not
+	// one, though it is as thin (30 Nov tour, 096/162: such films drew solid white sheets with the cells' hard edges)
+	float film = 1.0 - smoothstep(0.08, 0.3, fwidth(thick) / max(thick, 0.01));
+	edge *= 1.0 - film * 0.85;
+	rim *= 1.0 - film * 0.85;
 	float foam = clamp(edge * 0.75 + rim * 0.55, 0.0, 1.0) * shore_foam * (0.45 + 0.55 * rv + 0.5 * wind_strength);
 	// where something stands in still water (a stair's foot, a pillar, a stone, the island): a thin pale line round it, broken
 	// by the same noise as the lapping (29 Nov: at night the still pools' shore foam was too faint to see where a wall met them)
-	float contact = 1.0 - smoothstep(0.0, 0.07, thick * (0.7 + 0.6 * sn));
+	float contact = (1.0 - smoothstep(0.0, 0.07, thick * (0.7 + 0.6 * sn))) * (1.0 - film * 0.85);
 	foam = max(foam, contact * 0.42 * shore_foam / 0.7);
 	foam = clamp(max(foam, max(flow_foam * 0.9, ch.z)), 0.0, 1.0) * (1.0 - far_k * 0.6);
 	vec3 fcol = mix(foam_col, hue * 0.8, 0.25);

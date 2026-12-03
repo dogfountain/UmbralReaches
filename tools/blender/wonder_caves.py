@@ -71,7 +71,8 @@ def cavity(i):
             if abs(u) < 1.6 and (v < v0 + 2.5 or v > v1 - 2.5):
                 continue                                              # the doorways stay clear
             ln = rr.uniform(0.7, 3.2)
-            F.sub(Q.RoundCone(P3(u, h + 0.8, v), P3(u + rr.uniform(-0.12, 0.12), h - ln, v + rr.uniform(-0.12, 0.12)), 0.26 + 0.16 * ln, 0.04), 0.3)
+            # (rooted 2.6 m up, into the vault and the domes: from h + 0.8 the ones under a dome hung free, 1 Dec)
+            F.sub(Q.RoundCone(P3(u, h + 2.6, v), P3(u + rr.uniform(-0.12, 0.12), h - ln, v + rr.uniform(-0.12, 0.12)), 0.26 + 0.16 * ln, 0.04), 0.3)
         for _ in range(5):
             u = rr.choice((-1.0, 1.0)) * rr.uniform((u1 - u0) / 2 - 2.6, (u1 - u0) / 2 - 0.9) + (u0 + u1) / 2
             v = rr.uniform(v0 + 1.0, v1 - 1.0)
@@ -189,6 +190,69 @@ def decimate(ob, target):
     ob.select_set(False)
 
 
+def _qnorm(P, quads):
+    q = P[quads]
+    n = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
+def unfold(P, P2, quads, rounds=12):
+    """The displacement's ledges and breaks folded the wall over itself in places (2 Dec, the model review: magenta slivers along the
+    strata from inside, a face turned to the rock): every face the push turned more than ~60 degrees from the undisplaced one has its
+    corners' push halved, round by round, until none is left."""
+    n0 = _qnorm(P, quads)
+    P2 = P2.copy()
+    for _ in range(rounds):
+        bad = np.einsum("ij,ij->i", n0, _qnorm(P2, quads)) < 0.5
+        if not bad.any():
+            break
+        vs = np.unique(quads[bad])
+        # the ring round a fold too, so the halved corners do not just fold their neighbours instead
+        ring = np.unique(quads[np.isin(quads, vs).any(1)])
+        P2[ring] = P[ring] + (P2[ring] - P[ring]) * 0.5
+    return P2
+
+
+def drop_crumbs(ob, keep=12):
+    """Pieces of a handful of faces the decimation left loose (single triangles doubled back on themselves): gone."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    # a quad the decimation folded flat onto itself: its two triangles coincide (a fin with no inside); gone with its twin
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    twins = {}
+    for f in bm.faces:
+        twins.setdefault(tuple(sorted(tuple(round(c, 3) for c in v.co) for v in f.verts)), []).append(f)
+    flat = [f for fs in twins.values() if len(fs) > 1 for f in fs]
+    flat += [f for f in bm.faces if f.calc_area() < 1e-7 and f not in flat]
+    if flat:
+        bmesh.ops.delete(bm, geom=flat, context='FACES')
+    bm.faces.ensure_lookup_table()
+    bm.faces.index_update()
+    seen, dead = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        st, isl = [f], []
+        seen.add(f.index)
+        while st:
+            g = st.pop()
+            isl.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        st.append(h)
+        if len(isl) < keep:
+            dead += isl
+    if dead:
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+    bm.to_mesh(ob.data)
+    ob.data.update()
+    bm.free()
+
+
 def occlusion(D, origin, P, N):
     acc = np.zeros(len(P), dtype=np.float32)
     for dist, wt in ((0.4, 0.3), (1.0, 0.35), (2.0, 0.35)):
@@ -202,9 +266,12 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
     P, quads = Q.surface_nets(D, origin, VOX, relax=4, log=lambda *a: None)
     _, gr = Q._trilinear(D, (P - origin) / VOX)
     N = gr / np.maximum(np.linalg.norm(gr, axis=1, keepdims=True), 1e-6)
-    if floor_cut is not None:                                      # drop the floor's faces (the kit keeps the floor) / what lies under the surface
+    if floor_cut is not None and not flip:                         # the mouth: drop what lies under the surface
         keep = P[quads][:, :, 1].max(1) > floor_cut
         quads = quads[keep]
+    # (a cave keeps its floor, 1 Dec, the model eye review: cut at the kit's floor it left a fringe of open slivers round every
+    # room, holes to the void where a pocket ran past the kit's slabs, and the stalagmites and heaps standing on nothing; it is
+    # pressed down under the slabs' top below, so the kit's floor still draws over it)
     used = np.unique(quads)
     remap = np.full(len(P), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
@@ -214,6 +281,12 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
         N = -N
     ao = occlusion(D, origin, P, N * (-1.0 if flip else 1.0)) if True else None
     P2 = displace(P, N, amp, floor_cut if floor_cut is not None else -9.0)
+    if flip and floor_cut is not None:
+        low = P[:, 1] <= floor_cut
+        P2[low, 1] = np.minimum(P2[low, 1], -0.06)
+        P = P.copy()
+        P[low, 1] = np.minimum(P[low, 1], -0.06)
+    P2 = unfold(P, P2, quads)
     col = tones(P, N, ao, moss_k, wet_k)
     rgba = np.concatenate([col, np.ones((len(col), 1), dtype=np.float32)], 1)
     body = make_object(name + "__rock", P2, quads, rgba)
@@ -221,6 +294,7 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
     col_ob = make_object(name + "-colonly", P, quads)
     decimate(body, target)
     decimate(col_ob, col_target)
+    drop_crumbs(body)
     print("CAVE %s: %d tris (render), %d (collision)" % (name, W.tris(body), W.tris(col_ob)))
     return [body, col_ob]
 

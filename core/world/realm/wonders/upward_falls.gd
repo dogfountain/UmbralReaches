@@ -51,7 +51,7 @@ func _run(root: Node) -> void:
 	host.name = "UpwardFalls"
 	host.set_meta("site", NAME)
 	root.add_child(host)
-	_collect_instances(root)
+	await _collect_instances(root)
 	_stand_ins(root, host)
 	await root.get_tree().physics_frame
 	_site()
@@ -197,19 +197,30 @@ func _area() -> AABB:
 	return AABB(Vector3(CX - 33.0, -10.0, ZC - 22.0), Vector3(56.0, 40.0, 40.0))
 
 
+## (W42, 2 Dec) The batches' boxes and transforms live with the renderer: asked one by one each waited for its thread (1,271 box
+## and ~95 transform reads a load). They are read in one call on the render thread (RenderRead), as sky_chain.gd does.
 func _collect_instances(root: Node) -> void:
 	var area := _area()
+	var asks: Array = []                           # [multimesh RID, the node's global transform, the mesh's box, instances]
 	for n in root.find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := n as MultiMeshInstance3D
 		if mmi.multimesh == null or mmi.multimesh.mesh == null or not mmi.is_visible_in_tree():
 			continue
-		var mb := mmi.multimesh.mesh.get_aabb()
-		if not (mmi.global_transform * mmi.get_aabb()).intersects(area):
-			continue
-		for i in mmi.multimesh.instance_count:
-			var bb: AABB = mmi.global_transform * mmi.multimesh.get_instance_transform(i) * mb
-			if bb.intersects(area):
-				_cols.append(bb)
+		asks.append([mmi.multimesh.get_rid(), mmi.global_transform, mmi.multimesh.mesh.get_aabb(), mmi.multimesh.instance_count])
+	var got: Variant = await RenderRead.run(root.get_tree(), func() -> Array:
+		var out: Array[AABB] = []
+		for q: Array in asks:
+			var xf: Transform3D = q[1]
+			if not (xf * RenderingServer.multimesh_get_aabb(q[0])).intersects(area):
+				continue
+			var mb: AABB = q[2]
+			for i in int(q[3]):
+				var bb: AABB = xf * RenderingServer.multimesh_instance_get_transform(q[0], i) * mb
+				if bb.intersects(area):
+					out.append(bb)
+		return out)
+	if got is Array:
+		_cols.append_array(got)
 
 
 func _stand_ins(root: Node, host: Node3D) -> void:

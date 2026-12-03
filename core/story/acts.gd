@@ -24,7 +24,6 @@ extends RefCounted
 ##               (gear_gap.gd worn_level), and is tuned to its place in the order (health and damage). BossArena asks
 ##               why_not() before it wakes one and tune() when it does; the world map and compass read note().
 
-const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const PathsDB := preload("res://core/life/progression/paths_db.gd")
 const GearGap := preload("res://core/life/encounters/gear_gap.gd")
@@ -126,11 +125,6 @@ static func act(bosses: Variant = null) -> int:
 	if keepers < 2:
 		return 1 + keepers
 	return 3 + int(b.has("r37_anchoress")) + int(b.has("r37_hierarch"))
-
-
-## The act's name ("" past the fifth).
-static func act_name(a: int) -> String:
-	return String((ACTS[a - 1] as Dictionary).name) if a >= 1 and a <= ACTS.size() else ""
 
 
 static func stage(ws := {}) -> int:

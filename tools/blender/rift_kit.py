@@ -788,7 +788,7 @@ def sec_crag(objs):
             return 0.18
         return _waterline(p)
     ob = R.rock_mass("Crag", rock, voxel=0.5, cuts=cuts, cut_cyls=[(sh, SH_R + 0.05, WAY_Y - 0.45, 45.0)], keep=M.keeps, seed=31,
-                     tris=46000, disp=0.75, calm=calm)
+                     tris=46000, disp=0.55, calm=calm)          # (1 Dec, the model audit: 0.75 folded the skin over itself: magenta specks)
     objs += R.rock_finish(ob, "CragRock", "basalt", col_ratio=0.25)
     objs += M.finish("Crag")
     objs.append(M.col_finish("Crag"))

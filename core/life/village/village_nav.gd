@@ -70,15 +70,17 @@ static func _mobile(c: Node) -> bool:
 var blocker := ""                  ## what the last failed clear() found (the report names it)
 
 
-## The clear column at a floor point: true when nothing but terrain is in it.
-func clear(p: Vector3) -> bool:
+## The clear column at a floor point: true when nothing but terrain is in it. `people`: a person's capsule (an AnimatableBody3D:
+## a villager, a folk figure, a wayfarer) does not count. The walks are built with it (30 Nov, W1: the folk standing at their spots
+## cut Hearthward's walks: forge_front, the Reeds' lane, the well); a walker stepping round others at run time leaves it off.
+func clear(p: Vector3, people := false) -> bool:
 	_q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * ((CLEAR_LO + CLEAR_HI) * 0.5))
 	_q.exclude = _exclude
 	for h in _space.intersect_shape(_q, 64):                  # (room for the terrain's faces and a rock: with a few, which came first was Jolt's order)
 		var c := h.collider as Node
 		if c == null:
 			continue
-		if String(c.name).begins_with("Terrain") or _mobile(c):
+		if String(c.name).begins_with("Terrain") or _mobile(c) or (people and c is AnimatableBody3D and (c as AnimatableBody3D).collision_layer & Layers.PROPS != 0):
 			continue
 		blocker = String(c.get_path())
 		return false
@@ -99,7 +101,7 @@ func clear_ex(p: Vector3, ex: Array[RID]) -> bool:
 func ok_at(x: float, z: float) -> Vector3:
 	var y := floor_at(x, z)
 	var p := Vector3(x, y, z)
-	if _wet(x, z, y) or not clear(p):
+	if _wet(x, z, y) or not clear(p, true):
 		return Vector3.INF
 	return p
 
@@ -198,7 +200,7 @@ func _edge_ok(a: Vector3, b: Vector3) -> String:
 			return "step %.2f at %.1f,%.1f" % [y - prev, x, z]
 		if _wet(x, z, y):
 			return "water at %.1f,%.1f" % [x, z]
-		if not clear(Vector3(x, y, z)):
+		if not clear(Vector3(x, y, z), true):
 			return "blocked at %.1f,%.1f by %s" % [x, z, blocker]
 		prev = y
 	if absf(b.y - prev) > MAX_STEP:

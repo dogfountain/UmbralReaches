@@ -94,8 +94,8 @@ Weights over idle, walk, trot, canter, gallop as a function of speed alone (so `
 sampled at `phase / TAU`; the library's cycles all start at LEFT-HIND plant. Hoofbeats come from each clip's measured plant offsets
 (`footfalls`). Halts (`halt_*`) when a run drops to 0, `start_walk`, `turn_l/r` loops by yaw rate, leap poses by `air/vy/gather/land`,
 graze loop by the head's graze, five idle acts on a timer, ear flicks, bank into turns and haunch coil/sit on acceleration (procedural),
-hoof IK (4 rays a tick, only while ridden: `ik_on`), tail/mane/lantern on springs. The seat reads `seat_dy`, `body_pitch`, `body_roll`,
-`rock` from the barrel and hips bones of the posed clip (same names as today), so `_ride_follow` is unchanged.
+hoof IK (4 rays a tick, only while ridden: `ik_on`), tail/mane/lantern on springs. The rider is bound to the saddle (2 Dec, W99:
+`saddle()`, the barrel bone's move from its rest, read after the pose), so a clip-posed horse seats him with no other change.
 
 ## Clip lists Phase 2 authors (archetype "wanderer", on UmbralHumanoid; a one-shot ends on a pose idle or locomotion can take over from)
 
@@ -145,7 +145,7 @@ rear, shake`; later `back`, `buck`, `walk_slope_up/down`. Rows: `stride` (m per 
 - loops seam (first = last frame), phase alignment of every locomotion loop and ride loop (left touchdown at 0), mirrored pairs (_l/_r) really mirrored;
 - no interpenetration of robe through legs/staff, hood and mantle through shoulders in the extremes (roll, vault, climb, glide, heavy);
 - transitions in game footage strips: idle->run, run->stop, pivot, jump->land, hit during a cast; zero pops (inertialization halflives tuned);
-- horse: hoof plants vs hoofbeat events, seat motion read by the rider (seat_dy, pitch, roll) for smoothness, gait transitions walk->trot->canter->gallop;
+- horse: hoof plants vs hoofbeat events, the saddle's own motion (the rider is bound to it: `zz/ride_sync_test`) for smoothness, gait transitions walk->trot->canter->gallop;
 - perf: the rig's per-frame cost at or under the procedural one (zz/perf_tour with --loading, vsync off), no allocations after setup.
 
 ## Risks

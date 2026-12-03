@@ -511,8 +511,8 @@ static func _ring_plants(items: Dictionary, space: PhysicsDirectSpaceState3D, rn
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, c.y + 6.0, z), Vector3(x, c.y - 6.0, z), Layers.WORLD))
 		if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
 			continue
-		if kind != "moss" and not String((hit.collider as Node).name).begins_with("Terrain"):
-			continue                                       # on the ground, not on wall tops (moss may)
+		if not String((hit.collider as Node).name).begins_with("Terrain") and (kind != "moss" or (hit.normal as Vector3).y < 0.97):
+			continue                                       # on the ground; moss on a flat top too, not a flight's ramp (it floated over the treads: tour, 83)
 		var id: String = ids[rng.randi() % ids.size()]
 		var s := rng.randf_range(0.8, 1.25)
 		if not items.has(id):
@@ -967,7 +967,7 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		for sd: Array in [[Vector3(0, y, 0.6), Vector3(1.28, 0.06, 0.06)], [Vector3(0, y, -0.6), Vector3(1.28, 0.06, 0.06)], [Vector3(0.6, y, 0), Vector3(0.06, 0.06, 1.28)], [Vector3(-0.6, y, 0), Vector3(0.06, 0.06, 1.28)]]:
 			k.box("iron", at.call(cage + sd[0]), sd[1], b, false, 0.9)
 	k.box("dark", at.call(cage + Vector3(0, 0.95, 0)), Vector3(1.1, 0.12, 1.1), b, true)
-	k.box("glow", at.call(cage + Vector3(0, 1.04, 0)), Vector3(0.5, 0.08, 0.5), b, false, 0.35)
+	k.box("coals", at.call(cage + Vector3(0, 1.04, 0)), Vector3(0.5, 0.08, 0.5), b, false, 0.35)
 	# a rock spur the tower is built on, and rubble round its foot
 	for i in 6:
 		var a := TAU * float(i) / 6.0 + 0.3

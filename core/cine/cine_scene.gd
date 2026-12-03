@@ -10,12 +10,13 @@ extends Resource
 ##   k    true: o is multiplied by the anchor's height (a boss of 3 m or 9 m is framed alike)
 ## Build them with CineLib.P(a, o, f, k).
 ##
-## A SHOT {len, ease, pos | path, pos_to, look, look_to, fov, fov_to, roll, roll_to, focus, focus_to, dof, shake, blend, clear}:
+## A SHOT {len, ease, pos | path, pos_to, look | look_path, look_to, third, third_to, fov, fov_to, roll, roll_to, focus, focus_to, dof, shake, blend, clear}:
 ##   len       seconds
 ##   ease      &"smooth" (default) &"linear" &"in" &"out" &"inout"; shapes the whole move (from -> to, or along the path)
 ##   pos       where the lens is (a point), moving to `pos_to` if given; or `path`, an Array of points the lens travels through
-##             (a Catmull-Rom spline, cut once at the shot's start)
-##   look      what it looks at (a point), moving to `look_to`
+##             (a Catmull-Rom spline, cut once at the shot's start, travelled by arc length: its speed is the ease alone)
+##   look      what it looks at (a point), moving to `look_to`; or `look_path`, points the aim travels through (a spline, same ease)
+##   third     Vector2: the aim moved so `look` sits on a third line (x -1 left, 1 right; y 1 upper, -1 lower), moving to `third_to`
 ##   fov       vertical degrees (0 or absent: the player's own), moving to `fov_to`
 ##   roll      degrees of dutch, moving to `roll_to`
 ##   focus     a point the depth of field focuses on (pulled to `focus_to` over the shot); needs `dof` (0..1 strength)

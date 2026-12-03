@@ -11,7 +11,7 @@ extends Node
 ## Per hotbar slot i (0..4), SkillBook:
 ##   book.cooldown_left(i) -> float          seconds left on the slot's own recovery (or an interrupt lockout)
 ##   book.cooldown_total(i) -> float         the recovery that started it (sweep = left / total)
-##   book.on_gcd(i) / gcd_left() / gcd_total()   legacy: there is no shared cooldown now (false / 0 / 0)
+##   book.on_gcd(i) / gcd_left()             legacy: there is no shared cooldown now (false / 0)
 ##   book.slot_lit(i) -> bool                light the slot: its own primed() or a Rift Surge it would spend
 ##   book.queued_slot() -> int               legacy: there is no spell queue now (always -1)
 ##   book.cast_info() -> Dictionary          {} when idle, else {id, name, t, total, kind (&"cast" | &"charge"),

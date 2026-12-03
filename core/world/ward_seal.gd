@@ -239,13 +239,9 @@ func _build_look() -> void:
 				cm.tube(pts, rad, 5, Color(0.18, 0.1, 0.08), 0.0, 0.25, 0.0, Vector2.ONE, 0.4)
 			var mi := MeshInstance3D.new()
 			mi.mesh = cm.commit()
-			var m := StandardMaterial3D.new()
-			m.vertex_color_use_as_albedo = true
-			m.roughness = 0.9
-			m.emission_enabled = true
-			m.emission = Color(0.45, 0.05, 0.08)
-			m.emission_energy_multiplier = 0.25
-			mi.material_override = m
+			# (TA10, 1 Dec: a plain vertex-colour material lit red read as flat pink sticks at the Thorn Wardens: the canes take the
+			# kit's bark, the seal's red is its light's)
+			mi.material_override = OssKit.mat("bark")
 			_vis.add_child(mi)
 		_:
 			var veil := MeshInstance3D.new()

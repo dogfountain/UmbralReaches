@@ -52,4 +52,4 @@ func step(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("ripple_now", now)
 	if _dirty:
 		_dirty = false
-		_tex.update(_img)
+		_tex.update(_img.duplicate() as Image)       # a copy: the render thread uploads it later, and add() writing _img meanwhile emptied it there (W41)

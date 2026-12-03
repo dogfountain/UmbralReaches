@@ -1,20 +1,29 @@
 extends Node3D
 ## Motion strips of a real Horse under a real Player, in a lit studio: a mount, a walk, a trot, a gallop (and its mane), a hop over
 ## a low stone at a trot and a gallop leap, a halt, and the dismount. Each moment is a row of consecutive frames taken in real time.
-##   godot --path . res://zz/horse_seq.tscn -- [--tag=x] [--breed=palfrey] [--cam=side|q34|front]
-## -> shots/horse_seq_<tag>_<cam>.png  (cam: side, q34, front, back, follow = the player's own camera) ; prints "HSEQ done". Never writes the save.
+##   godot --path . res://zz/horse_seq.tscn -- [--tag=x] [--breed=palfrey] [--cam=side|q34|front] [--gaits] [--close]
+## -> shots/horse_seq_<tag>_<cam>.png  (cam: side, q34, front, back, follow = the player's own camera; tail_back and tail_34: the
+## lens a metre and a half off the tail, from behind and from three quarters; tail_top: a metre over its root, from above and
+## behind) ; prints "HSEQ done". Never writes the save.
+## --gaits: the four gaits only, on the flat, each a row of one stride: walk, trot, a held canter (it has no stick of its own:
+## the gallop's wish with the speed held at the canter's), gallop.
 
 const HorseScript := preload("res://core/world/mount/horse.gd")
 const WORLD := 1
 ## [name, start s, frames, every n rendered frames]
-const ROWS := [["mount", 0.0, 10, 7], ["walk", 3.1, 10, 6], ["trot", 6.2, 10, 3], ["gallop", 10.5, 10, 3], ["hop_trot", 14.15, 10, 3],
+const ROWS_ALL := [["mount", 0.0, 10, 7], ["walk", 3.1, 10, 6], ["trot", 6.2, 10, 3], ["gallop", 10.5, 10, 3], ["hop_trot", 14.15, 10, 3],
 	["leap_gallop", 17.6, 10, 4], ["halt", 21.8, 10, 5], ["dismount", 24.05, 8, 6]]
+const ROWS_GAITS := [["walk", 5.0, 10, 4], ["trot", 8.5, 10, 3], ["canter", 12.5, 10, 3], ["gallop", 16.5, 10, 3]]
+var ROWS: Array = ROWS_ALL
+var gaits := false                       ## --gaits
 var p: Player
 var horse: Node3D
 var cam: Camera3D
 var tag := "x"
 var view := "side"
 var breed := "palfrey"
+var close := false                       ## --close: the lens 2.6 m off the rider's seat, and each row's first frame saved whole
+                                         ## (shots/horse_close_<tag>_<cam>_<row>.png): the cloth on the horse, readable
 var t := 0.0
 var started := false
 var row_i := 0
@@ -36,6 +45,11 @@ func _ready() -> void:
 			view = a.trim_prefix("--cam=")
 		elif a.begins_with("--breed="):
 			breed = a.trim_prefix("--breed=")
+		elif a == "--close":
+			close = true
+		elif a == "--gaits":
+			gaits = true
+			ROWS = ROWS_GAITS
 	Travel._busy = true
 	Engine.max_fps = 60
 	get_window().size = Vector2i(960, 720)
@@ -157,6 +171,18 @@ func _physics_process(delta: float) -> void:
 	# timeline: stand 0-3 (mount), walk 3-6, trot 6-10, gallop 10-13, trot to the stone 13-16, gallop to the leap 16-20, halt 21, dismount 24
 	var w := Vector3.ZERO
 	var sprint := false
+	if gaits:
+		# walk 3-6.5, trot 6.5-10, canter 10-14 (held), gallop 14-18
+		if t >= 3.0 and t < 18.0:
+			w = Vector3(0, 0, -0.5 if t < 6.5 else -1.0)
+			sprint = t >= 10.0
+		if t >= 10.0 and t < 14.0:
+			var d: Dictionary = horse.get("_d")
+			horse.set("speed", minf(float(horse.get("speed")), (float(d.trot) + float(d.gallop)) * 0.5))
+		p.debug_drive(w, sprint)
+		if t > 18.2:
+			_finish()
+		return
 	if t >= 3.0 and t < 6.0:
 		w = Vector3(0, 0, -0.5)
 	elif t >= 6.0 and t < 10.0:
@@ -203,7 +229,20 @@ func _process(_d: float) -> void:
 			dist = 7.0
 		"back":
 			dir = Vector3(0, 0, 1)
-	cam.global_position = at + dir * dist + Vector3.UP * 0.7
+		"tail_back", "tail_34", "tail_top":
+			# the tail's own close-up: from straight behind, from three quarters behind, and down on its root from above and
+			# behind (where the rider's own camera looks from: the dock and the rump it grows out of)
+			var rig: Node3D = horse.get("_rig")
+			at = (rig.global_position if rig != null else horse.global_position) + (Vector3(0.0, 1.36, 0.9) if view == "tail_top" else Vector3(0.0, 0.92, 1.0))
+			dir = Vector3(0.0, 0.12, 1.0).normalized() if view == "tail_back" else (Vector3(0.72, 0.16, 0.68).normalized() if view == "tail_34" else Vector3(0.0, 0.78, 0.62).normalized())
+			cam.global_position = at + dir * (1.05 if view == "tail_top" else 1.7)
+			cam.look_at(at)
+			_shoot()
+			return
+	if close:
+		dist *= 0.42
+		at += Vector3.UP * 0.2
+	cam.global_position = at + dir * dist + Vector3.UP * (0.25 if close else 0.7)
 	cam.look_at(at)
 	_shoot()
 
@@ -220,6 +259,8 @@ func _shoot() -> void:
 		return
 	skip = int(b[3])
 	var im := get_viewport().get_texture().get_image()
+	if (close or view.begins_with("tail")) and (fr == 0 or (gaits and fr == 5)):
+		im.save_png("res://shots/horse_close_%s_%s_%s%s.png" % [tag, view, String(b[0]), "" if fr == 0 else "_b"])
 	var h := im.get_height()
 	var w := im.get_width()
 	im = im.get_region(Rect2i(w / 2 - h * 3 / 8 - h / 8, 0, h * 3 / 4 + h / 4, h))

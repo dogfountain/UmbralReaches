@@ -10,11 +10,13 @@ extends RefCounted
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 
 var big := false                 ## building-size texel density (WestKit.mat) instead of the props' finer one
 var _calls := {}                 ## set -> [[file, part, part number, placed xf, part mesh], ...] (appended at commit: see there)
 const SELF := "res://core/world/realm/prop_models.gd"
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const CpuMesh := preload("res://core/util/cpu_mesh.gd")
 const SCRIPTS := ["res://core/world/realm/lore/stone_props.gd", "res://core/world/realm/prop_weather.gd", "res://world/areas/ossuary/oss_kit.gd"]
 
 
@@ -27,6 +29,21 @@ static func size_of(file: String) -> Vector3:
 		box = a if first else box.merge(a)
 		first = false
 	return box.size
+
+
+## A box collider on `k` round `part` of `file` placed at `xf`: the part's own box. For a stone a builder scatters with no collider
+## of its own, or one sized by hand for another part (1 Dec, the outdoor scan's NOCOL: the Lanternless Shrine's fallen capstone
+## in a kneeling stone's 0.7 m box, the West Marches' fallen shrine stones with none: the wanderer walked into them).
+static func collide(k: OssKit, file: String, xf: Transform3D, part: String) -> void:
+	var box := AABB()
+	var first := true
+	for p: Dictionary in (StoneProps.info(file).parts as Array):
+		if String(p.name) == part:
+			var a := (p.mesh as Mesh).get_aabb()
+			box = a if first else box.merge(a)
+			first = false
+	if not first:
+		k.collider(xf * box.get_center(), box.size * xf.basis.get_scale(), xf.basis)
 
 
 ## A part into a kit's own surface `key` instead (turf walls in the kit's world-triplanar earth: no seams with the ground).
@@ -62,6 +79,12 @@ func add(file: String, xf: Transform3D, part := "") -> void:
 ## it, all in the key (`--no-prop-cache`: off).
 func commit(parent: Node3D, node_name: String, shadows := true, lods := false) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
+	var roofs := PackedVector3Array()
+	for key: String in _calls:
+		for c: Array in _calls[key]:
+			if Shelter.roofed(String(c[0])):
+				Shelter.roof_faces(c[4] as Mesh, c[3] as Transform3D, roofs)
+	Shelter.roof_body(parent, roofs, node_name + "_Roofs")      # (a drawn roof its own boxes leave out: the rain's shelter finds it)
 	for key: String in _calls:
 		var calls: Array = _calls[key]
 		var mi := MeshInstance3D.new()
@@ -72,7 +95,7 @@ func commit(parent: Node3D, node_name: String, shadows := true, lods := false) -
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for c: Array in calls:
-				st.append_from(c[4] as Mesh, 0, c[3] as Transform3D)
+				st.append_from(CpuMesh.of(c[4] as Mesh), 0, c[3] as Transform3D)      # (W42: a part read once, not once a use: 2,289 reads a cold load)
 			m = st.commit()
 			if lods:
 				m = OssKit.with_lods(m)

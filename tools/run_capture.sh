@@ -5,14 +5,14 @@
 # a dead owner's window are reclaimed.
 #   tools/run_capture.sh godot --path . res://zz/weather_shots.tscn -- --out=<dir> ...
 # Never run windowed Godot captures any other way.
-# Two windows (Luke, 25 Nov: "if ram stays under 20gb it's fine"). The second window opens only when
+# Two windows (Luke, 25 Nov: "if ram stays under 20gb it's fine"; 1 Dec, on the 48 GB M5 Max: raised to 40 GB, then 44 GB: the guard (run_guarded.sh) still kills a run on memory pressure). The second window opens only when
 #   - RAM in use (Activity Monitor's Memory Used: app + wired + compressed) plus one world load's peak (CAPTURE_PEAK_GB, 6.5)
-#     stays under CAPTURE_RAM_GB (20),
+#     stays under CAPTURE_RAM_GB (44),
 #   - the other window has finished its world load (open for GUARD_LOAD_S, 300 s): two loads never overlap,
 #   - neither run is a perf tour or soak: those run alone, so their frame times are clean (CAPTURE_ALONE=1 forces it).
 # On 25 Nov two windows plus a bake held memory pressure at warn and the guard killed the loads; the RAM rule is what stops that.
 WINDOWS=(/tmp/umbral_capture_lock /tmp/umbral_capture_lock_b)
-CAPTURE_RAM_GB=${CAPTURE_RAM_GB:-20}
+CAPTURE_RAM_GB=${CAPTURE_RAM_GB:-44}
 CAPTURE_PEAK_GB=${CAPTURE_PEAK_GB:-6.5}
 GUARD_LOAD_S=${GUARD_LOAD_S:-300}
 case "$*" in *perf_tour*|*soak*) CAPTURE_ALONE=1 ;; esac
@@ -54,8 +54,11 @@ while true; do
 			done
 			awk -v u=$(used_gb) -v p=$CAPTURE_PEAK_GB -v m=$CAPTURE_RAM_GB 'BEGIN {exit !(u + p > m)}' && ok=0
 		fi
-		# a headless world test (tools/run_tests.sh, ~5 GB) running now: wait for it (26 Nov: side by side the guard killed the capture)
-		pgrep -f -- "--headless --render-thread safe --path" > /dev/null && ok=0
+		# a headless world test (tools/run_tests.sh, ~5 GB) still LOADING its world: wait (26 Nov: two loads at once and the guard killed
+		# the capture); once it is past GUARD_LOAD_S it runs beside us like a second window (1 Dec: the RAM rule above counts it)
+		for t in $(pgrep -f -- "--headless --render-thread safe --path"); do
+			[ $(ps -o etime= -p $t | awk -F'[-:]' '{s=0; for(i=1;i<=NF;i++) s=s*60+$i; print s}') -lt $GUARD_LOAD_S ] && ok=0
+		done
 		if [ $ok -eq 1 ]; then
 			for w in $WINDOWS; do
 				if mkdir $w 2>/dev/null; then LOCK=$w; break; fi

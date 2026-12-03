@@ -25,6 +25,7 @@ const TALL_RANGE := 120.0          ## waystones, steles, saints and walls read f
 const FAR_MODELS := ["waystone", "stele", "saint", "plinth", "wall"]
 
 static var lights_used := 0
+static var _turf: ShaderMaterial
 static var draws_total := 0                     ## mesh + multimesh instances added (all landmarks)
 static var scraps: Array[String] = []           ## lore ids placed
 static var cold_lamps: Array[Vector3] = []      ## the glass points of the road's standing lanterns, for the lamps module to kindle (facing in cold_yaws)
@@ -105,7 +106,7 @@ static func ensure_mats() -> void:
 	OssKit._mats["lore_carve_cold"] = LA.carve(true)
 	OssKit._mats["lore_carve_plain"] = LA.carve_plain()
 	OssKit._mats["lore_thatch_uv"] = LA.thatch()
-	OssKit._mats["lore_earth"] = _tri_mat("ground", 0.3, Color(0.6, 0.62, 0.54))
+	OssKit._mats["lore_earth"] = turf_mat()
 	OssKit._mats["lore_soil"] = _tri_mat("ground", 0.6, Color(0.36, 0.3, 0.26))
 	OssKit._mats["lore_thatch"] = _tri_mat("bark", 0.9, Color(0.62, 0.52, 0.36))
 	OssKit._mats["lore_char"] = _tri_mat("bark", 0.8, Color(0.17, 0.15, 0.14))
@@ -174,6 +175,16 @@ static func ensure_mats() -> void:
 	ember.emission = Color(1.0, 0.35, 0.08)
 	ember.emission_energy_multiplier = 0.42
 	OssKit._mats["lore_ember"] = ember
+
+
+## Turf for built mounds and banks (turf.gdshader: the land's own turf layer, world-triplanar). One shared material.
+static func turf_mat() -> ShaderMaterial:
+	if _turf == null:
+		_turf = ShaderMaterial.new()
+		_turf.shader = load("res://core/world/realm/turf.gdshader")
+		_turf.set_shader_parameter("alb", load("res://art/textures/land_albedo.png"))
+		_turf.set_shader_parameter("nrm", load("res://art/textures/land_normal.png"))
+	return _turf
 
 
 static func _tri_mat(tex: String, scale: float, tint: Color) -> StandardMaterial3D:
@@ -472,10 +483,13 @@ func prop(file: String, xf: Transform3D, collide := true, sink := 0.0) -> Vector
 	xf.origin.y -= 0.05 + sink
 	_props.append([file, xf])
 	if collide and not (d.points as PackedVector3Array).is_empty():
+		# the hull's points about the shape's own origin (turned and scaled, not moved): Jolt's hull builder failed on
+		# lore_tablet_cracked's 47 points placed out at world coordinates (4 of 400 random seats; 0 of 400 local, 2 Dec)
 		var pts := PackedVector3Array()
 		for q: Vector3 in d.points:
-			pts.append(xf * q)
+			pts.append(xf.basis * q)
 		var cs := CollisionShape3D.new()
+		cs.position = xf.origin
 		var sh := ConvexPolygonShape3D.new()
 		sh.points = pts
 		cs.shape = sh

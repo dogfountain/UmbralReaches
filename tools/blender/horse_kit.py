@@ -589,23 +589,6 @@ def forelock(P, J, rng, count=9):
     return out
 
 
-def tail(P, J, rng, count=64):
-    out = []
-    vol = P.get("tail", 1.0)
-    base = J["tail1"] + G(0, 0.02, 0.0)
-    for k in range(count):
-        a = rng.uniform(0, math.tau)
-        r = math.sqrt(rng.random()) * 0.05
-        root = base + G(math.cos(a) * r * 1.1, math.sin(a) * r * 0.5, 0.0) + G(0, 0.02, -0.01)
-        L = rng.uniform(0.78, 1.15) * vol
-        sway = rng.uniform(-0.06, 0.06)
-        p2 = root + G(sway + math.cos(a) * 0.06, -L * 0.93 + 0.3 * 0.0, 0.1 + math.sin(a) * 0.06 + rng.uniform(0.0, 0.08))
-        p1 = root + G(sway * 0.4 + math.cos(a) * 0.06, -0.12, 0.12 + math.sin(a) * 0.05)
-        p2.z = max(p2.z, 0.0) if False else p2.z
-        out.append(lock("tail", root, p1, p2, rng.uniform(0.06, 0.09), 6, "tail", rng.randrange(0, 6) / 6.0, rng))
-    return out
-
-
 def feathers(P, J, rng):
     out = []
     amt = P.get("feather", 0.0)

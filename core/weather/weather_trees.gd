@@ -60,6 +60,17 @@ func _index() -> void:
 func near(p: Vector2, r: float) -> int:
 	var best := -1
 	var best_h := 0.0
+	for i in within(p, r):
+		var h := float((Flora.trees[i] as Array)[3])
+		if h > best_h:
+			best_h = h
+			best = i
+	return best
+
+
+## Every tree whose foot lies within r of p (indices into RealmFlora.trees; shelter.gd stamps their crowns).
+func within(p: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	var c0 := Vector2i(floori((p.x - r) / TREE_CELL), floori((p.y - r) / TREE_CELL))
 	var c1 := Vector2i(floori((p.x + r) / TREE_CELL), floori((p.y + r) / TREE_CELL))
 	var tr: Array = Flora.trees
@@ -69,14 +80,11 @@ func near(p: Vector2, r: float) -> int:
 			if arr == null:
 				continue
 			for i: int in arr:
-				if i >= tr.size():
-					continue
-				var t: Array = tr[i]
-				var b: Vector3 = t[0]
-				if Vector2(b.x, b.z).distance_to(p) < r and float(t[3]) > best_h:
-					best_h = float(t[3])
-					best = i
-	return best
+				if i < tr.size():
+					var b: Vector3 = (tr[i] as Array)[0]
+					if Vector2(b.x, b.z).distance_to(p) < r:
+						out.append(i)
+	return out
 
 
 ## Lightning finds tree `i` (RealmFlora.trees): the bolt to its crown, the trunk split with a burst of splinters and sparks, then it

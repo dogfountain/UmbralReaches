@@ -17,6 +17,7 @@ extends RefCounted
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const SMOKE := preload("res://core/world/realm/vistas/beacon_smoke.gdshader")
@@ -27,6 +28,7 @@ const BELL := "vista_bell.glb"
 const SCALE := 1.25                          ## the model is 12.6 m across the mouth: the Order's bell is ~16
 const BELL_FAR := "res://art/models/vista_bell_far.glb"
 const NAVE := "res://art/models/reach_e_nave.glb"
+const Shelter := preload("res://core/weather/shelter.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const TOWER := "vista_cairn_tower.glb"
 const TOWER_FAR := "res://art/models/vista_cairn_tower_far.glb"
@@ -84,6 +86,9 @@ static func build(holder: Node3D) -> void:
 	host.set_meta("reaches", true)                 # a Far Reaches place (world_poi_test judges the old four)
 	host.set_meta("centre", Vector3(RealmReaches.CRATER_C.x, RealmLayout.ground(space, RealmReaches.CRATER_C.x, RealmReaches.CRATER_C.y), RealmReaches.CRATER_C.y))
 	host.set_meta("radius", 18.0)
+	# (2 Dec, zz/spawns_test: one spot of 18 to rise on) a surge's waves look 9-15 m out, which is the crater's wall (bowl to 13 m, the
+	# lip's crest past it: steep, a lip, the 1 Dec rubble and turf stones solid on the floor); they rise on the apron past the crest
+	host.set_meta("surge_r", RealmReaches.CRATER_R + 6.0)
 	holder.add_child(host)
 	_bell(host, space)
 	built.append("bellfall")
@@ -248,6 +253,7 @@ static func _nave(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bool:
 			mi.material_override = Kit37.mat(nm.get_slice("__", 1).get_slice(".", 0).get_slice("_", 0))
 	if far != null:
 		FarDetail.register(root, far, Transform3D.IDENTITY, 160.0, Kit37.mat("stone"))
+	Shelter.roof_of(host, root)                       # the vault where it stands, which NaveCol leaves out: the rain's shelter finds it
 	_nave_shafts(host, root)
 	return true
 
@@ -270,20 +276,20 @@ static func _nave_shafts(host: Node3D, root: Node3D) -> void:
 	host.add_child(node)
 	for zl: float in [-6.0, 4.0, 13.0, 21.0]:
 		var at := root.global_transform * Vector3(0.0, -0.4, zl)
-		for k in 2:
-			var yaw := float(k) * PI * 0.5 + 0.3
-			var side := Vector3(cos(yaw), 0, sin(yaw)).cross(up).normalized()
-			var fwd := side.cross(up).normalized()
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 110.0
-			mi.visibility_range_end_margin = 14.0
-			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			node.add_child(mi)
-			mi.global_transform = Transform3D(Basis(side, up, fwd), at)
-			mi.set_instance_shader_parameter(&"strength", 1.0)
+		# one card: the shaft shader turns it to the camera (secrets/kit.gd)
+		var side := Vector3(cos(0.3), 0, sin(0.3)).cross(up).normalized()
+		var fwd := side.cross(up).normalized()
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.extra_cull_margin = 3.0        # (turned to the camera in its shader: off the flat quad's box)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 110.0
+		mi.visibility_range_end_margin = 14.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		node.add_child(mi)
+		mi.global_transform = Transform3D(Basis(side, up, fwd), at)
+		mi.set_instance_shader_parameter(&"strength", 1.0)
 
 
 static func _tower_ground(space: PhysicsDirectSpaceState3D) -> float:
@@ -456,7 +462,12 @@ static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> in
 			mmi.add_to_group(Groups.CULL_SKIP)
 			node.add_child(mmi)
 			mmi.global_position = c
-		if key.z in CAIRN_BODY and proxy.has(key.z):          # the great heaps are solid; the small ones are stepped over, as ever
+		if not (key.z in CAIRN_BODY and proxy.has(key.z)):
+			# the heaps with no proxy (1 Dec, the collide audit: 0.7-1.8 m heaps walked through): a box or cylinder each over knee height
+			var sb := PropSolids.add(node, near[key.z].get_aabb(), list, "CairnSolids")
+			if sb != null:
+				sb.global_transform = Transform3D.IDENTITY
+		if key.z in CAIRN_BODY and proxy.has(key.z):          # the great heaps are solid (their own proxy)
 			var cell := Vector2i(key.x, key.y)
 			if not bodies.has(cell):
 				bodies[cell] = PackedVector3Array()

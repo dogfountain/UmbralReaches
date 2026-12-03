@@ -27,21 +27,29 @@ var _foot: Label
 static func show_on(parent: Node, first_launch := false) -> Control:
 	var c: Control = (load("res://ui/calibrate.gd") as GDScript).new()
 	c.set("first", first_launch)
-	parent.add_child(c)
+	# its own layer over everything (the title is 125): the card is the only thing on screen while it is up (Luke, 30 Nov)
+	var top := CanvasLayer.new()
+	top.layer = 126
+	top.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(top)
+	top.add_child(c)
+	c.tree_exited.connect(top.queue_free, CONNECT_ONE_SHOT)
 	return c
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# anchors AND offsets: in the tree, set_anchors_preset alone keeps the card's old (zero) rect, so it drew at the top left over
+	# the title with no black behind it (Luke, 30 Nov screenshot)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = Med.theme()
 	var black := ColorRect.new()
 	black.color = Color(0, 0, 0, 1)
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(black)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)

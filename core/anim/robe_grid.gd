@@ -9,14 +9,12 @@ const COLS := 24                         ## particles round him
 const FREE_ROWS := 10                    ## free rows from below the waist to the hem
 const ROWS := FREE_ROWS + 2              ## + the ghost row above the waist and the waist row (both pinned to the hips)
 const BAND := 0.8                        ## the waist blend, in rows above the waist: skinned above, the grid below
-const SEWN := true                       ## round 11 (Luke: "The cloth doesn't work anymore, look at the front legs"): the skirt is one
-                                         ## closed cloth in the simulation, its columns evenly round him and the wrapped fronts riding
-                                         ## them by angle, each layer at its own depth (the outer front cannot pass under the inner).
-                                         ## Simulated as two free panels the fronts slid apart over a stride, swapped layers on a thigh
-                                         ## and tore where the coat's mesh still joins them (below the belt it is one piece down to
-                                         ## 0.33 m, its hem trims too): the shredded front. A stride lifts the closed front's hem.
+## The fronts (round 14; Luke, 2 Dec: a wrap-over front, not a sealed tube): two panels, the outer (his left) lying over the inner
+## by the coat's own overlap (the mesh is one sheet from the outer front's edge round the back to the inner front's, cut under the
+## belt: tools/blender/aaa/wanderer_skirt.py), buttoned to each other while his knees are together and let go when they spread
+## (RobeSim's buttons and its layer rule). Round 11's one closed cloth (the answer to the old mesh, whose fronts were one sheet bent
+## over itself) is gone with that mesh.
 const SEED_ANG := 0.6                    ## rad: the fronts' labels are seeded this far round from the centre and further
-const GAP_TOP := 0.72                    ## m: the clasp holds the fronts firmly above this, loosely below (the overlap parts there)
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
                                          ## seam sewn above it tore: the fronts part round the knee instead)
@@ -81,7 +79,7 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 	# front by a race over the garment from both flanks (_side_labels), then each front's edge per 2 cm of height: the left's least
 	# angle, the right's most. They cross the centre where the fronts overlap; above the opening the columns sit evenly round.
 	const EB := 64
-	var split := -1.0 if SEWN else minf(OPEN_TOP, top - 0.03)     # the fronts free of each other below this (see OPEN_TOP, SEWN)
+	var split := minf(OPEN_TOP, top - 0.03)     # the fronts free of each other below this (see OPEN_TOP)
 	var label := _side_labels(v, mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], ang, split)
 	var e_l := PackedFloat32Array()
 	var e_r := PackedFloat32Array()
@@ -113,7 +111,6 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 		if (b + 0.5) * 0.02 < split and (e_l[b] == INF or e_r[b] == -INF):
 			gl[b] = gl[b + 1]
 			gr[b] = gr[b + 1]
-	var gap_top := GAP_TOP
 	var gl2 := gl.duplicate()
 	var gr2 := gr.duplicate()
 	for b in range(1, EB - 1):
@@ -150,7 +147,6 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 			closed = r
 	g["rest"] = rest
 	g["closed"] = closed
-	g["gap_top"] = gap_top
 	g["label"] = label
 	_grid_cache[key] = g
 	return g
@@ -305,6 +301,14 @@ static func _embedded(mi: MeshInstance3D, g: Dictionary) -> ArrayMesh:
 		c0[i * 4] = m.x
 		c0[i * 4 + 1] = m.y
 		c0[i * 4 + 2] = m.z
+		# (round 14) a vertex of the inner front that lies under the outer front: its place on the OUTER front's columns there
+		# (+ 64; 0: none). The shader keeps it behind that cloth as drawn (robe_sim.gdshaderinc): the particles keep the layers
+		# apart, but between particles the two fronts' surfaces crossed and the inner cloth drew over the band's edge
+		if labels[i] == 2 and v[i].y < float(g["split"]):
+			var lr := _edges(g, v[i].y)
+			var up := wrapf(atan2(v[i].x - float(g["cx"]), v[i].z - float(g["cz"])) - lr.x, -PI, PI) / ((TAU + lr.y - lr.x) / (COLS - 1))
+			if up > -0.3 and up < 4.0:
+				c0[i * 4 + 3] = maxf(up, 0.0) + 64.0
 		c1[i * 4] = v[i].x
 		c1[i * 4 + 1] = v[i].y
 		c1[i * 4 + 2] = v[i].z

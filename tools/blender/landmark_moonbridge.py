@@ -291,7 +291,8 @@ def asset_arch():
     # cliffs are (swells, bedding ledges with a lip, vertical joints; only sinking beside the walks and the beam's way), the high's
     # fine relief baked to the arch's own atlas over an 18k low (kept from the 10x cut: reduce_lib.KEEP); the game draws it with
     # rock_baked.gdshader in the library's granite (RockKit.atlas_material), the stone of the slabs round its feet
-    skin = HR.hero_mass("Arch", blocks, voxel=0.32, cuts=cuts, disp=0.95, freq=0.1, seed=43, keep=keep + M.keeps, calm=calm,
+    skin = HR.hero_mass("Arch", blocks, voxel=0.32, cuts=cuts, disp=0.4, freq=0.1,         # (1 Dec, the model audit: 0.95 folded the skin: magenta)
+                         seed=43, keep=keep + M.keeps, calm=calm,
                         strata=2.2, strata_amp=0.4, joints=0.35)
     low, far = HR.finish_hero(skin, "Arch", "rock", 18000, 2048, os.path.join(OUT, "moonbridge_rock"), far_tris=1400, seed=44, calm=calm)
     HR.far_colour(far, base=(0.29, 0.29, 0.33))

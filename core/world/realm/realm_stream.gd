@@ -23,6 +23,7 @@ const RING_SPAWN := 150.0                   ## built behind the cover: everythin
 const RING_STOP := 90.0                     ## ... and within this of each stop of the warm-up tour
 const CELL := 64.0                          ## the queue's grid
 const BUDGET_US := 1200                     ## main-thread work a physics tick in play
+const COVER_US := 45000                     ## ... and a render frame while the loading cover is still up (its frames are hidden)
 const SLOW_DT := 0.0135                     ## a render frame this slow gets no slice
 const STALL_TICKS := 120                    ## a tick count of nothing buildable (all in view): build the nearest anyway
 const RESORT_M := 8.0                       ## the queue's cell order is redone after the wanderer moves this far
@@ -55,6 +56,9 @@ var _steps := 0
 var _kinds_ring := 0
 var _kinds_extra := 0
 var _eager := 0
+var _log_steps := "--hitch-log" in OS.get_cmdline_user_args()   ## (measurement) each step over 2 ms, with its kind
+var _cover_frame := -1                      ## the render frame the covered pump last ran in (one slice a frame, not a tick)
+var _covered_us := 0                        ## work done behind the cover after start_pumping
 
 
 ## The night streams: a window with a loading screen over it (the first boot), or a test that asked.
@@ -200,8 +204,13 @@ func pending() -> int:
 	return _n + (1 if not _active.is_empty() else 0)
 
 
-## The cover has lifted: start building. (An empty queue is drained at once.)
+## Start building the queue. The loading screen calls this in its last phase, while the cover is still up: the queue is
+## then built in COVER_US slices a frame, nothing waiting on the camera (30 Nov, W24: pumped from the lift at 1.2 ms a tick,
+## the far wayside's 63 jobs were 6.7 s of main-thread work in steps of up to 234 ms, the first 13 s of play at 60-140 ms
+## frames). Whatever the cover's cap leaves goes on in play at BUDGET_US. (An empty queue is drained at once.)
 func start_pumping() -> void:
+	if _started:
+		return
 	_started = true
 	_t_first = Time.get_ticks_msec()
 	if _n == 0 and _active.is_empty():
@@ -285,8 +294,14 @@ func _physics_process(_dt: float) -> void:
 	if _n == 0 and _active.is_empty():
 		_after()
 		return
-	if _frame_dt > maxf(_median * 1.3, SLOW_DT) and _stalled < STALL_TICKS:
+	var covered := get_tree().get_first_node_in_group(&"loading_screen") != null
+	if covered:
+		if Engine.get_process_frames() == _cover_frame:
+			return                                  # (a long hidden frame runs several ticks: one slice a frame)
+		_cover_frame = Engine.get_process_frames()
+	elif _frame_dt > maxf(_median * 1.3, SLOW_DT) and _stalled < STALL_TICKS:
 		return                                      # a frame the game already struggles with: the stream never makes a hitch worse
+	var budget := COVER_US if covered else BUDGET_US
 	var at := _player_xz()
 	if _dirty or at.distance_to(_order_at) > RESORT_M:
 		_resort(at)
@@ -295,10 +310,10 @@ func _physics_process(_dt: float) -> void:
 	var py := cam.global_position.y if cam != null else 0.0
 	var t0 := Time.get_ticks_usec()
 	var did := false
-	while Time.get_ticks_usec() - t0 < BUDGET_US:
+	while Time.get_ticks_usec() - t0 < budget:
 		var j := _active
 		if j.is_empty():
-			j = _pick(at, py, planes, _stalled >= STALL_TICKS)
+			j = _pick(at, py, planes, covered or _stalled >= STALL_TICKS)
 			if j.is_empty():
 				break
 			_active = j
@@ -306,6 +321,8 @@ func _physics_process(_dt: float) -> void:
 		var done := bool(j.step.call())
 		var took := Time.get_ticks_usec() - ts
 		_worst_us = maxi(_worst_us, took)
+		if _log_steps and took > 2000:
+			print("STREAM_STEP %.1f ms kind %s at %s (t %d)" % [took / 1000.0, str(j.kind), str(j.pos), Time.get_ticks_msec()])
 		_steps += 1
 		did = true
 		if done:
@@ -314,7 +331,9 @@ func _physics_process(_dt: float) -> void:
 			break
 	var used := Time.get_ticks_usec() - t0
 	_busy_us += used
-	if used > BUDGET_US * 2:
+	if covered:
+		_covered_us += used
+	elif used > BUDGET_US * 2:
 		_over += 1
 	_stalled = 0 if did else _stalled + 1
 	if _n == 0 and _active.is_empty():
@@ -363,6 +382,6 @@ func _after() -> void:
 	var root := get_parent()
 	if root != null and not root.has_meta(&"realm_streamed"):
 		root.set_meta(&"realm_streamed", true)
-		print("STREAM drained: %d queued jobs in %d ms, %.1f ms of work in %d steps (worst step %.1f ms), %d ticks over twice the budget; %d jobs built behind the cover (%d kinds in the rings, %d kinds added)" % [
-			_total, Time.get_ticks_msec() - _t_first if _t_first > 0 else 0, _busy_us / 1000.0, _steps, _worst_us / 1000.0, _over, _eager, _kinds_ring, _kinds_extra])
+		print("STREAM drained: %d queued jobs in %d ms, %.1f ms of work (%.1f ms of it behind the cover) in %d steps (worst step %.1f ms), %d ticks in play over twice the budget; %d jobs built at the commit (%d kinds in the rings, %d kinds added)" % [
+			_total, Time.get_ticks_msec() - _t_first if _t_first > 0 else 0, _busy_us / 1000.0, _covered_us / 1000.0, _steps, _worst_us / 1000.0, _over, _eager, _kinds_ring, _kinds_extra])
 		drained.emit()

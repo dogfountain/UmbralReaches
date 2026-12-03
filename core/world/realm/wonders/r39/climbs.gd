@@ -232,18 +232,29 @@ func _stair(root: Node, i: int, p: Vector2, top: Vector2, rng: RandomNumberGener
 	if not k.cached(WK.fp(SELF, ["stair", i, a3, t3, WK.tsig(p.lerp(top, 0.5), 16.0)])):
 		var steps := int(ceilf((yt - yb) / WK.RISER))
 		k.kit.stairs("stone_big", a3, t3, 2.6, steps, yb - 1.0)
-		for j in 8:
-			var t := (float(j) + 0.5) / 8.0
-			var m := a3.lerp(t3, t)
-			for sgn: float in [-1.0, 1.0]:
-				var c := m + s3 * (sgn * 1.55)
-				k.kit.box("stone_big", Vector3(c.x, m.y + 0.6, c.z), Vector3(0.3, 1.4, a3.distance_to(t3) / 8.0 + 0.05), b * Basis(Vector3.RIGHT, -atan2(yt - yb, 26.0)), false, 0.9)
+		# (TA10, 1 Dec: the Cut Stair's 1.4 m rails stood in the cut, and on a cross-slope the bank beyond the cut rose over them, the
+		# hill "through the walls") each side is a wall along the flight's slope, flush from end to end and capped, as high over the
+		# treads as the natural ground 2-5 m out on that side reaches anywhere along it (+0.3), 1.3 m at least: it holds the bank back
+		var seg := a3.distance_to(t3) / 8.0
+		var tilt := b * Basis(Vector3.RIGHT, -atan2(yt - yb, Vector2(t3.x - a3.x, t3.z - a3.z).length()))
+		for sgn: float in [-1.0, 1.0]:
+			var wh := 1.3
+			for j in 9:
+				var q3 := a3.lerp(t3, float(j) / 8.0)
+				for uq: float in [2.0, 3.5, 5.0]:
+					var g3 := q3 + s3 * (sgn * uq)
+					wh = maxf(wh, WK.h(g3.x, g3.z) + 0.3 - q3.y)
+			for j in 8:
+				var m := a3.lerp(t3, (float(j) + 0.5) / 8.0) + s3 * (sgn * 1.6)
+				k.kit.box("stone_big", m + tilt.y * ((wh - 1.6) * 0.5), Vector3(0.4, wh + 1.6, seg + 0.02), tilt, true, 0.9)      # (its foot 1.6 m under the treads: at the stair's foot the hillside falls away)
+				k.kit.box("stone_big", m + tilt.y * (wh + 0.08), Vector3(0.62, 0.16, seg + 0.02), tilt, false, 0.95)       # the cap
 		# a landing half way with a lantern post
 		var mid := a3.lerp(t3, 0.5)
 		k.kit.box("stone_big", Vector3(mid.x, mid.y - 0.1, mid.z), Vector3(3.2, 0.3, 2.2), b, true, 0.9)
-		k.tube("iron", Vector3(mid.x, mid.y, mid.z) + s3 * 1.5, Vector3(mid.x, mid.y + 2.4, mid.z) + s3 * 1.5, 0.05, 0.05, 4, false, 0.6)
-		k.kit.lantern(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.5, Vector3(0.26, 0.36, 0.26), b)
-		k.lamp(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.5, Color(1.0, 0.7, 0.4), 0.8, 8.0)
+		# (the post at the stair's edge, 1.25: the side wall stands at 1.4 .. 1.8)
+		k.tube("iron", Vector3(mid.x, mid.y, mid.z) + s3 * 1.25, Vector3(mid.x, mid.y + 2.4, mid.z) + s3 * 1.25, 0.05, 0.05, 4, false, 0.6)
+		k.kit.lantern(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.25, Vector3(0.26, 0.36, 0.26), b)
+		k.lamp(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.25, Color(1.0, 0.7, 0.4), 0.8, 8.0)
 		# the viewpoint: a platform, a rail on the drop side, a stone seat, a lantern post, a chest
 		var pc := t3 + d3 * 3.0
 		var plo := yt - 1.0

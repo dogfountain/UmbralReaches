@@ -859,7 +859,7 @@ static func _terrain_occluder(root: Node) -> int:
 					lo = minf(lo, verts[b * nx + a].y)
 			var v := verts[fj * nx + fi]
 			ov[j * cx + i] = Vector3(v.x, lo - DROP, v.z)
-			keep[j * cx + i] = 0 if skip.has_point(Vector2(v.x, v.z)) else 1
+			keep[j * cx + i] = 0 if skip.has_point(Vector2(v.x, v.z)) or _by_mouth(Vector2(v.x, v.z)) else 1
 	var idx := PackedInt32Array()
 	for j in cz - 1:
 		for i in cx - 1:
@@ -877,6 +877,17 @@ static func _terrain_occluder(root: Node) -> int:
 	occ.occluder = ao
 	terrain.add_child(occ)
 	return idx.size() / 3
+
+
+## Within MOUTH_CLEAR m of a cave's or hall's mouth (TerrainStamp.punched)? (TA7, 2 Dec: an occluder vertex takes the lowest land
+## of its 4 m round, so by a mouth it sank to the stair's cut and its quads lay across the doorway and the first room at head height:
+## from the stair the next chamber was culled and the sky showed through a "hole" in the back wall.) The occluder leaves them out.
+const MOUTH_CLEAR := 8.0
+static func _by_mouth(q: Vector2) -> bool:
+	for r: Rect2 in TerrainStamp.punched:
+		if r.grow(MOUTH_CLEAR).has_point(q):
+			return true
+	return false
 
 
 static func _skip_occluder(n: Node) -> bool:

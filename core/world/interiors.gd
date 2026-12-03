@@ -142,13 +142,17 @@ static func shaft(host: Node3D, n: String, at_world: Vector3, out_dir: Vector3, 
 ## in any of them (a surface whose normal is mostly level, past the window's own sill) drops the gobo. The warm cone stays.
 static func _gobo_watch(l: SpotLight3D) -> void:
 	if l.is_inside_tree():
-		l.get_tree().create_timer(0.6).timeout.connect(_gobo_check.bind(l), CONNECT_ONE_SHOT)
+		# in the physics step: Jolt gives no direct space state outside it, and a typed call on that null crashed the release
+		# build on every launch (30 Nov, W18/W19)
+		l.get_tree().create_timer(0.6, true, true).timeout.connect(_gobo_check.bind(l), CONNECT_ONE_SHOT)
 
 
 static func _gobo_check(l: SpotLight3D) -> void:
 	if not is_instance_valid(l) or not l.is_inside_tree() or l.light_projector == null:
 		return
 	var space := l.get_world_3d().direct_space_state
+	if space == null:
+		return
 	var o := l.global_position
 	var b := l.global_basis.orthonormalized()
 	var a := deg_to_rad(l.spot_angle)

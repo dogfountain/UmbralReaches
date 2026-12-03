@@ -25,6 +25,7 @@ const DK := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
+const Halls := preload("res://core/world/realm/wonders/r39/deep_halls.gd")
 const ROOMS := [[-4.5, 4.5, 0.0, 9.0, 4.4], [-8.0, 8.0, 9.8, 25.0, 5.6], [-5.5, 5.5, 25.8, 36.0, 5.2]]      ## u0, u1, v0, v1, height: the chambers the sculpt follows
 
 ## (30 Nov, MAP-2: water drawn over walkways and held by nothing) The middle chamber's pool lies in a basin cut into its floor
@@ -38,6 +39,7 @@ const POOL_KERB := 0.3                  ## the kerb's width
 ## step from the floor), so the water lies 0.1 under them (it was 0.5, over all of them: the "dry island" was 0.1 under water)
 const DROWNED_Y := 0.3
 
+const FIXED := [Vector2(-454.2, 531.0), Vector2(-40.5, 401.1)]          ## the Crystal Grotto's and the Root Cave's own spots (sites ignored)
 const NAMES := ["The Crystal Grotto", "The Root Cave", "The Bat Cave", "The Drowned Cave", "The Ember Cave", "The Bone Den", "The Fungus Grotto"]
 const LINES := ["a cold light under the heather", "the roots go all the way down", "something lives in the dark and leaves it", "the water came in and stayed",
 	"a seam of the rift reached here", "the bears were not the first to dig it", "the cap-ring of a thousand nights"]
@@ -71,7 +73,7 @@ func _run(root: Node) -> void:
 	var t := {}
 	var n := 0
 	var tried := 0
-	for fc: Vector2 in [Vector2(-454.2, 531.0), Vector2(-40.5, 401.1)]:       # the Crystal Grotto and the Root Cave keep the spots they had
+	for fc: Vector2 in FIXED:                                                # the Crystal Grotto and the Root Cave keep the spots they had
 		if _cave(root, n, fc):
 			n += 1
 	# (30 Nov, the world audit's MAP-5) each kind on ground that explains it (SUITS): the first candidate in a suiting place, and
@@ -120,9 +122,21 @@ func _suits(want: String, c: Vector2) -> bool:
 static func _plan_clear(spots: Array) -> bool:
 	for sp: Array in spots.slice(2):              # (the first two keep their fixed spots, sites or no)
 		var c: Vector2 = sp[0]
-		if WK.site_hit(Rect2(c - Vector2(10.0, 20.0), Vector2(20.0, 40.0)), 1.0) or _mouth_dir(c, float(sp[1])) == Vector2.ZERO:
+		var md := _mouth_dir(c, float(sp[1]))
+		if WK.site_hit(Rect2(c - Vector2(10.0, 20.0), Vector2(20.0, 40.0)), 1.0) or md == Vector2.ZERO or _hall_hit(c, md):
 			return false
 	return true
+
+
+## Does a cave at `c` running `f` reach a deep hall's rooms? (its stair's head 24 m back, a run of up to 30 m and 37 m of chambers past
+## the foot, 11 m to each side: the halls' rooms lie under the ground where no site covers them, and the Drowned Cave ran into the Nave's
+## Crypt, TA7)
+static func _hall_hit(c: Vector2, f: Vector2) -> bool:
+	var r := Rect2(c - f * 25.0, Vector2.ZERO).expand(c + f * 44.0).grow(11.0)
+	for hr: Rect2 in Halls.footprints:
+		if hr.intersects(r):
+			return true
+	return false
 
 
 ## Which way a cave at `c` runs (its stair's head is 24 m back from `c` against it): downhill first, the other way when the
@@ -148,17 +162,40 @@ static func _dry_dir(c: Vector2, yaw: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Is the stair's head (24 m back from `c` against `f`), its forecourt (6 m further out) and the ground 4 m to each side of them
-## out of the Realm's water? (30 Nov, the tour's probe, zz/audit/tour_probe.gd: the Crystal Grotto ran downhill into the Reedmere
-## and its head stood 1.35 m under the water; nothing tested the head for water, only the cave's middle, WK.wet in _ok)
+## Is the stair's whole run (from 4 m short of `c` back to its head, 24 m back against `f`), its forecourt (6 m further out) and the
+## ground 4 m to each side of them out of the Realm's water? (30 Nov, the tour's probe, zz/audit/tour_probe.gd: the Crystal Grotto
+## ran downhill into the Reedmere and its head stood 1.35 m under the water; nothing tested the head for water, only the cave's
+## middle, WK.wet in _ok. Then floor_water found its lower run 10.4 m under the Reedmere with the head dry: the run is tested too)
 static func _dry_head(c: Vector2, f: Vector2) -> bool:
 	var side := Vector2(-f.y, f.x)
-	for back: float in [24.0, 30.0]:
+	for bi in range(4, 31, 2):
+		var back := float(bi)
 		for s: float in [-4.0, 0.0, 4.0]:
 			var q := c - f * back + side * s
 			if WK.wet(q.x, q.y):
 				return false
 	return true
+
+
+## The nearest spot to a fixed cave's `c0` (rings 6 m apart out to 240 m, 24 bearings each) on dry ground off the ways and the sites
+## where a stair on either axis runs dry (_dry_dir), 55 m from the caves already placed; `c0` when there is none (30 Nov: the Crystal Grotto's
+## spot by the Reedmere had its run in the water whichever way it turned).
+func _dry_spot(c0: Vector2) -> Vector2:
+	var why := {}
+	for ri in range(1, 41):                          # (to 240 m: the Grotto's corner by the Reedmere is water and map edge to 120 m)
+		for ai in 24:
+			var a := TAU * float(ai) / 24.0
+			var q := c0 + Vector2(cos(a), sin(a)) * 6.0 * float(ri)
+			if not RealmLayout.BOUNDS.grow(-30.0).has_point(q):
+				WK.rej(why, "edge")
+				continue
+			if not _ok(q, why):                          # (a moved cave is a found one: the same way, water, spacing, region, town and site tests)
+				continue
+			if _dry_dir(q, 0.0) != Vector2.ZERO or _dry_dir(q, PI * 0.5) != Vector2.ZERO:
+				return q
+			WK.rej(why, "stair")
+	print("WONDER cave: no dry spot within 240 m of %s: %s" % [c0, WK.rejected(why)])
+	return c0
 
 
 ## A landmark's or a place's own ground (a wonder's reserve, a raid floor, a POI, a deep hall) reaching `r`: the masses a stair
@@ -187,11 +224,22 @@ func _ok(c: Vector2, t: Dictionary) -> bool:
 
 
 func _cave(root: Node, i: int, c0: Vector2) -> bool:
-	var f := WK.place_first([c0], Vector2(12.0, 26.0), [0.0, PI * 0.5, PI, PI * 1.5], 14.0, c0 in [Vector2(-454.2, 531.0), Vector2(-40.5, 401.1)])
+	var f := WK.place_first([c0], Vector2(12.0, 26.0), [0.0, PI * 0.5, PI, PI * 1.5], 14.0, c0 in FIXED)
 	if bool(f.get("site", true)):
 		return false
 	var c: Vector2 = f.pos
 	var yaw := float(f.yaw)
+	# (30 Nov, Luke: the Grotto moves if no axis keeps its stair dry) a fixed cave whose stair is wet on both axes moves to the
+	# nearest ground where one axis is dry (_dry_spot), then is placed there as before
+	if i < 2 and _dry_dir(c, yaw) == Vector2.ZERO and _dry_dir(c, yaw + PI * 0.5) == Vector2.ZERO:
+		var moved := _dry_spot(c)
+		if moved != c:
+			print("WONDER cave %d: no dry stair on either axis at %s: moved %.0f m to %s" % [i, c, c.distance_to(moved), moved])
+			var f2 := WK.place_first([moved], Vector2(12.0, 26.0), [0.0, PI * 0.5, PI, PI * 1.5], 14.0, true)
+			if f2.has("pos"):                             # (no pick: the cave stays where it was found)
+				f = f2
+				c = f.pos
+				yaw = float(f.yaw)
 	# (30 Nov, the tour's probe: the Crystal Grotto's head stood 1.35 m under the Reedmere) a fixed cave keeps its spot but turns to
 	# the axis whose stair can start on dry ground
 	if i < 2 and _dry_dir(c, yaw) == Vector2.ZERO and _dry_dir(c, yaw + PI * 0.5) != Vector2.ZERO:
@@ -200,6 +248,8 @@ func _cave(root: Node, i: int, c0: Vector2) -> bool:
 		yaw += PI * 0.5                                   # the other axis: its stair may run clear where this one could not
 		if _mouth_dir(c, yaw) == Vector2.ZERO:
 			return false
+	if i >= 2 and _hall_hit(c, _mouth_dir(c, yaw)):
+		return false
 	_placed.append(c)
 	_picks.append([c, yaw])
 	return _make(root, i, c, yaw)
@@ -255,9 +305,11 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	d.k.host.set_meta("threshold_at", d.o)
 	WorldLanes.register_flight("cave_%d" % i, d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), 3.2)
 	WK.reserve("cave_mouth_%d" % i, Vector2(d.o.x, d.o.z), Vector2(8.0, 6.0), yaw, d.o.y - 2.0, d.o.y + 6.0)
+	d.portal()                                                             # the land opens at the stair's foot (TA7)
 	if not d.k.cached(WK.fp(SELF, [i, d.o, d.yf, d.fwd, WK.tsig(c, 30.0)])):
 		_mouth(d, i)
 		d.stair(3.0)
+		d.portal_frame(3.0, 4.5 + DK.T, 4.2)                                # (the lintel 0.2 under the first chamber's roof)
 		_floors(d, i)
 		_dress(d, i)
 	_models(d, i)                                                          # (outside the cached part: the models are placed on every build)
@@ -280,6 +332,25 @@ func _floors(d, i: int) -> void:
 		var u1: float = float(r[1]) + d.T
 		var v0: float = float(r[2]) - d.T
 		var v1: float = float(r[3]) + d.T
+		# a skirt of cave stone 1.5 m behind the sculpt's rock along each chamber's sides (and past the last chamber's end), from under
+		# the floor to over its roof: where the rock does not come down to the slab, the slit between them showed the void beyond the
+		# cave (W31's scan, 1 Dec: the Root Cave). Seen only through such a slit; no collision (the sculpt's own holds the walls)
+		var sk := 1.5
+		var hi := float(r[4]) + 1.0
+		d.blk(d.floor_key, u0 - sk - 0.4, u0 - sk, v0 - 0.4, v1 + 0.4, -0.6, hi, 0.5, false)
+		d.blk(d.floor_key, u1 + sk, u1 + sk + 0.4, v0 - 0.4, v1 + 0.4, -0.6, hi, 0.5, false)
+		if ri > 0:
+			# where two chambers of different widths meet, their skirts stood apart: an open corner (the Bat Cave's two cracks, 1 Dec)
+			var pr0: Array = ROOMS[ri - 1]
+			var ph := maxf(hi, float(pr0[4]) + 1.0)
+			var pu0: float = float(pr0[0]) - d.T - sk
+			var pu1: float = float(pr0[1]) + d.T + sk
+			if absf(pu0 - (u0 - sk)) > 0.01:
+				d.blk(d.floor_key, minf(pu0, u0 - sk) - 0.4, maxf(pu0, u0 - sk), v0 - 0.4, v0, -0.6, ph, 0.5, false)
+			if absf(pu1 - (u1 + sk)) > 0.01:
+				d.blk(d.floor_key, minf(pu1, u1 + sk), maxf(pu1, u1 + sk) + 0.4, v0 - 0.4, v0, -0.6, ph, 0.5, false)
+		if ri == ROOMS.size() - 1:
+			d.blk(d.floor_key, u0 - sk - 0.4, u1 + sk + 0.4, v1 + sk, v1 + sk + 0.4, -0.6, float(r[4]) + 1.0, 0.5, false)
 		if ri != 1 or i == 3:
 			d.blk(d.floor_key, u0, u1, v0, v1, -0.6, top, 0.9)
 			continue
@@ -336,6 +407,10 @@ func _models(d, i: int) -> void:
 	for root: Node3D in [inner, outer]:
 		if root == null:
 			continue
+		# (TA7, 2 Dec: the kit's commit merges a model's meshes into the host and frees its root, and the sculpt's own collision
+		# (`-colonly`) went with it: no wall, no ceiling in any cave, so the rain's rays saw open sky and drizzle fell in every room)
+		for b in root.find_children("*", "StaticBody3D", true, false):
+			b.reparent(d.k.host, true)
 		for n in root.find_children("*", "MeshInstance3D", true, false):
 			if String(n.name).contains("__rock"):
 				(n as MeshInstance3D).material_override = OssKit.mat(tint if root == inner else "cave")
@@ -425,7 +500,7 @@ func _dress(d, i: int) -> void:
 		4:
 			for j in 16:
 				var q: Vector3 = d.p(-7.8 if j % 2 == 0 else 7.8, 0.6 + 3.5 * rng.randf(), 10.5 + 14.0 * rng.randf())
-				d.k.kit.box("glow", q, Vector3(0.1, 0.9 + rng.randf(), 1.4), d.basis(), false, 0.9)
+				d.k.kit.box("lava", q, Vector3(0.1, 0.9 + rng.randf(), 1.4), d.basis(), false, 0.9)      # (1 Dec: "glow" drew these as a leaded checker)
 			d.k.fire(d.p(-4.0, 0.4, 15.0), 0.9, 1.8)
 			d.k.fire(d.p(4.0, 0.4, 20.0), 0.9, 1.8)
 			for j in 5:

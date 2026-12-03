@@ -230,11 +230,16 @@ func _build(root: Node) -> void:
 			var pts := PackedVector3Array()
 			var rad := PackedFloat32Array()
 			var o := Vector3(_rng.randf_range(-0.5, 0.5), 0, _rng.randf_range(-0.4, 0.4))
+			# (1 Dec, the tour: five points each at its own random height bent every cane in sharp kinks, and a vertex-colour material
+			# drew them flat pink; now one height a cane, nine points along the same curve, a taper to a point, the kit's bark)
+			var ch := 0.0
 			for q in 5:
-				var t := float(q) / 4.0
-				pts.append(p + o + Vector3(sin(t * 6.0 + float(j)) * 0.35, t * _rng.randf_range(2.4, 3.4), cos(t * 5.0 + float(i)) * 0.3))
-				rad.append(lerpf(0.09, 0.025, t))
-			cm.tube(pts, rad, 5, Color(0.16, 0.09, 0.07), 0.0, 0.25, 0.0, Vector2.ONE, 0.4)
+				ch += _rng.randf_range(2.4, 3.4) * 0.2            # (the same five draws as before: what the rng lays after is unmoved)
+			for q in 9:
+				var t := float(q) / 8.0
+				pts.append(p + o + Vector3(sin(t * 6.0 + float(j)) * 0.35, t * ch, cos(t * 5.0 + float(i)) * 0.3))
+				rad.append(lerpf(0.09, 0.012, pow(t, 0.8)))
+			cm.tube(pts, rad, 6, Color(0.85, 0.78, 0.72), 0.0, 0.25, 0.0, Vector2.ONE, 0.4)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		# r30: 5.6 m (it was 4.2: a double jump and a ledge grab took the wanderer over and out of a fight)
@@ -245,9 +250,7 @@ func _build(root: Node) -> void:
 	var hm := MeshInstance3D.new()
 	hm.name = "Brambles"
 	hm.mesh = OssKit.with_lods(cm.commit())
-	var bm := StandardMaterial3D.new()
-	bm.vertex_color_use_as_albedo = true
-	bm.roughness = 0.95
+	var bm := (OssKit.mat("bark") as StandardMaterial3D).duplicate() as StandardMaterial3D
 	bm.emission_enabled = true
 	bm.emission = Color(0.4, 0.04, 0.06)
 	bm.emission_energy_multiplier = 0.12

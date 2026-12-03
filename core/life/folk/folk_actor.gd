@@ -16,6 +16,7 @@ extends Node3D
 ## hidden, so a closed door is not blocked by someone who is not there. `voice` is the person's (a shop speaks in it).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Life := preload("res://core/npc/npc_life.gd")
 const Poses := preload("res://core/life/folk/folk_poses.gd")
@@ -275,9 +276,13 @@ func _ground_ray() -> void:
 	if sp == null:
 		return
 	var p := global_position
-	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 3.0, p.z), Vector3(p.x, p.y - 6.0, p.z), Layers.WORLD))
+	# from 1.2 m over the feet (a run up a steep bank between reads), not 3 m: a ceiling, an upper floor or an eave under 3 m
+	# was read as the ground, each read started higher, and people climbed onto the Keg's roof (1 Dec, gale_hwA; PROBLEMS.md)
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 1.2, p.z), Vector3(p.x, p.y - 6.0, p.z), Layers.WORLD))
 	if not hit.is_empty():
 		gy = (hit.position as Vector3).y
+	else:
+		gy = maxf(gy, RL.height_at(p.x, p.z))    # a miss (1 Dec audit 17): sunk under the land he comes back up to it, else the last good ground
 
 
 ## A wave at the wanderer and a nod to a passer-by count down here; the stage decides when they begin.

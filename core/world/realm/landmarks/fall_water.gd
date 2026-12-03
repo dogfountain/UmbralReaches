@@ -22,6 +22,7 @@ const STAGE1 := [Vector3(0.0, 45.0, -24.0), Vector3(0.0, 40.0, -23.2), Vector3(0
 const STAGE1_W := [5.5, 6.5, 7.2, 7.8, 8.4]
 const STAGE2 := [Vector3(0.0, 22.8, -19.0), Vector3(0.0, 18.0, -17.8), Vector3(0.0, 12.0, -15.8), Vector3(0.0, 6.0, -13.6), Vector3(0.0, 0.6, -11.9)]
 const STAGE2_W := [9.0, 10.0, 11.0, 12.0, 13.0]
+const BOW := 0.18                              ## how far each curtain bellies out from the cliff at its middle, of its half width (1 Dec, the tour: flat from the side)
 const FOOT := Vector3(0.0, 0.6, -11.9)         ## where stage 2 lands
 const LEDGE := Vector3(0.0, 23.0, -19.4)       ## where stage 1 lands
 const DEEP := Color(0.004, 0.03, 0.075)
@@ -47,7 +48,7 @@ static func build(host: Node3D, xf: Transform3D) -> Node3D:
 static func _stage(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = nm
-	mi.mesh = LM.ribbon(pts, widths)
+	mi.mesh = LM.ribbon(pts, widths, BOW)
 	# foot_foam 1 on both stages: stage 1's foot is the ledge, stage 2's the pool (said here, not left to the shader's default)
 	mi.material_override = LM.shader_mat(SHEET, {"len": LM.ribbon_len(pts), "top_foam": top_foam, "foot_foam": 1.0, "speed": 9.5 if top_foam < 0.5 else 11.0})
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -65,7 +66,7 @@ static func _veil(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: fl
 		w2.append(float(widths[i]) * 0.78)
 	var mi := MeshInstance3D.new()
 	mi.name = nm
-	mi.mesh = LM.ribbon(p2, w2)
+	mi.mesh = LM.ribbon(p2, w2, BOW)
 	var vm := LM.shader_mat(SHEET, {"len": LM.ribbon_len(p2), "top_foam": top_foam, "foot_foam": 1.0, "speed": 12.5 if top_foam < 0.5 else 14.0, "gain": 0.5})
 	vm.render_priority = 1                 # (always over its sheet: two blended ribbons sorted by centre swapped order as the eye moved)
 	mi.material_override = vm

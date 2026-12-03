@@ -37,6 +37,8 @@ global uniform sampler2D cover_land; // the ground under the cover (r hollow, g 
 global uniform mat4 cover_rooms0;    // up to six rooms near the camera (Interiors), two a matrix: (cx, cy, cz, yaw), (hx, hy, hz, on)
 global uniform mat4 cover_rooms1;
 global uniform mat4 cover_rooms2;
+global uniform sampler2D cover_shelter; // the roofs, stalls, bridges and crowns round the wanderer (core/weather/shelter.gd): a texel a
+                                      // 1.25 m cell, toroidal: (cell x, cell z, sheltered below this y, catch 0..1)
 global uniform sampler2DArray cover_detail;   // close-up detail baked from CC0 photoscans (tools/bake_cover_detail.gd): 0 snow, 1 ice, 2 mud,
                                               // 3 sand, 4 scorch; r g normal x y, b albedo detail (or the scorch's ember mask), a roughness
 
@@ -115,6 +117,16 @@ bool cover_sheltered(vec3 wp, float gy) {
 		|| cv_room_in(cover_rooms2[0], cover_rooms2[1], wp) || cv_room_in(cover_rooms2[2], cover_rooms2[3], wp);
 }
 
+// The share of what falls that a roof, stall, bridge or crown over wp catches (shelter.gd's map; 0 outside it).
+float cover_roofed(vec3 wp) {
+	if (textureSize(cover_shelter, 0).x < 32) {
+		return 0.0;
+	}
+	vec2 cl = floor(wp.xz / 1.25);
+	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, 32.0)), 0);
+	return (abs(s.x - cl.x) < 0.5 && abs(s.y - cl.y) < 0.5 && wp.y < s.z) ? s.w : 0.0;
+}
+
 Cover cover_at(vec3 wp) {
 	Cover c;
 	c.a = vec4(0.0);
@@ -133,6 +145,10 @@ Cover cover_at(vec3 wp) {
 	if (cover_sheltered(wp, c.gy)) {
 		return c;
 	}
+	float cv_open = 1.0 - cover_roofed(wp);
+	if (cv_open < 0.01) {
+		return c;
+	}
 	if (cover_on.x > 0.5) {
 		c.a = cv_tile(uv, 0.0);
 	}
@@ -145,6 +161,10 @@ Cover cover_at(vec3 wp) {
 	if (cover_on.w > 0.5) {
 		c.d = cv_tile(uv, 3.0);
 	}
+	c.a *= cv_open;
+	c.b *= cv_open;
+	c.c *= cv_open;
+	c.d *= cv_open;
 	return c;
 }
 
@@ -366,7 +386,9 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		}
 		// standing water: a puddle where the spot is cupped (cue), more of the ground as the water rises; a flood covers nearly all
 		float pud = wet - 0.36 + (cue - 0.4) * 0.55 + (n1 - 0.5) * 0.3 + (nb - 0.5) * 0.2 - (1.0 - pool) * 0.25;
-		float pk = smoothstep(0.0, 0.07, pud) * flat_k * step(0.01, pool);
+		// (1 Dec, the tour 096/183: a 7 cm ramp cut each pool's rim hard, and at roughness 0.02 the pool mirrored the pale rain sky
+		// whole: flat white sheets with hard edges on every bank. The rim feathers out, the water is a little rough with the rain.)
+		float pk = smoothstep(-0.04, 0.22, pud) * flat_k * step(0.01, pool);
 		float flood = smoothstep(0.7, 0.9, wet + (cue - 0.4) * 0.3) * smoothstep(0.6, 1.0, pool);
 		pk = max(pk, flood * smoothstep(0.6, 0.85, up));
 		if (pk > 0.001) {
@@ -385,7 +407,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 			}
 			// the edge of a puddle: darker wet earth, then the water
 			cv_alb = mix(cv_alb, murk, pk * 0.9);
-			rough = mix(rough, 0.02, pk);
+			rough = mix(rough, mix(0.04, 0.16, smoothstep(0.03, 0.4, cover_fall.y)), pk);
 			// a lightning flash lights the standing water (the sky's flare in it)
 			emis += vec3(0.55, 0.62, 0.8) * cover_light.z * pk * 0.25;
 			metal = mix(metal, 0.0, pk);
@@ -670,7 +692,7 @@ void cover_water(Cover c, vec3 wp, float thick, inout vec3 cv_alb, inout vec3 em
 	float shore = 1.0 - smoothstep(0.1, 2.2, thick);
 	// ice: from the shore outward as the frost deepens
 	float ice = c.a.a;
-	float ik = smoothstep(0.0, 0.12, ice * 1.3 - 0.35 + shore * 0.5 + (n1 - 0.5) * 0.35);
+	float ik = smoothstep(0.0, 0.12, ice * 1.3 - 0.35 + shore * 0.5 + (n1 - 0.5) * 0.35) * smoothstep(0.02, 0.15, ice);   // 2 Dec (TB15): shore ice only where the cover holds ice; without this every bank in rain drew an opaque white ice band
 	if (ik > 0.001) {
 		float icr = 1.0 - smoothstep(0.0, 0.025, abs(cv_noise(xz * 1.7) - 0.5));
 		vec3 ice_c = mix(vec3(0.16, 0.22, 0.28), vec3(0.42, 0.5, 0.58), n2 * 0.5 + shore * 0.4) + icr * 0.25;

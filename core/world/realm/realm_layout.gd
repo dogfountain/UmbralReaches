@@ -371,7 +371,7 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(-288.0, 80.5), "note": "the inn, the smithy, the stables"}],
 	"sorrow": [
 		{"kind": "fire", "at": Vector2(-285.0, -46.5), "note": "a ford on weir_track"},
-		{"kind": "poi_wet", "at": Vector2(-312.0, -76.5), "note": "the drowned shrine in the river"},
+		{"kind": "poi_wet", "at": Vector2(-311.5, -65.5), "note": "the drowned shrine in the river"},     # (30 Nov: on the shrine, realm_pois_west_marches.gd _shrine; it moved with the spread and its slot stayed 11 m upstream)
 		{"kind": "camp", "at": Vector2(-360.0, -31.5), "note": "the west bank"},
 		{"kind": "camp", "at": Vector2(-267.0, -91.5), "note": "the east bank"}],
 	"plinth": [
@@ -450,7 +450,7 @@ const SLOTS := {
 		{"kind": "camp", "at": Vector2(-67.0, 200.0), "note": "the west tombs"},
 		{"kind": "camp", "at": Vector2(-9.0, 173.0), "note": "the east tombs"}],
 	"mere": [
-		{"kind": "fire", "at": Vector2(154.5, 130.5), "note": "the mere's north bank, near mere_causeway"},
+		{"kind": "fire", "at": Vector2(156.77, 138.83), "note": "the mere's north bank, near mere_causeway"},
 		{"kind": "poi_wet", "at": Vector2(126.0, 151.5), "note": "the half-sunk chapel in the west mere"},
 		{"kind": "poi", "at": Vector2(198.0, 169.5), "note": "Corvin's landing: a boat-house on the east bank"},
 		{"kind": "camp", "at": Vector2(205.5, 136.5), "note": "the east bank"},
@@ -676,6 +676,8 @@ static func prepare() -> void:
 		ss.append(acc)
 	_rv_s = ss
 	_rv = out
+	_frames()                                      # (both lazy tables now, on the main thread: two threaded height workers could
+	load("res://core/world/realm/rift/scorch.gd").prepare()     # fill one at once when the heights hit the cache and the meshes miss)
 
 
 ## Nearest point on the river's centreline: Vector3(distance, z of that point, arc length). INF away.

@@ -270,7 +270,8 @@ func _sample(vs: Dictionary) -> void:
 			if bad_ground < 6:
 				var under := village.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p - Vector3.UP * 2.0, 0xFFFF, ex))
 				print("    off floor: %s at %s (floor %.2f; under the feet %s)" % [vid2, p, fy, String((under.collider as Node).get_path()) + " y %.2f" % (under.position as Vector3).y if under else "nothing"])
-		if String(v.get("state")) == "walk" and not bool(nav.call("clear", Vector3(p.x, fy, p.z))):
+		# (30 Nov) a wall or a prop: people passing (a walking folk figure, another villager) are not that
+		if String(v.get("state")) == "walk" and not bool(nav.call("clear", Vector3(p.x, fy, p.z), true)):
 			bad_clear += 1
 			if bad_clear < 6:
 				print("    in a wall or prop: %s at %s (goal %s), in %s; path %s at %d" % [vid2, p, (v.call("info") as Dictionary).get("goal", ""), String(nav.get("blocker")), str(v.get("path")), int(v.get("path_i"))])

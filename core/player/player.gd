@@ -14,8 +14,8 @@ var interaction: PlayerInteraction = PlayerInteraction.new(self)
 var mount: PlayerMount = PlayerMount.new(self)
 
 @export_group("Movement")
-@export var walk_speed := 4.5
-@export var sprint_speed := 7.5
+@export var walk_speed := 4.05          ## (W27, 30 Nov: 90 % of 4.5 / 7.5, with BODY_SCALE: the same world reads bigger)
+@export var sprint_speed := 6.75
 @export var accel := 14.0               ## ground, rest -> walk (exponential rate; ~0.16 s to 90 %)
 @export var sprint_accel := 6.5         ## ground, walk -> sprint: a run builds up over ~0.3 s
 @export var decel := 14.0               ## ground, stopping: exponential part ...
@@ -160,6 +160,7 @@ var _charge_light: OmniLight3D
 var _charge_sfx: AudioStreamPlayer3D
 var _tp_offset := Vector3.ZERO          ## camera trails the body across a teleport, decays fast
 # --- movement feel ---
+const BODY_SCALE := 0.92                ## (W27) his size: rig, capsule, camera rig (locomotion._scale_body); jumps stay in metres
 const STEP_MAX := 0.45                  ## ledges up to this tall are walked straight up (no ramp needed)
 const MANTLE_MAX := 1.1                 ## ledge top this far above the feet (with a jump: ledges up to ~2.4 m)
 const MANTLE_TIME := 0.24
@@ -209,6 +210,9 @@ var riding: Node3D = null
 @onready var _pitch_node: Node3D = $CameraRig/Pitch
 @onready var _arm: SpringArm3D = $CameraRig/Pitch/SpringArm
 @onready var _cam: Camera3D = $CameraRig/Pitch/SpringArm/Camera
+
+
+func _enter_tree() -> void: locomotion._scale_body()     # before the children's _ready (the rig's clips and cloth read it)
 
 
 func _ready() -> void:
@@ -838,8 +842,8 @@ func _face_now(dir: Vector3) -> void:
 
 const GRAB_MIN := 1.1             ## ledge top above the feet: lower than this is a mantle
 const GRAB_MAX := 2.25            ## the hands reach this high, arms up, from a jump
-const HANG_DROP := 2.0            ## feet below the ledge top while hanging
-const WALL_GAP := 0.38            ## capsule centre off the wall face while hanging (radius 0.35)
+const HANG_DROP := 2.0 * BODY_SCALE   ## feet below the ledge top while hanging (the hands on the lip: it scales with the body)
+const WALL_GAP := 0.35            ## capsule centre off the wall face while hanging (radius 0.322)
 const CLIMB_TIME := 0.62
 const SHIMMY := 1.3               ## m/s along a ledge
 const VAULT_MIN := 0.42           ## (overlaps the step-up: a kerb between the two is still crossed)

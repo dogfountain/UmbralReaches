@@ -145,20 +145,20 @@ static func _shafts(root: Node, host: Node3D) -> void:
 		spots.append_array(_clearings(rid, int(SHAFT_WOODS[rid])))
 	for p: Vector2 in spots:
 		var g := Kit.gy(sp, p.x, p.y)
-		for k in 3:
-			var yaw := float(k) * PI / 3.0
-			var side := Vector3(cos(yaw), 0, sin(yaw)).cross(up).normalized()
-			var fwd := side.cross(up).normalized()
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 90.0
-			mi.visibility_range_end_margin = 14.0
-			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			node.add_child(mi)
-			mi.global_transform = Transform3D(Basis(side, up, fwd), Vector3(p.x, g - 0.5, p.y))
-			mi.set_instance_shader_parameter(&"strength", 1.15)
+		# one card: the shaft shader turns it to the camera (secrets/kit.gd)
+		var side := Vector3.RIGHT.cross(up).normalized()
+		var fwd := side.cross(up).normalized()
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.extra_cull_margin = 3.0        # (turned to the camera in its shader: off the flat quad's box)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 90.0
+		mi.visibility_range_end_margin = 14.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		node.add_child(mi)
+		mi.global_transform = Transform3D(Basis(side, up, fwd), Vector3(p.x, g - 0.5, p.y))
+		mi.set_instance_shader_parameter(&"strength", 1.15)
 		var e := Vfx.emitter(Color(0.5, 0.65, 1.0, 0.6), {"count": 12, "life": 6.0, "speed": Vector2(0.02, 0.12), "size": 0.035, "gravity": 0.01, "radius": 1.6, "turbulence": true, "explosive": 0.0})
 		if e:
 			e.name = "Motes"

@@ -28,7 +28,7 @@ const NODES := {
 	"rh_long_mid": Vector2(-459.8, 391.9), "rh_loft": Vector2(-459.9, 388.7), "rh_long_walk": Vector2(-466.0, 391.9),
 	"rh_long_step": Vector2(-475.2, 391.9),
 	# --- Fallowmere -----------------------------------------------------------------------------------------------
-	"fm_fire": Vector2(-221.2, 423.9), "fm_green": Vector2(-216.4, 423.1), "fm_bench": Vector2(-216.7, 419.7),
+	"fm_fire": Vector2(-221.2, 423.9), "fm_green": Vector2(-216.4, 423.1), "fm_bench": Vector2(-215.95, 419.9),
 	"fm_cot_a": Vector2(-210.4, 422.1), "fm_well": Vector2(-213.0, 426.9), "fm_junction": Vector2(-224.6, 427.1),
 	"fm_barn_front": Vector2(-251.0, 424.9), "fm_barn_porch": Vector2(-251.0, 420.7), "fm_barn_w": Vector2(-259.4, 424.5),
 	"fm_rick": Vector2(-259.0, 431.9), "fm_garden": Vector2(-248.6, 432.3), "fm_house_door": Vector2(-242.8, 433.1),
@@ -153,7 +153,7 @@ const CAST_SRC := {
 			"chores": [{"act": "draw_water", "at": "fm_well", "face": Vector2(-213.0, 424.1), "t": [10.0, 14.0]},
 				{"act": "garden", "at": "fm_garden", "face": Vector2(-250.0, 433.5), "t": [14.0, 20.0]},
 				{"hide": "fm_house_door", "t": [16.0, 24.0]}],
-			"fire": [{"act": "sit", "at": "fm_bench", "face": Vector2(-219.0, 421.5), "t": [24.0, 34.0], "seat": 0.5}],
+			"fire": [{"act": "sit", "at": "fm_bench", "face": Vector2(-219.0, 421.5), "t": [24.0, 34.0], "seat": 0.0}],   # (on the grass at the bench's fire side: the bench is solid now, 1 Dec)
 		}},
 	"cobb": {"name": "Cobb", "title": "Cobb Lark, who works the fields", "rig": [7703, "m", "adult", {"garment": "shirt", "hat": "cap", "beard": "short", "r": "spade",
 			"girth": 1.2, "cloth": Color(0.4, 0.36, 0.28), "cloth2": Color(0.32, 0.28, 0.22), "hair_c": Color(0.42, 0.3, 0.18), "skin": Color(0.74, 0.52, 0.38)}],

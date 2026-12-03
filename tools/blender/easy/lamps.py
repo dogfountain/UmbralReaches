@@ -71,8 +71,9 @@ def post(name, bent=False, cracked=False, x=0.0):
     if cracked:
         L.box(P, ST, (0.26, -0.22, 0.05), (0.2, 0.18, 0.1), L.rot(0.6, 0.05, 0.1), bevel=0.02)
         L.box(P, ST, (-0.24, 0.25, 0.04), (0.14, 0.12, 0.08), L.rot(1.1, 0, 0.06), bevel=0.02)
-    for i, (x2, y2, s) in enumerate(((0.36, 0.2, 0.09), (-0.33, -0.2, 0.08), (0.1, -0.38, 0.07))):
-        L.box(P, ST, (x2, y2, s * 0.28), (s * 1.7, s * 1.3, s * 0.9), L.rot(i * 1.4, 0.1, 0.05), bevel=0.02)
+    # field stones bedded against the plinth's foot (1 Dec: they lay 2-6 cm clear of it and read as loose cubes)
+    for i, (x2, y2, s) in enumerate(((0.3, 0.17, 0.09), (-0.28, -0.17, 0.08), (0.08, -0.3, 0.07))):
+        L.box(P, ST, (x2, y2, s * 0.2), (s * 1.7, s * 1.3, s * 0.9), L.rot(i * 1.4, 0.1, 0.05), bevel=0.02)
     L.cyl(P, IR, (0, 0, 0.34), (0, 0, 0.5), 0.1, 0.082, seg=8)
     octa(P, OK, 0.5, 2.62, 0.088, 0.066, bulge=0.006)
     for z in (0.62, 1.55, 2.4):

@@ -12,15 +12,24 @@ void fragment() {
 	float edge = smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.82, uv.x) * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.9, uv.y);
 	float flow = n(vec2(uv.x * 9.0, uv.y * 3.0 - TIME * 0.35)) * 0.6 + n(vec2(uv.x * 23.0, uv.y * 7.0 - TIME * 0.8)) * 0.4;
 	float threads = smoothstep(0.45, 0.85, flow);
+	// The runes (TC13, 2 Dec: from the summit stair's foot the three bands read as hard purple bars laid over the treads): each glyph
+	// a soft dash that breathes on its own, the band's line a soft gaussian that wanders a little, and the bands dim with distance,
+	// so they are read close to the veil and are a faint shimmer from down the stair.
 	float runes = 0.0;
 	for (int i = 0; i < 3; i++) {
-		float y = 0.3 + 0.2 * float(i);
-		float glyph = step(0.42, h(vec2(floor(uv.x * 13.0 + float(i) * 3.7), float(i))));
-		float cell = fract(uv.x * 13.0 + float(i) * 3.7);
-		runes += (1.0 - smoothstep(0.006, 0.016, abs(uv.y - y))) * glyph * step(0.15, cell) * step(cell, 0.85);
+		float fi = float(i);
+		float y = 0.3 + 0.2 * fi + (n(vec2(uv.x * 6.0, fi * 5.1)) - 0.5) * 0.02;
+		vec2 gid = vec2(floor(uv.x * 13.0 + fi * 3.7), fi);
+		float glyph = smoothstep(0.38, 0.62, h(gid)) * (0.55 + 0.45 * sin(TIME * (0.6 + h(gid + 7.0)) + h(gid + 3.0) * 6.28));
+		float cell = fract(uv.x * 13.0 + fi * 3.7);
+		float dash = smoothstep(0.12, 0.3, cell) * smoothstep(0.88, 0.7, cell);
+		float d = (uv.y - y) / 0.011;
+		runes += exp(-d * d) * glyph * dash;
 	}
+	float near = mix(0.3, 1.0, 1.0 - smoothstep(7.0, 18.0, length(VERTEX)));
+	runes *= near;
 	float pulse = 0.85 + 0.15 * sin(TIME * 1.3 + uv.y * 4.0);
-	vec4 o = add_rgba(tint * (0.06 + 0.32 * threads + 0.5 * runes) * edge * pulse);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
+	vec4 o = add_rgba(tint * (0.06 + 0.32 * threads + 0.3 * runes) * edge * pulse);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
 }

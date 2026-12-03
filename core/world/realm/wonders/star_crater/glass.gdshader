@@ -30,7 +30,11 @@ void fragment() {
 	vec2 q = wp.xz;
 	float rr = length(q - centre.xz);
 	float edge = rr + (fbm(q * 0.31) - 0.5) * 3.0 + (vnoise(q * 1.7) - 0.5) * 1.0;   // (+-9 until 29 Nov: cut the rim itself, a lip in the air)
-	ALPHA = 1.0 - smoothstep(22.6, 23.6, edge);                                     // past where the skirt has gone under the ground
+	// (1 Dec) the skirt lies flat on the salt from r 19.5: over r ~19-27 it breaks into flakes (a world-space noise against the
+	// fade, cut at 0.5) so the glass gives out into the salt, never a line; past r ~27.5 nothing is drawn (the mesh drops under there)
+	float fade = 1.0 - smoothstep(19.5, 25.5, edge);
+	float flake = vnoise(q * 1.3) * 0.55 + vnoise(q * 4.1 + 3.0) * 0.45;
+	ALPHA = clamp(fade * 2.0 - flake, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec4 big = vor(q * 0.17);
 	vec4 mid = vor(q * 0.55 + 7.0);
@@ -43,8 +47,11 @@ void fragment() {
 	deep = mix(deep, vec3(0.05, 0.08, 0.17), h21(mid.zw) * 0.5);
 	vec3 skin = mix(vec3(0.36, 0.42, 0.48), vec3(0.58, 0.64, 0.7), fbm(q * 0.8));
 	skin *= 0.55 + 0.9 * dot(texture(crust_tex, q * 0.3).rgb, vec3(0.333));         // the crust is salt-grained stone, not a flat paint
+	// the outer crust pales to the pans' own salt (white with a lilac cast, a soft grain) where it meets them (1 Dec)
+	vec3 salt = vec3(0.74, 0.74, 0.8) * (0.88 + 0.24 * fbm(q * 1.9));
+	skin = mix(skin, salt, smoothstep(16.0, 21.0, edge));
 	ALBEDO = mix(deep, skin, crust);
-	ROUGHNESS = mix(0.08, 0.62, crust) + 0.04 * vnoise(q * 3.0);
+	ROUGHNESS = mix(0.08, mix(0.62, 0.85, smoothstep(16.0, 21.0, edge)), crust) + 0.04 * vnoise(q * 3.0);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.6, 0.3, crust);
 	// the star lights the cracks from beneath: bright near the centre, dying out

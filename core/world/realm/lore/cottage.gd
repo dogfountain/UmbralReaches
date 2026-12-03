@@ -237,7 +237,7 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 			smoke.global_position = xf * Vector3(hw - 0.1, top + 0.9, hd * 0.25)
 			smoke.emitting = true
 	if not ruined:
-		var wb := xf * Vector3(hw - 0.45, 0, -hd - 0.5)
+		var wb := _butt_at(xf, hw, hd)
 		wb.y = L.g(wb.x, wb.z)
 		L.barrel(L.p, wb, 1.0 + 0.25 * (sc - 1.0) / 0.45, false, rng.randf() * TAU)
 		for row in 2:
@@ -249,6 +249,37 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 		LK.col_box(L.p, xf * Vector3(-hw - 0.35, 0.25, -hd + 1.4), Vector3(0.5, 0.5, 1.2), bas)
 	_door_stair(L, xf, bas, w, hw, hd, fy, stone)
 	return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
+
+
+## Clear of Hearthward's walks (village_cast.gd): a water butt stands no nearer than this to one.
+const BUTT_OFF_WALK := 1.6
+
+
+## A modelled cottage's water butt: at the front corner by the eave, or, where a villagers' walk passes within
+## BUTT_OFF_WALK of that, the next corner round that keeps clear of every walk (the furthest if none does). (30 Nov: the
+## Reeds' butt stood 0.9 m from the reed_door -> reed_s walk, which runs along their front and down the east gable; it
+## goes to the back corner, 2 m off. Maud's and the Wrights' stay where they were, 3.4 m and 4.5 m off.)
+static func _butt_at(xf: Transform3D, hw: float, hd: float) -> Vector3:
+	var cast: Variant = load("res://core/life/village/village_cast.gd")      # no preload: the village reaches the realm
+	var nodes: Dictionary = cast.nodes()
+	var segs: Array = []
+	for e: Array in cast.edges():
+		if nodes.has(e[0]) and nodes.has(e[1]):
+			segs.append([nodes[e[0]] as Vector2, nodes[e[1]] as Vector2])
+	var best := Vector3.ZERO
+	var best_d := -1.0
+	for lc: Vector2 in [Vector2(hw - 0.45, -hd - 0.5), Vector2(hw - 0.45, hd + 0.5), Vector2(-hw + 0.45, hd + 0.5)]:
+		var at := xf * Vector3(lc.x, 0.0, lc.y)
+		var q := Vector2(at.x, at.z)
+		var d := INF
+		for sg: Array in segs:
+			d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])))
+		if d >= BUTT_OFF_WALK:
+			return at
+		if d > best_d:
+			best_d = d
+			best = at
+	return best
 
 
 static func _o(base: Dictionary, at: float) -> Dictionary:

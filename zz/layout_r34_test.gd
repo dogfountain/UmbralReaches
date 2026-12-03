@@ -114,7 +114,7 @@ func _bounds() -> void:
 	while x < b.end.x:
 		var z := b.position.y + 5.0
 		while z < b.end.y:
-			if is_nan(_terrain(x, z)) and OssFrame.pit_d(Vector2(x, z)) > 3.0 and String(RealmLayout.region_at(x, z).get("id", "")) != "ossuary":       # (the Ossuary's pit is a hole in the ground by design: the shaft down to its hall)
+			if is_nan(_terrain(x, z)) and not TerrainStamp.punched.any(func(r: Rect2) -> bool: return r.grow(1.5).has_point(Vector2(x, z))) and OssFrame.pit_d(Vector2(x, z)) > 3.0 and String(RealmLayout.region_at(x, z).get("id", "")) != "ossuary":       # (the Ossuary's pit is a hole in the ground by design: the shaft down to its hall; so are the cave and hall mouths, TA7)
 				holes += 1
 				print("LAYOUT34   hole at ", Vector2(x, z))
 			z += 10.0

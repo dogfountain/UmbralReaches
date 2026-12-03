@@ -49,6 +49,7 @@ const SCORCHES := 6
 const HIGH_LOOKS := 5
 const REAL_D := 300.0                        ## a strike nearer than this stands in the world (the far plane is 420 m)
 const METEOR_SLOTS := 2
+const FIRE_CARDS := 9                        ## flame cards round a grass fire's front
 const FIRES := 6                             ## grass fires burning at once at most (bolts and ember hail alike: one cap, WX-13)
 const CLOSE_CAP := 4                         ## close strikes (under Sounds.CLOSE_M) a minute at most, the wanderer's own aside
 
@@ -419,8 +420,33 @@ func grass_fire(at: Vector3) -> void:
 ## `fires[0].key` and raised "Invalid access to key"; two caps, 4 and 6, now one).
 func _cap_fires() -> void:
 	while fires.size() > FIRES:
-		WxState.set_local(String(fires[0].get("key", "")), {})
+		_fire_out(fires[0])
 		fires.remove_at(0)
+
+
+func _fire_out(f: Dictionary) -> void:
+	WxState.set_local(String(f.get("key", "")), {})
+	for c: Node in f.get("cards", []):
+		if is_instance_valid(c):
+			c.queue_free()
+
+
+## Low flames along a fire's front (1 Dec: it was an ember ring, no flame): the lamps' flame cards (Lamp.flame_card), shrinking as it dies.
+func _fire_flames(f: Dictionary, p0: Vector3, fr: float, fade: float) -> void:
+	if not f.has("cards"):
+		f.cards = []
+		for j in FIRE_CARDS:
+			var c := Lamp.flame_card(Vector2(rng.randf_range(0.9, 1.4), rng.randf_range(1.0, 1.6)), 3.0, Lamp.CARD_OPEN)
+			c.set_meta(&"a", TAU * (float(j) + rng.randf_range(-0.3, 0.3)) / float(FIRE_CARDS))
+			add_child(c)
+			(f.cards as Array).append(c)
+	for c: Node3D in f.cards:
+		var a := float(c.get_meta(&"a"))
+		var q := p0 + Vector3(cos(a), 0.0, sin(a)) * fr
+		q.y = RL.height_at(q.x, q.z) - 0.05
+		c.global_position = q
+		c.scale = Vector3.ONE * maxf(fade, 0.05)
+		c.visible = fade > 0.03
 
 
 func _free_slot() -> Dictionary:
@@ -503,7 +529,9 @@ func _animate(dt: float, cp: Vector3) -> void:
 			side_f = f
 			side = (s.at as Vector3)
 			var c: Color = s.get("col", fcol)
-			fcol = Color(0.55, 0.62, 0.8).lerp(Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0)), 0.5) + Color(0.3, 0.3, 0.3)
+			# the night's moon-blue, a little of the bolt's own (1 Dec: a +0.3 grey on top made every flash white, which bleached
+			# the crowns and the air grey-white under a tornado or dry lightning)
+			fcol = Color(0.7, 0.8, 1.15).lerp(Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0)), 0.25)
 			fdir = ((s.at as Vector3) + Vector3(0, 140.0, 0) - cp).normalized()
 		if float(s.dist) < 230.0 and f > near_f:
 			near_f = f
@@ -613,8 +641,9 @@ func _fire_step(dt: float) -> void:
 		var fr := 1.8 + float(f.t) * float(f.get("rate", 0.3))
 		var p0: Vector3 = f.pos
 		CoverSim.mark(Vector2(p0.x, p0.z), fr, {"char": 1.0, "heat": 0.85 * fade, "ash": 0.35})
+		_fire_flames(f, p0, fr, fade)
 		if float(f.t) >= float(f.life):
-			WxState.set_local(String(f.get("key", "")), {})
+			_fire_out(f)
 			fires.remove_at(i)
 		elif rng.randf() < fade:
 			for _j in 2:
@@ -682,6 +711,19 @@ func _free_meteor() -> Dictionary:
 	return {}
 
 
+## The oldest sky streak, given up for a fall ({} when both slots are falls).
+func _streak_slot() -> Dictionary:
+	var best: Dictionary = {}
+	for m in _met:
+		if bool(m.get("on", false)) and not bool(m.land) and (best.is_empty() or float(m.t) > float(best.t)):
+			best = m
+	if not best.is_empty():
+		best.on = false
+		best.t = -1.0
+		(best.mi as MeshInstance3D).visible = false
+	return best
+
+
 ## Now and then a meteor comes DOWN in view (starfall): mostly 120-330 m off, sometimes close (then telegraphed).
 func _falls(cp: Vector3, fwd: Vector3) -> void:
 	var m := _free_meteor()
@@ -706,6 +748,8 @@ func _falls(cp: Vector3, fwd: Vector3) -> void:
 ## A meteor coming down on `at` (world, on the ground). `warn`: a fair warning at the spot first (close to the wanderer).
 func fall_meteor(at: Vector3, warn := false, dur := -1.0) -> void:
 	var m := _free_meteor()
+	if m.is_empty():
+		m = _streak_slot()               # (1 Dec: a fall was dropped whenever two sky streaks held both slots; a fall outranks a streak)
 	if m.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null

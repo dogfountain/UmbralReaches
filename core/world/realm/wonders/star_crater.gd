@@ -18,12 +18,13 @@ extends RefCounted
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const Shaders := preload("res://core/world/realm/wonders/star_crater/crater_shaders.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 
 const C := Vector2(267.0, 202.5)       ## the crater's centre (xz): flat salt between the hills and the salt track
 const FLOOR_R := 8.0                   ## the glass floor
 const RIM_R := 12.5                    ## the crest (varies round the ring)
 const RIM_H := 2.1
-const MESH_R := 24.0
+const MESH_R := 28.5
 const WALL_KEEP := 4.5                 ## metres a crystal keeps from the March Wall's line (the wall is 3 m through)
 const RAYS := 4                        ## long crystals lying out across the pans
 const HEART_H := 16.5                  ## the heart over the floor (8.7 m over the shelf: looked up at, not into)
@@ -69,7 +70,9 @@ func _run(root: Node) -> void:
 	host.name = "StarCrater"
 	root.add_child(host)
 	WorldLanes.register_terrace("star_crater", C, 14.0, g0)
-	WorldLanes.register_site("star_crater_ground", Rect2(233.0, 176.5, 58.0, 60.0), g0 + 0.05, g0 + 0.05)
+	# flora and camps keep out; the land is NOT cut (1 Dec): cut to g0 + 0.05 (the stamp runs after the wonders) it sliced the pans'
+	# dunes and the west hill's foot flat under a sheet laid on the land as it was, which then stood off the ground as a lip
+	WorldLanes.register_site("star_crater_ground", Rect2(233.0, 176.5, 58.0, 60.0), g0 + 0.05, g0 + 60.0)
 	_stand_ins(root)
 	await root.get_tree().physics_frame
 	var glass := _glass()
@@ -132,7 +135,8 @@ func _profile(x: float, z: float) -> float:
 			var t := (r - FLOOR_R) / (rim.x - FLOOR_R)
 			h = rim.y * t * t * (3.0 - 2.0 * t)
 		else:
-			var t2 := clampf((r - rim.x) / 9.0, 0.0, 1.0)
+			# the skirt is down on the ground by r 19.5 wherever the crest stands (1 Dec): from there out the glass lies flat on the salt
+			var t2 := clampf((r - rim.x) / clampf(19.5 - rim.x, 5.0, 9.0), 0.0, 1.0)
 			h = rim.y * pow(1.0 - t2 * t2 * (3.0 - 2.0 * t2), 1.25)
 	return h + 0.14 * noise.get_noise_2d(x * 0.9, z * 0.9) * smoothstep(0.15, 0.7, h / RIM_H)
 
@@ -140,17 +144,24 @@ func _profile(x: float, z: float) -> float:
 ## The glass surface's world height at (x, z).
 func _surface(x: float, z: float) -> float:
 	var r := Vector2(x, z).distance_to(C)
-	var k := smoothstep(14.0, 19.0, r)
-	# the skirt runs on under the ground (29 Nov, Luke: "no transparency below"): it was laid 0.12 m over the ground and the
-	# shader's ragged edge cut it anywhere from r 14 to 26, so where the cut came in close the rim stood as a glass lip up to
-	# 1.6 m over the salt with the ground showing under it. Now the skirt meets the ground by r ~21 and goes 0.4 m under, and
-	# the edge is cut further out (GLASS), so what is seen is the glass running into the ground.
-	var base := lerpf(g0 + 0.06, _ground(x, z, g0) - 0.4, k)
+	# 1 Dec (Luke, packed build: "the crystal area's ground is still not merged with the actual ground"). The sheet was laid
+	# on a flat base out to r 14 and on the ground by ray beyond (clamped to 2.5 m), and then the terrain stamp, which runs after
+	# the wonders, cut the whole site rect flat to the centre's level: the pans' dunes (0.5-1.4 m) and the west hill's foot
+	# (3-6 m) sliced away under the skirt, which stood off the salt as a wavy lip with a hard seam. Now the site does not cut
+	# (_run), only the terrace (r 14, + 4 m falloff) levels the ground under the bowl, and from the floor's edge the sheet rides
+	# the land (RealmLand: the ground as it stays out there, no rock or roof in the way), never under it: the rim rises off it,
+	# the skirt comes down onto it tangentially by r 19.5 (_profile), lies 5 cm over it out to r 27 while the shader breaks it
+	# into flakes and salt (GLASS), and only past r 27, where nothing is drawn, drops under.
+	var land := RealmLand.height_at(x, z) + 0.05
+	var base := lerpf(g0 + 0.06, land, smoothstep(FLOOR_R, 13.0, r))
+	if r > FLOOR_R:
+		base = maxf(base, land)
+	base -= 0.4 * smoothstep(27.0, 28.5, r)
 	return base + _profile(x, z)
 
 
 func _glass() -> int:
-	var radii: Array[float] = [0.0, 1.6, 3.2, 4.8, 6.2, 7.2, 8.0, 8.8, 9.6, 10.4, 11.2, 11.9, 12.6, 13.3, 14.2, 15.2, 16.5, 18.0, 19.6, 21.2, 22.8, 24.0]
+	var radii: Array[float] = [0.0, 1.6, 3.2, 4.8, 6.2, 7.2, 8.0, 8.8, 9.6, 10.4, 11.2, 11.9, 12.6, 13.3, 14.2, 15.2, 16.5, 18.0, 19.6, 21.2, 22.8, 24.4, 26.0, 27.4, 28.5]
 	var n := 112
 	var pos := PackedVector3Array()
 	var ring_of: Array = []

@@ -434,9 +434,13 @@ func _forty_first() -> void:
 		if Book.step("forty_first") > 0:
 			break
 	village.set("time_scale", 1.0)
-	await _frames(4)
+	for i in 60:                                      # (the quest world looks every 0.25 s: give it a second, 30 Nov)
+		if Book.step("forty_first") > 0:
+			break
+		await _frames(1)
 	print("    oswin at %s, walked %.1f m" % [oswin.global_position, float(oswin.get("walked"))])
-	ok(Book.step("forty_first") == 1, "Joram reaches the forty-first stone")
+	var sp: Dictionary = quests.get("spots") if quests else {}
+	ok(Book.step("forty_first") == 1, "Joram reaches the forty-first stone (stair %s, waystone %s)" % [sp.get("stair", "-"), sp.get("waystone", "-")])
 	for i in 300:
 		await Phys.frame(get_tree())
 		if String(oswin.get("act")) == "kneel" and oswin.get("follow") == null:

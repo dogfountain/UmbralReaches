@@ -7,6 +7,7 @@ extends RefCounted
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const Data := preload("res://core/world/realm/south_marches_kit_data.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 
 const STAIR_Z := 59.9          ## the west wall (Weirford's face): the bay whose middle is here is the stair bay (the one between the bend
 const STAIR_TOL := 3.0         ## at z 34 and the gate); the stair comes out from its landing into the town
@@ -150,3 +151,5 @@ static func town_shed(wh: Node3D, shapes: Array, space: PhysicsDirectSpaceState3
 		shapes.append([Kit.box(Vector3(0.5 * k, 3.4 * k + 3.0, 0.5 * k)), Transform3D(b, Vector3(c.x, c.y + (3.4 * k - 3.0) * 0.5, c.z))])
 	var e: Vector3 = xf * Vector3(-l * 0.5, 0.0, d * 0.5)
 	shapes.append([Kit.box(Vector3(0.3 * k, 4.0 * k + 3.0, (d + 0.3) * k)), Transform3D(b, Vector3(e.x, e.y + (4.0 * k - 3.0) * 0.5, e.z))])
+	# its plank roof, 4.0 at the wall down to 3.4 over the posts, as a body the rain's shelter finds (1 Dec: only the posts and the end stood)
+	Shelter.bodies(wh, [xf], [[Vector3(0.0, 3.62, d * 0.5), Vector3(l, 0.06, d + 0.3), 0.18]], "WallShedRoof")

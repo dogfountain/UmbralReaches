@@ -27,6 +27,7 @@ const FIRST := Vector2(200.0, 320.0)
 const EVERY := Vector2(420.0, 660.0)
 const CALL_FOR := 180.0
 const ARRIVE_R := 15.0
+const RING := 9.0                       ## m from a site's middle where a wave starts looking for ground (a place's own "surge_r" meta moves it out)
 const LEAVE_R := 46.0
 const AWAY_GRACE := 8.0                 ## seconds past LEAVE_R before a surge is lost
 var _away := 0.0
@@ -43,6 +44,7 @@ var phase := "idle"                     ## idle, warn, active
 var site := ""
 var site_name := ""
 var at := Vector3.ZERO
+var ring := RING                        ## this surge's RING (its site's "r")
 var wave := 0
 var foes: Array = []                    ## Enemy (may hold freed ones until pruned)
 var clock := 0.0                        ## seconds until the next event (idle) / left to answer (warn)
@@ -83,17 +85,17 @@ func sites() -> Array[Dictionary]:
 			if poi.is_empty():
 				push_warning("WorldEvents.sites: %s is in world_poi with no 'poi' meta, skipped" % n.name)
 				continue
-			out.append({"id": poi, "name": String(n.get_meta("title", poi)), "at": c})
+			out.append({"id": poi, "name": String(n.get_meta("title", poi)), "at": c, "r": float(n.get_meta("surge_r", RING))})      # (surge_r: a pit whose walls ring its middle: the waves rise on its apron)
 	for id: String in EXTRA_SITES:
 		var xz: Vector2 = EXTRA_SITES[id][0]
-		out.append({"id": id, "name": String(EXTRA_SITES[id][1]), "at": Vector3(xz.x, _ground_y(space, id, xz), xz.y)})
+		out.append({"id": id, "name": String(EXTRA_SITES[id][1]), "at": Vector3(xz.x, _ground_y(space, id, xz), xz.y), "r": RING})
 	# r34 places: open grounds in the new regions (realm_pois_doubled_realm.gd EXTRA), the black rows, the cairns...
 	if get_parent() and get_parent().get_node_or_null("RealmPois") != null:
 		var extra: Dictionary = (load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get("EXTRA")
 		for id: String in extra:
 			var e: Array = extra[id]
 			var q: Vector2 = e[0]
-			out.append({"id": id, "name": ("the " + String(e[1]).substr(4)) if String(e[1]).begins_with("The ") else String(e[1]), "at": Vector3(q.x, _ground_y(space, id, q), q.y)})
+			out.append({"id": id, "name": ("the " + String(e[1]).substr(4)) if String(e[1]).begins_with("The ") else String(e[1]), "at": Vector3(q.x, _ground_y(space, id, q), q.y), "r": RING})
 	return out
 
 
@@ -200,6 +202,7 @@ func start_event(site_id: String) -> bool:
 			site = site_id
 			site_name = String(s.name)
 			at = s.at
+			ring = float(s.get("r", RING))
 			phase = "warn"
 			clock = CALL_FOR
 			wave = 0
@@ -259,7 +262,7 @@ func _spawn_wave() -> void:
 		if made >= want:
 			break
 		var a := base + TAU * float(i) / float(maxi(want, 1)) + _rng.randf_range(-0.4, 0.4)
-		var d := _rng.randf_range(9.0, 15.0) + float(i / (want * 2)) * 3.0
+		var d := _rng.randf_range(ring, ring + 6.0) + float(i / (want * 2)) * 3.0
 		var q := at + Vector3(cos(a) * d, 0.0, sin(a) * d)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 25.0, q + Vector3.DOWN * 25.0, Layers.WORLD))
 		if hit.is_empty() or (hit.normal as Vector3).y < 0.75:

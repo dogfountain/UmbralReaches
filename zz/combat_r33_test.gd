@@ -129,6 +129,11 @@ func _spot() -> Vector3:
 					if LightGrid.repel(q, 2.0) != Vector3.ZERO or absf(RealmLayout.ground(space, q.x, q.z) - y0) > 0.6 or RealmLand.in_water(q.x, q.z):
 						good = false
 						break
+			for at: Vector2 in [Vector2(5.0, 0.6), Vector2(9.0, -0.8), Vector2(13.0, 1.0)]:   # _s_target's foes: Tab skips one a trunk hides
+				var q := Vector3(x, 0.0, z) + _fwd() * at.x + right * at.y
+				q.y = RealmLayout.ground(space, q.x, q.z) + 1.1
+				if good and not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y0 + 1.3, z), q, Layers.WORLD)).is_empty():
+					good = false
 			if good:
 				return Vector3(x, y0, z)
 	return Vector3(8.0, RealmLayout.ground(space, 8.0, 48.0), 48.0)

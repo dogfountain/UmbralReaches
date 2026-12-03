@@ -319,7 +319,9 @@ func _physics_process(_d: float) -> void:
 	if p == null:
 		return
 	var d := p.global_position - global_position
-	if not _warmed and Vector2(d.x, d.z).length() < radius + 24.0 and absf(d.y) < ceiling + 8.0:
+	# as tall as it is wide: the summit stair and the Ossuary's descent come in 30-40 m below or above the floor, and with
+	# `ceiling + 8` the Warden and the Abbot were never warmed or staged before their pulls (1 Dec: built in the pull's frame)
+	if not _warmed and Vector2(d.x, d.z).length() < radius + 24.0 and absf(d.y) < radius + 24.0:
 		_warmed = true                          # first-use costs of the boss's moves, paid while it is quiet
 		var themes := get_tree().get_first_node_in_group(&"boss_themes") as BossThemes
 		if themes != null:
@@ -365,6 +367,10 @@ func _warm_step(i: int) -> void:
 	if i < WARM_STAGES:
 		BossKit.warm(self, i, StringName(boss_id))
 	elif i == WARM_STAGES:
+		if not BossKit.warm_landed(StringName(boss_id)) and _land_waits < 40:
+			_land_waits += 1                    # its model and maps are still loading on the threads: stage it a beat later
+			get_tree().create_timer(WARM_GAP, false, true).timeout.connect(_warm_step.bind(i))
+			return
 		_stage_boss()                           # the boss itself, built now and held for the pull
 	else:
 		_stage_draw()                           # its first draw (the pipelines), as a speck in front of the lens
@@ -618,6 +624,7 @@ func _reset() -> void:
 # resumes it where it was. Only being hollowed resets a fight (Events.hollowed -> _reset).
 
 var _warmed := false                   ## BossKit.warm has run for this arena
+var _land_waits := 0                   ## warm steps the staging has waited for the boss's files (10 s at most)
 var _held := false                     ## walked out mid-fight: boss, adds and room frozen as they were
 var _gear_warned := false              ## Acts.gear_warning toasted once (a great one woken under-dressed)
 var _held_modes: Dictionary = {}       ## node instance id -> its process_mode before the hold

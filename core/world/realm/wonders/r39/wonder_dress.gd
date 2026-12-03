@@ -32,6 +32,12 @@ static func rubble_pieces(rng: RandomNumberGenerator, c: Vector3, r: float, n: i
 		var low := Land.height_at(p.x, p.z)
 		for q: Vector2 in [Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach), Vector2(reach, reach) * 0.7, Vector2(-reach, -reach) * 0.7, Vector2(reach, -reach) * 0.7, Vector2(-reach, reach) * 0.7]:
 			low = minf(low, Land.height_at(p.x + q.x, p.z + q.y))
+		# (1 Dec, the tour: the Sleeper's heap by the Burners' Ruin hung 1-4 m over that place's pad) the wonders build before the
+		# stamp: a site that will cut the ground lower here or in its falloff ring (its cut_y) is the ground the piece sits on (in the
+		# ring it is the lower bound: the piece sinks a little into the eased slope, it never hangs)
+		var st := WorldLanes.site_at(Vector2(p.x, p.z), TerrainStamp.FALLOFF)
+		if not st.is_empty() and not st.has("seg"):
+			low = minf(low, float(st.cut_y))
 		p.y = minf(p.y, low + sz.y * 0.3)
 		out.append([p, sz, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3)), rng.randf_range(0.7, 1.0)])
 	return out
@@ -44,7 +50,14 @@ static func rope(k, a: Vector3, b: Vector3, sag := 0.6, thick := 0.05, key := "w
 		var t := float(i) / float(segs)
 		var u := 2.0 * t - 1.0
 		var cur := a.lerp(b, t) + Vector3.DOWN * (sag * (1.0 - u * u))
-		k.beam(key, prev, cur, thick, thick, false, 0.7)
+		# a laid rope (props/rope_seg.glb: one lay, 3.5 diameters a turn, 1 x 1 x 3.5), laid end to end along this segment in whole
+		# turns (at most four a segment), each stretched to fit, so the strands run on at every join (1 Dec: one unit stretched over the
+		# segment read as a screw thread)
+		var ln := prev.distance_to(cur)
+		var n := clampi(roundi(ln / (3.5 * thick)), 1, 4)      # (a cord's lay runs long past 4: 690 triangles a unit)
+		var bs := WK.frame(cur - prev).scaled_local(Vector3(thick, thick, ln / (3.5 * float(n))))
+		for j in n:
+			k.prop_xf("rope_seg", Transform3D(bs, prev.lerp(cur, float(j) / float(n))), false)
 		prev = cur
 
 
@@ -56,23 +69,20 @@ static func chain(k, a: Vector3, b: Vector3, sag := 0.5, link := 0.16, segs := 8
 		var cur := a.lerp(b, t) + Vector3.DOWN * (sag * (1.0 - u * u))
 		var mid := (prev + cur) * 0.5
 		var bs := WK.frame(cur - prev)
-		k.kit.box("iron", mid, Vector3(link, link * 0.8, prev.distance_to(cur) * 0.9), bs, false, 0.6)
-		k.kit.box("iron", mid, Vector3(link * 0.8, link, prev.distance_to(cur) * 0.5), bs, false, 0.55)
+		# forged links (props/chain_link.glb, 1 Dec: two crossed iron boxes a link), each turned a quarter to the last
+		var ln := prev.distance_to(cur)
+		k.prop_xf("chain_link", Transform3D(bs.scaled_local(Vector3(link * 1.25, link * 1.25, ln * 0.62)), mid - bs.z * ln * 0.2), false)
+		k.prop_xf("chain_link", Transform3D((bs * Basis(Vector3.BACK, PI * 0.5)).scaled_local(Vector3(link * 1.25, link * 1.25, ln * 0.62)), mid + bs.z * ln * 0.2), false)
 		prev = cur
 
 
 ## A linen banner hung from `top` (its upper-left corner) along `along`, `w` wide and `h` long, with a pole and a torn hem.
-static func banner(k, top: Vector3, along: Vector3, w: float, h: float, out: Vector3, key := "chalk") -> void:
+static func banner(k, top: Vector3, along: Vector3, w: float, h: float, out: Vector3, _key := "chalk") -> void:
 	var al := along.normalized() * w
-	var dn := Vector3.DOWN * h
 	k.beam("wood_big", top - al * 0.05, top + al * 1.05, 0.08, 0.08, false, 0.7)
-	k.kit.quad(key, top, top + al, top + al + dn * 0.92, top + dn, out, false, 0.62)
-	k.kit.quad(key, top, top + al, top + al + dn * 0.92, top + dn, -out, false, 0.5)
-	# (flicker scan: the band and the hem lay in the cloth's own plane and z-fought it: each stands a few mm off the face, toward the viewer)
-	var on := out.normalized() * 0.008
-	var hn := out.normalized() * 0.016
-	k.kit.quad("iron", top + dn * 0.2 + on, top + al + dn * 0.2 + on, top + al + dn * 0.26 + on, top + dn * 0.26 + on, out, false, 0.6)      # a dark band
-	k.kit.quad("wood_big", top + dn * 0.92 + hn, top + al + dn * 0.92 + hn, top + al * 0.8 + dn * 1.02 + hn, top + al * 0.15 + dn * 0.99 + hn, out, false, 0.5)   # the torn hem
+	# the cloth is modelled (props/banner_cloth.glb, 1 Dec: it was two flat quads, a band and a hem strip): folds, a woven band, a torn
+	# hem, a back face; the unit banner drawn to w x h (`key` was its kit colour: the model is linen)
+	k.prop_xf("banner_cloth", Transform3D(Basis(al, Vector3.UP * h, out.normalized()), top + Vector3.DOWN * 0.04), false)
 
 
 ## Hanging root and ivy strands under an edge: `n` strands of `len` metres spread along `a`..`b`.
@@ -85,7 +95,7 @@ static func strands(k, a: Vector3, b: Vector3, n: int, len: float, key := "bark"
 		k.tube(key, p, p + Vector3.DOWN * l + sw, 0.06, 0.02, 4, false, rng.randf_range(0.55, 0.9))
 		if rng.randf() < 0.6:
 			var lp := p + Vector3.DOWN * (l * rng.randf_range(0.3, 0.9))
-			k.kit.box(key, lp, Vector3(0.28, 0.06, 0.2), Basis(Vector3.UP, rng.randf() * TAU), false, 0.9)
+			k.prop_xf("root_knot", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), lp), false)          # (modelled; it was a flat box)
 
 
 ## A barrel h high and a crate s wide: the modelled props (art/models/props), not boxes (a box and a band read as a black
@@ -115,13 +125,13 @@ static func camp(k, c: Vector3, yaw := 0.0, fire := true, ring := true) -> void:
 
 
 ## A carved band round a shaft or along a wall: `n` raised blocks in a row along a->b at a height, alternating depth.
-static func carved_band(k, a: Vector3, b: Vector3, n: int, size: Vector3, key := "ruin_big") -> void:
+static func carved_band(k, a: Vector3, b: Vector3, n: int, size: Vector3, _key := "ruin_big") -> void:
 	var d := b - a
 	var bs := WK.frame(d)
 	for i in n:
 		var p := a + d * ((float(i) + 0.5) / float(n))
 		var off := 0.0 if i % 2 == 0 else size.y * 0.5
-		k.kit.box(key, p + Vector3.UP * off, size, bs, false, 0.78 if i % 2 == 0 else 0.92)
+		k.prop_xf("carved_block", Transform3D(bs.scaled_local(size), p + Vector3.UP * off), false)      # a block with its roundel (modelled; `key` was its kit stone)
 
 
 ## A crack across a face whose outward normal is `n`: a dark streak in a zig-zag from `a` to `b`, laid ON the face (`a` and `b` on

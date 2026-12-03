@@ -26,13 +26,14 @@ const State := preload("res://core/life/secrets/state.gd")
 const GearStats := preload("res://core/items/gear_stats.gd")
 const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const Director := preload("res://core/life/secrets/director.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 const MINE := ["pans_hauler", "pans_pan", "salt_barrel", "bitter_mother", "drover_tally", "long_round", "bryn_iron", "wren_gran",
 	"plinth_lamp", "cutters_pledge", "landing_staves", "moor_niches"]
 const FOUND := ["pans_hauler", "drover_tally", "plinth_lamp"]
 const HORSE := ["salt_barrel", "drover_tally", "long_round", "plinth_lamp"]          ## a horse's errand, or a route not otherwise taken
 const BOSS_GROUND := ["bryn_iron", "wren_gran", "plinth_lamp", "landing_staves"]    ## end at, or pass, a boss's ground without the boss
-const WALK := 4.5
+const WALK := 4.05                  ## the wanderer's walk (player.gd walk_speed: 4.5 until W27, 30 Nov)
 const GALLOP := 9.5
 const TROT := 6.5
 const ROUTE_K := 1.2                ## a road against the straight line between its ends
@@ -72,11 +73,21 @@ func _ready() -> void:
 	Travel.items = {}
 	Travel.lit_by_path = {}
 	Travel.systems = {}
-	Travel.story = {"flags": {"arrived": true, "met_keep": true}, "picked": {}}
+	# pans_pan and bitter_mother wait on qd:salt_widow, salt_barrel on qd:salt_sweep,stage:5, long_round on qd:spire_lamps, bryn_iron
+	# and wren_gran on qd:wf_watch (round 1 moved their unlocks):
+	# the Saltmarket chain is marked handed in, and the acts held open, so all three are offered here (30 Nov)
+	Travel.story = {"flags": {"arrived": true, "met_keep": true}, "picked": {},
+		"quests": {"salt_widow": {"d": true}, "salt_sweep": {"d": true}, "spire_lamps": {"d": true}, "wf_watch": {"d": true}}}
+	Acts.force = 0                                  # gates off: Acts.stage is the last act, so stage:5 holds
 	VState.sandbox = {}
 	VState.kindled_override = 4
 	Book.quiet = true
 	_data()
+	# every task here offered from the start: what each waits on (its avail's qd: ids, round 1's gradual unlock) is marked handed in
+	for id: String in MINE:
+		for tok: String in String((Chains.QUESTS[id] as Dictionary).get("avail", "")).split(","):
+			if tok.begins_with("qd:") and not (Travel.story.quests as Dictionary).has(tok.trim_prefix("qd:")):
+				Travel.story.quests[tok.trim_prefix("qd:")] = {"d": true}
 	_main = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(_main)
 
@@ -101,6 +112,7 @@ func _end() -> void:
 		Travel.set(key, _travel[key])
 	VState.sandbox = null
 	VState.kindled_override = -1
+	Acts.force = -1
 	Book.day_override = ""
 	Book.quiet = false
 	Runner.chance_override = -1.0

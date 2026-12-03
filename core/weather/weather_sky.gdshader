@@ -77,19 +77,27 @@ void fragment() {
 		a = max(a, void_k * 0.3);
 	}
 
-	// aurora: curtains of rippling bands in the north (the vortex's side)
+	// aurora: soft curtains of rays round the sky (1 Dec: they were lit rectangles, cut hard at the bearing where atan wraps, since
+	// each curtain's azimuth frequency was not a whole number, and lit evenly to the top of the view). Every azimuth term is a whole
+	// multiple of az (no seam); each curtain has a folded lower hem that wanders, fine vertical rays, and fades up into the dark
 	if (aurora > 0.001) {
 		float az = atan(d.z, d.x);
 		float h = clamp(d.y, 0.0, 1.0);
-		float band = 0.0;
+		vec3 ac = vec3(0.0);
 		for (int i = 0; i < 3; i++) {
 			float fi = float(i);
-			float ph = az * (3.0 + fi * 1.7) + clock * (0.12 + fi * 0.05) + sin(az * 5.0 + clock * 0.2 + fi) * 0.8;
-			float curtain = smoothstep(0.55, 1.0, sin(ph)) * smoothstep(0.02, 0.18 + fi * 0.06, h) * smoothstep(0.85, 0.3 + fi * 0.1, h);
-			band += curtain * (0.5 - fi * 0.12);
+			float k = 3.0 + fi * 2.0;
+			float ph = az * k + clock * (0.06 + fi * 0.025) + sin(az * 2.0 + clock * 0.11 + fi * 2.3) * 1.3;
+			float across = smoothstep(-0.1, 1.0, sin(ph));
+			across *= across;                                      // soft at both sides of a curtain
+			float hem = 0.12 + 0.06 * sin(az * 4.0 + clock * 0.05 + fi * 1.7) + fi * 0.05;
+			float rays = 0.55 + 0.45 * (0.5 + 0.5 * sin(az * (37.0 + fi * 12.0) + clock * 0.35 + sin(az * 9.0 - clock * 0.13) * 2.0));
+			float top = hem + 0.22 + 0.3 * rays;                   // the rays reach up raggedly before they fade
+			float up_f = smoothstep(hem - 0.03, hem + 0.035, h) * (1.0 - smoothstep(hem + 0.04, top, h));
+			float c = across * up_f * rays * (0.5 - fi * 0.12);
+			ac += mix(col_a, col_b, smoothstep(hem + 0.02, top, h)) * c;
 		}
-		vec3 ac = mix(col_a, col_b, smoothstep(0.1, 0.7, h));
-		add += ac * band * aurora * (0.8 + 0.2 * sin(clock * 2.1 + az * 8.0)) * 1.1;
+		add += ac * aurora * (0.88 + 0.12 * sin(clock * 0.9 + az * 6.0)) * 1.1 * smoothstep(0.0, 0.04, h);
 	}
 
 	// the storm wall on the horizon toward wall_dir: a ragged dark bank with lightning inside

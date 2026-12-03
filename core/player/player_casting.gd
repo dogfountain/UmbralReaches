@@ -122,7 +122,7 @@ func _assist(muzzle: Vector3, aim: Vector3) -> Vector3:
 	# which foe the cone takes is judged from the shoulder, not the staff head: mid-swing the head is up to a metre off
 	# (up from a heavy, out from a guard), and from there a foe 1.5 m away read 55 deg off and was passed over (the
 	# point-blank bolt flew wide under load, 24 Nov). The shot itself still leaves the head, straight for the foe.
-	var eye := player.global_position + Vector3.UP * 1.4
+	var eye := player.global_position + Vector3.UP * (1.4 * Player.BODY_SCALE)
 	for node in FoeIndex.around(player.get_tree(), eye, Player.ASSIST_RANGE + 1.0):     # (L-12, 30 Nov: not every foe in the night per bolt)
 		var e := node as Enemy
 		if e == null or not e.is_alive():

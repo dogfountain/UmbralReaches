@@ -67,7 +67,7 @@ func _build(root: Node) -> void:
 	host.name = "RealmSkyChain"
 	root.add_child(host)
 	_sites()
-	_collect_instances(root)
+	await _collect_instances(root)
 	_stand_ins(root)
 	await root.get_tree().physics_frame
 	_audit_footprint()
@@ -123,8 +123,11 @@ func _area() -> AABB:
 	return AABB(Vector3(xs - 12.0, -10.0, float(geo.zn) - 14.0), Vector3(float(geo.x1) - xs + 30.0, 100.0, float(geo.zs) - float(geo.zn) + 40.0))
 
 
+## The batches' boxes and instance transforms live with the renderer: asked one by one from here, each waited for its thread
+## (4,107 box and ~200 transform reads a load, W42). They are read in one call on the render thread (RenderRead).
 func _collect_instances(root: Node) -> void:
 	var area := _area()
+	var asks: Array = []                           # [multimesh RID, the node's global transform, the mesh's box, instances]
 	for n in root.find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := n as MultiMeshInstance3D
 		if mmi.multimesh == null or mmi.multimesh.mesh == null or host.is_ancestor_of(mmi):
@@ -132,13 +135,21 @@ func _collect_instances(root: Node) -> void:
 		var path := String(mmi.get_path())
 		if path.contains("Flora") or path.contains("Grass"):
 			continue
-		if not (mmi.global_transform * mmi.get_aabb()).intersects(area):
-			continue
-		var mb := mmi.multimesh.mesh.get_aabb()
-		for i in mmi.multimesh.instance_count:
-			var bb: AABB = mmi.global_transform * mmi.multimesh.get_instance_transform(i) * mb
-			if bb.intersects(area):
-				_cols.append(bb)
+		asks.append([mmi.multimesh.get_rid(), mmi.global_transform, mmi.multimesh.mesh.get_aabb(), mmi.multimesh.instance_count])
+	var got: Variant = await RenderRead.run(root.get_tree(), func() -> Array:
+		var out: Array[AABB] = []
+		for q: Array in asks:
+			var xf: Transform3D = q[1]
+			if not (xf * RenderingServer.multimesh_get_aabb(q[0])).intersects(area):
+				continue
+			var mb: AABB = q[2]
+			for i in int(q[3]):
+				var bb: AABB = xf * RenderingServer.multimesh_instance_get_transform(q[0], i) * mb
+				if bb.intersects(area):
+					out.append(bb)
+		return out)
+	if got is Array:
+		_cols.append_array(got)
 
 
 func _stand_ins(root: Node) -> void:
@@ -461,6 +472,7 @@ func _chain() -> void:
 	iron.rim = 0.7
 	iron.rim_tint = 0.5
 	var groups: Dictionary = {}
+	var link_faces: Dictionary = {}
 	var coll_faces := PackedVector3Array()
 	for k in frames.size():
 		var f: Dictionary = frames[k]
@@ -481,7 +493,9 @@ func _chain() -> void:
 			groups[key] = []
 		(groups[key] as Array).append(xf)
 		if k < HI_LINKS and _meshes.has(key):
-			var fc: PackedVector3Array = (_meshes[key] as Mesh).get_faces()
+			if not link_faces.has(key):                           # (W42: read from the renderer once a link mesh, not once a link)
+				link_faces[key] = (_meshes[key] as Mesh).get_faces()
+			var fc: PackedVector3Array = link_faces[key]
 			for i in fc.size():
 				coll_faces.append(xf * fc[i])
 			_check("link %d" % k, xf.origin - Vector3.ONE * 2.2, xf.origin + Vector3.ONE * 2.2, 0.0)

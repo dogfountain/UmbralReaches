@@ -204,6 +204,30 @@ func _end_slide() -> void:
 	Sfx.loop_off(player._slide_sfx)
 
 
+## (W27, 30 Nov) the wanderer at Player.BODY_SCALE, once: the Visual rig, the collision capsule (radius, height, centre) and the
+## camera rig's height. Here, not in main.tscn, so every zz harness that builds a Player gets the same body.
+var _body_scaled := false
+
+
+func _scale_body() -> void:
+	if _body_scaled:
+		return
+	_body_scaled = true
+	var vis := player.get_node_or_null(^"Visual") as Node3D
+	if vis != null:
+		vis.scale = Vector3.ONE * Player.BODY_SCALE
+	var cam_rig := player.get_node_or_null(^"CameraRig") as Node3D
+	if cam_rig != null:
+		cam_rig.position.y *= Player.BODY_SCALE
+	var col := player.get_node_or_null(^"Collision") as CollisionShape3D
+	if col != null and col.shape is CapsuleShape3D:
+		var cap := col.shape.duplicate() as CapsuleShape3D
+		cap.radius *= Player.BODY_SCALE
+		cap.height *= Player.BODY_SCALE
+		col.shape = cap
+		col.position.y *= Player.BODY_SCALE
+
+
 func _set_capsule(h: float) -> void:
 	if player._col == null or not (player._col.shape is CapsuleShape3D):
 		return
@@ -438,7 +462,7 @@ func _land(was_grounded: bool, vy_before: float) -> void:
 	var impact := -vy_before
 	var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
 	if impact > Player.ROLL_LAND_V and not player._sliding and player._roll_t < 0.0 and (flat.length() > 2.5 or Input.is_action_pressed("dodge")):
-		player.evasion._land_roll(flat.normalized() if flat.length() > 0.1 else -player._visual.global_basis.z, flat.length())
+		player.evasion._land_roll(flat.normalized() if flat.length() > 0.1 else -player._visual.global_basis.z.normalized(), flat.length())
 		player.camera_ctl.kick(0.3)                                # rolled out: no speed lost
 	elif impact > Player.LAND_SLOW_V:
 		player._land_slow = clampf((impact - Player.LAND_SLOW_V) / 10.0, 0.0, 0.5 if impact < Player.ROLL_LAND_V else 0.75)

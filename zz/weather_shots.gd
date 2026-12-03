@@ -59,13 +59,17 @@ func _ready() -> void:
 		elif a.begins_with("--preset="):
 			Settings.quality_preset = int(a.trim_prefix("--preset="))      # in memory only (never saved)
 	_kinds = only.split(",") if only != "" else Kinds.KINDS.keys()
+	var bases: Array = views.duplicate()
 	var base: Array = views[0] if not views.is_empty() else []
 	views.clear()
 	for k: String in _kinds:
 		if _build <= 0.0:
-			var v := base.duplicate()
-			v[0] = k
-			views.append(v)
+			# every --stand in turn (two stands: <kind>_<stand>; one: <kind>, as before)
+			for bs: Array in bases:
+				var v := bs.duplicate()
+				v[0] = k if bases.size() == 1 else "%s_%s" % [k, bs[0]]
+				v.append(k)                      # v[5]: the kind (the name carries the stand)
+				views.append(v)
 			continue
 		var vb := base.duplicate()
 		vb[0] = k + "_built"
@@ -83,6 +87,7 @@ func _hold() -> void:
 	if i < 0 or i >= views.size():
 		return
 	var name_i := String(views[i][0])
+	var kind_i := String(views[i][5]) if (views[i] as Array).size() > 5 else name_i
 	var now := Time.get_ticks_msec() * 0.001
 	# free_shots hides every canvas layer (the HUD) each frame: the weather's lens (drops, frost, tint) is part of the look
 	if _lens == null:
@@ -100,8 +105,8 @@ func _hold() -> void:
 		if _build <= 0.0:
 			if d != null:
 				(d.events as Array).clear()
-				d.only = name_i                  # no other kind rolled in while this one is held
-				d.force(name_i)
+				d.only = kind_i                  # no other kind rolled in while this one is held
+				d.force(kind_i)
 			print("WXSHOT %s forced (director %s)" % [name_i, d != null])
 		elif name_i.ends_with("_built"):
 			var kind := name_i.trim_suffix("_built")
@@ -135,7 +140,7 @@ func _hold() -> void:
 		p.global_position = Vector3(at.x, _ground(at.x, at.z) + 0.05, at.z)
 		p.velocity = Vector3.ZERO
 	if _build <= 0.0 and _events:
-		_peak_event(name_i)
+		_peak_event(kind_i)
 	var done_k := (now - _t0) >= _need if _build > 0.0 else _since >= _hold_frames
 	if not done_k and wait < 2:
 		wait = 2

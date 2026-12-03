@@ -426,6 +426,12 @@ func _climb_tick(dt: float) -> void:
 		if p.is_grounded() and rt - rj > 1.2:
 			rj = -1.0
 	if rt > 9.0:
+		# what stands between him and the step, and what he stands on (30 Nov: name the blocker)
+		var sp := p.get_world_3d().direct_space_state
+		var fwd := Vector3(target.x - p.global_position.x, 0.0, target.z - p.global_position.z).normalized()
+		var hit_f := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.9, p.global_position + Vector3.UP * 0.9 + fwd * 1.5, Layers.WORLD | Layers.PROPS, [p.get_rid()]))
+		var hit_d := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.3, p.global_position - Vector3.UP * 1.0, Layers.WORLD | Layers.PROPS, [p.get_rid()]))
+		print("PLACES stuck: ahead %s, under %s" % [str((hit_f.collider as Node).get_path()) if hit_f else "nothing", str((hit_d.collider as Node).get_path()) if hit_d else "nothing"])
 		check("climbed %s step %d (stuck at %s, target %s, hanging %s)" % [id, ri, p.global_position.snapped(Vector3.ONE * 0.01), target.snapped(Vector3.ONE * 0.01), p.is_hanging()], false)
 		p.debug_drive(Vector3.ZERO)
 		Input.action_release("jump")

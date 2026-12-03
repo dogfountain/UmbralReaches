@@ -2,16 +2,15 @@ extends Node3D
 ## WHAT THE WEATHER LEAVES LYING (docs/world_aaa/weather_world.md): the few aftermaths that are objects, not a cover on the ground.
 ##   ROCK      volcanic tremors: the stone that fell (weather_play.gd's telegraphed rock) stays where it landed, in its crater of cracks
 ##             and dust (the cover map), with grit round it.
-##   SHARDS    starfall: a fallen star leaves a crater of glowing shards (the Star Crater's own Blender model, smaller), the star rime
-##             round it cooling over the night (the cover's glow).
-## In-house Blender models only (props/lore_rubble_*, wonders/star_crater_shards.glb), loaded once behind the
+##   STONE     starfall: a fallen star leaves its stone in the crater, dark basalt with cracks glowing and cooling over a minute
+##             (stone_glow.gdshader), the star rime round it cooling over the night (the cover's glow).
+## In-house Blender models only (props/lore_rubble_*), loaded once behind the
 ## loading cover. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const ROCKS := ["res://art/models/props/lore_rubble_a_m.glb", "res://art/models/props/lore_rubble_c_m.glb", "res://art/models/props/lore_rubble_d_m.glb"]      ## (the old rock_a / rock_b read as white low-poly balls)
 const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/props/lore_rubble_b_p.glb", "res://art/models/props/lore_rubble_c_p.glb"]
-const SHARDS := "res://art/models/wonders/star_crater_shards.glb"
 const MAX_ROCKS := 12
 const MAX_CRATERS := 6
 
@@ -28,7 +27,7 @@ func _ready() -> void:
 	name = "WeatherLitter"
 	top_level = true
 	_rng.randomize()
-	for p: String in ROCKS + GRIT + [SHARDS]:
+	for p: String in ROCKS + GRIT:
 		if ResourceLoader.exists(p):
 			_scenes[p] = load(p)
 
@@ -113,14 +112,30 @@ func rock(at: Vector3) -> void:
 	placed += 1
 
 
-## A fallen star's crater of shards.
+## A fallen star's stone in its crater: dark basalt with glowing cracks that cool over its minute (STONE_COOL s, as the bolts'
+## cooling light). (1 Dec: it was the Star Crater's shard cluster, which read as a white crystal spike standing in the crater.)
+const STONE_COOL := 75.0
+const GLOW := preload("res://core/weather/stone_glow.gdshader")
+static var _glow_mat: ShaderMaterial
 func crater(at: Vector3) -> void:
 	if _again(at):
 		return
 	_cull(_craters, MAX_CRATERS)
-	var n := _make(SHARDS, _rng.randf_range(2.6, 3.6))
+	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(1.3, 1.8))
 	if n == null:
 		return
-	n.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(n.scale), Vector3(at.x, RL.height_at(at.x, at.z) - 0.1, at.z))
+	_stone(n)
+	if _glow_mat == null:
+		_glow_mat = ShaderMaterial.new()
+		_glow_mat.shader = GLOW
+	var mis: Array[MeshInstance3D] = []
+	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = _glow_mat
+		mis.append(mi as MeshInstance3D)
+	n.create_tween().tween_method(func(v: float) -> void:
+		for mi in mis:
+			mi.set_instance_shader_parameter(&"heat", v), 1.0, 0.0, STONE_COOL)
+	var y := RL.height_at(at.x, at.z)
+	n.global_transform = Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3))).scaled(n.scale), Vector3(at.x, y - 0.25, at.z))
 	_craters.append(n)
 	placed += 1

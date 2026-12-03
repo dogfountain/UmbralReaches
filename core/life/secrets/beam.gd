@@ -129,6 +129,7 @@ static func material() -> ShaderMaterial:
 const BEAM_SHADER := """
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 instance uniform float len = 1.0;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -141,6 +142,8 @@ void fragment() {
 	float motes = smoothstep(0.78, 0.95, n(vec2(UV.x * 3.0, UV.y * 2.2 - TIME * 1.4))) * 0.8;
 	float flick = 0.88 + 0.12 * sin(TIME * 7.0 + UV.y * 3.0);
 	vec3 col = vec3(1.0, 0.46, 0.12) * (core * 0.9 + soft + motes * soft * 2.0) * ends * flick;
-	ALBEDO = col * 0.6;
+	vec4 o = add_rgba(col * 0.6);      // (the fade in ALPHA: a lit quad in mist otherwise, additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }
 """

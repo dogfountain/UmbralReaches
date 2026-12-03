@@ -32,6 +32,8 @@ var _env: Environment
 var _amb: Ambience
 var _fog_end := -1.0
 var _fog_col := Color.BLACK
+var _fog_w := Color.BLACK               ## the fog light as _fog last wrote it
+var _fog_k := 0.0                       ## and its lerp to FOG_COLD then
 var _lantern: OmniLight3D
 var _t := 0.0
 var _fog_dirty := true
@@ -77,8 +79,14 @@ func _fog() -> void:
 	if _fog_end < 0.0:
 		_fog_end = _env.fog_depth_end
 		_fog_col = _env.fog_light_color
+	elif not _env.fog_light_color.is_equal_approx(_fog_w):
+		# another's change since this last wrote (the weather's moon-white offset, coming or going: 1 Dec audit 7): un-lerped into the
+		# base, so the gloom never writes back a tint the weather has since taken off
+		_fog_col = (_env.fog_light_color - FOG_COLD * _fog_k) / (1.0 - _fog_k)
+	_fog_k = 0.55 * severity
+	_fog_w = _fog_col.lerp(FOG_COLD, _fog_k)
 	_env.fog_depth_end = lerpf(_fog_end, _fog_end * (1.0 - FOG_END_LOSS), severity)
-	_env.fog_light_color = _fog_col.lerp(FOG_COLD, 0.55 * severity)
+	_env.fog_light_color = _fog_w
 
 
 func _ambience() -> void:

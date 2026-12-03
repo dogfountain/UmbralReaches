@@ -13,13 +13,18 @@ extends SkeletonModifier3D
 ##     (core/anim/cloth_body.gd), swept between drawn frames, every particle and every row's and column's edge midpoint pushed
 ##     out of them each substep with friction (the legs carry the cloth, they never pass through it); not the staff (Luke, round
 ##     10: the narrower robe clears its carry);
-##   * the fronts: wrapped over each other (the inner right front kept OVERLAP_SEP under the outer left), sewn from the belt
-##     down to the knee (round 11), clasped loosely below it;
+##   * the fronts (round 14): the outer left front wrapped over the inner right one (the inner kept OVERLAP_SEP under the outer
+##     wherever they overlap), each front's edge buttoned to the cloth of the other front it lies on at rest; a button holds while
+##     the two lie within BUTTON_HOLD (.. BUTTON_HOLD_HEM) of each other and lets go beyond it (legs spread in the saddle): the fronts
+##     part, they do not stretch to a sheet;
 ##   * forces: gravity, the body's motion as inertia (a share of the hips' frame motion carried, the rest felt: it swings on
 ##     stops, turns, pivots, landings), air drag on each panel's face (it trails a run), the weather's wind with travelling
 ##     gusts and a flutter that grows in a gale (the legs block it: they are colliders), the back hem heavier against the air,
 ##     rain or snow making it heavier and limper (WandererMotion.soak);
-##   * a weak drive back toward the garment as cut and a maximum distance from it (no explosion).
+##   * a weak drive back toward the garment as cut and a maximum distance from it (no explosion);
+##   * in the saddle (W96, 2 Dec): the horse is five more colliders (its barrel, back, neck, the saddle's cantle and pommel:
+##     core/anim/robe_ride.gd) and the cut the cloth is driven to is the riding cut, carried by the saddle (his skeleton's
+##     frame), its rows free to bunch (no push back from a compression): level along each leg under the knee, across the croup.
 ## Stable from 30 to 144 Hz (fixed 60 Hz steps, drawn between the last two in the hips' frame), reset to the cut on a teleport, a
 ## respawn or a long stall.
 ## Round 10 (Luke: the solver under 0.3 ms of CPU a frame): the step runs on the GPU, a compute shader on the main
@@ -39,6 +44,7 @@ extends SkeletonModifier3D
 
 const ClothBody := preload("res://core/anim/cloth_body.gd")
 const RobeGrid := preload("res://core/anim/robe_grid.gd")
+const RobeRide := preload("res://core/anim/robe_ride.gd")
 const GLSL := "res://core/anim/robe_sim.glsl"
 
 const COLS := RobeGrid.COLS              ## particles round him (the garment is measured in core/anim/robe_grid.gd)
@@ -59,9 +65,22 @@ const DAMP_WET := 2.6
 const WIND_GAIN := 1.7                   ## the weather's wind on the panels against the air of his own travel (a gale streams the
                                          ## robe and ripples it; a run only trails it a little)
 const BACK_HEAVY := 2.0                  ## the back hem's weight against the air (the rows toward the hem, behind him)
-const OVERLAP_SEP := 0.03                ## m: the inner front kept this far under the outer where they overlap
+const OVERLAP_SEP := 0.018               ## m: the inner front kept this far under the outer where they overlap (the coat's own gap
+                                         ## there: wanderer_skirt.py GAP; more stood the outer front off the inner at rest)
+const BUTTON_SLACK := Vector2(0.004, 0.012)   ## m: a button's give before it pulls (under the belt, at the hem)
+const BUTTON_HOLD := Vector2(0.10, 0.22)      ## m apart: a button holds fully up to x and has let go at y, under the belt;
+const BUTTON_HOLD_HEM := Vector2(0.26, 0.45)  ## and at the hem (a walk's leading shin carries one front 15-25 cm out there: the fronts
+                                         ## parted to a V at every step; held, the other front goes with it. Knees in the saddle
+                                         ## are 50 cm apart: they still part)
+const BUTTON_FIRM := 0.6                 ## m: while his knees are together a button holds to this far apart (gone at 1.5 x): the fronts
+                                         ## are as good as sewn, as round 11's closed cloth was, in every stride, turn and strafe (held by
+                                         ## distance alone they flew open in a pivot). They are let go by the legs, not by the cloth:
+const OPEN_KNEES := Vector2(0.42, 0.54)  ## m between the knees across him (0.32 at rest, ~0.6 in the saddle): from x the buttons ease
+                                         ## to their own holds, all of it at y
+const BUTTON_COLS := 5                   ## the other front's columns from its edge a button may lie on
 const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel (a quarter of its weight)
-const FLAP := 0.05                       ## m/s2 per (m/s)^2 of wind: the ripples that run down the wind and make the cloth beat (robe_sim.glsl)
+const FLAP := 0.08                       ## m: the flutter's shake at the hem in a strong wind (W30: thrown as a force of it times its
+                                         ## frequency squared, so a storm's 4-5 m/s shakes the hem ~2 cm at 2.5-3 Hz, a gale ~6 cm at 5 Hz)
 const AERO := 0.3                        ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
 const DRIVE_TOP := 14.0
@@ -71,23 +90,25 @@ const MAXD_HEM := 0.9                    ## m: the most a hem particle may stray
 const INERTIA_LIN := 0.42                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
 const INERTIA_ANG := 0.45
 const BEND_COL := 0.25                   ## down the columns: softer (the hem swings and the wind ripples it)
+const BEND_EDGE := 0.7                    ## down the outer front's edge columns (the band): it hangs straight, it does not crumple
+const BAND_COLS := 3                     ## (the band is the outer front's first 10 cm: its edge column and the two beside it)
 const BEND := 0.45                       ## of a curvature error (along a row or down a column, against the cut's) taken out a pass
 const COMPRESS := 0.9                    ## how much of a compression the edges push back in one pass
 const THIGH_DROP := 0.35                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
                                          ## the hips into the coat's waist, where the coat hangs from the belt anyway)
 const STRETCH_LIM := 0.005               ## the last pass clamps every edge to its cut length + this
-const SEW_SLACK := 0.005                 ## m: the fronts are sewn from the belt down to the knee (round 11, Luke: "look at the front
-                                         ## legs": a soft clasp let them part over the thigh in a walk); they give this much there
-const CLASP_LOW := 0.4                   ## below the knee a clasp only: of its excess taken out a pass (soft: the colliders win)
-const CLASP_SLACK_LOW := 0.03            ## m: and its give before it pulls
 const THIGH_ROW := 2                     ## rows above this (the two just under the belt) let a thigh raised to the hip pass under
                                          ## them; the GPU push (core/anim/cloth_push.gdshaderinc) lays the wool on it there
-const LEG_PAD := {"UpperLeg": 0.03}     ## m: the thighs' colliders grown for the skirt (round 11): ClothBody fits them to the trousers'
-                                         ## inner surface, and the knee's wrap stood out of them through the cloth (the shins grown too
-                                         ## took the back's cloth forward)
+const LEG_PAD := {"UpperLeg": 0.03, "LowerLeg": 0.010, "Foot": 0.012}
+                                         ## m: the colliders grown for the skirt (round 11): ClothBody fits them to the trousers'
+                                         ## inner surface, and the knee's wrap stood out of them through the cloth (shins grown 3 cm
+                                         ## took the back's cloth forward). 2 Dec: the shins and heels a centimetre: the cloth lies on
+                                         ## a capsule at its particles, and between them its triangles cut a chord inside it: the
+                                         ## heel's back and the calf showed through the back of the skirt in a walk and the lunge
 const RESET_JUMP := 1.5                  ## m: the hips moving further than this in one drawn frame is a teleport
+const SNAP_OFF := 0.3                    ## m: ... and this far in the frame he leaves the saddle (put down at once, not climbing off)
 const MAXCOL := 24                       ## (the shader's colour batches and colliders: robe_sim.glsl MAXCOL, MAXC)
-const MAXC := 16
+const MAXC := 20
 const F_HF := 0                          ## the frame buffer's layout (vec4 index; robe_sim.glsl F_*)
 const F_RQ := 16
 const F_HC := 28
@@ -103,16 +124,35 @@ const F_DRAW := 43
 const F_H1 := 47
 const F_TUNE := 51
 const F_CAP := 54
-const F_SIZE := F_CAP + MAXC * 4
+const F_RIDE := F_CAP + MAXC * 4          ## x: the seat's weight (0 on foot .. 1 in the saddle), y: the drive, z/w: the croup's y/z
+const F_SX := F_RIDE + 1                 ## 4 substeps' skeleton (mat4): what carries the riding cut
+const F_SIZE := F_SX + 16
 
 
 var sk: Skeleton3D
+var _k := 1.0                            ## the skeleton's world scale (the wanderer's rig: Player.BODY_SCALE): the cut's lengths are
+                                         ## skeleton metres, the sim's are world metres
 var step_dt := 0.0                       ## the drawn frame's time, set by the owner before each skel.advance() (WandererClips.frame)
 var wind := Vector3.ZERO                 ## world m/s: the weather's wind with its gusts (WandererMotion.robe_wind)
 var turb := 0.0                          ## 0..1 the wind's turbulence (the flutter)
 var _wrap_k := 0.0                       ## the coat's clearance off the legs, by pace (0 walk .. 1 run)
 var _wrap_sent := -1.0
 var soak := 0.0                          ## 0..1 how wet the wool is
+const HORSE := 5                         ## the horse's capsules (RobeRide.capsules)
+const RIDE_IN := 3.0                     ## 1/s: the riding cut eased in as he sits, out as he gets down
+const RIDE_DRIVE := 2.5                  ## the drive toward the riding cut over the standing one's (a gallop's bounce stays a ripple)
+var saddle := Vector3.ZERO               ## the horse's barrel under him while he rides (CharacterRig.saddle: half width, its centre below
+                                         ## the pelvis, half length; the rig's metres; zero: on foot): its colliders and the riding
+                                         ## cut follow from it (core/anim/robe_ride.gd)
+var croup := Vector3.ZERO                ## the horse's croup against its saddle, world metres (CharacterRig.croup, set by Horse each frame):
+                                         ## the colliders' and the riding cut's back ends go with it (a gallop's beat drops the croup
+                                         ## a hand under the saddle: the saddle's back showed under the back hem)
+var _croup := Vector3.ZERO               ## the same in his skeleton's space, this frame
+var _saddle_on := false
+var _saddle_for := Vector3.ZERO          ## the barrel the riding cut and the capsules were last made for
+var _ride := 0.0                         ## 0 on foot .. 1 in the saddle (eased)
+var _ride_caps: Array = []
+var _sx0 := Transform3D.IDENTITY         ## the skeleton in the world, last stepped frame
 var live := false                        ## set up and stepping
 var enabled := true                      ## (a review may freeze it: the cut, rigid on the hips)
 var readback := false                    ## (the review: sync() reads the particles back into model_x; never in play)
@@ -121,7 +161,7 @@ var last_us := 0                         ## the main thread's share of the last 
 var rt_us := 0                           ## the render thread's share (upload the frame's buffer, record the dispatch)
 var reset_count := 0
 var dbg := 0                             ## (the review's switches: 1 no colliders, 2 no bending, 4 no tethers, 16 no final leash,
-                                         ## 32 no overlap rule, 64 no clasps or seam)
+                                         ## 32 no overlap rule, 64 no buttons)
 var model_x := PackedVector3Array()      ## the particles in the skeleton's (= the meshes') space as last read back (the review's twin)
 
 var _hips := -1
@@ -135,7 +175,8 @@ var _ea := PackedInt32Array()            ## the edges (rows, columns, both diago
 var _eb := PackedInt32Array()
 var _el := PackedFloat32Array()
 var _closed_rows := 0                    ## rows above the split's top: the seam between the last column and the first is sewn
-var _sew_y := 0.0                        ## m: the knee's height at rest: the fronts sewn above it, clasped below
+var _knees := PackedInt32Array()         ## the two knees' bones
+var _open := 0.0                         ## 0 knees together .. 1 spread (the saddle): how far the buttons are let go
 var _cap_bone := PackedInt32Array()      ## the colliders: bone, ends in the bone's rest frame, radius, side (1: a leg, the skirt
 var _cap_la := PackedVector3Array()      ## outside it; -1: an arm or a hand, the skirt inside it)
 var _cap_lb := PackedVector3Array()
@@ -204,8 +245,9 @@ func setup(skel: Skeleton3D, coats: Array, mats: Array) -> bool:
 	_hrest_o = sk.get_bone_global_rest(_hips).origin
 	_rest = grid["rest"]
 	_closed_rows = grid["closed"]
-	_sew_y = sk.get_bone_global_rest(sk.find_bone("LeftLowerLeg")).origin.y if sk.find_bone("LeftLowerLeg") >= 0 else 0.5
+	_knees = PackedInt32Array([sk.find_bone("LeftLowerLeg"), sk.find_bone("RightLowerLeg")])
 	_n = _rest.size()
+	_k = sk.global_basis.get_scale().y if sk.is_inside_tree() else 1.0
 	if _n != N:
 		return false
 	if not _build_constraints():
@@ -277,12 +319,12 @@ func _build_constraints() -> bool:
 		for k in COLS:
 			var i := r * COLS + k
 			_w[i] = 0.0 if r <= 1 else 1.0
-			maxd[i] = MAXD_HEM * pow(f, 0.6)
+			maxd[i] = MAXD_HEM * _k * pow(f, 0.6)
 			drive[i] = lerpf(DRIVE_TOP, DRIVE, pow(f, 0.35))
 			var l := 0.0
 			for rr in range(2, r + 1):
 				l += _rest[rr * COLS + k].distance_to(_rest[(rr - 1) * COLS + k])
-			tlen[i] = l
+			tlen[i] = l * _k
 			# the air's grip (round 10: the back's lower rows hang heavier: a head gale streamed the back panel off his legs)
 			var p := _rest[i] - _hrest_o
 			var back := smoothstep(0.2, 0.85, -p.z / maxf(Vector2(p.x, p.z).length(), 0.01))
@@ -296,7 +338,7 @@ func _build_constraints() -> bool:
 			return
 		_ea.append(a)
 		_eb.append(b)
-		_el.append(_rest[a].distance_to(_rest[b]))
+		_el.append(_rest[a].distance_to(_rest[b]) * _k)
 		var st := absi(a - b) == 1 or absi(a - b) == COLS or absi(a - b) == COLS - 1 and a / COLS == b / COLS
 		emid.append(1 if st and mini(a, b) >= THIGH_ROW * COLS else 0)
 	for r in ROWS:
@@ -328,8 +370,9 @@ func _build_constraints() -> bool:
 		ta.append(a)
 		tb.append(b)
 		tc.append(c)
-		tk.append(_rest[a] + _rest[c] - _rest[b] * 2.0)
-		tkk.append((BEND if absi(c - a) == 2 or absi(c - a) == COLS - 2 else BEND_COL) / ws)
+		tk.append((_rest[a] + _rest[c] - _rest[b] * 2.0) * _k)
+		var along_row := absi(c - a) == 2 or absi(c - a) == COLS - 2
+		tkk.append((BEND if along_row else (BEND_EDGE if b % COLS < BAND_COLS and b / COLS >= _closed_rows else BEND_COL)) / ws)
 	for r in ROWS:
 		var seam := r < _closed_rows
 		for k in COLS:
@@ -340,21 +383,38 @@ func _build_constraints() -> bool:
 				tri.call(r * COLS + (k + COLS - 1) % COLS, i, r * COLS + (k + 1) % COLS)
 			if r > 0 and r < ROWS - 1:
 				tri.call(i - COLS, i, i + COLS)
-	var ca := PackedInt32Array()
-	var cb := PackedInt32Array()
-	var cl := PackedFloat32Array()
-	var ck := PackedFloat32Array()
+	# the buttons (round 14): two an open row, the outer front's edge on the inner front's cloth under it and the inner front's
+	# edge on the outer front's cloth over it, each where it lies at rest (a point between two of the other front's particles).
+	# The old clasp tied the two EDGES together, which lie the overlap apart: it let them slide that far past each other.
+	var ca := PackedInt32Array()             # the edge's particle
+	var cb := PackedInt32Array()             # the two particles of the other front it lies between
+	var cc := PackedInt32Array()
+	var ct := PackedFloat32Array()           # where between them (0 at cb)
+	var cl := PackedFloat32Array()           # its length (the rest distance + the give)
+	var ch := PackedVector2Array()           # holds fully up to x apart, has let go at y
 	for r in range(_closed_rows, ROWS):
-		var a := r * COLS
-		var b := r * COLS + COLS - 1
-		if _w[a] + _w[b] > 0.0:
-			# sewn from the belt down to the knee (a hard joint: the length's last word keeps it too); clasped loosely below,
-			# where the coat opens over the shin and the boot at a full stride
-			var sewn := _rest[a].y > _sew_y
+		var f := clampf(float(r - 1) / FREE_ROWS, 0.0, 1.0)
+		for side in 2:
+			var a := r * COLS + (0 if side == 0 else COLS - 1)
+			var best := -1
+			var bt := 0.0
+			var bd := INF
+			for q in BUTTON_COLS - 1:
+				var b := r * COLS + (COLS - 1 - q if side == 0 else q)
+				var c := r * COLS + (COLS - 2 - q if side == 0 else q + 1)
+				var bc := _rest[c] - _rest[b]
+				var t := clampf((_rest[a] - _rest[b]).dot(bc) / maxf(bc.length_squared(), 1e-9), 0.0, 1.0)
+				var d := _rest[a].distance_to(_rest[b] + bc * t)
+				if d < bd:
+					bd = d
+					bt = t
+					best = q
 			ca.append(a)
-			cb.append(b)
-			cl.append(_rest[a].distance_to(_rest[b]) + (SEW_SLACK if sewn else CLASP_SLACK_LOW))
-			ck.append(1.0 if sewn else CLASP_LOW)
+			cb.append(r * COLS + (COLS - 1 - best if side == 0 else best))
+			cc.append(r * COLS + (COLS - 2 - best if side == 0 else best + 1))
+			ct.append(bt)
+			cl.append((bd + lerpf(BUTTON_SLACK.x, BUTTON_SLACK.y, f)) * _k)
+			ch.append(BUTTON_HOLD.lerp(BUTTON_HOLD_HEM, f) * _k)
 	var ecol := _colour([_ea, _eb])
 	var bcol := _colour([ta, tb, tc])
 	if ecol.is_empty() or bcol.is_empty():
@@ -367,7 +427,7 @@ func _build_constraints() -> bool:
 		nb = maxi(nb, c + 1)
 	# the constraint buffer: the header, the edges by colour, the bends by colour (two vec4 each), the clasps
 	var head := 2 + MAXCOL
-	var total := head + _el.size() + ta.size() * 2 + ca.size()
+	var total := head + _el.size() + ta.size() * 2 + ca.size() * 2
 	var cbuf := PackedByteArray()
 	cbuf.resize(total * 16)
 	var at := head
@@ -399,12 +459,16 @@ func _build_constraints() -> bool:
 		cbuf.encode_s32((1 + col) * 16 + 8, s0)
 		cbuf.encode_s32((1 + col) * 16 + 12, at)
 	var c0 := at
-	for e in ca.size():
+	for e in ca.size():                      # (two vec4 a button; a row's two run one after the other: robe_sim.glsl)
 		cbuf.encode_s32(at * 16, ca[e])
 		cbuf.encode_s32(at * 16 + 4, cb[e])
-		cbuf.encode_float(at * 16 + 8, cl[e])
-		cbuf.encode_float(at * 16 + 12, ck[e])
-		at += 1
+		cbuf.encode_s32(at * 16 + 8, cc[e])
+		cbuf.encode_float(at * 16 + 12, ct[e])
+		cbuf.encode_float(at * 16 + 16, cl[e])
+		cbuf.encode_float(at * 16 + 20, ch[e].x)
+		cbuf.encode_float(at * 16 + 24, ch[e].y)
+		cbuf.encode_float(at * 16 + 28, BUTTON_FIRM * _k)
+		at += 2
 	for v in [[0, ne], [4, nb], [8, c0], [12, ca.size()]]:
 		cbuf.encode_s32(v[0], v[1])
 	var hx := (1 + MAXCOL) * 16
@@ -412,7 +476,7 @@ func _build_constraints() -> bool:
 		cbuf.encode_s32(hx + v[0], v[1])
 	_cons_bytes = cbuf
 	var part := PackedFloat32Array()
-	part.resize(N * 12)
+	part.resize(N * 16)                       # (rest, prm, prm2, the riding cut: the cut itself until he rides)
 	for i in N:
 		part[i * 4] = _rest[i].x
 		part[i * 4 + 1] = _rest[i].y
@@ -423,6 +487,9 @@ func _build_constraints() -> bool:
 		part[(N + i) * 4 + 2] = drive[i]
 		part[(N + i) * 4 + 3] = aero[i]
 		part[(2 * N + i) * 4] = tlen[i]
+		part[(3 * N + i) * 4] = _rest[i].x
+		part[(3 * N + i) * 4 + 1] = _rest[i].y
+		part[(3 * N + i) * 4 + 2] = _rest[i].z
 	_part_bytes = part.to_byte_array()
 	return true
 
@@ -458,7 +525,7 @@ func _build_colliders() -> void:
 	var want := ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
 		"LeftToes", "RightToes", "LeftHand", "RightHand", "LeftLowerArm", "RightLowerArm"]
 	for c: Array in ClothBody.capsules(sk):
-		if not want.has(String(c[0])) or _cap_bone.size() >= MAXC:
+		if not want.has(String(c[0])) or _cap_bone.size() >= MAXC - HORSE:
 			continue
 		var bi := sk.find_bone(c[0])
 		if bi < 0:
@@ -475,13 +542,13 @@ func _build_colliders() -> void:
 		_cap_side.append(-1.0 if String(c[0]).ends_with("Hand") or String(c[0]).ends_with("Arm") else 1.0)
 		_cap_la.append(inv * ca)
 		_cap_lb.append(inv * (c[2] as Vector3))
-		_cap_r.append(float(c[3]) + float(LEG_PAD.get(String(c[0]).trim_prefix("Left").trim_prefix("Right"), 0.0)))
+		_cap_r.append((float(c[3]) + float(LEG_PAD.get(String(c[0]).trim_prefix("Left").trim_prefix("Right"), 0.0))) * _k)
 	# the lantern (28 Nov; Luke: "when the lamp goes inside the dress it seems to light those up"): it hangs from the left hand on a
 	# swinging chain bone and was no collider, so it swung into the skirt and lit the cloth from inside. Its body, the glass and
 	# frame (G_LanternFrame: 0.69 to 1.05 m up, 0.14 m across at rest), is one more capsule, outside like a hand
 	for lb in ["Cloth_lantern_0_1", "Prop_Lantern"]:
 		var li := sk.find_bone(lb)
-		if li < 0 or _cap_bone.size() >= MAXC:
+		if li < 0 or _cap_bone.size() >= MAXC - HORSE:
 			continue
 		var lr := sk.get_bone_global_rest(li)
 		var top := Vector3(lr.origin.x, minf(lr.origin.y + 0.16, 1.0), lr.origin.z)
@@ -493,18 +560,22 @@ func _build_colliders() -> void:
 		_cap_side.append(-1.0)
 		_cap_la.append(linv * top)
 		_cap_lb.append(linv * bot)
-		_cap_r.append(0.07)
+		_cap_r.append(0.07 * _k)
 		break
 	var nc := _cap_bone.size()
-	_ca0.resize(nc)                       # (each by name: a packed array put in an Array is a copy)
-	_cb0.resize(nc)
-	_ca1.resize(nc)
-	_cb1.resize(nc)
+	_ca0.resize(nc + HORSE)               # (each by name: a packed array put in an Array is a copy; + the horse's)
+	_cb0.resize(nc + HORSE)
+	_ca1.resize(nc + HORSE)
+	_cb1.resize(nc + HORSE)
+	for h in HORSE:
+		_cap_r.append(0.0)
+		_cap_side.append(2.0)             # (set with the saddle: RobeRide.capsules)
 
 
 # --- the step -----------------------------------------------------------------------------------------------------------
 
-## Back to the garment as cut, at rest on the hips as they are now (a teleport, a respawn).
+## Back to the garment as cut, at rest on the hips as they are now (a teleport, a respawn): in the saddle the seat's cut, on foot
+## the standing one, never the blend between (the next frame's reset, _process_modification).
 func reset() -> void:
 	_h_ok = false
 
@@ -543,14 +614,43 @@ func _process_modification() -> void:
 			var raise := smoothstep(ClothBody.THIGH_RAISE.x, ClothBody.THIGH_RAISE.y, (hq * _cap_dir[c]).angle_to((_cb1[c] - g.origin).normalized()))
 			if raise > 0.0:
 				_ca1[c] = _ca1[c].lerp(g * _cap_up[c], raise)
+	var riding := saddle.x > 0.0
+	# (W109, 2 Dec: in the frame he sat, the horse's five colliders came in round a skirt still hanging as on foot, inside the barrel,
+	# and threw it up and out for frames before it settled) taking the saddle starts the cloth again as the seat's cut, on him as he
+	# is now. Leaving it eases back to the standing cut down the climb off (no jump: the cloth is already round his legs), unless
+	# he was put off at once (dismount(false): travel, a fall, a respawn): then the standing cut, where he now stands
+	var switched := riding != _saddle_on and (riding or jump > SNAP_OFF)
+	if riding:                                # the horse under him, in his skeleton's own frame (the saddle carries it)
+		if saddle != _saddle_for:
+			_saddle_for = saddle
+			_ride_caps = RobeRide.capsules(saddle, _k)
+			RenderingServer.call_on_render_thread(_rt_ride.bind(RobeRide.cut(_rest, COLS, ROWS, saddle, _k)))
+		_croup = sx.basis.inverse() * croup
+		for h in HORSE:
+			var hc: Array = _ride_caps[h]
+			_ca1[nc + h] = sx * (hc[0] as Vector3)
+			_cb1[nc + h] = sx * ((hc[1] as Vector3) + (_croup if h < 2 else Vector3.ZERO))   # (the barrel's and the back's hind ends: the croup)
+			_cap_r[nc + h] = float(hc[2]) * _k
+			_cap_side[nc + h] = float(hc[3])
+			if not _saddle_on:
+				_ca0[nc + h] = _ca1[nc + h]
+				_cb0[nc + h] = _cb1[nc + h]
+	_saddle_on = riding
+	if not riding:
+		_croup = Vector3.ZERO
+	var to_cut := switched or not _h_ok or dt > 0.25 or jump > RESET_JUMP or not enabled
+	_ride = (1.0 if riding else 0.0) if to_cut else move_toward(_ride, 1.0 if riding else 0.0, RIDE_IN * maxf(dt, 0.0))
 	var gy := INF
 	for b in _foot_bones:
 		if b >= 0:
 			gy = minf(gy, (sx * sk.get_bone_global_pose(b)).origin.y)
 	var ground := (gy - 0.035) if gy != INF else sx.origin.y
+	if riding:
+		ground -= 1.2 * _k                    # (his feet are in the stirrups: the ground is far under them)
+		nc += HORSE
 	var mode := 0
 	var ns := 0
-	if not _h_ok or dt > 0.25 or jump > RESET_JUMP or not enabled:
+	if to_cut:                                # (a teleport, travel, a respawn, a stall, the saddle taken or left: no step across it)
 		mode = 2
 		_acc = 0.0
 		_h_ok = true
@@ -563,16 +663,24 @@ func _process_modification() -> void:
 			_acc = minf(_acc - ns * STEP, STEP * 0.999)
 	substeps_last = ns
 	if mode == 1:
-		_pack_step(ns, h1)
+		_pack_step(ns, h1, sx)
 	else:
 		_fb[F_PIVOT * 4 + 3] = 0.0
+		_put_xf(F_SX, sx)
 		if mode == 2:
 			_h0 = h1
+			_sx0 = sx
 	_fb[F_LIN * 4 + 3] = float(mode)
 	_put_xf(F_H1, h1)
 	_put_xf(F_H1I, h1.affine_inverse())
 	_put_xf(F_DRAW, sx.affine_inverse() * h1)
 	_put4(F_MISC2, ground, clampf(_acc / STEP, 0.0, 1.0), float(dbg), float(nc))
+	if _knees[0] >= 0 and _knees[1] >= 0:        # the knees apart across him (the skeleton's own metres): the buttons' release
+		var across := sk.get_bone_global_pose(_hips).basis.x.normalized()
+		var sep := absf((sk.get_bone_global_pose(_knees[0]).origin - sk.get_bone_global_pose(_knees[1]).origin).dot(across))
+		_open = lerpf(_open, smoothstep(OPEN_KNEES.x, OPEN_KNEES.y, sep), 1.0 - exp(-8.0 * maxf(dt, 0.0)))
+	_fb[(F_TUNE + 2) * 4 + 3] = _open
+	_put4(F_RIDE, smoothstep(0.0, 1.0, _ride), RIDE_DRIVE, _croup.y, _croup.z)   # (z, w: the croup, for the cut behind him)
 	for c in nc:
 		var o := F_CAP + c * 4
 		var a0 := _ca1[c] if mode != 1 else _ca0[c]
@@ -586,6 +694,7 @@ func _process_modification() -> void:
 			_cb0[c] = _cb1[c]
 	if mode == 1:
 		_h0 = h1
+		_sx0 = sx
 		_t += ns * STEP
 	RenderingServer.call_on_render_thread(_rt_step.bind(_fb.to_byte_array()))
 	last_us = Time.get_ticks_usec() - t_us
@@ -593,7 +702,7 @@ func _process_modification() -> void:
 
 ## The frame's steps: the hips' cut at each substep (and its turn and centre), the share of the frame's motion the cloth is
 ## carried by, the hips' velocity, the weather (the shader does the rest).
-func _pack_step(ns: int, h1: Transform3D) -> void:
+func _pack_step(ns: int, h1: Transform3D, sx: Transform3D) -> void:
 	var dt := ns * STEP
 	var vel_h := (h1.origin - _h0.origin) / dt
 	var dh := h1 * _h0.affine_inverse()
@@ -611,6 +720,7 @@ func _pack_step(ns: int, h1: Transform3D) -> void:
 		_put4(F_RQ + s * 3 + 2, rq.z.x, rq.z.y, rq.z.z, 0.0)
 		var hc := hf * _hrest_o
 		_put4(F_HC + s, hc.x, hc.y, hc.z, 0.0)
+		_put_xf(F_SX + s * 4, _sx0.interpolate_with(sx, float(s + 1) / ns))
 	_put4(F_CARRY, cq.x, cq.y, cq.z, cq.w)
 	_put4(F_PIVOT, _h0.origin.x, _h0.origin.y, _h0.origin.z, float(ns))
 	_put4(F_LIN, lin.x, lin.y, lin.z, 1.0)
@@ -720,6 +830,22 @@ func _rt_step(frame: PackedByteArray) -> void:
 	rd.compute_list_dispatch(cl, 1, 1, 1)
 	rd.compute_list_end()
 	rt_us = Time.get_ticks_usec() - t0
+
+
+## The riding cut for this horse into the particles' buffer (its fourth block).
+func _rt_ride(cut: PackedVector3Array) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or not _b_part.is_valid() or cut.size() != N:
+		return
+	var b := PackedFloat32Array()
+	b.resize(N * 4)
+	for i in N:
+		b[i * 4] = cut[i].x
+		b[i * 4 + 1] = cut[i].y
+		b[i * 4 + 2] = cut[i].z
+		b[i * 4 + 3] = 1.0
+	var bytes := b.to_byte_array()
+	rd.buffer_update(_b_part, 3 * N * 16, bytes.size(), bytes)
 
 
 func _rt_read() -> void:

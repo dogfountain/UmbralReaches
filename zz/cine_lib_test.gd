@@ -8,7 +8,6 @@ extends Node
 ##   - a scene whose line was already said is wordless (ctx "lines" false).
 ##   HOME=<scratch> godot --headless --path . res://zz/cine_lib_test.tscn
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
-const StoryScenes := preload("res://core/cine/cine_lib_story.gd")
 const NO_FLAG := ["ending_sky", "ending_door"]
 var bad := 0
 
@@ -79,7 +78,7 @@ func _scene(id: String, ctx: Dictionary) -> void:
 		for key: String in ["pos", "pos_to", "look", "look_to", "focus", "focus_to"]:
 			if s.has(key):
 				_spec(id, key, s[key], known)
-		for p: Variant in s.get("path", []):
+		for p: Variant in s.get("path", []) + s.get("look_path", []):
 			_spec(id, "path", p, known)
 	print("ok   %s  %.1f s, %d shots, %d subtitles" % [id, l, sc.shots.size(), sc.subs.size()])
 

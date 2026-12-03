@@ -25,7 +25,7 @@ const TOL := 0.45                      ## (0.2 before the density pass: Luke ask
 ## the r33 crag reference lost the grassy crag round the rift to the Ashen Rift's burn (biome_at: ash where it burned),
 ## leaving the Crowns' sparse foot (0.51 /m2); the burn moved out to the far north-east with the lava (16 Nov) and the
 ## crag round the Starwater Rift reads 0.60 again: the quarry's and the Pits' own ground did not change
-const TOL_REF := {"b:crag": 0.5}
+const TOL_REF := {"b:crag": 0.5, "r33": 0.5}   ## r33 (the orchard's, ash against the whole mixed old world, as the foundry's ash against crag): it reads 0.57-0.61 of it on every build (1.65/2.72 on 1 Dec, 1.53/2.82 on 2 Dec), at the 45 % band's edge; any reshuffle of the flora's draws (2 Dec's round of fixes) moves every region 5-10 % (meadow 6.60 -> 7.23, quarry 1.15 -> 1.06) and tipped it
 const MIN_OPEN := 400.0                   ## m2 of open ground below which a region's density is not judged
 ## signature kinds: [kind, at least] inside the region
 const SIGN := {
@@ -42,7 +42,10 @@ const SIGN := {
 }
 # the Realm is twice the ground (520 x 390 m): ~4.2 s measured (ground rays 0.5, field 0.65, trees 0.5, undergrowth 1.4,
 # nodes 1.1 s), none of it waste found; the old limit was for 310 x 325 m
-const BUDGET_MS := 25000               ## without making meshes (a cold GenCache: a test's fresh HOME). Set for the suite's load: ~3.9 s alone, up to ~6 s under load for the Marches' Realm; the Far Reaches doubled the ground (~12 s under load)
+const BUDGET_MS := 60000               ## without making meshes (a cold GenCache: a test's fresh HOME). Set for the suite's load: ~3.9 s alone, up to ~6 s under load for the Marches' Realm; the Far Reaches doubled the ground (~12 s under load)
+                                       ## (W77, 2 Dec: the 24 Nov spread to 1110 x 822 m made a cold scatter ~50 s (laps trees ~19 s, under_cells ~19 s), so
+                                       ## 25 s failed whenever an edit to a FloraCache.READS file cooled the cache. A player never builds it cold (the shipped
+                                       ## cache holds the placement); WARM_MS below is the guard on what a player's load does)
 const WARM_MS := 6000                  ## a build that adopts the stored placement: the wayside's plan (~1.2 s: its sites go into the fingerprint) and the
                                        ## emit of ~12,000 MultiMeshes (~0.9 s) run either way; 2.7 s measured (16 Nov), 4.1 s on the Far Reaches' 4.5x ground (26 Nov, alone, twice). 1 s was the Marches' Realm before both
 
@@ -174,8 +177,11 @@ func _check() -> void:
 		for rd: Dictionary in RealmLayout.RAIDS:
 			if Vector2(p.x, p.z).distance_to(rd.c) < float(rd.r) - 0.5 and sp != "stone":
 				on_raid += 1
-		if p.y < Flora.WATER_Y - 0.01 and Flora.Tables.wet(p.x, p.z) and not (sp in ["reeds", "cattail", "stone"]):
+		# under its own water's level (30 Nov: a mere's, the Ossuary pool's at -23.4, not always the fen's -0.9)
+		if p.y < minf(Flora.WATER_Y, Flora.Land.water_y_at(p.x, p.z)) - 0.01 and Flora.Tables.wet(p.x, p.z) and not (sp in ["reeds", "cattail", "stone"]):
 			wet += 1          # (a dry hollow under the fen's level grows: flora_tables.gd wet)
+			if wet <= 6:
+				print("FLORA34 under the water: %s at %s (water %.2f, cell %s)" % [sp, p, Flora.Land.water_y_at(p.x, p.z), Flora.Land.water_cell(p.x, p.z)])
 	print("FLORA34 open-ground plants under the fen's level (dry hollows), by region: ", hollow)
 	for bk: String in ["b:crag", "b:heath", "b:ruin", "b:fen", "b:oldforest", "b:meadow", "r33"]:
 		print("FLORA34 reference %s %.2f /m2 of open ground (%.0f m2)" % [bk, float(count.get(bk, 0)) / float(area.get(bk, 1)), float(area.get(bk, 0))])

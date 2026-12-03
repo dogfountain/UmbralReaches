@@ -474,9 +474,9 @@ MAKERS = {"oak": make_oak, "birch": make_birch, "pine": make_pine, "willow": mak
 # 25 Nov (Luke's 10x triangle order): a quarter of the anchors, every card 2 triangles (1 row, was 2), 8-sided trunks, fewer limb rings,
 # the thin twigs left to the leaf cards: oak LOD0 10.8k -> ~1.1k triangles, LOD1 3.4k -> ~0.35k, LOD2 1.1k -> ~0.11k
 MAX_CARDS = {"oak": 130, "willow": 88, "pine": 90, "yew": 80, "birch": 88, "windtree": 62, "sapling": 36, "fruit": 44}   # (26 Nov: ~12 % fewer)
-BARK_BUDGET = (650, 130, 30)
+BARK_BUDGET = (None, 130, 30)   # 1 Dec (Luke, AAA bar): LOD0 has no budget: every twig that carries a card is drawn (bark_mesh)
 PR = [1.0]
-STRIDE = (4, 6, 9)          # every n-th point of a limb per LOD
+STRIDE = (2, 6, 9)          # every n-th point of a limb per LOD (LOD0 every 2nd: bark_mesh)
 
 
 # 26 Nov (the 144 fps order): the share of each leaf-atlas cell that holds leaf, (across from, across to, along from, along to),
@@ -518,6 +518,9 @@ def bark_mesh(T, lod, prune=1.0):
     lo, hi = crown_box(T)
     cc = (lo + hi) * 0.5
     crad = (hi - lo) * 0.5
+    wood = []                                               # LOD0's limbs: every LOD's cards are seated on them (leaf_mesh, on_wood), so a
+    if lod == 0:                                            # far crown keeps its near shape (LOD1's bark is little more than the trunk)
+        T.wood = wood
     for br in T.branches:
         lv = br.level if not br.root else 1
         sides = SIDES[min(lv, 3)][lod]
@@ -529,9 +532,12 @@ def bark_mesh(T, lod, prune=1.0):
             continue
         r_scale = br.radii[0]
         if lod == 0:
-            sides = max(sides, min(7, int(r_scale * 9) + 3)) if lv == 0 else min(sides, max(3, int(r_scale * 20) + 3))
-            if (lv >= 2 and r_scale < 0.03 * prune) or (lv == 1 and r_scale < 0.02 * prune):
-                continue                                    # (twigs: the leaf cards hold them)
+            r_scale = max(r_scale, LEAFY_R) if getattr(br, "leafy", False) else r_scale
+            # 1 Dec (Luke: "leaves are floating"; the 25 Nov budget pruned the twigs the cards hang on and drew the rest 3-sided):
+            # every limb is drawn round enough to read up close, a leaf-bearing twig always, a bare one down to 1 cm
+            sides = max(8, min(10, int(r_scale * 9) + 6)) if lv == 0 else max(4 if r_scale < 0.02 else 5, min(8, int(r_scale * 40) + 5))
+            if lv >= 2 and r_scale < 0.01 and not getattr(br, "leafy", False):
+                continue
         elif lod >= 1 and lv > 0 and r_scale < 0.05 * (lod * 2 + 1) * prune:
             continue
         pts = br.pts
@@ -544,6 +550,14 @@ def bark_mesh(T, lod, prune=1.0):
             idxmap = keep
         else:
             idxmap = list(range(len(pts)))
+        if lod == 0 and getattr(br, "leafy", False):
+            radii = [max(r, LEAFY_R) for r in radii]         # a twig that holds cards reads from below at night (Pilot x2.4: 5 cm)
+        if lod == 0 and not br.cap and not br.root and len(pts) > 1:
+            # a limb ends in a tapered point, not a sawn-off ring (a broken limb, br.cap, keeps its stub)
+            d = (pts[-1] - pts[-2]).normalized()
+            pts = list(pts) + [pts[-1] + d * max(radii[-1] * 2.5, 0.02)]
+            radii = list(radii) + [radii[-1] * 0.08]
+            idxmap = list(idxmap) + [idxmap[-1]]
         is_trunk = getattr(br, "trunk", False)
         prof = T.trunk_prof(pts) if is_trunk else (lambda k, a, d, p=pts: 1.0 + 0.08 * F.n3(p[k] + d * 0.3, 2.3, T.v))
 
@@ -564,8 +578,26 @@ def bark_mesh(T, lod, prune=1.0):
             return F.clamp(m * (0.55 + 0.45 * F.n3(p, 1.7, 3.0 + T.v)))
 
         wfn = (lambda k, br=br: br.weight(idxmap[k]))
+        if not br.root:
+            wood.append((pts, radii, [br.weight(i) for i in idxmap], br.phase))
+        if is_trunk:
+            # 2 Dec (the model review: willow, windtree, snag: the trunk's first ring sat across its lean, its high side out of the
+            # ground on a slope, and the open stem showed its hollow): the stem goes on straight down and closes in a rounded foot
+            sink = pts[0] - V((0, 0, 0.6))
+            pts = [sink - V((0, 0, 0.35)), sink] + list(pts)
+            radii = [radii[0] * 0.04, radii[0] * 0.85] + list(radii)
+            idxmap = [idxmap[0], idxmap[0]] + list(idxmap)
+            prof = T.trunk_prof(pts)
+        elif br.parent is not None and not br.root and len(pts) > 1:
+            # 2 Dec (the model review: snag_0's top, windtree_1: a limb stood 3-5 cm clear of the one it grows from, where the
+            # parent's drawn line (every STRIDE-th point) cuts the corner its base sat on): each limb starts back inside its parent
+            d0 = (pts[1] - pts[0]).normalized()
+            pts = [pts[0] - d0 * (radii[0] + 0.08)] + list(pts)
+            radii = [radii[0]] + list(radii)
+            idxmap = [idxmap[0]] + list(idxmap)
+            prof = (lambda k, a, d, p=pts: 1.0 + 0.08 * F.n3(p[k] + d * 0.3, 2.3, T.v))
         F.sweep(mb, pts, radii, sides, tile=tile, weight=wfn, phase=br.phase, level=min(lv, 3), ao=ao, moss=moss,
-                prof=prof, cap=br.cap or (lv >= 1 and not br.root and lod == 0 and radii[-1] > 0.04))
+                prof=prof, cap=br.cap or (lv >= 1 and not br.root and lod > 0 and radii[-1] > 0.04))
     return mb
 
 
@@ -576,9 +608,33 @@ def crown_box(T):
     return lo, hi
 
 
+def on_wood(T, p, sway):
+    """`p` and its sway seated on the nearest limb LOD0 draws at least SEAT_R thick (T.wood, set by bark_mesh), when it is more than
+    SEAT_GAP off it. 1 Dec (Luke, Corvin's Mere: "these trees are broken, leaves are floating"): the 25 Nov budget pruned the twigs
+    the anchors grow on (oak_0's a median 0.7 m, to 3.9 m, off any drawn wood; pine_0's 1.0 m) and the willow strands were thrown up
+    to 1.4 m off theirs. LOD0 now draws every leaf-bearing twig (mark_leafy); this keeps each card and strand top on wood, with
+    that wood's own sway, and seats the far LODs' cards where LOD0's are."""
+    best, q, sw = float("inf"), None, sway
+    for pts, rs, ws, ph in getattr(T, "wood", ()):
+        for i in range(len(pts) - 1):
+            if rs[i] + rs[i + 1] < 2.0 * SEAT_R:
+                continue
+            a, ab = pts[i], pts[i + 1] - pts[i]
+            t = F.clamp((p - a).dot(ab) / max(ab.length_squared, 1e-9))
+            d = (a + ab * t - p).length
+            if d < best:
+                best, q, sw = d, a + ab * t, (F.lerp(ws[i], ws[i + 1], t), ph)
+    return (p, sway) if q is None or best <= SEAT_GAP else (q, sw)
+
+
+SEAT_GAP = 0.02
+LEAFY_R = 0.02                  # the thinnest a leaf-bearing twig is drawn at LOD0 (bark_mesh)
+SEAT_R = LEAFY_R                # (every leaf-bearing twig is drawn at least this thick: a card stays on its own twig, off only its tip)
+
+
 def leaf_mesh(T, lod):
     """Cards on the leaf anchors. LOD1 keeps 45 % of the anchors (x1.35), LOD2 16 % (x2.1): chosen by a spatial hash
-    so the kept ones spread evenly over the crown."""
+    so the kept ones spread evenly over the crown. Every card is seated on LOD0's wood (on_wood)."""
     mb = F.MB()
     if not T.leaves:
         return mb
@@ -616,6 +672,7 @@ def leaf_mesh(T, lod):
         hsh = ((hash_str("%d" % i) >> 3) % 1000) / 1000.0
         if hsh >= keep_p and not (kind == "tuft"):
             continue
+        p, sway = on_wood(T, p, sway)
         s = rng.uniform(*cfg["size"]) * grow_k
         q = V(((p.x - c.x) / rad.x, (p.y - c.y) / rad.y, (p.z - c.z) / rad.z))
         occl = F.clamp(0.25 + 0.75 * min(q.length, 1.0) ** 0.8)
@@ -654,8 +711,9 @@ def leaf_mesh(T, lod):
                 sd = V((math.cos(ra), math.sin(ra), 0))
                 ln = s * rng.uniform(0.6, 1.2) * (0.55 + 0.6 * rr)
                 off = V((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) * s * 0.25 + outw * (0.15 + 0.5 * rr)
-                card1(mb, p + off + V((0, 0, ln * 0.08)), V((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), -1)), sd, ln, rect,
-                       bend=-0.06, sway=sway, flutter_phase=rng.random(), occl=occl, normal_fn=nfn, tint=tint, width=0.34, held=0.05)
+                top, sway_k = on_wood(T, p + off, sway)          # each strand hangs from the limb, not from the air beside it
+                card1(mb, top, V((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), -1)), sd, ln, rect,
+                       bend=-0.06, sway=sway_k, flutter_phase=rng.random(), occl=occl, normal_fn=nfn, tint=tint, width=0.34, held=0.05)
             if cfg.get("dome") and k % 1 == 0 and rng.random() < 0.6:
                 up = (outw * 0.4 + V((0, 0, 0.8)) + V((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))).normalized()
                 side, _ = F.ortho_frame(up)
@@ -736,7 +794,28 @@ def capsules(T):
 def grow_tree(tid):
     T = Tree(tid)
     MAKERS[T.species](T)
+    mark_leafy(T)
     return T
+
+
+def mark_leafy(T):
+    """Flag each limb that holds a leaf anchor (the nearest limb to it) and its parents: LOD0 draws them all, whatever their size."""
+    limbs = [b for b in T.branches if not b.root]
+    for b in T.branches:
+        b.leafy = False
+    for L in T.leaves:
+        p = L[0]
+        best, hit = 1e9, None
+        for b in limbs:
+            for i in range(len(b.pts) - 1):
+                a, ab = b.pts[i], b.pts[i + 1] - b.pts[i]
+                t = F.clamp((p - a).dot(ab) / max(ab.length_squared, 1e-9))
+                d = (a + ab * t - p).length_squared
+                if d < best:
+                    best, hit = d, b
+        while hit is not None and not hit.leafy:
+            hit.leafy = True
+            hit = hit.parent
 
 
 def build(tid):
@@ -750,7 +829,7 @@ def build(tid):
     for lod in range(3):
         bm = bark_mesh(T, lod)
         for _ in range(12):                                 # the bark's triangle budget per LOD: thin limbs go until it holds
-            if bm.tris() <= BARK_BUDGET[lod]:
+            if BARK_BUDGET[lod] is None or bm.tris() <= BARK_BUDGET[lod]:
                 break
             PR[0] *= 1.3
             bm = bark_mesh(T, lod, PR[0])

@@ -28,7 +28,7 @@ from flora_lib import Vector as V
 
 BIOMES = ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
 KINDS = {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 2, "cattail": 1, "shrub": 3, "bramble": 2, "gorse": 2,
-         "deadbush": 2, "stump": 3, "log": 3, "roots": 1}
+         "deadbush": 2, "stump": 3, "log": 3, "roots": 1, "flowers": 4, "litter": 1, "moss": 1, "ashdrift": 1}
 GCOLS, GROWS = 4, 2
 CHEAP = True              # 25 Nov, Luke's 10x triangle order: tufts are crossed cards of the clump cells, the rest low-poly (see below)
 
@@ -270,6 +270,37 @@ def stems(mb, rng, n, h, r0, spread=0.5, tint=(1, 1, 1), arch=0.0, npts=3, sides
 
 # --- the variants ----------------------------------------------------------------------------------------------------
 
+FLOOR_N = 2                # the floor atlas (flora_cards.py FLOOR): 2 x 2 cells: 0 flowers, 1 litter, 2 moss, 3 ash
+
+
+def floor_cards(mb, rng, cell, n, size, *, flat, tint, glow=0.0, spread=0.6):
+    """Cards of the floor atlas (1 Dec, the model check's family 7: the code drew these on the realm foliage atlas). Upright: crossed
+    pairs at a few roots (wildflowers, swaying from their tips). Flat: `n` cards lying a hair over the ground at random turns, no sway."""
+    rect = F.cell_rect(cell, FLOOR_N, FLOOR_N)
+    for i in range(n):
+        r = spread * math.sqrt(rng.random())
+        a = rng.uniform(0, 2 * math.pi)
+        root = V((math.cos(a) * r, math.sin(a) * r, 0.0))
+        sz = size * rng.uniform(0.8, 1.15)
+        ph = rng.random()
+        c0 = len(mb.c0)
+        if flat:
+            fw = V((math.cos(a + 1.1), math.sin(a + 1.1), 0.0))
+            sd = V((-fw.y, fw.x, 0.0))
+            F.card(mb, root - fw * sz * 0.5 + V((0, 0, 0.012 + 0.006 * i)), fw, sd, sz, rect, bend=0.0, segs=1, sway=(0.0, ph),
+                   occl=1.0, normal_fn=lambda p: V((0, 0, 1)), width=1.0)
+        else:
+            for k in range(2):
+                sd = V((math.cos(a + k * 1.57), math.sin(a + k * 1.57), 0))
+                F.card(mb, root + V((0, 0, -0.02)), V((0, 0, 1)), sd, sz, rect, bend=0.08, segs=1 if CHEAP else 2, sway=(0.6, ph),
+                       flutter_phase=ph, occl=1.0, normal_fn=lambda p: V((0, 0, 1)), width=1.0)
+        for j in range(c0, len(mb.c0)):
+            fl = mb.c0[j][0]
+            mb.c0[j] = (1.0, 0.0, glow, 0.0)
+            mb.col[j] = tint
+            mb.w[j] = ((0.0 if flat else min(1.0, 0.2 + 0.8 * fl)), ph)
+
+
 def make(kind, v, rng):
     """-> (leaf/ground MB, its material kind 'ground' | 'leaf', stems MB or None, bark kind, height, spread)"""
     g = F.MB()
@@ -359,6 +390,16 @@ def make(kind, v, rng):
                 sub.c0[i] = (0.85, 0.0, 0.0, 0.0)
             g.merge(sub)
         return g, "ground", None, bark, 1.9, 0.6
+    # the floor atlas's kinds (1 Dec): wildflowers, leaf litter, moss, ash drifts (flora_cards.py FLOOR); material "floor"
+    if kind == "flowers":
+        tints = [(1.0, 1.0, 1.0), (1.05, 0.95, 1.1), (1.1, 1.0, 0.85), (0.95, 1.05, 1.0)]
+        floor_cards(g, rng, 0, 2 + v % 2, 0.5, flat=False, tint=F.hcol(tints[v], 0.9), spread=0.45)
+        return g, "floor", None, bark, 0.5, 0.7
+    if kind in ("litter", "moss", "ashdrift"):
+        cell = {"litter": 1, "moss": 2, "ashdrift": 3}[kind]
+        floor_cards(g, rng, cell, 3, 1.3 if kind != "moss" else 1.0, flat=True, tint=(1.0, 1.0, 1.0),
+                    glow=0.6 if kind == "ashdrift" else 0.0, spread=0.5)
+        return g, "floor", None, bark, 0.05, 1.0
     # the wood on the ground (easy models, 25 Nov): stumps, fallen logs and exposed roots, bark sweeps with the moss channel on their
     # up faces, no sway (weight 0: the wind leaves dead wood alone); META's z is the collision radius (FloraAssets reads it for these)
     if kind in ("stump", "log", "roots"):
@@ -435,7 +476,8 @@ def make(kind, v, rng):
 def build(kind):
     F.reset()
     mats = {"ground": F.card_material("flora_ground", "flora_ground", glow=(1.0, 0.45, 0.12)),
-            "leaf": F.card_material("flora_leaf", "flora_leaf", glow=(0.45, 1.0, 0.85))}
+            "leaf": F.card_material("flora_leaf", "flora_leaf", glow=(0.45, 1.0, 0.85)),
+            "floor": F.card_material("flora_floor", "flora_floor", glow=(1.0, 0.45, 0.12))}
     objs = []
     stats = {}
     for v in range(KINDS[kind]):

@@ -602,11 +602,21 @@ def export_glb(path, objs):
         o.hide_set(False)
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
+    # the exporter flattens a texture-driven emission strength (the charred bark's cracks) to its constant 6, so fruit_* and
+    # snag_2 came out solid orange trunks (model review, 1 Dec): the file carries no emission (the game's bark_charred.tres
+    # glows the cracks); restored after, so the review renders keep their embers
+    lit = [m.node_tree.nodes["Principled BSDF"] for m in bpy.data.materials if m.node_tree and "Principled BSDF" in m.node_tree.nodes
+           and m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].is_linked]
+    keep = [tuple(b.inputs["Emission Color"].default_value) for b in lit]
+    for b in lit:
+        b.inputs["Emission Color"].default_value = (0, 0, 0, 1)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
                               export_texcoords=True, export_normals=True, export_tangents=False, export_materials="EXPORT",
                               export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
                               export_attributes=False, export_extras=False, export_cameras=False, export_lights=False,
                               export_animations=False, export_skins=False, export_morph=False)
+    for b, c in zip(lit, keep):
+        b.inputs["Emission Color"].default_value = c
     print("FLORA exported", os.path.relpath(path, ROOT), os.path.getsize(path) // 1024, "KB",
           {o.name: tris(o) for o in objs if o.type == "MESH"})
 

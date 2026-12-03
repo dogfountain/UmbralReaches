@@ -30,9 +30,12 @@ const WARM_LIFT := 1.25
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
-	&"beacon": [1.0 * WARM_LIFT, 1.4, 0.78],     # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
+	&"beacon": [1.25 * WARM_LIFT, 1.4, 1.1],     # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
 	                                             # brazier a speck with no light on its stones under the moon; the AAA pass: range 1.3 -> 1.4,
 	                                             # attenuation 0.9 -> 0.78, so the pool holds its warmth to its edge instead of a hot disc)
+	                                             # (1 Dec, Luke: "why does light weirdly project onto the trees": at 0.78 a crown 6-8 m off
+	                                             # took half the pool's light, shadowless, cut hard at the 13.75 m range: 1.1 with x1.25
+	                                             # energy holds the pool to 2 m, a crown at 6 m takes 65 %, at 8 m half, and the edge fades)
 	&"fill": [1.35, 1.2, 1.0],
 	&"lava": [1.18, 1.12, 1.0],
 	&"river": [1.08, 1.05, 1.15],

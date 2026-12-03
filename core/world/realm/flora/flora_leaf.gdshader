@@ -133,7 +133,13 @@ void fragment() {
 	vec2 uv_dx = dFdx(UV);
 	vec2 uv_dy = dFdy(UV);
 	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
+	float lod_k = 1.0;
+	if (v_lodd > FLORA_LOD_SMOOTH) {
+		lod_k = flora_lod_keep(v_lodd);       // far: the cards erode by their own soft alpha (both LODs drawn across the band)
+		if (lod_k <= 0.0) {
+			discard;
+		}
+	} else if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec4 t = textureGrad(albedo_tex, UV, uv_dx, uv_dy);
@@ -149,7 +155,7 @@ void fragment() {
 	// free end (the cell's top) is cut ragged per strand column so a curtain ends in tails, not a hem.
 	vec2 cl = UV * 4.0;
 	bool moss = !impostor && floor(cl) == vec2(1.0, 2.0);
-	float a0 = clamp(t.a * (1.0 + lod * mip_boost * (moss ? 0.2 : 1.0)), 0.0, 1.0) * (impostor ? 1.0 : edge);
+	float a0 = clamp(t.a * (1.0 + lod * mip_boost * (moss ? 0.2 : 1.0)), 0.0, 1.0) * (impostor ? 1.0 : edge) * mix(0.35, 1.0, lod_k);
 	if (moss) {
 		vec2 cf = fract(cl);
 		float col = floor(cf.x * 40.0);

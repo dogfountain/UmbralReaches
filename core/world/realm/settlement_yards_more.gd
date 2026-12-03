@@ -39,13 +39,13 @@ static func _well(k: WK, o: Vector3, b: Basis, v: int) -> void:
 	match v:
 		0:                                                            # a roofed well with a windlass
 			for s: float in [-1.0, 1.0]:
-				k.tube("wood_big", o + b * Vector3(s * 1.0, 0.0, 0.0), o + b * Vector3(s * 1.0, 2.3, 0.0), 0.07, 0.06, 5, false, 0.7)
+				k.tube("wood_big", o + b * Vector3(s * 1.0, 0.0, 0.0), o + b * Vector3(s * 1.0, 2.3, 0.0), 0.07, 0.06, 5, true, 0.7)
 				k.kit.box("wood_big", o + b * Vector3(s * 0.55, 2.55, 0.0), Vector3(1.4, 0.07, 1.5), b * Basis(Vector3.BACK, s * 0.5), false, 0.65)
 			k.beam("wood_big", o + b * Vector3(-1.0, 1.7, 0.0), o + b * Vector3(1.0, 1.7, 0.0), 0.09, 0.09, false, 0.65)
 			Dress.rope(k, o + b * Vector3(0.0, 1.7, 0.0), o + b * Vector3(0.0, 0.75, 0.0), 0.0, 0.015, "wood_big", 3)
 			k.tube("wood_big", o + b * Vector3(0.0, 0.5, 0.0), o + b * Vector3(0.0, 0.8, 0.0), 0.12, 0.1, 6, false, 0.7)
 		1:                                                            # a sweep: a forked post and a long pole, a stone to balance it
-			k.tube("wood_big", o + b * Vector3(1.3, 0.0, 0.0), o + b * Vector3(1.3, 2.9, 0.0), 0.09, 0.07, 5, false, 0.7)
+			k.tube("wood_big", o + b * Vector3(1.3, 0.0, 0.0), o + b * Vector3(1.3, 2.9, 0.0), 0.09, 0.07, 5, true, 0.7)
 			k.beam("wood_big", o + b * Vector3(2.4, 2.1, 0.0), o + b * Vector3(-0.9, 3.3, 0.0), 0.07, 0.07, false, 0.65)
 			k.kit.box("stone_big", o + b * Vector3(2.4, 1.8, 0.0), Vector3(0.4, 0.4, 0.4), b, false, 0.8)
 			Dress.rope(k, o + b * Vector3(-0.8, 3.25, 0.0), o + b * Vector3(-0.5, 0.9, 0.0), 0.1, 0.015, "wood_big", 4)
@@ -114,12 +114,10 @@ static func _geese(k: WK, o: Vector3, b: Basis, v: int) -> void:
 	k.prop_xf("yard_hurdles", Transform3D(b, o))                  # easy models: the woven hurdle ring (tools/blender/easy/fences.py)
 	k.kit.box("wood_big", o + b * Vector3(-0.8, 0.15, 0.3), Vector3(0.9, 0.3, 0.3), b, false, 0.75)
 	k.kit.box("chalk", o + b * Vector3(0.7, 0.08, -0.3), Vector3(0.8, 0.16, 0.7), b * Basis(Vector3.UP, 0.3 * float(v)), false, 0.85)
-	for i in 3 + v:                                                   # the geese: a pale body, a neck and a head
+	for i in 3 + v:                                                   # the geese (30 Nov: modelled, tools/blender/yard_animals.py), heads up or grazing
 		var gp := o + b * Vector3(rng_f(i, v) * 1.1, 0.0, rng_f(i + 7, v) * 0.9)
 		var gb := Basis(Vector3.UP, float(i) * 1.9)
-		k.kit.box("chalk", gp + Vector3.UP * 0.32, Vector3(0.28, 0.24, 0.5), gb, false, 0.88)
-		k.kit.box("chalk", gp + gb * Vector3(0.0, 0.58, -0.22), Vector3(0.07, 0.4, 0.07), gb, false, 0.88)
-		k.kit.box("iron", gp + gb * Vector3(0.0, 0.78, -0.27), Vector3(0.07, 0.07, 0.14), gb, false, 0.7)
+		k.prop_xf("yard_goose_%s" % ("a" if (i + v) % 2 == 0 else "b"), Transform3D(gb, gp))
 
 
 static func rng_f(i: int, v: int) -> float:

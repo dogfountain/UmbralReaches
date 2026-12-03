@@ -854,6 +854,9 @@ void vertex() {
 	float t = TIME * 0.8 + phase * 6.2831;
 	pulse = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(t), 3.0);
 	vec3 drift = vec3(sin(t * 0.7) * 0.04, sin(t * 0.5 + 1.3) * 0.08, 0.0);
+	// (W105, 2 Dec: a mote on a notice, a plaque or a wall half sank into the face it marks and read as a speck stuck in the wall: it
+	// stands 0.22 m nearer the eye than its mark, so the face never cuts it)
+	drift += normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz) * 0.22;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3] + vec4(drift, 0.0));
 }
 void fragment() {
@@ -895,22 +898,48 @@ void fragment() {
 }
 """
 
-## A soft shaft of moonlight (a cone card set): additive, faint, fading at the top and bottom and
-## at grazing angles; dust drifts through it. Peak stays well under the glow threshold.
+## A soft shaft of moonlight: ONE card per beam, turned about the beam's own axis to face the camera (its local y is the beam), so
+## no flat plane is ever seen edge-on or as a rotated rectangle (Luke, 1 Dec, at the Thorn Henge: "they are rectangles rotated, very
+## poor": three crossed cards with linear edge fades). Additive and faint; a gaussian across the beam whose width breathes along it, fading
+## soft at both ends, where it meets the ground or a trunk (the depth texture), near the eye and looking up its axis; dust drifts down
+## through it. Peak ~0.2, well under the glow threshold.
 const SHAFT_SHADER := """
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 instance uniform float strength = 1.0;
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
+varying vec3 v_view;
+varying float v_axis;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void vertex() {
+	vec3 axis = normalize(MODEL_MATRIX[1].xyz);
+	float wid = length(MODEL_MATRIX[0].xyz);
+	vec3 base = (MODEL_MATRIX * vec4(0.0, VERTEX.y, 0.0, 1.0)).xyz;
+	vec3 to_cam = INV_VIEW_MATRIX[3].xyz - base;
+	vec3 side = cross(axis, to_cam);
+	side = length(side) > 1e-4 ? normalize(side) : normalize(MODEL_MATRIX[0].xyz);
+	v_axis = 1.0 - smoothstep(0.7, 0.95, abs(dot(axis, normalize(to_cam))));
+	vec4 vp = VIEW_MATRIX * vec4(base + side * VERTEX.x * wid, 1.0);
+	v_view = vp.xyz;
+	POSITION = PROJECTION_MATRIX * vp;
+}
 void fragment() {
-	float across = sin(UV.x * 3.14159);
-	float along = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.55, UV.y);
-	float facing = abs(dot(NORMAL, VIEW));
-	float dust = 0.75 + 0.25 * n(vec2(UV.x * 9.0, UV.y * 4.0 - TIME * 0.08));
-	float a = across * across * along * facing * dust * 0.1 * strength;
-	ALBEDO = vec3(0.55, 0.72, 1.0) * a;
+	float x = UV.x * 2.0 - 1.0;
+	float w = mix(4.0, 7.5, n(vec2(UV.y * 3.0 + TIME * 0.02, 1.7)));
+	float across = exp(-x * x * w) * (1.0 - smoothstep(0.8, 1.0, abs(x)));
+	float along = smoothstep(0.0, 0.35, UV.y) * (1.0 - smoothstep(0.55, 1.0, UV.y));
+	float dust = 0.7 + 0.2 * n(vec2(x * 3.0 + 4.0, UV.y * 5.0 - TIME * 0.05)) + 0.1 * n(vec2(x * 11.0, UV.y * 23.0 - TIME * 0.12));
+	vec4 sp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
+	float soft = clamp((v_view.z - sp.z / sp.w) / 1.5, 0.0, 1.0);
+	float near = smoothstep(1.0, 5.0, -v_view.z);
+	// (1 Dec, tour part C 231: in rain or mist each card added the fog's colour over its whole 5 x 30 m quad, a hard-edged pale
+	// plane across the Drowned Nave) the fade in ALPHA, not the colour: additive_fog.gdshaderinc
+	vec4 o = add_rgba(vec3(0.55, 0.72, 1.0) * across * along * dust * soft * near * v_axis * 0.2 * strength);
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }
 """
 
@@ -939,11 +968,14 @@ void fragment() {
 const MOTE_SHADER := """
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
-	ALBEDO = vec3(0.6, 0.78, 1.0) * smoothstep(1.0, 0.0, d) * 0.5 * COLOR.a;
+	vec4 o = add_rgba(vec3(0.6, 0.78, 1.0) * smoothstep(1.0, 0.0, d) * 0.5 * COLOR.a);     // (a lit square in mist otherwise: additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }
 """

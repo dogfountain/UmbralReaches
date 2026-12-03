@@ -44,7 +44,7 @@ var _strip_every := 1
 var _strip_k := 0
 var _strip_specs := {}
 var _trace := ""
-var _cam_mode := "q34"            ## --cam=q34|side|front|back: where the lens sits against his facing (side: side-on, tracking)
+var _cam_mode := "q34"            ## --cam=q34|side|lside|front|back|tq|tqb|low|high: where the lens sits against his facing (side: side-on, tracking)
 var _strip_w := 180               ## --strip-w=: each strip frame's width in px (height twice that)
 var _night := false               ## --night: a moon key, dark ground and sky, his lantern the warm light (game light)
 var _pose := PackedStringArray()  ## --pose=seg,seg: every drawn frame of those segments, the body's telling numbers ("WCR POSE")
@@ -205,6 +205,8 @@ func _ready() -> void:
 		return
 	skel = rig.wclips.skel
 	rig.wclips.life = not OS.get_cmdline_user_args().has("--no-life")     # --no-life: the clips without WandererMotion
+	if OS.get_cmdline_user_args().has("--studio") and rig._lantern_light != null:
+		rig._lantern_light.set_meta(&"gear_energy", 0.12)                   # (its glow does not wash the cloth out)
 	for side: String in ["Left", "Right"]:                # contact is judged over this model's own rest heights
 		var x: Transform3D = rig.wclips._skel_in_rig
 		_rest[side] = Vector2((x * skel.get_bone_global_rest(skel.find_bone(side + "Toes"))).origin.y,
@@ -319,6 +321,13 @@ func _stage() -> void:
 		sun.light_energy = 0.45
 		sun.shadow_enabled = true
 	add_child(sun)
+	var studio := OS.get_cmdline_user_args().has("--studio")    # --studio: even light from both sides, his lantern dimmed (a model's still)
+	if studio:
+		sun.light_energy = 1.1
+		var fill := DirectionalLight3D.new()
+		fill.rotation_degrees = Vector3(-40, 210, 0)
+		fill.light_energy = 0.9
+		add_child(fill)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -330,6 +339,11 @@ func _stage() -> void:
 		env.environment.ambient_light_color = Color(0.16, 0.18, 0.26)
 		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 		env.environment.tonemap_exposure = 1.6
+	if studio:
+		env.environment.background_color = Color(0.3, 0.31, 0.34)
+		env.environment.ambient_light_color = Color(0.62, 0.62, 0.66)
+		env.environment.ambient_light_energy = 0.9
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	add_child(env)
 	cam = Camera3D.new()
 	cam.fov = 50.0
@@ -417,9 +431,12 @@ func _build_segments() -> void:
 		_go(0.0, 0.0))
 	_seg("mount", 1.3, func() -> void:
 		rig.ride = 1.0
-		rig.mount = 0.0)
+		rig.mount = 0.0
+		_horse(true))
 	_seg("ride", 4.5, func() -> void: rig.mount = -1.0)
-	_seg("dismount", 1.0, func() -> void: rig.ride = 0.0)
+	_seg("dismount", 1.0, func() -> void:
+		rig.ride = 0.0
+		_horse(false))
 	_seg("death", 2.6, func() -> void: rig.play_death())
 	_seg("revive", 1.2, func() -> void: rig.revive())
 	_seg("idle_long", 9.0, func() -> void: _go(0.0, 0.0))
@@ -625,7 +642,9 @@ func _process(_delta: float) -> void:
 	else:
 		var fy := cxf.basis.get_euler().y
 		_cam_yaw = fy if is_nan(_cam_yaw) else lerp_angle(_cam_yaw, fy, 1.0 - exp(-2.0 * clampf(wall, 0.0, 0.1)))
-		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1), "tq": Vector3(0.7, 0, -0.72)}.get(_cam_mode, Vector3(1, 0, 0))
+		# (tqb: a back three-quarter; low: from knee height, looking up; high: from over his head, looking down)
+		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1), "tq": Vector3(0.7, 0, -0.72),
+			"tqb": Vector3(-0.7, 0, 0.72), "low": Vector3(0.62, -0.1, -0.78), "high": Vector3(0.48, 0.72, -0.5)}.get(_cam_mode, Vector3(1, 0, 0))
 		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off * _cam_dist + Vector3(0, _look_y - 0.5, 0)
 	cam.look_at(cp + Vector3(0, _look_y, 0))
 	_strip_frame()
@@ -1192,6 +1211,46 @@ func _vid_frame(delta: float) -> void:
 		DirAccess.make_dir_recursive_absolute("%s/%s" % [_vid_dir, nm])
 	get_viewport().get_texture().get_image().save_jpg("%s/%s/%04d.jpg" % [_vid_dir, nm, _vid_n], 0.9)
 	_vid_n += 1
+
+
+## --horse: the palfrey under him while he rides: its barrel as Horse sets it (CharacterRig.saddle: horse_db.gd bw / bc / bl / seat)
+## and the palfrey's own model standing under the saddle (art/models/horse_palfrey.glb; --horse=capsule: a plain capsule of the
+## barrel's size instead; --horse-yaw=deg turns the model). The review has no Horse: this is for stills of the cloth on it.
+var _horse_node: Node3D
+func _horse(on: bool) -> void:
+	var mode := ""
+	var yaw := PI                              # (the model's own front is -Z, his is +Z)
+	for a in OS.get_cmdline_user_args():
+		if a == "--horse" or a.begins_with("--horse="):
+			mode = "model" if a == "--horse" else a.substr(8)
+		elif a.begins_with("--horse-yaw="):
+			yaw = deg_to_rad(float(a.substr(12)))
+	if mode == "":
+		return
+	rig.saddle = Vector3(0.278, -0.340, 0.342) if on else Vector3.ZERO
+	var hips := skel.get_bone_global_rest(skel.find_bone("Hips")).origin
+	if _horse_node == null:
+		if mode == "model" and ResourceLoader.exists("res://art/models/horse_palfrey.glb"):
+			_horse_node = (load("res://art/models/horse_palfrey.glb") as PackedScene).instantiate() as Node3D
+			skel.add_child(_horse_node)
+			var k := 1.0 / skel.global_basis.get_scale().y            # (the horse is the world's size, he is 0.92)
+			_horse_node.scale = Vector3.ONE * k
+			_horse_node.rotation = Vector3(0.0, yaw, 0.0)
+			_horse_node.position = Vector3(0.0, hips.y - (1.502 - 0.075) * k, 0.04)      # (the seat's top under his pelvis: horse.gd SINK)
+		else:
+			var mi := MeshInstance3D.new()
+			var cm := CapsuleMesh.new()
+			cm.radius = 0.268
+			cm.height = 1.9
+			mi.mesh = cm
+			var sm := StandardMaterial3D.new()
+			sm.albedo_color = Color(0.42, 0.33, 0.26)
+			mi.material_override = sm
+			mi.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+			mi.position = hips + Vector3(0.0, -0.340, 0.15)
+			skel.add_child(mi)
+			_horse_node = mi
+	_horse_node.visible = on
 
 
 ## --vid-segs=...,idle_10: ten seconds standing at the end of the run (appended once the segments are built).

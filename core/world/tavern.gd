@@ -137,10 +137,11 @@ func _build() -> void:
 	_sign(k)
 	var post := Vector3(DOOR_X + 1.6, gy.x, Z0 - 2.4)
 	post.y = Footing.terrain_y(space, post.x, post.z, gy.x)          # the ground under the post itself (the porch's lowest ray hit stood 1 m off it: the lamp hung)
+	k.visual = false                                 # the post, bracket and lantern are modelled (tavern_lamp_post.glb); the post keeps its collision
 	k.box("iron", post + Vector3.UP * 0.45, Vector3(0.1, 4.3, 0.1), Basis.IDENTITY, true)      # driven 1.7 m down: the terrain settle lowers the porch ground by up to 0.8 m after this is built
-	k.box("iron", post + Vector3(0, 2.5, -0.25), Vector3(0.06, 0.06, 0.5), Basis.IDENTITY, false)
-	k.box("glow", post + Vector3(0, 2.25, -0.5), Vector3(0.22, 0.3, 0.22), Basis.IDENTITY, false)
-	k.box("iron", post + Vector3(0, 2.43, -0.5), Vector3(0.3, 0.05, 0.3), Basis.IDENTITY, false)
+	k.visual = true
+	_prop("tavern_lamp_post", Transform3D(Basis.IDENTITY, post))
+	k.box("glow", post + Vector3(0, 2.25, -0.5), Vector3(0.2, 0.28, 0.2), Basis.IDENTITY, false)
 	k.commit(self, "TavernBody")
 	_place_props()
 	_panes_one_sided()
@@ -314,15 +315,18 @@ func _interior(k: OssKit) -> void:
 	# hearth against the east wall
 	var hx := X1 - T
 	var hz := CHIM.get_center().y
+	# the hearth is modelled (tools/blender/kit_arch_props.py: flags, coursed cheeks on corbels, an oak mantel, the breast, a fireback,
+	# a grate and four logs; 1 Dec, the model check's family 1): the kit keeps the old blocks' collision only, and the soot and coals
+	k.visual = false
 	k.block("stone", Vector3(hx - 0.9, y, hz - 1.4), Vector3(hx, y + 0.3, hz + 1.4), true, 0.8)               # hearthstone
 	for zz: float in [hz - 1.3, hz + 1.3]:
 		k.block("stone", Vector3(hx - 0.55, y, zz - 0.2), Vector3(hx, y + 1.5, zz + 0.2), true, 0.88)   # cheeks
 	k.block("stone", Vector3(hx - 0.7, y + 1.5, hz - 1.6), Vector3(hx, y + 1.75, hz + 1.6), true, 0.78)       # mantel
 	k.block("stone", Vector3(hx - 0.45, y + 1.75, hz - 1.2), Vector3(hx, y + H1, hz + 1.2), true, 0.92)       # breast
+	k.visual = true
+	_prop("tavern_hearth", Transform3D(Basis.IDENTITY, Vector3(hx, y, hz)))
 	k.block("dark", Vector3(hx - 0.05, y + 0.3, hz - 1.1), Vector3(hx + 0.01, y + 1.5, hz + 1.1), false, 0.3)  # soot back
-	k.box("glow", Vector3(hx - 0.3, y + 0.36, hz), Vector3(0.6, 0.1, 1.2), Basis.IDENTITY, false, 0.9)   # coals
-	for i in 4:
-		k.box("wood", Vector3(hx - 0.3, y + 0.45 + 0.07 * float(i % 2), hz - 0.4 + 0.25 * float(i)), Vector3(0.12, 0.12, 0.7), Basis(Vector3.UP, 0.4 * float(i) - 0.6), false, 0.5)
+	_ember_bed(Vector3(hx - 0.3, y + 0.31, hz))
 	k.candle_cluster(Vector3(hx - 0.35, y + 1.75, hz - 1.3), 3, 0.12, _rng)
 	k.candle_cluster(Vector3(hx - 0.35, y + 1.75, hz + 1.3), 3, 0.12, _rng)
 	# bar counter along the north wall, shelves behind
@@ -339,11 +343,14 @@ func _interior(k: OssKit) -> void:
 	_barrel(k, Vector3(20.4, y, bz - 0.55), 0.95)
 	_barrel(k, Vector3(20.0, y + 0.86, bz - 0.5), 0.85, true)
 	_barrel(k, Vector3(21.2, y, bz - 0.5), 1.0)
-	k.box("iron", Vector3(19.6 - 0.34, y + 0.5, bz - 0.5), Vector3(0.12, 0.05, 0.05), Basis.IDENTITY, false, 0.6)   # tap
-	k.box("iron", Vector3(19.6 - 0.39, y + 0.46, bz - 0.5), Vector3(0.03, 0.08, 0.03), Basis.IDENTITY, false, 0.6)
+	_prop("tavern_tap", Transform3D(Basis.IDENTITY, Vector3(19.6 - 0.28, y + 0.5, bz - 0.5)))                     # the barrel's tap (modelled)
 	# the keep's duckboard behind the counter (a dwarf at a 1.08 m bar), and a foot step in front
+	k.visual = false                                 # (modelled: a slatted duckboard on bearers, an oak step; the blocks keep their collision)
 	k.block("wood", Vector3(11.4, y, bz - 0.92), Vector3(BAR_X1 + 0.6, y + DUCK, bz - 0.36), true, 0.62)
 	k.block("wood", Vector3(11.6, y, bz - 2.05), Vector3(18.4, y + 0.22, bz - 1.66), true, 0.7)
+	k.visual = true
+	_prop("tavern_duckboard", Transform3D(Basis.IDENTITY, Vector3((11.4 + BAR_X1 + 0.6) * 0.5, y, bz - 0.64)))
+	_prop("tavern_footstep", Transform3D(Basis.IDENTITY, Vector3(15.0, y, bz - 1.855)))
 	# four trestle tables with benches
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		_prop("tavern_table", Transform3D(Basis.IDENTITY, Vector3(tc.x, y, tc.y)))
@@ -365,7 +372,7 @@ func _interior(k: OssKit) -> void:
 			var p := cc + Vector3(cos(a) * 0.55, 0.0, sin(a) * 0.55)
 			(k.candles[1] as Array).append(Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.03))
 	# rushes / scattered straw on the floor near the door
-	k.block("wood", Vector3(DOOR_X - 1.0, y + 0.001, Z0 + T + 0.1), Vector3(DOOR_X + 1.0, y + 0.02, Z0 + T + 1.4), false, 0.55)
+	_prop("tavern_rushes", Transform3D(Basis.IDENTITY, Vector3(DOOR_X, y, Z0 + T + 0.75)))          # loose strands (modelled), not a slab
 
 
 ## A stout chair facing `yaw` (0 = the sitter faces -z), seat top at 0.47 like the benches.
@@ -601,6 +608,29 @@ func _place_props() -> void:
 			i += 1
 
 
+## The hearth's bed of coals (1 Dec, section 3: a kit "glow" box drew a yellow checker with X marks): the braziers' own heap
+## (brazier.glb EmberCoals) drawn out under the grate, dark coal lit in its seams (Brazier.kit_coals), left out of the hearth's light.
+func _ember_bed(at: Vector3) -> void:
+	var ps := load("res://art/models/brazier.glb") as PackedScene
+	var src := ps.instantiate() if ps != null else null
+	var bed := src.find_child("EmberCoals*", true, false) as MeshInstance3D if src != null else null
+	if bed != null:
+		var mat := StandardMaterial3D.new()
+		Brazier.kit_coals(mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "HearthCoals"
+		mi.mesh = bed.mesh
+		mi.material_override = mat
+		mi.layers = Brazier.COAL_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		var bb := bed.mesh.get_aabb()          # (1.2 x 0.17 x 1.18 round heap: to the firebox's 0.5 x 0.1 x 1.25)
+		var sc := Vector3(0.5 / bb.size.x, 0.1 / bb.size.y, 1.25 / bb.size.z)
+		mi.transform = Transform3D(Basis.from_scale(sc), at - Vector3(bb.get_center().x * sc.x, bb.position.y * sc.y, bb.get_center().z * sc.z))
+	if src != null:
+		src.free()
+
+
 func _sign(k: OssKit) -> void:
 	var at := Vector3(DOOR_X - 1.5, FY + H1 + 0.1, Z0 - JET)
 	_prop("inn_sign", Transform3D(Basis.IDENTITY, at))
@@ -657,7 +687,9 @@ func _lights(lamp: Vector3) -> void:
 	var cy := FY + H1 * 0.5
 	Interiors.add("tavern", Vector3((X0 + X1) * 0.5, cy, (Z0 + Z1) * 0.5), 0.0, Vector3((X1 - X0) * 0.5 - T, H1 * 0.5 + 0.1, (Z1 - Z0) * 0.5 - T))
 	# the hearth: the room's heart, a soft-shadowed fire (about 1900 K) that throws the tables' shadows across the floor
-	Interiors.light(self, "Hearth", Vector3(X1 - T - 0.8, FY + 0.9, hz), Color(1.0, 0.42, 0.12), 3.5, 11.0, true, 0.12).set_meta(&"fire", true)      # (the rug's pool, 1.4 m off, is in it)
+	var hl := Interiors.light(self, "Hearth", Vector3(X1 - T - 0.8, FY + 0.9, hz), Color(1.0, 0.42, 0.12), 3.5, 11.0, true, 0.12)   # (the rug's pool, 1.4 m off, is in it)
+	hl.set_meta(&"fire", true)
+	hl.light_cull_mask &= ~Brazier.COAL_LAYER         # (its coals glow in their seams, not lit flat peach by their own fire)
 	# two iron-ring chandeliers (a ring of wax: 2300 K) with shadows; they carry the tables' candle pools (each table is within 2 m of one)
 	for cx: float in [14.2, 20.6]:
 		Interiors.light(self, "Chandelier", Vector3(cx, FY + H1 - 0.7, 30.2), Color(1.0, 0.7, 0.36), 1.95, 7.5, true, 0.06)
@@ -675,9 +707,13 @@ func _lights(lamp: Vector3) -> void:
 	for at2: float in [4.0, 11.9]:
 		var ux := X0 - JET + at2
 		Interiors.shaft(self, "UpperTrail_%d" % int(ux * 10.0), Vector3(ux, uy + 1.67, Z0 - JET - 0.12), Vector3(0.0, -0.65, -1.0), warm, 0.9, 11.0, 18.0)
-	var fire := Vfx.emitter(Color(1.0, 0.45, 0.12), {"count": 26, "life": 0.7, "speed": Vector2(0.4, 1.1), "size": 0.2, "gravity": -1.4, "radius": 0.3, "additive": true, "spread": 25.0})
-	if fire:
+	# the fire: the braziers' flame cards (1 Dec, section 3: a small orange particle blur), two side by side along the logs, sized
+	# to the firebox's mouth (lintel at 1.31 over the hearth), sparks lifting up the flue
+	for side: Array in [[-0.28, 0.72], [0.3, 0.6]]:
+		var fire := DressedProps.fire_cards()
+		if fire == null:
+			break
 		fire.name = "HearthFire"
 		add_child(fire)
-		fire.global_position = Vector3(X1 - T - 0.3, FY + 0.42, CHIM.get_center().y)
-		fire.emitting = true
+		fire.scale = Vector3.ONE * float(side[1])
+		fire.global_position = Vector3(X1 - T - 0.3, FY + 0.53 + 0.31 * float(side[1]), CHIM.get_center().y + float(side[0]))

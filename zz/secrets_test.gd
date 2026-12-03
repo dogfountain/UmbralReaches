@@ -238,9 +238,11 @@ func _run() -> void:
 		check("every secret found by walking (%d / %d)" % [orig, Pages.ORIGINAL.size()], orig == Pages.ORIGINAL.size())
 		var ash := Travel.count("grave_ash") - ash0
 		var frag := Travel.count("relic_fragment") - frag0
-		check("rewards: %d ash, %d fragments" % [ash, frag], frag == 6 and ash >= 150)
+		# the eight caches pay 62 ash and 6 fragments (SYS-5 cut the ash, 30 Nov; was >= 150): literal, so a wrong REWARDS row fails
+		var caches := ["bells", "barrow", "cist", "crypt", "oak", "spill", "pell", "cairn"]
+		check("rewards: %d ash, %d fragments" % [ash, frag], frag == 6 and ash == 62)
 		var before := Travel.count("grave_ash")
-		for c in ["bells", "barrow", "cist", "crypt", "oak", "spill", "pell", "cairn"]:
+		for c: String in caches:
 			State.take(c, Vector3.ZERO)
 		check("no cache pays twice", Travel.count("grave_ash") == before)
 

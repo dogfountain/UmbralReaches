@@ -126,7 +126,7 @@ static func _tween_buffer(mmi: Object, a: PackedFloat32Array, b: PackedFloat32Ar
 		mmi.multimesh.buffer = mix, 0.0, 1.0, time)
 
 
-## Moonlight through the opened canopy: soft shafts (crossed cards along the moon's direction),
+## Moonlight through the opened canopy: soft shafts (one camera-facing card each, along the moon's direction),
 ## with a slow drift of motes. Additive, faint, no lights.
 static func _moonlight(root: Node, host: Node3D, animate: bool) -> void:
 	if host.get_node_or_null("MoonShafts") != null:
@@ -150,22 +150,22 @@ static func _moonlight(root: Node, host: Node3D, animate: bool) -> void:
 		var up := -moon_dir
 		if up.y < 0.3:
 			up = (up + Vector3.UP).normalized()
-		for k in 3:
-			var yaw := float(k) * PI / 3.0
-			var side := Vector3(cos(yaw), 0, sin(yaw)).cross(up).normalized()
-			var fwd := side.cross(up).normalized()
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 70.0
-			mi.visibility_range_end_margin = 10.0
-			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			node.add_child(mi)
-			mi.global_transform = Transform3D(Basis(side, up, fwd), Vector3(p.x, g - 0.5, p.y))
-			mi.set_instance_shader_parameter(&"strength", 0.0 if animate else 1.0)
-			if animate:
-				mi.create_tween().tween_method(func(v: float) -> void: mi.set_instance_shader_parameter(&"strength", v), 0.0, 1.0, 6.0)
+		# one card: the shaft shader turns it to the camera (secrets/kit.gd)
+		var side := Vector3.RIGHT.cross(up).normalized()
+		var fwd := side.cross(up).normalized()
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.extra_cull_margin = 3.0        # (turned to the camera in its shader: off the flat quad's box)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 70.0
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		node.add_child(mi)
+		mi.global_transform = Transform3D(Basis(side, up, fwd), Vector3(p.x, g - 0.5, p.y))
+		mi.set_instance_shader_parameter(&"strength", 0.0 if animate else 1.0)
+		if animate:
+			mi.create_tween().tween_method(func(v: float) -> void: mi.set_instance_shader_parameter(&"strength", v), 0.0, 1.0, 6.0)
 		var e := Vfx.emitter(Color(0.5, 0.65, 1.0, 0.6), {"count": 14, "life": 6.0, "speed": Vector2(0.02, 0.12), "size": 0.035, "gravity": 0.01, "radius": 1.4, "turbulence": true, "explosive": 0.0})
 		if e:
 			e.name = "Motes"

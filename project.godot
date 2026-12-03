@@ -70,6 +70,7 @@ common/physics_jitter_fix=0.0
 [threading]
 
 worker_pool/max_threads=-1
+worker_pool/max_threads.macos=16
 worker_pool/low_priority_thread_ratio=0.45
 
 [rendering]
@@ -262,6 +263,10 @@ cover_rooms1={
 cover_rooms2={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+cover_shelter={
+"type": "sampler2D",
+"value": "res://core/world/reactive/blank.png"
 }
 cover_detail={
 "type": "sampler2DArray",

@@ -13,6 +13,7 @@ extends RefCounted
 ##     rock or building that moved since shows here.
 ## Anything else is a miss and the scatter runs and rewrites the entry.
 
+const Footing := preload("res://core/world/footing.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const Zones := preload("res://core/world/realm/dress_zones.gd")
 const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
@@ -115,6 +116,11 @@ static func verify(space: PhysicsDirectSpaceState3D, sp: Dictionary, x0: float, 
 				y = (hit.position as Vector3).y
 				ny = (hit.normal as Vector3).y
 				terrain = 1 if String((hit.collider as Node).name).begins_with("Terrain") else 0
+				if terrain == 0:                                   # (as RealmFlora._sample reads it: the land's height under a built thing, W105)
+					var under := Footing.terrain_y(space, x, z, NAN)
+					if not is_nan(under):
+						y = under
+						ny = 1.0
 			if absf(y - a[s]) > 0.002 or absf(ny - b[s]) > 0.01 or terrain != c[s]:
 				var who := "" if hit.is_empty() else String((hit.collider as Node).get_path())
 				print("FLORA cache stale at (%.1f, %.1f): y %.3f was %.3f, normal %.3f was %.3f, terrain %d was %d %s" % [x, z, y, a[s], ny, b[s], terrain, c[s], who])

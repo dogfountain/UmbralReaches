@@ -300,13 +300,22 @@ static func _sample(space: PhysicsDirectSpaceState3D) -> void:
 				_gnz[k] = 0.0
 				_ok[k] = 1
 				continue
+			var on_land := String((hit.collider as Node).name).begins_with("Terrain")
+			if not on_land:
+				# (W105, 2 Dec: a sample on a built thing (a plinth, a stair, a stack of sacks) gave the grid that thing's top, and
+				# ground_y() blends four samples: every plant within a metre of a house stood up to 1.9 m in the air beside its plinth,
+				# Luke's grass on the Kindled Keg's ledges. The cell stays shut (_ok 0); its height is the land's under the thing.)
+				var under := Footing.terrain_y(space, x, z, NAN)
+				if not is_nan(under):
+					hit.position = Vector3(x, under, z)
+					hit.normal = Vector3.UP
 			var p: Vector3 = hit.position
 			var nn: Vector3 = hit.normal
 			_gy[k] = p.y
 			_gn[k] = nn.y
 			_gnx[k] = nn.x
 			_gnz[k] = nn.z
-			_ok[k] = 1 if String((hit.collider as Node).name).begins_with("Terrain") else 0
+			_ok[k] = 1 if on_land else 0
 
 
 ## Distance fields: paths (exact per segment, banded) and keep-outs (sites, flights, portals,
@@ -678,9 +687,9 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 				continue
 			var y := _gy[k]
 			if sp == "willow" or sp == "sapling" or sp == "snag":
-				if y < WATER_Y + 0.15 and Tables.wet(at.x, at.y):
+				if Tables.wet(at.x, at.y, y - 0.15):       # (the plant's own ground against its own water's level, 30 Nov)
 					continue
-			elif y < WATER_Y + 0.35 and Tables.wet(at.x, at.y):
+			elif Tables.wet(at.x, at.y, y - 0.35):
 				continue
 			var id: String = _variant(ids, at.x, at.y, TREE_CHUNK, 2, rng)
 			var dead := 0.55
@@ -707,7 +716,7 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 			for a in 4:
 				var o := Vector2(cos(a * PI * 0.5 + 0.4), sin(a * PI * 0.5 + 0.4)) * r * 1.2
 				gy = minf(gy, _ray_y(space, at.x + o.x, at.y + o.y, y))
-			if (gy < WATER_Y + 0.05 and Tables.wet(at.x, at.y)) or RealmLayout.path_dist(at) < float(st[2]) + float(d.r):
+			if Tables.wet(at.x, at.y, gy - 0.05) or RealmLayout.path_dist(at) < float(st[2]) + float(d.r):
 				continue
 			var s := rng.randf_range(0.85, 1.15)
 			var yaw := rng.randf() * TAU
@@ -753,8 +762,9 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 				continue
 			var pk := Pilot.tree(at.x, at.y, sp)
 			var hs := s
-			# the full size first, then halfway: a tree too big for its spot stays the size it was
-			for f: float in ([1.0, 0.5] if pk.x > 1.01 else []):
+			# the full size first, then halfway: a tree too big for its spot stays the size it was; none on a slope steeper than the
+			# other trees' 0.72 (30 Nov, grounded: a pine x2.96 on its 0.62 allowance stood over a 3 m drop in the Crowns)
+			for f: float in ([1.0, 0.5] if pk.x > 1.01 and _gn[k] >= 0.72 else []):
 				var kk := Vector2.ONE.lerp(pk, f)
 				var big := basis.scaled(Vector3(kk.x, kk.y, kk.x))
 				if not _clash(space, id, Transform3D(big, pos), true) and _hangs(space, id, big, at, gy) < 0.3:
@@ -764,7 +774,9 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 					break
 			if _hangs(space, id, basis, at, gy) > 0.6:
 				continue                                  # even at its own size its roots stand out over a bank: no tree here
-			pos.y = maxf(_foot_y(space, id, basis, at, gy), WATER_Y + 0.02 if Tables.wet(at.x, at.y) else -INF)      # after every draw and test: the layout is the one it was
+			pos.y = maxf(_foot_y(space, id, basis, at, gy), Land.water_y_at(at.x, at.y) + 0.02 if Tables.wet(at.x, at.y, gy) else -INF)      # after every draw and test: the layout is the one it was
+			if _drowned(at, pos.y):
+				continue                                  # seated down a bank into its own water: no tree here (its draws are spent)
 			if bool(d.tall) and RealmLayout.RAIDS.any(func(r: Dictionary) -> bool: return RealmLayout.raid_d(r, at) < float(r.r) + 1.0): continue   # off a raid floor's rim (its soft edge let one onto the summit deck); its draws are spent
 			_add(items, id, Transform3D(basis, pos), tint)
 			if bool(d.tall):
@@ -864,7 +876,7 @@ static func _place_rows(space: PhysicsDirectSpaceState3D, rng: RandomNumberGener
 
 static func _plant_tree(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, items: Dictionary, grid: Dictionary, cover: Dictionary, sp: String, id: String, at: Vector2, yaw: float) -> bool:
 	var k := _idx(at.x, at.y)
-	if _gn[k] < 0.72 or (_gy[k] < WATER_Y + 0.35 and Tables.wet(at.x, at.y)) or _ok[k] == 0:
+	if _gn[k] < 0.72 or Tables.wet(at.x, at.y, _gy[k] - 0.35) or _ok[k] == 0:
 		rejects[sp + " ground"] = int(rejects.get(sp + " ground", 0)) + 1
 		return false
 	var d: Dictionary = TreeGen.kind(id)
@@ -882,7 +894,7 @@ static func _plant_tree(space: PhysicsDirectSpaceState3D, rng: RandomNumberGener
 	for a in 4:
 		var o := Vector2(cos(a * PI * 0.5 + 0.4), sin(a * PI * 0.5 + 0.4)) * r * 1.2
 		gy = minf(gy, _ray_y(space, at.x + o.x, at.y + o.y, y))
-	if (gy < WATER_Y + 0.05 and Tables.wet(at.x, at.y)) or RealmLayout.path_dist(at) < float(st[2]) + float(d.r):
+	if Tables.wet(at.x, at.y, gy - 0.05) or RealmLayout.path_dist(at) < float(st[2]) + float(d.r):
 		return false
 	var s := rng.randf_range(0.88, 1.12)
 	var basis := Basis(Vector3.UP, yaw).scaled(Vector3(s, s * rng.randf_range(0.94, 1.06), s))
@@ -895,8 +907,10 @@ static func _plant_tree(space: PhysicsDirectSpaceState3D, rng: RandomNumberGener
 	var key := Vector2i(floori(at.x / 4.0), floori(at.y / 4.0))
 	if not grid.has(key):
 		grid[key] = []
+	pos.y = maxf(_foot_y(space, id, basis, at, gy), Land.water_y_at(at.x, at.y) + 0.02 if Tables.wet(at.x, at.y, gy) else -INF)
+	if _drowned(at, pos.y):
+		return false
 	(grid[key] as Array).append([at, spacing])
-	pos.y = maxf(_foot_y(space, id, basis, at, gy), WATER_Y + 0.02 if Tables.wet(at.x, at.y) else -INF)
 	_add(items, id, Transform3D(basis, pos), tint)
 	if bool(d.tall):
 		trees.append([pos, id, float(d.r) * s, float(d.h) * s])
@@ -1107,10 +1121,19 @@ static func _spaced(grid: Dictionary, p: Vector2, spacing: float) -> bool:
 	return true
 
 
+## A tree whose seat (_foot_y, sunk down a bank to its lowest root) ends under its own water's level beside a drawn cell
+## (2 Dec, flora_r34: a snag on a bank at (341.6, -34.6) seated at -1.99 under the fen's -0.90 once _foot_y read the
+## terrain through the props): the test before it judged the ground at its middle, not where the seat ended.
+static func _drowned(at: Vector2, y: float) -> bool:
+	return y < minf(WATER_Y, Land.water_y_at(at.x, at.y)) - 0.01 and Tables.wet(at.x, at.y)
+
+
 const FOOT_SINK := 1.5              ## no tree is sunk further than this under the ground at its middle
-## A tree's origin y on a slope: lowered until no part of its footing (Footing) hangs over the ground.
+## A tree's origin y on a slope: lowered until no part of its footing (Footing) hangs over the ground. The ground is the terrain's
+## own (Footing.terrain_y: through rocks and props), as zz/grounded_test reads it: the first collider on the world layer took a
+## root over a rock for seated (30 Nov).
 static func _foot_y(space: PhysicsDirectSpaceState3D, id: String, basis: Basis, at: Vector2, gy: float) -> float:
-	var gf := func(x: float, z: float) -> float: return _ray_y(space, x, z, gy)
+	var gf := func(x: float, z: float) -> float: return Footing.terrain_y(space, x, z, gy)
 	return Footing.seat_y(gf, Footing.base_points((TreeGen.kind(id).solid) as Mesh), basis, at, gy, FOOT_SINK)
 
 
@@ -1121,7 +1144,7 @@ static func _hangs(space: PhysicsDirectSpaceState3D, id: String, basis: Basis, a
 	var worst := 0.0
 	for v: Vector3 in Footing.base_points((TreeGen.kind(id).solid) as Mesh):
 		var w := basis * v
-		worst = maxf(worst, y + w.y - _ray_y(space, at.x + w.x, at.y + w.z, gy))
+		worst = maxf(worst, y + w.y - Footing.terrain_y(space, at.x + w.x, at.y + w.z, gy))      # the terrain's own (_foot_y)
 	return worst
 
 
@@ -1376,11 +1399,11 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			var gtz := fz - gj
 			var gbase := gj * nx + gi
 			var gy := lerpf(lerpf(gyv[gbase], gyv[gbase + 1], gtx), lerpf(gyv[gbase + nx], gyv[gbase + nx + 1], gtx), gtz)
-			if code == 17:
-				if gy > WATER_Y - 0.15 or not Land.in_water(px, pz):
+			if code == 17:                                  # a lily floats on its own water (a mere's, the Sorrow's), not the fen's (30 Nov)
+				if not Land.water_cell(px, pz) or gy > Land.water_y_at(px, pz) - 0.15:
 					continue
-				gy = WATER_Y
-			elif gy < WATER_Y + 0.12 and not wet and Tables.wet(px, pz):      # (a dry hollow under the fen's level grows as the ground round it)
+				gy = Land.water_y_at(px, pz)
+			elif not wet and (gy < WATER_Y + 0.12 or Land.water_cell(px, pz)) and Tables.wet(px, pz, gy - 0.12):      # (a dry hollow under the fen's level grows as the ground round it; the drawn cell's own test is cheap, its level is read only there)
 				continue
 			if wet and gy < WATER_Y - 0.4:
 				continue
@@ -1719,7 +1742,7 @@ static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) 
 				if (_pd[k] < 2.0 and RealmLayout.path_dist(Vector2(px, pz)) < 1.2) or (_sd[k] < 2.0 and not WorldLanes.site_at(Vector2(px, pz), 1.0).is_empty()):
 					continue
 				var gy := ground_y(px, pz)
-				if gy < WATER_Y + 0.6 and Tables.wet(px, pz):
+				if (gy < WATER_Y + 0.6 or Land.water_cell(px, pz)) and Tables.wet(px, pz, gy - 0.6):
 					continue                            # sunk in the turf, never under the fen's water line
 				var best := ""
 				var bw := 0.0
@@ -1768,7 +1791,7 @@ static func _place_prop(rng: RandomNumberGenerator, out: Dictionary, kind: Strin
 		if _ok[k] == 0 or _pd[k] < 1.5 + big or _sd[k] < 1.2 + big or _gn[k] < 0.75:
 			continue
 		var gy := ground_y(px, pz)
-		if gy < WATER_Y + 0.6 and Tables.wet(px, pz):
+		if (gy < WATER_Y + 0.6 or Land.water_cell(px, pz)) and Tables.wet(px, pz, gy - 0.6):
 			continue
 		if _pd[k] < 4.0 + big and RealmLayout.path_dist(Vector2(px, pz)) < 1.5 + big:
 			continue

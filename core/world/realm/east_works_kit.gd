@@ -4,8 +4,10 @@ extends RefCounted
 ## piece's origin (the Saltmarket houses are the old hamlet models at 1.5x, the works' sheds are modelled at size).
 ## Used by realm_pois_east_works.gd and realm_pois_east_saltmarket.gd. Load by path (no class_name).
 
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const LitGlass := preload("res://core/world/lit_glass.gd")
+const Shelter := preload("res://core/weather/shelter.gd")
 static var _meshes := {}
 
 
@@ -74,6 +76,10 @@ static func piece(host: Node3D, path: String, nm: String, t: Transform3D, lod :=
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	host.add_child(mi)
 	mi.global_transform = t
+	if Shelter.roofed(path, nm):                    # its drawn roof, which the placer's boxes leave out (the rain's shelter finds it)
+		var roof := PackedVector3Array()
+		Shelter.roof_faces(m, host.global_transform.affine_inverse() * t, roof)
+		Shelter.roof_body(host, roof, "RoofFaces_" + nm)
 	if lit_windows:
 		for i in m.get_surface_count():
 			var sm2 := m.surface_get_material(i)
@@ -102,18 +108,21 @@ static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs
 	mmi.visibility_range_end_margin = view_end * 0.12
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	host.add_child(mmi)
+	PropSolids.add(host, m.get_aabb(), xfs, node_name + "Solids")     # (1 Dec, the collide audit: the pans' kerbs and racks had none)
 
 
 ## Many instances of one piece as separate nodes under one parent (a few dozen, each with its own range): for pieces the
-## MultiMesh chunking (atmosphere.gd) would cut into cells and lose track of.
-static func many(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0) -> void:
+## MultiMesh chunking (atmosphere.gd) would cut into cells and lose track of. `solid`: each collides with its own triangles.
+static func many(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0, solid := false) -> void:
 	var parent := Node3D.new()
 	parent.name = node_name
 	host.add_child(parent)
 	for t: Transform3D in xfs:
 		if nm == "Block_Stack" and _salt_stack(parent, t, view_end):
 			continue
-		piece(parent, path, nm, t, Vector2(0, view_end))
+		var mi := piece(parent, path, nm, t, Vector2(0, view_end))
+		if solid:
+			PropSolids.trimesh(mi, nm + "Solid")        # its own drawn triangles (1 Dec: the hand box tables missed parts)
 
 
 const SALT_STACK := "res://art/models/salt_stack.glb"

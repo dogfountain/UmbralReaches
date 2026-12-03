@@ -152,3 +152,152 @@ static func ik_tick(wc: Variant, on_floor: bool, dt: float) -> void:
 		wc._locks.update(wc._balls, wc.rig.global_transform, wc.skel.global_basis, wc._hips_k, on and not wc._dead, dt, wc._ankles, wc._hipj)
 		wc.ik.set_lock(wc._locks.sk)
 		wc.ik.set_hold(wc._b_toes, wc._locks.at, wc._locks.on)        # held balls put exactly on their points in every drawn frame
+
+
+const FACE_AT := Vector3(0.0, 0.05, 0.04)       ## the void face in the Head bone's space (the cowl's opening), and its size: it
+const FACE_K := Vector3(1.2, 1.1, 1.0)          ## fills the opening and stays inside the hood's walls (its mesh made taller below)
+const HEAD_C := Vector3(0.0, 1.72, 0.04)       ## the head's centre in the model at rest (the hood's lining faces it)
+const HOOD_K := 0.85                            ## the Head bone's scale: the hood (skinned to it) closer round the head (Luke, 1 Dec)
+
+
+## The void face (CharacterRig._build_face) rides the head socket, which follows this model's Head bone: its +Z is his front (the
+## procedural head's was -Z), so it sat 9 cm behind the bone, in the back of the hood, and the model's own head and face showed in
+## the cowl (Luke, 1 Dec: "there should be black mist covering the wanderer's face"). Turned round, set to fill the cowl's opening,
+## the head under the hood not drawn (its meshes stay: the cloth's capsules fit them), and the hood drawn closer round it.
+static func void_face(wc: Variant) -> void:
+	var face := wc.rig._head.get_node_or_null(^"Face") as MeshInstance3D if wc.rig._head != null else null
+	if face == null:
+		return
+	face.transform = Transform3D(Basis(Vector3.UP, PI).scaled(FACE_K), FACE_AT)
+	var fm := face.mesh as SphereMesh
+	if fm != null:
+		fm.height = 0.3                              # (0.17 cut the void's top and bottom off before its fade: void_face.gdshader's 0.14)
+	# the hood is skinned to the Head bone: scaled about it, the cowl is narrower, shorter and nearer the face (the mixer writes
+	# rotations and positions only; the sockets read the mix, so the void keeps its size)
+	var sk: Skeleton3D = wc.skel
+	var hd := sk.find_bone("Head")
+	if hd >= 0:
+		sk.set_bone_pose_scale(hd, Vector3.ONE * HOOD_K)
+	for mi: MeshInstance3D in (wc.model as Node).find_children("G_*", "MeshInstance3D", true, false):
+		var part := String(mi.name).get_slice("_LOD", 0)
+		# (G_Tail, 2 Dec: the hood's tail, a flat strip down the middle of its back, read as a faceted fold: the back is smooth cloth)
+		if part in ["G_BodyHead", "G_Hair", "G_Eyes", "G_Irises", "G_Glints", "G_Tail"]:
+			mi.visible = false
+		elif String(mi.name) == "G_Hood":
+			# (its lining is out of the mesh since 2 Dec, tools/blender/aaa/wanderer_hoodfix.py back(): nothing is marked black any more;
+			# the plane closes the opening, the hood is its outer wall and its two trim bands)
+			_face_plane(mi)
+	# (the crown is whole in the mesh since 2 Dec: tools/blender/aaa/wanderer_hoodfix.py sewed the outer wall's seam and the hole at
+	# its pole, so the black lid that hid them from below is gone)
+
+
+## A black face across the cowl's opening (2 Dec, Luke: "why can I see the inner sides of the robe head", "and bottom of the
+## opening"): a fan from the brim band's inner edge, 12 mm behind it and 4 mm under the band, skinned with the band's own weights
+## (it moves and shrinks with the hood); the sphere void stays behind it for depth. Seen from the side or back the hood hides it.
+static func _face_plane(mi: MeshInstance3D) -> void:
+	var src := mi.mesh as ArrayMesh
+	if src == null:
+		return
+	var arr := src.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var bpv := bones.size() / maxi(v.size(), 1)
+	var c := Vector2(0.0, 1.74)
+	const SECT := 48
+	var pick := PackedInt32Array()
+	pick.resize(SECT)
+	pick.fill(-1)
+	for i in v.size():
+		# the opening's edge: forward of the head, the vertex nearest the opening's middle (2 Dec: any of them: the lining is out of
+		# the mesh; asked to face forward, the band's vertices at the opening's sides, which face sideways, were passed over and the
+		# rim there took the top's radius: black crescents outside the band)
+		if v[i].z < 0.09 or v[i].y < 1.5:
+			continue
+		var d := Vector2(v[i].x, v[i].y) - c
+		var s := int(fposmod(d.angle(), TAU) / TAU * SECT) % SECT
+		if pick[s] < 0 or d.length() < (Vector2(v[pick[s]].x, v[pick[s]].y) - c).length():
+			pick[s] = i
+	var zf := PackedFloat32Array()            # (how far forward the band's inner edge stands, per sector)
+	zf.resize(SECT)
+	# the rim: a point in every sector (2 Dec: with the lining's edge out of the mesh the band's own vertices are 5-8 cm apart; a
+	# sector with none was skipped, the fan cut straight across and the cowl stood open beside the black): each takes the
+	# opening's edge from its own vertex or between its neighbours', the way round is evened, and the rim lies 12 mm behind it
+	var rad := PackedFloat32Array()
+	var from := PackedInt32Array()
+	rad.resize(SECT)
+	from.resize(SECT)
+	var have := 0
+	for s in SECT:
+		have += int(pick[s] >= 0)
+	if have < 8:
+		return
+	for s in SECT:                               # (a sector with no vertex: between its neighbours that have one)
+		var a := 0
+		while pick[(s - a + SECT) % SECT] < 0:
+			a += 1
+		var b := 0
+		while pick[(s + b) % SECT] < 0:
+			b += 1
+		var qa := pick[(s - a + SECT) % SECT]
+		var qb := pick[(s + b) % SECT]
+		var t := float(a) / float(maxi(a + b, 1))
+		rad[s] = lerpf((Vector2(v[qa].x, v[qa].y) - c).length(), (Vector2(v[qb].x, v[qb].y) - c).length(), t)
+		zf[s] = lerpf(v[qa].z, v[qb].z, t)
+		from[s] = qa if a <= b else qb
+	var pv := PackedVector3Array()
+	var pb := PackedInt32Array()
+	var pw := PackedFloat32Array()
+	var top := -1                                # (the rim's highest vertex: the centre takes its weights, mostly the Head's)
+	for s in SECT:
+		var i := from[s]
+		var r := (rad[(s + SECT - 1) % SECT] + 2.0 * rad[s] + rad[(s + 1) % SECT]) * 0.25 + 0.004
+		var z := (zf[(s + SECT - 1) % SECT] + 2.0 * zf[s] + zf[(s + 1) % SECT]) * 0.25
+		var ang := (s + 0.5) / SECT * TAU
+		pv.append(Vector3(c.x + cos(ang) * r, c.y + sin(ang) * r, z - 0.012))
+		for k in bpv:
+			pb.append(bones[i * bpv + k])
+			pw.append(wts[i * bpv + k])
+		if top < 0 or v[i].y > v[top].y:
+			top = i
+	var rim := pv.size()
+	if rim < 8:
+		return
+	var ctr := Vector3.ZERO
+	for p in pv:
+		ctr += p
+	ctr /= rim
+	ctr.z -= 0.03
+	pv.append(ctr)
+	for k in bpv:
+		pb.append(bones[top * bpv + k])
+		pw.append(wts[top * bpv + k])
+	var nrm := PackedVector3Array()
+	nrm.resize(pv.size())
+	nrm.fill(Vector3.BACK)
+	var ix := PackedInt32Array()
+	for k in rim:
+		ix.append_array([rim, k, (k + 1) % rim])
+	var fa := []
+	fa.resize(Mesh.ARRAY_MAX)
+	fa[Mesh.ARRAY_VERTEX] = pv
+	fa[Mesh.ARRAY_NORMAL] = nrm
+	fa[Mesh.ARRAY_BONES] = pb
+	fa[Mesh.ARRAY_WEIGHTS] = pw
+	fa[Mesh.ARRAY_INDEX] = ix
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fa, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if bpv == 8 else 0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color.BLACK
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	am.surface_set_material(0, mat)
+	var face := MeshInstance3D.new()
+	face.name = "G_HoodFace"
+	face.mesh = am
+	face.skin = mi.skin
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.get_parent().add_child(face)
+	face.transform = mi.transform
+	face.skeleton = mi.skeleton

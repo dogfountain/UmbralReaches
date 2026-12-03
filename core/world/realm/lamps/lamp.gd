@@ -22,6 +22,14 @@ const WARM := Color(1.0, 0.62, 0.28)
 const HEART := Color(1.0, 0.74, 0.34)         ## a flame's pale root
 const TIP := Color(0.88, 0.28, 0.07)           ## and its red tip
 const PANE := Color(0.62, 0.38, 0.16)         ## lit glass (vertex): kept under bloom
+const FIRE_SHADER := preload("res://world/brazier_fire.gdshader")   ## the brazier fire's (W32): every lamp flame draws on it
+## A glassed flame's card intensity: the glass's own glow (FLAME_GLOW, the "flame" material) lies over it, and the sum stays under
+## the 1.15 glow line (umbral-donts); an open flame (cresset, camp, the ember post's coal) has no glass
+const CARD_GLASSED := 0.5
+const CARD_OPEN := 0.62
+## the flame card's size where the look has no model Flame to size it by (the code-built lanterns)
+const CARD_SIZE := {"hang": Vector2(0.15, 0.27), "pane": Vector2(0.15, 0.28), "niche": Vector2(0.12, 0.22), "post": Vector2(0.15, 0.28),
+	"cresset": Vector2(0.5, 0.78)}
 const FLAME_GLOW := 0.10                 ## well under bloom: glass reads warm, never a solid orange plate
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 ## In-house models (tools/blender/props_lamps.py): the looks that have one. The pane look is glass only (it lights a lantern
@@ -55,6 +63,8 @@ var _body: Node3D
 var _glow: Node3D
 var _glow_parts: Array[MeshInstance3D] = []
 var _flames: Node3D                       ## a camp fire's flame cards and halo (camp look only)
+var _card: MeshInstance3D                 ## the flame (flame_card), shown while lit; the model's old Flame cone stays hidden
+var _sparks: GPUParticles3D               ## an open flame's embers (cresset, camp)
 var _light: OmniLight3D
 var _cold: OmniLight3D
 var _flame_at := Vector3.ZERO
@@ -124,6 +134,24 @@ func _ready() -> void:
 	add_child(_glow)
 	if look == "camp":
 		_camp_fire()
+	elif look != "window" and look != "shutter":
+		var fm: Mesh = kit.get("flame")
+		var a := fm.get_aabb() if fm != null else AABB()
+		var sz: Vector2 = Vector2(maxf(a.size.x, a.size.z) * 2.2, a.size.y * 1.45) if fm != null else CARD_SIZE.get(look, Vector2(0.14, 0.25))
+		if look == "cresset":
+			# an open bowl's fire as the brazier's: two cards of ragged tongues, their own seeds (three on one card read as three
+			# cones, a one-tongue inner card as a flat bright block: the first two after-stills); the cores sum to 0.6
+			_card = flame_card(sz * Vector2(1.0, 1.25), 5.0, 0.36)
+			var back := flame_card(sz * Vector2(0.85, 1.05), 4.0, 0.24)      # (a second card, its own seed: the tongues uneven, as the brazier's)
+			back.position = Vector3(0.03, 0.0, -0.02)
+			_card.add_child(back)
+		else:
+			_card = flame_card(sz, 1.0, CARD_GLASSED)
+		_glow.add_child(_card)
+		if look == "cresset":
+			_sparks = DressedProps.embers(0.1, 8, 0.6)
+			_sparks.position = Vector3(0.0, 0.06, 0.0)
+			_glow.add_child(_sparks)
 	_phase = randf() * TAU
 	var sense := get_node_or_null("InteractSense") as Node3D
 	if sense:
@@ -138,24 +166,18 @@ func _ready() -> void:
 			f.light_from_leader(false)
 
 
-## A travellers' fire's flame: two crossed flame cards (the candle flame shader the wonders' fires use, WonderKit.fire) and
-## its halo, over the coals; shown while it burns.
+## A travellers' fire's flame: the brazier fire's cards at a camp's size (four tongues and a hot inner one; 1 Dec, they were two
+## crossed candle cards), its embers and its halo, over the coals; shown while it burns.
 func _camp_fire() -> void:
 	_flames = Node3D.new()
 	_flames.name = "Flames"
 	_flames.position = _flame_at
 	add_child(_flames)
-	var q := QuadMesh.new()
-	q.size = Vector2(0.075, 0.17)
-	for i in 2:
-		var mi := MeshInstance3D.new()
-		mi.mesh = q
-		mi.material_override = OssKit.mat("flame")
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = Vector3(0.13 * (float(i) - 0.5), 0.36, 0.09 * (0.5 - float(i)))
-		mi.scale = Vector3(5.6, 4.8 + 0.8 * float(i), 5.6)
-		mi.visibility_range_end = 260.0
-		_flames.add_child(mi)
+	_flames.add_child(flame_card(Vector2(0.6, 0.74), 4.0, 0.4))
+	_flames.add_child(flame_card(Vector2(0.3, 0.4), 1.0, 0.34))       # (the two cores summed: 0.74 red, under the 1.15 line)
+	_sparks = DressedProps.embers(0.18, 8, 0.8)
+	_sparks.position = Vector3(0.0, 0.05, 0.0)
+	_flames.add_child(_sparks)
 	var hm := MeshInstance3D.new()
 	var hq := QuadMesh.new()
 	hq.size = Vector2(3.6, 3.6)
@@ -165,6 +187,29 @@ func _camp_fire() -> void:
 	hm.position = Vector3(0.0, 0.45, 0.0)
 	hm.visibility_range_end = 260.0
 	_flames.add_child(hm)
+
+
+## A flame on the brazier fire's shader (W32, world/brazier_fire.gdshader): one camera-facing card of `tongues` ragged tongues with a
+## gold core and red tips, licking on its own noise; its base at the node's origin, `size` in metres. Its own seed (no two lamps
+## flicker in step). Shared with the ember post (ember_post.gd).
+static func flame_card(size: Vector2, tongues := 1.0, intensity := CARD_GLASSED) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	q.center_offset = Vector3(0.0, size.y * 0.44, 0.0)       # (the shader's tongues rise from 6 % up the card: the root on the wick)
+	var sm := ShaderMaterial.new()
+	sm.shader = FIRE_SHADER
+	sm.set_shader_parameter("tongues", tongues)
+	sm.set_shader_parameter("intensity", intensity)
+	sm.set_shader_parameter("seed", randf() * 10.0)
+	sm.set_shader_parameter("speed", 1.25)
+	q.material = sm
+	var mi := MeshInstance3D.new()
+	mi.name = "FlameCard"
+	mi.mesh = q
+	mi.extra_cull_margin = size.x                         # (the shader turns the card to the camera)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 260.0
+	return mi
 
 
 func interact_reach() -> float:
@@ -227,9 +272,13 @@ func _set_lit(on: bool, animate: bool) -> void:
 		return
 	if _flames != null:
 		_flames.visible = on
+	if _card != null:
+		_card.visible = on
+	if _sparks != null:
+		_sparks.emitting = on
 	for gp in _glow_parts:
 		if gp.get_meta(&"gk", "") == "flame":
-			gp.visible = on
+			gp.visible = on and _card == null
 		gp.material_override = _mat(("pane" if look == "pane" else "flame") if on else "cold")
 	if on:
 		_flare = 1.0 if animate else 0.0

@@ -17,7 +17,9 @@ const MAT_DIR := "res://art/materials/flora/"
 ## authored variants per species (tools/blender/flora/flora_tree.py SPECIES, flora_ground.py KINDS)
 const TREES := {"oak": 4, "birch": 3, "pine": 4, "willow": 3, "snag": 4, "sapling": 3, "fruit": 3, "cypress": 2, "yew": 2, "windtree": 2}
 const GROUND := {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 2, "cattail": 1, "shrub": 3, "bramble": 2, "gorse": 2,
-	"deadbush": 2, "stump": 3, "log": 3, "roots": 1}      # (stump, log, roots: easy models, 25 Nov: flora_ground.py; META's z is the collision radius)
+	"deadbush": 2, "stump": 3, "log": 3, "roots": 1,      # (stump, log, roots: easy models, 25 Nov: flora_ground.py; META's z is the collision radius)
+	"mushroom": 3, "glowcap": 1, "lily": 1, "cinders": 1, "scaffold": 2,      # (1 Dec, the model check's family 7: tools/blender/flora/flora_solid.py)
+	"flowers": 4, "litter": 1, "moss": 1, "ashdrift": 1}      # (1 Dec: cards on the floor atlas, flora_cards.py FLOOR / flora_ground.py floor_cards)
 const TALL := ["oak", "birch", "pine", "willow", "snag", "fruit", "cypress", "yew", "windtree"]
 ## grass_<b * 3 + k>: the biome sets (flora_ground.py BIOMES); a biome not here grows the nearest set
 const GRASS_BIOMES := ["meadow", "heath", "fen", "ash", "oldforest", "crag"]

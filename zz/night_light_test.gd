@@ -57,7 +57,8 @@ func _ready() -> void:
 	WxState.w = {"fog_bank": 1.0}
 	WxState.light_rev += 1
 	await _secs(2.6)
-	var fb: Color = (load("res://core/world/weather_light.gd") as GDScript).get_script_constant_map()["KINDS"]["fog_bank"]["fog_albedo"]
+	# (W81) in the night's moon-white: WxState.moon_white of the kind's own medium
+	var fb: Color = WxState.moon_white((load("res://core/world/weather_light.gd") as GDScript).get_script_constant_map()["KINDS"]["fog_bank"]["fog_albedo"])
 	ok(absf(env.volumetric_fog_albedo.r - fb.r) < 0.01 and absf(env.volumetric_fog_albedo.b - fb.b) < 0.01, "a fog bank's air is the pale medium of its kind (%s, want %s)" % [env.volumetric_fog_albedo, fb])
 	WxState.w = {}
 	# and back: the clear night's own again

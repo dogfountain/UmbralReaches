@@ -73,11 +73,9 @@ static func _mat(kind: String) -> Material:
 		return _mats[kind]
 	var m: StandardMaterial3D
 	if kind == "turf":
-		m = Kit37.mat("daub").duplicate() as StandardMaterial3D
-		m.albedo_texture = null
-		m.normal_scale = 0.5
-		m.uv1_scale = Vector3(3.0, 3.0, 3.0)
-	elif kind == "stone":
+		_mats[kind] = preload("res://core/world/realm/lore/lore_kit.gd").turf_mat()      # the land's turf (the daub set with no albedo drew it flat grey)
+		return _mats[kind]
+	if kind == "stone":
 		m = Kit37.mat("hewn").duplicate() as StandardMaterial3D
 		m.normal_scale = 0.45
 		m.uv1_scale = Vector3(1.6, 1.6, 1.6)

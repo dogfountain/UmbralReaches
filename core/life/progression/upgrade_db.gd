@@ -130,7 +130,6 @@ static func slot_key(i: int) -> String:
 
 
 const LOADOUT_DEFAULT := ["lance", "nova", "ward", "step"]
-const STOCK := ["bolt", "lance", "nova", "ward", "step"]
 
 ## Staff cores: one sits in the orb and changes every Rift Bolt. Forged at a fire from relic
 ## fragments and ash, or found. "" is the Hollow Core the staff was cut with.

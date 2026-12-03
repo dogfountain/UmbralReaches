@@ -165,7 +165,9 @@ static func assess(space: PhysicsDirectSpaceState3D, at: Vector3, opts := {}) ->
 		var prop := space.intersect_shape(sq, 32)
 		for pr: Dictionary in prop:
 			var n := pr.collider as Node
-			if n == null or n is Enemy or n is CharacterBody3D or (n.get_parent() is Enemy):
+			# (30 Nov) nor walking people: a villager's, wayfarer's or folk's capsule ("Body") is the only
+			# AnimatableBody3D on PROPS (villager.gd, folk_actor.gd; a lift's deck is WORLD), and it walks on
+			if n == null or n is Enemy or n is CharacterBody3D or n is AnimatableBody3D or (n.get_parent() is Enemy):
 				continue
 			out.prop = String(n.name)
 			why.append("inside a prop (%s)" % n.name)

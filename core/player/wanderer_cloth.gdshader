@@ -34,6 +34,16 @@ uniform vec3 uv2_offset = vec3(0.0);
 uniform float near_gone = 0.3;
 uniform float near_full = 0.7;
 
+// the bell sleeves' inside (2 Dec; Luke: the inside of the sleeve dark): one sheet since wanderer_sleeves.py, its back drawn dark
+// like the coat's (WandererLook sets it on G_Bell*). Not the hood's: parts of its wall are wound inward and went black outside;
+// its lining is out of the mesh since 2 Dec and the face's black plane closes its opening (WandererLayers._face_plane)
+instance uniform float inside_dark = 0.0;
+// the legs under the robe (2 Dec; Luke's agents: "a pale untextured shin above the boot" where the robe parts or lifts: riding, a
+// sprint, a strafe). The atlas has the trousers as plain grey strips and the leg wraps as pale cream ones (they were never
+// meant to be seen); WandererLook dyes them dark here (G_Thigh*: charcoal wool; G_Shin*: dark brown wraps), the weave and the
+// wraps' own shading kept. White on every other garment.
+instance uniform vec4 dye : source_color = vec4(1.0);
+
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
 	UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
@@ -53,7 +63,7 @@ void fragment() {
 		}
 	}
 	vec4 albedo_tex = texture(texture_albedo, UV);
-	ALBEDO = albedo.rgb * albedo_tex.rgb;
+	ALBEDO = albedo.rgb * albedo_tex.rgb * dye.rgb;
 	vec4 orm = texture(texture_orm, UV);
 	METALLIC = orm.b * metallic;
 	// wool scatters, it does not mirror (28 Nov; Luke: "why is there a piece of the chest grey"): at the glb's specular (0.5, a
@@ -68,6 +78,11 @@ void fragment() {
 	EMISSION = emission.rgb * texture(texture_emission, UV).rgb * emission_energy;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.0;
+	if (!FRONT_FACING && inside_dark > 0.5) {
+		ALBEDO *= 0.16;
+		EMISSION = vec3(0.0);
+		ROUGHNESS = 1.0;
+	}
 	if (!FRONT_FACING && robe_on > 0.5) {
 		// the coat's inside is its lining in its own shade: a hem lifted by a stride or the wind showed its inner face lit as
 		// bright as the outside, and the dagged edge read as torn

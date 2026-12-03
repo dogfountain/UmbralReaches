@@ -99,7 +99,7 @@ func _on_post_draw() -> void:
 	if _hitch_log and _it0 >= 0 and _sp1 >= 0:
 		var now := Time.get_ticks_usec()
 		if now - _it0 > 18000:
-			print("HITCH %.1f ms: physics scripts %.1f, idle scripts %.1f, after idle to pre-draw %.1f, draw %.1f, other %.1f" % [(now - _it0) / 1000.0,
+			print("HITCH t %d %.1f ms: physics scripts %.1f, idle scripts %.1f, after idle to pre-draw %.1f, draw %.1f, other %.1f" % [Time.get_ticks_msec(), (now - _it0) / 1000.0,
 				_pp_frame / 1000.0, (_sp1 - _sp0) / 1000.0, maxf(_pre - _sp1, 0) / 1000.0, (now - maxi(_pre, _sp1)) / 1000.0, (_sp0 - _it0 - _pp_frame) / 1000.0])
 	_pp_frame = 0
 	if _sp1 >= 0:

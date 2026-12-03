@@ -5,6 +5,7 @@ extends Node3D
 ##   godot --path . res://zz/asset_shot.tscn -- --what=menhir         before (left) | after (right)
 ##   godot --path . res://zz/asset_shot.tscn -- --what=all            every prop + the gallery
 ##   godot --path . res://zz/asset_shot.tscn -- --what=lm_moonbridge  a landmark model as the game dresses it
+##   godot --path . res://zz/asset_shot.tscn -- --what=props_yard_sheep_a+yard_pig_a  kit props (art/models/props/) in a row, as SiteProps.parts dresses them
 ##   add --studio for neutral grey light. Output: shots/asset_<what>_<view>.png
 ## Props: menhir cairn rune_slab twisted_root fallen_branch lantern stone_frame mirror_frame rock_a rock_b
 ## Sheets: godot --headless -s zz/tile.gd -- shots/asset_sheet.png 2 900 shots/asset_*_0.png
@@ -113,6 +114,8 @@ func _run() -> void:
 			_gallery(nm == "rockkit_close")
 		elif nm.begins_with("lm_"):
 			_landmark(nm.trim_prefix("lm_"))
+		elif nm.begins_with("props_"):
+			_kit_props(nm.trim_prefix("props_").split("+"))
 		else:
 			_before_after(nm)
 		var bb := _bounds(subject)
@@ -160,6 +163,27 @@ func _landmark(lm: String) -> void:
 			n.visible = false
 		elif n is MeshInstance3D and String(n.name).contains("__rock") and rock != null:
 			(n as MeshInstance3D).material_override = rock
+
+
+## Kit props side by side, each part on the material the kit's MultiMeshes draw it with (site_props.gd parts()).
+func _kit_props(files: PackedStringArray) -> void:
+	var sp := load("res://core/world/realm/site_props.gd") as GDScript
+	var x := 0.0
+	for f in files:
+		var ps: Array = sp.call("parts", f)
+		var w := 0.0
+		var tris := 0
+		for pd: Dictionary in ps:
+			w = maxf(w, (pd.mesh as Mesh).get_aabb().size.x)
+			tris += RockKit.tris(pd.mesh)
+		for pd: Dictionary in ps:
+			var mi := MeshInstance3D.new()
+			mi.mesh = pd.mesh
+			mi.material_override = pd.mat
+			mi.position = Vector3(x, 0.0, 0.0)
+			subject.add_child(mi)
+		print("ASSET %s parts=%d tris=%d" % [f, ps.size(), tris])
+		x += maxf(w, 0.4) + 0.7
 
 
 ## Old GLB on the left, the same GLB after RealmAssets.upgrade() on the right.

@@ -1,12 +1,15 @@
 extends RefCounted
 ## Small things the tasks put in the world (story; no class_name): Edda's tongs, name-slates, the
-## Keg's mugs and chalk circles, Father Harrow's lantern, Joram's staff. Built from OssKit boxes in
-## the kit's existing materials (iron, wood, slate, stone, plaster, glow, dark), so they add no
-## shader; no collision, faded out past `FAR`. Everything is built around the holder's origin.
+## Keg's mugs and chalk circles, Father Harrow's lantern, Joram's staff. The tongs, slate, mug, lantern
+## and staff are models (art/models/props/quest_*.glb, tools/blender/quest_props.py; 30 Nov: the camera
+## frames them in their tasks, and as OssKit boxes a mug was eight flat staves), in the kit's prop sets;
+## the rest are OssKit boxes in the kit's materials (iron, wood, slate, stone, plaster, glow, dark).
+## No collision, faded out past `FAR`. Everything is built around the holder's origin.
 ## Load by path: const QuestProps := preload("res://core/story/quest_props.gd")
 
 const FAR := 45.0
 const BellMesh := preload("res://core/story/bell_mesh.gd")
+const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 
 
 ## A holder named `n` under `parent` at `xf`, with the mesh for `kind` ("tongs", "slate", "mug",
@@ -20,21 +23,23 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 	k.keep_lanes = false
 	match kind:
 		"tongs":
-			_tongs(k, Vector3.ZERO, 0.0)
+			_model(h, "tongs", Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))          # (the jaws to -Z, as the box tongs lay)
 		"slate":
-			_slate(k, Vector3.ZERO)
+			_model(h, "slate", Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))          # (the chalked face to -Z)
 		"mug":
 			_chalk(k, Vector3.ZERO, 0.38)
-			# on its side, mouth toward the green
+			# on its side, mouth toward the green (the model stands on its base: turned about its middle, 0.065 up)
 			var b := Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, 0.4)
-			_mug(k, Vector3(0.0, 0.055, 0.0), b, false)
+			_model(h, "mug", Transform3D(b, Vector3(0.0, 0.048, 0.0)) * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.065, 0.0)))
 		"mug_full":
 			_chalk(k, Vector3.ZERO, 0.32)
-			_mug(k, Vector3(0.0, 0.07, 0.0), Basis.IDENTITY, true)
+			_model(h, "mug", Transform3D.IDENTITY)
+			k.box("dark", Vector3(0, 0.118, 0), Vector3(0.062, 0.004, 0.062), Basis.IDENTITY, false, 1.0)      # the ale
 		"lantern":
-			_lantern(k, Vector3(0, 0.1, 0), Basis(Vector3.FORWARD, 1.35), false)
+			# dropped on its side (the model's foot at its origin, 0.17 below its middle)
+			_model(h, "lantern", Transform3D(Basis(Vector3.FORWARD, 1.35), Vector3(0, 0.1, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.17, 0)))
 		"lantern_lit":
-			_lantern(k, Vector3(0, 0.13, 0), Basis.IDENTITY, true)
+			_model(h, "lantern", Transform3D.IDENTITY, true)
 		"slabs":
 			for i in 3:
 				var o := Vector3(float(i - 1) * 0.62, 0.0, 0.08 * float(i % 2))
@@ -46,10 +51,8 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 				k.box("dark", o + bs * Vector3(0, 0.38, -0.061), Vector3(0.2, 0.018, 0.006), bs, false, 1.0)
 				k.box("dark", o + bs * Vector3(-0.04, 0.32, -0.061), Vector3(0.11, 0.018, 0.006), bs, false, 1.0)
 		"staff":
-			var sb := Basis(Vector3.RIGHT, -0.22) * Basis(Vector3.FORWARD, 0.06)
-			k.box("wood", sb * Vector3(0, 0.85, 0), Vector3(0.045, 1.7, 0.045), sb, false, 0.85)
-			k.box("plaster", sb * Vector3(0, 1.45, 0), Vector3(0.06, 0.12, 0.06), sb, false, 0.6)
-			k.box("wood", Vector3(0.25, 0.06, 0.35), Vector3(0.28, 0.12, 0.2), Basis(Vector3.UP, 0.5), false, 0.6)   # his satchel, left behind
+			# the staff leaning as it was left, his satchel at its foot on the ground (its own node: not leaned)
+			_model(h, "staff", Transform3D(Basis(Vector3.RIGHT, -0.22) * Basis(Vector3.FORWARD, 0.06), Vector3.ZERO), false, "Satchel")
 		"waystone":
 			# a pilgrims' waystone: weathered pillar, a worn cap, XLI cut on the face toward the road,
 			# a little cairn of offering pebbles at its foot
@@ -77,7 +80,7 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 			k.box("iron", Vector3(0.17, 0.04, 0), Vector3(0.12, 0.02, 0.03), Basis(Vector3.UP, 0.4), false, 0.5)
 			for i in 4:
 				var a := float(i) * 1.6
-				k.box("glow", Vector3(cos(a) * 0.05, 0.07, sin(a) * 0.05), Vector3(0.07, 0.05, 0.06), Basis(Vector3.UP, a), false, 0.9)
+				k.box("coals", Vector3(cos(a) * 0.05, 0.07, sin(a) * 0.05), Vector3(0.07, 0.05, 0.06), Basis(Vector3.UP, a), false, 0.9)
 		"loaf_circle":
 			# One Loaf's outcome: the loaf by the green's fire, inside a chalk circle
 			_chalk(k, Vector3.ZERO, 0.36)
@@ -205,36 +208,30 @@ static func glint(parent: Node3D, warm := true) -> GPUParticles3D:
 	return p
 
 
-static func _tongs(k: OssKit, at: Vector3, yaw: float) -> void:
-	# two long iron arms crossed at the rivet, jaws burned dark, handles wrapped in cloth
-	for s: float in [-1.0, 1.0]:
-		var b := Basis(Vector3.UP, yaw + s * 0.17)
-		k.box("iron", at + b * Vector3(0, 0.018, 0.0), Vector3(0.028, 0.016, 0.5), b, false, 0.55)
-		k.box("dark", at + b * Vector3(s * 0.01, 0.02, -0.27), Vector3(0.04, 0.03, 0.07), b, false, 0.7)
-		k.box("plaster", at + b * Vector3(0, 0.022, 0.17), Vector3(0.038, 0.03, 0.14), b, false, 0.55)
-	k.box("iron", at + Vector3(0, 0.03, -0.12), Vector3(0.035, 0.035, 0.035), Basis(Vector3.UP, yaw), false, 0.6)
-
-
-static func _slate(k: OssKit, at: Vector3) -> void:
-	var b := Basis(Vector3.RIGHT, -0.32) * Basis(Vector3.FORWARD, 0.05)
-	k.box("slate", at + b * Vector3(0, 0.2, 0), Vector3(0.34, 0.42, 0.035), b, false, 0.85)
-	k.box("plaster", at + b * Vector3(0, 0.27, -0.019), Vector3(0.22, 0.018, 0.004), b, false, 1.0)
-	k.box("plaster", at + b * Vector3(-0.02, 0.21, -0.019), Vector3(0.17, 0.016, 0.004), b, false, 1.0)
-	k.box("plaster", at + b * Vector3(0.03, 0.15, -0.019), Vector3(0.12, 0.016, 0.004), b, false, 1.0)
-	k.box("stone", at + Vector3(0.0, 0.04, 0.09), Vector3(0.3, 0.08, 0.16), Basis(Vector3.UP, 0.2), false, 0.7)
-
-
-static func _mug(k: OssKit, at: Vector3, b: Basis, full: bool) -> void:
-	# a stave mug: eight staves round a base, two iron hoops, a handle
-	for i in 8:
-		var a := TAU * float(i) / 8.0
-		var sb := b * Basis(Vector3.UP, a)
-		k.box("wood", at + sb * Vector3(0, 0.0, -0.045), Vector3(0.036, 0.13, 0.012), sb, false, 0.8 + 0.06 * float(i % 2))
-	for y: float in [-0.04, 0.045]:
-		k.box("iron", at + b * Vector3(0, y, 0), Vector3(0.1, 0.012, 0.1), b, false, 0.6)
-	k.box("wood", at + b * Vector3(0.065, 0.0, 0), Vector3(0.016, 0.09, 0.03), b, false, 0.75)
-	if full:
-		k.box("dark", at + b * Vector3(0, 0.055, 0), Vector3(0.082, 0.004, 0.082), b, false, 1.0)
+## The modelled quest prop art/models/props/quest_<nm>.glb under `h` at `xf`: a MeshInstance3D a part `<Part>__<set>` in the
+## kit's prop material for its set (StoneProps.mat), the lantern's glass lit (`lampglass`) or dark. Parts named `still` (a part
+## prefix) stand at the holder's origin unturned (the staff's satchel stays on the ground while the staff leans).
+static func _model(h: Node3D, nm: String, xf: Transform3D, lit := false, still := "") -> void:
+	var ps := load("res://art/models/props/quest_%s.glb" % nm) as PackedScene
+	if ps == null:
+		push_error("QuestProps: no quest_%s.glb" % nm)
+		return
+	var root := ps.instantiate()
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var src := n as MeshInstance3D
+		var nn := String(src.name)
+		if not nn.contains("__") or src.mesh == null:
+			continue
+		var st := nn.get_slice("__", 1).get_slice(".", 0)
+		if st == "lampglass" and not lit:
+			st = "darkglass"
+		var mi := MeshInstance3D.new()
+		mi.name = nn.validate_node_name()
+		mi.mesh = src.mesh
+		mi.material_override = StoneProps.mat(st)
+		h.add_child(mi)
+		mi.transform = (Transform3D.IDENTITY if still != "" and nn.begins_with(still) else xf) * (src.transform as Transform3D)
+	root.free()
 
 
 static func _chalk(k: OssKit, at: Vector3, r: float) -> void:
@@ -244,27 +241,3 @@ static func _chalk(k: OssKit, at: Vector3, r: float) -> void:
 		var b := Basis(Vector3.UP, -a)
 		var p := at + Vector3(cos(a), 0.0, sin(a)) * (r + 0.015 * sin(float(i) * 2.3))
 		k.box("plaster", p + Vector3.UP * 0.004, Vector3(0.03, 0.006, r * 0.42), b, false, 1.1)
-
-
-static func _lantern(k: OssKit, at: Vector3, b: Basis, lit: bool) -> void:
-	# an iron-caged lantern: foot, four posts, an eight-sided glass belly (a plain box read as an orange
-	# cube), a stepped hat, a ring and a bail handle
-	var b45 := b * Basis(Vector3.UP, PI * 0.25)
-	var glass := "glow" if lit else "slate"
-	var gs := 0.95 if lit else 0.4
-	k.box("iron", at + b * Vector3(0, -0.125, 0), Vector3(0.19, 0.025, 0.19), b, false, 0.55)
-	k.box("iron", at + b * Vector3(0, -0.147, 0), Vector3(0.13, 0.02, 0.13), b45, false, 0.5)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			k.box("iron", at + b * Vector3(sx * 0.07, 0.0, sz * 0.07), Vector3(0.016, 0.25, 0.016), b, false, 0.5)
-	k.box(glass, at + b * Vector3(0, 0.0, 0), Vector3(0.115, 0.13, 0.115), b, false, gs)
-	k.box(glass, at + b * Vector3(0, 0.0, 0), Vector3(0.115, 0.13, 0.115), b45, false, gs)
-	k.box(glass, at + b * Vector3(0, -0.085, 0), Vector3(0.08, 0.04, 0.08), b45, false, gs * 0.9)
-	k.box(glass, at + b * Vector3(0, 0.085, 0), Vector3(0.09, 0.04, 0.09), b45, false, gs * 0.9)
-	k.box("iron", at + b * Vector3(0, 0.0, 0), Vector3(0.145, 0.014, 0.145), b, false, 0.55)          # the mid band
-	k.box("iron", at + b * Vector3(0, 0.125, 0), Vector3(0.17, 0.025, 0.17), b, false, 0.55)
-	k.box("iron", at + b * Vector3(0, 0.15, 0), Vector3(0.115, 0.025, 0.115), b45, false, 0.55)
-	k.box("iron", at + b * Vector3(0, 0.172, 0), Vector3(0.055, 0.025, 0.055), b, false, 0.55)
-	for sg: float in [-1.0, 1.0]:
-		k.box("iron", at + b * Vector3(sg * 0.045, 0.235, 0), Vector3(0.012, 0.1, 0.012), b, false, 0.5)
-	k.box("iron", at + b * Vector3(0, 0.285, 0), Vector3(0.1, 0.014, 0.014), b, false, 0.5)

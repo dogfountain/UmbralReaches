@@ -162,7 +162,9 @@ const RARES := {
 		"line": "The Last Charcoal-Burner banks his fire for good. The stack smokes on without him."},
 	"cracked_tollman": {"title": "The Cracked Tollman", "kind": "tollman", "hp": 40, "scale": 1.5,
 		"spots": [Vector2(537.0, 152.5), Vector2(513.0, 153.5), Vector2(519.0, 150.5)], "ash": 50,      # round the crater's south rim (its bowl is the bell's) "loot": [["relic_fragment", 3]],
-		"route": [Vector2(537.0, 152.5), Vector2(527.0, 154.5), Vector2(519.0, 150.5), Vector2(513.0, 153.5), Vector2(519.0, 150.5), Vector2(527.0, 154.5)],
+		# its west stop short of the rim's oak (513.8, 155.1: trunk, roots and a stone at (514.6, 152.2) wall x 512-516 off; the
+		# old stop at (513, 153.5), set past it, was a 48 m walk round for 7 m, 2 Dec)
+		"route": [Vector2(537.0, 152.5), Vector2(527.0, 154.5), Vector2(519.0, 150.5), Vector2(516.5, 157.0), Vector2(519.0, 150.5), Vector2(527.0, 154.5)],
 		"line": "The Cracked Tollman rings once more, flat. The eighth bell does not answer."},
 	"rope_nun": {"title": "The Bell-Rope Nun", "kind": "chanter", "hp": 34, "scale": 1.45,
 		"spots": [Vector2(525.0, 202.5), Vector2(531.0, 223.5), Vector2(519.0, 187.5)], "ash": 44, "loot": [["relic_fragment", 2]],

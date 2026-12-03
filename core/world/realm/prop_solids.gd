@@ -1,0 +1,172 @@
+extends RefCounted
+## Colliders for drawn props that had none (Luke, 1 Dec: "far too many models I'm just able to walk through";
+## docs/model_audit_collision_2026-12-01.md, measured by zz/collide_audit.gd). One shape a placement, sized from the drawn
+## parts' own box: an upright cylinder for a round thing (a barrel, a bucket, a stone about as wide as deep), else a box, its
+## footprint pulled in a little (rounded edges stay drawn, not felt). On Layers.PROPS, as the folk's solids: the wanderer and the
+## horse stop at it, the camera arm passes. A placement under MIN_H (rubble, a goose, a kindling heap) keeps a disabled shape, so
+## shape i is placement i (FinalSeat moves shape i with instance i). A modelled prop file with its own `-colonly` collision uses
+## that instead (add_file: its arches and doors stay open); one with none wider than MAX_W gets nothing (a box would seal it:
+## the audit lists it). `--no-prop-solids` leaves every one out (the audit's before run).
+## Load by path (no class_name): const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+
+const MIN_H := 0.35                      ## m: lower than this is stepped over (zz/collide_audit.gd counts from the same height)
+const PULL := 0.88                       ## the footprint's share the shape takes
+const MAX_W := 4.5                       ## m: a prop wider than this with no collision of its own is left alone
+## Modelled props walked through by design (cloth, rope, rushes, crops, kindling, bones, fungus on a trunk, an arch's opening, the yards'
+## open pens: a round shape would fill them), by whole name (1 Dec audit 5: words matched "prop_bed_straw", which has its own -colonly,
+## and missed "yard_pen" and "yard_hurdles"). soft() asks.
+const SOFT_PROPS := ["lore_flag_a", "lore_flag_b", "lore_flag2_a", "lore_flag2_b", "sig_wind_flag", "banner_cloth", "rope_seg", "tavern_rushes",
+	"lore_tuft_a", "lore_tuft_b", "lore_tuft_c", "site_kindling_a", "site_kindling_b", "chain_link", "hk_wire", "prop_altar_cloth", "tavern_footstep",
+	"tavern_duckboard", "lore_field_a_m", "lore_field_a_p", "lore_field_b_m", "lore_field_b_p", "lore_field_c_m", "lore_field_c_p", "lore_field_d_m",
+	"lore_field_d_p", "yard_goose_a", "yard_goose_b", "ox_skull", "bracket_fungus", "sig_fungus_ring", "wayside_fire_ring_a", "wayside_fire_ring_b",
+	"wayside_fire_ring_c", "sig_fallen_arch", "yard_pen", "yard_hurdles"]
+static var _shapes := {}                 ## "b|c" + size to the centimetre -> Shape3D (shared, as TreeBody's)
+static var _col := {}                    ## prop file -> [[Shape3D, Transform3D in the model's frame], ..] of its -colonly nodes
+
+
+static func off() -> bool:
+	return "--no-prop-solids" in OS.get_cmdline_user_args()
+
+
+## A body under `parent` with a shape for each of `xfs` (Transform3D in `parent`'s frame): `box` is the prop's drawn box in its
+## own frame. Null when off or nothing to add.
+static func add(parent: Node3D, box: AABB, xfs: Array, nm := "PropSolids") -> StaticBody3D:
+	if off() or xfs.is_empty():
+		return null
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = Layers.PROPS
+	body.collision_mask = 0
+	var any := false
+	for xf: Transform3D in xfs:
+		var s := xf.basis.get_scale()
+		var size := box.size * s
+		var cs := CollisionShape3D.new()
+		cs.transform = Transform3D(xf.basis.orthonormalized(), xf * box.get_center())
+		if size.y < MIN_H:
+			cs.disabled = true
+		else:
+			cs.shape = shape(size)
+			any = true
+		body.add_child(cs)
+	if not any:
+		body.free()
+		return null
+	parent.add_child(body)
+	return body
+
+
+## Is `file` (a prop's name, with or without .glb) one of SOFT_PROPS?
+static func soft(file: String) -> bool:
+	return SOFT_PROPS.has(file.get_file().trim_suffix(".glb"))
+
+
+## A modelled prop (art/models/props/<file>.glb, `parts` as SiteProps.parts gives them) at each of `xfs`: its own -colonly
+## shapes when it has them (meta `per`: shapes a placement), else add() with the parts' box, unless it is wider than MAX_W.
+static func add_file(parent: Node3D, file: String, parts: Array, xfs: Array, nm := "PropSolids") -> StaticBody3D:
+	if off() or xfs.is_empty() or parts.is_empty() or soft(file):
+		return null
+	var col := _colonly(file)
+	if col.is_empty():
+		var box := box_of(parts)
+		if maxf(box.size.x, box.size.z) > MAX_W:
+			return null
+		return add(parent, box, xfs, nm)
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = Layers.PROPS
+	body.collision_mask = 0
+	body.set_meta(&"per", col.size())
+	for xf: Transform3D in xfs:
+		for c: Array in col:
+			var cs := CollisionShape3D.new()
+			cs.shape = c[0]
+			cs.transform = xf * (c[1] as Transform3D)
+			body.add_child(cs)
+	parent.add_child(body)
+	return body
+
+
+static func _colonly(file: String) -> Array:
+	var f := file.trim_suffix(".glb")
+	if not _col.has(f):
+		var out: Array = []
+		var ps := load("res://art/models/props/%s.glb" % f) as PackedScene if ResourceLoader.exists("res://art/models/props/%s.glb" % f) else null
+		if ps != null:
+			var root := ps.instantiate()
+			for n in root.find_children("*", "CollisionShape3D", true, false):
+				var xf := Transform3D.IDENTITY
+				var q: Node = n
+				while q != null and q != root:
+					if q is Node3D:
+						xf = (q as Node3D).transform * xf
+					q = q.get_parent()
+				if (n as CollisionShape3D).shape != null:
+					out.append([(n as CollisionShape3D).shape, xf])
+			root.free()
+		_col[f] = out
+	return _col[f]
+
+
+## The parts' merged box ([{mesh}, ..] as SiteProps.parts gives them).
+static func box_of(parts: Array) -> AABB:
+	var box := AABB()
+	for i in parts.size():
+		var b: AABB = ((parts[i] as Dictionary).mesh as Mesh).get_aabb()
+		box = b if i == 0 else box.merge(b)
+	return box
+
+
+static func shape(size: Vector3) -> Shape3D:
+	var wide := maxf(size.x, size.z)
+	var is_round := minf(size.x, size.z) > wide * 0.82
+	var key := "%s|%d|%d|%d" % ["c" if is_round else "b", roundi(size.x * 100.0), roundi(size.y * 100.0), roundi(size.z * 100.0)]
+	if not _shapes.has(key):
+		if is_round:
+			var c := CylinderShape3D.new()
+			c.radius = wide * 0.5 * PULL
+			c.height = size.y
+			_shapes[key] = c
+		else:
+			var b := BoxShape3D.new()
+			b.size = Vector3(size.x * PULL, size.y, size.z * PULL)
+			_shapes[key] = b
+	return _shapes[key]
+
+
+## FinalSeat moved instance `i` of `mmi` by `dy`: its shape goes with it (meta `solids`, set by the placer).
+static func follow(mmi: Node, i: int, dy: float) -> void:
+	if not mmi.has_meta(&"solids"):                     # (get_meta with a null default still errors when the key is missing)
+		return
+	var body := mmi.get_meta(&"solids") as StaticBody3D
+	if body == null or not is_instance_valid(body):
+		return
+	var per := int(body.get_meta(&"per", 1))
+	for k in range(i * per, mini((i + 1) * per, body.get_child_count())):
+		(body.get_child(k) as Node3D).position.y += dy
+
+
+## A drawn piece as its own triangles (a heap of rubble, a fallen length of wall): a body under `mi`'s parent with `mi`'s faces
+## baked in world space, so the wanderer climbs onto it or walks round it, never into it (Luke, 1 Dec, the White Pans' March Wall
+## fall: "I shouldn't be able to stand in here", sunk to the waist in the tumbled slabs).
+## `into`: the node the body goes under (default `mi`'s parent; given, `mi` must be in the tree: a scaled model's own parts).
+## `layer`: WORLD, or PROPS for thin lattices, spires and corbels (the camera arm meets WORLD only: it would snap in at each strut).
+static func trimesh(mi: MeshInstance3D, nm := "TrimeshSolid", into: Node3D = null, layer := Layers.WORLD) -> StaticBody3D:
+	if off() or mi == null or mi.mesh == null:
+		return null
+	var faces := mi.mesh.get_faces()
+	var xf := mi.transform if into == null else into.global_transform.affine_inverse() * mi.global_transform
+	for i in faces.size():
+		faces[i] = xf * faces[i]
+	var sh := ConcavePolygonShape3D.new()
+	sh.backface_collision = true
+	sh.set_faces(faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = layer
+	body.collision_mask = 0
+	body.add_child(cs)
+	(mi.get_parent() if into == null else into).add_child(body)
+	return body

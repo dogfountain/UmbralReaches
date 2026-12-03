@@ -122,13 +122,20 @@ func _cart(k, o: Vector3, b: Basis, yaw: float, n: int) -> void:
 	k.prop("crate", _g(o, b, Vector3(1.6, 0.0, -2.4)), yaw + 0.9, 0.75)
 	for j in 3:
 		k.prop("sack_open" if j == 1 else "sack", _g(o, b, Vector3(-1.4 + 0.7 * float(j), 0.0, -2.0 - 0.3 * float(j))), yaw + float(j), 0.55)
-	for i in 7:                                                                                   # an ox's ribs and skull, on the ground
-		var rx := 3.4 + 0.22 * float(i)
-		var r0 := _g(o, b, Vector3(rx, 0.05, 2.4))
-		var r1 := _g(o, b, Vector3(rx, 0.05, 3.4))
-		k.tube("bone", r0, r0 + b * Vector3(0.0, 0.6, 0.3), 0.04, 0.03, 4, false, 0.9)
-		k.tube("bone", r1, r1 + b * Vector3(0.0, 0.6, -0.3), 0.04, 0.03, 4, false, 0.9)
-	k.kit.box("bone", _g(o, b, Vector3(5.4, 0.15, 2.9)), Vector3(0.4, 0.3, 0.6), b, false, 0.95)
+	# the ox's carcass fallen on its side, half sunk: the spine along x, the up-side ribs (ossuary_bones.glb's curved Rib, its
+	# head at the spine) arching over to +z and slumped outward each its own way, the down-side ribs flat under it to -z
+	var arched := Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK)        # the rib's bulge up, its chord across the spine
+	for i in 8:
+		k.kit.append_mesh("bone_cm", OssKit.bone_mesh(2), Transform3D(b * Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD).scaled(Vector3.ONE * 2.0), _g(o, b, Vector3(3.1 + 0.26 * float(i), -0.03, 2.6))))
+	for i in 7:
+		var sp := _g(o, b, Vector3(3.3 + 0.24 * float(i), -0.07, 2.6))
+		var rs := 2.2 + 0.6 * sin(float(i) / 6.0 * PI)                    # the longest mid-chest
+		var up := b * Basis(Vector3.UP, 0.22 + 0.12 * sin(float(i) * 2.3)) * Basis(Vector3.RIGHT, 0.3 + 0.8 * fposmod(float(i) * 0.618, 1.0)) * arched   # swept tailward, slumped
+		k.kit.append_mesh("bone_cm", OssKit.bone_mesh(1), Transform3D(up.scaled(Vector3.ONE * rs), sp + up * Vector3(0.0, 0.0, 0.09 * rs)))
+		if i % 2 == 0:
+			var dn := b * Basis(Vector3.UP, PI + 0.3 * sin(float(i) * 1.7))
+			k.kit.append_mesh("bone_cm", OssKit.bone_mesh(1), Transform3D(dn.scaled(Vector3.ONE * rs), sp + Vector3.UP * 0.07 + dn * Vector3(0.0, 0.0, 0.09 * rs)))
+	k.prop_xf("ox_skull", Transform3D(b * Basis(Vector3.UP, 0.4), _g(o, b, Vector3(5.4, 0.0, 2.9))))      # (modelled: it was a bone-white box)
 	k.lamp(_g(o, b, Vector3(1.0, 1.8, 0.0)), Color(0.9, 0.65, 0.4), 0.5, 5.0)
 	_chest(k, "cart", _g(o, b, Vector3(-1.2, 0.0, -1.8)), yaw, n)
 
@@ -152,7 +159,7 @@ func _shrine(k, o: Vector3, b: Basis, yaw: float, n: int) -> void:
 	k.kit.visual = true
 	for i in 6:
 		var a := TAU * float(i) / 6.0
-		k.kit.box("wax", _g(o, b, Vector3(cos(a) * 1.2, 0.12, 2.0 + sin(a) * 0.4)), Vector3(0.08, 0.24, 0.08), b, false, 0.95)
+		(k.kit.candles[1] as Array).append(Transform3D(Basis.IDENTITY, _g(o, b, Vector3(cos(a) * 1.2, 0.0, 2.0 + sin(a) * 0.4))))      # the kit's candles (they were wax boxes)
 	k.fire(_g(o, b, Vector3(0.0, 0.1, 2.2)), 0.35, 1.2)
 	Dress.banner(k, _g(o, b, Vector3(-1.9, 3.0, 0.3)), b * Vector3(0.0, 0.0, 1.0), 1.4, 2.2, b * Vector3(-1.0, 0.0, 0.0))
 
@@ -169,8 +176,10 @@ func _gibbet(k, o: Vector3, b: Basis, yaw: float) -> void:
 		k.beam("iron", cc + b * Vector3(cos(a) * 0.38, -0.7, sin(a) * 0.38), cc + b * Vector3(cos(a) * 0.3, 0.7, sin(a) * 0.3), 0.06, 0.06, false, 0.55)
 	for y: float in [-0.7, 0.0, 0.7]:
 		k.tube("iron", cc + Vector3.UP * y, cc + Vector3.UP * (y + 0.05), 0.4, 0.4, 8, false, 0.55)
-	k.kit.box("bone", cc + Vector3.DOWN * 0.2, Vector3(0.3, 0.9, 0.2), b, false, 0.9)
-	k.kit.box("bone", cc + Vector3.UP * 0.35, Vector3(0.26, 0.26, 0.26), b, false, 0.95)
+	# what is left in the cage: the skull and long bones (the kit's own, 1 Dec: it was a 0.26 m bone-white cube on a slab)
+	k.kit.skull(cc + Vector3.UP * 0.3, yaw + 0.4, 1.0, 0, 0.3)
+	for i in 3:
+		k.kit.bone(cc + Vector3(0.06 * float(i - 1), -0.25 - 0.12 * float(i), 0.04 * float(i % 2)), b * Basis(Vector3.RIGHT, 0.2 * float(i - 1)), 0, false)
 	k.kit.lantern(g + b * Vector3(0.0, 4.4, 0.35), Vector3(0.26, 0.38, 0.26), b)       # a lantern on the post
 	k.lamp(g + b * Vector3(0.0, 4.4, 0.35), Color(1.0, 0.68, 0.38), 1.1, 8.0)
 	k.prop("lore_rubble_a_p", _g(o, b, Vector3(1.0, 0.0, 1.6)), yaw + 0.7, 1.8)

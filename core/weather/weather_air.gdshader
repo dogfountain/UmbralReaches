@@ -67,6 +67,7 @@ global uniform vec4 air_body;             // centre xyz, reach (m; 0 none)
 global uniform vec4 air_vel;              // velocity xyz, speed
 global uniform vec4 air_blast;            // centre xyz, the front's radius now
 global uniform float air_blast_k;         // its strength now (0 none)
+global uniform sampler2D cover_shelter;   // the roofs, stalls, bridges and crowns round the wanderer (core/weather/shelter.gd): no drop under them
 uniform float push_k = 1.0;               // how far this kind swerves (weather_fx.gd: rain and hail 0.25, they are heavy; flakes, ash, embers 1)
 
 vec3 air_disp(vec3 p, out float core) {
@@ -110,16 +111,19 @@ float seg(vec2 p, vec2 b, out float q) {
 	return length(p - b * q);
 }
 
-// haze extinction at world point p
-float haze_at(vec3 p) {
+// haze extinction at world point p, `dist` metres along the view ray. The wind's streaks thin out from 60 m (1 Dec: one sample
+// per long far segment painted the streak noise over the sky as hard parallel bands in a tornado or a gale); their mean is kept
+float haze_at(vec3 p, float dist) {
 	float s = hden;
-	if (hstreak > 0.001) {
+	float sk = hstreak * (1.0 - smoothstep(60.0, 200.0, dist));
+	s *= mix(1.0, 0.65, hstreak - sk);
+	if (sk > 0.001) {
 		vec2 wd = normalize(hwind + vec2(1e-4, 0.0));
 		vec2 w2 = vec2(dot(p.xz, wd), dot(p.xz, vec2(-wd.y, wd.x)));
 		float sp = length(hwind);
 		float n = texture(noise, vec2(w2.x * 0.006 - clock * sp * 0.006, w2.y * 0.03 + p.y * 0.05)).r;
 		float n2 = texture(noise, vec2(w2.x * 0.02 - clock * sp * 0.02, w2.y * 0.09 - p.y * 0.11)).r;
-		s *= mix(1.0, clamp((n * 0.7 + n2 * 0.3) * 2.2 - 0.45, 0.0, 2.0), hstreak);
+		s *= mix(1.0, clamp((n * 0.7 + n2 * 0.3) * 2.2 - 0.45, 0.0, 2.0), sk);
 	}
 	if (hlow > 0.001) {
 		float ht = 400.0 * pow(0.0125, hlow);         // 400 m scale height .. 5 m (a bank lying on the ground)
@@ -167,7 +171,7 @@ void fragment() {
 			float e = min(t, sd);
 			if (e > prev) {
 				vec3 pm = ro + rd * (prev + e) * 0.5;
-				float a = 1.0 - exp(-haze_at(pm) * (e - prev));
+				float a = 1.0 - exp(-haze_at(pm, (prev + e) * 0.5) * (e - prev));
 				C += T * a * hcol * lit * haze_gain;
 				T *= 1.0 - a;
 				prev = e;
@@ -183,7 +187,8 @@ void fragment() {
 				continue;
 			}
 			// (a curtain a hundred metres off: the angle round the camera is its place, a step does not move it)
-			float xs = R * (yaw + th) + cslant * (p.y - ro.y);
+			// (a curtain leans at most ~50 degrees: a slow fall in a gale leaned it to 3:1, its streaks lay across the sky as bands)
+			float xs = R * (yaw + th) + clamp(cslant, -1.2, 1.2) * (p.y - ro.y);
 			float ys = p.y + travel;
 			float n = texture(noise, vec2(xs * 0.045, ys * 0.0021)).r * 0.6 + texture(noise, vec2(xs * 0.11 + 0.3, ys * 0.006)).r * 0.4;
 			if (mode == 3) {
@@ -229,7 +234,12 @@ void fragment() {
 		// in the falling frame a drop's trail has no width (x' is constant along the motion): a cell must hold only the drop's
 		// own sheared width and its wander, so with a hard slant (a blizzard) the cells widen instead of losing their drops
 		float wob_l = min(wob, 0.02 * R);
-		float mx = rad * 1.5 * blur * sl + wob_l;          // (the largest drop's)
+		// the cell is sized for the layer's most blurred drop (its nearest point, t = R), never by this pixel's own blur (30 Nov; Luke:
+		// "rain is broken, the particles are jank"): with `blur` here the cell width changed down the screen with t, and against a
+		// world-sized xs (hundreds of metres) floor(xs / cw) swept through cells: the drops fell apart into rings and arcs that crawled
+		// as the camera moved (the field was right only near the world's origin)
+		float nf_r = clamp(1.0 - (R - 1.2) / 5.0, 0.0, 1.0);
+		float mx = rad * 1.5 * (1.0 + 2.5 * nf_r * nf_r) * sl + wob_l;      // (the largest drop's)
 		float cw = max(cw0 * R, mx * 3.0);
 		float cx = floor(xs / cw);
 		float stag = h12(vec2(cx, float(i) * 7.13 + sk * 1.91));
@@ -238,6 +248,11 @@ void fragment() {
 		vec2 cell = vec2(cx, mod(floor(yy), 256.0 / ch));
 		float hh = h12(cell + float(i) * 17.31 + sk * 5.77);
 		float dk = dens * (1.0 - 0.85 * acore);
+		if (textureSize(cover_shelter, 0).x >= 32) {           // (1 Dec) under a roof, a stall or a crown in the shelter map: thinned by its catch
+			vec2 rc = floor(p.xz / 1.25);
+			vec4 rs = texelFetch(cover_shelter, ivec2(mod(rc, 32.0)), 0);
+			dk *= (abs(rs.x - rc.x) < 0.5 && abs(rs.y - rc.y) < 0.5 && p.y < rs.z) ? 1.0 - rs.w : 1.0;
+		}
 		if (clump > 0.001) {
 			float m = texture(noise, vec2(xs * 0.012 + clock * 0.02, p.y * 0.03 - clock * 0.015)).r;
 			dk *= mix(1.0, smoothstep(0.38, 0.7, m) * 1.7, clump);
@@ -299,7 +314,7 @@ void fragment() {
 	// the haze beyond the last layer, to the scene (the sky takes it to 400 m)
 	if (hden > 0.0 && sd > prev && T > 0.02) {
 		float mid = mix(prev, sd, 0.35);
-		float a = 1.0 - exp(-haze_at(ro + rd * mid) * (sd - prev));
+		float a = 1.0 - exp(-haze_at(ro + rd * mid, mid) * (sd - prev));
 		C += T * a * hcol * lit * haze_gain;
 		T *= 1.0 - a;
 	}

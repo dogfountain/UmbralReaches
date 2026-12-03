@@ -171,6 +171,7 @@ func _run() -> void:
 		ol.light_color = Color(1.0, 0.68, 0.36)
 		ol.light_energy = 2.0
 		ol.omni_range = 8.0
+		ol.shadow_enabled = "--lit-shadow" in OS.get_cmdline_user_args()     # (A/B of the casters a lantern's map sees)
 		main.add_child(ol)
 		ol.global_position = base + Vector3(3.0, 1.4, dist * 0.45)
 		await _shot(cam, id, "lit", eye, chest)

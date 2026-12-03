@@ -1,0 +1,2468 @@
+[
+	{
+		"alias": " | fallmtn: the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot | The Falling Mountain | site fall_pool",
+		"kind": "poi",
+		"name": "The Falling Mountain",
+		"x": -352.529113769531,
+		"y": 12.4000005722046,
+		"z": -165.769653320312
+	},
+	{
+		"alias": " | drowned_tower: the Drowned Tower on its island: the door, the spiral stair, the lit room | Stillwater | The Drowned Tower | site drowned_isle",
+		"kind": "poi",
+		"name": "The Drowned Tower",
+		"x": 325.660003662109,
+		"y": 21.5999984741211,
+		"z": 0.160000085830688
+	},
+	{
+		"alias": " | moonbridge: the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back | The Moonbridge | site moonbridge_arch | site moonbridge_ring",
+		"kind": "poi",
+		"name": "The Moonbridge",
+		"x": 0.0,
+		"y": 17.1088600158691,
+		"z": 338.847045898438
+	},
+	{
+		"alias": " | The Burners' Ruin | southwood: the charcoal burners' ruin | site poi_burners_ruin",
+		"kind": "poi",
+		"name": "The Sleeper",
+		"x": 241.354797363281,
+		"y": 12.8445768356323,
+		"z": 482.412017822266
+	},
+	{
+		"alias": " | site wonder_hollow_king",
+		"kind": "poi",
+		"name": "The Hollow King",
+		"x": 320.042327880859,
+		"y": 29.9355316162109,
+		"z": 510.501831054688
+	},
+	{
+		"alias": " | site wonder_salt_ship | site wonder_salt_ship_site",
+		"kind": "poi",
+		"name": "The Salt Ship",
+		"x": 395.363525390625,
+		"y": 5.1451997756958,
+		"z": 277.300079345703
+	},
+	{
+		"alias": " | Wardens' keep Cresset_1 | site wonder_wardens_1",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": -351.723083496094,
+		"y": 8.5431079864502,
+		"z": 59.8989791870117
+	},
+	{
+		"alias": " | Wardens' keep Cresset_2 | site wonder_wardens_2",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": -203.8251953125,
+		"y": 10.2887191772461,
+		"z": 13.5901393890381
+	},
+	{
+		"alias": " | Wardens' keep Cresset_3 | site wonder_wardens_3",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": -127.582916259766,
+		"y": 15.3202705383301,
+		"z": 25.2921180725098
+	},
+	{
+		"alias": " | Wardens' keep Cresset_4 | site wonder_wardens_4",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": 167.616546630859,
+		"y": 6.78845691680908,
+		"z": 59.3665390014648
+	},
+	{
+		"alias": " | Wardens' keep Cresset_5 | site wonder_wardens_5",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": 253.86669921875,
+		"y": 8.00845241546631,
+		"z": 104.350929260254
+	},
+	{
+		"alias": " | Wardens' keep Cresset_6 | site wonder_wardens_6",
+		"kind": "poi",
+		"name": "The Wardens' Line",
+		"x": 344.077362060547,
+		"y": 7.81280517578125,
+		"z": 60.5582504272461
+	},
+	{
+		"alias": " | site wonder_chain_span | site chain_span_gulf_0_deep | site chain_span_gulf_1_deep",
+		"kind": "poi",
+		"name": "The Chain Span",
+		"x": -495.0,
+		"y": 4.20817708969116,
+		"z": 13.5
+	},
+	{
+		"alias": " | site henge_stair | site henge_titan_-1 | site henge_titan_1",
+		"kind": "poi",
+		"name": "The Thorn Wardens",
+		"x": -93.2488250732422,
+		"y": 18.5539512634277,
+		"z": -28.0599822998047
+	},
+	{
+		"kind": "poi",
+		"name": "The Siege Wardens",
+		"x": -232.966003417969,
+		"y": 18.15234375,
+		"z": 241.015502929688
+	},
+	{
+		"kind": "poi",
+		"name": "The Anchor Wardens",
+		"x": 275.119750976562,
+		"y": 14.7987251281738,
+		"z": -149.286712646484
+	},
+	{
+		"alias": " | site wonder_hermit_0 | site cave_1 | site cave_mouth_1",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": -57.05419921875,
+		"y": 3.69443917274475,
+		"z": 398.431823730469
+	},
+	{
+		"alias": " | site wonder_hermit_1",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": -416.146697998047,
+		"y": 4.55086135864258,
+		"z": 236.234710693359
+	},
+	{
+		"alias": " | site wonder_hermit_2",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": 395.671142578125,
+		"y": 3.71715068817139,
+		"z": 134.903533935547
+	},
+	{
+		"alias": " | site wonder_hermit_3",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": 282.566619873047,
+		"y": 4.04467344284058,
+		"z": 61.3680267333984
+	},
+	{
+		"alias": " | site wonder_hermit_4",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": -231.248794555664,
+		"y": 3.5231351852417,
+		"z": 506.109710693359
+	},
+	{
+		"alias": " | site wonder_hermit_5 | site hall_kings_undercroft | site hall_gate_kings_undercroft",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": -529.910949707031,
+		"y": 5.55326271057129,
+		"z": 156.994506835938
+	},
+	{
+		"alias": " | site wonder_hermit_6",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": -317.104553222656,
+		"y": 3.98355102539062,
+		"z": 311.406982421875
+	},
+	{
+		"alias": " | site wonder_hermit_7",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": 399.844909667969,
+		"y": 3.34260177612305,
+		"z": 200.62336730957
+	},
+	{
+		"alias": " | site wonder_hermit_8",
+		"kind": "poi",
+		"name": "A Hermit's Place",
+		"x": 288.513397216797,
+		"y": 3.69573736190796,
+		"z": -79.3480453491211
+	},
+	{
+		"kind": "poi",
+		"name": "The King's Undercroft",
+		"x": -528.0,
+		"y": -1.39067268371582,
+		"z": 131.840087890625
+	},
+	{
+		"kind": "poi",
+		"name": "The Castellum Cisterns",
+		"x": -133.285583496094,
+		"y": 1.16150856018066,
+		"z": 541.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Witch's Cellar",
+		"x": 338.997863769531,
+		"y": -1.71935367584229,
+		"z": 494.86328125
+	},
+	{
+		"alias": " | fire NaveFire | nave: nave_track on the mere's north shore",
+		"kind": "poi",
+		"name": "The Nave's Crypt",
+		"x": 446.367645263672,
+		"y": -3.78986167907715,
+		"z": 159.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Crystal Grotto",
+		"x": -322.678405761719,
+		"y": -3.36851406097412,
+		"z": 403.472686767578
+	},
+	{
+		"kind": "poi",
+		"name": "The Root Cave",
+		"x": -37.2707366943359,
+		"y": -3.99483442306519,
+		"z": 401.100189208984
+	},
+	{
+		"alias": " | site cave_2",
+		"kind": "poi",
+		"name": "The Bat Cave",
+		"x": 262.966552734375,
+		"y": 12.6543769836426,
+		"z": -217.214828491211
+	},
+	{
+		"kind": "poi",
+		"name": "The Drowned Cave",
+		"x": 413.977111816406,
+		"y": -3.74695634841919,
+		"z": 157.371932983398
+	},
+	{
+		"kind": "poi",
+		"name": "The Ember Cave",
+		"x": 375.274047851562,
+		"y": 11.8934803009033,
+		"z": -216.599822998047
+	},
+	{
+		"kind": "poi",
+		"name": "The Bone Den",
+		"x": -504.133148193359,
+		"y": -0.0642261505126953,
+		"z": 305.366455078125
+	},
+	{
+		"kind": "poi",
+		"name": "The Fungus Grotto",
+		"x": -391.286376953125,
+		"y": 1.43453168869019,
+		"z": 27.6406993865967
+	},
+	{
+		"alias": " | site climb_tower_0",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": -538.363342285156,
+		"y": 5.06215572357178,
+		"z": 525.043090820312
+	},
+	{
+		"alias": " | site climb_tower_1",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": 22.386547088623,
+		"y": 7.33543157577515,
+		"z": 431.0712890625
+	},
+	{
+		"alias": " | site climb_tower_2",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": -296.631958007812,
+		"y": 8.74481582641602,
+		"z": -16.6049480438232
+	},
+	{
+		"alias": " | site climb_tower_3",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": 398.633422851562,
+		"y": 12.6243667602539,
+		"z": 467.196960449219
+	},
+	{
+		"alias": " | site climb_tower_4",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": -120.931350708008,
+		"y": 18.0466499328613,
+		"z": 496.718444824219
+	},
+	{
+		"alias": " | site climb_tower_5",
+		"kind": "poi",
+		"name": "A Broken Watchtower",
+		"x": 363.427673339844,
+		"y": 17.4739151000977,
+		"z": -195.355087280273
+	},
+	{
+		"alias": " | site climb_stair_0",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": -82.0357513427734,
+		"y": 10.1466197967529,
+		"z": 347.917785644531
+	},
+	{
+		"alias": " | site climb_stair_1",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": -374.225341796875,
+		"y": 10.094539642334,
+		"z": -99.1298065185547
+	},
+	{
+		"alias": " | site climb_stair_2",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": 499.011138916016,
+		"y": 67.3864974975586,
+		"z": -158.531188964844
+	},
+	{
+		"alias": " | site climb_stair_3",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": -153.893432617188,
+		"y": 12.3333911895752,
+		"z": 368.634460449219
+	},
+	{
+		"alias": " | site climb_stair_4",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": 227.272003173828,
+		"y": 10.0182037353516,
+		"z": 387.320709228516
+	},
+	{
+		"alias": " | site climb_stair_5",
+		"kind": "poi",
+		"name": "A Cut Stair",
+		"x": -243.224136352539,
+		"y": 9.97586250305176,
+		"z": 293.180145263672
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -427.676452636719,
+		"y": 4.3282790184021,
+		"z": -117.461647033691
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 342.673553466797,
+		"y": 0.940431952476501,
+		"z": -86.0989990234375
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 192.072555541992,
+		"y": 5.03526067733765,
+		"z": 431.783172607422
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -104.033164978027,
+		"y": 7.38045215606689,
+		"z": 333.933685302734
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -33.395622253418,
+		"y": 3.50432205200195,
+		"z": 417.009002685547
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 269.455596923828,
+		"y": 0.475848853588104,
+		"z": 379.019805908203
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 131.282073974609,
+		"y": 10.6857709884644,
+		"z": 421.603302001953
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -345.570495605469,
+		"y": 1.05366599559784,
+		"z": 107.381912231445
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -51.5683670043945,
+		"y": 11.8007946014404,
+		"z": 321.118316650391
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 496.296417236328,
+		"y": 5.15660810470581,
+		"z": 529.382690429688
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -374.722930908203,
+		"y": 2.49232864379883,
+		"z": -60.1782417297363
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -246.51823425293,
+		"y": 2.59462928771973,
+		"z": 179.304214477539
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 235.526718139648,
+		"y": 11.0642023086548,
+		"z": 351.299835205078
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 141.492309570312,
+		"y": 10.7349157333374,
+		"z": 492.901672363281
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 50.0496864318848,
+		"y": 3.60880899429321,
+		"z": 394.3251953125
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 91.1898345947266,
+		"y": 3.39933776855469,
+		"z": 371.179534912109
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 432.5048828125,
+		"y": 4.59864521026611,
+		"z": 470.916442871094
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -66.5409317016602,
+		"y": 0.523439764976501,
+		"z": 553.045532226562
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 354.707427978516,
+		"y": 0.76885575056076,
+		"z": -46.2807121276855
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 102.607704162598,
+		"y": 10.3223161697388,
+		"z": 515.526062011719
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 380.170471191406,
+		"y": 1.29194140434265,
+		"z": 64.3781204223633
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -373.791717529297,
+		"y": 6.80354022979736,
+		"z": 39.2390289306641
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 394.406372070312,
+		"y": 9.84821033477783,
+		"z": 357.797302246094
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 151.489044189453,
+		"y": 3.12185573577881,
+		"z": 380.042999267578
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -15.8441848754883,
+		"y": 3.79744672775269,
+		"z": 376.151672363281
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 74.9247360229492,
+		"y": 4.21180200576782,
+		"z": 545.971862792969
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 247.721923828125,
+		"y": 2.20092964172363,
+		"z": 129.70783996582
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -162.965377807617,
+		"y": 6.39489841461182,
+		"z": 336.410980224609
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -402.448669433594,
+		"y": 3.1226646900177,
+		"z": 165.194961547852
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": -258.800415039062,
+		"y": 3.42436122894287,
+		"z": 277.016754150391
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 50.1133003234863,
+		"y": 13.4090538024902,
+		"z": 290.226013183594
+	},
+	{
+		"kind": "poi",
+		"name": "A Hidden Cache",
+		"x": 457.135589599609,
+		"y": 3.32335662841797,
+		"z": 333.804077148438
+	},
+	{
+		"alias": " | The Hollow Fen | site poi_belfry",
+		"kind": "poi",
+		"name": "The Drowned Belfry",
+		"x": 123.0,
+		"y": -1.10232543945312,
+		"z": -43.5
+	},
+	{
+		"alias": " | site poi_charcoal",
+		"kind": "poi",
+		"name": "The Charcoal Hollow",
+		"x": -94.9359817504883,
+		"y": 2.60480499267578,
+		"z": -162.26220703125
+	},
+	{
+		"alias": " | site poi_almonry",
+		"kind": "poi",
+		"name": "The Almonry",
+		"x": 67.523063659668,
+		"y": -0.874359130859375,
+		"z": 42.151424407959
+	},
+	{
+		"alias": " | site poi_spire",
+		"kind": "poi",
+		"name": "The Watchers' Spire",
+		"x": -78.0,
+		"y": 2.30758666992188,
+		"z": -166.5
+	},
+	{
+		"alias": " | quarry: the pit floor: unfinished steps, a crane, squared blocks | The Saints' Quarry | site poi_quarry_crane | site poi_floor_quarry_pit",
+		"kind": "poi",
+		"name": "The Unfinished Stair",
+		"x": -189.023056030273,
+		"y": 0.976608276367188,
+		"z": -169.151428222656
+	},
+	{
+		"alias": " | quarry: a high bench under the west wall: the cutters' shelter",
+		"kind": "poi",
+		"name": "The Winch-House",
+		"x": -202.023056030273,
+		"y": 0.990264892578125,
+		"z": -183.151428222656
+	},
+	{
+		"alias": " | holds: beside west_track at the clearing's edge | site poi_holds_hall",
+		"kind": "poi",
+		"name": "The Hall-Mound",
+		"x": -232.5,
+		"y": 6.54122924804688,
+		"z": -1.5
+	},
+	{
+		"alias": " | site poi_holds_houses",
+		"kind": "poi",
+		"name": "The Earth-Houses",
+		"x": -227.226943969727,
+		"y": 5.85553741455078,
+		"z": 18.901424407959
+	},
+	{
+		"alias": " | foundry: the bell furnace, cut into the rim | site poi_foundry_furnace",
+		"kind": "poi",
+		"name": "The Bell Furnace",
+		"x": 196.929428100586,
+		"y": 2.52726745605469,
+		"z": -184.953353881836
+	},
+	{
+		"alias": " | foundry: the casting pits | The Founder's Pits | site poi_foundry_pits",
+		"kind": "poi",
+		"name": "The Casting Pits",
+		"x": 189.423095703125,
+		"y": 2.88751220703125,
+		"z": -155.902145385742
+	},
+	{
+		"alias": " | moor: the tor: a cairn and a lookout over the fen | site poi_moor_tor | site poi_floor_moor_foot",
+		"kind": "poi",
+		"name": "The Cairn Tor",
+		"x": 211.5,
+		"y": 14.0055618286133,
+		"z": -52.5
+	},
+	{
+		"alias": " | moor: a lanternless shrine",
+		"kind": "poi",
+		"name": "The Lanternless Shrine",
+		"x": 210.362686157227,
+		"y": 5.90653991699219,
+		"z": 6.98352336883545
+	},
+	{
+		"alias": " | orchard: the press-house ruin | site poi_orchard_press",
+		"kind": "poi",
+		"name": "The Press-House",
+		"x": -192.0,
+		"y": 0.565559387207031,
+		"z": 181.5
+	},
+	{
+		"alias": " | orchard: the burned rows' heart (a night event ground) | site poi_orchard_heart",
+		"kind": "poi",
+		"name": "The Mother Tree",
+		"x": -130.476943969727,
+		"y": 1.04025268554688,
+		"z": 165.151428222656
+	},
+	{
+		"alias": " | necropolis: the mausoleum at the head of the way, on the brow above the Ossuary's quarry | site poi_necro_mausoleum",
+		"kind": "poi",
+		"name": "The First Pilgrims' Tomb",
+		"x": -31.9567909240723,
+		"y": 0.490509033203125,
+		"z": 200.249450683594
+	},
+	{
+		"alias": " | necropolis: the pilgrims' ranks | site poi_necro_ranks",
+		"kind": "poi",
+		"name": "The Pilgrims' Ranks",
+		"x": -57.7315101623535,
+		"y": -0.807144165039062,
+		"z": 174.694137573242
+	},
+	{
+		"alias": " | mere: the half-sunk chapel in the west mere | site poi_mere_chapel",
+		"kind": "poi",
+		"name": "The Half-Sunk Chapel",
+		"x": 118.5,
+		"y": -1.0631103515625,
+		"z": 151.5
+	},
+	{
+		"alias": " | mere: Corvin's landing: a boat-house on the east bank | site poi_mere_landing | site poi_floor_mere_bank",
+		"kind": "poi",
+		"name": "Corvin's Landing",
+		"x": 196.5,
+		"y": 0.664466857910156,
+		"z": 168.0
+	},
+	{
+		"kind": "poi",
+		"name": "The West March Gate",
+		"x": -232.5,
+		"y": 3.19933938980103,
+		"z": 87.5
+	},
+	{
+		"kind": "poi",
+		"name": "The East March Gate",
+		"x": 232.5,
+		"y": 4.77964639663696,
+		"z": 85.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Shepherd's Fold",
+		"x": -14.5705680847168,
+		"y": 9.60853576660156,
+		"z": 279.046661376953
+	},
+	{
+		"alias": " | oak: the Grandmother Oak | The Grandmother Oak",
+		"kind": "poi",
+		"name": "The Grandmother Oak",
+		"x": -107.0,
+		"y": 14.4765548706055,
+		"z": 265.0
+	},
+	{
+		"alias": " | well: the Well of Echoes (its pool is in the pit) | The Well of Echoes",
+		"kind": "poi",
+		"name": "The Descent",
+		"x": 108.0,
+		"y": 9.00355815887451,
+		"z": 289.5
+	},
+	{
+		"alias": " | The Weir Mill | weirford: the mill on the weir | Weirford",
+		"kind": "poi",
+		"name": "Weirford Bridge",
+		"x": -306.0,
+		"y": -1.6500244140625,
+		"z": 86.0999984741211
+	},
+	{
+		"alias": " | weirford: the town's square, east of the bridge | weirford: the inn, the smithy, the stables",
+		"kind": "poi",
+		"name": "Weirford",
+		"x": -288.0,
+		"y": 0.453224182128906,
+		"z": 86.5
+	},
+	{
+		"alias": " | sorrow: the drowned shrine in the river",
+		"kind": "poi",
+		"name": "The Drowned Shrine",
+		"x": -312.0,
+		"y": -0.612899780273438,
+		"z": -76.5
+	},
+	{
+		"alias": " | siege: the fallen Hierarch: the skull, the Speaking Crown's room | raid hierarch | site raid_hierarch",
+		"kind": "poi",
+		"name": "The Fallen Hierarch",
+		"x": -309.0,
+		"y": 0.750015258789062,
+		"z": 205.5
+	},
+	{
+		"alias": " | siege: the statue's hand, palm up | site r37w_hand_pad",
+		"kind": "poi",
+		"name": "The Hierarch's Hand",
+		"x": -338.144165039062,
+		"y": 3.95000004768372,
+		"z": 250.231048583984
+	},
+	{
+		"alias": " | plinth: the empty plinth, his feet still on it | The Empty Plinth | site r37w_plinth",
+		"kind": "poi",
+		"name": "The Empty Plinth",
+		"x": -321.0,
+		"y": 0.200000002980232,
+		"z": -172.5
+	},
+	{
+		"alias": " | The Trebuchet Line | site r37w_treb_1",
+		"kind": "poi",
+		"name": "The Outer Earthwork",
+		"x": -309.0,
+		"y": 0.18621826171875,
+		"z": 167.5
+	},
+	{
+		"alias": " | siege: the siege tower | site r37w_tower",
+		"kind": "poi",
+		"name": "The Siege Tower",
+		"x": -275.0,
+		"y": -0.766754150390625,
+		"z": 185.5
+	},
+	{
+		"alias": " | stillwater: the Lamplighters' Spire",
+		"kind": "poi",
+		"name": "The Lamplighters' Spire",
+		"x": 363.0,
+		"y": 11.1000213623047,
+		"z": -7.5
+	},
+	{
+		"alias": " | fire SaltFire | saltmarket: the hamlet's yard | saltmarket: the hamlet: houses, drying shed, the trader's stall | Saltmarket | site poi_saltmarket",
+		"kind": "poi",
+		"name": "Saltmarket",
+		"x": 323.0,
+		"y": 0.588340759277344,
+		"z": 127.5
+	},
+	{
+		"alias": " | saltpans: the salt-works, its pans and derricks | site poi_saltworks | site poi_works_211",
+		"kind": "poi",
+		"name": "The Salt-Works",
+		"x": 348.0,
+		"y": 0.0070037841796875,
+		"z": 235.5
+	},
+	{
+		"alias": " | saltpans: the crystal crust | site poi_crust",
+		"kind": "poi",
+		"name": "The Crystal Crust",
+		"x": 357.0,
+		"y": 0.103218078613281,
+		"z": 301.5
+	},
+	{
+		"alias": " | anchorholds: the cliff terrace: the lower cells, the timber walk, the chapel and the Anchoress's room | raid anchorhold | site raid_anchorhold | site raid_anchorhold_w | site raid_anchorhold_e",
+		"kind": "poi",
+		"name": "The Anchorholds",
+		"x": 321.0,
+		"y": 16.0,
+		"z": -214.5
+	},
+	{
+		"alias": " | greyfell: the Broken Keep on its crag | The Greyfell | site poi_broken_keep",
+		"kind": "poi",
+		"name": "The Broken Keep",
+		"x": -477.0,
+		"y": 16.0,
+		"z": -178.5
+	},
+	{
+		"alias": " | greyfell: the fell shrine under the Crowns | site poi_fell_shrine",
+		"kind": "poi",
+		"name": "The Fell Shrine",
+		"x": -421.5,
+		"y": 8.91896057128906,
+		"z": -199.5
+	},
+	{
+		"alias": " | lanternwood: the ring of giant caps | site poi_giant_caps",
+		"kind": "poi",
+		"name": "The Ring of Caps",
+		"x": -495.0,
+		"y": 5.33528900146484,
+		"z": -28.5
+	},
+	{
+		"alias": " | kingsbarrows: the King's Barrow, its door open | site poi_kings_barrow",
+		"kind": "poi",
+		"name": "The King's Barrow",
+		"x": -517.5,
+		"y": 5.51107788085938,
+		"z": 211.5
+	},
+	{
+		"alias": " | kingsbarrows: the stone row along the ridge",
+		"kind": "poi",
+		"name": "The Stone Row",
+		"x": -450.0,
+		"y": 4.572509765625,
+		"z": 175.5
+	},
+	{
+		"alias": " | lanternwood: the Last Milestone at the road's west end | site poi_last_milestone",
+		"kind": "poi",
+		"name": "The Last Milestone",
+		"x": -525.0,
+		"y": 6.60777282714844,
+		"z": 49.5
+	},
+	{
+		"alias": " | reedmere: the heron stones in the mere",
+		"kind": "poi",
+		"name": "The Heron Stones",
+		"x": -510.0,
+		"y": 1.66127777099609,
+		"z": 523.5
+	},
+	{
+		"alias": " | bellfall: the fallen bell in its crater | site poi_bellfall",
+		"kind": "poi",
+		"name": "The Eighth Bell",
+		"x": 525.0,
+		"y": -1.01762390136719,
+		"z": 136.5
+	},
+	{
+		"alias": " | The Cairn Tower",
+		"kind": "poi",
+		"name": "The Drowned Nave",
+		"x": 0.0,
+		"y": 0.0,
+		"z": 0.0
+	},
+	{
+		"alias": " | arches: the Long Arches over the valley",
+		"kind": "poi",
+		"name": "The Long Arches",
+		"x": 0.0,
+		"y": -0.16650390625,
+		"z": 496.5
+	},
+	{
+		"alias": " | southwood: the witch's hollow | site poi_witchs_hollow",
+		"kind": "poi",
+		"name": "The Witch's Hollow",
+		"x": 339.0,
+		"y": 4.07656860351562,
+		"z": 526.5
+	},
+	{
+		"alias": " | ossuary: the Lantern of the Dead | site oss_landing",
+		"kind": "poi",
+		"name": "The Lantern of the Dead",
+		"x": -90.0,
+		"y": 6.03293609619141,
+		"z": 201.5
+	},
+	{
+		"alias": " | ossuary: the sorting ground",
+		"kind": "poi",
+		"name": "The Sorting Ground",
+		"x": -109.0,
+		"y": 6.47879028320312,
+		"z": 220.0
+	},
+	{
+		"kind": "poi",
+		"name": "The Lych Way",
+		"x": -83.6473693847656,
+		"y": 0.0,
+		"z": 124.528648376465
+	},
+	{
+		"kind": "poi",
+		"name": "The Lych Gate",
+		"x": -79.9011993408203,
+		"y": 1.16564178466797,
+		"z": 140.91813659668
+	},
+	{
+		"kind": "poi",
+		"name": "The Arches Beacon",
+		"x": 60.0,
+		"y": 14.3641681671143,
+		"z": 357.0
+	},
+	{
+		"kind": "poi",
+		"name": "The Fallow Beacon",
+		"x": -189.0,
+		"y": 14.5941600799561,
+		"z": 379.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Crown Beacon",
+		"x": -402.5,
+		"y": 31.7611103057861,
+		"z": -204.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Scorch Watch",
+		"x": 537.0,
+		"y": 6.24607849121094,
+		"z": 115.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Last Camp",
+		"x": 405.0,
+		"y": 12.3764953613281,
+		"z": 430.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Lantern Stones",
+		"x": -497.296173095703,
+		"y": 4.32656860351562,
+		"z": 89.6504287719727
+	},
+	{
+		"kind": "poi",
+		"name": "The Fishers' Graves",
+		"x": -364.352386474609,
+		"y": -0.690673828125,
+		"z": 464.993774414062
+	},
+	{
+		"kind": "poi",
+		"name": "The Long Strip",
+		"x": -156.40461730957,
+		"y": 0.301162719726562,
+		"z": 460.720031738281
+	},
+	{
+		"kind": "poi",
+		"name": "The Nail Shrine",
+		"x": 315.791900634766,
+		"y": 3.21328735351562,
+		"z": 376.482055664062
+	},
+	{
+		"kind": "poi",
+		"name": "The Counting Cairn",
+		"x": 451.411254882812,
+		"y": 4.15376281738281,
+		"z": 366.212738037109
+	},
+	{
+		"kind": "poi",
+		"name": "The Pilgrims' Rest",
+		"x": 352.446563720703,
+		"y": 0.988067626953125,
+		"z": 99.1193923950195
+	},
+	{
+		"kind": "poi",
+		"name": "The Masons' Lodge",
+		"x": 517.869506835938,
+		"y": 0.10791015625,
+		"z": 321.326873779297
+	},
+	{
+		"kind": "poi",
+		"name": "The Mosswife's Shrine",
+		"x": -456.4267578125,
+		"y": 2.82699584960938,
+		"z": 38.0295143127441
+	},
+	{
+		"kind": "poi",
+		"name": "The Turning Stone",
+		"x": 437.166625976562,
+		"y": 3.44453430175781,
+		"z": 395.371307373047
+	},
+	{
+		"kind": "poi",
+		"name": "The Tithe Cart",
+		"x": -321.928863525391,
+		"y": -0.796173095703125,
+		"z": 424.018096923828
+	},
+	{
+		"kind": "poi",
+		"name": "The Stumbled",
+		"x": 191.20280456543,
+		"y": 8.49790954589844,
+		"z": 0.430662155151367
+	},
+	{
+		"kind": "poi",
+		"name": "The Queen's Mound",
+		"x": -462.097808837891,
+		"y": -0.637802124023438,
+		"z": 333.994842529297
+	},
+	{
+		"kind": "poi",
+		"name": "The Gleaners' Graves",
+		"x": -252.522583007812,
+		"y": 1.72598266601562,
+		"z": 380.693328857422
+	},
+	{
+		"kind": "poi",
+		"name": "The Robbers' Trench",
+		"x": -456.692138671875,
+		"y": 0.985336303710938,
+		"z": 146.213485717773
+	},
+	{
+		"kind": "poi",
+		"name": "The Signal Cairn",
+		"x": -506.852172851562,
+		"y": 4.03216552734375,
+		"z": -90.6887588500977
+	},
+	{
+		"kind": "poi",
+		"name": "The Turned-Back Graves",
+		"x": 409.840545654297,
+		"y": 0.714599609375,
+		"z": -17.7097053527832
+	},
+	{
+		"kind": "poi",
+		"name": "The Masons' Yard",
+		"x": 20.8103866577148,
+		"y": 1.55335998535156,
+		"z": 451.195129394531
+	},
+	{
+		"kind": "poi",
+		"name": "The Shard Field",
+		"x": 461.984710693359,
+		"y": 1.90824890136719,
+		"z": 115.4990234375
+	},
+	{
+		"kind": "poi",
+		"name": "The Chain Shrine",
+		"x": 281.657836914062,
+		"y": 0.105438232421875,
+		"z": -132.192886352539
+	},
+	{
+		"kind": "poi",
+		"name": "Hob's Stack",
+		"x": 313.142852783203,
+		"y": 0.99041748046875,
+		"z": 415.8408203125
+	},
+	{
+		"kind": "poi",
+		"name": "Carters' Halt",
+		"x": 421.936614990234,
+		"y": 2.02035522460938,
+		"z": 97.4778823852539
+	},
+	{
+		"kind": "poi",
+		"name": "The Acorn Shrine",
+		"x": -70.0697250366211,
+		"y": 11.7513275146484,
+		"z": 283.575805664062
+	},
+	{
+		"kind": "poi",
+		"name": "The Ferry Stage",
+		"x": -310.104736328125,
+		"y": 0.733627319335938,
+		"z": 14.0630970001221
+	},
+	{
+		"kind": "poi",
+		"name": "The Lamp-Boat Stage",
+		"x": 325.833801269531,
+		"y": -0.530288696289062,
+		"z": -64.9365844726562
+	},
+	{
+		"kind": "poi",
+		"name": "The Muster Stones",
+		"x": -413.750915527344,
+		"y": 4.41871643066406,
+		"z": -138.742172241211
+	},
+	{
+		"kind": "poi",
+		"name": "The Rollers' Yard",
+		"x": -293.50732421875,
+		"y": -0.07470703125,
+		"z": -155.359939575195
+	},
+	{
+		"kind": "poi",
+		"name": "Old Holm Stage",
+		"x": -441.820556640625,
+		"y": -0.628280639648438,
+		"z": 346.679626464844
+	},
+	{
+		"kind": "poi",
+		"name": "The Floorstones",
+		"x": 519.810363769531,
+		"y": -0.541336059570312,
+		"z": 288.464416503906
+	},
+	{
+		"kind": "poi",
+		"name": "The Overseer's Saint",
+		"x": 106.906837463379,
+		"y": 6.63601684570312,
+		"z": 395.954925537109
+	},
+	{
+		"kind": "poi",
+		"name": "The Westward Stones",
+		"x": -477.236694335938,
+		"y": 2.96559143066406,
+		"z": 111.968856811523
+	},
+	{
+		"kind": "poi",
+		"name": "Eel-Wife's Landing",
+		"x": -357.467529296875,
+		"y": -0.76837158203125,
+		"z": 405.564208984375
+	},
+	{
+		"kind": "poi",
+		"name": "The Lost Fold",
+		"x": 141.779098510742,
+		"y": 10.8184051513672,
+		"z": 251.150344848633
+	},
+	{
+		"kind": "poi",
+		"name": "Cutters' Hollow",
+		"x": -410.966217041016,
+		"y": 3.11589050292969,
+		"z": 81.8171310424805
+	},
+	{
+		"kind": "poi",
+		"name": "The Salt Carter",
+		"x": 311.753540039062,
+		"y": 0.0045013427734375,
+		"z": 212.769287109375
+	},
+	{
+		"kind": "poi",
+		"name": "The Burners' Clamp",
+		"x": 351.491485595703,
+		"y": 2.97540283203125,
+		"z": 434.159606933594
+	},
+	{
+		"kind": "poi",
+		"name": "The Saints' Wait",
+		"x": 441.461730957031,
+		"y": 0.86651611328125,
+		"z": 324.781341552734
+	},
+	{
+		"kind": "poi",
+		"name": "Sentry's Rest",
+		"x": -460.0,
+		"y": 3.02151489257812,
+		"z": -97.5
+	},
+	{
+		"kind": "poi",
+		"name": "The Dry Cistern",
+		"x": -116.94401550293,
+		"y": 9.49818420410156,
+		"z": 433.25341796875
+	},
+	{
+		"kind": "poi",
+		"name": "The Ringers' Cairn",
+		"x": 442.511383056641,
+		"y": 1.27870178222656,
+		"z": 133.287048339844
+	},
+	{
+		"kind": "poi",
+		"name": "The Thrown Tongue",
+		"x": 451.145599365234,
+		"y": 1.71778869628906,
+		"z": 103.493949890137
+	},
+	{
+		"kind": "poi",
+		"name": "The Pilgrims' Well",
+		"x": 412.5,
+		"y": 0.899917602539062,
+		"z": 78.3000030517578
+	},
+	{
+		"alias": " | site r37w_treb_2",
+		"kind": "poi",
+		"name": "The Sappers' Camp",
+		"x": -284.563140869141,
+		"y": -0.835342407226562,
+		"z": 160.100891113281
+	},
+	{
+		"alias": " | site poi_town_rh_hall_-458_409",
+		"kind": "poi",
+		"name": "Reedholm",
+		"x": -469.0,
+		"y": 0.0,
+		"z": 415.5
+	},
+	{
+		"kind": "poi",
+		"name": "Fallowmere",
+		"x": -233.0,
+		"y": 0.0,
+		"z": 429.5
+	},
+	{
+		"alias": " | fire LastlightFire | lastlight: the town's yard, inside the gate (off bell_track) | site poi_town_ll_inn_489_53",
+		"kind": "poi",
+		"name": "Lastlight",
+		"x": 483.75,
+		"y": 0.0,
+		"z": 64.75
+	},
+	{
+		"alias": " | site tavern",
+		"kind": "sub",
+		"name": "The Kindled Keg",
+		"x": 18.0,
+		"y": null,
+		"z": 30.2000007629395
+	},
+	{
+		"kind": "sub",
+		"name": "The Crossing",
+		"x": 459.0,
+		"y": null,
+		"z": -36.5
+	},
+	{
+		"alias": " | fire Threshold",
+		"kind": "sub",
+		"name": "The Sinking Ground",
+		"x": 78.0,
+		"y": null,
+		"z": -101.0
+	},
+	{
+		"alias": " | site hw_maud",
+		"kind": "sub",
+		"name": "Hearth Well",
+		"x": -10.0,
+		"y": null,
+		"z": 48.0
+	},
+	{
+		"alias": " | fire CrossingFire",
+		"kind": "sub",
+		"name": "The Stair-foot",
+		"x": 461.0,
+		"y": null,
+		"z": 0.0
+	},
+	{
+		"kind": "extra",
+		"name": "The Cutters' Benches",
+		"x": -175.5,
+		"y": null,
+		"z": -180.5
+	},
+	{
+		"kind": "extra",
+		"name": "The Guide-Cairns",
+		"x": 204.0,
+		"y": null,
+		"z": -85.5
+	},
+	{
+		"kind": "extra",
+		"name": "The Black Rows",
+		"x": -177.0,
+		"y": null,
+		"z": 151.5
+	},
+	{
+		"kind": "extra",
+		"name": "The Long Ranks",
+		"x": -23.0,
+		"y": null,
+		"z": 185.0
+	},
+	{
+		"kind": "extra",
+		"name": "The Lamp-Reeds",
+		"x": 174.0,
+		"y": null,
+		"z": 187.5
+	},
+	{
+		"alias": " | Hearthward",
+		"kind": "fire",
+		"name": "fire Sanctuary",
+		"x": 0.0,
+		"y": null,
+		"z": 33.0
+	},
+	{
+		"kind": "fire",
+		"name": "fire StairFoot",
+		"x": -7.5,
+		"y": null,
+		"z": -19.5
+	},
+	{
+		"alias": " | The Barrow Field",
+		"kind": "fire",
+		"name": "fire Landing",
+		"x": 126.0,
+		"y": null,
+		"z": -70.5
+	},
+	{
+		"kind": "fire",
+		"name": "fire Shrine",
+		"x": -74.0,
+		"y": null,
+		"z": -24.5
+	},
+	{
+		"alias": " | quarry: the pit's mouth, beside west_track's end",
+		"kind": "fire",
+		"name": "fire QuarryFire",
+		"x": -183.5,
+		"y": null,
+		"z": -151.5
+	},
+	{
+		"alias": " | holds: the hall-mound | The Rooted Holds",
+		"kind": "fire",
+		"name": "fire HoldsFire",
+		"x": -253.5,
+		"y": null,
+		"z": 6.75
+	},
+	{
+		"alias": " | foundry: at moor_track's end, under the first slag heap",
+		"kind": "fire",
+		"name": "fire FoundryFire",
+		"x": 184.5,
+		"y": null,
+		"z": -130.5
+	},
+	{
+		"alias": " | moor: beside moor_track, under the tor",
+		"kind": "fire",
+		"name": "fire MoorFire",
+		"x": 189.0,
+		"y": null,
+		"z": -28.5
+	},
+	{
+		"alias": " | orchard: beside orchard_lane",
+		"kind": "fire",
+		"name": "fire OrchardFire",
+		"x": -148.5,
+		"y": null,
+		"z": 139.5
+	},
+	{
+		"alias": " | necropolis: at the field's gate, off necropolis_way",
+		"kind": "fire",
+		"name": "fire FieldFire",
+		"x": -29.0,
+		"y": null,
+		"z": 167.0
+	},
+	{
+		"alias": " | mere: the mere's north bank, near mere_causeway",
+		"kind": "fire",
+		"name": "fire MereFire",
+		"x": 156.770004272461,
+		"y": null,
+		"z": 138.830001831055
+	},
+	{
+		"alias": " | oak: beside downs_track, in the oak's shade (21 Nov: west of the abbey)",
+		"kind": "fire",
+		"name": "fire OakFire",
+		"x": -89.0,
+		"y": null,
+		"z": 258.0
+	},
+	{
+		"alias": " | well: beside downs_track, east of the hut",
+		"kind": "fire",
+		"name": "fire WellFire",
+		"x": 80.0,
+		"y": null,
+		"z": 281.899993896484
+	},
+	{
+		"alias": " | site r37w_cot_a",
+		"kind": "fire",
+		"name": "fire WeirfordFire",
+		"x": -293.891296386719,
+		"y": null,
+		"z": 99.8913040161133
+	},
+	{
+		"alias": " | sorrow: a ford on weir_track",
+		"kind": "fire",
+		"name": "fire SorrowFire",
+		"x": -285.0,
+		"y": null,
+		"z": -46.5
+	},
+	{
+		"alias": " | plinth: where weir_track reaches the valley, 4 m off its line",
+		"kind": "fire",
+		"name": "fire HierarchFire",
+		"x": -289.5,
+		"y": null,
+		"z": -136.5
+	},
+	{
+		"alias": " | siege: beside siege_track outside the palisade gate",
+		"kind": "fire",
+		"name": "fire SiegeFire",
+		"x": -324.0,
+		"y": null,
+		"z": 124.5
+	},
+	{
+		"alias": " | stillwater: the lake's south shore, off spire_track",
+		"kind": "fire",
+		"name": "fire StillwaterFire",
+		"x": 330.0,
+		"y": null,
+		"z": 61.5
+	},
+	{
+		"alias": " | anchorholds: the foot of the cliff, a few metres off anchor_track's bend",
+		"kind": "fire",
+		"name": "fire AnchorFire",
+		"x": 316.0,
+		"y": null,
+		"z": -165.5
+	},
+	{
+		"alias": " | greyfell: fell_track's head, under the keep's crag",
+		"kind": "fire",
+		"name": "fire GreyfellFire",
+		"x": -465.0,
+		"y": null,
+		"z": -115.5
+	},
+	{
+		"alias": " | lanternwood: beside fell_track in a lit clearing",
+		"kind": "fire",
+		"name": "fire LanternFire",
+		"x": -438.0,
+		"y": null,
+		"z": 4.5
+	},
+	{
+		"alias": " | kingsbarrows: barrow_track at the ridge's north end",
+		"kind": "fire",
+		"name": "fire BarrowFire",
+		"x": -477.0,
+		"y": null,
+		"z": 127.5
+	},
+	{
+		"alias": " | reedmere: Reedholm's landing | site poi_town_bank_-474_434",
+		"kind": "fire",
+		"name": "fire ReedFire",
+		"x": -474.0,
+		"y": null,
+		"z": 436.5
+	},
+	{
+		"alias": " | fallow: the hamlet's green",
+		"kind": "fire",
+		"name": "fire FallowFire",
+		"x": -219.0,
+		"y": null,
+		"z": 421.5
+	},
+	{
+		"alias": " | arches: beside arches_way under the arches",
+		"kind": "fire",
+		"name": "fire ArchesFire",
+		"x": -36.0,
+		"y": null,
+		"z": 460.5
+	},
+	{
+		"alias": " | southwood: beside arches_way at the wood's edge",
+		"kind": "fire",
+		"name": "fire SouthwoodFire",
+		"x": 225.0,
+		"y": null,
+		"z": 427.5
+	},
+	{
+		"alias": " | bellfall: bellfall_way at the crater's west lip",
+		"kind": "fire",
+		"name": "fire BellfallFire",
+		"x": 483.0,
+		"y": null,
+		"z": 127.5
+	},
+	{
+		"alias": " | cairns: southwood_way's end on the heath",
+		"kind": "fire",
+		"name": "fire CairnFire",
+		"x": 450.0,
+		"y": null,
+		"z": 412.5
+	},
+	{
+		"kind": "fire",
+		"name": "fire OssuaryGate",
+		"x": -80.0,
+		"y": null,
+		"z": 234.0
+	},
+	{
+		"kind": "fire",
+		"name": "fire SummitFire",
+		"x": 467.200012207031,
+		"y": null,
+		"z": -78.6999969482422
+	},
+	{
+		"kind": "slot",
+		"name": "siege: the trebuchet line behind the palisade",
+		"x": -297.0,
+		"y": null,
+		"z": 151.0
+	},
+	{
+		"kind": "slot",
+		"name": "stillwater: a sunken boat-house",
+		"x": 294.0,
+		"y": null,
+		"z": -37.5
+	},
+	{
+		"kind": "slot",
+		"name": "downs: a shepherds' hut and fold (21 Nov: south of the Charnel Abbey, which took its old ground)",
+		"x": -29.0,
+		"y": null,
+		"z": 283.0
+	},
+	{
+		"kind": "slot",
+		"name": "holds: a row of earth-houses",
+		"x": -246.0,
+		"y": null,
+		"z": -15.0
+	},
+	{
+		"kind": "slot",
+		"name": "reedmere: Reedholm's stilt-houses (the net-hall's pool)",
+		"x": -465.0,
+		"y": null,
+		"z": 402.0
+	},
+	{
+		"alias": " | site poi_town_fm_farmhouse_-245_441",
+		"kind": "slot",
+		"name": "fallow: the hamlet: the tithe barn, the farmhouse, the fold",
+		"x": -246.0,
+		"y": null,
+		"z": 442.5
+	},
+	{
+		"kind": "slot",
+		"name": "fallow: the drowned strips and the scarecrow field",
+		"x": -180.0,
+		"y": null,
+		"z": 517.5
+	},
+	{
+		"kind": "slot",
+		"name": "arches: the castellum, the aqueduct's water tower",
+		"x": -90.0,
+		"y": null,
+		"z": 511.5
+	},
+	{
+		"kind": "slot",
+		"name": "lastlight: Lastlight: the inn, the lamp tower, the watch",
+		"x": 483.0,
+		"y": null,
+		"z": 43.5
+	},
+	{
+		"kind": "slot",
+		"name": "lastlight: the shut East Gate at the road's end (on the curtain's line)",
+		"x": 535.0,
+		"y": null,
+		"z": 82.0
+	},
+	{
+		"alias": " | The Drowned Nave | site poi_nave",
+		"kind": "slot",
+		"name": "nave: the Drowned Nave",
+		"x": 477.0,
+		"y": null,
+		"z": 226.5
+	},
+	{
+		"alias": " | site poi_cairn_tower",
+		"kind": "slot",
+		"name": "cairns: the Cairn Tower",
+		"x": 490.5,
+		"y": null,
+		"z": 469.5
+	},
+	{
+		"alias": " | site fall_face",
+		"kind": "slot",
+		"name": "fallmtn: the lookout cave behind the fall (shrine, chest), 33 m up",
+		"x": -358.0,
+		"y": null,
+		"z": -190.0
+	},
+	{
+		"alias": " | Thorn Henge | site henge | site raid_henge",
+		"kind": "raid",
+		"name": "raid henge",
+		"x": -129.0,
+		"y": null,
+		"z": -52.5
+	},
+	{
+		"alias": " | site raid_summit | site summit_dais",
+		"kind": "raid",
+		"name": "raid summit",
+		"x": 459.0,
+		"y": null,
+		"z": -118.0
+	},
+	{
+		"kind": "region",
+		"name": "The Pilgrims' Road",
+		"x": 0.0,
+		"y": null,
+		"z": 81.0
+	},
+	{
+		"alias": " | site chapel | site chapel_yard",
+		"kind": "region",
+		"name": "Chapel of the First Kindling",
+		"x": -108.0,
+		"y": null,
+		"z": 61.5
+	},
+	{
+		"kind": "region",
+		"name": "The Thornwood",
+		"x": -135.0,
+		"y": null,
+		"z": -32.25
+	},
+	{
+		"alias": " | site rift_shaft",
+		"kind": "region",
+		"name": "The Ashen Rift",
+		"x": 464.0,
+		"y": null,
+		"z": -65.0
+	},
+	{
+		"alias": " | site oss_pit",
+		"kind": "region",
+		"name": "The Ossuary",
+		"x": -50.0,
+		"y": null,
+		"z": 227.5
+	},
+	{
+		"kind": "region",
+		"name": "The Summit of Ascension",
+		"x": 464.0,
+		"y": null,
+		"z": -104.0
+	},
+	{
+		"kind": "region",
+		"name": "The Crowns",
+		"x": 0.0,
+		"y": null,
+		"z": -211.5
+	},
+	{
+		"kind": "region",
+		"name": "The Glimmer Glade",
+		"x": -42.0,
+		"y": null,
+		"z": 31.5
+	},
+	{
+		"kind": "region",
+		"name": "The Lanternless Moor",
+		"x": 209.25,
+		"y": null,
+		"z": -36.0
+	},
+	{
+		"kind": "region",
+		"name": "The Cinder Orchard",
+		"x": -163.5,
+		"y": null,
+		"z": 165.0
+	},
+	{
+		"kind": "region",
+		"name": "The Waiting Field",
+		"x": -1.5,
+		"y": null,
+		"z": 174.0
+	},
+	{
+		"kind": "region",
+		"name": "Corvin's Mere",
+		"x": 160.5,
+		"y": null,
+		"z": 165.0
+	},
+	{
+		"alias": " | site upward_falls_weir",
+		"kind": "region",
+		"name": "The Sorrow's Banks",
+		"x": -312.0,
+		"y": null,
+		"z": -31.5
+	},
+	{
+		"alias": " | site r37w_body_0 | site r37w_body_1",
+		"kind": "region",
+		"name": "The Siege Lines",
+		"x": -311.0,
+		"y": null,
+		"z": 232.5
+	},
+	{
+		"kind": "region",
+		"name": "The Anchorholds",
+		"x": 319.0,
+		"y": null,
+		"z": -184.5
+	},
+	{
+		"kind": "region",
+		"name": "The White Pans",
+		"x": 313.5,
+		"y": null,
+		"z": 247.5
+	},
+	{
+		"kind": "region",
+		"name": "The Southern Downs",
+		"x": 0.0,
+		"y": null,
+		"z": 294.75
+	},
+	{
+		"alias": " | site chain_span_gulf_1_climb",
+		"kind": "region",
+		"name": "The Lanternwood",
+		"x": -472.5,
+		"y": null,
+		"z": -3.0
+	},
+	{
+		"kind": "region",
+		"name": "The Kings' Barrows",
+		"x": -472.5,
+		"y": null,
+		"z": 211.5
+	},
+	{
+		"alias": " | site river_cross_4",
+		"kind": "region",
+		"name": "The Reedmere",
+		"x": -442.5,
+		"y": null,
+		"z": 459.0
+	},
+	{
+		"kind": "region",
+		"name": "Fallowmere",
+		"x": -234.0,
+		"y": null,
+		"z": 462.0
+	},
+	{
+		"kind": "region",
+		"name": "The Long Arches",
+		"x": 0.0,
+		"y": null,
+		"z": 462.0
+	},
+	{
+		"kind": "region",
+		"name": "The Southwood",
+		"x": 265.5,
+		"y": null,
+		"z": 462.0
+	},
+	{
+		"kind": "region",
+		"name": "The Bellfall",
+		"x": 507.0,
+		"y": null,
+		"z": 138.0
+	},
+	{
+		"kind": "region",
+		"name": "Lastlight",
+		"x": 472.5,
+		"y": null,
+		"z": 25.5
+	},
+	{
+		"kind": "region",
+		"name": "The Thousand Cairns",
+		"x": 472.5,
+		"y": null,
+		"z": 457.5
+	},
+	{
+		"alias": " | site raid_summit_we",
+		"kind": "site",
+		"name": "site raid_summit_w",
+		"x": 438.0,
+		"y": null,
+		"z": -118.0
+	},
+	{
+		"alias": " | site raid_summit_ee",
+		"kind": "site",
+		"name": "site raid_summit_e",
+		"x": 480.0,
+		"y": null,
+		"z": -118.0
+	},
+	{
+		"kind": "site",
+		"name": "site raid_anchorhold_we",
+		"x": 300.299987792969,
+		"y": null,
+		"z": -214.5
+	},
+	{
+		"kind": "site",
+		"name": "site raid_anchorhold_ee",
+		"x": 341.700012207031,
+		"y": null,
+		"z": -214.5
+	},
+	{
+		"kind": "site",
+		"name": "site oss_abbey_0",
+		"x": -69.9000015258789,
+		"y": null,
+		"z": 260.599975585938
+	},
+	{
+		"alias": " | site oss_abbey_2",
+		"kind": "site",
+		"name": "site oss_abbey_1",
+		"x": -51.9999961853027,
+		"y": null,
+		"z": 260.599975585938
+	},
+	{
+		"kind": "site",
+		"name": "site oss_abbey_3",
+		"x": -24.5999984741211,
+		"y": null,
+		"z": 260.599975585938
+	},
+	{
+		"kind": "site",
+		"name": "site poi_floor_foundry_floor",
+		"x": 180.212860107422,
+		"y": null,
+		"z": -181.862045288086
+	},
+	{
+		"kind": "site",
+		"name": "site poi_floor_orchard_yard",
+		"x": -175.529647827148,
+		"y": null,
+		"z": 182.48860168457
+	},
+	{
+		"kind": "site",
+		"name": "site poi_floor_orchard_ring",
+		"x": -131.419906616211,
+		"y": null,
+		"z": 149.179244995117
+	},
+	{
+		"kind": "site",
+		"name": "site poi_floor_necro_forecourt",
+		"x": -15.0449810028076,
+		"y": null,
+		"z": 198.520111083984
+	},
+	{
+		"kind": "site",
+		"name": "site poi_floor_mere_hummock",
+		"x": 132.5,
+		"y": null,
+		"z": 145.5
+	},
+	{
+		"kind": "site",
+		"name": "site poi_r37s_well_spill",
+		"x": 137.0,
+		"y": null,
+		"z": 289.5
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_inn",
+		"x": -279.0,
+		"y": null,
+		"z": 73.5
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_smithy",
+		"x": -273.0,
+		"y": null,
+		"z": 96.9000015258789
+	},
+	{
+		"alias": " | site r37w_stables",
+		"kind": "site",
+		"name": "site r37w_cot_b",
+		"x": -267.5,
+		"y": null,
+		"z": 111.0
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_mill_house",
+		"x": -323.859985351562,
+		"y": null,
+		"z": 75.6999969482422
+	},
+	{
+		"alias": " | site r37w_body_3",
+		"kind": "site",
+		"name": "site r37w_body_2",
+		"x": -300.401733398438,
+		"y": null,
+		"z": 247.631576538086
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_body_4",
+		"x": -297.402313232422,
+		"y": null,
+		"z": 262.328643798828
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_arm",
+		"x": -319.572875976562,
+		"y": null,
+		"z": 247.461608886719
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_plinth_haul",
+		"x": -321.0,
+		"y": null,
+		"z": -122.5
+	},
+	{
+		"kind": "site",
+		"name": "site r37w_treb_0",
+		"x": -325.0,
+		"y": null,
+		"z": 178.5
+	},
+	{
+		"kind": "site",
+		"name": "site poi_works_237",
+		"x": 332.0,
+		"y": null,
+		"z": 245.5
+	},
+	{
+		"kind": "site",
+		"name": "site poi_shed_187",
+		"x": 303.5,
+		"y": null,
+		"z": 187.0
+	},
+	{
+		"kind": "site",
+		"name": "site poi_shed_250",
+		"x": 346.5,
+		"y": null,
+		"z": 250.0
+	},
+	{
+		"kind": "site",
+		"name": "site poi_pans_a",
+		"x": 341.0,
+		"y": null,
+		"z": 194.5
+	},
+	{
+		"kind": "site",
+		"name": "site poi_pans_b",
+		"x": 341.0,
+		"y": null,
+		"z": 265.200012207031
+	},
+	{
+		"kind": "site",
+		"name": "site poi_keep_stair",
+		"x": -477.0,
+		"y": null,
+		"z": -144.5
+	},
+	{
+		"kind": "site",
+		"name": "site ds_castellum",
+		"x": -60.0,
+		"y": null,
+		"z": 496.5
+	},
+	{
+		"kind": "site",
+		"name": "site rift_choir",
+		"x": 425.997985839844,
+		"y": null,
+		"z": -63.7084503173828
+	},
+	{
+		"kind": "site",
+		"name": "site poi_town_fm_tithebarn_-251_413",
+		"x": -251.0,
+		"y": null,
+		"z": 415.0
+	},
+	{
+		"kind": "site",
+		"name": "site poi_town_ll_stable_470_86",
+		"x": 470.25,
+		"y": null,
+		"z": 85.6499938964844
+	},
+	{
+		"kind": "site",
+		"name": "site poi_town_ll_watch_499_86",
+		"x": 496.649993896484,
+		"y": null,
+		"z": 86.25
+	},
+	{
+		"kind": "site",
+		"name": "site poi_town_ll_eastgate_515_74",
+		"x": 515.25,
+		"y": null,
+		"z": 74.0
+	},
+	{
+		"kind": "site",
+		"name": "site hw_harrow",
+		"x": -17.0,
+		"y": null,
+		"z": 11.5
+	},
+	{
+		"kind": "site",
+		"name": "site hw_south",
+		"x": -17.5,
+		"y": null,
+		"z": 69.0
+	},
+	{
+		"kind": "site",
+		"name": "site rd_wall_-42_79",
+		"x": -39.0,
+		"y": null,
+		"z": 89.25
+	},
+	{
+		"kind": "site",
+		"name": "site rd_wall_18_88",
+		"x": 36.0,
+		"y": null,
+		"z": 92.25
+	},
+	{
+		"kind": "site",
+		"name": "site rd_wall_81_94",
+		"x": 103.5,
+		"y": null,
+		"z": 96.0
+	},
+	{
+		"kind": "site",
+		"name": "site barrow_131_-89",
+		"x": 131.0,
+		"y": null,
+		"z": -89.6961517333984
+	},
+	{
+		"kind": "site",
+		"name": "site barrow_148_-95",
+		"x": 148.0,
+		"y": null,
+		"z": -95.5
+	},
+	{
+		"kind": "site",
+		"name": "site barrow_148_-115",
+		"x": 148.5,
+		"y": null,
+		"z": -115.5
+	},
+	{
+		"kind": "site",
+		"name": "site tw_bounds",
+		"x": 4.5,
+		"y": null,
+		"z": -70.5
+	},
+	{
+		"kind": "site",
+		"name": "site sky_chain",
+		"x": 76.8000030517578,
+		"y": null,
+		"z": -135.5
+	},
+	{
+		"kind": "site",
+		"name": "site sky_chain_rock",
+		"x": 76.5999984741211,
+		"y": null,
+		"z": -155.649993896484
+	},
+	{
+		"kind": "site",
+		"name": "site sky_chain_court",
+		"x": 74.5999984741211,
+		"y": null,
+		"z": -116.0
+	},
+	{
+		"kind": "site",
+		"name": "site upward_falls",
+		"x": -310.5,
+		"y": null,
+		"z": -52.2000007629395
+	},
+	{
+		"alias": " | site star_crater_ground",
+		"kind": "site",
+		"name": "site star_crater",
+		"x": 267.0,
+		"y": null,
+		"z": 202.5
+	},
+	{
+		"kind": "site",
+		"name": "site drowned_causeway",
+		"x": 320.0,
+		"y": null,
+		"z": 25.5
+	},
+	{
+		"kind": "site",
+		"name": "site wonder_sleeper",
+		"x": 225.0,
+		"y": null,
+		"z": 490.5
+	},
+	{
+		"kind": "site",
+		"name": "site chain_span_gulf_0_climb",
+		"x": -524.061462402344,
+		"y": null,
+		"z": 20.9452629089355
+	},
+	{
+		"alias": " | site titan_gate_hierarch_1",
+		"kind": "site",
+		"name": "site titan_gate_hierarch_-1",
+		"x": -255.375106811523,
+		"y": null,
+		"z": 223.001419067383
+	},
+	{
+		"alias": " | site titan_gate_anchorhold_1",
+		"kind": "site",
+		"name": "site titan_gate_anchorhold_-1",
+		"x": 292.591552734375,
+		"y": null,
+		"z": -172.74089050293
+	},
+	{
+		"kind": "site",
+		"name": "site hall_castellum_cisterns",
+		"x": -153.0,
+		"y": null,
+		"z": 541.5
+	},
+	{
+		"kind": "site",
+		"name": "site hall_gate_castellum_cisterns",
+		"x": -168.0,
+		"y": null,
+		"z": 541.5
+	},
+	{
+		"kind": "site",
+		"name": "site hall_witchs_cellar",
+		"x": 339.0,
+		"y": null,
+		"z": 475.5
+	},
+	{
+		"kind": "site",
+		"name": "site hall_gate_witchs_cellar",
+		"x": 339.0,
+		"y": null,
+		"z": 460.5
+	},
+	{
+		"kind": "site",
+		"name": "site hall_nave_crypt",
+		"x": 466.0,
+		"y": null,
+		"z": 159.5
+	},
+	{
+		"kind": "site",
+		"name": "site hall_gate_nave_crypt",
+		"x": 481.0,
+		"y": null,
+		"z": 159.5
+	},
+	{
+		"alias": " | site cave_mouth_0",
+		"kind": "site",
+		"name": "site cave_0",
+		"x": -322.678161621094,
+		"y": null,
+		"z": 386.478149414062
+	},
+	{
+		"kind": "site",
+		"name": "site cave_mouth_2",
+		"x": 239.721801757812,
+		"y": null,
+		"z": -217.214950561523
+	},
+	{
+		"alias": " | site cave_mouth_3",
+		"kind": "site",
+		"name": "site cave_3",
+		"x": 413.976715087891,
+		"y": null,
+		"z": 174.357543945312
+	},
+	{
+		"alias": " | site cave_mouth_4",
+		"kind": "site",
+		"name": "site cave_4",
+		"x": 392.268341064453,
+		"y": null,
+		"z": -216.599868774414
+	},
+	{
+		"alias": " | site cave_mouth_5",
+		"kind": "site",
+		"name": "site cave_5",
+		"x": -504.13330078125,
+		"y": null,
+		"z": 321.111175537109
+	},
+	{
+		"alias": " | site cave_mouth_6",
+		"kind": "site",
+		"name": "site cave_6",
+		"x": -391.286254882812,
+		"y": null,
+		"z": 10.8818578720093
+	},
+	{
+		"kind": "site",
+		"name": "site river_cross_0",
+		"x": -354.0,
+		"y": null,
+		"z": -115.5
+	},
+	{
+		"kind": "site",
+		"name": "site river_cross_1",
+		"x": -345.5,
+		"y": null,
+		"z": 175.0
+	},
+	{
+		"kind": "site",
+		"name": "site river_cross_2",
+		"x": -317.25,
+		"y": null,
+		"z": -16.5
+	},
+	{
+		"kind": "site",
+		"name": "site river_cross_3",
+		"x": -309.75,
+		"y": null,
+		"z": 49.5
+	},
+	{
+		"kind": "site",
+		"name": "site secrets_crypt",
+		"x": 150.275009155273,
+		"y": null,
+		"z": -1.72765970230103
+	}
+]

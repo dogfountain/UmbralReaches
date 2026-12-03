@@ -842,13 +842,30 @@ def works_hall():
     wall(mb, 'z', (-L / 2, 0), Wd, 0.6, 0.6, 4.6, "plaster")
     mb.box((0, 0.2, 0), (L - 0.5, 0.4, Wd - 0.5), "salt")
     # timber frame: posts and a wall plate
-    for i in range(8):
-        x = -L / 2 + L * i / 7
-        mb.box((x, 2.6, Wd / 2 + 0.34), (0.22, 4.0, 0.14), "timber")
-        mb.box((x, 2.6, -Wd / 2 - 0.34), (0.22, 4.0, 0.14), "timber")
+    # (2 Dec: a post stood in the middle of the +z door and another across the -z east window; posts in an opening are left
+    # out and the opening gets a post either side instead)
+    holes_pz, holes_nz = ((-4.6, -1.4), (3.3, 4.7)), ((-4.7, -3.3), (2.3, 3.7))
+    for zs, holes in ((1, holes_pz), (-1, holes_nz)):
+        xs = [-L / 2 + L * i / 7 for i in range(8)]
+        xs = [x for x in xs if not any(a - 0.2 < x < b + 0.2 for a, b in holes)] + [e + d for a, b in holes for e, d in ((a, -0.13), (b, 0.13))]
+        for x in xs:
+            mb.box((x, 2.6, zs * (Wd / 2 + 0.34)), (0.22, 4.0, 0.14), "timber")
     mb.box((0, 4.65, Wd / 2 + 0.34), (L + 0.4, 0.3, 0.18), "timber")
     mb.box((0, 4.65, -Wd / 2 - 0.34), (L + 0.4, 0.3, 0.18), "timber")
     mb.box((-3.0, 3.75, Wd / 2 + 0.4), (3.6, 0.22, 0.22), "timber")
+    # the windows glazed (1 Dec, the model eye review: four bare holes, two pairs in line, showed straight through the hall): an oak
+    # frame set back in the reveal, a mullion and transom, dark leaded glass, a stone sill
+    for (zs, u) in ((1, 4.0), (-1, -4.0), (-1, 3.0)):
+        z = zs * Wd / 2
+        zf = z - zs * 0.12
+        for sx in (-1, 1):
+            mb.box((u + sx * 0.66, 2.3, zf), (0.12, 1.4, 0.14), "timber", col=False)
+        for yy in (1.66, 2.94):
+            mb.box((u, yy, zf), (1.44, 0.12, 0.14), "timber", col=False)
+        mb.box((u, 2.3, zf), (0.08, 1.3, 0.12), "timber", col=False)
+        mb.box((u, 2.55, zf), (1.3, 0.07, 0.12), "timber", col=False)
+        mb.box((u, 2.3, zf + zs * 0.03), (1.3, 1.3, 0.02), "glass_dark", col=False)
+        mb.box((u, 1.56, z + zs * 0.12), (1.7, 0.1, 0.4), "stone", col=False)
     # the roof: a big slate gable, a louvred cupola on the ridge
     mb.wedge((0, 4.7, 0), Wd + 1.8, L + 1.2, 3.4, "slate", ry=math.pi / 2)
     mb.box((0, 8.4, 0), (1.4, 0.9, 3.0), "timber_old")
@@ -861,12 +878,14 @@ def works_hall():
     mb.box((5.0, 11.0, -1.0), (1.2, 0.04, 1.2), "void")
     # pan irons inside by the door, a big salt heap, barrels
     mb.box((-1.0, 0.7, -1.0), (5.0, 0.3, 2.4), "iron")
-    mb.cone((3.5, 0.0, 1.6), 1.6, 1.5, 10, "salt") if False else mb.cyl((-5.0, 0.4, 1.5), 1.6, 0.2, 1.4, 10, "salt", cap=False)
+    mb.cone((3.5, 0.0, 1.6), 1.6, 1.5, 10, "salt") if False else mb.cyl((-5.0, 0.4, 1.5), 1.6, 0.2, 1.4, 10, "salt", cap=True)
     for i in range(4):
         mb.cyl((-5.8 + i * 0.7, 0.4, -2.8), 0.32, 0.32, 0.85, 10, "timber_old")
     # a hoist beam jutting from the gable with a rope and hook
-    mb.box((0, 5.6, L / 2 + 1.0), (0.22, 0.22, 2.4), "timber")
-    mb.box((0, 4.9, L / 2 + 1.9), (0.04, 1.4, 0.04), "iron")
+    # (out of the east gable, 1 Dec: it was laid along z off the long wall, 4 m clear of the building)
+    mb.box((L / 2 + 0.9, 5.6, 0), (2.6, 0.22, 0.22), "timber")
+    mb.box((L / 2 + 1.9, 4.9, 0), (0.04, 1.4, 0.04), "iron")
+    beam(mb, (L / 2 + 0.3, 4.75, 0), (L / 2 + 1.3, 5.5, 0), 0.16, 0.16, "timber")
     return mb.build()
 
 

@@ -73,7 +73,14 @@ Upstream skills assume Blender MCP. This project does not require it. If MCP is 
 
 Setup (optional): https://github.com/arjun988/blender-skills — install uv, BlenderMCP addon, Connect in the N-panel.
 
-## Triangle budget: every model 10x lower (Luke, 25 Nov)
+## Triangle budget: every model 10x lower (Luke, 25 Nov), static models exempt since 1 Dec
+
+**1 Dec (`docs/model_audit_2026-12-01.md`): hard surface, architecture and props are never collapse-cut.** The cut pinched bevelled
+stone and planks into wedges, turned bands inside out and opened gaps (W47 tavern, W50 keeps, the Salt Ship). The export hook
+now cuts only skinned meshes; a static model ships as authored and its `_LOD1/_LOD2` and `__far` meshes carry it at distance;
+`reduce_glb.py` refuses static files. The hook also makes the built colour layer COLOR_0 (W53). Check a model with
+`tools/blender/model_audit.py` (numbers + a six-view sheet, back faces magenta, open edges yellow). What follows is the history.
+
 
 `tools/blender/reduce_glb.py` reduces existing GLBs in place, one Blender process per family
 (`tools/blender/run_guarded.sh blender -b -P tools/blender/reduce_glb.py -- [--planar] [--factor 10] [--override NAME=f] art/models/rocks/*.glb`).

@@ -7,7 +7,8 @@ sticks, a hay roll 0.8 m long and 0.6 across):
   site_kindling_a / _b a bundle of split sticks tied with twine; b a loose scatter beside a sliver of bark
   site_hay_a / _b      a round bale on its side bound with twine and ragged with loose straw; b a slumped, half-spread flake
 
-  tools/blender/run_guarded.sh blender -b -P tools/blender/easy/site_clutter.py -- [--review DIR]
+  tools/blender/run_guarded.sh blender -b -P tools/blender/easy/site_clutter.py -- [--review DIR] [--only site_log_a,site_hay_b]
+  (--only keeps the shared atlas: the named files take their UVs from their old glb, see rebuild_only)
 """
 import bpy
 import math
@@ -60,36 +61,46 @@ def bucket(tipped, seed, nm):
 
 
 def log(split, seed, nm):
+    """s3 fix (1 Dec): the end-grain discs sat inside an open bark tube (a magenta ring round each end, a crescent on b where the disc
+    was off the bent tube's axis) and flat bark flaps were stuck on. Now the bark is closed and each end disc sits flush across the
+    whole end, square to the log's own axis there; b is truly split: a half log, riven face up."""
     rng = random.Random(seed)
     P = L.Parts()
     BK, EG = "w2s_bark", "w2s_endgrain"
     pts, rad = [], []
-    for i in range(9):
-        t = i / 8
-        pts.append(Vector((0.02 * math.sin(t * 5), -0.6 + 1.2 * t, 0.16 + 0.01 * math.sin(t * 7))))
+    for i in range(13):
+        t = i / 12
+        pts.append(Vector((0.0 if split else 0.02 * math.sin(t * 5), -0.6 + 1.2 * t, 0.16 + (0.0 if split else 0.01 * math.sin(t * 7)))))
         rad.append(0.165 + 0.012 * math.sin(t * 9 + seed))
-    if split:
-        for p_ in pts:
-            p_.z = 0.12
-        rad = [r * 0.95 for r in rad]
-    L.tube(P, BK, pts, rad, sides=14, cap=False)
-    for end, sg in ((0, -1), (8, 1)):                                  # the sawn ends: end-grain discs a little proud, a bark lip round each
-        c = pts[end]
-        L.cyl(P, EG, c + Vector((0, sg * 0.0, 0)) - Vector((0, 0.004 * sg, 0)), c + Vector((0, 0.004 * sg, 0)) * 0 + Vector((0, 0.0, 0)) + Vector((0, 0.01 * sg, 0)), rad[end] * 0.93, rad[end] * 0.93, seg=14, cap=True)
-    if split:
-        L.box(P, TM, Vector((0.0, 0.0, 0.17)), (0.30, 1.19, 0.025), None, bevel=0.01)       # the riven flat face (timber grain)
-        for k in range(6):
-            L.box(P, TM, Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.5, 0.5), 0.185)), (0.006, rng.uniform(0.1, 0.3), 0.01), L.rot(rng.uniform(-0.1, 0.1)))
+    if not split:
+        L.tube(P, BK, pts, rad, sides=16, cap=True)
+        for end, sg in ((0, -1), (12, 1)):                                  # the sawn ends: a disc over the whole end, a hair proud
+            c = pts[end]
+            d = (pts[end] - pts[end - sg]).normalized()
+            L.cyl(P, EG, c - d * 0.014, c + d * 0.005, rad[end] * 0.97, rad[end] * 0.97, seg=16, cap=True)
+        for (t, side) in ((0.3, 1), (0.72, -1)):                    # a knot and a broken branch stub, rooted inside the bark
+            c = Vector((side * 0.13, -0.6 + 1.2 * t, 0.19))
+            L.cyl(P, BK, c, c + Vector((side * 0.13, 0.03, 0.08)), 0.036, 0.026, seg=8)
+            L.cyl(P, EG, c + Vector((side * 0.13, 0.03, 0.08)) * 0.99, c + Vector((side * 0.135, 0.031, 0.083)), 0.025, 0.025, seg=8)
     else:
-        for (t, side) in ((0.3, 1), (0.72, -1)):                    # a knot and a broken branch stub
-            c = Vector((side * 0.16, -0.6 + 1.2 * t, 0.2))
-            L.cyl(P, BK, c, c + Vector((side * 0.1, 0.03, 0.07)), 0.032, 0.026, seg=8)
-    for t in (0.08, 0.5, 0.9):                                      # raised bark plates
-        for k in range(5):
-            a_ = rng.uniform(0, math.tau)
-            c = Vector((math.cos(a_) * 0.16, -0.6 + 1.2 * t + rng.uniform(-0.05, 0.05), 0.16 + math.sin(a_) * 0.16 * (1 if not split else 0.8)))
-            L.box(P, BK, c, (0.05, 0.12, 0.012), L.rot(0.0, 0.0, a_), bevel=0.004)
-    L.roughen(P, BK, 0.004, 9.0, seed=seed)
+        rad = [0.158 + 0.004 * math.sin(i * 1.3 + seed) for i in range(13)]
+        ZC = 0.17                                                    # the riven face: one flat plane, a little above the axis
+        n = 14
+
+        def half(c, r, zax):                                         # the section below the cut, (x, z) round the axis at zax
+            al = math.asin(max(-0.9, min(0.9, (ZC - zax) / r)))
+            return [Vector((c.x + r * math.cos(a), c.y, zax + r * math.sin(a))) for a in [al - (math.pi + 2 * al) * k / n for k in range(n + 1)]]
+        L.ring_loft(P, BK, [half(p_, r, r) for p_, r in zip(pts, rad)], close_ends=True)
+        for end, sg in ((0, -1), (12, 1)):                           # half end-grain slabs, flush over each end
+            a, b = pts[end].copy(), pts[end].copy()
+            a.y -= sg * 0.014
+            b.y += sg * 0.005
+            L.ring_loft(P, EG, [half(a, rad[end] * 0.97, rad[end]), half(b, rad[end] * 0.97, rad[end])], close_ends=True)
+        w = 2 * math.sqrt(min(rad) ** 2 - (ZC - min(rad)) ** 2) * 0.97
+        L.box(P, TM, Vector((0.0, 0.0, ZC + 0.002)), (w, 1.19, 0.012), None, bevel=0.004)   # the riven face
+        for k in range(6):
+            L.box(P, TM, Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.5, 0.5), ZC + 0.008)), (0.006, rng.uniform(0.1, 0.3), 0.006), L.rot(rng.uniform(-0.1, 0.1)))
+    L.roughen(P, BK, 0.005, 9.0, seed=seed)
     return L.finish(P, nm, smooth_keys=(BK,))
 
 
@@ -140,19 +151,99 @@ def hay(flake, seed, nm):
             d = Vector((math.copysign(0.1, x) * (1 if abs(x) > 0.38 else 0.1), math.cos(a) * 0.05, math.sin(a) * 0.05 + (0.06 if abs(x) <= 0.38 else 0)))
             L.beam(P, TH, b, b + d, 0.006, 0.003)
     else:
-        for i in range(28):                                          # a slumped, half-spread flake: layered straw mats
-            c = Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.28, 0.28), 0.04 + 0.03 * (i // 7)))
-            L.box(P, TH, c, (rng.uniform(0.3, 0.5), rng.uniform(0.18, 0.3), 0.04), L.rot(rng.uniform(0, math.pi)), bevel=0.014)
-        for i in range(10):
+        # s3 fix (1 Dec: overlapping rectangular slabs read as planks): a slumped heap of loose straw, a low lumpy mound strewn with
+        # strands lying every way, a few spilled on the ground round it
+        def R(a):
+            return 0.45 * (1.0 + 0.12 * math.sin(3 * a + 1.0) + 0.07 * math.sin(5 * a + 2.0))
+
+        def H(rn):
+            return 0.17 * max(0.0, 1.0 - rn * rn) ** 0.7
+
+        n = 28
+        rings = []
+        for rn in (1.0, 0.92, 0.78, 0.6, 0.4, 0.2):
+            rings.append([Vector((math.cos(math.tau * k / n) * R(math.tau * k / n) * rn, math.sin(math.tau * k / n) * R(math.tau * k / n) * rn, H(rn) + (0.0 if rn == 1.0 else 0.012 * math.sin(k * 2.3 + rn * 9))))
+                          for k in range(n)])
+        L.ring_loft(P, TH, rings, close_ends=True)
+        from mathutils.bvhtree import BVHTree
+        heap = BVHTree.FromBMesh(P.of(TH))                           # (built before any strand: the heap alone)
+
+        def on(rn, a):
+            return Vector((math.cos(a) * R(a) * rn, math.sin(a) * R(a) * rn, H(min(rn, 1.0)) + 0.004))
+        def lay(b, e):                                               # (2 Dec: straight strands stood off the heap's curve and
+            pts = []                                                 # off the ground at its foot, quills): each strand now
+            for q in range(5):                                       # follows the heap and the ground, 5 points along it
+                p = b.lerp(e, q / 4.0)
+                hit = heap.ray_cast(Vector((p.x, p.y, 1.0)), Vector((0, 0, -1)))
+                p.z = max(hit[0].z if hit[0] is not None else 0.0, 0.0) + 0.002
+                pts.append(p)
+            L.tube(P, TH, pts, [0.0038] * 5, sides=3, cap=True)
+        for i in range(150):                                         # strands on the heap
+            rn, a = math.sqrt(rng.uniform(0.0, 0.9)), rng.uniform(0, math.tau)
+            b = on(rn, a)
+            d = rng.uniform(0, math.tau)
+            ln = rng.uniform(0.14, 0.32)
+            lay(b, Vector((b.x + math.cos(d) * ln, b.y + math.sin(d) * ln, 0.0)))
+        for i in range(26):                                          # spilled round the foot
             a = rng.uniform(0, math.tau)
-            b = Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, 0.1))
-            L.beam(P, TH, b, b + Vector((math.cos(a + 0.4) * 0.2, math.sin(a + 0.4) * 0.2, -0.05)), 0.006, 0.003)
+            lay(on(rng.uniform(0.82, 0.98), a), on(rng.uniform(1.05, 1.25), a + rng.uniform(-0.5, 0.5)))
     L.roughen(P, TH, 0.008, 9.0, seed=seed)
     return L.finish(P, nm)
 
 
+BUILDERS = {"site_bucket_a": (bucket, False, 1), "site_bucket_b": (bucket, True, 2), "site_log_a": (log, False, 3), "site_log_b": (log, True, 4),
+            "site_kindling_a": (kindling, False, 5), "site_kindling_b": (kindling, True, 6), "site_hay_a": (hay, False, 7), "site_hay_b": (hay, True, 8)}
+
+
+def rebuild_only(names):
+    """--only a,b: rebuild just these files on the family's existing atlas (art/textures/props_w2/easyclutter_*.png is shared, so a
+    re-bake would move every other model's UVs). The new mesh takes its atlas UVs from the old glb's nearest face: the same kind of
+    surface sits in the same place (bark on bark, end grain on end grain, straw on straw)."""
+    for nm in names:
+        L.reset()
+        fn, flag, seed = BUILDERS[nm]
+        objs = fn(flag, seed, nm)
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        if len(objs) > 1:
+            bpy.ops.object.join()
+        new = bpy.context.view_layer.objects.active
+        before = set(bpy.data.objects)
+        path = os.path.join(PROPS, nm + ".glb")
+        bpy.ops.import_scene.gltf(filepath=path)
+        old = [o for o in bpy.data.objects if o not in before and o.type == 'MESH' and o.name.startswith(nm + "__easyclutter")][0]
+        mat = old.data.materials[0]
+        new.data.materials.clear()
+        new.data.materials.append(mat)
+        for uv in list(new.data.uv_layers):
+            new.data.uv_layers.remove(uv)
+        new.data.uv_layers.new(name="UVMap")
+        while new.data.color_attributes:
+            new.data.color_attributes.remove(new.data.color_attributes[0])
+        m = new.modifiers.new("uv", 'DATA_TRANSFER')
+        m.object = old
+        m.use_loop_data = True
+        m.data_types_loops = {'UV'}
+        m.loop_mapping = 'POLYINTERP_NEAREST'
+        bpy.ops.object.select_all(action='DESELECT')
+        new.select_set(True)
+        bpy.context.view_layer.objects.active = new
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        for o in [o for o in bpy.data.objects if o not in before]:
+            bpy.data.objects.remove(o)
+        new.name = new.data.name = nm + "__easyclutter"
+        L.export([new], path, nm, fix=False)
+        print("MODEL", nm, L.tris(new), "tris")
+
+
 def main():
     import easy_bake as B
+    only = L.arg("--only", "")
+    if only:
+        rebuild_only(only.split(","))
+        return
     L.reset()
     jobs = {"site_bucket_a": bucket(False, 1, "site_bucket_a"), "site_bucket_b": bucket(True, 2, "site_bucket_b"),
             "site_log_a": log(False, 3, "site_log_a"), "site_log_b": log(True, 4, "site_log_b"),

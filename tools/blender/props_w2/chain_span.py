@@ -16,6 +16,7 @@ lintels and caps, the stairs as ramps, the brazier and bench.
   tools/blender/run_guarded.sh blender -b -P tools/blender/props_w2/chain_span.py -- [--review DIR]
 """
 import bpy
+import bmesh
 import math
 import os
 import random
@@ -61,7 +62,7 @@ def pylon(P, Pc, z, west):
         for i, (w, y0) in enumerate(((3.0, top), (3.3, top + 0.2), (3.5, top + 0.42))):
             gbox(P, ST, (x, y0 + 0.1, z), (w, 0.22, w), bevel=0.04)
         SS.gbox(Pc, "col", (x, top + 0.35, z), (3.5, 0.7, 3.5))
-        SS.cresset(P, Vector((x, top + 0.75, z)), 0.85)
+        cresset(P, Vector((x, top + 0.75, z)), 0.85)
         # a banner down the outer face of each pier (free at its foot)
         fx = x - s * 0.0
         a = Vector((fx + 0.8, 7.4, z + out * 1.45))
@@ -86,7 +87,9 @@ def pylon(P, Pc, z, west):
     for i in range(steps):
         top_y = lo.y + 0.34 * (i + 1)
         zc = lo.z - out * (0.95 * (i + 0.5))
-        gbox(P, ST, (0, top_y - 0.09, zc), (4.0, 0.18, 1.0), bevel=0.025)
+        # (2 Dec, the model eye review: 18 cm treads over open risers showed the gulf through the flight) each step a solid
+        # block down into the ground, its sides in the flight's walls
+        gbox(P, ST, (0, (top_y - DEEP) * 0.5, zc), (4.0, top_y + DEEP, 1.0), bevel=0.025)
     # the flight's body: a wedge of coursed stone under the treads, down to DEEP
     for sx in (-1, 1):
         for i in range(0, steps, 2):
@@ -94,9 +97,9 @@ def pylon(P, Pc, z, west):
             top_y = lo.y + 0.34 * (i + 1) - 0.18
             gbox(P, ASH, (sx * 1.85, (top_y - DEEP) * 0.5, zc), (0.32, top_y + DEEP, 1.9), bevel=0.02)
             gbox(P, ST, (sx * 1.9, top_y + 0.35, zc), (0.3, 0.7, 1.9), bevel=0.03)          # the parapet
-    gbox(P, ASH, (0, -DEEP * 0.5 - 6.0, lo.z - out * run * 0.5), (3.4, DEEP, run), bevel=0.02)
-    # the landing between the flight's head and the deck's first beam
+    # the landing between the flight's head and the deck's first beam, on a block of coursed stone between the piers
     gbox(P, ST, (0, -0.1, z + out * 1.3), (4.2, 0.2, 2.6), bevel=0.03)
+    gbox(P, ASH, (0, (-0.2 - DEEP) * 0.5, z + out * 1.35), (4.0, DEEP - 0.2, 2.5), bevel=0.02)
     SS.gbox(Pc, "col", (0, -0.1, z + out * 1.3), (4.2, 0.2, 2.6))
     SS.stairs_col(Pc, lo, Vector((0, 0.0, z + out * 2.5)), 4.0)
 
@@ -116,7 +119,48 @@ def link(P, a, b, size):
         up = side.cross(ax).normalized()
         perp = up if i % 2 == 0 else side
         ring = [c + ax * (math.cos(t) * size * 0.5) + perp * (math.sin(t) * size * 0.28) for t in [math.tau * q / 10 for q in range(11)]]
-        gtube(P, IRON, ring, [size * 0.09] * 11, sides=5, cap=False)
+        gtube(P, IRON, ring, [size * 0.09] * 11, sides=5, cap=True)      # (capped where the ring meets itself, 1 Dec: open ends)
+
+
+def hoop(P, key, c, axis, R, r, sides=12, segs=24):
+    """A closed ring (torus) of tube radius r round axis at c, radius R (Godot frame)."""
+    c, axis = Vector(c), Vector(axis).normalized()
+    ref = Vector((1, 0, 0)) if abs(axis.x) < 0.9 else Vector((0, 0, 1))
+    u = axis.cross(ref).normalized()
+    v = axis.cross(u).normalized()
+    bm = P.of(key)
+    rings = []
+    for i in range(segs):
+        a = math.tau * i / segs
+        rad = u * math.cos(a) + v * math.sin(a)
+        p = c + rad * R
+        rings.append([bm.verts.new(B(p + (rad * math.cos(math.tau * k / sides) + axis * math.sin(math.tau * k / sides)) * r))
+                      for k in range(sides)])
+    for i in range(segs):
+        r0, r1 = rings[i], rings[(i + 1) % segs]
+        for k in range(sides):
+            bm.faces.new((r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]))
+
+
+def cask(P, base, h, r):
+    """salt_ship.cask with its iron hoops closed bands (theirs are open sleeves)."""
+    a, b = base, base + Vector((0, h, 0))
+    ax = b - a
+    pts = [a + ax * t for t in (0.0, 0.12, 0.5, 0.88, 1.0)]
+    gtube(P, TIM, pts, [r * 0.86, r * 0.95, r, r * 0.95, r * 0.86], sides=12)
+    for t in (0.12, 0.88):
+        L.cyl(P, IRON, B(a + ax * (t - 0.035)), B(a + ax * (t + 0.035)), r * 0.975, r * 0.975, seg=12)
+
+
+def cresset(P, c, r):
+    """salt_ship.cresset with its rim a closed ring."""
+    for k in range(10):
+        a = math.tau * k / 10
+        p0 = c + Vector((math.cos(a) * r * 0.45, 0.0, math.sin(a) * r * 0.45))
+        p1 = c + Vector((math.cos(a) * r, 0.7 * r, math.sin(a) * r))
+        gbeam(P, IRON, p0, p1, 0.04, 0.04)
+    hoop(P, IRON, c + Vector((0, 0.7 * r, 0)), (0, 1, 0), r, 0.03, sides=6, segs=20)
+    gtube(P, IRON, [c + Vector((0, -0.08, 0)), c + Vector((0, 0.05, 0))], [r * 0.5, r * 0.45], sides=12)
 
 
 def deck(P, Pc, Pw):
@@ -127,9 +171,12 @@ def deck(P, Pc, Pw):
         d = (p1 - p0)
         R = Matrix.Rotation(-math.atan2(d.y, d.z), 3, 'X')
         c = (p0 + p1) * 0.5
-        SS.gbox(Pc, "col", c, (4.0, 0.26, d.length + 0.1), R)
+        SS.gbox(Pc, "col", c + Vector((0, -0.065, 0)), (4.0, 0.26, d.length + 0.1), R)     # (its top on the boards': 6.5 cm over them)
         # the cross-beam under, and the boards running along
         gbox(P, TIM, c + Vector((0, -0.2, 0)), (4.6, 0.22, 0.28), R, bevel=0.02)
+        # the under-deck the boards are spiked to (1 Dec, the model eye review: through the boards' joints and the missing
+        # ones the gulf showed straight through the deck)
+        gbox(P, TIM, c + Vector((0, -0.06, 0)), (4.04, 0.05, d.length + 0.12), R)
         nb = 13
         for k in range(nb):
             if rng.random() < 0.03:
@@ -151,9 +198,19 @@ def deck(P, Pc, Pw):
             SS.lamp(P, p + Vector((-s * 0.35, -0.42, 0)), 0.36)
 
 
+CABLE_TOP = 8.4
+
+
+def cable_y(t):
+    """The cables' height over t (0..1 along the span)."""
+    u = 2.0 * t - 1.0
+    mid_y = P_(0.5, 0.0, 0.0).y + 2.6
+    return CABLE_TOP - (CABLE_TOP - mid_y) * (1.0 - u * u)
+
+
 def cables(P):
     n = 24
-    top = 8.4
+    top = CABLE_TOP
     mid_y = P_(0.5, 0.0, 0.0).y + 2.6
     for s in (-1, 1):
         x = -s * 3.8
@@ -177,10 +234,23 @@ def midspan(P, Pc):
         b = p1 + Vector((-s * 3.4, 0, 0.05))
         d = b - a
         R = Matrix.Rotation(-math.atan2(d.y, d.z), 3, 'X')
-        SS.gbox(Pc, "col", (a + b) * 0.5, (2.8, 0.26, d.length), R)
+        SS.gbox(Pc, "col", (a + b) * 0.5 + Vector((0, -0.065, 0)), (2.8, 0.26, d.length), R)
         for k in range(9):
             x = -1.4 + (k + 0.5) * 2.8 / 9
             gbox(P, TIM, (a + b) * 0.5 + Vector((x, 0.02, 0)), (2.8 / 9 - 0.02, 0.09, d.length), R, bevel=0.006)
+        # (2 Dec: the platform's boards were gapped over the gulf with nothing under them) boards under, joists out from the
+        # deck's cross-beams, each hung from the cable over it by an iron rod
+        gbox(P, TIM, (a + b) * 0.5 + Vector((0, -0.06, 0)), (2.84, 0.05, d.length + 0.02), R)
+        for t in (0.08, 0.5, 0.92):
+            c = a.lerp(b, t)
+            j0, j1 = c + Vector((s * 1.6, -0.2, 0)), c + Vector((-s * 1.45, -0.2, 0))
+            gbeam(P, TIM, j0, j1, 0.16, 0.22)
+            if t == 0.5:
+                continue                                 # (the brazier stands on the cable's line there)
+            hx = -s * 3.8
+            foot = Vector((hx, c.y - 0.31, c.z))
+            gbeam(P, IRON, foot, Vector((hx, cable_y(c.z / LEN), c.z)), 0.05, 0.05)
+            gbox(P, IRON, foot + Vector((0, 0.11, 0)), (0.08, 0.26, 0.2))                  # the stirrup round the joist
         for t in (0.0, 0.5, 1.0):
             c = a.lerp(b, t)
             gbeam(P, IRON, c + Vector((-s * 1.4, 0, 0)), c + Vector((-s * 1.4, 1.05, 0)), 0.06, 0.06)
@@ -191,7 +261,7 @@ def midspan(P, Pc):
     for k in range(3):
         a = math.tau * k / 3
         gbeam(P, IRON, bp + Vector((math.cos(a) * 0.45, 0, math.sin(a) * 0.45)), bp + Vector((math.cos(a) * 0.3, 0.75, math.sin(a) * 0.3)), 0.06, 0.06)
-    SS.cresset(P, bp + Vector((0, 0.75, 0)), 0.55)
+    cresset(P, bp + Vector((0, 0.75, 0)), 0.55)
     # (the bench stands by the rail, the keeper's chest in front of it at 3.6: they stood in each other)
     c0, c1 = P_(0.47, 4.35, 0.5), P_(0.53, 4.35, 0.5)
     SS.gbox(Pc, "col", (c0 + c1) * 0.5, (0.5, 0.12, (c1 - c0).length))
@@ -207,14 +277,25 @@ def toll(P, Pc, Pw):
     gbox(P, ST, (0, -0.8, 0), (4.4, 2.2, 3.8), bevel=0.04)
     SS.gbox(Pc, "col", (0, -0.8, 0), (4.4, 2.2, 3.8))
     gbox(P, TIM, (0, 0.32, 0), (4.2, 0.08, 3.6))
+    sl = 0.4 / 4.8                                       # the roof's fall (the rafters 3.0 at the front to 3.4 at the back)
     for s in (-1, 1):
         SS.gbox(Pc, "col", (-s * 2.0, 1.6, 0), (0.25, 2.8, 3.6))
         for k in range(12):
             gbox(P, TIM, (-s * 2.0, 1.6, -1.65 + k * 0.3), (0.12, 2.8, 0.28), bevel=0.01)
         gbox(P, TIM, (-s * 2.0, 1.6, 0), (0.3, 2.9, 0.22), bevel=0.02)
+        # (2 Dec: the boards' joints and the wedge under the roof's fall showed through) boarding inside, and the gable's
+        # wedge up to the rafters closed with boards
+        gbox(P, TIM, (-s * 1.92, 1.6, 0.0), (0.03, 2.8, 3.6))
+        for k in range(12):
+            zz = -1.65 + k * 0.3
+            top = 3.0 + (zz + 2.4) * sl
+            gbox(P, TIM, (-s * 2.0, (2.98 + top + 0.07) * 0.5, zz), (0.11, top + 0.07 - 2.98, 0.28), bevel=0.006)
     SS.gbox(Pc, "col", (0, 1.6, 1.7), (4.2, 2.8, 0.25))
     for k in range(14):
         gbox(P, TIM, (-1.95 + k * 0.3, 1.6, 1.7), (0.28, 2.8, 0.12), bevel=0.01)
+    gbox(P, TIM, (0, 1.6, 1.62), (4.0, 2.8, 0.03))
+    ft = 3.0 + (1.72 + 2.4) * sl + 0.065
+    gbox(P, TIM, (0, (2.95 + ft) * 0.5, 1.72), (4.2, ft - 2.95, 0.1), bevel=0.01)       # the frieze under the eave
     # the front (toward -z: the gate road) open over a counter, a lit window in the west wall
     gbox(P, TIM, (0, 1.0, -1.75), (4.2, 0.12, 0.5), bevel=0.02)
     gbox(Pw, "w2e_window", (0, 1.8, -1.8), (1.4, 0.9, 0.04))
@@ -225,19 +306,22 @@ def toll(P, Pc, Pw):
     gbox(P, TIM, (0, 3.0, -1.75), (4.3, 0.22, 0.22), bevel=0.02)
     # the roof: a lean of shingles over rafters, overhanging
     SS.gbox(Pc, "col", (0, 3.1, 0), (4.8, 0.3, 4.2))
-    R = Matrix.Rotation(-0.18, 3, 'X')
+    # (1 Dec, the model eye review: the shingles were laid at 0.18 over rafters at 0.083, under the wall head at the front
+    # and lifted 0.4 m off the rafters at the back; now they lie on them)
+    R = Matrix.Rotation(-math.atan(sl), 3, 'X')
     for r in range(14):
         z = -2.3 + r * 0.33
         x = -2.5
         while x < 2.5:
             w = rng.uniform(0.16, 0.28)
-            gbox(P, TIM, (x + w / 2, 3.15 + (z * 0.18) + 0.04, z + 0.2), (w - 0.012, 0.03, 0.62), R)
+            zc = z + 0.2
+            gbox(P, TIM, (x + w / 2, 3.0 + (zc + 2.4) * sl + 0.07 + 0.016 + 0.012 * (r % 2), zc), (w - 0.012, 0.03, 0.62), R)
             x += w
     for k in range(6):
         gbeam(P, TIM, (-2.4 + k * 0.96, 3.0, -2.4), (-2.4 + k * 0.96, 3.4, 2.4), 0.1, 0.14)
     # barrels and a crate outside, a rope from the hut to the gate's rail
     for (x, z) in ((3.4, 0.0), (3.4, 1.0)):
-        SS.cask(P, Vector((-x, 0.0, z)), 0.9, 0.34)
+        cask(P, Vector((-x, 0.0, z)), 0.9, 0.34)
     SS.crate(P, Vector((3.2, 0.0, 0.5)), 0.4, 0.85)
 
 
@@ -252,6 +336,7 @@ def main():
     L.roughen(P, ASH, 0.01, 1.2, seed=7.0)
     objs = L.finish(P, "Span", smooth_keys=(IRON, "w2s_cloth"))
     L.vertex_ao(objs, samples=16, dist=2.0)
+    bmesh.ops.recalc_face_normals(Pc.of("col"), faces=Pc.of("col").faces[:])     # (2 Dec: the stairs' ramps and head slabs were inside out)
     col = L.colonly(Pc, "chain_span")
     lods = L.lods(objs, ratios=(0.35, 0.1), min_tris=2000)
     L.export(objs + lods + [col], os.path.join(L.MODELS, "chain_span.glb"), "chain_span", fix=False)

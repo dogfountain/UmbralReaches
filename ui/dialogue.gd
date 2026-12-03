@@ -289,6 +289,8 @@ func show_portrait(bust: Node3D) -> void:
 			bust.get_parent().remove_child(bust)
 		_vp.add_child(bust)
 	_portrait.get_parent().visible = true
+	if _open:
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func hide_portrait() -> void:
@@ -296,6 +298,9 @@ func hide_portrait() -> void:
 		_ext.queue_free()
 	_ext = null
 	_portrait.get_parent().visible = false
+	# (W101, 2 Dec: the square was hidden under the conversation camera but its viewport went on drawing a second scene
+	# every frame of the talk: a viewport, its lights and its passes for a picture nobody sees)
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func portrait_visible() -> bool:
@@ -306,7 +311,7 @@ func open(speaker: String, portrait_opts: Dictionary = {}) -> void:
 	hide_portrait()
 	_portrait_rig(portrait_opts)
 	_portrait.get_parent().visible = not portrait_opts.is_empty()
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _portrait.get_parent().visible else SubViewport.UPDATE_DISABLED
 	_name.text = speaker
 	_mood.text = ""
 	_panel.visible = true

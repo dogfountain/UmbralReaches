@@ -17,6 +17,7 @@ const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 
 const FIRE_COL := Color(1.0, 0.6, 0.28)
 ## A kit key whose blocks are drawn in the modelled masonry's own hewn stone (hewn_tri()): kit blocks that stand beside a model (a
@@ -277,6 +278,16 @@ static func protect() -> void:
 				for st in range(1, 6):
 					_prot((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0), 5.0)
 					_walk.append((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0))
+	# Hearthward's own walks (village_cast.gd nodes() / edges()) for near_walk only (30 Nov): its yards stood across
+	# forge_front and the Reeds' lane. Not _prot: the families' keep-outs round Hearthward are as they were.
+	var cast: Variant = load("res://core/life/village/village_cast.gd")
+	var hn: Dictionary = cast.nodes()
+	for hk: String in hn:
+		_walk.append(hn[hk] as Vector2)
+	for he: Array in cast.edges():
+		if hn.has(he[0]) and hn.has(he[1]):
+			for st in range(1, 6):
+				_walk.append((hn[he[0]] as Vector2).lerp(hn[he[1]] as Vector2, float(st) / 6.0))
 	_prot(Vector2(SALTMARKET_YARD.x, SALTMARKET_YARD.y), SALTMARKET_YARD.z)         # Saltmarket's yard and its walk lanes
 	_prot(Vector2(WEIRFORD_YARD.x, WEIRFORD_YARD.y), WEIRFORD_YARD.z)              # Weirford
 	for xs: Vector2 in [Vector2(108.0, 289.5), Vector2(-108.0, 61.5), Vector2(117.0, -79.5)]:     # world-event grounds (a surge needs open ground round them)
@@ -469,6 +480,14 @@ func window(base: Vector3, along: Vector3, out: Vector3, w: float, ht: float) ->
 	var lift := out.normalized() * 0.012      # (flicker scan: the pane stands off the wall face it is laid on)
 	kit.quad("glow", base - a + lift, base + a + lift, base + a + up + lift, base - a + up + lift, out, false, 1.0)
 	kit.box("iron", base + up * 0.5 + out.normalized() * 0.03, Vector3(0.07, ht, 0.07), Basis.IDENTITY, false)
+	# (1 Dec: a pane with a mullion alone read as a flat panel) an iron frame round the glass and a transom at two thirds: the
+	# glass sits back in it, its leaded lights (LitGlass "slit") behind the bars
+	var fb := Basis(along.normalized(), Vector3.UP, out.normalized()).orthonormalized()
+	var fo := out.normalized() * 0.025
+	for sx: float in [-1.0, 1.0]:
+		kit.box("iron", base + a * sx + up * 0.5 + fo, Vector3(0.06, ht, 0.05), fb, false)
+	for t: float in [0.0, 0.66, 1.0]:
+		kit.box("iron", base + up * t + fo, Vector3(w + 0.06, 0.05 if t > 0.01 and t < 0.99 else 0.07, 0.05), fb, false)
 
 
 ## A fire: two flame cards, a halo and one small unshadowed light (it fades out past ~90 m so far fires cost nothing
@@ -676,7 +695,7 @@ func _merge_models() -> void:
 	for ch in host.get_children():
 		if String(ch.name).begins_with("Model_"):
 			roots.append(ch)
-	if roots.is_empty():
+	if roots.is_empty() or ("--no-model-merge=" + String(host.name)) in OS.get_cmdline_user_args():      # (each model of that host keeps its own node, for spot_shot's list:)
 		return
 	for r in roots:
 		for n in r.find_children("*", "MeshInstance3D", true, false):
@@ -783,7 +802,7 @@ func commit(range_end := 0.0) -> int:
 
 ## A modelled prop (art/models/props/<file>.glb, the yards' and squares' own crates and barrels) standing at `at`, turned
 ## `yaw`, scaled so its width (or its height, `by_height`) is `size`. Drawn with the kit's other props of that file as
-## one MultiMesh per part; no collider (as the box crates had none). Returns the seated transform (a fire set in a cresset's bowl
+## one MultiMesh per part; a collider each (PropSolids.add_file: its own -colonly, else a box; not the cloth, rope and crops). Returns the seated transform (a fire set in a cresset's bowl
 ## follows it), or an identity transform when the file has no parts.
 func prop(file: String, at: Vector3, yaw: float, size: float, by_height := false) -> Transform3D:
 	if not _prop_box.has(file):
@@ -829,6 +848,7 @@ func _commit_props() -> int:
 	var n := 0
 	for file: String in by:
 		var xfs: Array = by[file]
+		var sb := PropSolids.add_file(host, file, Props.parts(file), xfs, "Solid_" + file)   # (1 Dec, the collide audit: they had none)
 		for pd: Dictionary in Props.parts(file):
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -845,6 +865,8 @@ func _commit_props() -> int:
 			if pd.mat != null:
 				mmi.material_override = pd.mat
 			mmi.set_meta(&"site_owned", true)          # (placed by its builder: the scatter cull leaves it)
+			if sb != null and pd == Props.parts(file)[0]:
+				mmi.set_meta(&"solids", sb)               # (FinalSeat moves its shapes with the instances: the prop's first batch carries it)
 			host.add_child(mmi)
 			n += 1
 	return n

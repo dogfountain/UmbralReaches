@@ -91,6 +91,22 @@ func _strip_open(c: Vector2) -> String:
 	return ""
 
 
+## The nearest open strip to each of SPOTS in turn, on a 5 m grid out to 30 m (the same _strip_open): the log names it, to be
+## added to SPOTS. INF when there is none.
+func _scan() -> Vector3:
+	for c: Vector2 in SPOTS:
+		for r in range(1, 7):
+			for iz in range(-r, r + 1):
+				for ix in range(-r, r + 1):
+					if maxi(absi(ix), absi(iz)) != r:
+						continue
+					var q := c + Vector2(ix, iz) * 5.0
+					if _strip_open(q) == "":
+						print("ENEMYAI spot found by the scan at %s: add it to SPOTS" % q)
+						return Vector3(q.x, 0.0, q.y)
+	return Vector3.INF
+
+
 func _spawn(path: String, at: Vector3) -> Enemy:
 	var e := (load(path) as GDScript).new() as Enemy
 	p.get_parent().add_child(e)
@@ -116,8 +132,8 @@ func _physics_process(_d: float) -> void:
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		return
 	var main := p.owner if p.owner else p.get_parent()
-	if not main.has_meta("summit_dressed"):
-		return
+	if not main.has_meta("summit_dressed") or not main.has_meta("realm_done"):
+		return                                  # (1 Dec) realm_done: the wayside builds after the summit; a strip read before it missed a cairn site
 	match phase:
 		0:
 			for c: Vector2 in SPOTS:
@@ -127,6 +143,8 @@ func _physics_process(_d: float) -> void:
 					break
 				print("ENEMYAI spot %s skipped: %s" % [c, why])
 			if spot == Vector3.INF:
+				spot = _scan()                      # the same checks on a 5 m grid round each candidate (2 Dec: the wayside, now read
+			if spot == Vector3.INF:                 # after realm_done, and the reseated trees took all six)
 				check("an open, flat, unlit strip to test on", false, "none of %d spots is open: add a fresh one to SPOTS" % SPOTS.size())
 				get_tree().quit(1)
 				return

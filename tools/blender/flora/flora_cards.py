@@ -28,7 +28,11 @@ from mathutils import Matrix, Vector
 import flora_lib as F
 
 # atlas -> (size px, cols, rows, cell px w, cell px h)
-ATLASES = {"leaf": (2048, 4, 4, 512, 512), "ground": (1024, 4, 2, 256, 512)}
+ATLASES = {"leaf": (2048, 4, 4, 512, 512), "ground": (1024, 4, 2, 256, 512), "floor": (1024, 2, 2, 512, 512)}
+# the floor atlas (1 Dec, the model check's family 7): what lies on or rises a hand off the ground, its own textures so the leaf and
+# ground atlases (and every GLB on them) are untouched: 0 wildflowers (an upright spray), 1 leaf litter, 2 moss, 3 ash (flat, seen
+# from above). (name, width m, height m)
+FLOOR = {0: ("flowers", 0.45, 0.45), 1: ("litter", 0.8, 0.8), 2: ("moss", 0.8, 0.8), 3: ("ash", 0.8, 0.8)}
 # the ground atlas is 1024 x 2048: its top 1024 rows are the 4 x 2 cells of 256 x 512 (blade, ferns, heather, seed heads); below them
 # 2 x 2 clump cells of 512 x 512 (cells 8-11, 25 Nov): a whole tuft of blades on one card (flora_ground.py's grass is crossed cards
 # of these, not 200 blades). Cell c -> (x px, y px from the top, w px, h px)
@@ -563,6 +567,76 @@ def build_ground_cell(name, W, H, rng):
     return rb
 
 
+def build_floor_cell(name, W, H, rng):
+    """The floor atlas's cells. `flowers` stands on the cell's bottom edge (an upright card); the rest lie flat, seen from above, the
+    cell's middle the patch's middle (their cards lie on the ground)."""
+    rb = RB()
+    up = Vector((0, 0, 1))
+    if name == "flowers":
+        base = Vector((0, -H * 0.5 + 0.004, 0))
+        heads = [(0.62, 0.5, 0.06), (0.55, 0.12, 0.28), (0.6, 0.55, 0.12), (0.48, 0.46, 0.4), (0.42, 0.08, 0.06)]
+        for s_ in range(9):
+            d = Vector((rng.uniform(-0.55, 0.55), 1, rng.uniform(-0.2, 0.2))).normalized()
+            q = twig_path(rng, base + Vector((rng.uniform(-0.03, 0.03), 0, 0)), d, H * rng.uniform(0.45, 0.9), 8, 0.35)
+            tube(rb, q, W * 0.008, W * 0.005, (0.04, 0.08, 0.03), 4, tr=(0.5, 0.0, 0.0))
+            for k in range(2, len(q) - 2, 2):                                    # a few narrow leaves up the stem
+                dd = (q[k + 1] - q[k - 1]).normalized()
+                sd = 1 if k % 4 == 0 else -1
+                ld = (dd * 0.6 + Vector((sd, 0.0, 0.25))).normalized()
+                leaf(rb, q[k], ld, up, W * 0.12, W * 0.025, lanceolate, jit(rng, (0.04, 0.09, 0.03), 0.15), rng, fold=0.3, curl=0.1, n=4)
+            top = q[-1]
+            col = jit(rng, rng.choice(heads), 0.12)
+            np_ = rng.choice((5, 6, 8))
+            pr = W * rng.uniform(0.035, 0.055)
+            for j in range(np_):
+                a = 2 * math.pi * j / np_ + rng.uniform(-0.1, 0.1)
+                pd = Vector((math.cos(a), math.sin(a), 0.35)).normalized()
+                leaf(rb, top, pd, up, pr, pr * 0.45, ovate, col, rng, fold=0.2, curl=-0.15, n=4, tr=0.9)
+            sphere(rb, top + Vector((0, 0, 0.004)), pr * 0.28, (0.5, 0.36, 0.05), seg=8)
+    elif name == "litter":
+        browns = [(0.2, 0.09, 0.03), (0.28, 0.14, 0.04), (0.14, 0.08, 0.04), (0.3, 0.2, 0.07), (0.12, 0.05, 0.03)]
+        for i in range(58):
+            c = Vector((rng.uniform(-W * 0.42, W * 0.42), rng.uniform(-H * 0.42, H * 0.42), 0.002 * i))
+            a = rng.uniform(0, 2 * math.pi)
+            L = W * rng.uniform(0.07, 0.13)
+            shape = rng.choice((ovate, lanceolate, lobed(5)))
+            leaf(rb, c, Vector((math.cos(a), math.sin(a), 0)), up, L, L * rng.uniform(0.3, 0.5), shape, jit(rng, rng.choice(browns), 0.2), rng,
+                 fold=0.15, curl=rng.uniform(-0.15, 0.25), n=6, tr=0.4, holes=0.015)
+        for i in range(6):                                                       # twigs
+            c = Vector((rng.uniform(-W * 0.35, W * 0.35), rng.uniform(-H * 0.35, H * 0.35), 0.08))
+            a = rng.uniform(0, 2 * math.pi)
+            dv = Vector((math.cos(a), math.sin(a), 0))
+            tube(rb, [c, c + dv * W * 0.12 + Vector((0, 0, 0.002)), c + dv * W * rng.uniform(0.2, 0.3)], W * 0.007, W * 0.004, (0.07, 0.045, 0.03), 4)
+    elif name == "moss":
+        greens = [(0.05, 0.12, 0.03), (0.08, 0.15, 0.03), (0.04, 0.09, 0.04), (0.1, 0.13, 0.04)]
+        for cu in range(9):                                                      # cushions of tiny fronds
+            cc = Vector((rng.uniform(-W * 0.3, W * 0.3), rng.uniform(-H * 0.3, H * 0.3), 0))
+            rr = W * rng.uniform(0.09, 0.17)
+            g = rng.choice(greens)
+            for i in range(int(rr * 2600)):
+                a = rng.uniform(0, 2 * math.pi)
+                d_ = math.sqrt(rng.random()) * rr
+                p = cc + Vector((math.cos(a) * d_, math.sin(a) * d_, (1 - (d_ / rr) ** 2) * rr * 0.45))
+                sphere(rb, p, W * rng.uniform(0.011, 0.02), jit(rng, g, 0.25), tr=(0.3, 1.0, 0.0), seg=6)
+        for i in range(14):                                                      # a few sporophyte stalks, seen from above as dots
+            p = Vector((rng.uniform(-W * 0.35, W * 0.35), rng.uniform(-H * 0.35, H * 0.35), W * 0.09))
+            sphere(rb, p, W * 0.006, (0.22, 0.12, 0.04), seg=6)
+    elif name == "ash":
+        greys = [(0.17, 0.16, 0.155), (0.24, 0.23, 0.22), (0.12, 0.115, 0.11), (0.3, 0.29, 0.28)]
+        for i in range(130):                                                     # flakes and crusts of ash, curled at the edge
+            c = Vector((rng.uniform(-W * 0.44, W * 0.44), rng.uniform(-H * 0.44, H * 0.44), 0.001 * i))
+            a = rng.uniform(0, 2 * math.pi)
+            L = W * rng.uniform(0.025, 0.07)
+            leaf(rb, c, Vector((math.cos(a), math.sin(a), 0)), up, L, L * rng.uniform(0.6, 1.0), ovate, jit(rng, rng.choice(greys), 0.2), rng,
+                 fold=0.05, curl=-0.2, n=4, tr=0.0)
+        for i in range(9):                                                       # a few live cinders, glowing
+            p = Vector((rng.uniform(-W * 0.35, W * 0.35), rng.uniform(-H * 0.35, H * 0.35), 0.09))
+            sphere(rb, p, W * rng.uniform(0.008, 0.016), (0.4, 0.12, 0.03), tr=(0.0, 1.0, 1.0), seg=8)
+    else:
+        raise SystemExit("no floor cell " + name)
+    return rb
+
+
 # --- passes ----------------------------------------------------------------------------------------------------------
 
 def _node(nt, kind, **kw):
@@ -665,12 +739,15 @@ def render_cell(atlas, cell):
         name, S = LEAF[cell]
         rb = build_leaf_cell(name, S, rng)
         W, H = S, S
+    elif atlas == "floor":
+        name, W, H = FLOOR[cell]
+        rb = build_floor_cell(name, W, H, rng)
     else:
         name, W, H = GROUND[cell]
         rb = build_ground_cell(name, W, H, rng)
     # fit the branchlet inside its cell with a margin (a leaf cut by the cell's edge is a straight edge on every card), its pivot
     # staying at the bottom centre
-    if rb.v:
+    if rb.v and not (atlas == "floor" and name != "flowers"):
         by = -H * 0.5
         mx = max(abs(v[0]) for v in rb.v)
         my = max(v[1] for v in rb.v) - by

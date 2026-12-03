@@ -73,11 +73,16 @@ const LOOKS := {
 
 ## Water at or beside (x, z) (RealmLand's water grid): the flora keeps its fen rules there. A hollow under the fen's
 ## level with no water in it (the Long Arches' dry valley, a crater's floor) grows as the ground round it.
-static func wet(x: float, z: float) -> bool:
-	if Land.in_water(x, z):
-		return true
-	for o: Vector2 in [Vector2(2.5, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, 2.5), Vector2(0.0, -2.5)]:
-		if Land.in_water(x + o.x, z + o.y):
+## `gy`: the plant's own ground (30 Nov, flora_r34: the flora is placed on the cut collider before the ground is released as built,
+## while RealmLand.in_water reads the design height, so a plant in a cut below the water inside a drawn cell passed): given, it is
+## wet where a drawn cell's water stands over `gy` (each cell at its own level: a mere's or the Sorrow's, not the fen's). A caller
+## with a margin passes its ground less the margin.
+static func wet(x: float, z: float, gy := NAN) -> bool:
+	for o: Vector2 in [Vector2.ZERO, Vector2(2.5, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, 2.5), Vector2(0.0, -2.5)]:
+		if is_nan(gy):
+			if Land.in_water(x + o.x, z + o.y):
+				return true
+		elif Land.water_cell(x + o.x, z + o.y) and gy < Land.water_y_at(x + o.x, z + o.y):
 			return true
 	return false
 

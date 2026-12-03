@@ -1081,6 +1081,13 @@ def build_chest():
             z = -Dp / 2 + (i + 0.5) * Dp / 5
             bev_box(P, "timber", (sx * (W / 2 - 0.02), H / 2, z), (0.06, H, Dp / 5 - 0.012), bevel=0.008, seg=1)
     bev_box(P, "timber", (0, 0.02, 0), (W - 0.04, 0.04, Dp - 0.04), bevel=0.01, seg=1)
+    # the carcass behind the planks: a closed lining board on each wall, so the slits between the planks show wood, never the
+    # world behind the box (model review 1 Dec: "background shows through the slits")
+    hy, hh = (0.04 + H - 0.01) / 2, H - 0.05
+    for sz in (-1, 1):
+        bev_box(P, "timber", (0, hy, sz * (Dp / 2 - 0.062)), (W - 0.1, hh, 0.024), bevel=0.004, seg=1)
+    for sx in (-1, 1):
+        bev_box(P, "timber", (sx * (W / 2 - 0.062), hy, 0), (0.024, hh, Dp - 0.15), bevel=0.004, seg=1)
     for sx in (-1, 1):
         for sz in (-1, 1):
             bev_box(P, "timber", (sx * (W / 2 - 0.035), H / 2, sz * (Dp / 2 - 0.035)), (0.09, H + 0.02, 0.09), bevel=0.012, seg=1)
@@ -1111,6 +1118,17 @@ def build_chest():
         for j in range(4):
             k2 = (j + 1) % 4
             bm.faces.new((pts_f[j], pts_f[k2], pts_b[k2], pts_b[j])) if False else bm.faces.new((pts_f[k2], pts_f[j], pts_b[j], pts_b[k2]))
+    # the lid's two end boards (the half-barrel was open at its ends: the world showed through the dome from the side)
+    for x0, x1 in ((-W / 2 + 0.008, -W / 2 + 0.04), (W / 2 - 0.04, W / 2 - 0.008)):
+        poly = [(math.cos(math.pi * i / n) * (rad - 0.012), math.sin(math.pi * i / n) * (rad - 0.012) * 0.62) for i in range(n + 1)]
+        bm = L.of("timber")
+        pts_f = [bm.verts.new(B((x0, py, -px + rad))) for (px, py) in poly]
+        pts_b = [bm.verts.new(B((x1, py, -px + rad))) for (px, py) in poly]
+        bm.faces.new(pts_f)
+        bm.faces.new(pts_b[::-1])
+        for j in range(len(poly)):
+            k2 = (j + 1) % len(poly)
+            bm.faces.new((pts_b[k2], pts_b[j], pts_f[j], pts_f[k2]))
     for x in (-0.38, 0.0, 0.38):
         # a strap over the lid's curve
         prev = None
@@ -1125,6 +1143,8 @@ def build_chest():
     bev_box(P, "iron", (0, H - 0.17, Dp / 2 + 0.02), (0.11, 0.22, 0.02), bevel=0.004, seg=1)
     bev_box(P, "iron", (0, H - 0.21, Dp / 2 + 0.035), (0.07, 0.09, 0.025), bevel=0.006, seg=1)
     bev_box(L, "iron", (0, 0.1, Dp + 0.01), (0.09, 0.16, 0.02), bevel=0.004, seg=1)
+    lt = L.of("timber")
+    bmesh.ops.recalc_face_normals(lt, faces=lt.faces[:])     # the lid's plank prisms were wound half inward
     return P, L
 
 

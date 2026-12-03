@@ -14,13 +14,20 @@ const LAMP := 1.5            ## lamp glass: clear (one pane), paler and brighter
 static var _mats := {}
 
 
-## "window" (leaded) or "lamp" (clear).
+const SLIT := 0.82           ## a slit's leaded lights: dimmer, uneven (the brightest pane under the grade's 1.15 glow line)
+
+## "window" (leaded), "lamp" (clear) or "slit" (1 Dec: small upright leaded lights, each pane its own warmth, grime, a faint uneven
+## room behind; the Wardens' keeps' slits and every kit window read as flat orange panels in the clear "lamp" glass).
 static func mat(kind := "window") -> ShaderMaterial:
 	if _mats.has(kind):
 		return _mats[kind]
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
-	if kind == "lamp":
+	if kind == "slit":
+		m.set_shader_parameter("glass", Color(1.0, 0.66, 0.36))
+		m.set_shader_parameter("energy", SLIT)
+		m.set_shader_parameter("style", 1.0)
+	elif kind == "lamp":
 		m.set_shader_parameter("glass", Color(1.0, 0.74, 0.42))
 		m.set_shader_parameter("energy", LAMP)
 		m.set_shader_parameter("quarry", 0.001)

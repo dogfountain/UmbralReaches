@@ -570,7 +570,7 @@ def build_line():
     for x in (-2.05, -0.82, -0.64, -0.06, 0.09, 0.27, 0.78, 2.0, 2.12, 2.36):
         peg(p, x)
     # a basket under the line, with folded laundry piled in it
-    prism(p, 10, 0.26, 0.0, 0.3, (-0.2, 0.7), kind=WOOD, r1=0.32, col=p.wood("pale"), caps=(True, False))
+    prism(p, 10, 0.26, 0.0, 0.3, (-0.2, 0.7), kind=WOOD, r1=0.32, col=p.wood("pale"), caps=(True, True))     # full to the brim: closed (1 Dec)
     cols = [(1.0, 0.96, 0.88), (0.82, 0.4, 0.34), (0.5, 0.58, 0.72), (0.9, 0.82, 0.62)]
     for k in range(4):
         blob(p, V(-0.2 + 0.1 * (k - 1.5), 0.31, 0.7 + 0.03 * (k % 2)), (0.11, 0.07, 0.1), cols[k], CLOTH, 6, 3)

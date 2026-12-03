@@ -21,6 +21,8 @@ const GATE := Vector2(2.3, 44.0)                   ## the gate's centre (the roa
 const GATE_PX := 2.7                               ## its post line, either side
 const CROSS := Vector2(-3.2, 37.2)                 ## the market cross
 const STALLS_X := -12.3                            ## the stalls' line
+const STALL_COLS := [[Vector3(0, 0.5, 0.5), Vector3(3.0, 1.0, 0.85)], [Vector3(0, 1.15, -0.86), Vector3(3.0, 2.3, 0.14)]]
+const Shelter := preload("res://core/weather/shelter.gd")
 const STALLS := [[30.6, "market_stall_a.glb"], [35.2, "market_stall_c.glb"]]       # the way to Maud's door runs on south of them
 const RANGE := 130.0
 const TAVERN_YARD := Rect2(6.0, 22.0, 24.0, 17.0)   ## the Hollow Lantern and the ground its cut shapes round it
@@ -107,13 +109,17 @@ func _cross() -> void:
 # --- the market --------------------------------------------------------------------------------------------
 
 func _stalls(pk: float) -> void:
+	var roofs: Array = []
 	for st: Array in STALLS:
 		var s := pk * 1.05
-		_put(_big, st[1] as String, Vector2(STALLS_X, float(st[0])), PI * 0.5, s,
-			[[Vector3(0, 0.5, 0.5), Vector3(3.0, 1.0, 0.85)], [Vector3(0, 1.15, -0.86), Vector3(3.0, 2.3, 0.14)]])
+		var at := _put(_big, st[1] as String, Vector2(STALLS_X, float(st[0])), PI * 0.5, s,
+			STALL_COLS)
+		roofs.append(Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * s), at))
 	# the third stall stands against the gate's east wall, facing the square, its back to the wall
-	_put(_big, "market_stall_b.glb", Vector2(9.7, 42.15), PI, pk * 1.05,
-		[[Vector3(0, 0.5, 0.5), Vector3(3.0, 1.0, 0.85)], [Vector3(0, 1.15, -0.86), Vector3(3.0, 2.3, 0.14)]])
+	var bt := _put(_big, "market_stall_b.glb", Vector2(9.7, 42.15), PI, pk * 1.05,
+		STALL_COLS)
+	roofs.append(Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * pk * 1.05), bt))
+	Shelter.stall_bodies(_l.holder, roofs, false, "StallAwnings")      # (the cloth over each: the rain's shelter rays find it, 1 Dec)
 	_put(_small, "barrel.glb", Vector2(12.2, 42.9), 0.3, pk, [[Vector3(0, 0.42, 0), Vector3(0.6, 0.85, 0.6)]])
 	_put(_small, "crate.glb", Vector2(12.2, 41.9), 0.2, pk, [[Vector3(0, 0.33, 0), Vector3(0.66, 0.66, 0.66)]])
 	# the south end of the row: crates and a barrel where the goods wait

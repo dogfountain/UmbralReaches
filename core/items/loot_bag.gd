@@ -11,6 +11,7 @@ extends Interactable
 const GearDB := preload("res://core/items/gear_db.gd")
 const LootDB := preload("res://core/items/loot_db.gd")
 const LootModel := preload("res://core/items/loot_model.gd")
+const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 var entries: Array = []
 var title := "Remains"
@@ -269,11 +270,16 @@ func _exit_tree() -> void:
 	if kept and Travel.leaving:
 		return                                       # the save holds this bag: pouring it too would grant it twice
 	if not entries.is_empty():
+		# not culled = the night is going with the bag (a quit, a rebuild): no pickup motes or level rings, as the scene being
+		# torn down refuses their nodes and each refused GPUParticles3D / ring leaked its RIDs past the renderer (W46)
+		var fx := Reg.enabled
+		Reg.enabled = fx and has_meta("culled")
 		var lines := PackedStringArray()
 		for e: Dictionary in entries:
 			var l := _store(e)
 			if l != "":
 				lines.append(l)
+		Reg.enabled = fx
 		entries.clear()
 		if has_meta("culled") and not lines.is_empty():          # (30 Nov: poured past LIVE_CAP without a word)
 			Events.toast.emit("An old bag is emptied into your satchel: " + ", ".join(lines))

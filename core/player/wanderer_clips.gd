@@ -251,6 +251,7 @@ func setup(r: Variant) -> bool:
 	active = true
 	if rig._skel != null:
 		rig._skel.visible = false                       # the procedural body's merged mesh: the model replaces it
+	Layers.void_face(self)
 	return true
 
 
@@ -467,7 +468,9 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		return
 	_t += dt
 	var body: Basis = rig.global_basis.orthonormalized()
-	var lv := body.inverse() * Vector3(vel.x, 0.0, vel.z)
+	# in the rig's own metres: a scaled rig (Player.BODY_SCALE) strides its clips' lengths times its scale, so its pace is read
+	# against the clips the same way (no skating)
+	var lv := body.inverse() * Vector3(vel.x, 0.0, vel.z) / maxf(rig.global_basis.get_scale().y, 0.01)
 	var speed := lv.length()
 	var yaw: float = rig.global_rotation.y
 	var dyaw := wrapf(yaw - _yaw_prev, -PI, PI)
@@ -517,6 +520,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	else:
 		motion.bob = 0.0
 		mx.rotate_global(_b_chest, Layers.rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))     # (the breath before the layers)
+	WandererGear.stirrups(self, _ov[5])
 	mx.commit(dt)
 	_sockets()
 	Layers.ik_tick(self, on_floor, dt)
@@ -537,6 +541,8 @@ func frame() -> void:
 		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
 	if robe != null:                                    # the skirt's cloth steps the frame's real time (it substeps; a stall
 		robe.step_dt = rig.get_process_delta_time()          # past 0.25 s resets it to the cut)
+		robe.saddle = rig.saddle if float(rig.ride) > 0.95 and float(rig.mount) < 0.0 else Vector3.ZERO   # (the horse's barrel, once he sits)
+		robe.croup = rig.croup
 	skel.advance(clampf(rig.get_process_delta_time(), 0.0, MOD_DT_MAX))
 	# the lantern's light swings with its glass (the spring chain under the bail), not with the hand: the light on the robe
 	# and the ground moves as the lantern does

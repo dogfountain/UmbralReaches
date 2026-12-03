@@ -64,7 +64,7 @@ static func get_prop(key: String) -> Dictionary:
 		_meshes[key] = d
 		return d
 	match key:
-		"trestle": d = {"mesh": Market.trestle(wood(), cloth()), "mat": null, "shadow": true}
+		"trestle": d = {"mesh": _trestle(), "mat": null, "shadow": true}
 		"goods": d = {"mesh": _goods(), "mat": null, "shadow": true}
 		"loadcart": d = {"mesh": Market.load_cart(_cart(), wood(), cloth()), "mat": null, "shadow": true}
 		"straw": d = {"mesh": _straw(), "mat": cloth(), "shadow": false}
@@ -101,26 +101,51 @@ static func _goods() -> ArrayMesh:
 	var ps := parts("crate")
 	if ps.is_empty():
 		return am
-	var box := AABB()
-	for i in ps.size():
-		var b: AABB = (ps[i].mesh as Mesh).get_aabb()
-		box = b if i == 0 else box.merge(b)
+	var box := _parts_box(ps)
 	var sc := Market.GOODS_CRATE / maxf(0.01, maxf(box.size.x, box.size.z))
 	var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	var xfs: Array[Transform3D] = []
 	for c: Array in Market.GOODS_CRATES:
 		var b3 := Basis(Vector3.UP, float(c[1])).scaled(Vector3(sc, sc, sc))
 		xfs.append(Transform3D(b3, c[0] as Vector3) * Transform3D(Basis.IDENTITY, -foot))
+	_append_parts(am, ps, xfs)
+	return am
+
+
+## The market's trestle: its cloth, jars and loaves (market_props.gd) on the modelled table (tavern_table.glb), stretched to the
+## trestle's size; the old board and legs if the model is missing.
+static func _trestle() -> ArrayMesh:
+	var ps := parts("tavern_table")
+	if ps.is_empty():
+		return Market.trestle(wood(), cloth())
+	var am := Market.trestle(wood(), cloth(), false)
+	var box := _parts_box(ps)
+	var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var t := Market.TRESTLE
+	var xf := Transform3D(Basis.from_scale(Vector3(t.x / box.size.x, t.y / box.size.y, t.z / box.size.z)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -foot)
+	_append_parts(am, ps, [xf])
+	return am
+
+
+static func _parts_box(ps: Array) -> AABB:
+	var box := AABB()
+	for i in ps.size():
+		var b: AABB = (ps[i].mesh as Mesh).get_aabb()
+		box = b if i == 0 else box.merge(b)
+	return box
+
+
+## Each part of `ps` at every transform of `xfs`, a surface a part (in its material) appended to `am`.
+static func _append_parts(am: ArrayMesh, ps: Array, xfs: Array) -> void:
 	for pd: Dictionary in ps:
 		var m: Mesh = pd.mesh
 		for si in m.get_surface_count():
 			var st := SurfaceTool.new()
-			for xf in xfs:
+			for xf: Transform3D in xfs:
 				st.append_from(m, si, xf)
 			st.commit(am)
 			var mat: Material = pd.mat if pd.mat != null else m.surface_get_material(si)
 			am.surface_set_material(am.get_surface_count() - 1, mat)
-	return am
 
 
 ## [{mesh, mat}] of a glb under art/models/props/ (cached): for builders that place a modelled prop themselves

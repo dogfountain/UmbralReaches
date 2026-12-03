@@ -212,13 +212,36 @@ def build_crocks():
 
 
 def build_herbs():
+    """s3 rebuild (1 Dec: the bundles were smooth teardrops that read as gourds): each bundle is a bunch of stems tied at the top,
+    hung head down from its peg by a loop of twine, the stems fanning out into leafy (or flowering) tips."""
     p = P(207)
+    rng = p.rng
     box(p, V(0, 0.0, 0.02), (0.9, 0.08, 0.04), tone="dark")                                  # the rail on the wall (back at z 0)
+    stem_c = (0.4, 0.42, 0.26)
     for i, x in enumerate((-0.32, -0.1, 0.12, 0.33)):
         beam(p, V(x, 0.0, 0.03), V(x, 0.0, 0.12), 0.025, tone="pale")                        # its pegs
-        beam(p, V(x, 0.0, 0.11), V(x, -0.1, 0.11), 0.006, kind=CLOTH, col=(0.5, 0.42, 0.3))  # the string
-        col = [GREEN, (0.5, 0.48, 0.3), (0.44, 0.36, 0.42), (0.56, 0.52, 0.34)][i]
-        lathe(p, [(0.015, 0.0), (0.03, -0.06), (0.06, -0.2), (0.07, -0.34), (0.04, -0.4)], col, CLOTH, 8, V(x, -0.1, 0.11), True, True)
+        lathe(p, [(0.0, 0.0), (0.017, 0.0), (0.017, 0.01), (0.0, 0.012)], (0.6, 0.55, 0.45), WOOD, 8, V(x, -0.006, 0.12))   # the peg's head
+        beam(p, V(x, 0.008, 0.105), V(x, -0.11, 0.105), 0.006, kind=CLOTH, col=(0.5, 0.42, 0.3))   # the twine, looped over the peg
+        lc = [GREEN, (0.5, 0.5, 0.3), (0.44, 0.36, 0.42), (0.56, 0.52, 0.34)][i]
+        flower = i == 2                                                                       # one bunch is lavender: purple heads
+        L = rng.uniform(0.3, 0.38)
+        tie = V(x, -0.11, 0.105)
+        torus_y(p, tie + V(0, -0.012, 0), 0.016, 0.005, (0.5, 0.42, 0.3), CLOTH, 8, 4)        # the binding
+        for k in range(9):                                                                    # the stems: tight at the tie, fanning below
+            a = math.tau * k / 9 + rng.uniform(-0.3, 0.3)
+            sp = rng.uniform(0.03, 0.065)
+            top = tie + V(0.008 * math.cos(a), 0.02, 0.008 * math.sin(a))
+            tip = tie + V(sp * math.cos(a), -L * rng.uniform(0.85, 1.0), sp * math.sin(a) * 0.7)
+            beam(p, top, tip, 0.005, kind=CLOTH, col=stem_c)
+            d = (tip - top).normalized()
+            for m in range(4 if not flower else 2):                                           # leaves along the lower stem, angled out
+                t = 0.45 + 0.17 * m
+                at = top + (tip - top) * t
+                side = Vector((math.cos(a + m * 1.9), 0, math.sin(a + m * 1.9)))
+                R = Vector((0, 1, 0)).rotation_difference((d * 0.75 + side * 0.65).normalized()).to_matrix()
+                box(p, at + R @ V(0, 0.022, 0), (0.03, 0.05, 0.005), R, kind=CLOTH, col=lc, taper=(0.3, 1.0))
+            if flower:
+                beam(p, tip - d * 0.06, tip + d * 0.005, 0.014, kind=CLOTH, col=(0.42, 0.34, 0.5))
     return finish(p, "prop_herb_bundle", (V(0, -0.2, 0.08), (0.9, 0.5, 0.16)))
 
 
@@ -255,7 +278,16 @@ def build_candle():
           (0.38, 0.36, 0.34), IRON, 12)
     lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.021, 0.11), (0.017, 0.13), (0.0, 0.14)], (0.9, 0.86, 0.74), WAX, 10, V(0, 0.245, 0))
     box(p, V(0.014, 0.3, 0.0), (0.008, 0.05, 0.012), kind=WAX, col=(0.9, 0.86, 0.74))         # a run of wax down its side
-    beam(p, V(0.05, 0.12, 0), V(0.1, 0.16, 0), 0.012, kind=IRON)                             # the finger ring
+    # the finger ring (s3 fix, 1 Dec: it was a loose bar beside the stem): an upright loop on the +x side, its inner edge sunk in
+    # the stem, a collar round the stem where it is forged on
+    rings = []
+    for i in range(17):
+        a = math.tau * i / 16
+        ctr = V(0.042 + 0.026 * math.cos(a), 0.13 + 0.026 * math.sin(a), 0)
+        out = V(math.cos(a), math.sin(a), 0)
+        rings.append([ctr + out * (0.006 * math.cos(math.tau * j / 6)) + V(0, 0, 0.006 * math.sin(math.tau * j / 6)) for j in range(6)])
+    loft(p, rings, (0.38, 0.36, 0.34), IRON, True, False, False)
+    lathe(p, [(0.0, 0.0), (0.024, 0.0), (0.026, 0.01), (0.024, 0.02), (0.0, 0.02)], (0.36, 0.34, 0.33), IRON, 12, V(0, 0.115, 0))
     return finish(p, "prop_candlestick", (V(0, 0.19, 0), (0.18, 0.39, 0.18)))
 
 
@@ -298,6 +330,7 @@ def build_bookshelf():
     for k in range(5):
         y = 0.05 + k * 0.44
         box(p, V(0, y, 0), (W - 0.06, 0.03, D - 0.02), tone="mid")
+        box(p, V(0, y - 0.005, D / 2 - 0.01), (W - 0.06, 0.05, 0.025), tone="dark", taper=(1.0, 0.6))     # the shelf's front lip
         if k == 4:
             break
         x = -W / 2 + 0.06
@@ -313,7 +346,15 @@ def build_bookshelf():
             h = rng.uniform(0.22, 0.34)
             lean = 0.0 if rng.random() < 0.85 else rng.uniform(0.15, 0.3)
             c = book_cols[rng.randrange(len(book_cols))]
-            box(p, V(x + t / 2, y + 0.015 + h / 2 - lean * 0.05, 0.01), (t, h, rng.uniform(0.18, 0.26)), kind=CLOTH, col=c, R=rotm(0, 0, -lean))
+            d = rng.uniform(0.18, 0.26)
+            zf = 0.01 + d / 2 - rng.uniform(0.0, 0.03)                                         # spines not all flush (s3: a flat slab head on)
+            # a rounded spine and a set-back page edge, so the row reads from straight in front
+            sec = [(-t / 2, zf - d), (t / 2, zf - d), (t / 2, zf - 0.012), (t * 0.3, zf - 0.002), (0.0, zf), (-t * 0.3, zf - 0.002), (-t / 2, zf - 0.012)]
+            ext(p, [(a_, -b_) for a_, b_ in sec], h, V(x + t / 2, y + 0.015 + h / 2 - lean * 0.05, 0), R=rotm(0, 0, -lean) @ Matrix.Rotation(-math.pi / 2, 3, 'X'),
+                kind=CLOTH, col=c)
+            for yb in (0.03, h - 0.03):                                                       # the raised bands on the spine
+                box(p, V(x + t / 2 + math.sin(lean) * (yb - h / 2), y + 0.015 + yb - lean * 0.05, zf - 0.002), (t * 0.8, 0.008, 0.006), kind=CLOTH,
+                    col=(0.55, 0.45, 0.25), R=rotm(0, 0, -lean))
             x += t + 0.004 + lean * 0.12
     return finish(p, "prop_bookshelf", (V(0, H / 2, 0), (W + 0.06, H, D + 0.04)))
 
@@ -337,21 +378,56 @@ def build_loom():
 
 
 def build_wheel():
+    """A Saxony wheel (s3 rebuild, 1 Dec: a slat floated over the bench, the treadle lay loose on the floor, the frame was one plank):
+    a sloping bench on four splayed legs, the wheel between two uprights with a crank, a footman down to a treadle hinged on a
+    stretcher between the front legs, the flyer on its mother-of-all at the high end, a drive band, a dressed distaff."""
     p = P(215)
-    box(p, V(0, 0.42, 0), (0.22, 0.07, 0.95), tone="mid", R=rotm(0, -0.12, 0))               # the slanted bench
-    for sz, h in ((-0.4, 0.34), (0.4, 0.46)):
-        for sx in (-0.08, 0.08):
-            beam(p, V(sx * 1.6, 0, sz * 1.1), V(sx, h, sz), 0.035, tone="dark")
-    for sx in (-0.06, 0.06):
-        beam(p, V(sx, 0.45, 0.28), V(sx, 0.86, 0.28), 0.035, tone="dark")                    # the wheel's uprights
-    wheel_x(p, V(0, 0.82, 0.28), 0.3, 0.016, 10, (0.6, 0.5, 0.38))
-    beam(p, V(-0.08, 0.82, 0.28), V(0.08, 0.82, 0.28), 0.03, tone="dark")                    # the axle
-    beam(p, V(0, 0.48, -0.3), V(0, 0.7, -0.36), 0.03, tone="dark")                           # the mother-of-all and the spindle
-    beam(p, V(-0.05, 0.71, -0.36), V(0.05, 0.71, -0.36), 0.025, tone="pale")
-    beam(p, V(0, 0.45, -0.4), V(0, 1.05, -0.5), 0.02, tone="pale")                           # the distaff
-    lathe(p, [(0.01, 0.0), (0.05, 0.05), (0.06, 0.14), (0.03, 0.22), (0.005, 0.25)], (0.82, 0.8, 0.72), CLOTH, 8, V(0, 0.88, -0.48))   # its wool
-    box(p, V(0, 0.06, 0.2), (0.14, 0.02, 0.32), tone="grey", R=rotm(0, 0.18, 0))              # the treadle
-    beam(p, V(0, 0.08, 0.3), V(0, 0.68, 0.32), 0.008, tone="dark")                            # the footman
+    T = 0.06                                                                                  # the bench's thickness
+
+    def top(z):                                                                               # the bench's top face, low end at +z
+        return 0.46 - 0.06 * z / 0.42
+
+    beam(p, V(0, top(0.44) - T / 2, 0.44), V(0, top(-0.44) - T / 2, -0.44), 0.2, d2=T, tone="mid", jit=0.002)   # the bench
+    for sz in (-0.36, 0.36):                                                                  # four splayed legs, tenoned in
+        for sx in (-1, 1):
+            beam(p, V(sx * 0.06, top(sz) - T + 0.03, sz), V(sx * 0.17, 0.0, sz * 1.3), 0.038, tone="dark")
+    for sz in (-0.36, 0.36):                                                                  # stretchers, the front one the treadle's hinge
+        f = 0.045 / (top(sz) - T)
+        beam(p, V(-0.17 + 0.11 * f, 0.045, sz * (1.3 - 0.3 * f)), V(0.17 - 0.11 * f, 0.045, sz * (1.3 - 0.3 * f)), 0.026, tone="dark")
+    ZW, YW, RW = 0.24, 0.86, 0.3                                                              # the wheel
+    for sx in (-1, 1):
+        beam(p, V(sx * 0.055, top(ZW) - T + 0.01, ZW), V(sx * 0.055, YW + 0.06, ZW), 0.036, tone="dark")      # its uprights
+        lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.026, 0.02), (0.012, 0.04), (0.0, 0.045)], (0.5, 0.42, 0.32), WOOD, 8, V(sx * 0.055, YW + 0.06, ZW))
+    wheel_x(p, V(0, YW, ZW), RW, 0.02, 10, (0.6, 0.5, 0.38))
+    wheel_x(p, V(0, YW, ZW), RW - 0.03, 0.012, 0, (0.55, 0.45, 0.34))                         # the rim's inner bead
+    beam(p, V(-0.035, YW, ZW), V(0.035, YW, ZW), 0.06, tone="mid")                            # the hub
+    beam(p, V(-0.09, YW, ZW), V(0.13, YW, ZW), 0.018, tone="dark")                               # the axle, out to the crank
+    beam(p, V(0.12, YW + 0.008, ZW), V(0.12, YW - 0.07, ZW), 0.018, tone="dark")                 # the crank
+    YT = 0.045 + 0.013                                                                        # the treadle, from its hinge to the footman
+    a, b = V(0.03, YT, 0.44), V(0.03, 0.15, 0.06)
+    beam(p, a + (a - b).normalized() * 0.03, b, 0.2, d2=0.022, tone="grey", jit=0.002)
+    beam(p, V(0.12, 0.145 + 0.011, 0.075), V(0.12, YW - 0.06, ZW), 0.016, tone="dark")        # the footman, treadle to crank
+    ZM = -0.3                                                                                 # the mother-of-all
+    beam(p, V(0, top(ZM) - 0.02, ZM), V(0, 0.64, ZM), 0.06, tone="dark")                       # its post
+    box(p, V(0, 0.665, ZM), (0.24, 0.05, 0.07), tone="mid")                                    # the bar
+    lathe(p, [(0.0, 0.0), (0.03, 0.0), (0.03, 0.03), (0.018, 0.04), (0.0, 0.045)], (0.5, 0.42, 0.32), WOOD, 10, V(0, top(ZM) - 0.005, ZM - 0.06))   # tension knob
+    YF = 0.75
+    for sx in (-1, 1):
+        box(p, V(sx * 0.1, 0.735, ZM), (0.03, 0.1, 0.04), tone="dark")                         # the maidens
+    beam(p, V(-0.1, YF, ZM), V(0.1, YF, ZM), 0.012, tone="dark")                                # the flyer's shaft
+    wheel_x(p, V(0.0, YF, ZM), 0.032, 0.01, 0, (0.5, 0.42, 0.32), n=12)                      # the whorl, in the wheel's plane
+    beam(p, V(-0.012, YF, ZM), V(0.012, YF, ZM), 0.06, tone="mid")
+    beam(p, V(0.03, YF, ZM), V(0.075, YF, ZM), 0.046, kind=CLOTH, col=(0.82, 0.8, 0.72))    # the bobbin, wound
+    for sy in (-1, 1):                                                                        # the flyer's arms
+        beam(p, V(0.022, YF, ZM), V(0.022, YF + sy * 0.05, ZM), 0.012, tone="pale")
+        beam(p, V(0.022, YF + sy * 0.05, ZM), V(0.082, YF + sy * 0.05, ZM), 0.012, tone="pale")
+    for top_, bot_ in (((0, YW + RW + 0.016, ZW), (0, YF + 0.04, ZM)), ((0, YW - RW - 0.016, ZW), (0, YF - 0.04, ZM))):    # the drive band
+        beam(p, V(*top_), V(*bot_), 0.005, kind=CLOTH, col=(0.62, 0.56, 0.44))
+    db = V(-0.06, top(-0.4) - 0.02, -0.4)                                                     # the distaff, and its wool
+    dt = V(-0.06, 1.08, -0.44)
+    beam(p, db, dt, 0.022, tone="pale")
+    lathe(p, [(0.008, 0.0), (0.04, 0.04), (0.058, 0.12), (0.05, 0.2), (0.022, 0.26), (0.008, 0.28)], (0.82, 0.8, 0.72), CLOTH, 10,
+          db + (dt - db) * 0.6)
     return finish(p, "prop_spinning_wheel", (V(0, 0.5, 0), (0.4, 1.0, 1.0)))
 
 
@@ -378,21 +454,28 @@ def build_bucket():
 def build_cupboard():
     p = P(217)
     W, H, D = 1.0, 1.7, 0.48
-    box(p, V(0, 0.95, 0), (W, 1.5, D), tone="mid", jit=0.003, omit=('+z',))
+    box(p, V(0, 0.95, 0), (W, 1.5, D), tone="mid", jit=0.003)          # a closed carcass (s3: open, its inside showed down the door edges)
     box(p, V(0, 0.95, -D / 2 + 0.01), (W - 0.04, 1.48, 0.02), tone="dark")
     for sx in (-1, 1):
-        box(p, V(sx * 0.245, 0.95, D / 2 - 0.005), (0.46, 1.42, 0.03), tone="mid", jit=0.002)   # the doors
+        box(p, V(sx * 0.2525, 0.95, D / 2 + 0.008), (0.495, 1.46, 0.03), tone="mid", jit=0.002)   # the doors, edge to edge
         for (y, h) in ((1.3, 0.55), (0.62, 0.55)):
-            box(p, V(sx * 0.245, y, D / 2 + 0.012), (0.34, h, 0.012), tone="pale")              # the panels
+            box(p, V(sx * 0.2525, y, D / 2 + 0.026), (0.34, h, 0.012), tone="pale")              # the panels
         box(p, V(sx * 0.04, 0.95, D / 2 + 0.03), (0.02, 0.12, 0.03), kind=IRON)                # the pulls
         for y in (0.4, 1.5):
-            box(p, V(sx * 0.46, y, D / 2 + 0.012), (0.08, 0.05, 0.01), kind=IRON)              # the hinges
+            box(p, V(sx * 0.46, y, D / 2 + 0.026), (0.08, 0.05, 0.01), kind=IRON)              # the hinges
     box(p, V(0, 0.1, 0), (W + 0.04, 0.2, D + 0.02), tone="dark")                               # the plinth
     box(p, V(0, 1.72, 0), (W + 0.08, 0.05, D + 0.06), tone="dark")                             # the cornice
     box(p, V(0, 1.72 + 0.02, -0.1), (W - 0.1, 0.01, 0.2), tone="dark")
-    for i, x in enumerate((-0.32, -0.08, 0.16, 0.36)):                                         # plates on the top, against the wall
-        lathe(p, [(0.0, 0.0), (0.09, 0.0), (0.11, 0.012), (0.0, 0.01)], (0.7, 0.66, 0.56) if i % 2 else (0.5, 0.44, 0.36), CLAY, 12,
-              V(x, 1.75 + 0.11, -0.14))
+    # crockery on the top, resting on the cornice (s3: they were flat lenses floating 0.11 m up): two bowls, a stack of plates, a jug
+    TOP = 1.745
+    bowl = [(0.0, 0.0), (0.045, 0.0), (0.05, 0.012), (0.085, 0.04), (0.1, 0.065), (0.094, 0.068), (0.078, 0.046), (0.04, 0.022), (0.0, 0.02)]
+    for x, z, c in ((-0.36, -0.06, (0.7, 0.66, 0.56)), (-0.13, -0.1, (0.5, 0.44, 0.36))):
+        lathe(p, bowl, c, CLAY, 14, V(x, TOP, z))
+    for k in range(4):                                                                         # the plate stack
+        lathe(p, [(0.0, 0.0), (0.06, 0.0), (0.06, 0.006), (0.11, 0.016), (0.11, 0.02), (0.0, 0.012)], (0.68, 0.62, 0.5) if k % 2 else (0.6, 0.54, 0.44),
+              CLAY, 14, V(0.13, TOP + k * 0.012, -0.08))
+    lathe(p, [(0.0, 0.0), (0.06, 0.0), (0.075, 0.08), (0.05, 0.17), (0.04, 0.22), (0.05, 0.24), (0.0, 0.235)], (0.48, 0.36, 0.26), CLAY, 12, V(0.38, TOP, -0.1))
+    beam(p, V(0.43, 0.20 + TOP, -0.1), V(0.45, 0.09 + TOP, -0.1), 0.018, kind=CLAY, col=(0.48, 0.36, 0.26))   # the jug's handle
     return finish(p, "prop_cupboard", (V(0, 0.87, 0), (W + 0.08, 1.75, D + 0.06)))
 
 

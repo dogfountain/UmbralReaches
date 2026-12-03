@@ -218,12 +218,12 @@ static func _interests(root: Node) -> void:
 		if line is Array:
 			_keep_line(line as Array, KEEP_WALK)
 	var pt: Vector2 = fen.get("POSTERN_TOP", Vector2.ZERO)             # the lay brothers' stair itself, from its crest down to the fen (the walk up to the postern: a stone stood in it)
-	if pt != Vector2.ZERO:
-		_keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
+	if pt != Vector2.ZERO: _keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
 	var cairn: Vector2 = (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map().get("CAIRN", Vector2.ZERO)
 	if cairn != Vector2.ZERO: _keep_line([cairn, cairn + Vector2(0.0, 14.0)], KEEP_WALK)        # Hobb's cairn stair (secrets build after this plan: a piece stood in it)
-	var cast := load("res://core/life/village/village_cast.gd") as GDScript
-	var outposts: Dictionary = cast.get_script_constant_map().get("OUTPOSTS", {}) if cast else {}
+	var rt := (load("res://core/life/village/village_reach_towns.gd") as GDScript).get_script_constant_map()   # the reach towns' villagers' walks to their fields (2 Dec: a lying slab cut Fallowmere's field gap)
+	for ed: Array in rt.get("EDGES", []): _keep_line([rt.NODES[ed[0]], rt.NODES[ed[1]]], KEEP_WALK)
+	var outposts: Dictionary = (load("res://core/life/village/village_cast.gd") as GDScript).get_script_constant_map().get("OUTPOSTS", {})
 	for id: String in outposts:
 		var nears: Variant = (outposts[id] as Dictionary).get("near", [])
 		for nv: Variant in (nears if nears is Array else [nears]):
@@ -303,14 +303,14 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 		if q.distance_to(kp[0]) < _keep_d(float(kp[1]), r, kp.size() > 2):
 			return _no("keep-out")
 	# the nav tiles' seams, RealmNav's own cuts (30 Nov: were the old frame's x +-262, z 86 / 246; the z cuts cross the middle tiles only)
-	if absf(absf(q.x) - RealmNav.REACH_X) < r + 1.0:
-		return _no("nav seam")
+	if absf(absf(q.x) - RealmNav.REACH_X) < r + 1.0: return _no("nav seam")
 	if absf(q.x) < RealmNav.REACH_X + r + 1.0:
 		for sz: float in [RealmNav.NORTH_Z, RealmNav.SPLIT_Z, RealmNav.SOUTH_Z]:
 			if absf(q.y - sz) < r + 1.0:
 				return _no("nav seam")
-	# the March Wall (x +-MARCH_WALL_X, 232.5, across the old Realm) and its gates: the wall's own dressing stands there
-	if q.y < RealmLayout.OLD_BOUNDS.end.y + 2.0 and absf(absf(q.x) - RealmLayout.MARCH_WALL_X) < r + 3.0:
+	if q.y > RealmNav.SOUTH_Z - r - 1.0 and RealmNav.DEEP_XS.any(func(sx: float) -> bool: return absf(q.x - sx) < r + 1.0): return _no("nav seam")   # the south tile's x cuts
+	# the March Wall's own line and spurs, a tower's half footing (4.7 m) clear (2 Dec: the nominal x 232.5 let a shrine onto the wall at (253, -136)) and its gates
+	if q.y < 352.0 and (RealmMarch.wall_dist(q) < r + 5.0 or RealmMarch.SPURS.any(func(sp: Dictionary) -> bool: return q.distance_to(Geometry2D.get_closest_point_to_segment(q, sp.base, sp.tip)) < r + 5.0)):
 		return _no("march wall")
 	for gq: Vector2 in RealmLayout.MARCH_GATES:
 		if q.distance_to(gq) < r + 14.0:

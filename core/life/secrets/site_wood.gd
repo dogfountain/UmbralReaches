@@ -288,7 +288,7 @@ static func _pell(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	State.reading(node, "sc_pell", c + Vector3(0.3, 0.3, 0.2), "Read")
 	State.cache(node, "pell", c + Vector3(0.0, 0.3, -0.1), "the bundle under the hood", func(_a: bool) -> void: pass)
 	State.register({"id": "pell", "name": "Pell's Den", "at": c, "r": 4.0, "node": node,
-		"route": {"from": Vector3(-4.0, 0.0, 14.0), "pts": _v3([Vector2(p.x + 3.0, p.y + 2.5), Vector2(p.x + 0.4, p.y - 1.4)])},
+		"route": {"from": Vector3(-4.0, 0.0, 14.0), "pts": _v3([Vector2(p.x + 3.0, p.y + 2.5), Vector2(p.x + 2.0, p.y - 1.3), Vector2(p.x + 0.4, p.y - 1.4)])},   # (round the east boulder's box, not through it: the wider wanderer caught on it, 1 Dec)
 		"goal": Vector3(p.x + 0.4, g, p.y - 1.4)})
 
 

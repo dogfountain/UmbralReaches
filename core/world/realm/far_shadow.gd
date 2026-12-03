@@ -154,12 +154,12 @@ func _bake(d: Vector3) -> void:
 
 
 func _upload() -> void:
+	# (F0, 2 Dec: the rows were copied a float at a time, ~115,000 GDScript steps on the main thread whenever the moon had turned
+	# 0.8 deg: the 17-19 ms frame of scripts about every 32 s in every window. A row is appended whole now.)
 	var data := PackedFloat32Array()
-	data.resize(_w * _h * 2)
 	for j in _h:
 		var row: PackedFloat32Array = _rows[j]
-		for i in _w * 2:
-			data[j * _w * 2 + i] = row[i]
+		data.append_array(row)
 	_rows = []
 	var img := Image.create_from_data(_w, _h, false, Image.FORMAT_RGF, data.to_byte_array())
 	if _tex == null:

@@ -112,8 +112,8 @@ func _run(host: Node3D, camps: Array) -> void:
 		var hl: Dictionary = k._hl
 		k._hl = {}
 		k.commit(0.0)
-		if not is_instance_valid(k.host):
-			continue
+		if not is_instance_valid(k.host) or not k.host.is_inside_tree():
+			continue                                # (a rebuild took the night away while this waited: rebuild_test's !is_inside_tree)
 		_merge_props(k.host, props)
 		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
@@ -125,7 +125,7 @@ func _run(host: Node3D, camps: Array) -> void:
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		await Phys.frame(tree)
 	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
-	if not is_instance_valid(root):
+	if not is_instance_valid(root) or not root.is_inside_tree():
 		return
 	# each kit's batch was ranged FLAME_END (FadeGuard: x RANGE_K, at most StreamingQuality.far_cap(): Low 340, LL-29) with a FLAME_BAND fade from its own box's centre;
 	# each card keeps exactly that range in its shader
@@ -403,7 +403,7 @@ func _fire(f0: Vector2, flames: bool) -> void:
 	var g: float = chk.g
 	_place("camp_spit.glb", f, yaw, 1.2, chk)
 	var k := _kit(f)
-	k.kit.box("glow", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0)
+	k.kit.box("coals", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0)
 	if flames:
 		k.fire(Vector3(f.x, g + 0.1, f.y), 0.5, 0.0, false)
 		_fires += 1

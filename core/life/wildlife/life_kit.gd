@@ -126,6 +126,20 @@ static func mesh(kind: String) -> Mesh:
 			pl.size = Vector2(2, 2)
 			m = pl
 		_:
+			# a Blender body (art/models/life/<kind>.glb, tools/blender/pets.py: 1 Dec, the model check's family 9) carrying the creature
+			# shader's own channels (UV2.x part, UV2.y eye, COLOR): it replaces the lofted one whole
+			var glb := "res://art/models/life/%s.glb" % kind
+			if ResourceLoader.exists(glb):
+				var ps := load(glb) as PackedScene
+				var inst := ps.instantiate() if ps != null else null
+				if inst != null:
+					for n in inst.find_children("*", "MeshInstance3D", true, false):
+						m = (n as MeshInstance3D).mesh
+						break
+					inst.free()
+				if m != null:
+					_meshes[kind] = m
+					return m
 			var key := "life_%s_v%d" % [kind, VERSION]
 			# the four-legged kinds are built in life_beast_mesh.gd (and creature_mesh.gd): their cache follows that source
 			var gen := BEAST_SRC if kind in ["deer", "fox", "hare", "boar"] else (PET_SRC if kind in ["dog", "cat", "hen", "goat", "pig", "stag", "elk"] else SELF)
