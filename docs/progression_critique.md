@@ -43,7 +43,7 @@ growth (level, item level, boss health) were flat. The three acts and the bells 
 
 ## The rework
 
-**One stage, read from facts** (`core/story/progression.gd`; old saves land where their facts put them):
+**One stage, read from facts** (`core/story/acts.gd`; old saves land where their facts put them). This table is the 22 Nov plan: the stages as built (0 to 7, one act a great one) are in `acts.gd`'s header:
 
 | Stage | Opens when | Task countries opened |
 | --- | --- | --- |

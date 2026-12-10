@@ -700,7 +700,7 @@ inline shaders in large builder scripts. Their "verdict" below says only what th
 | `core/vfx/danger_zone.gdshader` | 161 | yes | LL-69 6.4 Hz pulse unscaled; otherwise sound |
 | `core/vfx/motion_blur.gd` | 147 | partial | lines 1-60 (first pass); camera-only blur, sound |
 | `core/vfx/real/real_core.gdshader` | 38 | partial | lines 1-12 + output lines (fog_disabled, LL-57 family) |
-| `core/vfx/real/real_debris.gdshader` | 51 | no | scanned (lights, particles, fog flags); not read line by line |
+| `core/vfx/real/real_chunk.gdshader` (was real_debris.gdshader, renamed 9 Dec) | 29 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_haze.gdshader` | 39 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_motion.gdshader` | 148 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_shock.gdshader` | 41 | no | scanned (lights, particles, fog flags); not read line by line |
@@ -821,7 +821,7 @@ inline shaders in large builder scripts. Their "verdict" below says only what th
 | `core/vfx/enemy_bank.gd` | 71 | no | audio, not rendering: grep-scanned for lights only (none) |
 | `core/vfx/foley.gd` | 618 | no | audio, not rendering: grep-scanned for lights only (none) |
 | `core/vfx/hit_text.gd` | 96 | no | scanned (lights, particles, fog flags); not read line by line |
-| `core/vfx/real/arc_fx.gd` | 24 | no | scanned (lights, particles, fog flags); not read line by line |
+| `core/vfx/real/arc_fx.gd` (deleted 9 Dec: the stroke is RealFx.bolt in `core/vfx/real/real_fx.gd`, drawn by CastFx.lightning) | 24 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_curves.gd` | 53 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_decals.gd` | 165 | no | scanned (lights, particles, fog flags); not read line by line |
 | `core/vfx/real/real_fx.gd` | 310 | no | scanned (lights, particles, fog flags); not read line by line |

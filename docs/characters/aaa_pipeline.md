@@ -147,3 +147,139 @@ which named things differently: `skeleton.add_bone` (here `add_extra`), `live_ki
 GLBs in `art/models/aaa/` are built and shipped; before any of the five is rebuilt, port its spec to this kit (or add
 those calls here). The Spitter branch's own kit is the second parent of the commit "Merge the Spitter family enemies":
 `git show <that merge>^2:tools/blender/aaa/live_kit.py` (likewise for the other three files).
+
+## The life-model pass (9 Dec): photographed skin, fitted garments, mocap
+
+Luke, 9 Dec, on the kit's foes with their full meshes restored: "even with increasing triangle count those models are -a
+quality", "extremely unpolished", "i dont want more triangles with no added depth", "we must convert everything to models
+instead of code", "implement triple a models for everything with proper animations". He allowed safe free downloads the same
+day, so "no generated or bought meshes" above no longer holds for living things: nothing is bought, but the bodies, skins,
+clothes and motion below are CC0 work by other people, listed in `assets/provenance.csv`.
+
+**What changed in kind.** The kit's bodies were MakeHuman shapes with a procedural skin and cloth built from tubes with
+triangle-toothed hems. The pass keeps each character's shape and design and replaces what read as cheap: the skin is a
+photograph (MakeHuman's skins), repainted per kind; the clothes are real garments fitted by MPFB, with their own normal maps
+where the asset has one; a torn edge is alpha in the picture, not cut triangles; every material is albedo + normal + ORM
+(+ emission); motion is captured, not keyed by formula.
+
+**Needs:** Blender 5.3 with the MPFB extension 2.0.18 (MakeHuman's asset packs in its user data), run headless:
+`blender -b --factory-startup -P <script> -- <args>`. The exports go through `tools/aaa_import.gd` for the bone map
+(`godot --headless --path . --import --quit`, then `--script res://tools/aaa_import.gd`, then the import again).
+
+### Villagers: `tools/blender/aaa_folk.py`
+
+`-- --body man|woman|oldman|oldwoman|child|man_b|woman_b|oldman_b|oldwoman_b` writes `art/models/aaa/folk_<body>.gltf`
+(pictures shared in `art/models/aaa/folk_tex/`) and that body's entry in `core/life/village/folk_data.gd` (generated: the
+joints and the pieces it can wear). One body holds every piece a villager of that kind can wear (hoods, hair, beards, tops,
+legs, footwear) and its skin cut into regions; `core/life/village/folk_model.gd` shows the pieces an outfit names and the
+skin regions it leaves bare, so nothing pokes through cloth. The `_b` bodies are a second face and build (other proportions,
+MakeHuman's detail targets, another photographed skin): `body_of()` gives them to every other villager by seed.
+
+In the game the villager's old rig (`villager_rig.gd` on `dwarf_rig.gd`, 15 bones posed by formula) stays as the driver: it
+builds no body of its own, only the tools, and `folk_model.gd` carries its pose onto the model's skeleton each time the rig
+updates. Every act, gesture and carry written for the old rig therefore still plays. Walking legs, hips and free arms come
+from a captured walk (`anim_folk.glb`, retargeted from Quaternius' Universal Animation Library by
+`tools/blender/aaa_folk_clips.py`). Review: `zz/village_studio.tscn` (`--pose=hold` shows a tool as the game carries it),
+`zz/npc_studio.tscn`, `zz/villager_studio.tscn` (the real `Villager`, one act at a time).
+
+**The tavern's dwarves** (9 Dec) are two more bodies, `--body dwarf|dwarf_b`: short thick legs (the base mesh remapped in
+height before skin, rig and clothes: the spec's `legs`), a broad chest, a large head and hands, heavy brows, three beards
+grown from one CC0 tuft beard (`GROW`), and a hem bone on each thigh (a piece flagged `seat`: `hem_bones()`), which
+`folk_model.gd` lays flat for a seated rig so a tunic's hem rests on the bench. `dwarf_rig.gd` builds no body any more
+(its mesh builders and the Keg's mesh warm-up are gone); it keeps its own rest (`dirs`: forearms forward for the tankard,
+a seated one's thighs forward) and draws the dress and colours by seed (`_look`). The tankard and the keep's cloth are
+still its own props, on the model's hands. Review: `zz/story_studio.tscn`, `zz/npc_studio.tscn`.
+
+Left out: faces that speak (the jaw and lids move; no visemes), cloth that swings on springs (skirts follow the legs by
+weights), a helm, cap or apron for the dwarves (a helmed one wears mail, the keep a linen smock), posed thumbs.
+
+### Foes: `tools/blender/aaa_foe.py` and one spec a kind in `tools/blender/aaa_foes/`
+
+`-- --kind <kind> --props [--from OLD.glb]` once, from the old model: saves the kind's hard gear (the meshes its spec
+names) and the old rig's extra bones (`Prop_*`, `Cloth_*`) to `art/blender/foe_props/<kind>.blend`. Then
+`-- --kind <kind> [--blend FILE] [--out FILE]` builds `art/models/aaa/<kind>.glb`: the body shaped by the kind's old recipe
+(`aaa_chars/<kind>.py` MACRO and TARGETS, so each keeps its build), MakeHuman's skin repainted dead in the body's own space
+(tone, mottling, bruises, veins, crackle, soil, and the spec's own `skin(c)` marks: the Husk's stitched gut, the Ossuant's
+skull), garments torn by alpha, glowing irises, claws, and the carried gear set on the new body's bones. The skeleton is
+the same "UmbralHumanoid" (plus Jaw and the lids), so the archetype clips play on it unchanged.
+
+A spec is a dict and optional hooks (see `aaa_foes/husk.py`, the worked example; the builder's header lists every key):
+`skin(c)` paints the kind's own marks, `fit(name, o, P)` takes a garment apart before it is weighted (a robe cut to a kilt),
+`cut(h, P)` removes skin the kind never shows (under a whole robe, behind a hood) before the body is decimated,
+`gear(arm, objs)` seats the carried gear last. `"soles"` is how far the feet may sink to stand on the ground (the Gaunt's
+long legs), `"hood": (lift, back)` opens a hood off the face, and `"prop_ref"` names one bone both rigs share (Hips, Neck):
+every carried part then moves as far as that bone did (the old rig's Chest and UpperChest stood 0.10 and 0.15 m above the new
+ones, so a cradle on the breast dropped and a strap across two bones sheared). Three families share a helper each:
+`_hollowed.py` (wretch, gaunt, pilgrim), `_robed.py` (chanter, tollman, quiller: hidden skin off, decimation by part) and
+`_carried.py` (spitter, cinder_caster, ossuant, bulwark: gear repainted and reseated). The game's contract is unchanged:
+`core/enemy/grunt_model.gd` loads `<kind>.glb`, `ClipRig` wraps each material in the foe shader (a material needs its
+albedo, normal and ORM pictures; a two-sided one may cut by its alpha since 9 Dec, `grunt_pbr_body.gdshaderinc`).
+Review in the engine: `tools/foe_reel.tscn -- --kind=<kind> [--close=<Bone>] [--only=idle,walk,strike]`.
+
+**The rest pose is the library's, not MakeHuman's** (`rest_pose`, the builder's last step). The game's retarget takes a
+model's rest for the pose the shared clips are keyed from (`aaa/skeleton.py`: arms straight and 45 degrees down, hands
+flat, palms down). MakeHuman rests with the forearms 46 degrees forward and the fingers half closed, so every clip bent the
+elbows that much further: a guard stood with its fists by its ears (the old kit foes did too; only the mannequin was
+right). The builder straightens the forearms and hands into the library's rest and applies it. A hand that holds a
+`Prop_` bone rests as a fist round it, the thumb closed over the shaft (MakeHuman's stood straight out past the fist),
+because `ClipRig` keeps those fingers at rest; what rides that bone keeps the way it was built (shaft forward or upright through a palm-down fist) and moves to the new fist without turning. A kind's
+script must not curl that hand again (`AaaGrip` with `curl` 0: the Pilgrim, whose staff it only keeps upright).
+
+**A carried arm leans in** (`tools/blender/aaa_anim.py`, the archetypes' base poses). The pose language's lean on an
+upper arm is out from the rest, and the rest is the A-pose (45 degrees out): a base pose with a positive lean holds the
+arms wider than the rest in every clip built on it (9 Dec: every foe stood with its arms out). Preview a change on the
+mannequin before the full build: `-- --arch soldier --only idle,walk,strike --preview DIR` writes strips and exports
+nothing.
+
+## The wanderer's hood and mantle: the glb is the source of truth (10 Dec)
+
+**`art/models/aaa/wanderer.glb` is the source of truth for the wanderer's hood (`G_Hood`), mantle (`G_Mantle`) and the coat's
+collar, not `art/blender/aaa_wanderer.blend`.** The blend still holds the OLD hood and mantle (before hoodfix); do not rebuild
+the glb from it: a rebuild would bring back the old hood and mantle and every defect the tools below removed. The cloth was
+reworked in the glb's binary, in place, by
+`tools/blender/glb_splice.py`-based tools, each marking the meshes it did (mesh extras `hoodfix`, `shoulderfix`, `seamfix`,
+`foldfix`, `lodfix`, `chinfix`, `wallfix`) and refusing a second run without `--force` (never run `wanderer_hoodfix.py` again on a processed
+file; `--force` only on a tool that changed):
+
+| order | tool (`tools/blender/aaa/`) | what it did to the cloth | wanderer.glb md5 after |
+|---|---|---|---|
+| 1 | `wanderer_hoodfix.py` | the hood's wall and trim band cut again, fitted round his head | (not recorded) |
+| 2 | `wanderer_shoulderfix.py` | the mantle's outer wall, shoulders, the coat under it | (not recorded) |
+| 3 | `wanderer_seamfix.py` | welds within 2 mm, the hood's hem seated on the mantle, the coat's collar set in, the front slit's weights | `b4bdeaabb68691c7f6d9ec034c9bb59b` |
+| 4 | `wanderer_foldfix.py` | normals against faces, flipped triangles eased (weights), UV strays on the atlas's black | (with 5) |
+| 5 | `wanderer_lodfix.py` | the far hoods cut again from the near hood | `6041420994ade52cad38be24b9fca884` (the composite "m2") |
+| 6 | `wanderer_chinfix.py` | the cut rims sewn (hood opening, mantle yoke and shoulders), T-junctions, normals, strays, the far mantles, the coat tucked in | `25ed49a225881aab92c7218b84aa7c7b` |
+| 7 | `wanderer_wallfix.py` | the mantle's inner wall opened 12 mm from the outer (positions only, 108 places on each of the three mantles): no dark flaps over the hem band, no crease under the collar | `788a38ccdce6b5dc814b354a3a7a4772` ("m6") |
+
+`wanderer_chinfix.py` (10 Dec; stills of the bows poses: purple and blue shards at the hood opening's bottom tip, a red sliver and
+dark creases at the q34r shoulder, the coat through the far mantles): the hood's trim band and wool wall, and the mantle's tiers,
+were cut open along their rims 0.3-8 mm apart with different skin weights on each side, so a head turn or bow parted them by up
+to 12 cm. It sews every such rim (places set onto the other rim's edge with the two sides' mean weights, T-junction fans so both
+sides share vertices), sets the normals that faced against their triangles (the far mantles had 50), lays the stray UV
+islands on a neighbouring island with clean AO where its colour is the one they had (2 of the 7 on `G_Hood`/`G_Mantle`; the other
+5 are the hood band's own dark tail, or have only a black or other-coloured neighbour, and laying them there turned the band's
+tail purple or the wool black in the stills, so they stay: `ALB_RATIO`), replaces `G_Mantle_LOD1/_LOD2` with the near mantle's arrays (the far mantles were cut from the mantle
+before shoulderfix and had slits of their own at the shoulders: 588 and 844 triangles more, one draw each, ranges unchanged:
+LOD0 to 12 m, LOD1 12-26 m, LOD2 from 26 m) and sets the coat's places that stand out of the cloth over them in any pose in under it
+(`G_Coat` and its two levels, by at most 2 cm). Idempotent; check printed per mesh and against `seamfix.Check` (the gate).
+
+```sh
+tools/blender/run_guarded.sh "/Applications/Blender 5.app/Contents/MacOS/Blender" -b --factory-startup -P tools/blender/aaa/wanderer_chinfix.py -- --glb copy.glb --out candidate.glb
+python3 tools/blender/reduce_check.py art/models/aaa/wanderer.glb candidate.glb     # 0 PROBLEM lines, then install, import, stills
+```
+
+`wanderer_lipfix.py` (10 Dec; NOT applied, kept as the record): a second skin under the hood's lip / the mantle's hem underside, built for the
+bows poses' navy spikes beside the hood opening's tip and the dark flaps over the mantle's hem band (`hitb`). An engine id map (a studio
+copy drawing each triangle in its own colour; the engine's triangle ids are NOT the glb's: Godot reorders them at import, match by centroid)
+showed (1) the hood spikes are the hood's lip band's back faces, but a hood shell moves `_face_plane`'s rim (`wanderer_layers.gd`: the hood
+vertex nearest the opening's centre per sector) at the tip by 28 mm, so it is not applied; (2) the `hitb` flaps are mantle triangles 770, 768,
+683, 769 seen from their back: the mantle is two walls 3-11 mm apart (298 inner-wall triangles of 1202), and in the bowed pose the inner wall
+comes through the outer one; the hem shell did not touch them (m5 = m4 in every still).
+
+`wanderer_wallfix.py` (10 Dec, m6): the inner wall's places that touch only inner-wall triangles (108 of 248; the rest are seams shared with
+the outer wall and stay, so the shell stays closed) move 12 mm further in along their normals; positions only (one POSITION accessor per
+mantle, three meshes). The inner wall: facing the body with an outward-facing triangle within 12 mm behind it. Engine stills m4 vs m6
+(shots/char_m4_*, char_m6_*): the hitb flaps over the hem band are gone (also on LOD1), the dark crease under the right shoulder's collar in
+idle hood_q34r is gone, land_a and the walk are clean, the hood and LOD sheets are unchanged. NOT fixed: the small red patch on that shoulder
+(inside outer triangle 44, unchanged: not the inner wall, probably the push or the shadow) and the hood's lip spikes (the `_face_plane`
+code, not the glb). `--single` (delete the inner wall) was tried offline and rejected: 9.8 k px see-through, 3x the back-face pixels.

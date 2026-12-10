@@ -7,7 +7,7 @@ description: Pack script, shader, and player changes into the playable app witho
 
 **Always put the playable build on the Desktop** when done (Windows or Mac). Do not leave it only under `build/`.
 
-## Windows (this machine)
+## Windows (on the Windows machine; this checkout is a Mac)
 
 ```powershell
 godot --headless --path . --import --quit
@@ -25,7 +25,7 @@ The owner plays `/Applications/Umbral Reaches.app`. (Moved from ~/Downloads/Umbr
 
 ## Do not
 
-- Headless-rebake `world/main.tscn` or `world/vale.tscn` (wipes MultiMesh AABBs).
+- Headless-rebake `world/main.tscn` (wipes MultiMesh AABBs).
 - Export preset `macOS` or rewrite the Mach-O. Godot already signed the binary; later `lipo`/strip/rezip breaks Gatekeeper.
 - `pkill` the owner's Godot editor.
 - Rebake just to ship a script, shader, or player change.
@@ -37,13 +37,13 @@ Only a run with `-- --bake-cache` writes the shipped cache and its `_salts.bin`.
 follows generator edits (RockKit, TreeGen, flora, lore, ...), prune the stale entries, then bake:
 
 ```sh
-HOME=/private/tmp/claude-501/bake_home godot --headless --path /Users/luke/UmbralReaches res://zz/storage_cache.tscn -- --prune
+HOME=${TMPDIR:-/tmp}/bake_home godot --headless --path . res://zz/storage_cache.tscn -- --prune
 # the game's night: WINDOWED, with the loading screen, so the Realm streams (RealmStream) as it does in play. The placement
 # cache keys on `--stream` and the far wayside cells' generators run after the cover, so a headless bake alone leaves every
 # shipped launch cold (150+ s on the first start after an update): bake_cache drains the stream before it quits.
-tools/run_capture.sh godot --path /Users/luke/UmbralReaches res://zz/bake_cache.tscn -- --bake-cache --loading
+tools/run_capture.sh godot --path . res://zz/bake_cache.tscn -- --bake-cache --loading
 # the tests' night (everything built where it stands): optional, for a pack that is also run headless
-HOME=/private/tmp/claude-501/bake_home godot --headless --path /Users/luke/UmbralReaches res://zz/realm_walks.tscn -- --bake-cache --save-dir=/private/tmp/claude-501/bake_saves
+HOME=${TMPDIR:-/tmp}/bake_home godot --headless --path . res://zz/realm_walks.tscn -- --bake-cache --save-dir=${TMPDIR:-/tmp}/bake_saves
 ```
 
 The export ships what the bake wrote: the `export_filter="all_resources"` presets take every `.res` under `art/realm_cache/`, and
@@ -57,15 +57,15 @@ Any scene that builds the Realm (and streams the Ossuary) bakes what it builds; 
 `land|heights`, `land|meshes`), the flora's placement, RockKit's meshes and convex hulls (`hull|*`), trees, chunk
 splits and the nav. A packed build that finds them all is playable in ~15 s on this Mac; to time one, put the
 release binary beside the pack under the same name (a release binary refuses `--main-pack`) and run it with
-`--headless -- --boot-only` (prints `BOOT playable_ms`).
+`--headless -- --boot-only` (prints `BOOT playable_ms`). (Since 9 Dec every other harness flag is ignored in a release build; `MainHarness.wanted` lets `--boot-only` through.)
 
 ## Pack
 
 Gate first: `tools/run_tests.sh` must end `ALL n PASS` (each test runs in a scratch HOME; never against the owner's saves).
 
 ```sh
-godot --headless --path /Users/luke/UmbralReaches --import --quit
-godot --headless --path /Users/luke/UmbralReaches --export-pack "Linux" "/tmp/Umbral Reaches.pck"
+godot --headless --path . --import --quit
+godot --headless --path . --export-pack "Linux" "/tmp/Umbral Reaches.pck"
 cp "/tmp/Umbral Reaches.pck" "/Applications/Umbral Reaches.app/Contents/Resources/Umbral Reaches.pck"
 codesign --force --deep --sign - "/Applications/Umbral Reaches.app"
 touch "/Applications/Umbral Reaches.app"

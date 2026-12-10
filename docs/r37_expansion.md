@@ -98,7 +98,7 @@ heights. What each place stands on:
 Built in `core/world/realm/realm_pois_west_marches.gd` (reserve before the stamp and flora, build after), hooked by
 the `# --- west marches ---` blocks in the shared registries. Assets are made by script in `tools/blender`
 (`r37_west_textures.py`: seamless procedural PBR sets; `r37_west.py`: statue, mill, bridge, palisade, trebuchets,
-siege tower; `boss_hierarch.py`: the boss) and placed through `west_marches_kit.gd` (tiling `art/textures/r37_*`
+siege tower; the boss was `boss_hierarch.py`, now `aaa_bosses/speaking_crown.py`) and placed through `west_marches_kit.gd` (tiling `art/textures/r37_*`
 sets over `<part>__<set>` meshes, `<asset>-colonly` collision, vertex-colour macro tone).
 
 - **Weirford** (road x -205): the stone bridge over the Sorrow, the weir and a working mill (the wheel turns:
@@ -116,8 +116,8 @@ sets over `<part>__<set>` meshes, `<asset>-colonly` collision, vertex-colour mac
   generates mesh LODs on import) plus a separate ~1.6 k-tri far mesh node `StatueFar` (meta `far_mesh`, fades in from
   330 m while the near model fades out from 420 m; the Foundation's far-detail hook can replace it). The skull is a
   hollow bowl split open round the raid floor; the body lies away from it (`BODY_DIR`); the open hand is a POI with a
-  stair of fallen blocks and a chest. Boss: **the Speaking Crown** (`core/enemy/hierarch_voice.gd`, a Husk rig with
-  `boss_hierarch.glb`, 640 HP, 3 phases; room `core/world/hierarch_raid.gd`; id `r37_hierarch`, trophy `crown_shard`).
+  stair of fallen blocks and a chest. Boss: **the Speaking Crown** (`core/enemy/hierarch_voice.gd`, an UmbralHumanoid rig with
+  `art/models/bosses/vb_speaking_crown.glb` (first `boss_hierarch.glb`), 640 HP, 3 phases; room `core/world/hierarch_raid.gd`; id `r37_hierarch`, trophy `crown_shard`).
 - **The Empty Plinth** (`r37_plinth.glb`, `tools/blender/r37_west.py --only plinth`): a stepped ashlar plinth with a dentil
   course and a band of cut letters, the Hierarch's two stone feet in the hem of his robe, cut through the shin (iron armature
   standing out of the breaks, chains wound round the ankles), a timber hauling ramp up its south face (walkable, to the

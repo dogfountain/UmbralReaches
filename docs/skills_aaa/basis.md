@@ -1,52 +1,67 @@
-# Skills, complete redesign: realistic, Destiny 2 standard
+# Skills: the basis (what Path of Exile does, and what we took)
 
-Luke, 24 Nov: "skills need to look like destiny, they look way too cartoonish, they need to be far more realistic. like 5x more
-realistic with effects and so on. complete redesign". The 22-23 Nov rework (shaped energy, crescents, shockwaves, flat skill
-circles) still reads as cartoon: flat saturated shapes, outlines, uniform glow, no light, no matter, no air.
+Luke, 9 Dec: "i want you to make the skills actually look good, take inspiration from poe and how detailed they are, not like
+these fake particles and nonsense we have now, this is for every skill." Two earlier rounds were refused: the 22-23 Nov one as
+cartoon (flat saturated shapes, outlines, uniform glow), the 24 Nov one as "fake particles" (sprays of soft additive dots with no
+shape, no matter and no light). This page is the research the third round stands on. `kit.md` is the kit and every skill's recipe.
 
-## What makes AAA ability VFX read real (research)
+## What Path of Exile does
 
-Sources: Bungie, "Destiny 2: Forsaken - Visual Effects" and "Visual Effects and Animation: Destiny 2 Edition" (bungie.net);
-"A Day on the Destiny 2 VFX Team" (ArtStation Magazine, 2023); B. Whitley, "The Destiny particle architecture" (SIGGRAPH, via 80.lv);
-"Destiny 2 VFX production tips" (80.lv); Ubisoft, "Making of VFX for Ghost Recon Breakpoint" (80.lv: lightmapped smoke);
-Unity, "Real-time fluid simulation in Ignitement" (fire and smoke from a temperature field); UE campfire and spell breakdowns
-(80.lv: ~14 layered emitters for one fire; heat distortion from a normal map and a soft mask); Godot Shaders (screen-texture
-refraction with hint_screen_texture).
+1. **Painted greyscale textures, coloured in the shader.** The artists paint flames, wisps, arcs and cracks in grey; one texture
+   serves every element because a colour ramp is applied at draw time. Detail comes from the paint, not from particle counts.
+2. **Shapes are meshes.** A ring, a dome, a column, a cone, a ribbon: a simple mesh with a texture SCROLLING over it (two layers at
+   different speeds, one bending the other), multiplied by a mask. The silhouette is the mesh; the life is the scroll.
+3. **Erosion, not fading.** Effects appear and die by an alpha threshold eating the texture (alpha erosion), with a hot colour
+   just behind the eaten edge. Nothing fades out as a uniform ghost.
+4. **Matter.** Stones and shards are real lit meshes thrown as particles; smoke is a flipbook with normals so the cast's own light
+   shades it; frames are blended so a slow flipbook does not stutter.
+5. **The ground remembers.** Decals with normal maps (cracks, scorches, sigils) stay after the flash, their emission cooling.
+6. **Real lights, few particles.** A cast lights the scene with a short real light. Particles are the accent: a dozen streaks.
+7. **Staged timing.** Anticipation (a gather), a one-to-three frame flash, the body, a long quiet tail. Different layers start
+   and end at different times so no frame is the same picture twice.
+8. **Readability rules** (shared with Riot's): value contrast carries the read, saturation only at the hot edge, the gameplay
+   area is told by the brightest, sharpest layer, and the screen is kept clear of noise that carries no information.
 
-1. **A VFX palette per element.** Bungie defines each element's visual language (shape, colour, motion, sound) and applies it
-   to every ability of that element. Ours: Umbral (violet-black void: implosion, inward pull, absorbed light), Ember (gold-orange
-   fire: heat, rising, sparks, smoke), Ward/Lantern (warm white light: radiance, motes, steady), Storm (cold blue-white arcs:
-   branching, flicker, ozone), Bone and Grave (pale ash: dust, shards).
-2. **Layers, not one shape.** A real effect is a stack: an HDR core (a tiny over-bright centre that blooms), a body (flipbook
-   flame, smoke or energy with soft edges), secondaries (embers and sparks with stretched, motion-blurred streaks and gravity),
-   tertiaries (smoke that lingers and drifts, dust kicked up from the ground), DISTORTION (heat haze, shock refraction through the
-   screen texture), LIGHT (a real light that pulses with the effect and lights the ground, the wanderer and the foes), DECALS
-   (scorch, frost and cracks that stay and fade), DEBRIS (stones, sparks bouncing on the floor), and camera and audio weight.
-3. **Matter and air.** Smoke is lit (lightmapped or normal-mapped flipbooks shaded by the moon and the effect's own light), not
-   additive. Fire has temperature (white core, yellow, orange, red tips, dark smoke). Energy has falloff and noise, never a
-   flat fill or an outline.
-4. **Timing like physics.** Anticipation (gathering, air pulled in), a fast impact (a 1 to 3 frame flash, then the shock), and a
-   long tail (smoke, embers, heat shimmer fading over seconds). Ease curves, not linear fades.
-5. **Restraint in colour.** Saturated colour only at the hot edge and the core's bloom; the bulk desaturated and dark (it is
-   night). The grade must not wash it out.
-6. **Readable gameplay.** The danger area is told by the matter itself (ground cracks, a ring of embers, heat shimmer),
-   not a flat painted circle.
+## Sources
 
-## How it maps to Godot 4 here
+Read:
+- Ivan Leong (GGG), "Creating Game Effects in Path of Exile", ExileCon 2019: youtube.com/watch?v=KxXJn1DOuzw
+- Alexander Sannikov (GGG), "Rendering Path of Exile 2", ExileCon 2023: youtube.com/watch?v=TrHHTQqmAaM
+- Alexander Sannikov, "The Engine of Path of Exile", ExileCon 2026: youtube.com/watch?v=Qxn7p2Hdqy0
+- GGG development posts: pathofexile.com/forum/view-thread/2198905, /2907745, /3406424, /2027497, /2073653
+- What the game's files hold (texture and mesh lists per effect): github.com/adamthedash/poe_data_tools, poedb.tw, poe2db.tw
+- Riot's rules: vfxapprentice.com/blog/10-league-of-legends-vfx-design-tips
+- Techniques: klemenlozar.com/frame-blending-with-motion-vectors/ (flipbook blending),
+  vfxdoc.readthedocs.io/en/latest/shaders/alpha-erosion/ (erosion), simonschreibt.de/gat/stylized-vfx-in-rime/ (mesh shapes),
+  jangafx.com/insights/diablo-3-vfx-experiments, realtimevfx.com/t/vfx-basics-creating-the-scrolling-texture-with-mask-setup/1966
 
-- GPUParticles3D with flipbook textures (smoke, flame, sparks), baked in Blender (tools/blender) as atlases: simulated
-  smoke and fire (Mantaflow) rendered to flipbooks with normals for lit smoke. All in-house.
-- Spatial shaders: HDR emission cores, soft particles (depth fade), screen-texture refraction (`hint_screen_texture`) for heat
-  haze and shockwaves, dissolve and noise erosion, velocity-stretched spark billboards.
-- Real OmniLight3D per cast, pooled (core/vfx/shot_light.gd), pulsing with the effect, inside the LightDirector's rules.
-- Decals (Decal nodes) for scorch, frost and cracks, pooled and faded.
-- Camera shake and hit-stop already exist (player_camera): tie them to each impact; audio layered from core/vfx/sfx.gd.
-- PERF (stutter is Luke's top complaint): pool every emitter, light and decal; warm every shader and particle material behind
-  the loading screen (pipeline_warm / world_warm); cap concurrent heavy effects; no per-cast instancing of new materials.
+Not read (say so if they matter later): ArtStation breakdowns (403), Riot's VFX style guide PDF, the GDC talk "The VFX of
+Diablo", Sannikov's 2019 talk. Google's image search asked for a CAPTCHA and was left alone. Nothing was downloaded: every texture
+and mesh is generated in-house (`tools/gen_vfx_textures.py`, `tools/gen_vfx_meshes.py`).
 
-## The work
+## What that means here (the rules a recipe is held to)
 
-Every skill in core/skills (bolt, lance, nova, storm, well, ward, step, tether, knives, familiar, peal, sealed, the shade knife,
-the orb, afflict) and the staff's arts get a full redesign on these rules, judged frame by frame at full size (captures of each
-cast's anticipation, impact and tail) against Destiny 2 references, then in motion. Shared building blocks in core/vfx first (a
-lit-smoke emitter, sparks, a heat-haze quad, a shock refraction ring, a scorch decal, a pooled cast light), then each skill on them.
+- A skill is a few TEXTURED SHAPES first, then a mark on the ground, a light, some matter; particles last and few
+  (`RealFx.sparks` is scaled to about a dozen streaks).
+- Each skill has one silhouette you can name: the Bolt a comet, the Lance a crown of fire, the Nova a wall racing out, the Ward a
+  sigil with a curtain on its rim, the Step a torn rift, the Peal a fan of golden flame, the Storm real lightning, the Tether a
+  chain and a seal, the Well a whirlpool, the Familiar a column of flame, the Knives a fan of daggers.
+- The five palettes in `core/vfx/real/real_palette.gd` are the colour script. A ramp runs dark edge, saturated middle, pale only
+  at the hot spot. A ramp that is pale too early whites out every shape (it was lowered for umbral and lantern).
+- The owner's glow and camera budget is fixed (glow 0.62, bloom 0.06, HDR threshold 1.15, glow levels 0 and 1, no far depth of
+  field, no shadows from the lantern). An effect must read by shape, value and motion. Brightness is not a fix.
+
+## What went wrong on the way (do not do these again)
+
+- A bright hairline rim, or a flat card seen edge-on from the camera behind the wanderer, is a cartoon outline or a white hoop.
+- A clean `tear` ring is a gear icon; a patterned dome is a lattice ball; a strongly twisted cone drawn both sides is a lattice.
+- The `streak` look on a standing wall is grass bristles, and as a ring on the ground it is hatch dashes. Use `wisp` or `fire`.
+- A filled band on the ground is a white box. Use a thin rim, broken rays and a low veil.
+- `flash` above about 0.4 m is a white ball. Sparks that are many, long-lived or fast are fireworks.
+- A crack decal wider than about 2.4 m is a spider web. Scorch emission at 6 m shows as blue snakes.
+- A sliver's flat facets, glowing, are flat triangles in the air: slivers are dark glass with a sheen (`RealFx.debris`).
+- Dark smoke at night is a black cut-out.
+- A shape that sits on something solid with the default 0.3 m depth fade loses everything in front of that thing: set `soft`
+  small where it is meant to touch. And put it where the thing is DRAWN: the staff's orb is the model's `Prop_Orb` bone, not the
+  gear's orb node (0.25 m higher), which is why the first orb flame floated.
+- Capture in the world, from behind the wanderer, before calling anything done: the bench flatters.

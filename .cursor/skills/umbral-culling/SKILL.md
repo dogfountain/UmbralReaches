@@ -18,17 +18,16 @@ ForestFloor chunks (`grass_X_Y`, ferns, caps) are parented at world origin. Inst
 - `extra_cull_margin` ≥ 14. Do **not** force foliage margin to 0.
 - `ignore_occlusion_culling = true` on floor MultiMeshes (box occluders from collision eat nearby blades).
 
-Do not recenter ForestFloor nodes to "fix" range. Vale hide-under-bridge and `seat_props` treat instance origins as world points while the node sits at 0.
+Do not recenter ForestFloor nodes to "fix" range. `seat_props` treat instance origins as world points while the node sits at 0.
 
 ## Other meshes that vanished
 
 | What | Cause | Fix already in code |
 | --- | --- | --- |
 | Lava crust | `atmosphere` matched name `Surface`, set vis ~57 m, wiped extra_cull | Skip Lava subtree; huge `custom_aabb`; extra_cull 80; vis 0 |
-| Vale river | Baked strip height ~0 → empty AABB | `vale.gd` `_show_river()` |
-| Headless-baked MultiMesh | Instance data / AABB wiped | Never headless-rebake `main.tscn` / `vale.tscn` |
+| Headless-baked MultiMesh | Instance data / AABB wiped | Never headless-rebake `main.tscn` |
 
-`push_pos` in `foliage.gdshader` **parts** grass around the player. That is not pop. Do not remove `world_vertex_coords` (it avoids per-vertex `inverse(MODEL_MATRIX)`).
+`push_pos` in `realm_foliage.gdshader` **parts** grass around the player. That is not pop. Do not remove `world_vertex_coords` (it avoids per-vertex `inverse(MODEL_MATRIX)`).
 
 ## Atmosphere cull rules
 

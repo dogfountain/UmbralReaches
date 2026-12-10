@@ -7,7 +7,7 @@ description: Godot bake, Blender export, texture gen, and CLI traps for Umbral R
 
 Godot **4.7.2** Forward+, Jolt. Traps that already cost real time:
 
-1. **Never `--headless` bake** `main.tscn` / `vale.tscn`. MultiMesh instance data and AABBs wipe; forest floor vanishes. The old bake tool is removed. To remove nodes from `main.tscn`, edit it as text (cut the `[node]` sections and the sub-resources only they used); Godot must never save it headless.
+1. **Never `--headless` bake** `main.tscn`. MultiMesh instance data and AABBs wipe; forest floor vanishes. The old bake tool is removed. To remove nodes from `main.tscn`, edit it as text (cut the `[node]` sections and the sub-resources only they used); Godot must never save it headless.
 2. **`godot --check-only` hangs.** Do not use it.
 3. **Do not pkill** the owner's Godot editor.
 4. A new `class_name` is invisible to `-s` tools until `godot --headless --path . --editor --quit` rescans.
@@ -33,6 +33,12 @@ tools/run_tests.sh                     # headless suite, isolated HOME, fails on
 godot --headless --path . --import --quit
 godot --headless --path . --export-pack "Linux" "/tmp/Umbral Reaches.pck"
 ```
+
+**A failed import is not retried.** Godot writes `valid=false` into the file's `.import`, and the next `--import` skips it
+even after the source is fixed: later runs print no error and the game answers `Failed loading resource` (a boss drew with
+no albedo, 9 Dec). After any import: `grep -rl valid=false art --include='*.import'` must be empty; to retry, restore the
+`.import` (`git checkout`) and delete its `.godot/imported/<file>-*.md5`. Blender 5 embeds an ICC profile in colour JPEGs
+and Godot 4.7 refuses those (`Error loading image`): `boss_lib._drop_icc` cuts it.
 
 Then follow `umbral-pack`. Look-dev stills: `tools/capture.gd` (~45 s/view under software; pass `--only=`).
 

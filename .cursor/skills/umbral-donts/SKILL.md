@@ -9,7 +9,7 @@ These were tried, rejected, and cost hours. Do not recreate them. Do not "improv
 
 ## Rejected assets (never restore)
 
-- `art/models/gothic_bay.glb` and `art/models/toad.glb` as **level meshes**. Gothic is **lights only**. Toad is a runtime prop via `vale_toad.gd`, about `(5.81, 0.65, -1.75)`.
+- `art/models/gothic_bay.glb` and `art/models/toad.glb` as **level meshes**. Gothic is **lights only**. The toad was a prop of the removed Crimson Vale (`vale_toad.gd` is gone); nothing loads it and the export leaves it out.
 - Bead-arches, blob guardians, mint glass panes, paper-strip robes, Sketchfab priest.
 - Cape, hem, asymmetric sleeves, oversized shade, silver cloth, purple `arcane_robe.gdshader` on the wanderer.
 - Wide fire bloom, far DoF, 1440 internal height, summit-portal terrain snap.
@@ -29,13 +29,13 @@ Do not widen:
 | Glow levels | 0 and 1 only |
 | Internal height cap | 960 |
 | Far DoF | off |
-| Player lantern shadows | off |
+| Player lantern shadows | ON at High (Luke, 25 Nov: "no visual costs"); its cube map throws the wanderer's proxy and the props, never the terrain or undergrowth (`light_policy.gd` `LANTERN_CASTERS`). Do not switch them off to save frame time |
 
 Saved preset is Cinematic; `dof_enabled` stays false. Stair: four lanterns only. Arch walkable: `ARCH_W` 1.16, `ARCH_Y0` 0.46.
 
 ## Static MultiMeshes
 
-Every `MultiMeshInstance3D` that never moves (flora, dressing, props) gets `physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF` before it enters the tree, and so does a live pool rewritten from `_process` (moths, mist, glints, the Tether's links). `zz/interp_audit_test` reads every script under core, world, ui and autoload: the OFF line must sit within eight lines of the `MultiMeshInstance3D.new()`. The project runs physics interpolation, and an interpolated MultiMesh waits on the GPU when it is added: 12-20 ms for the first add of a frame, 2.4 ms on average in play, 10x the whole flora build. Off, an add is 6-37 us (`zz/stream_probe.gd`, `docs/r39/region_stream.md`).
+Every `MultiMeshInstance3D` that never moves (flora, dressing, props) gets `physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF` before it enters the tree, and so does a live pool rewritten from `_process` (moths, mist, glints, the Tether's links). `zz/interp_audit_test` reads every script under core, world, ui and autoload: the OFF line must sit within eight lines of the `MultiMeshInstance3D.new()`. The project runs physics interpolation, and an interpolated MultiMesh waits on the GPU when it is added: 12-20 ms for the first add of a frame, 2.4 ms on average in play, 10x the whole flora build. Off, an add is 6-37 us (measured in a side clone of the repository; its probe and notes never reached this tree).
 
 ## Periodic ticks
 

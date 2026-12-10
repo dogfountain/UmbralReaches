@@ -23,6 +23,6 @@ Before adding anything, ask which pillar it serves. If the answer is none, or on
 ## Where the game stands against these (10 Nov 2026)
 
 - The consolidation phase ended on 6 November 2026 (`docs/DECISIONS.md`: "Consolidation ends").
-- The Realm is 520 x 390 m, the same DECISIONS row. The full night is the default (6 November); the 30-minute slice is behind `-- --slice`.
+- The Realm was 520 x 390 m in the same DECISIONS row; it is 1110 x 822 m now (doubled on 15 November, spread 1.5 times on 24 November: `core/world/realm/realm_layout.gd` BOUNDS). The full night is the default (6 November); the 30-minute slice is behind `-- --slice`.
 - Item level, gear sets and rested XP are kept by decision (5 November).
 - Pillar 4 and the "not an open world" line are in tension with these decisions; the decisions stand, and this file records the tension rather than hiding it.

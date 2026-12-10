@@ -12,7 +12,7 @@ checklist is at the end. Branch `r39-story`.
 - **The door needs one bell.** `Chains.BELLS_NEEDED = 1`; `QuestBook.peal_open(need)` is `bells() >= need`. Any of the eight
   opens the summit ward and the dais; the Marches' bell is no longer the door's own price. Objective line, keep, Brannoc,
   `BossArena.no_peal` and the founders_peal task all say one.
-- **Every bell after the first is a hand off the Warden.** A tongue carried to the Keg costs him 5% of his life (as before), a
+- **Every answered bell, the first too, is a hand off the Warden** (9 Dec: the text said "after the first"; the code always counted it). A tongue carried to the Keg costs him 5% of his life (as before), a
   bell rung where it hangs 3% (`WardenPeal.RING_HOLD`); the multiplier is floored at 0.6.
 - **The scene.** When the Ascended Warden wakes (`core/enemy/warden_peal.gd`, called from `ascended_warden.gd`), Aurel says
   his wake line, then each answered bell rings in, one by one, from the bottom up (the bell's name, rung or carried, a stroke a

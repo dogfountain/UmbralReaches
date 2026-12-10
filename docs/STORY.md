@@ -8,8 +8,8 @@ the road to the three who hold the valley, and the ending after the Ascended War
 
 1. **Arrival.** First night only (no story flags and no progress in the save): about six seconds
    after the zone title card, three lines of narration as subtitles, no pause:
-   *The road ends here. Past the last village there is only the Stair, and the sky it opened. /
-   Over the Crowns the sky turns inward... / There is light in the Kindled Keg.* Objective: **Find
+   *The road ran out of pilgrims nine winters ago. Past Hearthward it runs on east into the dark, to the sky it opened. /
+   Over the Crowns the sky turns inward... / There is light in the Kindled Keg.* (`DialogueDB.OPENING`) Objective: **Find
    the keep in the Kindled Keg.**
 1b. **The guide** (a new game only: story flag `guide`; `core/story/guide.gd`). The HUD comes with the
    first line, not with the first step: the objective is pinned top right, the compass and a painted
@@ -43,7 +43,7 @@ the road to the three who hold the valley, and the ending after the Ascended War
    hung to a bell, and it opens to one. The Founder cast **eight** bells for the roads: seven for the far countries and an eighth, at
    the Marches' Spire, for the country the Order shut out. Each country's giver offers its bell after their own chain. You put down its
    keeper (a named rare), then at the bell you **ring it there** or **lift the tongue out for Hearthward**. **One answered bell opens
-   the ward and the dais**; every bell past it is a hand off the Warden (a carried tongue 5% of his life, a rung bell 3%, floored at
+   the ward and the dais**; every answered bell, that one with them, is a hand off the Warden (a carried tongue 5% of his life, a rung bell 3%, floored at
    60%), and each rings in, one by one, from the bottom up, as he wakes (`warden_peal.gd`).
 4c-bis. **Aurel's voice** (r39, `aurel_voice.gd`, `aurel_lines.gd`): the Hierarch speaks through the night as a subtitle, a low bell
    stroke and a few syllables of babble, and in the arena as quoted emotes; his phase III and last words follow the third edict's

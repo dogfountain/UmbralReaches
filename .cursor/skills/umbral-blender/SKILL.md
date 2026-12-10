@@ -12,7 +12,7 @@ Copied modeling skills live next to this file. They are MIT from [arjun988/blend
 ## Do not
 
 - Rewrite the wanderer or the Shade meshes. Staff, gauntlets, boots, void face, robe pieces + procedural stride stay.
-- Instance `gothic_bay.glb` or `toad.glb` as level meshes. Gothic is window lights. Toad is `vale_toad.gd`.
+- Instance `gothic_bay.glb` or `toad.glb` as level meshes. Gothic is window lights. The toad belonged to the removed Crimson Vale; nothing loads it.
 - Restore bead-arches, blob guardians, cape/hem, paper-strip robes, Sketchfab priest, mint glass.
 - Put `.blend` under `art/models/`. `art/blender/` has `.gdignore` on purpose.
 - Fake world detail with extra shader samples (dual triplanar, AO overlay) on giant trunks. That killed Vale fps.
@@ -65,7 +65,7 @@ art/models/<asset>.glb        # Godot runtime
 # shared props also copy → UmbralReachesUE/Content/Raw/Models/
 ```
 
-glTF: `export_apply=True`, `export_yup=True`, GLB, Principled BSDF only. **Units: 1 BU = 1 m.** Verify in-engine (Godot metres / UE ×100 cm). Then `godot --headless --path . --import --quit`. Do not headless-rebake `main.tscn` / `vale.tscn`. Pack Godot with `umbral-pack`; pack Unreal with `umbral-unreal`.
+glTF: `export_apply=True`, `export_yup=True`, GLB, Principled BSDF only. **Units: 1 BU = 1 m.** Verify in-engine (Godot metres / UE ×100 cm). Then `godot --headless --path . --import --quit`. Do not headless-rebake `main.tscn`. Pack Godot with `umbral-pack`; pack Unreal with `umbral-unreal`.
 
 ## MCP
 

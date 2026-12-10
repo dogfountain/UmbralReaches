@@ -16,6 +16,7 @@ after the bakes, never committed).
         --python tools/blender/aaa_boss.py -- --boss bone_abbot --stage body
     humanoids: body, cloth_a, cloth_b, hood (the Abbot), hard, rig, game, anim, bake_body, bake_gear, export, review
     the Thornwarden: body, high, parts, rig, game, anim, bake_gear, export, review
+    a humanoid's skin baked again onto the shipped glb's own UVs (9 Dec; no cloth, no export, the glb untouched): body,reskin
 
 - **Body**: MakeHuman through MPFB (CC0), shaped by macros and targets, scaled to the old model's height (`boss_lib.body`),
   the high subdivided twice with the cast's anatomy and skin passes plus the boss's own (the Abbot's skull). The
@@ -276,6 +277,14 @@ lava-cracked horse-stag: regular bright plate cracks, thin antlers, roots as rib
   0.1 (the noise's patches are large) and his total is now 100k triangles (candles 13k).
 - Faces and hands read mannequin-smooth at close range on the humanoids; the body bake carries the high's broad shapes,
   not pores and tendons.
+- **The humanoids' skin drew black in the game until 9 Dec** (faces, hands). The game body is reshaped and its islands
+  repacked after the body bake (`body_shape`, `body_uv`) and the bake was not run again: 78-94% of each body's UV corners
+  lay on unpainted texels. `--stage body,reskin` bakes the body set again onto the shipped glb's own UVs (it refuses when
+  the shipped body lies more than 20 mm off the rebuilt high at 95%; the four measured 1.3-1.7 mm). A full rebuild still
+  has the fault: `bake_body` must run after `game`, or `reskin` after `export`. Only the body sets were baked again; the
+  gear sets are as they were (their CC0 sets were not fetched). Seen in `zz/boss_aaa_shots`: hands and faces take light;
+  the Abbot's orbits are baked black right across the eyes (the high's sunk sockets), and under a hood at night every face
+  stays dark. The Ascended Warden's robe shimmers in a fine stipple at studio distance (the gear set's weave).
 - The Thornwarden reads as an ember-cracked lava stag more than a bark one: the plate cracks are regular and bright (1.5
   in game now), moss is sparse, the roots are ribbed bands. Its walk still slides 0.3 m/s (a hoof 7 cm out of reach at
   full stride) and its rear lifts the hind hooves 0.43 m (out of reach while rearing).

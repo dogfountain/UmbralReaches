@@ -6,12 +6,12 @@ Read `docs/PILLARS.md` first, then `AGENTS.md` and `ARCHITECTURE.md`. Decisions 
 
 ## What it is now
 
-- **The Realm.** A procedural valley round **Hearthward**, the last warm village: the Pilgrims' Road, the Thornwood and Thorn Henge, the Hollow Fen and the Barrow Field, the Ashen Rift and the Ossuary, the Crowns and the Summit of Ascension, and seven far countries (the Holds, the Quarry, the Moor, the Founder's Pits, the Cinder Orchard, the Waiting Field, Corvin's Mere). Hand-built landmarks, generated land, flora and lore, a living village and wildlife, weather, a day-less night.
+- **The Realm.** A procedural valley round **Hearthward**, the last warm village: the Pilgrims' Road, the Thornwood and Thorn Henge, the Hollow Fen and the Barrow Field, the Ashen Rift and the Ossuary, the Crowns and the Summit of Ascension, and seven far countries (the Holds, the Quarry, the Moor, the Founder's Pits, the Cinder Orchard, the Waiting Field, Corvin's Mere), then the Marches and, beyond them, the West Reach, the East Reach and the Deep South (`docs/far_reaches.md`). Hand-built landmarks, generated land, flora and lore, a living village and wildlife, weather, a day-less night.
 - **Gloom is the dark's clock.** Away from light it rises; at the top a shade forms and hunts you. Light you made or reached (braziers, fires, bells you have rung) is the only rest.
 - **Wounds are your health.** Take too many and you are Hollowed back to your last kindled fire; fires and the Kindling are where you recover.
 - **Spells are taught by the story.** Bolt, lance, nova, ward, step and the rest come from people and places, not a skill tree; you choose which four you carry.
 - **Five bosses, met in order** (`core/story/acts.gd` BOSSES). The Thornwarden (Thorn Henge), the Bone Abbot (the Ossuary), the Anchoress (the East Marches), the Speaking Crown (the Fallen Hierarch, the West Marches) and the Ascended Warden (the Summit). Solo fights, each with its own composed theme.
-- **Acts I to III.** Act I: the two keepers. Act II: the founders' peal, gathered from the far countries' bells. Act III: the Warden and what is left on the latch. Quests, factions (the Rooted, the Kindlers, the road folk), the Kindled Watch on the roads, roaming events and the Gloom tide push the night along.
+- **Five acts, one a great one** (`core/story/acts.gd`): the Thorn Door, the Crypt's Crown, the Vow (the founders' peal, gathered from the far countries' bells), the Voice, the Door (the Warden and what is left on the latch). Quests, five factions (the Rooted, the Kindlers, the road folk, the Marchers, the Outliers), the Kindled Watch on the roads, roaming events and the Gloom tide push the night along.
 - **Character.** Gear with item level and sets, charms, relics, rested XP, and a Kindling tree spent with grave ash.
 
 ## Run it
@@ -31,23 +31,28 @@ Needs a GPU with Vulkan, Metal (through MoltenVK) or Direct3D 12. First load bui
 | Move / look | WASD or arrows / mouse | left stick / right stick |
 | Sprint / jump / slide | Shift / Space / Ctrl | L3 / A / B |
 | Interact | E | X |
-| Bolt / Lance | left mouse / right mouse | RT / LT |
-| Nova / Ward / Step | Q / F / C | RB / LB / Y |
-| Staff strike (tap light, hold heavy) / Guard | G / X | RT up close / slide held, locked on |
-| Dodge | V | slide when slow or locked |
-| Lock on | middle mouse | R3 |
-| Character (gear, charms, relics, staff) | Tab or I | d-pad up |
-| Gear | O | |
-| Kindling | K | d-pad right |
-| Journal / Quests / Map | J / L / M | d-pad down / left |
-| Call your horse | H | |
-| Settings / free the mouse | F2 or Esc | Start |
-| Grade / stats / render scale / fullscreen | F1 / F3 / F4 / F11 | |
+| Bolt / Lance | left mouse / right mouse (or R) | RT / LT |
+| Nova / Ward / Step | Q / F / C | d-pad up / d-pad down / Y |
+| Staff strike (tap light, hold heavy) / Guard | G / X | RB / LB |
+| Dodge | V | B (at a run the same press slides) |
+| Lock on / next target | middle mouse / T | R3 / d-pad right |
+| Show objective (hold) | Y | View (hold) |
+| Minimap | N | d-pad left |
+| Character (gear, charms, relics, staff) / Gear | Tab or I / O | View + d-pad up / View + RB |
+| Kindling / Journal / Tasks | K / J / L | View + d-pad right / down / left |
+| World map / the Count / photo mode | M / P / F12 | View + Y / B / A |
+| Call your horse | H | View + X |
+| Settings / free the mouse | F2 or Esc | Menu |
+| Grade / stats / fullscreen | F1 / F3 / F11 | |
+
+On a pad the menus sit on a hold: hold View, then press the button (`autoload/input_setup.gd` header). F4 (render scale) and F8 (benchmark)
+are developer keys: they work only in an editor or debug build, and in a debug export only with `-- --dev`.
 
 ## Build, test, pack
 
 ```sh
 godot --headless --path . --import --quit            # import after a fresh checkout
+tools/run_tests.sh --quick                           # the world-free tier (tools/fast_tests.txt): every change, and what CI runs
 tools/run_tests.sh                                   # every zz/*_test.tscn, headless, isolated HOME; fails on SCRIPT ERROR / Parse Error / FAIL
 tools/run_tests.sh r36_world critD_sound             # just the named tests
 godot --headless --path . --export-pack "Linux" "/tmp/Umbral Reaches.pck"

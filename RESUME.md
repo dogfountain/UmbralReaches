@@ -1,5 +1,8 @@
 # Resume on the Mac (30 Nov 2026, evening)
 
+> **A record of that evening, not today's state.** `harden/27-nov` (PR 1) was merged into master on 3 Dec and the branch is gone. The world
+> failures below are rows W1 onward of `docs/PROBLEMS.md` section 0; what is open now is that file's sections 0 and 0b; **to resume the 9-10 Dec overnight run start at `docs/PROBLEMS.md` 0b.6** (its index of what was fixed, every open item, and where the backups are).
+
 Branch `harden/27-nov` (draft PR #1 on dogfountain/UmbralReaches). Everything from the cloud session is pushed. The
 `fix/round2` branch is merged into it and can be deleted.
 
