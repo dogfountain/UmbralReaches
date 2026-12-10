@@ -34,6 +34,8 @@ const FOREST_R := 22.0                  ## m: trees counted round the camera
 const FOREST_FULL := 60.0               ## tree shapes within FOREST_R that make a full wood (roots and limbs count too)
 const CELL := 16.0
 const CELL_CAP := 200                   ## tree shapes a cell counts at most
+const CELL_FULL := 10.0                 ## tree shapes in one cell that make it a full wood (FOREST_FULL over the ~6 cells FOREST_R covers)
+const MASK_N := 8                       ## cells a side of the haze's tree mask (128 m: the box's 76 m from any point of the camera's cell)
 const BOX := Vector3(76.0, 28.0, 76.0)  ## the canopy haze box (m); its froxels are only those inside the fog's reach
 const BOX_DROP := 2.0                   ## m the box's floor sits under the camera's ground
 const CLOUD_UP := 58.0                  ## m over the camera
@@ -52,6 +54,10 @@ var _forest_goal := 0.0
 var _t := 0.0
 var _haze: FogVolume
 var _haze_mat: ShaderMaterial
+var _mask_img: Image                    ## the trees per cell round the camera, 0..1 (canopy_haze.gdshader `mask`)
+var _mask_tex: ImageTexture
+var _mask_cell := Vector2i(1 << 30, 0)  ## the corner cell the mask was last filled from
+var _mask_any := false                  ## a cell of the mask holds trees
 var _drift := Vector3.ZERO
 var _cloud: MeshInstance3D
 var _cloud_mat: ShaderMaterial
@@ -118,6 +124,10 @@ func _ready() -> void:
 	_haze_mat = ShaderMaterial.new()
 	_haze_mat.shader = CanopyShader
 	_haze.material = _haze_mat
+	_mask_img = Image.create(MASK_N, MASK_N, false, Image.FORMAT_R8)
+	_mask_tex = ImageTexture.create_from_image(_mask_img)
+	_haze_mat.set_shader_parameter(&"mask", _mask_tex)
+	_haze_mat.set_shader_parameter(&"mask_size", MASK_N * CELL)
 	add_child(_haze)
 	_cloud = MeshInstance3D.new()
 	_cloud.name = "CloudShadow"
@@ -230,7 +240,7 @@ func _process(dt: float) -> void:
 		_light_hot -= dt
 		_read_light(dt)
 	_afterglow = maxf(_afterglow * exp(-1.8 * dt), clampf(WxState.flash, 0.0, 1.0) * 0.8)
-	_canopy(at, dt)
+	_canopy(at, dt, ticked)
 	_clouds(at, dt)
 	_apply_light()
 	_lens()
@@ -270,9 +280,17 @@ func _find_moon() -> void:
 
 # --- 1 canopy haze ------------------------------------------------------------------------------------------
 
-func _canopy(at: Vector3, dt: float) -> void:
-	var d := LightingQuality.canopy_haze() * _forest * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
-	var on := d > 0.0005 and Settings.fog_enabled
+## (10 Dec, PROBLEMS "the light outside a wood") The box follows the camera but the air is only where trees stand: the mask is the
+## trees per cell round the camera, refilled twice a second and when the camera crosses a cell. The density used to be scaled by
+## the camera's own tree count, which hung a wood's full haze over the open land beyond the tree line too.
+func _canopy(at: Vector3, dt: float, ticked: bool) -> void:
+	var corner := Vector2i(floori(at.x / CELL), floori(at.z / CELL)) - Vector2i(MASK_N, MASK_N) / 2
+	if ticked or corner != _mask_cell:
+		_fill_mask(corner)
+	# (the camera's eased tree count still fades the air in and out over a few seconds at the wood's edge and in a room's door,
+	# but it is full a quarter of the way into a wood: where the air is thick is the mask's to say)
+	var d := LightingQuality.canopy_haze() * minf(_forest * 4.0, 1.0) * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
+	var on := d > 0.0005 and _mask_any and Settings.fog_enabled
 	if _warm > 0.0:
 		_warm -= dt
 		on = Settings.fog_enabled
@@ -288,6 +306,25 @@ func _canopy(at: Vector3, dt: float) -> void:
 	_drift += Vector3(wind.x, 0.06, wind.y) * dt
 	_haze_mat.set_shader_parameter(&"density", d)
 	_haze_mat.set_shader_parameter(&"drift", _drift)
+
+
+func _fill_mask(corner: Vector2i) -> void:
+	var moved := corner != _mask_cell
+	var any := false
+	var changed := moved
+	for z in MASK_N:
+		for x in MASK_N:
+			var w := clampf(float(_grid.get(corner + Vector2i(x, z), 0)) / CELL_FULL, 0.0, 1.0)
+			any = any or w > 0.0
+			if not changed and absf(_mask_img.get_pixel(x, z).r - w) > 0.004:
+				changed = true
+			_mask_img.set_pixel(x, z, Color(w, 0.0, 0.0))
+	_mask_any = any
+	if changed:
+		_mask_tex.update(_mask_img)
+	if moved:
+		_mask_cell = corner
+		_haze_mat.set_shader_parameter(&"mask_origin", Vector2(corner) * CELL)
 
 
 # --- 2 cloud shadows -------------------------------------------------------------------------------------------
