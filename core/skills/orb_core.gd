@@ -39,6 +39,7 @@ static func apply(p: Node, core: String) -> void:
 	var orb := p.find_child("Orb", true, false) as Node3D
 	if orb == null:
 		return
+	OrbFx.dress(orb, &"umbral" if tint == null else tint, pl._visual.wclips.skel if pl != null and pl._visual != null and pl._visual.wclips != null else null)
 	var light := orb.get_node_or_null("OrbLight") as OmniLight3D
 	if light:
 		light.light_color = look[3]
@@ -55,7 +56,7 @@ static func apply(p: Node, core: String) -> void:
 	var mc: Color = look[6]
 	if mc.a <= 0.0:
 		return
-	var opts := {"count": 14, "life": 0.9, "speed": Vector2(0.05, 0.3), "size": 0.03, "gravity": 0.4, "radius": 0.1, "turbulence": true}
+	var opts := {"count": 5, "life": 0.9, "speed": Vector2(0.05, 0.3), "size": 0.02, "gravity": 0.4, "radius": 0.1, "turbulence": true}
 	match core:
 		"core_rime":
 			opts.gravity = -0.5

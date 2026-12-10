@@ -57,7 +57,7 @@ func _build() -> void:
 		if not on_aaa_body():
 			_rig.scale = Vector3(0.96, 1.06, 0.96)
 		else:
-			AaaGrip.fit(_rig, "Right", "Prop_staff")        # the fist closed round its staff, the staff kept upright
+			AaaGrip.fit(_rig, "Right", "Prop_staff", {"curl": 0.0})    # the staff kept upright (the fist is the model's own rest)
 		_rig_y = _rig.position.y
 	_tint()
 	_dress()

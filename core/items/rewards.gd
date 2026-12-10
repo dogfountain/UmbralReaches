@@ -22,7 +22,7 @@ func _on_boss_slain(id: String) -> void:
 
 func _on_enemy_killed(e: Node) -> void:
 	if not e.has_meta(&"boss_id"):
-		Travel.give("grave_ash", ItemDB.ASH_PER_KILL, false, false)
+		Travel.give("grave_ash", ItemDB.ASH_PER_ELITE if e.has_meta(&"elite_id") or e.has_meta(&"guardian_id") else ItemDB.ASH_PER_KILL, false, false)
 		Travel.save_lazy()
 
 

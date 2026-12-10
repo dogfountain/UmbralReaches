@@ -245,42 +245,35 @@ static func slash(centre: Vector3, fwd: Vector3, roll: float, radius: float, wid
 	_life(mi, life)
 
 
-## Lightning from `a` to `b`: a jagged white-hot core in a coloured glow with forks branching off it,
-## struck again `strikes` times over `life` with a new path each time, so it flickers like real arcs.
+## Lightning from `a` to `b`: a painted stroke (RealFx.bolt: a white core in the colour's glow) that strikes again `strikes`
+## times over `life`, each time another stroke, with `forks` thinner ones branching off it. Pooled strips: no mesh and no timer
+## is made per strike. Every stroke of the strip crosses its centre line at each quarter of it and a strike moves the stroke by
+## whole quarters (real_layer.gdshaderinc), so a fork laid at a quarter leaves the stroke itself, on every re-strike: forks
+## re-strike with it. A bolt seen end-on is drawn with fewer kinks along its shortened length (a regular sawtooth otherwise).
 static func lightning(a: Vector3, b: Vector3, col: Color, life := 0.24, strikes := 4, forks := 3) -> void:
+	var l := a.distance_to(b)
+	var w := clampf(l * 0.09, 0.35, 0.8)
+	var strobe := life / float(maxi(strikes, 1))
+	var tile := maxf(l * _side_on(a, b) / (w * 8.0), 0.04)
+	RealFx.bolt(a, b, col, {"life": life * 1.3, "width": w, "strobe": strobe, "tile": Vector2(1.0, tile)})
+	var quarters := ceili(tile * 4.0) - 1                    # the quarters inside the stroke
+	for k in forks:
+		var from := a.lerp(b, float(randi_range(1, quarters)) * 0.25 / tile) if quarters > 0 else a
+		var away := (b - a).normalized().slerp(Vector3(randf_range(-1, 1), randf_range(-0.6, 0.8), randf_range(-1, 1)).normalized(), 0.65)
+		var to := from + away * randf_range(0.8, 2.2)
+		RealFx.bolt(from, to, col, {"life": life, "width": w * 0.5, "glow": 0.15, "strobe": strobe,
+			"tile": Vector2(1.0, maxf(from.distance_to(to) * _side_on(from, to) / (w * 4.0), 0.04))})
+	Vfx.light(a.lerp(b, 0.5), col, 5.0, l * 0.6 + 5.0, life, 3)
+
+
+## How side-on the lens sees a to b: 1 across the view, 0.35 at the least (end-on).
+static func _side_on(a: Vector3, b: Vector3) -> float:
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null:
-		return
-	for s in strikes:
-		var draw := func() -> void:
-			var pts := _jagged(a, b, 14, 0.06 + a.distance_to(b) * 0.035)
-			var t := life / float(strikes) * 1.6
-			var hue := Color(col.r, col.g, col.b) / maxf(maxf(col.r, col.g), col.b)
-			Vfx.ribbon(pts, 0.07, 0.05, Color(1.0, 1.0, 1.0, 1.0), t, true, 2.2)
-			Vfx.ribbon(pts, 0.26, 0.16, Color(hue.r, hue.g, hue.b, 0.55), t * 1.2, true, 1.6)
-			for k in forks:
-				var from := pts[randi_range(2, pts.size() - 3)]
-				var away := (b - a).normalized().slerp(Vector3(randf_range(-1, 1), randf_range(-0.6, 0.8), randf_range(-1, 1)).normalized(), 0.65)
-				var fp := _jagged(from, from + away * randf_range(0.8, 2.2), 6, 0.18)
-				Vfx.ribbon(fp, 0.045, 0.01, Color(lerpf(hue.r, 1.0, 0.5), lerpf(hue.g, 1.0, 0.5), lerpf(hue.b, 1.0, 0.5), 0.9), t, true, 1.8)
-		if s == 0:
-			draw.call()
-		else:
-			tree.create_timer(life * float(s) / float(strikes), false, true).timeout.connect(draw)
-	Vfx.light(a.lerp(b, 0.5), col, 5.0, a.distance_to(b) * 0.6 + 5.0, life, 3)
-
-
-static func _jagged(a: Vector3, b: Vector3, n: int, jag: float) -> PackedVector3Array:
-	var d := b - a
-	var side := d.cross(Vector3.UP)
-	side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
-	var up2 := side.cross(d.normalized())
-	var pts := PackedVector3Array()
-	for i in n:
-		var t := float(i) / float(n - 1)
-		var j := sin(t * PI) * jag
-		pts.append(a + d * t + side * randf_range(-j, j) + up2 * randf_range(-j, j))
-	return pts
+	var cam := tree.root.get_camera_3d() if tree != null else null
+	if cam == null or a.is_equal_approx(b):
+		return 1.0
+	var c := absf((a.lerp(b, 0.5) - cam.global_position).normalized().dot((b - a).normalized()))
+	return clampf(sqrt(1.0 - c * c), 0.35, 1.0)
 
 
 static func _crescent(radius: float, width: float, arc: float, dir: float) -> ArrayMesh:

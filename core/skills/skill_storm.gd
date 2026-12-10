@@ -54,7 +54,6 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var from := Aim.muzzle(p)
 	var first := Aim.pick(p, RANGE, 0.8)
 	struck = 0
-	CastFx.muzzle(from, Aim.forward(p), ARC, true)
 	StormFx.gather(from, p.global_position)
 	StaffSfx.play("lance_fire", from, -3.0, 1.6)
 	p.kick(0.3)

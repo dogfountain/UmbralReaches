@@ -44,7 +44,7 @@ const MODULES := {
 }
 
 static func module_on(id: String) -> bool:
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):      # (dev switches: not in a release export)
 		if a.begins_with("--realm-modules="):
 			return id in a.trim_prefix("--realm-modules=").split(",")
 	return true
@@ -182,9 +182,8 @@ static func build(root: Node) -> void:
 	Endgame.at_home = true                  # the land keeps the endgame's chasm at home too while the rift builds there
 	RealmStream.begin(root, _build_centre(root))       # (realm_stream.gd: with a loading screen up, what is far from the wake is built after the cover lifts)
 	await _run("land", root)
-	# the Keg's people are the longest cache misses (a mesh each, 0.6 s of GDScript): they build on
-	# worker threads beside the rift and the wardens (not beside the land, whose own threads they slow)
-	DwarfRig.warm_batches["tavern"] = Tavern.warm_start()
+	# the village's people who still build their own mesh are the longest cache misses (0.6 s of GDScript each): they build
+	# on worker threads beside the rift and the wardens (not beside the land, whose own threads they slow)
 	var village_script: Variant = load("res://core/life/village/village.gd")      # no preload: a cycle through Realm
 	DwarfRig.warm_batches["village"] = village_script.warm_start()
 	var t := Time.get_ticks_usec()
@@ -196,8 +195,7 @@ static func build(root: Node) -> void:
 	t = Time.get_ticks_usec()
 	_mark("tavern")
 	await Phys.frame(root.get_tree())       # let the loading screen draw this step
-	await Tavern.prewarm_rigs(root)
-	await Phys.window(root.get_tree())      # (the rigs' wait ends on a drawn frame: the Keg's rays run in the physics window)
+	await Phys.window(root.get_tree())      # (that wait ends on a drawn frame: the Keg's rays run in the physics window)
 	var w := Time.get_ticks_usec()
 	Tavern.build(root)
 	own_add("stage: tavern", w)

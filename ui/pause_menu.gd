@@ -106,6 +106,9 @@ func _refresh_line() -> void:
 
 
 func _save() -> void:
+	if Travel.erased or Travel.busy():               # save_game() returns without writing in both: it said "Saved" all the same
+		Events.toast.emit("Not saved: the night is busy. Try again in a moment.")
+		return
 	Travel.save_now()
 	_saved_ms = Time.get_ticks_msec()
 	_refresh_line()

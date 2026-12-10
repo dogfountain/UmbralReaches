@@ -122,7 +122,7 @@ static func _grid_for(terrain: MeshInstance3D, body: StaticBody3D, arrays: Array
 		return _dh_grid
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var grid := _Grid.new()
-	var dims: Variant = terrain.get_meta(&"grid", null)
+	var dims: Variant = terrain.get_meta(&"grid") if terrain.has_meta(&"grid") else null
 	if not (dims is Array and grid.build_regular(verts, arrays[Mesh.ARRAY_INDEX], terrain.global_transform, dims)):
 		grid = _Grid.new()
 		if not grid.build(verts, terrain.global_transform):

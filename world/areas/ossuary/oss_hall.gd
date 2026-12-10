@@ -1139,7 +1139,7 @@ func _on_caught(body: Node3D) -> void:
 			e.set_deferred("global_position", back)
 			e.velocity = Vector3.ZERO
 		elif e.is_alive():
-			e.set_meta(&"test_no_floor", true)
+			e.set_meta(&"no_hp_floor", true)
 			e.marks = maxi(e.marks, 1)                 # an Ossuant does not knit down there
 			e.take_hit(999.0, null)
 

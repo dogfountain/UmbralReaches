@@ -79,7 +79,7 @@ static func release() -> void:
 
 static func reserve(root: Node, _skip: PackedStringArray) -> void:
 	spots.clear()
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		if a == "--no-r37-east":
 			return
 	var space := (root as Node3D).get_world_3d().direct_space_state
@@ -166,7 +166,7 @@ static func _nearest_way(q: Vector2) -> Vector2:
 
 static func build(holder: Node3D) -> void:
 	built.clear()
-	if "--no-r37-east" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--no-r37-east" in OS.get_cmdline_user_args():
 		return
 	LK.ensure_mats()
 	var space := holder.get_world_3d().direct_space_state
@@ -565,7 +565,7 @@ static func _saltmarket(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 
 ## Called by village.gd (after the outposts): the hamlet's walking nodes, anchors and edges. Returns true if laid.
 static func hamlet(v: Node3D, space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Array) -> bool:
-	if not spots.has("saltmarket") or "--no-r37-east" in OS.get_cmdline_user_args():
+	if not spots.has("saltmarket") or (OS.is_debug_build() and "--no-r37-east" in OS.get_cmdline_user_args()):
 		return false
 	return Saltmarket.hamlet(v, space, node_xz, edges)
 

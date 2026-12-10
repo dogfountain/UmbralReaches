@@ -167,8 +167,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not ev.is_action_pressed("mount"):
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
-	if p == null or p.riding != null:
-		return
+	if p == null or p.riding != null or p.input_locked or p.is_hollowing():
+		return                                     # (a scene or the collapse: the key sent the horse running through both)
 	var st: Dictionary = Horse.state()
 	var b := String(st.get("ride", ""))
 	if b == "" or not (st.owned as Array).has(b):
@@ -233,7 +233,10 @@ func _restore_left(h: Node3D, b: String, space: PhysicsDirectSpaceState3D) -> vo
 	if v.size() < 3:
 		return
 	var at := Vector2(float(v[0]), float(v[1]))
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 90.0, at.y), Vector3(at.x, -40.0, at.y), Layers.WORLD))
+	# from just over the height it was left at, when the save has one (v[3], since 9 Dec): looked for from 90 m up, a horse left
+	# under a roof, an arch or a bridge came back standing on top of it
+	var top := float(v[3]) + 2.0 if v.size() > 3 else 90.0
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, top, at.y), Vector3(at.x, -40.0, at.y), Layers.WORLD))
 	if hit.is_empty():
 		return
 	h.global_position = hit.position

@@ -106,7 +106,7 @@ func _build() -> void:
 	_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(_right)
 	col.add_child(Med.rule())
-	var foot := _label("", 15, DIM)
+	var foot := _label("", 16, DIM)
 	_foot_l = foot
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(foot)

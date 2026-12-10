@@ -97,6 +97,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or player.skills_locked():
 		_cancel_charge()
 		_stop_cast(&"cancel", "broken off")
+		_hold_presses(delta)
 		return
 	_tick_cast(delta)
 	if not _input_ok():
@@ -197,7 +198,9 @@ func _cancel_charge() -> void:
 func _input_ok() -> bool:
 	if _swallow:
 		return false
-	return using_pad or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	# a free cursor's clicks are the cursor's, but the keys cast as they still move him (every menu that frees the mouse pauses this node)
+	return using_pad or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			or not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 
 
 ## Cooldown, gloom cost and flash. Returns true if the skill went off.
@@ -284,6 +287,21 @@ func press(i: int) -> bool:
 		return false
 	_refuse(i, "")
 	return false
+
+
+## A spell pressed while the staff is mid-swing or the guard is up was thrown away (the escape Step most of all, for up to
+## 0.66 s a swing): it is held for ARTS_BUFFER and goes off the tick the staff is free. The other locks (a mantle, hollowing,
+## a cutscene, a pull) still drop it, and the held presses run down while locked so an old one never fires late.
+const ARTS_BUFFER := 0.5
+func _hold_presses(delta: float) -> void:
+	for i in _buf.size():
+		_buf[i] = maxf(0.0, _buf[i] - delta)
+	if player == null or player.skills_locked_for_arts() or not _input_ok():
+		return
+	for i in slots.size():
+		var s := slots[i]
+		if s != null and s.trigger == Skill.Trigger.PRESS and InputMap.has_action(s.action) and Input.is_action_just_pressed(s.action):
+			_buf[i] = ARTS_BUFFER
 
 
 ## A held press goes off as soon as its slot is free; a charge only if its key is still down (a released tap would

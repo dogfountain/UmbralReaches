@@ -349,6 +349,7 @@ const COMBAT_PREFIX := ["hurt_", "parry_", "block_", "crit_", "school_", "kill_"
 
 
 ## The bus a cue plays on: the interface on UI, stingers on Stingers, the combat layer on Combat, everything else of the world's on World.
+## A great one's phase cue is a tell of the fight, so Combat: the Stingers bus follows the Music slider, and with the music off the turn was silent.
 static func bus_of(id: String) -> StringName:
 	var b := "World"
 	if id.begins_with("ui_") or UI_CUES.has(id):
@@ -360,6 +361,8 @@ static func bus_of(id: String) -> StringName:
 		for p2: String in COMBAT_PREFIX:
 			if id.begins_with(p2):
 				b = "Combat"
+		if id.begins_with("boss_") and id.ends_with("_phase"):
+			b = "Combat"
 	if AudioServer.get_bus_index(b) >= 0:
 		return StringName(b)
 	return &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"

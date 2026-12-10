@@ -171,7 +171,7 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 		# crept off its rest: the rest is kept on the bell and a strike replaces the last swing)
 		var b0: Transform3D = bell.get_meta(&"rest", bell.global_transform)
 		bell.set_meta(&"rest", b0)
-		var last: Variant = bell.get_meta(&"swing", null)
+		var last: Variant = bell.get_meta(&"swing") if bell.has_meta(&"swing") else null      # (a null default prints an engine error)
 		if last is Tween and (last as Tween).is_valid():
 			(last as Tween).kill()
 		bell.global_transform = b0

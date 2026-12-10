@@ -74,7 +74,7 @@ func _ready() -> void:
 	add_child(_light)
 	# the look is the real-FX kit's (core/vfx/real/skills/well_fx.gd): gather, flash and refraction ring, a dark column on the radius,
 	# a standing light-eating dip, the crack decal, orbiting motes; the heart (black, over the ground) stays this node's own
-	WellFx.open(global_position, radius, life, OPEN)
+	WellFx.open(global_position, radius, life, OPEN, _heart)       # its disc, funnel and seal ride the heart and go with it
 	StaffSfx.play("well_open", global_position + Vector3.UP, -2.0)
 
 
@@ -127,10 +127,11 @@ func _held() -> Array:
 
 
 func _drag() -> void:
-	var mark := _mark_tick <= 0.0
+	var held := _held()
+	var mark := _mark_tick <= 0.0 and not held.is_empty()     # a Mark is owed until something is held: a foe stepping out from behind a trunk is Marked at once, not a second late
 	if mark:
 		_mark_tick = 1.0
-	for e in _held():
+	for e in held:
 		var d := global_position - (e as Node3D).global_position
 		d.y = 0.0
 		var dist := d.length()
@@ -155,7 +156,7 @@ func _swallow() -> void:
 			continue
 		if shot.global_position.distance_to(global_position + Vector3.UP) > radius * 1.25:
 			continue
-		Vfx.arc(shot.global_position, global_position + Vector3.UP * 1.1, Color(1.4, 0.6, 3.0), 0.25, 0.2)
+		RealFx.strand(shot.global_position, global_position + Vector3.UP * 1.1, Color(1.4, 0.6, 3.0), 0.25)
 		shot.call("pop")
 		swallowed += 1
 
@@ -168,7 +169,7 @@ func ignite() -> void:
 	life += 1.0
 	_heart.set_instance_shader_parameter(&"heat", 1.0)
 	_light.light_color = Color(1.0, 0.5, 0.2)
-	WellFx.ignite(global_position, radius, life - (_t - OPEN) + 0.3)
+	WellFx.ignite(global_position, radius, life - (_t - OPEN) + 0.3, _heart)
 	StaffSfx.play("maelstrom", global_position + Vector3.UP, 0.0)
 	Combo.note("MAELSTROM", global_position + Vector3.UP * 2.6, Color(1.0, 0.6, 0.35), "the well burns")
 	_burn_tick = 0.0
@@ -185,7 +186,7 @@ func _collapse() -> void:
 			marks = int(e.call("take_marks"))
 			dmg += float(marks) * (SkillNova.MARK_DMG + mark_dmg)
 			if marks > 0:
-				Vfx.arc(at, _chest(e), Color(1.8, 1.0, 3.2), 0.28, 0.3)
+				RealFx.strand(at, _chest(e), Color(1.8, 1.0, 3.2), 0.28)
 		else:
 			dmg += COLLAPSE_PER_MARK * float(marks)
 		total += marks
@@ -202,13 +203,13 @@ func _collapse() -> void:
 				break
 			skip[t.get_instance_id()] = true
 			var to := _chest(t)
-			Vfx.arc(at, to, Color(2.0, 0.9, 3.4), 0.3, 0.25)
-			Vfx.burst(to, Color(2.0, 1.0, 3.4), {"count": 16, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -4.0, "trail": 0.06})
+			RealFx.strand(at, to, Color(2.0, 0.9, 3.4), 0.3)
+			RealFx.burst(to, Color(2.0, 1.0, 3.4), {"count": 16, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -4.0, "trail": 0.06})
 			t.call("add_mark", 1)
 			CombatState.strike(t, SHARD_DMG * power, &"umbral", _from())
 	if horizon and total >= 3:
 		Combo.note("DETONATION", at + Vector3.UP * 1.5, Color(0.85, 0.55, 1.0), "%d Marks" % total)
-	_heart.visible = false
+	_heart.queue_free()                  # its disc, funnel and seal dissolve with it
 	WellFx.collapse(global_position, radius, burning)
 	StaffSfx.play("well_collapse", at, 0.0)
 	if by and is_instance_valid(by) and by.global_position.distance_to(at) < 12.0 and by.has_method("kick"):

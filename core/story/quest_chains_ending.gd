@@ -75,11 +75,13 @@ const CONVS := {
 		"gone": {"say": "The road runs on.", "who": "", "next": ""}}},
 }
 
-## The credits: told at the keep after the verdict, in the world's own voice, as narration (no speaker). Tiers are the six verdicts.
+## The credits: told at the keep after the verdict, in the world's own voice, as narration (no speaker). Tiers are the verdicts, first match.
 const CREDITS := {
 	"verdict": [
 		["qp:aurel_edicts:follow,qp:horn_end:sung,qp:vow_cell:name", "It is a mercy, then. The door he held for you he has let go of, and he followed. The note in the skull is finished, and the woman in the wall has been called by her name. I did not think the valley had that in it. Sit. It is a very good night."],
 		["qp:aurel_edicts:follow,qp:horn_end:sung|qp:aurel_edicts:follow,qp:vow_cell:name|qp:aurel_edicts:follow,qp:vow_cell:bread", "It is nearly a mercy. He followed, and a good deal of what hung on him was let down gently. The rest, we will carry. We are good at carrying."],
+		# (he followed, and neither the horn nor the wall was let down gently: this fell through to the generic last line)
+		["qp:aurel_edicts:follow", "He followed. That is one mercy, and one is more than the valley looked for. The rest of what hung on him was not let down gently, or not let down at all. We will carry it as it lies. Sit. Drink."],
 		["qp:aurel_edicts:leave", "You left the stone as it was cut. That is a hard sort of fairness, and the best the valley could do. We will not forget what it says. We will not pretend it says what we wish."],
 		["qp:aurel_edicts:scratch,qp:horn_end:broke|qp:aurel_edicts:scratch,qp:vow_cell:break", "The third stone is a smear and the horn is broken and the wall is down. You have taken things out of the world that were holding it, and left it standing. I will not say it was wrong. I will say it was a great deal of silence."],
 		["qp:aurel_edicts:scratch", "You scratched the stone, and nobody will know what it said. It is a kind of freedom. It is also a kind of loneliness. We will bear it."],

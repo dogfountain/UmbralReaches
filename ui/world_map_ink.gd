@@ -133,7 +133,7 @@ func _wall() -> void:
 	var gates: Array = RealmLayout.MARCH_GATES
 	for sx in [-1, 1]:
 		var src: Array = RealmMarch.WALL_WEST if sx < 0 else RealmMarch.WALL_EAST
-		var gz: float = (gates[0] as Vector2).y
+		var gz: float = (gates[0 if sx < 0 else 1] as Vector2).y
 		var ruin_z0 := 1.0e9
 		var ruin_z1 := -1.0e9
 		for rn: Array in RealmMarch.RUINS:
@@ -142,8 +142,9 @@ func _wall() -> void:
 				ruin_z1 = float(rn[2])
 		var run := PackedVector2Array()
 		var runs: Array[PackedVector2Array] = []
-		var z := -112.0
-		while z <= 242.0:
+		var z := float((src[0] as Vector2).y)              # (the wall's own ends: it drew the old Realm's -112..242)
+		var z_end := float((src[src.size() - 1] as Vector2).y)
+		while z <= z_end:
 			var open := absf(z - gz) < 6.0 or (z > ruin_z0 and z < ruin_z1)
 			if open:
 				if run.size() > 1:

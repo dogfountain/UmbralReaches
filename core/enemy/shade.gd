@@ -32,7 +32,8 @@ const TEX := "res://art/models/aaa/shade/shade_%s_%s.png"
 const HOVER := 3.4              ## core height above the player's feet
 const REACH := 1.8              ## horizontal distance at which it takes you
 const PRESENCE_R := 14.0        ## camera tremor radius
-const SPEED := 6.0              ## between the wanderer's walk (4.5) and sprint (7.5): run to a light
+const SPEED := 5.4              ## midway between the wanderer's walk (4.05) and sprint (6.75): run to a light. It was 6.0 against 4.5 and 7.5,
+                                ## and stayed 6.0 when the wanderer was slowed to 90 % (W27), which halved the sprint's lead
 const SIZE := 3.3               ## the body against the 1.8 m humanoid the cloth rows were tuned on
 const LOD_END := [26.0, 60.0]   ## the model's LOD0 -> LOD1 -> LOD2 visibility ranges (m), dithered over LOD_FADE
 const LOD_FADE := 4.0
@@ -102,7 +103,7 @@ func _ready() -> void:
 	_take_model()
 	_build_hurtbox()
 	_whisper = AudioStreamPlayer3D.new()
-	_whisper.bus = &"Voices" if AudioServer.get_bus_index("Voices") >= 0 else &"SFX"     # a creature voice: compressed with the rest
+	_whisper.bus = &"Voices" if AudioServer.get_bus_index("Voices") >= 0 else &"SFX"     # a creature voice: SFX's compressor levels it
 	_whisper.name = "Whisper"
 	_whisper.stream = _whisper_loop
 	_whisper.unit_size = 3.0            # a murmur, not a presence: it falls off inside a few metres

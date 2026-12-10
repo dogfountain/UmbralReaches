@@ -81,6 +81,8 @@ static func sell(row_id: String) -> Dictionary:
 			return {"ok": false, "say": "That is not in the satchel."}
 		if _worn_uids().has(uid):
 			return {"ok": false, "say": "Take it off first."}
+		if String(p.get("legend", "")) != "":
+			return {"ok": false, "say": "No one will price a legend."}      # (salvage()'s rule: the fire refused one and any trader took it)
 		price = LootDB.sell_price_piece(p)
 		(st.bag as Array).erase(p)
 		entry = {"kind": "gear", "piece": p, "price": price}

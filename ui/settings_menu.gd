@@ -203,7 +203,7 @@ func _build_display(p: VBoxContainer) -> void:
 			Settings.fps_limit = Settings.FPS_CHOICES[i]
 		Settings.apply()
 		_later_refresh())
-	_native_btn = _check(p, "Full-Res Output (slow)", "Off: on 4K and Retina screens the frame is rendered at 1080p and scaled up once (the 3D is lower-res than that anyway). On: every pixel of the screen is rendered: sharper text, much slower.", func(v: bool) -> void:
+	_native_btn = _check(p, "Full-Res Output", "On: on 4K and Retina screens the picture and the text are drawn at every pixel of the screen (the 3D is upscaled to it). Off: the frame is drawn at 1080p and stretched once: a little faster, much softer.", func(v: bool) -> void:
 		Settings.native_output = v
 		Settings.apply()
 		_later_refresh())
@@ -669,7 +669,7 @@ func _pace_text() -> String:
 	var on := "Display %d · %d Hz" % [Settings.current_screen() + 1, hz]
 	var win := get_window().size
 	if Settings.native_output and win.y > int(Settings.OUTPUT_BASE.y * 1.15):
-		on += ". Full-Res Output renders %d x %d: expect far lower fps (V-Sync then halves it)" % [win.x, win.y]
+		on += ". Full-Res Output draws %d x %d" % [win.x, win.y]
 	var mac := OS.get_name() == "macOS"          # (30 Nov, UI-25: these lines said "macOS" on Windows and Linux too)
 	if cap == 0:
 		return "%s. Uncapped%s." % [on, (": macOS still shows at most %d frames a second here" % hz) if mac else ""]

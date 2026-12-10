@@ -79,7 +79,7 @@ func _ready() -> void:
 	slot = clampi(int(_slots_cfg().get_value("slots", "last", 1)), 1, SLOTS)
 	SaveDir.slot = slot
 	SAVE_PATH = SaveDir.path("savegame.cfg")
-	if not "--fresh" in OS.get_cmdline_user_args():
+	if not (OS.is_debug_build() and "--fresh" in OS.get_cmdline_user_args()):
 		load_game()
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: save_soon())
 	Events.seal_broken.connect(func(id: String) -> void:
@@ -141,6 +141,7 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 		return
 
 	var old_scene := get_tree().current_scene
+	var again := old_scene != null and old_scene.scene_file_path == path
 	var err := get_tree().change_scene_to_packed(packed)
 	if err != OK:
 		_fail_open("change_scene err=%s path=%s" % [err, path])
@@ -150,6 +151,12 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 	# only now: cleared before the load, a load that failed left the wanderer in the old night with no safe light at all
 	# (every lit fire still burning, none of them a refuge). The night that arrives registers its own after this.
 	LightGrid.clear()
+	Interiors.clear()                          # (9 Dec: it had no caller) the night left behind kept its rooms, and the next scene read them as its own indoors
+	if again:
+		# the same night begun again (the Deeper Night): the save still woke her at the last cycle's fire, and a death at this
+		# arrival point (player.gd takes it as her checkpoint). One place now.
+		checkpoints[path] = at
+		_save_missed = true
 	var arrived := await _wait_for_new_scene(old_scene, 30.0)
 	if not arrived:
 		_fail_open("timeout waiting for %s" % path)
@@ -510,6 +517,26 @@ func _migrate_spread() -> void:
 	var ash: Variant = systems.get("ash_mound")
 	if ash is Dictionary and String((ash as Dictionary).get("scene", "")) == main and (ash as Dictionary).get("at") is Vector3:
 		ash["at"] = RealmLayout.moved3(ash["at"])
+	# the wanderer's own hand on the map (17 Nov, before the spread) and the horse's remembered place were left in the old
+	# Realm: the trail and the cairns are flat [x, z, ...] (a break is -99999), a horse's place [x, z, heading]; the charcoal
+	# sketch is drawn again from the moved trail (its version is cleared)
+	for k: String in ["trail", "pins"]:
+		var flat: Variant = story.get(k)
+		if flat is Array or flat is PackedInt32Array:
+			for i in range(0, int(flat.size()) - 1, 2):
+				if int(flat[i]) != -99999:
+					var q := RealmLayout.moved2(Vector2(float(flat[i]), float(flat[i + 1])))
+					flat[i] = roundi(q.x)
+					flat[i + 1] = roundi(q.y)
+			story[k] = flat
+	story.erase("sketch_v")
+	var stable: Variant = systems.get("stable")
+	if stable is Dictionary and (stable as Dictionary).get("left") is Dictionary:
+		for spot: Variant in ((stable as Dictionary)["left"] as Dictionary).values():
+			if spot is Array and (spot as Array).size() >= 2:
+				var q2 := RealmLayout.moved2(Vector2(float(spot[0]), float(spot[1])))
+				spot[0] = roundi(q2.x)
+				spot[1] = roundi(q2.y)
 	print("SAVE migrated to the spread Realm (format 1 -> 2)")
 
 

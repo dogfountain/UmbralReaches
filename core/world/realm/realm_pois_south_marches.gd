@@ -83,7 +83,7 @@ static func reserve(root: Node) -> void:
 	breaches.clear()
 	gate_z.clear()
 	Parts.reset()
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		if a == "--no-r37-south":
 			return
 	var space := (root as Node3D).get_world_3d().direct_space_state
@@ -169,7 +169,7 @@ static func _ground_med(space: PhysicsDirectSpaceState3D, p: Vector2, r := 1.5) 
 
 static func build(holder: Node3D) -> void:
 	built.clear()
-	if "--no-r37-south" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--no-r37-south" in OS.get_cmdline_user_args():
 		return
 	var t0 := Time.get_ticks_msec()
 	var space := holder.get_world_3d().direct_space_state
@@ -987,6 +987,7 @@ static func _spillway_and_fall(h: Node3D, space: PhysicsDirectSpaceState3D, wc: 
 		mist.emitting = true
 	var snd := AudioStreamPlayer3D.new()
 	snd.name = "FallRoar"
+	snd.bus = &"Ambience"                  # (the one player in the tree with no bus: on Master, no slider silenced it)
 	snd.stream = WellRush.rush()
 	snd.volume_db = -6.0
 	snd.unit_size = 9.0

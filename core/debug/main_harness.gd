@@ -29,8 +29,10 @@ var _walk_rec := ""
 var _walk_frames := 36
 
 
-## True when any harness flag is among the user args.
+## True when any harness flag is among the user args (never in a release export: the editor and debug builds only).
 static func wanted(args: PackedStringArray) -> bool:
+	if not OS.is_debug_build():
+		return "--boot-only" in args  # the pack's load timing (umbral-pack) runs a release binary
 	for a in args:
 		for f in FLAGS:
 			if a == f or (f.ends_with("=") and a.begins_with(f)):
@@ -39,7 +41,7 @@ static func wanted(args: PackedStringArray) -> bool:
 
 
 func start(args: PackedStringArray) -> void:
-	_args = args
+	_args = args if OS.is_debug_build() else PackedStringArray(["--boot-only"])      # a release build runs only the boot timing, never --walk-rec= & co
 	_player = night._player
 	for a in _args:
 		if a.begins_with("--walk-rec="):

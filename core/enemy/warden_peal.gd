@@ -1,6 +1,7 @@
 extends RefCounted
-## The Founder's peal as the Ascended Warden wakes. The door needs one bell; every bell answered after it is a hand off
-## him: a bell lifted out and carried to the Keg costs him 5% of his life, a bell rung where it hangs 3%. When he
+## The Founder's peal as the Ascended Warden wakes. The door needs one bell; every bell answered, the door's own with it
+## (hold_factor counts them all), is a hand off him: a bell lifted out and carried to the Keg costs him 5% of his life, a
+## bell rung where it hangs 3%, so all eight carried are 40% (the floor) and all eight rung 24%. When he
 ## wakes the wanderer hears them come in, one by one, from the bottom up: each bell the night answered rings once (the bell's
 ## own name, rung or carried, the stroke a step higher than the last), then Aurel's wake line. No bells and the sky is silent.
 ## Called by ascended_warden.gd at the wake. No class_name.
@@ -28,7 +29,7 @@ static func scene(boss: Node, carried: int, rung: int, attuned: bool, words: Arr
 	var t := FIRST
 	var step := 0
 	for id: String in Chains.BELLS:
-		var p := QuestBook.pick(id)
+		var p := QuestBook.pick(id) if carried + rung > 0 else ""       # (none counted: a Deeper Night, whose peal is spent)
 		if p == "":
 			continue
 		var nm := String((Chains.QUESTS[id] as Dictionary).get("name", "A bell"))

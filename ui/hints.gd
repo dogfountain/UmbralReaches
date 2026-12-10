@@ -23,7 +23,7 @@ const SYSTEM := {
 }
 ## system -> the one lesson for it. Facts: Gloom at gloom_max makes a Shade and a lit fire drains it and unmakes the Shade
 ## (player_vitals.gd); every lit fire's iron post is a road stop and the map takes the road from within 9 m of a lit fire, the toll
-## grows with the distance (world_map_travel.gd, fire_road.gd toll); a gallop is 11.5-14 m/s against the 7.5 m/s sprint
+## grows with the distance (world_map_travel.gd, fire_road.gd toll); a gallop is 11.5-14 m/s against the 6.75 m/s sprint
 ## (horse_db.gd, player.gd); the Count opens with its key, and from the fire for six seconds after a camp (tally_panel.gd).
 const WORDS := {
 	"gloom": "The Gloom fills away from light. Full, it takes shape and hunts you. Firelight drains it.",

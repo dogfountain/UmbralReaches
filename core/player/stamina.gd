@@ -70,17 +70,17 @@ func spend(cost: float) -> bool:
 		_flash = 1.0
 		_flash_good = false
 		return false
-	drain(cost)
+	drain(cost, false)                 # borrowed Breath empties the meter; it does not stumble the roll it just paid for
 	return true
 
 
 ## Take `amount` whatever is left (a guarded blow, the glide): empty means winded.
-func drain(amount: float) -> void:
+func drain(amount: float, winds := true) -> void:
 	if amount <= 0.0:
 		return
 	breath = maxf(0.0, breath - amount)
 	_delay = BREATH_DELAY
-	if breath <= 0.0 and not winded:
+	if winds and breath <= 0.0 and not winded:
 		winded = true
 		_flash = 1.0
 		_flash_good = false

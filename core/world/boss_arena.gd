@@ -132,6 +132,30 @@ class RingWard extends Node3D:
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		Sfx.chime("boss", (p.global_position if p != null else global_position) + Vector3.UP, 0.0)
 
+	## Built on the approach (BossArena._warm_step, in the physics window), not in the pull's frame (the rim's rays, a
+	## box per panel and the mesh landed in the pull), inert until close(); the veil drawn once as a speck on the rim and
+	## by the lens, so its pipelines (the room's light state and the lantern's) are made then too.
+	func prebuild(cam: Camera3D) -> void:
+		if _body != null:
+			return
+		_build()
+		_body.collision_layer = 0
+		_body.process_mode = Node.PROCESS_MODE_DISABLED
+		var box := _vis.mesh.get_aabb()
+		var tiny := Basis.IDENTITY.scaled(Vector3.ONE * (0.01 / maxf(box.get_longest_axis_size(), 0.01)))
+		var at: Array[Vector3] = [global_position + Vector3(box.end.x, box.get_center().y, 0.0)]     # on the rim: the room's lights
+		if cam != null:
+			at.append(cam.global_position - cam.global_basis.z * 3.0)                                   # by the lens: the lantern's
+		for p in at:
+			var sp := MeshInstance3D.new()
+			sp.mesh = _vis.mesh
+			sp.material_override = _vis.material_override
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(sp)
+			sp.global_transform = Transform3D(tiny, p - tiny * box.get_center())
+			get_tree().create_timer(0.25, false, true).timeout.connect(sp.queue_free)
+
 	func reopen() -> void:
 		release()
 
@@ -373,7 +397,11 @@ func _warm_step(i: int) -> void:
 			return
 		_stage_boss()                           # the boss itself, built now and held for the pull
 	else:
-		_stage_draw()                           # its first draw (the pipelines), as a speck in front of the lens
+		_stage_draw(i - WARM_STAGES - 1)        # its first draws (the pipelines), as a speck: by the lens, at home, far
+	if i == WARM_STAGES + 2:
+		for g in _all_gates():
+			if g is RingWard:
+				(g as RingWard).prebuild(get_viewport().get_camera_3d())
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	if ms > 4.0:
 		print("BOSSWARM %s step %d %.1f ms" % [boss_id, i, ms])
@@ -402,9 +430,11 @@ func _stage_boss() -> void:
 	_staged = e
 
 
-## The staged boss's first draw: a speck 3 m in front of the camera for a beat (a culled thing compiles nothing), then
-## home again. The health plate is sized in metres by its shader, so it stays hidden for the beat.
-func _stage_draw() -> void:
+## The staged boss's first draw: a speck for a beat (a culled thing compiles nothing), then home again. The health plate
+## is sized in metres by its shader, so it stays hidden for the beat. Each light state it is drawn under is a pipeline of
+## its own (pipeline_warm.gd): `where` 0 is 3 m in front of the lens (the lantern's soft light on it), 1 at its own
+## spawn (the room's lights and projectors, as in the fight), 2 at 20 m (out of the lantern's reach: plain).
+func _stage_draw(where := 0) -> void:
 	var e := _staged
 	if e == null or not is_instance_valid(e) or _active:
 		return
@@ -414,7 +444,10 @@ func _stage_draw() -> void:
 		plate.visible = false
 	var cam := get_viewport().get_camera_3d()
 	e.scale = Vector3.ONE * 0.01
-	e.global_position = (cam.global_position - cam.global_basis.z * 3.0) if cam != null else boss_at + Vector3.UP * 8.0
+	if where == 1 or cam == null:
+		e.global_position = boss_at + Vector3.UP * 1.0
+	else:
+		e.global_position = cam.global_position - cam.global_basis.z * (3.0 if where == 0 else 20.0)
 	e.visible = true
 	get_tree().create_timer(WARM_GAP, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(e) and e == _staged:
@@ -580,6 +613,12 @@ func _on_killed(e: Node) -> void:
 		_held = false                       # slain while held (a bolt in flight): finish the fight properly
 		_freeze(false)
 	_active = false
+	# its summons fall with it (only the Abbot's own _die did this: the other four left theirs fighting on in a won arena,
+	# and they are built unleashed, so they followed the wanderer out of it)
+	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
+		var add := n as Enemy
+		if add != null and add != _boss and add.get_meta(&"summoned_by", "__") == boss_id:
+			(func() -> void: BossKit.fell(add)).call_deferred()
 	# the death line (each _die emotes before Enemy._die emits this, in the same tick) stays up its 5 s: freeing its layer
 	# here deleted it before a frame was drawn, so no one ever read a great one's last words (30 Nov: audit EN-2)
 	_hide_bar(true)

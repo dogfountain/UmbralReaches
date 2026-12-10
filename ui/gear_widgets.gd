@@ -44,7 +44,7 @@ static func chip(text: String, cb: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	b.custom_minimum_size = Vector2(0, 38)
 	b.add_theme_font_override("font", UIType.title())
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_color_override("font_color", QUIET)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", Med.GILT)
@@ -97,7 +97,7 @@ static func action(name: String, key: String, cb: Callable) -> Button:
 	var kc := badge(key, 14)
 	kc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(kc)
-	var sub := label("", 15, QUIET)
+	var sub := label("", 16, QUIET)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sub)

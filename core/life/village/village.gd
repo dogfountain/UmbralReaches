@@ -248,6 +248,9 @@ func _build() -> void:
 	Events.boss_slain.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))      # (a restoration's rays: on the tick)
 	Events.seal_broken.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: _later_refresh())
+	# a task that moves on changes who is where (Iorweth's six stages are `when` q:/qat:): only a boss, a seal or a brazier
+	# looked again, so his next stage never stood where the task sent you
+	Events.quest_changed.connect(func(_id: String, _s: int, _d: bool) -> void: _later_refresh())
 	VAudio.prewarm()
 	(load("res://core/npc/npc_voice.gd") as GDScript).call("prewarm")   # every voice family, behind the loading screen
 	build_ms = Time.get_ticks_msec() - t0
@@ -453,6 +456,7 @@ static func warm_start() -> Dictionary:
 	for look: Dictionary in RoamEvents.PILGRIMS:
 		warm.append(look.duplicate())
 	warm.append_array(WayfarerDB.rig_looks())         # the roads' people (core/life/wayfarers)
+	warm = warm.filter(func(o: Dictionary) -> bool: return Rig.FolkModel.body_of(o) == &"")      # (an authored body has no mesh to build)
 	return DwarfRig.warm_begin(warm, func() -> Node: return Rig.new(), Rig.SELF_V)
 
 
@@ -463,8 +467,13 @@ func _prewarm_rigs() -> void:
 	await DwarfRig.warm_finish(h, get_tree())
 
 
+var _gone: Array = []                  ## ids whose `when` no longer holds: freed by the 1 s tick once out of the wanderer's sight
+
 func _spawn_present() -> void:
 	var everyone := cast_all()
+	for vid: String in villagers:          # (a `when` of the moment, "@...", is a bark's kind: never a reason to leave)
+		if everyone.has(vid) and not _gone.has(vid) and not String((everyone[vid] as Dictionary).get("when", "")).contains("@") and not _present(vid):
+			_gone.append(vid)
 	for id: String in everyone:
 		if villagers.has(id) or not _present(id):
 			continue
@@ -552,6 +561,14 @@ func _process(delta: float) -> void:
 					_pending[id2] = true
 				(villagers[id2] as Node).set("hurry", 1.9 if (m == "danger" or now) else 1.0)
 		_danger = hot
+		var cam := get_viewport().get_camera_3d()
+		for gid: String in _gone.duplicate():
+			var gv := villagers.get(gid) as Node3D
+			if gv == null or cam == null or cam.global_position.distance_to(gv.global_position) > 60.0 or not cam.is_position_in_frustum(gv.global_position + Vector3.UP):
+				_gone.erase(gid)
+				villagers.erase(gid)
+				if gv != null:
+					gv.queue_free()
 	# a few a frame: at a change of phase all ~85 people began their next routine in one frame (each a walk planned over the
 	# network, villager.gd _walk_to), every few minutes; the rest begin in the next frames
 	var begun := 0

@@ -33,7 +33,7 @@ const DEFS := {
 	"lantern": [3, "Hearth", "Lantern-Bearer", "While you ride or carry a parcel, the Gloom gathers two fifths slower."],
 	"emberroad": [3, "Road", "Kin of the Ember Road", "The Ember Road sets you down clean: Gloom gone, Wounds mended."],
 	"unburdened": [3, "Rift", "The Unburdened Dead", "Every twenty-fifth foe you put down mends all your Wounds."],
-	"spoils": [4, "Hearth", "Keeper's Spoils", "For three minutes after a great one falls, every kill gives twice the memory."],
+	"spoils": [4, "Hearth", "Keeper's Spoils", "For three minutes after a great one falls, every kill leaves 3 more of its memory."],
 	# (30 Nov, SYS-10: "Cartographer's Eye" (level 25) paid for countries first walked, mostly walked by then, and "Keeper of
 	# the Door" (level 30, the Deeper Night's) paid for bells, which do not ring again. Both pay for what comes back now.)
 	"bounty": [4, "Road", "Bounty-Taker", "Every named foe you put down (an elite or a rare) clears the dark from you and mends you whole. In the Deeper Night they all walk again."],

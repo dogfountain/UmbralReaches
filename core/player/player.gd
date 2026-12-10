@@ -334,6 +334,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## [interact], on the physics tick after the press (physics runs on its own thread; single-threaded, at once).
 func _interact_pressed() -> void:
+	if _hollowing:
+		return                                             # (the collapse: he kindled, bought, talked and mounted through it)
 	if riding != null and (_interact_target == null or _interact_target == riding):
 		mount.get_down(true)                               # on horseback [interact] gets down, whatever the sensor found
 	elif not (_interact_target == null and _grapple != null and _grapple.try_fire()):
@@ -362,15 +364,16 @@ func _process(delta: float) -> void:
 			_lock_flick_t = 0.4
 		look = Vector2.ZERO
 	var mag := look.length()
-	_look_hold = _look_hold + delta if absf(look.x) > 0.9 else 0.0
+	var real := delta / maxf(Engine.time_scale, 0.05)       # the stick turns in real time, as the mouse does: a slowed world (TimeSlow) slowed a pad's look with it
+	_look_hold = _look_hold + real if absf(look.x) > 0.9 else 0.0
 	if mag > 0.15:
 		_recentre = false
 		# r29: a response curve (fine aim near the centre, full speed at the rim) and, held hard
 		# over, a turn that speeds up so a 180 doesn't take 1.2 s
 		look = look / mag * pow(clampf((mag - 0.15) / 0.85, 0.0, 1.0), 1.25)     # the deadzone eases in: no step up to the curve
 		var boost := 1.0 + 0.6 * smoothstep(0.05, 0.6, _look_hold)
-		_yaw -= look.x * stick_sensitivity * boost * delta
-		_pitch = clampf(_pitch - look.y * stick_sensitivity * 0.8 * delta * (-1.0 if invert_y else 1.0), pitch_min, pitch_max)
+		_yaw -= look.x * stick_sensitivity * boost * real
+		_pitch = clampf(_pitch - look.y * stick_sensitivity * 0.8 * real * (-1.0 if invert_y else 1.0), pitch_min, pitch_max)
 	var body_xf := get_global_transform_interpolated()
 	# grass parts around the body where it is DRAWN (r29: set on the tick, the parting stepped at 60 Hz)
 	RenderingServer.global_shader_parameter_set("push_pos", body_xf.origin)
@@ -434,6 +437,9 @@ func _physics_process(delta: float) -> void:
 	_regrab = maxf(0.0, _regrab - delta)              # (counted here, before the states that return early: L-25, 30 Nov)
 	_roll_cd = maxf(0.0, _roll_cd - delta)
 	_kick_lock = maxf(0.0, _kick_lock - delta)
+	evasion.read_dodge(delta)                         # (before the states that return early: a dodge pressed in a mantle or a vault was never read)
+	if (_mantle_t >= 0.0 or _vault_t >= 0.0) and not input_locked and Input.is_action_just_pressed("jump"):
+		_buffered_jump = jump_buffer                    # and a jump pressed in one: he hops as he comes off it
 	evasion._tick_unseen()
 	_combat_t = maxf(0.0, _combat_t - delta)
 	if _mantle_t >= 0.0:
@@ -488,20 +494,8 @@ func _physics_process(delta: float) -> void:
 	if _vault_t >= 0.0:
 		traversal._tick_vault(delta)
 		return
-	_dodge_buf = maxf(0.0, _dodge_buf - delta)
-	if not _hollowing and not input_locked:
-		if Input.is_action_just_pressed("dodge"):
-			# (30 Nov: a pad's B is the dodge and the slide: at a run, or in the air, the press is the slide's)
-			if Input.is_action_just_pressed("slide"):
-				if locomotion.slide_takes_press(Vector2(velocity.x, velocity.z).length()):
-					pass
-				else:
-					_slide_latch = true                  # the roll had this press: held on, it does not slide after it
-					_dodge_buf = DODGE_BUFFER
-			else:
-				_dodge_buf = DODGE_BUFFER
-		if _dodge_buf > 0.0 and evasion._try_dodge(wish):
-			_dodge_buf = 0.0                         # a press a hair early still rolls when the cooldown ends
+	if not _hollowing and not input_locked and _dodge_buf > 0.0 and evasion._try_dodge(wish):
+		_dodge_buf = 0.0                         # a press a hair early still rolls when the cooldown ends
 	_slide_cd = maxf(0.0, _slide_cd - delta)
 	_land_slow = move_toward(_land_slow, 0.0, delta * 2.2)
 	if not Input.is_action_pressed("slide"):
@@ -717,7 +711,7 @@ var _look_t := 0.0
 var _jump_cut_t := 0.0
 var _stick_armed := true
 var _dodge_buf := 0.0
-const DODGE_BUFFER := 0.12
+const DODGE_BUFFER := 0.3                 ## as long as ROLL_CD: a press inside the roll's own cooldown rolls when it ends (0.12 dropped its first 0.18 s)
 const JUMP_CUT_V := 2.2                  ## a released jump eases its rise down to this
 var _look_foe: Enemy
 var _sprint_held := false

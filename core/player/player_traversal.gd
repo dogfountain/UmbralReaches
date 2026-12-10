@@ -17,6 +17,7 @@ var _hang_top := 0.0
 var _hang_t := 0.0
 var _hang_push := 0.0
 var _hang_jump_buf := false
+var _hang_held := false           ## the ledge test passed where he caught it: it is asked again every tick (_tick_hang)
 var _climb_from := Vector3.ZERO
 var _climb_to := Vector3.ZERO
 var _climb_len := Player.CLIMB_TIME
@@ -107,8 +108,8 @@ func _try_grab(wish: Vector3) -> bool:
 		return false
 	var lip_p: Vector3 = lip.position
 	var hang_pos := Vector3(lip_p.x, top - Player.HANG_DROP, lip_p.z) + nf * Player.WALL_GAP
-	if not player.locomotion._fits(hang_pos):
-		return false
+	if not player.locomotion._fits(hang_pos) or _climb_spot(hang_pos, nf, top) == Vector3.INF:
+		return false                                   # (no room to hang, or none to stand on its top: he hung there with no way up)
 	_start_hang(hang_pos, nf, top)
 	CueBank.play_at("grab_clink", player.global_position + Vector3.UP, 0.0)       # a hand on the ledge, the breath of the effort
 	return true
@@ -126,6 +127,7 @@ func _start_hang(pos: Vector3, nf: Vector3, top: float) -> void:
 	_hang_t = 0.0
 	_hang_jump_buf = false
 	_hang_push = 0.0
+	_hang_held = _ledge_at(pos, false)
 	player._grounded = false
 	player._jump_rising = false
 	player._air_jumps_left = player.air_jumps
@@ -141,6 +143,10 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	player._tick_always(delta)
 	_hang_t += delta
 	player.velocity = Vector3.ZERO
+	# only the wall and its top are asked again, not whether the capsule is clear: a person or a horse walking into him is no reason to let go
+	if _hang_held and not _ledge_at(player.global_position, false):
+		_let_go(0.0)                                 # the ledge has gone from under the hands (a lift's cage moved on; he hung on in the air): he drops
+		return
 	var along := _hang_n.cross(Vector3.UP).normalized()
 	var lat := wish.dot(along) if wish.length_squared() > 0.04 else 0.0
 	var into := wish.dot(-_hang_n) if wish.length_squared() > 0.04 else 0.0
@@ -178,9 +184,10 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	player._air_base = player.global_position.y
 
 
-## Is the ledge still under the hands (and the wall still there) with the body at `pos`?
+## Is the ledge still under the hands (and the wall still there) with the body at `pos`? `fit`: and is there room for the capsule
+## (a shimmy step asks; the body's own place does not).
 
-func _ledge_at(pos: Vector3) -> bool:
+func _ledge_at(pos: Vector3, fit := true) -> bool:
 	var face := player.locomotion._ray(pos + Vector3.UP * (Player.HANG_DROP - 0.12), pos + Vector3.UP * (Player.HANG_DROP - 0.12) - _hang_n * (Player.WALL_GAP + 0.3))
 	if face.is_empty():
 		return false
@@ -188,7 +195,7 @@ func _ledge_at(pos: Vector3) -> bool:
 	var top := player.locomotion._ray(Vector3(over.x, _hang_top + 0.3, over.z), Vector3(over.x, _hang_top - 0.3, over.z))
 	if top.is_empty() or absf((top.position as Vector3).y - _hang_top) > 0.12:
 		return false
-	return player.locomotion._fits(pos)
+	return not fit or player.locomotion._fits(pos)
 
 
 func _let_go(push: float) -> void:
@@ -215,20 +222,25 @@ func _hang_kick(wish: Vector3) -> void:
 	Sfx.play(Player.SFX_JUMP, player.global_position + Vector3.UP * 1.5, -6.0)
 
 
-## From the hang up onto the ledge, if there is room to stand up there.
+## Where a climb from a hang at `from` (`nf` out of the wall, the ledge's top at `top`) would stand him: well onto the top if
+## it is deep, else on the wall's crown (then it's a balance). INF: no room to stand up there. The grab asks it too.
 
-func _try_climb() -> bool:
-	# stand well onto the top if it is deep, else on the wall's crown (then it's a balance)
-	var stand := Vector3.INF
+func _climb_spot(from: Vector3, nf: Vector3, top: float) -> Vector3:
 	for depth: float in [0.42, 0.3, 0.2]:
-		var on := Vector3(player.global_position.x, _hang_top, player.global_position.z) - _hang_n * (Player.WALL_GAP + depth)
+		var on := Vector3(from.x, top, from.z) - nf * (Player.WALL_GAP + depth)
 		var deck := player.locomotion._ray(on + Vector3.UP * 0.4, on + Vector3.DOWN * 0.3)
 		if deck.is_empty() or (deck.normal as Vector3).y < 0.7:
 			continue
 		var at: Vector3 = (deck.position as Vector3) + Vector3.UP * 0.03
 		if player.locomotion._fits(at):
-			stand = at
-			break
+			return at
+	return Vector3.INF
+
+
+## From the hang up onto the ledge, if there is room to stand up there.
+
+func _try_climb() -> bool:
+	var stand := _climb_spot(player.global_position, _hang_n, _hang_top)
 	if stand == Vector3.INF:
 		return false
 	player._hang = false

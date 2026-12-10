@@ -32,7 +32,7 @@ void fragment() {
 	float thin = mix(0.3, 1.0, pow(1.0 - ndv, 1.4)) + swell * 0.6;
 	float beat = 0.8 + 0.2 * sin(TIME * 3.0 + opos.y * 8.0);
 	ALBEDO = mix(skin, skin * 0.25, vein);
-	ROUGHNESS = 0.32;
-	SPECULAR = 0.5;
+	ROUGHNESS = 0.78;     // (round 3, F-04) a damp membrane, not a glass ball: no hard highlight
+	SPECULAR = 0.12;
 	EMISSION = glow * energy * thin * beat * (1.0 - vein * 0.85);
 }

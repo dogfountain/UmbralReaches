@@ -43,6 +43,7 @@ varying vec3 opos;
 varying flat int mat_id;
 varying flat vec4 mat_p;       // tile u, tile v, roughness, normal depth (per material layer)
 varying flat float mat_spec;
+varying flat float smooth_f;   // UV2.y: a smooth part (a tankard's hoops, its foam): no detail normal, the detail albedo all but flat
 
 // Per-layer constants, looked up once per vertex. Global const arrays leaked their shader at quit
 // (Godot keeps the arrays' names: "2 RID allocations of type DummyShader were leaked at exit").
@@ -71,6 +72,7 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	opos = VERTEX;
+	smooth_f = UV2.y;
 	mat_id = clamp(int(UV2.x + 0.5), 0, 9);
 	vec4 p;
 	float sp;
@@ -83,6 +85,9 @@ void fragment() {
 	int m = clamp(mat_id, 0, 9);
 	vec3 uvw = vec3(UV.x * mat_p.x, UV.y * mat_p.y, float(m));
 	vec4 d = texture(detail_albedo, uvw);
+	if (smooth_f > 0.5) {
+		d = mix(vec4(0.5), d, 0.08);
+	}
 	vec3 base = to_linear(COLOR.rgb);
 	if (m != 8 && m != 5) {
 		base = mix(vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), base, chroma * (m == 0 ? skin_chroma : 1.0));
@@ -103,7 +108,7 @@ void fragment() {
 	}
 	ALBEDO = cl_wear_albedo(cl_albedo(base * mix(vec3(1.0), d.rgb * 2.0, detail_mix * (m == 0 ? 0.9 : 1.0)), m == 8 ? 1.0 : COLOR.a, opos), wear);
 	NORMAL_MAP = texture(detail_normal, uvw).rgb;
-	NORMAL_MAP_DEPTH = mat_p.w;
+	NORMAL_MAP_DEPTH = smooth_f > 0.5 ? 0.0 : mat_p.w;
 	ROUGHNESS = cl_wear_rough(clamp(mat_p.z + (d.a - 0.5) * 0.5, 0.04, 1.0), wear);
 	if (m == 0) {
 		ROUGHNESS = cl_skin_rough(ROUGHNESS, opos);

@@ -141,7 +141,10 @@ func _close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("toggle_settings"):
+	# (9 Dec) the foot says Enter / A is done, and the slider that holds the focus has no use for them: only Esc and B closed the
+	# card. On a button (As Made, Done) the press is still the button's.
+	var accept := event.is_action_pressed("ui_accept") and not (get_viewport().gui_get_focus_owner() is Button)
+	if accept or event.is_action_pressed("ui_cancel") or event.is_action_pressed("toggle_settings"):
 		_close()
 		get_viewport().set_input_as_handled()
 

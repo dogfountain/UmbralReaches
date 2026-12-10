@@ -231,7 +231,7 @@ func _rebuild() -> void:
 		var sub := Label.new()
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.add_theme_font_override("font", _font)
-		sub.add_theme_font_size_override("font_size", 15)
+		sub.add_theme_font_size_override("font_size", 16)
 		sub.add_theme_color_override("font_color", QUIET)
 		sub.position = Vector2(74, 34)
 		sub.text = _sub(e, q)

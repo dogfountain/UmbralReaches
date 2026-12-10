@@ -68,7 +68,7 @@ func setup(w: Node, seed_v: int) -> void:
 	_rng.seed = seed_v * 31 + 7
 	WxState.reset()
 	_forecast()
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):      # (dev switches: not in a release export)
 		if a.begins_with("--wx="):                 # renders and debugging: begin one kind at the camera at once, at its peak
 			force(a.trim_prefix("--wx="))
 		elif a.begins_with("--wx-only="):

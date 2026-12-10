@@ -52,8 +52,8 @@ func _init() -> void:
 	mass = 1.4
 	# r31: an ember-knot between the shoulder blades -- the guard's back is where it breaks
 	weak_socket = "chest"
-	weak_offset = Vector3(0.0, 0.04, 0.16)
-	weak_r = 0.085
+	weak_offset = Vector3(0.0, 0.04, 0.115)    # sunk into the ribs (round 3, F-03)
+	weak_r = 0.07
 
 
 func voice_family() -> String:

@@ -24,6 +24,7 @@ var want := ""
 var _voices: Array = []                 ## [{id, players: {stem: AudioStreamPlayer}, k: 0..1 (the voice's own fade), goal: 0|1}]
 var _switch_at := 0.0                   ## seconds (engine time) at which the pending suite starts, or 0
 var _levels := {}
+var _left_at := {}                      ## suite id -> seconds into it when its voice was last stopped
 var _idle := 0.0
 var _region: AudioStreamPlayer
 var _region_id := ""
@@ -164,8 +165,11 @@ func _start(id: String) -> void:
 		p.volume_db = -80.0
 		add_child(p)
 		players[stem] = p
+	# back in on the bar it was stopped in: a suite silent IDLE_STOP_S under a great one's theme came back from bar 1 every time
+	var bs := MusicBank.bar_sec(id)
+	var from := floorf(float(_left_at.get(id, 0.0)) / bs) * bs
 	for p: AudioStreamPlayer in players.values():
-		p.play()                                            # all in one frame: the stems cannot drift
+		p.play(from)                                        # all in one frame, from one place: the stems cannot drift
 	_voices.append({"id": id, "players": players, "k": 0.0, "goal": 1.0, "db": {}})
 
 
@@ -194,5 +198,6 @@ func _update(dt: float) -> void:
 func _free_voice(v: Dictionary) -> void:
 	for p: AudioStreamPlayer in (v["players"] as Dictionary).values():
 		if is_instance_valid(p):
+			_left_at[v["id"]] = p.get_playback_position()
 			p.stop()
 			p.queue_free()

@@ -125,7 +125,7 @@ static func _footprint(d: Dictionary) -> Rect2:
 
 static func reserve(root: Node) -> void:
 	spots.clear()
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		if a == "--no-r37-west":
 			return
 	var space := (root as Node3D).get_world_3d().direct_space_state

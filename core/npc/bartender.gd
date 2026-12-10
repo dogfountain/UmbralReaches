@@ -217,6 +217,7 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 	var jaw := 0.0
 	# legs: the shared heel-toe gait while walking; a weight shift at rest
 	rig.reset()
+	rig.walk = w                      # (the body's captured stride over the legs: folk_model.gd _carry)
 	var drop := Life.walk_legs(rig, gp, w, 0.38, 0.95, 0.022)
 	rig.position = Vector3(sway * 0.012 * (1.0 - w), drop, 0)
 	if w < 0.5:

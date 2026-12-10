@@ -362,9 +362,14 @@ func _end(won: bool) -> void:
 		_who.queue_free()
 	_who = null
 	_home = Vector3.INF
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	for e in _foes:
 		if is_instance_valid(e) and not won:
 			(e as Node3D).set_meta(&"roam", "")
+			# an event nobody answered left its foes awake, drawn and ticking for the rest of the night (about twenty
+			# an hour): out of the wanderer's sight they go with it; in sight they stay and fight
+			if _out_of_view((e as Node3D).global_position, pl):
+				(e as Node3D).queue_free()
 	_foes.clear()
 	kind = ""
 	_wait = _rng.randf_range(EVERY.x, EVERY.y) / ReachState.pressure()      # the dark presses harder act by act

@@ -11,6 +11,20 @@ const ASH_MOUND := preload("res://core/player/ash_mound.gd")
 const Hints := preload("res://ui/hints.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Stamina := preload("res://core/player/stamina.gd")
+const NightReg := preload("res://core/world/night_life/night_registry.gd")
+
+## The night deepens (9 Dec: the night's clock changed the sky and nothing else). The open dark gathers at its plain rate
+## through dusk, up to NIGHT_DEEP times it from midnight, and eases back before the grey of dawn. A fire's drain is untouched.
+const NIGHT_DEEP := 1.35
+static func night_gather() -> float:
+	var c := NightReg.clock
+	return 1.0 + (NIGHT_DEEP - 1.0) * smoothstep(0.12, 0.6, c) * (1.0 - smoothstep(0.9, 1.0, c))
+
+## The dark he carries gives him away (9 Dec: no foe read the Gloom at all): a sleeping foe's waking range is times this,
+## 1.0 with the bar empty up to 1 + GLOOM_SCENT with it full (Enemy's IDLE look; the weather's sight and hearing still apply).
+const GLOOM_SCENT := 0.4
+static func scent(p: Player) -> float:
+	return 1.0 if p == null else 1.0 + GLOOM_SCENT * clampf(p.gloom / maxf(p.gloom_max, 1.0), 0.0, 1.0)
 
 var _gloom_zone_t := 0.0
 var _in_rift := false
@@ -40,6 +54,7 @@ func lava_burn(amount: float, star := false) -> void:
 	var from := player.global_position
 	add_wounds(amount)                        # r35: lava wounds (it filled the Gloom before the split)
 	Events.player_hurt.emit(amount, from)
+	player.mount.get_down()                   # (from the saddle the horse's drive put him back in it each tick)
 	player.traversal._end_traverse()
 	Vfx.burst(from + Vector3.UP * 0.6, Color(0.75, 0.62, 1.7) if star else SpellFx.EMBER_HOT, {"count": 50, "life": 0.7, "speed": Vector2(3.0, 8.0), "size": 0.05, "gravity": -8.0, "trail": 0.08, "dir": Vector3.UP, "spread": 50.0})
 	player.locomotion._end_slide()
@@ -150,7 +165,7 @@ func _update_gloom(delta: float) -> void:
 		player.ward_drain_left = maxf(0.0, player.ward_drain_left + rate * delta)
 	else:
 		var sprinting := (player._sprint_held and player._run_blend > 0.6 and player._grounded) or player._sliding   # a slide is as loud (WAN-16)
-		rate = Player.place_gather(rate, _in_fight, sprinting)
+		rate = Player.place_gather(rate, _in_fight, sprinting) * night_gather()
 	var prev := player.gloom
 	player.gloom = clampf(player.gloom + rate * delta, 0.0, player.gloom_max)
 	if not is_equal_approx(prev, player.gloom):
@@ -253,8 +268,8 @@ func note_shade_passed() -> void:
 ## Two strikes inside HURT_GRACE count once; a held guard turns most of a blow from the front.
 
 func take_wound(amount: float, from_pos := Vector3.INF) -> void:
-	if player._hollowing:
-		return
+	if player._hollowing or player.input_locked:
+		return                                   # (a scene holds him: the hail and a seek strike fell on a wanderer who could not step aside)
 	var now := player.now()                          # (game seconds: WAN-19, 30 Nov)
 	var inside := now < player._hurt_grace_until
 	if inside and amount <= _grace_amount:

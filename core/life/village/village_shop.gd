@@ -183,11 +183,19 @@ static func stock(who: String, tree: SceneTree) -> Array:
 			why = "The room has nothing new tonight."      # never sell ash for "nothing new"
 		elif int(r.left) == 0:
 			why = "Sold out until the next night (make camp at a fire)."
+		elif who == "keep" and String(r.id) == "round" and not _room_free(tree):
+			why = "Nobody in the room is free to drink it."    # (it took the ash, and the scene had no cast)
 		elif ash < int(r.price):
 			why = "You need %d more grave ash." % (int(r.price) - ash)
 		r["ok"] = why == ""
 		r["why"] = why
 	return out
+
+
+## Is a patron free to drink a round (core/npc/keg_scenes.gd)? True with no Keg about: nothing to ask.
+static func _room_free(tree: SceneTree) -> bool:
+	var ks := tree.get_first_node_in_group("keg_scenes") if tree else null
+	return ks == null or bool(ks.can_round())
 
 
 ## Buy `id` from `who`. {ok, say} (say: the merchant's line, or why not).

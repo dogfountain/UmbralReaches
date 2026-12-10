@@ -23,7 +23,7 @@ const TaskLedger := preload("res://core/util/task_ledger.gd")
 const VERSION := 1
 const IDS := ["thornwarden", "bone_abbot", "ascended_warden", "r37_anchoress", "r37_hierarch"]
 const LAST_PHASE := {"thornwarden": 3, "bone_abbot": 4, "ascended_warden": 3, "r37_anchoress": 3, "r37_hierarch": 3}
-const DB := -9.0                    ## the theme under the fight (the Music bus slider sits on top)
+const DB := -7.0                    ## the theme under the fight (on the Score bus: its slider and the Music slider sit on top)
 const FADE_IN := 2.5
 const FADE_OUT := 3.5
 const REACH := 70.0                 ## the theme holds while the boss stands this near
@@ -57,7 +57,7 @@ func _ready() -> void:
 func _player(nm: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = nm
-	p.bus = &"Music" if AudioServer.get_bus_index("Music") >= 0 else &"Master"
+	p.bus = &"Score" if AudioServer.get_bus_index("Score") >= 0 else (&"Music" if AudioServer.get_bus_index("Music") >= 0 else &"Master")
 	p.volume_db = -80.0
 	add_child(p)
 	return p

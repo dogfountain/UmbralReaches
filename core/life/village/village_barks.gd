@@ -2,7 +2,8 @@ extends Node
 ## Barks and small scenes: the valley's people comment, unprompted, on what the wanderer has done and how the wanderer looks, and a few
 ## pairs talk to each other when they are in earshot (village_bark_db.gd has the lines). Everything is evaluated on a two-second tick, never
 ## per frame, only over the villagers within 14 m of the wanderer, and only while nothing else is being said (no conversation, no subtitle
-## up, no pause); one bark every ~18 s at most, a bark's own ten-minute memory, a scene once a night. A line is shown as a subtitle
+## up, no pause); one bark every ~18 s at most, a bark's own ten-minute memory, a scene once a night; after a great one falls the
+## first bark is one about it. A line is shown as a subtitle
 ## ("Name: ...") with a few syllables of the speaker's babble voice (the kept voices). Added by the story director. No class_name.
 
 const TextDirector := preload("res://ui/text_director.gd")
@@ -14,6 +15,7 @@ const Soundstage := preload("res://core/audio/soundstage.gd")
 const DialogueUI := preload("res://ui/dialogue.gd")
 const Vows := preload("res://core/life/progression/vows.gd")
 const Tally := preload("res://core/story/tally.gd")
+const Days := preload("res://core/story/days.gd")
 
 const NEAR := 14.0
 const GAP_MS := 18000
@@ -22,7 +24,8 @@ const MEMORY_MS := 600000
 var _t := 8.0
 var _last := 0
 var _heard := {}                ## bark key -> msec
-var _scenes := {}               ## scene index -> true (this night)
+var _scenes := {}               ## scene index -> the night it played (Days.current(): it was `true`, so once a session)
+var _news := ""                 ## "boss:<id>": a great one fell this session and nobody has spoken of it yet
 var _wounds := 0.0              ## wounds / max, from the HUD's signal
 var _gloom := 0.0
 
@@ -31,6 +34,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	Events.wounds_changed.connect(func(v: float, m: float) -> void: _wounds = v / maxf(m, 0.001))
 	Events.gloom_changed.connect(func(v: float, m: float) -> void: _gloom = v / maxf(m, 0.001))
+	Events.boss_slain.connect(func(id: String) -> void: _news = "boss:" + id)
 
 
 func _process(dt: float) -> void:
@@ -72,13 +76,13 @@ func _tick() -> void:
 	# a scene first: two of them close to each other, once a night
 	for i in BarkDB.SCENES.size():
 		var sc: Dictionary = BarkDB.SCENES[i]
-		if _scenes.has(i) or not near.has(String(sc.a)) or not near.has(String(sc.b)):
+		if int(_scenes.get(i, -1)) == Days.current() or not near.has(String(sc.a)) or not near.has(String(sc.b)):
 			continue
 		if (near[String(sc.a)] as Node3D).global_position.distance_to((near[String(sc.b)] as Node3D).global_position) > 9.0:
 			continue
 		if String(sc["if"]) != "" and not VState.test(String(sc["if"]), ws, get_tree()):
 			continue
-		_scenes[i] = true
+		_scenes[i] = Days.current()
 		_last = now
 		var delay := 0.0
 		for ln: Array in sc.lines:
@@ -100,13 +104,22 @@ func _tick() -> void:
 		if b.has("if") and not VState.test(String(b["if"]), ws, get_tree()):
 			continue
 		pool.append(i)
+	# a great one's fall is the first thing said (it was one line in the whole pool's lottery): the lines that name it, and
+	# of those a named villager's own before anyone's
+	var hot := pool.filter(func(i: int) -> bool: return _news != "" and String(BarkDB.BARKS[i].get("if", "")).replace("|", ",").split(",").has(_news))
+	var own := hot.filter(func(i: int) -> bool: return String(BarkDB.BARKS[i].who) != "*")
+	if not hot.is_empty():
+		pool = own if not own.is_empty() else hot
+		_news = ""
 	if pool.is_empty():
 		return
 	var pick: int = pool[randi() % pool.size()]
 	var bk: Dictionary = BarkDB.BARKS[pick]
 	var speaker: Node3D
 	if String(bk.who) == "*":
-		var ids := near.keys()
+		var ids := near.keys().filter(func(k: Variant) -> bool: return String(k) != "pell")      # Pell does not speak (her restoration's own line)
+		if ids.is_empty():
+			return
 		speaker = near[ids[randi() % ids.size()]]
 	else:
 		speaker = near[String(bk.who)]

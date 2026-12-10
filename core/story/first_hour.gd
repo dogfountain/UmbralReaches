@@ -24,7 +24,7 @@ func _ready() -> void:
 	Events.gloom_changed.connect(func(v: float, m: float) -> void:
 		if m > 0.0 and v / m >= 0.3 and not _gloom_seen:
 			_gloom_seen = true
-			_say("gloom", "Gloom gathers wherever there is no light. A fire, a lamp's town or a ward lets it go; at the top of the bar the dark takes you."))
+			_say("gloom", Hints.WORDS["gloom"]))
 
 
 func _say(id: String, text: String) -> void:
@@ -53,17 +53,17 @@ func _process(delta: float) -> void:
 			if b.global_position.distance_to(p.global_position) < 7.0:
 				near_lit = true
 	if lit >= 2 and near_lit:
-		_say("road", "Two fires burn now. The iron post beside each is a road: use it, or open {world_map} beside a lit fire and click another.")
+		_say("road", Hints.WORDS["road"])
 	var owned: Array = Travel.system_state("stable").get("owned", [])
 	for h in get_tree().get_nodes_in_group(&"hitching_post"):
 		if (h as Node3D).global_position.distance_to(p.global_position) < 10.0:
-			_say("post", "A hitching post. Horses are sold here for grave ash. A horse gallops nearly twice as fast as you can sprint, and {mount} calls yours wherever you stand.")
+			_say("post", Hints.WORDS["horse"])
 			break
 	if owned.is_empty() and Travel.count("grave_ash") >= 40 and p.global_position.distance_to(Vector3(0.0, 0.0, 33.0)) > 240.0:
 		_say("far", "A long way from home. A horse would carry this road for you: the stables of Hearthward, the moor, the pits and the mere sell them.")
 	if not bool((Travel.story.get("flags", {}) as Dictionary).get("met_keep", false)) and p.global_position.distance_to(Vector3(17.6, 0.2, 22.4)) < 7.0:
 		_say("keg", "The Kindled Keg's lamps are the only warm windows on the green. The keep is behind the bar: {interact} to speak.")
 	if Tally.total() >= 6:
-		_say("count", "{tally} The Count: every hollowed thing you put down is given a name and kept. Read it when you rest.")
+		_say("count", Hints.WORDS["count"])
 	if Travel.bosses_slain.has("thornwarden") and Travel.bosses_slain.has("bone_abbot"):
 		_say("bells", "The summit door is hung to a bell, not a crown. Eight bells hang in the far countries; answer one: ring it where it hangs, or carry its tongue home. Every bell after the first takes a hand off the Warden.")

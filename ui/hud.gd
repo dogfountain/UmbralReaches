@@ -341,7 +341,8 @@ func _process(delta: float) -> void:
 	if _aim:
 		# no crosshair over a menu or a conversation. (30 Nov, UI-9: it was hidden under any lesson too, 5.6-8 s, so the first
 		# fight's "Rift Bolt" lesson took away the aim it was teaching; spells aim at the crosshair, core/skills/aim.gd.)
-		_aim.visible = not _menu_open() and HudPrefs.crosshair
+		# Every menu and the dialogue pause the tree; a free mouse alone (focus lost) still casts by key, so it keeps the aim.
+		_aim.visible = not get_tree().paused and HudPrefs.crosshair
 	if _debug == null or not is_instance_valid(_debug) or not _debug.visible:   # (a window resize rebuilds the HUD and frees it for a frame)
 		return
 	_debug_t += delta

@@ -23,7 +23,7 @@ case "$cmd" in
 	play)   exec "$GODOT" --path . "$@" ;;
 	pack)   exec tools/pack_mac.sh "$@" ;;
 	tools)  for s in tools/*.sh; do printf '%-22s %s\n' "$(basename "$s" .sh)" "$(sed -n 2p "$s" | sed 's/^# *//')"; done ;;
-	help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+	help|-h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
 	*)      if [ -x "tools/$cmd.sh" ]; then exec "tools/$cmd.sh" "$@"; fi
 	        echo "ur: no command '$cmd' (./ur help)" >&2; exit 2 ;;
 esac

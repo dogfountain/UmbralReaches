@@ -6,7 +6,7 @@ extends RefCounted
 ## The key (`key`) is a SHA-256 over everything such a search can read:
 ##   - the pass name and the command-line `--no-*` switches;
 ##   - the source of every script under CODE_ROOTS (placement code lives in the realm, the life systems, the enemy spawner and the
-##     Ossuary frame; one hash for all of them, so ANY edit to a script a pass might run re-solves every pass: over-invalidating
+##     Ossuary frame, and reads core/util's helpers; one hash for all of them, so ANY edit to a script a pass might run re-solves every pass: over-invalidating
 ##     costs one slow boot, a stale world would cost the player. The salts come from GenCache, so an exported pack uses the
 ##     manifest a bake wrote, exactly as land_cache.gd does);
 ##   - the ground (RealmLand.ground_digest) and the layout's tables, as wonder_plan.gd keys them;
@@ -21,7 +21,8 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const SELF := "res://core/world/realm/placement_cache.gd"
 const OWNER := GenCache.PLACEMENT_OWNER           ## the entries' pseudo script: its salt is the code hash, so a bake's prune retires old ones
-const CODE_ROOTS := ["res://core/world/", "res://core/life/", "res://core/enemy/", "res://world/areas/ossuary/"]
+## (core/util: every search rays by Layers' masks, SpawnRules' included; an edit there left the stored picks standing)
+const CODE_ROOTS := ["res://core/world/", "res://core/life/", "res://core/enemy/", "res://world/areas/ossuary/", "res://core/util/"]
 
 static var verify := false              ## solve on a hit and compare (the equality test)
 static var outcomes := {}               ## pass -> "hit" | "miss" | "match" | "stored" | "MISMATCH"

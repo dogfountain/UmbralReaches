@@ -51,9 +51,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	if slip:
 		p.remove_meta(&"slip_lash_until")
 	var lash := riposte or slip or _chain % _every() == 0
-	var cfg := {"dmg": 1.0, "blast": 1.8, "speed": 34.0, "marks": 1}
-	if lash:
-		cfg = {"dmg": 2.0, "blast": 3.2, "speed": 38.0, "marks": 2, "empower": true}
+	var cfg: Dictionary = (LASH if lash else SHOT).duplicate()
 	if r >= 1:
 		cfg.speed = float(cfg.speed) * 1.2
 		cfg.blast = float(cfg.blast) + 0.5
@@ -103,6 +101,6 @@ static func _rune_pull(p: Node, at: Vector3, blast: float) -> void:
 			continue
 		e.set("_knock", d / dist * minf(9.0, dist * 3.2) * (0.35 if bool(e.get("boss")) else 1.0))
 		n += 1
-	SpellFx.disc(at, reach, 0, SpellFx.VIOLET * 0.55, SpellFx.VIOLET_HOT * 0.7, 0.45)
-	Vfx.burst(at + Vector3.UP * 0.6, SpellFx.VIOLET_HOT, {"count": 40, "life": 0.35, "speed": Vector2(0.0, 0.3), "size": 0.04, "radius": reach * 0.9, "radial": -reach * 5.0, "gravity": 0.0, "trail": 0.08})
+	RealFx.wave(at, reach, SpellFx.VIOLET_HOT, 0.45, Vector3.UP, true)                 # the pull: a band of void drawn in over the ground
+	RealFx.embers(at + Vector3.UP * 0.6, &"umbral", {"count": 0.3, "radius": reach * 0.8, "pull": reach * 5.0, "life": 0.4, "cone": PI, "speed": Vector2(0.0, 0.3)})
 	StaffSfx.play("rune_pull", at, -3.0 if n > 0 else -8.0)

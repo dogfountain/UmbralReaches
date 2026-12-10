@@ -60,7 +60,6 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	host.add_child(w)
 	last = w
 	# the staff throws a thread of dark down to where it opens
-	Vfx.arc(Aim.muzzle(p), at + Vector3.UP * 1.1, Color(1.2, 0.5, 2.8), 0.3, 0.35)
 	WellFx.thread(Aim.muzzle(p), at + Vector3.UP * 1.1)
 	p.kick(0.35)
 	return true

@@ -33,6 +33,7 @@ uniform float friction = 0.6;                // horizontal speed kept at an impa
 uniform float life_var = 0.5;                // how early the shortest-lived particle dies (0 = all live the full span)
 uniform float spin = 1.0;
 uniform bool stretch_mode = false;
+uniform bool mesh_mode = false;               // a real mesh per particle (real_chunk.gdshader): the transform carries its tumble
 
 uint hash(uint x) {
 	x = ((x >> uint(16)) ^ x) * uint(73244475);
@@ -136,6 +137,17 @@ void process() {
 		s = CUSTOM.z * mix(1.0, grow, sqrt(clamp(age, 0.0, 1.0)));
 	}
 	TRANSFORM = mat4(vec4(s, 0.0, 0.0, 0.0), vec4(0.0, s, 0.0, 0.0), vec4(0.0, 0.0, s, 0.0), vec4(p, 1.0));
+	if (mesh_mode) {
+		// a turn of CUSTOM.x round the particle's own axis (Rodrigues): a stone tumbles in three dimensions
+		vec3 ax = normalize(vec3(COLOR.b * 2.0 - 1.0, COLOR.r * 4.0 - 3.5, fract(COLOR.b * 7.31) * 2.0 - 1.0));
+		float c = cos(CUSTOM.x);
+		float sn = sin(CUSTOM.x);
+		float ic = 1.0 - c;
+		TRANSFORM = mat4(
+			vec4(vec3(c + ax.x * ax.x * ic, ax.y * ax.x * ic + ax.z * sn, ax.z * ax.x * ic - ax.y * sn) * s, 0.0),
+			vec4(vec3(ax.x * ax.y * ic - ax.z * sn, c + ax.y * ax.y * ic, ax.z * ax.y * ic + ax.x * sn) * s, 0.0),
+			vec4(vec3(ax.x * ax.z * ic + ax.y * sn, ax.y * ax.z * ic - ax.x * sn, c + ax.z * ax.z * ic) * s, 0.0), vec4(p, 1.0));
+	}
 	float na = age + DELTA / (LIFETIME * COLOR.g);
 	if (stretch_mode) {
 		CUSTOM = vec4(v, na);

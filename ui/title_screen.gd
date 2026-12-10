@@ -20,6 +20,7 @@ const Foot := preload("res://ui/foot_hint.gd")
 const MenuZoom := preload("res://ui/menu_zoom.gd")
 const Calibrate := preload("res://ui/calibrate.gd")
 const SaveDir := preload("res://core/util/save_dir.gd")
+const MusicBank := preload("res://core/audio/music_bank.gd")
 ## Launch flags that mean "a harness is running this": the title would only stand in its way.
 const SKIP_FLAGS := ["--bench", "--perf-baseline", "--test-shade", "--walk-rec",
 	"--save-dir", "--fresh", "--no-title", "--loading", "--dev-start"]
@@ -36,13 +37,15 @@ var _sums := {}                   ## slot -> Travel.slot_summary, read once per 
 var _center: Control
 var _buttons: Array[Button] = []
 var _done := false
+var _music: AudioStreamPlayer     ## the title's music (_ready), null when its stem is not on disk or a harness runs this
+var _music_tw: Tween
 
 
 ## Should this launch open on the title screen?
 static func wanted() -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		for f: String in SKIP_FLAGS:
 			if a == f or a.begins_with(f + "="):
 				return false
@@ -155,6 +158,18 @@ func _ready() -> void:
 		card.done.connect(func() -> void:
 			if _menu.visible:
 				_focus_later(_menu.get_child(0) as Control if not (_menu.get_child(0) as Button).disabled else _menu.get_child(1) as Control))
+	# (9 Dec) the title was silent. The home fire's theme at rest (Hearthward's "rest" stem, the score's quietest state), on the
+	# Score bus as the night plays it, so the Music and Score sliders reach it. No title piece exists; no asset is added.
+	var st: AudioStream = MusicBank.stream("hearthward", "rest") if wanted() else null
+	if st != null:
+		_music = AudioStreamPlayer.new()
+		_music.stream = st
+		_music.bus = &"Score" if AudioServer.get_bus_index(&"Score") >= 0 else &"Master"
+		_music.volume_db = -40.0
+		add_child(_music)
+		_music.play()
+		_music_tw = create_tween()
+		_music_tw.tween_property(_music, "volume_db", 0.0, 2.5)
 	_veil()
 
 
@@ -492,7 +507,8 @@ func _delete_pressed(n: int) -> void:
 		return
 	_del_armed = -1
 	for f: String in ["savegame.cfg", "savegame.cfg.bak", "savegame.cfg.tmp", "codex.cfg"]:
-		var path := SaveDir.slot_path(n, f)
+		# (slot 1's Journal lives beside the slots, SaveDir.path: Delete promised "its Journal for good" and left it)
+		var path := SaveDir.dir() + f if n == 1 and f == "codex.cfg" else SaveDir.slot_path(n, f)
 		if FileAccess.file_exists(path):
 			var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 			if err != OK:
@@ -534,6 +550,9 @@ func _choose(n: int, fresh: bool) -> void:
 		if is_instance_valid(b):
 			b.disabled = true
 	_note.text = "The night is gathering..."
+	if _music != null:                              # out in the quarter second before the night's load (silent) takes the frame
+		_music_tw.kill()
+		create_tween().tween_property(_music, "volume_db", -60.0, 0.2)
 	chosen.emit(n, fresh)
 
 

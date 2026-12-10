@@ -94,7 +94,7 @@ static func reserve(root: Node) -> void:
 	causeway.clear()
 	Flora.tree_clear.clear()
 	var skip: PackedStringArray = []
-	for a in OS.get_cmdline_user_args():                  # A/B switch for perf and placement checks:
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):                  # A/B switch for perf and placement checks:
 		if a == "--no-r31-pois":                          # --no-r31-pois (all) or --no-r31-pois=belfry,spire
 			(load(R34_PATH) as GDScript).call("reserve", root, skip)     # r34: its own switch (--no-r34-pois)
 			var east_pois: Variant = load(R37E_PATH)    # the east marches (no preload: a cycle)
@@ -136,7 +136,7 @@ static func reserve(root: Node) -> void:
 					return false
 			return true
 		var pref: Vector2 = d[0]
-		for a in OS.get_cmdline_user_args():
+		for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):      # (dev switches: not in a release export)
 			if a.begins_with("--poi-prefer=" + id + ":"):
 				var f := a.split(":")
 				pref = Vector2(float(f[1]), float(f[2]))
@@ -187,7 +187,7 @@ const REACH_POIS := [
 
 
 static func _reaches(step: String, node: Node) -> void:
-	if "--no-reaches-pois" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--no-reaches-pois" in OS.get_cmdline_user_args():
 		return
 	for path: String in REACH_POIS:
 		if not ResourceLoader.exists(path):

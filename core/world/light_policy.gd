@@ -264,7 +264,10 @@ static func apply_illumination(light: Light3D) -> void:
 ## Luke, 9 Nov: 2048 and an 86 m reach (a Cursor look pass) took a Windows build from 144 to ~90 fps.
 const OFF_ATLAS := 1024                       ## the atlas with the moon's shadow off (30 Nov, the visuals audit VIS-8: this was a
                                               ## by-quality row [1024 x3] of which only the "off" entry was ever read)
-const MOON_FILTER := [1, 1, 1]                ## RenderingServer.ShadowQuality (1 very low; 2 low costs 1-2.6 ms)
+## RenderingServer.ShadowQuality. 3 medium (9 Dec, 4K pass): very low (1) drew a screen-stable screen-door over the wanderer's mantle,
+## sleeves and satchel that TAA cannot average; low (2) left a faint pattern; medium is the first clean one: +0.16 ms GPU / +0.21 frame
+## at 4K from 960 rows (meadow, 3 pairs). (The old "2 low costs 1-2.6 ms" was the 1600x1000 stress pass at 4x pixels.)
+const MOON_FILTER := [3, 3, 3]
 const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
 const MOON_FAR := [22.0, 28.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame

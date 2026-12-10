@@ -60,7 +60,7 @@ func _harrow(p: Player) -> void:
 		var e := node as Enemy
 		if e and e.is_alive() and e.global_position.distance_to(at) <= HARROW_R:
 			e.add_mark(1)
-	Vfx.ring(at + Vector3.UP * 0.05, HARROW_R, Color(1.2, 1.4, 3.0), 0.3, 0.06, Vector3.UP, 1.0)
+	RealFx.wave(at, HARROW_R, Color(1.2, 1.4, 3.0), 0.3)
 
 
 ## r36 Mist: the place you left fogs over for MIST_LIFE s; foes inside are slowed by half (Afflict).
@@ -82,7 +82,7 @@ func _ferrule(p: Player) -> void:
 		var e := node as Enemy
 		if e and e.is_alive() and e.global_position.distance_to(at) <= 2.0:
 			e.add_mark(1)
-	Vfx.ring(at + Vector3.UP * 0.05, 2.0, Color(2.2, 2.1, 2.4), 0.25, 0.06, Vector3.UP, 1.0)
+	RealFx.wave(at, 2.0, Color(2.2, 2.1, 2.4), 0.25)
 	StaffSfx.play("tap", at, -2.0, 0.8)
 
 
@@ -102,10 +102,10 @@ func _shock(p: Player, power: float) -> void:
 		CombatState.strike(e, SHOCK_DMG * power, &"umbral", p)     # (30 Nov, WAN-13: was a bare take_hit)
 		e.shove((d / dist if dist > 0.1 else -p.global_basis.z) * 9.0 * (0.35 if e.boss else 1.0))
 		n += 1
-	Vfx.ring(at + Vector3.UP * 0.08, SHOCK_R, Color(1.4, 1.6, 3.4), 0.3, 0.12, Vector3.UP, 1.3)
-	CastFx.slam(at, SHOCK_R, Color(1.4, 1.6, 3.4), 0.6)
-	SpellFx.shell(at + Vector3.UP * 0.7, 0.3, SHOCK_R, Color(0.8, 0.9, 2.6), 0.25)
-	Vfx.burst(at + Vector3.UP * 0.15, Color(0.1, 0.09, 0.12, 0.8), {"count": 14, "life": 0.6, "speed": Vector2(2.0, 4.5), "size": 0.3, "gravity": 0.3, "damping": 4.0, "additive": false, "dir": Vector3.UP, "spread": 85.0})
+	RealFx.wave(at, SHOCK_R, Color(1.4, 1.6, 3.4), 0.35)
+	RealFx.shock(at + Vector3.UP * 0.1, Vector3.UP, Color(1.4, 1.6, 3.4), SHOCK_R, 0.3, 0.06)
+	RealFx.debris(at + Vector3.UP * 0.15, Vector3.UP, &"storm", {"count": 0.4, "speed": Vector2(2.0, 5.0), "ground": at.y, "mesh": &"shard", "size": Vector2(0.08, 0.2)})
+	RealFx.burst(at + Vector3.UP * 0.15, Color(0.1, 0.09, 0.12, 0.8), {"count": 14, "life": 0.6, "speed": Vector2(2.0, 4.5), "size": 0.3, "gravity": 0.3, "damping": 4.0, "additive": false, "dir": Vector3.UP, "spread": 85.0})
 	StaffSfx.play("step_shock", at, -2.0 if n > 0 else -7.0)
 
 
@@ -125,7 +125,7 @@ func _briar_path(p: Player, from: Vector3, to: Vector3) -> void:
 			e.set_meta(&"briar_base", e.walk_speed)
 		e.walk_speed = float(e.get_meta(&"briar_base")) * 0.45
 		e.set_meta(&"briar_until", Time.get_ticks_msec() + 2000)
-		Vfx.ring(e.global_position + Vector3.UP * 0.06, 0.9, Color(2.0, 0.3, 0.25), 0.5, 0.06, Vector3.UP, 1.0)
+		RealFx.wave(e.global_position, 0.9, Color(2.0, 0.3, 0.25), 0.5)
 		var eid := e.get_instance_id()
 		e.get_tree().create_timer(2.05, false, true).timeout.connect(func() -> void:
 			var e2 := instance_from_id(eid) as Enemy

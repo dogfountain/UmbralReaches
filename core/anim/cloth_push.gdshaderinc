@@ -16,7 +16,10 @@ const float ROBE_WRAP = 0.025;
 // the coat's thin shell inside out over the thighs in a WALK (the dark pits; none with no push, nearly none at -0.02). A sprint's
 // thigh needs all of it (at -0.02 it came through the skirt's front). So the coat's clearance follows his pace: RobeSim sets
 // `robe_wrap_k` (0 standing and walking, 1 from a run), and every other garment keeps the default.
-const float ROBE_WRAP_WALK = -0.02;
+// (9 Dec) At -0.02 the legs came through the coat in a stop, a landing, a crouch, a death (the trousers and the boots' cuffs
+// stand up to 3.7 cm out of their capsules): the walk's clearance is now per capsule, `cap_ww` (ClothBody writes it: 0.012 off
+// the thighs, ROBE_WRAP below the knee).
+uniform float cap_ww[24];
 uniform float robe_wrap_k = 1.0;
 instance uniform float push_pad = -1.0;     // the garment's thickness over the body (m); below 0: not pushed (the body's own garments)
 
@@ -26,9 +29,10 @@ instance uniform float push_pad = -1.0;     // the garment's thickness over the 
 // push parted the fronts round a leg; the coat's normal faces away from the legs, so it goes over the limb, never to its far
 // side), and keeps ROBE_WRAP more off it.
 // `layer` (the coat, robe_layer): the vertex's depth off the simulated surface, kept off a leg too (the outer front stays outside the
-// inner one where both are pushed).
+// inner one where both are pushed); robe_embed clamps it to -0.015..0.05 and takes the covered inner front ROBE_UNDER_PUSH deeper.
 // `out_n`: which way is out of a leg for this vertex (the coat: its surface's outward normal, robe_embed; else its own normal).
-void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float pw, float deep_out, float layer, vec3 out_n) {
+// `lim` (the coat, robe_embed): the most the vertex moves (m), all capsules together.
+void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float pw, float deep_out, float layer, vec3 out_n, float lim) {
 	if (push_pad < 0.0 || cap_n <= 0 || pw <= 0.0) {
 		return;
 	}
@@ -41,7 +45,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			vec3 a = cap_a[i].xyz;
 			vec3 ab = cap_b[i].xyz - a;
 			float leg = cap_b[i].w < 0.0 ? deep_out : 0.0;     // (the coat's deep push and wrap are for the legs only)
-			float r = cap_a[i].w + push_pad + leg * (mix(ROBE_WRAP_WALK, ROBE_WRAP, robe_wrap_k) + clamp(layer, -0.015, 0.05));
+			float r = cap_a[i].w + push_pad + leg * (mix(cap_ww[i], ROBE_WRAP, robe_wrap_k) + clamp(layer, -0.05, 0.05));
 			float k = abs(cap_b[i].w);
 			float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
 			vec3 c = a + ab * t;
@@ -95,6 +99,11 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 		if (!touched) {
 			break;
 		}
+	}
+	float ml = length(p - v);
+	if (ml > lim) {
+		p = v + (p - v) * (lim / ml);
+		wacc *= lim / ml;
 	}
 	v = mix(v, p, pw);
 	wacc *= pw;

@@ -180,10 +180,10 @@ func _build() -> void:
 	arow.add_child(mound)
 	_ash_label = _label("0", 34, EMBER_HOT)
 	arow.add_child(_ash_label)
-	var al := _label("GRAVE ASH", 15, QUIET)
+	var al := _label("GRAVE ASH", 16, QUIET)
 	al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	arow.add_child(al)
-	_fire_label = _label("", 15, QUIET)
+	_fire_label = _label("", 16, QUIET)
 	_fire_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	abox.add_child(_fire_label)
 	# tabs
@@ -198,7 +198,7 @@ func _build() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(122, 36)
 		b.add_theme_font_override("font", _title_font)
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 16)
 		b.add_theme_color_override("font_color", DIM)
 		b.add_theme_color_override("font_hover_color", INK)
 		b.add_theme_color_override("font_pressed_color", LILAC)
@@ -249,7 +249,7 @@ func _build() -> void:
 	_d_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_d_name.custom_minimum_size = Vector2(300, 0)
 	nbox.add_child(_d_name)
-	_d_kind = _label("", 15, QUIET)
+	_d_kind = _label("", 16, QUIET)
 	nbox.add_child(_d_kind)
 	info.add_child(Med.rule())
 	_d_text = _wrap(18, Med.BONE, _body_font)
@@ -759,7 +759,7 @@ func _page_oaths() -> void:
 		row.add_child(tl)
 		for side: String in ["a", "b"]:
 			if side == "b":
-				var orl := _label("or", 15, DIM, _body_font)
+				var orl := _label("or", 16, DIM, _body_font)
 				orl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				row.add_child(orl)
 			var od: Dictionary = o[side]

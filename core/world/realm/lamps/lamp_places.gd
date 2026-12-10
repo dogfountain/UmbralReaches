@@ -110,7 +110,7 @@ static func _specs() -> Array[Dictionary]:
 	# (1 Dec: the mill has a body now, so the arch candle wf_arch_n_213 hangs on its face at z 80.9: the post steps 1.7 m north, clear of it)
 	var bw := Vector2(-310.4, 79.0) if Pilot.on() else Vector2(-317.4, 81.7)
 	out.append(_s("wf_bank_w", "post", bw.x, bw.y, {"face": 0.0}))
-	out.append(_s("wf_bank_e", "post", -294.6, 79.5, {"face": PI}))
+	out.append(_s("wf_bank_e", "post", -296.0, 79.5, {"face": PI}))      # (the bank's way runs 0.6 m east of the old -294.6: refused as "on a way", never lit)
 	# --- the Sorrow's ford and the Siege Lines' palisade gate -------------------------------------------------------
 	out.append(_s("sr_ford_post", "post", -301.1, -49.5, {"face": "road"}))
 	out.append(_s("sg_gate_w", "post", -313.6, 170.5, {"face": "road"}))

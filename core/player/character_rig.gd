@@ -168,6 +168,8 @@ func _ready() -> void:
 		var wc := WClips.new()
 		if wc.setup(self):
 			wclips = wc                       # the authored clips pose the body now; the procedural joints below only carry the gear
+			if wc.look != null:
+				wc.look.shadow_proxies(wc.model)  # its parts' shadows from two coarse stand-ins (wanderer_look.gd), after the robe sim's embedding
 
 
 # --- construction ---------------------------------------------------------------------------
@@ -1488,6 +1490,9 @@ func _landing_sfx(force: float) -> void:
 
 ## World-space spawn at the staff orb. Falls back to the chest if the weapon is missing.
 func muzzle() -> Vector3:
+	var sk := _orb_skel()
+	if sk != null:
+		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Prop_Orb")).origin
 	if _orb:
 		return _orb.global_position
 	if _chest:
@@ -1536,9 +1541,19 @@ func staff_arc() -> PackedVector3Array:
 
 
 func muzzle_drawn() -> Vector3:
-	if _orb and _orb.is_inside_tree() and not Engine.is_in_physics_frame():
+	var sk := _orb_skel()
+	if sk != null and sk.is_inside_tree() and not Engine.is_in_physics_frame():
+		return sk.get_global_transform_interpolated() * sk.get_bone_global_pose(sk.find_bone("Prop_Orb")).origin
+	if sk == null and _orb and _orb.is_inside_tree() and not Engine.is_in_physics_frame():
 		return _orb.get_global_transform_interpolated().origin
 	return muzzle()
+
+
+## (9 Dec) The orb that is DRAWN is the authored model's, on its Prop_Orb bone (its skeleton, or null without the model): the
+## gear's own orb node is hidden and rides 0.25 m above it, so every bolt and muzzle effect began over the staff's head.
+func _orb_skel() -> Skeleton3D:
+	var sk: Skeleton3D = wclips.skel if wclips != null else null
+	return sk if sk != null and sk.find_bone("Prop_Orb") >= 0 else null
 
 
 ## Drop a traversal pose at once (teleports, respawns): the next tick poses from scratch.

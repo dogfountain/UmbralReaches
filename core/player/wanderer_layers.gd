@@ -154,16 +154,19 @@ static func ik_tick(wc: Variant, on_floor: bool, dt: float) -> void:
 		wc.ik.set_hold(wc._b_toes, wc._locks.at, wc._locks.on)        # held balls put exactly on their points in every drawn frame
 
 
-const FACE_AT := Vector3(0.0, 0.05, 0.04)       ## the void face in the Head bone's space (the cowl's opening), and its size: it
-const FACE_K := Vector3(1.2, 1.1, 1.0)          ## fills the opening and stays inside the hood's walls (its mesh made taller below)
+const FACE_AT := Vector3(0.0, 0.05, 0.04)       ## the void face in the Head bone's space (the cowl's opening), and its size: a
+const FACE_K := Vector3(1.0, 0.9, 0.6)          ## head's, inside the hood's walls (9 Dec: the hood is fitted to his head in the mesh,
+                                                ## tools/blender/aaa/wanderer_hoodfix.py fit(); 1.2 x 1.1 came through its sides and crown,
+                                                ## and at its full depth the void stood out of the opening past the brim, seen from the side)
 const HEAD_C := Vector3(0.0, 1.72, 0.04)       ## the head's centre in the model at rest (the hood's lining faces it)
-const HOOD_K := 0.85                            ## the Head bone's scale: the hood (skinned to it) closer round the head (Luke, 1 Dec)
 
 
 ## The void face (CharacterRig._build_face) rides the head socket, which follows this model's Head bone: its +Z is his front (the
 ## procedural head's was -Z), so it sat 9 cm behind the bone, in the back of the hood, and the model's own head and face showed in
 ## the cowl (Luke, 1 Dec: "there should be black mist covering the wanderer's face"). Turned round, set to fill the cowl's opening,
-## the head under the hood not drawn (its meshes stay: the cloth's capsules fit them), and the hood drawn closer round it.
+## the head under the hood not drawn (its meshes stay: the cloth's capsules fit them). The hood sits on his head in the mesh
+## itself since 9 Dec (Luke: "why is the hood so much higher than the face"): the Head bone was posed at 0.85 to draw the cowl
+## smaller, which shrank it toward his neck and still left its crown 14 cm over his own.
 static func void_face(wc: Variant) -> void:
 	var face := wc.rig._head.get_node_or_null(^"Face") as MeshInstance3D if wc.rig._head != null else null
 	if face == null:
@@ -172,12 +175,6 @@ static func void_face(wc: Variant) -> void:
 	var fm := face.mesh as SphereMesh
 	if fm != null:
 		fm.height = 0.3                              # (0.17 cut the void's top and bottom off before its fade: void_face.gdshader's 0.14)
-	# the hood is skinned to the Head bone: scaled about it, the cowl is narrower, shorter and nearer the face (the mixer writes
-	# rotations and positions only; the sockets read the mix, so the void keeps its size)
-	var sk: Skeleton3D = wc.skel
-	var hd := sk.find_bone("Head")
-	if hd >= 0:
-		sk.set_bone_pose_scale(hd, Vector3.ONE * HOOD_K)
 	for mi: MeshInstance3D in (wc.model as Node).find_children("G_*", "MeshInstance3D", true, false):
 		var part := String(mi.name).get_slice("_LOD", 0)
 		# (G_Tail, 2 Dec: the hood's tail, a flat strip down the middle of its back, read as a faceted fold: the back is smooth cloth)
@@ -204,7 +201,7 @@ static func _face_plane(mi: MeshInstance3D) -> void:
 	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 	var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 	var bpv := bones.size() / maxi(v.size(), 1)
-	var c := Vector2(0.0, 1.74)
+	var c := Vector2(0.0, 1.68)                  # (the opening's middle: it spans 1.54 to 1.82 m on the fitted hood)
 	const SECT := 48
 	var pick := PackedInt32Array()
 	pick.resize(SECT)
@@ -219,6 +216,22 @@ static func _face_plane(mi: MeshInstance3D) -> void:
 		var s := int(fposmod(d.angle(), TAU) / TAU * SECT) % SECT
 		if pick[s] < 0 or d.length() < (Vector2(v[pick[s]].x, v[pick[s]].y) - c).length():
 			pick[s] = i
+	# (9 Dec) where the band has no vertex in a sector the nearest one is the wall's, further out: the black stood past the band
+	# there as a wedge. A sector 15% outside the nearer of its neighbours is left to them, as an empty one is
+	var r0 := PackedFloat32Array()
+	r0.resize(SECT)
+	for s in SECT:
+		r0[s] = (Vector2(v[pick[s]].x, v[pick[s]].y) - c).length() if pick[s] >= 0 else INF
+	for s in SECT:
+		var near := INF
+		for step: int in [-1, 1]:
+			for k in range(1, SECT):
+				var o := r0[posmod(s + step * k, SECT)]
+				if o < INF:
+					near = minf(near, o)
+					break
+		if r0[s] > near * 1.15:
+			pick[s] = -1
 	var zf := PackedFloat32Array()            # (how far forward the band's inner edge stands, per sector)
 	zf.resize(SECT)
 	# the rim: a point in every sector (2 Dec: with the lining's edge out of the mesh the band's own vertices are 5-8 cm apart; a

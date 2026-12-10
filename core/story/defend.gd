@@ -59,6 +59,18 @@ func setup(qid: String, stp: Dictionary) -> void:
 	name = "Defend_" + qid
 
 
+## Take the clock up where a save left it (the task's "left"): the waves that had risen by then do not rise again.
+func resume(left: float) -> void:
+	var full := float(step.get("time", 60.0))
+	if left >= full:
+		return
+	time_left = maxf(left, 0.0)
+	elapsed = full - time_left
+	var waves: Array = step.get("waves", [])
+	while _wave_i < waves.size() and elapsed >= float((waves[_wave_i] as Dictionary).get("at", 0.0)):
+		_wave_i += 1
+
+
 func _ready() -> void:
 	add_to_group("defend")
 	var at := _at()

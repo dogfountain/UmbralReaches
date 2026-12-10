@@ -167,7 +167,6 @@ func _build_step(delta: float) -> void:
 	_buf.resize(maxi(_nd, 1) * 16)
 	_bufc.resize(maxi(_n - _nd, 1) * 16)
 	for mm: MultiMeshInstance3D in [_mm, _mmc]:
-		mm.visibility_range_end = SLEEP_R + 20.0
 		add_child(mm)
 		mm.multimesh.custom_aabb = AABB(Vector3(-1000, -200, -1000), Vector3(2000, 600, 2000))
 	_built = true

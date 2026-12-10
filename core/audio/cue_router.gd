@@ -84,9 +84,11 @@ func _ready() -> void:
 		CueBank.play(self, "fire_whoosh", 0.0)
 		CueBank.play(self, "toll_grains", 0.0))
 	Events.status_changed.connect(_on_status)
-	Events.region_discovered.connect(func(_id: String, _kind: String) -> void:       # new ground inked on the map: a soft scratch and two plucks
+	Events.region_discovered.connect(func(_id: String, kind: String) -> void:       # new ground inked on the map: a soft scratch and two plucks
 		if _gate("inked", 3.0):
-			CueBank.play(self, "landmark_inked", 0.0))
+			CueBank.play(self, "landmark_inked", 0.0)
+		if kind == "region" and _gate("found", 60.0):  # a whole new country: "A Place Found" (14.5 s), composed and never wired
+			_stinger("stinger_discovery", 12.5))
 	Events.skill_failed.connect(func(_id: StringName, _r: String) -> void:
 		if _gate("denied", 0.4):
 			CueBank.play(self, "ui_deny", 0.0))
@@ -141,6 +143,7 @@ func _on_toast(text: String) -> void:
 			CueBank.play_at("beacon_light", pl.global_position + Vector3.UP * 3.0, -2.0)
 	elif text.begins_with("The last beacon takes") or text.begins_with("The Line burns"):
 		CueBank.play(self, "stinger_victory", -2.0)
+		_stinger_room("stinger_victory", -9.0, -6.0)
 
 
 ## A status taken on: a buff chimes, a debuff drags (on the wanderer only; foes have their own reads).
@@ -209,12 +212,33 @@ func _on_kindled(b: Node3D) -> void:
 
 func _on_item(id: String, amount: int, _total: int) -> void:
 	if amount > 0 and _gate("item", 0.12):
-		CueBank.play(self, "ash_gain" if id.contains("ash") else "pickup", 0.0)
+		# a relic or a great one's trophy rings its own three bells (the cue was in the bank and nothing played it)
+		var rare := String(ItemDB.def(id).get("relic", "")) != "" or ItemDB.BOSS_TROPHY.values().has(id)
+		CueBank.play(self, "ash_gain" if id.contains("ash") else ("pickup_rare" if rare else "pickup"), 0.0)
 
 
 func _on_quest(_id: String, step: int, done: bool) -> void:
 	if not done and step > 0 and _gate("qstep", 0.6):
 		CueBank.play(self, "quest_step", 0.0)
+	elif done and _gate("qdone", 30.0):              # a task handed in: its composed stinger ("A Step", 10.7 s), never wired
+		_stinger("stinger_quest", 9.0)
+
+
+## A composed stinger under the score: quiet, and the music ducked for as long as it sounds (they are in their own key).
+func _stinger(id: String, hold: float) -> void:
+	CueBank.play(self, id, -4.0)
+	var md := _mix()
+	if md != null:
+		md.stinger(-9.0, -6.0, hold, 2.5)
+
+
+## A stinger's room for as long as it sounds: the beds stay down until 2 s before it ends and come back over its tail (never
+## under 3 s, a synth stand-in's hold). The composed ones run 23-25 s: their 3-6 s holds let the score back under most of them.
+func _stinger_room(id: String, db_music: float, db_amb: float) -> void:
+	var s := CueBank.stream(id)
+	var md := _mix()
+	if md != null:
+		md.stinger(db_music, db_amb, maxf(s.get_length() - 2.0, 3.0) if s != null else 3.0, 3.0)
 
 
 # --- the great ones -------------------------------------------------------------------------------------
@@ -231,7 +255,9 @@ func _on_slain(id: String) -> void:
 	if CueBank.has("boss_%s_death" % id):
 		CueBank.play(self, "boss_%s_death" % id, 0.0)
 	get_tree().create_timer(2.4, true).timeout.connect(func() -> void:
-		CueBank.play(self, "stinger_act" if MAIN_BOSSES.has(id) else "stinger_victory", 0.0))
+		var sid := "stinger_act" if MAIN_BOSSES.has(id) else "stinger_victory"
+		CueBank.play(self, sid, 0.0)
+		_stinger_room(sid, -14.0, -9.0))                   # (the 6 s below is the death cue's; the stinger sounds to 25-27 s)
 	var md := _mix()
 	if md != null:
 		md.stinger(-14.0, -9.0, 6.0, 3.0)
@@ -241,9 +267,7 @@ func _on_slain(id: String) -> void:
 
 func _on_hollowed() -> void:
 	CueBank.play(self, "stinger_defeat", 0.0)
-	var md := _mix()
-	if md != null:
-		md.stinger(-12.0, -8.0, 3.0, 3.0)
+	_stinger_room("stinger_defeat", -12.0, -8.0)
 
 
 func _on_tide(on: bool) -> void:
@@ -355,7 +379,7 @@ func _poll_boss() -> void:
 		var was := _boss_phase
 		_boss_phase = ph
 		if was > 0 and ph > was and CueBank.has("boss_%s_phase" % _boss_id):
-			CueBank.play(self, "boss_%s_phase" % _boss_id, 0.0)
+			CueBank.play(self, "boss_%s_phase" % _boss_id, -2.2)       # (on Combat since 9 Dec: 2.2 dB off is its old level at the default sliders)
 
 
 func _poll_eclipse() -> void:

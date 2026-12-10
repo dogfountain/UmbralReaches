@@ -1,5 +1,6 @@
 extends RefCounted
-## The gear-gap hint. Item level changes nothing by itself (the Paths, spells, vows and sets are the power), but a wanderer in
+## The gear-gap hint. Item level changes no number in a fight (the Paths, spells, vows and sets are the power; the one thing
+## that asks for it is a great one's door, Acts.BOSSES through worn_level() below), but a wanderer in
 ## worn-out gear on deep ground is worth a word: the plate says when the average item level of the four slots (an empty slot
 ## counts nought) is well behind what a pawn of that ground's level calls for. The curve (opening_systems.md): a piece's
 ## item level is 8 + 7 per rarity + 3 per raise (+3 set, +4 named, +6 legend), a common piece 8 and a legend about 36, so the

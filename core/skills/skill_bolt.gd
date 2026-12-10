@@ -19,6 +19,9 @@ func _init() -> void:
 
 
 const CHAIN_WINDOW := 0.9     ## seconds between shots that still count as one chain
+## The bolt and the Lash, once: the progression's Bolt (core/life/progression/skills/bolt.gd) builds on these (it carried a copy)
+const SHOT := {"dmg": 1.0, "blast": 1.8, "speed": 34.0, "marks": 1}
+const LASH := {"dmg": 2.0, "blast": 3.2, "speed": 38.0, "marks": 2, "empower": true}
 var _chain := 0
 var _last := -10.0
 
@@ -51,9 +54,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	_chain = _chain + 1 if now - _last <= CHAIN_WINDOW else 1
 	_last = now
 	var lash := book.player.consume_riposte() or _chain % 3 == 0
-	var cfg := {"dmg": 1.0, "blast": 1.8, "speed": 34.0, "marks": 1}
-	if lash:
-		cfg = {"dmg": 2.0, "blast": 3.2, "speed": 38.0, "marks": 2, "empower": true}
+	var cfg: Dictionary = (LASH if lash else SHOT).duplicate()
 	var power := spell_power()
 	cfg.dmg = float(cfg.dmg) * power
 	cfg.power = power

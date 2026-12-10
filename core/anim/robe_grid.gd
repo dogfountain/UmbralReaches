@@ -116,7 +116,14 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 	for b in range(1, EB - 1):
 		gl2[b] = (gl[b - 1] + gl[b] * 2.0 + gl[b + 1]) * 0.25
 		gr2[b] = (gr[b - 1] + gr[b] * 2.0 + gr[b + 1]) * 0.25
-	var g := {"top": top, "cx": cx, "cz": cz, "hem": hs, "split": split, "gl": gl2, "gr": gr2}
+	# (9 Dec) the embedded vertices keep their front's map up through the waist's blend band (the fronts are separate cloth to
+	# ~1.07 m): from the split to there the map by angle jumped by the columns round him inside one front's triangles (u 0.7 next
+	# to 24.7, -0.3 next to 23.3), and rows 2+ are open, not wrapped: those triangles tore by the belt (black notches by the trim)
+	var hem_lo := INF
+	for b in HB:
+		hem_lo = minf(hem_lo, hs[b])
+	var lab_top := top + BAND * (top - hem_lo) / FREE_ROWS
+	var g := {"top": top, "cx": cx, "cz": cz, "hem": hs, "split": split, "gl": gl2, "gr": gr2, "lab_top": lab_top}
 	# the vertices binned by angle (5 degrees) and height (2.5 cm) for the radius queries below
 	var bins := {}
 	for i in n:
@@ -254,11 +261,10 @@ static func _map(g: Dictionary, p: Vector3, label: int) -> Vector3:
 	var w := smoothstep(-BAND, 0.0, rowc - 1.0)
 	var lr := _edges(g, p.y)
 	var dth := (TAU + lr.y - lr.x) / (COLS - 1)
-	var split: float = g["split"]
 	var u: float
-	if p.y < split and label == 1:            # each front measured from its own edge (they overlap: an angle is on both)
+	if label == 1:                            # each front measured from its own edge (they overlap: an angle is on both)
 		u = wrapf(th - lr.x, -PI, PI) / dth
-	elif p.y < split and label == 2:
+	elif label == 2:
 		u = (COLS - 1) + wrapf(th - lr.y, -PI, PI) / dth
 	else:
 		u = fposmod(th - lr.x + dth * 0.5, TAU) / dth - 0.5
@@ -411,8 +417,7 @@ static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Arra
 	ang.resize(n)
 	for i in n:
 		ang[i] = atan2(v[i].x - float(g["cx"]), v[i].z - float(g["cz"]))
-	var top: float = g["split"]                # (the opening's top: above it the fronts are sewn in the simulation)
-	var lab := _side_labels(v, ix, ang, top)
+	var lab := _side_labels(v, ix, ang, float(g["lab_top"]))     # (each front labelled up through the waist's blend band: _grid lab_top)
 	var out := PackedInt32Array()
 	var extra := PackedInt32Array()          # source vertex of each copy
 	var extra_lab := PackedByteArray()

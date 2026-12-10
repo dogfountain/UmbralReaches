@@ -9,9 +9,9 @@ instance uniform float phase = 0.0;
 
 void fragment() {
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float core = pow(ndv, 2.0);
+	float core = pow(ndv, 2.5);
 	float t = TIME * flicker_rate;
 	float fl = 1.0 + 0.10 * sin(t + phase) + 0.07 * sin(t * 2.7 + phase * 1.9);
-	ALBEDO = glow_col * (0.35 + 0.95 * core) * fl;
-	ALPHA = pow(ndv, 0.8);
+	ALBEDO = glow_col * (0.1 + 0.55 * core) * fl;    // (round 3, F-03) an ember in the body, not a ping-pong ball: soft from the middle out, gone before the silhouette
+	ALPHA = pow(ndv, 2.0);
 }

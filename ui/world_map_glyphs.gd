@@ -35,6 +35,13 @@ func arrow(c: Control, p: Vector2, hot: bool, s := 1.0) -> void:
 		c.draw_arc(p, 22.0, 0.0, TAU, 28, GOLD, 2.0, true)
 
 
+## The pad's reticle at the middle of the sheet, as wide as the pick (world_map.gd PICK_R): ink under gilt, so it reads on
+## parchment and on the unwalked dark alike.
+func reticle(c: Control, p: Vector2) -> void:
+	c.draw_arc(p, 17.0, 0.0, TAU, 32, Color(INK, 0.85), 4.5, true)
+	c.draw_arc(p, 17.0, 0.0, TAU, 32, GOLD, 2.0, true)
+
+
 func glyph(c: Control, kind: String, p: Vector2, hot: bool, s := 1.0) -> void:
 	if hot:
 		c.draw_circle(p, 17.0 * s, Color(CREAM, 0.55))

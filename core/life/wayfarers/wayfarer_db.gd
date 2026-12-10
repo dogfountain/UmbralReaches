@@ -5,17 +5,26 @@ extends RefCounted
 ## Load by path: const WayfarerDB := preload("res://core/life/wayfarers/wayfarer_db.gd")
 
 ## What a party is like: speed (m/s), the gap they keep in file, what they do at a lit fire and at a dark one,
-## whether they turn back from danger or stand, how long they stay inside a town.
+## whether they turn back from danger or stand, how long they stay inside a town, and (`say`, 9 Dec) the line one of them
+## gives when the wanderer speaks to them (wayfarers.gd answer; a peddler has his pack instead).
 const KINDS := {
-	"pilgrims": {"speed": 0.95, "gap": 1.5, "rest": "warm", "dark": "kneel", "stand": false, "away": [70.0, 150.0], "rest_t": [45.0, 90.0]},
-	"patrol": {"speed": 1.2, "gap": 1.7, "rest": "watch", "dark": "watch", "stand": true, "away": [30.0, 60.0], "rest_t": [18.0, 32.0]},
+	"pilgrims": {"speed": 0.95, "gap": 1.5, "rest": "warm", "dark": "kneel", "stand": false, "away": [70.0, 150.0], "rest_t": [45.0, 90.0],
+		"say": "From fire to fire, as far as the road is lit. We ask nothing of the sky now. We only want to see where it took them."},
+	"patrol": {"speed": 1.2, "gap": 1.7, "rest": "watch", "dark": "watch", "stand": true, "away": [30.0, 60.0], "rest_t": [18.0, 32.0],
+		"say": "The Watch has this road as far as the next fire. Past that it is yours. Keep your lantern up."},
 	"peddler": {"speed": 1.05, "gap": 1.5, "rest": "warm", "dark": "", "stand": false, "away": [60.0, 120.0], "rest_t": [40.0, 80.0]},
-	"family": {"speed": 0.85, "gap": 1.2, "rest": "warm", "dark": "", "stand": false, "away": [80.0, 160.0], "rest_t": [40.0, 70.0]},
-	"messenger": {"speed": 1.55, "gap": 1.5, "rest": "warm", "dark": "", "stand": false, "away": [40.0, 90.0], "rest_t": [15.0, 30.0]},
-	"fishers": {"speed": 1.0, "gap": 1.6, "rest": "chat", "dark": "", "stand": false, "away": [60.0, 120.0], "rest_t": [40.0, 80.0]},
-	"mourners": {"speed": 0.8, "gap": 1.4, "rest": "mourn", "dark": "kneel", "stand": false, "away": [80.0, 140.0], "rest_t": [50.0, 90.0]},
-	"burners": {"speed": 1.0, "gap": 1.6, "rest": "warm", "dark": "", "stand": false, "away": [60.0, 120.0], "rest_t": [40.0, 80.0]},
-	"penitents": {"speed": 0.75, "gap": 1.3, "rest": "kneel", "dark": "kneel", "stand": false, "away": [80.0, 160.0], "rest_t": [50.0, 100.0]},
+	"family": {"speed": 0.85, "gap": 1.2, "rest": "warm", "dark": "", "stand": false, "away": [80.0, 160.0], "rest_t": [40.0, 70.0],
+		"say": "We keep to the lit ways and we do not stop long. Forgive us. The child tires."},
+	"messenger": {"speed": 1.55, "gap": 1.5, "rest": "warm", "dark": "", "stand": false, "away": [40.0, 90.0], "rest_t": [15.0, 30.0],
+		"say": "A letter for the next town, and no time to say whose. If the fire there is out, I turn back."},
+	"fishers": {"speed": 1.0, "gap": 1.6, "rest": "chat", "dark": "", "stand": false, "away": [60.0, 120.0], "rest_t": [40.0, 80.0],
+		"say": "Nothing rose in the reeds tonight. Most nights that is the catch we hope for."},
+	"mourners": {"speed": 0.8, "gap": 1.4, "rest": "mourn", "dark": "kneel", "stand": false, "away": [80.0, 140.0], "rest_t": [50.0, 90.0],
+		"say": "We carry no one. We go to sit with those already laid down. Somebody should."},
+	"burners": {"speed": 1.0, "gap": 1.6, "rest": "warm", "dark": "", "stand": false, "away": [60.0, 120.0], "rest_t": [40.0, 80.0],
+		"say": "Charcoal out of the Southwood. Dull work, and it keeps a fire in more houses than prayer does."},
+	"penitents": {"speed": 0.75, "gap": 1.3, "rest": "kneel", "dark": "kneel", "stand": false, "away": [80.0, 160.0], "rest_t": [50.0, 100.0],
+		"say": "We sang with the Order, the Night the sky opened. Now we walk it off, barefoot, a road at a time."},
 }
 
 ## Pilgrims' and watchmen's cloth (the roam events' pilgrims and the Watch wear the same).

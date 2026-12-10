@@ -108,6 +108,19 @@ func _runtime() -> GearRuntime:
 
 # --- building -----------------------------------------------------------------------------------
 
+var _cell: MarginContainer
+## The three columns need about 1,820 px of canvas and a 1280 x 720 window has 1,440 (Settings FIT_ROWS): the page was cut off
+## at the right edge. On a canvas narrower than the page it is drawn whole and smaller, its top still under the tab band.
+func _fit() -> void:
+	if _cell == null or _root.size.x <= 0.0:
+		return
+	var k := clampf(_root.size.x / maxf(_cell.get_combined_minimum_size().x, 1.0), 0.6, 1.0)
+	_cell.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_cell.scale = Vector2(k, k)
+	_cell.position = Vector2(0.0, PageGrid.TOP * (1.0 - k))
+	_cell.size = Vector2(_root.size.x, _root.size.y - _cell.position.y) / k
+
+
 func _build() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -119,6 +132,9 @@ func _build() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(dim)
 	var margin := PageGrid.cell(_root)                # the character screen's one grid cell, under its tab band
+	_cell = margin
+	_root.resized.connect(_fit)
+	margin.minimum_size_changed.connect(_fit)
 	var panel := PanelContainer.new()
 	panel.theme = Med.theme()
 	var psb := Med.panel("leather", 20)
@@ -604,7 +620,7 @@ func _dress_extras(st: Dictionary) -> void:
 	core.selected = _sel_mini == core.ref_id
 	core.queue_redraw()
 	# charms: one mini socket per cord
-	_extras.add_child(W.label("CHARMS", 14, QUIET, _title_font))
+	_extras.add_child(W.label("CHARMS", 16, QUIET, _title_font))
 	var worn_charms := DB.worn(pst)
 	for i in DB.slots(pst):
 		var m := _mini()
@@ -621,7 +637,7 @@ func _dress_extras(st: Dictionary) -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size.x = 14
 	_extras.add_child(sp)
-	_extras.add_child(W.label("RELICS", 14, QUIET, _title_font))
+	_extras.add_child(W.label("RELICS", 16, QUIET, _title_font))
 	var any := false
 	for id: String in ItemDB.DEFS:
 		var d2 := ItemDB.def(id)
@@ -649,6 +665,14 @@ func _mini() -> SlotView:
 
 func _sum_text(st: Dictionary) -> void:
 	var sum := GearStats.summary(st)
+	# (9 Dec) the four gear numbers summary() has no line for (a worn piece gave them and the footer said nothing), as short as its own
+	var m := {}
+	GearStats.fold(m, GearStats.contributions(st))
+	for k: Array in [["tether_reach", "Tether +%.1f m"], ["shade_life", "Shade +%.1f s"], ["peal_reach", "Peal +%.1f m"]]:
+		if float(m.get(k[0], 0.0)) > 0.0:
+			sum.append(String(k[1]) % float(m[k[0]]))
+	if float(m.get("ash_find", 0.0)) > 0.0:
+		sum.append("%d kills in a hundred leave a pinch more ash" % roundi(float(m.ash_find) * 100.0))
 	if sum.is_empty():
 		_sum.text = Tip._c(DIM, "Wear gear to grow stronger beside your charms. Foes drop it; elites and the great ones always do.")
 		return
@@ -908,9 +932,8 @@ func _reforge() -> void:
 	if _reforge_idx < n:
 		was = GearDB.affix_line(p, (p.get("aff", []) as Array)[_reforge_idx])
 	var at_idx := _reforge_idx
+	# (9 Dec) the mark stays on its line (R / View moves it): it stepped on after each press, so rolling one line again spent on the next
 	var res := rt.reforge(_sel_uid, _reforge_idx, at_fire())
-	if res == "" and n > 1:
-		_reforge_idx = (_reforge_idx + 1) % n       # the next press reforges the next line
 	UiSound.play(self, "equip" if res == "" else "deny")
 	_rebuild()
 	if res != "":
@@ -937,7 +960,11 @@ func _salvage() -> void:
 	_confirm_salvage = -1
 	var sp := GearStats.find(_st(), _sel_uid)
 	var shards := GearDB.salvage_value(sp) if not sp.is_empty() else 0
-	rt.salvage(_sel_uid)
+	var no := rt.salvage(_sel_uid)
+	if no != "":                                  # a legend: the fire refuses it, and the page said "Salvaged" all the same
+		UiSound.play(self, "back")
+		_why.text = no
+		return
 	_sel_uid = -1
 	UiSound.play(self, "confirm")
 	_rebuild()

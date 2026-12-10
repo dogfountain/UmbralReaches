@@ -39,7 +39,9 @@ const MIRROR := "mirror"
 
 ## `moves`: the node changes position after it is registered. Such zones are scanned on every query.
 func register(node: Node3D, radius: float, kind: String = FIRE, drain: float = -1.0, moves: bool = false) -> void:
-	unregister(node)
+	# one pack per register, and a zone whose node was freed without an unregister (a brazier or a camp fire leaving with
+	# its area) goes here, not never: the list only grew
+	_zones = _zones.filter(func(z): return is_instance_valid(z.node) and z.node != node)
 	_zones.append({"node": node, "r2": radius * radius, "r": radius, "kind": kind, "drain": drain, "moves": moves})
 	_pack()
 	if not node.is_in_group(Groups.LIGHT_SOURCE):

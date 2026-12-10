@@ -46,6 +46,7 @@ var site_name := ""
 var at := Vector3.ZERO
 var ring := RING                        ## this surge's RING (its site's "r")
 var wave := 0
+var _fought := false                   ## a wave of this surge put a foe on the ground
 var foes: Array = []                    ## Enemy (may hold freed ones until pruned)
 var clock := 0.0                        ## seconds until the next event (idle) / left to answer (warn)
 var events_run := 0                     ## tests
@@ -158,7 +159,7 @@ func _physics_process(delta: float) -> void:
 			_wave_t -= 0.5
 			if foes.is_empty() or (_wave_t <= 0.0 and wave < WAVES):
 				if wave >= WAVES:
-					_end("won")
+					_end("won" if _fought else "faded")      # (three waves that found no ground to stand on paid the ash with no fight)
 				else:
 					_spawn_wave()
 
@@ -206,6 +207,7 @@ func start_event(site_id: String) -> bool:
 			phase = "warn"
 			clock = CALL_FOR
 			wave = 0
+			_fought = false
 			_away = 0.0
 			foes.clear()
 			events_run += 1
@@ -275,6 +277,7 @@ func _spawn_wave() -> void:
 		if e:
 			foes.append(e)
 			made += 1
+			_fought = true
 	if _pillar:
 		var k := 1.0 - 0.22 * float(wave)
 		create_tween().tween_property(_pillar, "scale", Vector3(k, 1.0, k), 0.8)

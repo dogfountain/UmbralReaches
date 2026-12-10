@@ -167,6 +167,7 @@ const BOSS_TROPHY := {"thornwarden": "thorn_heart", "bone_abbot": "abbot_crown",
 	# --- east marches ---
 	"r37_anchoress": "anchor_stone"}
 const ASH_PER_KILL := 1
+const ASH_PER_ELITE := 5     ## an elite or a guardian (9 Dec: a named foe with ten times a pawn's health left the same one pinch)
 const ASH_PER_BOSS := 50      ## (30 Nov, SYS-1: 25 was a rounding error once tasks paid ~3,000; a great one is a big moment)
 
 ## (30 Nov, SYS-1) Grave ash flooded: one-time sources came to about four times every one-time sink, so death, tolls and

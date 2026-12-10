@@ -31,6 +31,8 @@ const _OLD_FPS_LIMITS := [0, 30, 60, 120, 144]   ## the pre-r25 fps_limit_index 
 ## Final-image size on 4K / Retina screens. The 3D is already capped at render_height_cap() rows,
 ## so rendering the whole frame (post, grade, UI) at 4K only cost GPU: on Luke's 144 Hz AOC
 ## (macOS reports it as 3840x2160) fullscreen ran 60-70 fps, GPU-bound, and V-Sync showed 72.
+## (10 Dec: now +0.3-0.6 ms GPU at 960 rows, and the 1080 blit kept ~1/4 of native 4K's fine detail: full-res is the default, this
+## reduced output the opt-out. docs/DECISIONS.md "Stream D")
 const OUTPUT_BASE := Vector2i(1920, 1080)
 ## Anti-aliasing choices (Zone._apply_aa). Not part of the quality presets.
 const AA_NAMES := ["Off", "FXAA (fast, soft)", "SMAA (sharper edges)", "TAA (smoothest, slight ghosting)", "MSAA 2x (geometry edges)", "MSAA 4x (geometry edges, costly)"]
@@ -57,7 +59,8 @@ var motion_blur := 0.25             ## 0 off .. 1; "a little" by default
 var aa_mode := 0                    ## index into AA_NAMES; 0 = off (the crisp look Luke chose)
 var fps_limit := -1                 ## see FPS_CHOICES: -1 match display, 0 unlimited, else fps
 var monitor := -1                   ## screen index to show the game on; -1 = wherever the system opens the window
-var native_output := false          ## true: final image at the screen's full pixel count (4K/Retina)
+var native_output := true           ## true: final image at the screen's full pixel count (4K/Retina; on by default since 10 Dec: Zone._apply_render_scale)
+var output_force := Vector2i.ZERO   ## not saved: the perf tools' forced output size (zz/perf_out.gd --out=), Zone._apply_output
 var invert_y := false
 var bindings: Dictionary = {}       ## the player's own key / button bindings: action -> {"key": {t, c}, "pad": {t, c}} (autoload/input_setup.gd)
 var text_scale := 1.0               ## 0.85-1.5: the HUD's running text (ui/text_director.gd px()), the conversation, and every menu (ui/menu_zoom.gd)
@@ -346,7 +349,7 @@ func reset_defaults() -> void:
 	render_scale = 0.0
 	fps_limit = -1
 	monitor = -1
-	native_output = false
+	native_output = true
 	aa_mode = 0
 	fov = 54.0
 	mouse_sensitivity = 0.0025

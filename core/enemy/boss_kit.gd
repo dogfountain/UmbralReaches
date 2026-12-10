@@ -598,6 +598,20 @@ static func absorb(e: Enemy, dmg: float, from: Node, floor_hp: float) -> float:
 	return dmg
 
 
+## A great one's add going down with it (its arena won, the Abbot's count finished): a kill, not a blow, so no floor, ward,
+## absorb or HP total keeps it up, and Marked, so an Ossuant does not knit back (a heap already knitting down shatters).
+static func fell(e: Enemy) -> void:
+	if e == null or not is_instance_valid(e) or not e.is_inside_tree():
+		return
+	e.marks = maxi(e.marks, 1)
+	if not e.is_alive():
+		e.take_hit(999.0, null)                      # an Ossuant's heap shatters for good; any other body ignores it
+		return
+	wake_for_hit(e)
+	e.hp = 0.0
+	e._die()
+
+
 ## take_hit on a foe whose processing is off: a boss held by its arena (walked out of) takes nothing
 ## (false); a sleeping foe wakes for the blow (true), or a kill from range would leave a frozen corpse
 ## (its dissolve tween pauses with the node).
@@ -660,7 +674,7 @@ static func is_warded(e: Enemy) -> bool:
 ## signature that needs the wanderer somewhere (the Thornwarden's pounce at 4.5 m+, the Crown's edict inside 24 m) kept
 ## a boss "warded" for as long as you stood elsewhere, an invisible rule. The hold is the boss's chance to show it.
 static func phase_floor(e: Enemy, phase: int, marks: Array[float], sig: int) -> float:
-	if sig >= SIG_NEEDED or e.has_meta(&"test_no_floor"):
+	if sig >= SIG_NEEDED or e.has_meta(&"no_hp_floor"):
 		return 0.0
 	var f := marks[phase - 1] * float(e.max_hp) + 0.5 if phase - 1 < marks.size() else 1.0
 	var held: Array = e.get_meta(&"floor_held", [])               # [floor, first ms a blow was turned at it]

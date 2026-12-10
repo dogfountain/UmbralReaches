@@ -140,6 +140,11 @@ func _free(d: Node) -> bool:
 	return is_instance_valid(d) and not bool(d.get("away")) and d.get("attend") == null and not bool(d.get("speaking")) and String(d.get("_trip")) == ""
 
 
+## Is anyone free to drink a round? (village_shop.gd asks before it takes the ash: play("round") fails with no cast)
+func can_round() -> bool:
+	return not _pick_cast("round").is_empty()
+
+
 ## Play a scene now ("song", "dice", "argue", "round"). false when it can't (no cast, one running).
 func play(id: String) -> bool:
 	if scene != "" and id != "round":

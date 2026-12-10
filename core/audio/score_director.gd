@@ -121,7 +121,15 @@ func _ready() -> void:
 	_motif.volume_db = -17.0
 	add_child(_motif)
 	Events.combat_damage.connect(func(_t: Node, _a: float, _c: bool, _s: StringName, _at: Vector3) -> void: _hit())
-	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void: _hit())
+	# a wound is a fight only with a foe near: the hail, an ember, a falling rock and a grass fire wound through the same
+	# signal, and a storm with nothing in it held the war drum and ducked its own bed
+	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void:
+		var hurt := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+		if hurt == null:
+			return
+		var at := hurt.global_position                # (around() is a superset: every awake foe anywhere, so each is measured)
+		if FoeIndex.around(get_tree(), at, 40.0).any(func(f: Node3D) -> bool: return f.global_position.distance_squared_to(at) < 1600.0):
+			_hit())
 	Events.boss_slain.connect(func(_id: String) -> void: silence(7.0))
 	Events.boss_engaged.connect(func(_b: Node, _t: String) -> void: _preload_next())
 	Events.hollowed.connect(func() -> void: silence(6.0))

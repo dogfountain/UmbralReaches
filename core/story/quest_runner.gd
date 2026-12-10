@@ -32,12 +32,15 @@ const Lantern := preload("res://core/story/verb_lantern.gd")
 static var chance_override := -1.0
 
 var _tick := 0.0
-var _carrying := ""               ## the task whose coal is burning down (found by check())
+var _carrying: Array[String] = [] ## the tasks whose coals are burning down (found by check(); it was one, and a second coal never burned)
 var _rng := RandomNumberGenerator.new()
 var _enc := {}                    ## task id -> its live escort / defend node
 
 
 func _ready() -> void:
+	# the story director above is PROCESS_MODE_ALWAYS (its portrait lives through the pause), and this inherited it: a coal
+	# burned down under the map and a hold was won from the pause menu. The holds and escorts are children and pause with it.
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_tick = TickPhase.first(self, 0.25)
 	add_to_group("quest_runner")
 	_rng.randomize()
@@ -142,19 +145,16 @@ func _process(delta: float) -> void:
 		var n: Variant = _enc[id]
 		if n is Defend and is_instance_valid(n) and Book.active(id):
 			Book.q(id)["left"] = (n as Defend).time_left
-	# the carried coal burns down in real seconds (the world pauses with menus, and so does this)
-	if _carrying != "":
-		var id := _carrying
-		var stp := Chains.step(id, Book.step(id))
-		if Book.active(id) and String(stp.get("kind", "")) == "carry":
-			var d := Book.q(id)
-			var left := float(d.get("left", float(stp.get("time", 60.0)))) - delta
-			d["left"] = left
-			if left <= 0.0:
-				_carrying = ""
-				_gutter(id, String(stp.get("lost", "The coal has gone out. Fetch another from the green's fire.")))
-		else:
-			_carrying = ""
+	# each carried coal burns down in real seconds (the world pauses with menus, and so does this: _ready's process_mode)
+	for cid: String in _carrying:
+		var stp := Chains.step(cid, Book.step(cid))
+		if not Book.active(cid) or String(stp.get("kind", "")) != "carry":
+			continue                                # (delivered or gone out since the last check(), which rebuilds the list)
+		var d := Book.q(cid)
+		var left := float(d.get("left", float(stp.get("time", 60.0)))) - delta
+		d["left"] = left
+		if left <= 0.0:
+			_gutter(cid, String(stp.get("lost", "The coal has gone out. Fetch another from the green's fire.")))
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -167,6 +167,7 @@ func check() -> void:
 	var ws: Dictionary = {}
 	var pl := _player()
 	var live := {}
+	_carrying.clear()
 	for id: String in Chains.ORDER:
 		if not Book.active(id):
 			continue
@@ -195,7 +196,7 @@ func check() -> void:
 					Book.progress("%s: discovered" % String(stp.get("label", "")), true)
 					Book.advance(id)
 			"carry":
-				_carrying = id
+				_carrying.append(id)
 				if pl and _near(pl, stp.to as Vector2, float(stp.get("r", 5.0))):
 					Book.progress("%s: delivered" % String(stp.get("label", "")), true)
 					Book.advance(id)
@@ -237,6 +238,7 @@ func _encounter(id: String, stp: Dictionary) -> void:
 	else:
 		var d: Defend = Defend.new()
 		d.setup(id, stp)
+		d.resume(float(Book.q(id).get("left", d.time_left)))       # a hold loaded part-kept goes on from there (it began again)
 		d.held.connect(func() -> void: Book.advance(id))
 		d.set_meta(&"step", s)
 		add_child(d)

@@ -23,6 +23,10 @@ const TURN_DOT := 0.9999                 ## re-bake when the moon has turned mor
 const LOOK := 1.0                        ## s between looks at the moon
 const R_LO := -64.0                      ## the stored shadow height is clamped to this range (m over the ground)
 const R_HI := 256.0
+## (9 Dec, 4K pass: a high-priority group on every thread held the pool ~20 ms, so the frame's own high-priority groups
+## (FrameJobs, the render thread's culling) queued behind it: the 19-25 ms frame every ~32 s. Low priority on two threads:
+## the bake takes longer in the background, the frame's groups keep the rest of the pool.)
+const BAKE_THREADS := 2
 
 var _w := 0
 var _h := 0
@@ -37,6 +41,7 @@ var _baked := Vector3.ZERO               ## the moon direction of the texture no
 var _job := -1                           ## the worker group task, or -1
 var _job_dir := Vector3.ZERO
 var _rows: Array = []                    ## each row's PackedFloat32Array (R, G pairs) from the job
+var _stop := [false]                     ## set at exit: the job's rows not yet begun skip (shared with the job, not a node)
 var _t := 0.0
 var _on := false
 var moon: DirectionalLight3D             ## the zone's Moon (terrain_tiles.gd sets it): toward the moon is its +z, as light_director reads it
@@ -78,6 +83,7 @@ func setup(verts: PackedVector3Array, nx: int, nz: int, x0: float, z0: float, st
 
 func _exit_tree() -> void:
 	if _job >= 0:
+		_stop[0] = true                                            # the rows not begun return at once: the wait is short
 		WorkerThreadPool.wait_for_group_task_completion(_job)      # its rows write into _rows: never leave it running past us
 		_job = -1
 	RenderingServer.global_shader_parameter_set(&"far_shadow_on", 0.0)
@@ -128,7 +134,11 @@ func _bake(d: Vector3) -> void:
 	var gnd := _gnd
 	var top := _occ_max
 	var rows := _rows
+	_stop = [false]
+	var stop := _stop
 	_job = WorkerThreadPool.add_group_task(func(j: int) -> void:
+		if stop[0]:
+			return
 		var row := PackedFloat32Array()
 		row.resize(w * 2)
 		for i in w:
@@ -150,7 +160,7 @@ func _bake(d: Vector3) -> void:
 				s = maxf(s, occ[jj * w + ii] - climb)
 			row[i * 2] = clampf(s - h0, R_LO, R_HI)
 			row[i * 2 + 1] = h0
-		rows[j] = row, _h, -1, true, "far moon shadow")
+		rows[j] = row, _h, BAKE_THREADS, false, "far moon shadow")
 
 
 func _upload() -> void:

@@ -21,6 +21,7 @@ const Rig := preload("res://core/life/village/villager_rig.gd")
 const Life := preload("res://core/npc/npc_life.gd")
 const Poses := preload("res://core/life/folk/folk_poses.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
+const Talk := preload("res://core/life/folk/folk_talk.gd")
 
 const GAITS := {"old": [0.26, 0.6, 0.011, 0.16], "child": [0.44, 1.05, 0.024, 0.42], "teen": [0.4, 0.95, 0.02, 0.34], "adult": [0.36, 0.88, 0.02, 0.3]}
 const Voice := preload("res://core/npc/npc_voice.gd")
@@ -100,6 +101,10 @@ func setup(p_id: String, p_role: String, p_look: Dictionary, p_ctx: Dictionary) 
 	cs.position = Vector3(0, tall * 0.5, 0)
 	body.add_child(cs)
 	add_child(body)
+	if role != "trader":                      # (a trader has his counter: trade_spot.gd) everyone else answers a greeting
+		var talk: Variant = Talk.new()
+		talk.npc = self
+		add_child(talk)
 	life = Life.new(hash(id))
 	gait_g = GAITS.get(String(look.get("age", "adult")), GAITS["adult"])
 	gait = float(absi(hash(id) >> 3) % 100) / 100.0

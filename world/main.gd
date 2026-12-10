@@ -102,7 +102,7 @@ func _harness() -> Node:
 
 
 static func _dev_keys() -> bool:
-	return OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args()
+	return OS.is_debug_build() and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args())      # (a release build has no dev keys)
 
 
 func _spawn_glimmers() -> void:

@@ -188,9 +188,6 @@ func arm(is_heavy: bool) -> void:
 	if _aura:
 		_aura.mesh = _aura_mesh_h if heavy else _aura_mesh
 		_aura.material_override = _shell_h if heavy else _shell
-	if _trail:
-		_trail.emitting = true
-		RenderingServer.instance_set_visible(_trail.get_instance(), true)
 	if _light:
 		_light.visible = heavy or _light_slot()
 		_light.light_color = Color("#FF7A4A") if heavy else Color("#A98BFF")
@@ -415,14 +412,14 @@ func _impact_fx(at: Vector3) -> void:
 			return
 		BoltFx.impact(at, n, blast, near, false, false, fx_element())    # a plain bolt's pop stays small: the target must read through a held trigger
 		if core != "":
-			Vfx.burst(at, bc, {"count": 30, "life": 0.45, "speed": Vector2(2.0, 5.5), "size": 0.06, "gravity": -3.0, "trail": 0.05})
+			RealFx.burst(at, bc, {"life": 0.3, "speed": Vector2(2.0, 5.5), "gravity": -3.0})
 		match core:
 			"core_cinder":
-				Vfx.burst(at, Color(2.8, 0.9, 0.3), {"count": 18, "life": 0.7, "speed": Vector2(0.8, 2.6), "size": 0.05, "gravity": 2.0, "radius": 0.3, "turbulence": true})
+				AfflictFx.burn_start(at)                                # the Cinder Heart: the hit catches fire
 			"core_rime":
-				Vfx.burst(at, Color(0.75, 0.9, 1.0, 0.85), {"count": 14, "life": 0.7, "speed": Vector2(1.0, 3.0), "size": 0.07, "gravity": -7.0, "additive": false, "dir": n, "spread": 70.0})
+				AfflictFx.thaw(at, Vector3(at.x, RealFx.ground(at, at.y - 1.0), at.z))   # the Rime Heart: slivers of ice off the hit
 			"core_lodestar":
-				CastFx.surface_ring(at, n, 1.8, Color(3.0, 2.2, 0.7), 0.35, 0.1)
+				RealFx.wave(at, 1.8, Color(3.0, 2.2, 0.7), 0.35, n)
 
 
 func _stop_stream() -> void:
@@ -793,8 +790,7 @@ func _do_split() -> void:
 			b.add_collision_exception_with(p)
 		for id in _hit_ids:
 			b._hit_ids[id] = true
-	Vfx.burst(global_position, Color(2.6, 3.0, 3.8), {"count": 16, "life": 0.25, "speed": Vector2(2.0, 5.0), "size": 0.035, "gravity": 0.0, "trail": 0.05})
-	CastFx.pop(global_position, 0.45, Color(2.2, 2.8, 3.8), 0.16)
+	RealFx.burst(global_position, Color(2.6, 3.0, 3.8), {"life": 0.25, "speed": Vector2(2.0, 5.0), "gravity": 0.0})
 	StaffSfx.play("split", global_position, -3.0)
 
 
@@ -823,9 +819,8 @@ func _leap(at: Vector3) -> bool:
 	global_position = at + direction * 0.3
 	look_at(global_position + direction, Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT)
 	_age = minf(_age, LIFE - 1.0)
-	CastFx.pop(at, 0.9, Color(3.2, 2.4, 0.8), 0.22)
-	Vfx.burst(at, Color(3.0, 2.2, 0.8), {"count": 14, "life": 0.3, "speed": Vector2(2.0, 5.0), "size": 0.04, "gravity": -4.0, "trail": 0.06})
-	Vfx.arc(at, to, Color(2.4, 1.8, 0.6), 0.2, 0.15)
+	RealFx.pop(at, 0.9, Color(3.2, 2.4, 0.8), 0.22)
+	RealFx.strand(at, to, Color(2.4, 1.8, 0.6), 0.2)
 	StaffSfx.play("ricochet", at, -2.0, 1.0 + 0.12 * float(_leaps))
 	return true
 
@@ -862,8 +857,8 @@ func _kindle_marks(e: Enemy) -> void:
 	# turns on him as a bolt makes it
 	CombatState.strike(e, 0.5 * float(mk) * power, &"ember", get_tree().get_first_node_in_group(Groups.PLAYER))
 	Afflict.burn(e, 2.5, Afflict.BURN_DMG * 1.3)
-	Vfx.burst(at, Color(3.0, 1.0, 2.2), {"count": 18 + 8 * mk, "life": 0.5, "speed": Vector2(2.0, 5.5), "size": 0.05, "gravity": -3.0, "trail": 0.07})
-	SpellFx.shell(at, 0.2, 1.2, Color(2.4, 0.7, 1.6), 0.25)
+	RealFx.burst(at, Color(3.0, 1.0, 2.2), {"life": 0.35, "speed": Vector2(2.0, 5.5 + 0.6 * float(mk)), "gravity": -3.0})
+	RealFx.shock(at, Vector3.ZERO, Color(2.4, 0.7, 1.6), 1.2, 0.25, 0.04)
 	if not _combo:
 		_combo = true
 		Combo.note("KINDLED RIFT", at, Color(1.0, 0.55, 0.85), "+%.1f" % (0.5 * float(mk) * power))
@@ -928,16 +923,14 @@ func _splinter(at: Vector3) -> void:
 	for i in mini(3, near.size()):
 		var e: Enemy = near[i][1]
 		var to := e.global_position + Vector3.UP * (e.hp_bar_y * 0.5)
-		for k in 4:
-			Vfx.burst(at.lerp(to, float(k + 1) / 5.0), Color(2.2, 0.35, 0.3), {"count": 3, "life": 0.25, "speed": Vector2(0.2, 0.8), "size": 0.04, "gravity": 0.0})
+		RealFx.strand(at, to, Color(2.2, 0.35, 0.3), 0.25)
 		e.add_mark(1)
 		CombatState.strike(e, SPLINTER_DMG * power, &"umbral", get_tree().get_first_node_in_group(Groups.PLAYER))
-	Vfx.burst(at, Color(2.4, 0.4, 0.35), {"count": 18, "life": 0.4, "speed": Vector2(3.0, 7.0), "size": 0.035, "gravity": -4.0, "trail": 0.06})
+	RealFx.burst(at, Color(2.4, 0.4, 0.35), {"life": 0.3, "speed": Vector2(3.0, 7.0), "gravity": -4.0})
 
 
 ## Thorn Heart · Briar: what the bolt hits is rooted in brambles: 45 % speed for 2.2 s.
 func _briar(e: Enemy) -> void:
 	Afflict.hold(e, &"briar", 2200)
-	Vfx.ring(e.global_position + Vector3.UP * 0.06, 0.9, Color(2.0, 0.3, 0.25), 0.5, 0.06, Vector3.UP, 1.0)
-	Vfx.burst(e.global_position + Vector3.UP * 0.3, Color(0.5, 0.08, 0.06), {"count": 12, "life": 0.6, "speed": Vector2(0.5, 1.6), "size": 0.06, "gravity": 2.0, "additive": false})
+	RealFx.wave(e.global_position, 0.9, Color(2.0, 0.3, 0.25), 0.5)
 

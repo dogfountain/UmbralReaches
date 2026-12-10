@@ -1,25 +1,21 @@
 class_name DwarfRig
 extends Node3D
-## A procedural dwarf on a 15-bone runtime skeleton:
+## The tavern dwarves' rig: a 15-bone runtime skeleton (+ the eyelids' bone):
 ##   root, spine (pelvis), chest, head, jaw, arm/fore/hand x2, thigh/shin x2.
-## Built by DwarfMesh (core/npc/dwarf_mesh.gd) and shaded by dwarf.gdshader with procedural detail
-## maps (DwarfLook): a face with a heavy brow, lidded eyes (sclera, iris, pupil), a bulbous nose
-## with nostrils, ruddy cheeks, ears and a lower lip on the jaw; a layered beard (jaw mass, chest
-## mass, dozens of strands, a drooping moustache, bushy brows, sideburns, iron-ringed braids or a
-## fork); hats (riveted helm, hood with cowl and tail, felt cap) or bare heads (bald pate with a
-## fringe, or a mane); a pleated wool tunic with patches, a buckled belt, a pouch and a knife; sleeves
-## with rolled cuffs or laced bracers; fists with fingers round a staved, hooped tankard with a foam
-## head; trousers with knee wrinkles; boots with cuffs, straps, toe caps and soles.
-## Soft skinning at the elbows, knees and the beard (jaw -> chest). Ambient occlusion is baked into
-## the vertex colour. ONE skinned surface with LODs: 1 draw per dwarf, cached through GenCache.
+## It builds no body of its own: a dwarf is an authored model (art/models/aaa/folk_dwarf.gltf and folk_dwarf_b.gltf, built by
+## tools/blender/aaa_folk.py: a broad MakeHuman body with short legs, a large head and hands, photographed skin, fitted
+## clothes, hair and a grown beard), worn under this rig as the villagers wear theirs: core/life/village/folk_model.gd lays
+## the rig's rest joints on the body's and carries every pose onto the body's own skeleton. The rig keeps its own rest pose
+## (forearms forward for the tankard; a seated one's thighs forward, `dirs`). Its dress and colours are drawn by seed
+## (`_look`). The tankard (right fist) and the keep's cloth (left) are built here and ride the body's hands.
 ## Front is -Z, the origin is on the floor; a seated dwarf sits on a 0.47 m seat (`SEAT`).
-## Animate with `q()` / `arm_to()` / `apply()` (DwarfNpc, Bartender).
+## Animate with `q()` / `arm_to()` / `apply()` (DwarfNpc, Bartender). The villagers' rig extends this one.
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const DwarfMesh := preload("res://core/npc/dwarf_mesh.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
-const SELF := "res://core/npc/dwarf_rig.gd"
-const MESH_SRC := "res://core/npc/dwarf_mesh.gd"
+const FolkModel := preload("res://core/life/village/folk_model.gd")   ## the authored bodies (9 Dec): this rig poses them
+const MESH_SRC := "res://core/npc/dwarf_mesh.gd"        ## (the villagers' rig salts its cache key with these two)
 
 const Face := preload("res://core/npc/npc_face.gd")
 const FACE_SRC := "res://core/npc/npc_face.gd"
@@ -39,7 +35,7 @@ const H := 0.57                 ## pelvis height (seated and standing alike)
 const TUNICS := [Color(0.56, 0.27, 0.14), Color(0.27, 0.42, 0.22), Color(0.62, 0.47, 0.2), Color(0.24, 0.32, 0.52), Color(0.5, 0.33, 0.19), Color(0.18, 0.4, 0.38), Color(0.4, 0.38, 0.42), Color(0.48, 0.22, 0.12)]
 const TROUSERS := [Color(0.36, 0.25, 0.15), Color(0.34, 0.33, 0.34), Color(0.24, 0.28, 0.17), Color(0.2, 0.22, 0.32), Color(0.44, 0.33, 0.2)]
 ## greys and whites are warm (ivory, ash-brown): neutral greys fall into the grade's azure band
-const BEARDS := [Color(0.6, 0.28, 0.1), Color(0.1, 0.075, 0.06), Color(0.54, 0.47, 0.4), Color(0.7, 0.64, 0.54), Color(0.44, 0.17, 0.06), Color(0.72, 0.54, 0.26), Color(0.32, 0.18, 0.08)]
+const BEARDS := [Color(0.6, 0.28, 0.1), Color(0.19, 0.13, 0.09), Color(0.54, 0.47, 0.4), Color(0.7, 0.64, 0.54), Color(0.44, 0.17, 0.06), Color(0.72, 0.54, 0.26), Color(0.32, 0.18, 0.08)]
 const SKINS := [Color(0.84, 0.6, 0.43), Color(0.76, 0.55, 0.37), Color(0.64, 0.46, 0.3), Color(0.86, 0.68, 0.5), Color(0.52, 0.37, 0.23)]
 # models pass: irises as eyes are (mostly browns, a muted grey-blue and a hazel); the saturated blue
 # and green read as painted doll eyes under the moon's key
@@ -47,12 +43,13 @@ const EYES := [Color(0.2, 0.12, 0.06), Color(0.27, 0.17, 0.08), Color(0.24, 0.3,
 const LEATHERS := [Color(0.5, 0.3, 0.15), Color(0.38, 0.23, 0.11), Color(0.6, 0.4, 0.2)]
 const LINEN := Color(0.7, 0.6, 0.45)
 const IRON := Color(0.45, 0.45, 0.48)
+const IRON_WARM := Color(0.34, 0.27, 0.2)   ## a tankard's hoops: dark iron gone warm with use, shaded as a dull (not metal) surface: the metal one mirrored the tavern's night blue
 const BRASS := Color(0.78, 0.58, 0.24)
 const WOOD := Color(0.5, 0.32, 0.16)
-const FOAM := Color(0.97, 0.93, 0.82)
+const FOAM := Color(0.78, 0.72, 0.6)       ## a head of ale foam: cream, not white (white blew out to a lamp under the grade)
 
 var skeleton: Skeleton3D
-var mesh_instance: MeshInstance3D
+var mesh_instance: MeshInstance3D       ## empty under an authored body (its range is what npc_life.gd reads as the rig's)
 var seated := true
 var rests: Array[Vector3] = []          ## bone rest positions, model space
 var mouth := Vector3.ZERO               ## lips at rest (model space)
@@ -61,6 +58,19 @@ var mug_base := Vector3.ZERO            ## bottom centre of the tankard, at rest
 var has_mug := true
 var hips := H                          ## compatibility (old callers)
 var applied := 0                        ## counts apply() / pose() writes to the skeleton (npc_life.gd's blend reads it)
+var cfg := {}                           ## what the body wears (folk_model.gd outfit() and palette() read it)
+var k := 1.0                            ## body size factor (a villager child 0.68)
+var hs := 1.0                           ## head size factor
+var hc := Vector3.ZERO                  ## head centre at rest
+var grip: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      ## [r, l] grip point at rest
+var fist: Array[Dictionary] = [{}, {}]  ## [r, l]: the body's fist fitted round a handle (folk_model.gd _fit_fist); {}: none
+var body := &""                         ## the authored body worn (folk_model.gd body_of; &"" = none: a villager's own mesh)
+var model: FolkModel                    ## ...its node, once built
+var foot := Vector3.ZERO                ## ...its right ankle at rest
+var fit := Vector2.ONE                  ## ...its size under the rig and its lift (m)
+var toes := 0.0                         ## a seated one's feet point down by this (rad): his legs are short, the soles do not reach the floor
+var walk := 0.0                         ## how far into a walk (0..1, set by whoever poses): the body's stride clip's weight
+var dirs: Array[Vector3] = []           ## this rig's own rest directions, right side (upper arm, forearm, thigh, shin); empty: the villagers' standing rest
 var _q: Array[Quaternion] = []
 var _gq: Array[Quaternion] = []
 var _gp: Array[Vector3] = []
@@ -69,8 +79,8 @@ var _key := ""
 var _o := {}                            ## build options
 
 
-## opts: seated (bool), seed (int), apron (bool), hat ("helm"/"hood"/"cap"/"bare"/"" = random),
-## rag (bool: a cloth in the left hand, the keep), mug (bool, default true)
+## opts: seated (bool), seed (int), apron (bool: the keep's linen), hat ("helm"/"hood"/"cap"/"bare"/"" = random),
+## rag (bool: a cloth in the left hand, the keep), mug (bool, default true); `apron` is also drawn by seed
 static func make(opts := {}) -> DwarfRig:
 	var r := DwarfRig.new()
 	r.name = "Rig"
@@ -79,50 +89,62 @@ static func make(opts := {}) -> DwarfRig:
 
 
 func _build(opts: Dictionary) -> void:
-	var key := _prep(opts)
-	var mesh := GenCache.load_mesh(key, SELF)
-	if mesh == null:
-		mesh = _generate().get_mesh()
-		GenCache.save_mesh(key, SELF, mesh)
-	mesh.surface_set_material(0, DwarfLook.material())
-	_assemble(mesh)
+	_prep(opts)
+	_assemble(ArrayMesh.new())
+	if body == &"":
+		push_error("DwarfRig: the dwarves' body is missing (art/models/aaa/folk_dwarf.gltf, tools/blender/aaa_folk.py --body dwarf)")
+		return
+	model = FolkModel.new()
+	model.build(self, body)
+	for mi in model.shown:                  # indoors, under a dozen lamps: no shadow cast (the Keg's people never did)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for t in model.find_children("Tool", "MeshInstance3D", true, false):
+		(t as MeshInstance3D).material_override = DwarfLook.material()      # (the served tankards' look: bartender.gd make_mug)
 
 
-## Take the options in (layout, rng, cache key); the key is returned.
+## Take the options in (the look, the layout); returns the mesh cache key (a villager's: this rig has no mesh).
 func _prep(opts: Dictionary) -> String:
 	_o = opts
 	seated = bool(opts.get("seated", true))
 	has_mug = bool(opts.get("mug", true))
 	_rng.seed = int(opts.get("seed", 1))
+	cfg = _look()
 	_rest_layout()
-	_key = "dwarf4|%s|%d|%s|%s|%s|%s|%d" % [seated, int(opts.get("seed", 1)), opts.get("apron", false), String(opts.get("hat", "")), opts.get("rag", false), has_mug, GenCache.salt(MESH_SRC) ^ GenCache.salt(FACE_SRC)]
 	return _key
 
 
-## The cache miss: the whole mesh, as an ImporterMesh (lods made, no renderer touched, so it can run
-## on a worker thread; get_mesh() on the result must run on the main thread).
-func _generate() -> ImporterMesh:
-	var t0 := Time.get_ticks_msec()
-	var sd := int(_o.get("seed", 1))
-	var mb := DwarfMesh.new(sd)
-	_body(mb, String(_o.get("hat", "")))
-	mb.bake_ao()
-	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, mb.arrays(), [], {}, null, "dwarf")
-	im.generate_lods(25.0, 60.0, [])
-	print("DWARF built %s: %d verts in %d ms" % [sd, mb.vertex_count(), Time.get_ticks_msec() - t0])
-	return im
+## What this dwarf wears and his colours, drawn by seed (the colours first and in the old code-built body's order, so each
+## keeps the tunic, beard and skin he had). The helm, the cap and the apron are made pieces (aaa_folk.py MADE); a helmed one wears the mail.
+func _look() -> Dictionary:
+	var tunic: Color = _pick(TUNICS)
+	var trouser: Color = _pick(TROUSERS)
+	var beard: Color = _pick(BEARDS)
+	var skin: Color = _pick(SKINS)
+	_pick(EYES)
+	var leather: Color = _pick(LEATHERS)
+	var hat := String(_o.get("hat", ""))
+	if hat == "":
+		hat = String(_pick(["helm", "hood", "cap", "bare", "bare"]))
+	var keep := bool(_o.get("apron", false))
+	var beard_cut := String(_pick(["long", "big", "big", "fork", "fork"]))
+	var out := {"seed": int(_o.get("seed", 1)), "age": "dwarf", "hat": hat, "tash": true,
+		"garment": "coat" if keep or _rng.randf() < 0.45 else "shirt",
+		"beard": "long" if hat == "hood" else beard_cut,          # (a broad one stood out through a cowl's sides)
+		"hair": String(_pick(["bald", "fringe", "short", "short", "fringe"])),      # (no tail: a bare dwarf's long red one read as a woman's from behind)
+		"cloth": tunic, "cloth2": trouser, "hair_c": beard, "skin": skin, "leather": leather,
+		"r": "mug" if has_mug else "", "l": "rag" if bool(_o.get("rag", false)) else ""}
+	var a := _rng.randf()                   # (drawn last: every colour and cut above stays as it was)
+	var apron := "linen" if keep else ("" if a > 0.3 else ("leather" if a < 0.15 else "linen"))      # the keep's linen; a third of the rest wear one
+	if apron != "" and hat != "helm":       # (a helmed one wears the mail)
+		out.apron = apron
+		out.garment = "coat"
+	return out
 
 
-## Start making the meshes of the rigs `make()` will be asked for (a list of the same option
-## dictionaries) on worker threads, so the cache misses of a first night are built beside the rest
-## of the load and not one dwarf after another. Cache hits are only loaded here (held for make());
-## warm_finish() collects the rest. Returns the handle warm_finish() takes.
-static func warm_start(list: Array, threads := WARM_THREADS) -> Dictionary:
-	return warm_begin(list, func() -> Node: return DwarfRig.new(), SELF, threads)
-
-
-## warm_start() for a rig class: `maker` returns a fresh instance of it, `script_path` is its generator.
+## Start making the meshes of the rigs that still build their own (a villager whose body has no model: village.gd warm_start)
+## on worker threads, from a list of their option dictionaries, so the cache misses of a first night are built beside the rest
+## of the load and not one after another. Cache hits are only loaded here; warm_finish() collects the rest. `maker` returns a
+## fresh instance of the rig class, `script_path` is its generator. Returns the handle warm_finish() takes.
 static func warm_begin(list: Array, maker: Callable, script_path: String, threads := WARM_THREADS) -> Dictionary:
 	var seen := {}
 	var miss: Array = []                 # [rig, cache key] still to generate
@@ -143,12 +165,13 @@ static func warm_begin(list: Array, maker: Callable, script_path: String, thread
 		h.group = WorkerThreadPool.add_group_task(func(i: int) -> void:
 			if _abandon:
 				return                       # the night is being torn down: this rig is skipped (and freed unused)
-			made[i] = (miss[i][0] as DwarfRig)._generate(), miss.size(), threads, false, "rig meshes")
+			var rig: Variant = miss[i][0]
+			made[i] = rig._generate(), miss.size(), threads, false, "rig meshes")
 	return h
 
 
-## Wait (by frames: the renderer is served from the main thread) for a warm_start() batch, then
-## save its meshes to the cache and hold them for make(). Safe to call twice.
+## Wait (by frames: the renderer is served from the main thread) for a warm_begin() batch, then
+## save its meshes to the cache and hold them for the rigs' build. Safe to call twice.
 static func warm_finish(h: Dictionary, tree: SceneTree) -> void:
 	var group := int(h.get("group", -1))
 	if group < 0 or bool(h.get("finishing", false)):
@@ -194,7 +217,7 @@ func _rest_layout() -> void:
 		return [Vector3(s * 0.25, H + 0.5, 0.02), Vector3(s * 0.31, H + 0.25, 0.05), Vector3(s * 0.28, H + 0.17, -0.19)]
 	var leg := func(s: float) -> Array:
 		if seated:
-			return [Vector3(s * 0.12, H - 0.035, 0.0), Vector3(s * 0.14, 0.51, -0.31)]
+			return [Vector3(s * 0.12, H - 0.035, 0.0), Vector3(s * 0.13, 0.38, -0.27)]      # (thigh 30 degrees below the level)
 		return [Vector3(s * 0.12, H - 0.035, 0.0), Vector3(s * 0.13, 0.31, -0.02)]
 	var ar: Array = arm.call(1.0)
 	var al: Array = arm.call(-1.0)
@@ -202,9 +225,14 @@ func _rest_layout() -> void:
 	var ll: Array = leg.call(-1.0)
 	rests = [Vector3.ZERO, Vector3(0, H, 0), Vector3(0, H + 0.3, 0.01), Vector3(0, H + 0.64, -0.01), Vector3(0, H + 0.73, -0.05),
 		ar[0], ar[1], ar[2], al[0], al[1], al[2], lr[0], lr[1], ll[0], ll[1], Vector3.ZERO]
-	var fc: Variant = face()
-	rests[B_LID] = fc.lid_pivot()
-	mouth = fc.point(0.0, fc.mouth_y) + Vector3(0, 0, -0.012)
+	# the body is laid under this rest: the fist level (the tankard stands in it), a seated one's thighs forward, the shins down
+	var an := Vector3(0.13, -0.03, -0.28) if seated else Vector3(0.13, 0.095, 0.0)
+	var fa := Vector3(0, 0.065 if seated else 0.0, 0)          # a seated one's forearms rise to the board: the fists rest on it, not in it
+	dirs = [(ar[1] as Vector3) - (ar[0] as Vector3), ((ar[2] as Vector3) - (ar[1] as Vector3)) * Vector3(1, 0, 1) + fa, (lr[1] as Vector3) - (lr[0] as Vector3), an - (lr[1] as Vector3)]
+	toes = 0.38 if seated else 0.0
+	body = FolkModel.body_of(cfg)
+	if body != &"":
+		FolkModel.layout(self, body)
 	_mug_center()
 	_q.clear()
 	_gq.clear()
@@ -216,50 +244,12 @@ func _rest_layout() -> void:
 
 
 func ankle(s: float) -> Vector3:
-	return Vector3(s * 0.14, 0.1, -0.33) if seated else Vector3(s * 0.13, 0.095, 0.0)
+	return Vector3(s * foot.x, foot.y, foot.z)
 
 
 func head_top() -> float:
-	return H + 0.81 + 0.16
+	return hc.y + 0.112
 
-
-var _face: Variant = null
-
-## The sculpted face (npc_face.gd) for this dwarf: a broad skull, a heavy brow, a big round nose,
-## full ruddy cheeks; proportions vary by seed (its own generator, so a cached mesh and a fresh
-## build agree on the lid pivot and the lips).
-func face() -> Variant:
-	if _face != null:
-		return _face
-	var r := RandomNumberGenerator.new()
-	r.seed = int(_o.get("seed", 1)) * 7919 + 13
-	var f: Variant = Face.new()
-	f.c = Vector3(0, H + 0.81, -0.03)
-	f.R = Vector3(0.135, 0.15, 0.145)
-	f.mouth_y = -0.55
-	f.eye_x = 0.37
-	f.eye_y = 0.1
-	f.brow = r.randf_range(1.3, 1.8)
-	f.nose = r.randf_range(0.8, 1.1)          # art pass: was 0.95-1.2 / bulb 1-1.5 (a potato under the brow)
-	f.nose_w = r.randf_range(0.95, 1.2)
-	f.bulb = r.randf_range(0.25, 0.75)
-	f.hook = r.randf_range(0.0, 0.6)
-	f.cheek = r.randf_range(0.6, 0.9)
-	f.fat = r.randf_range(0.5, 1.0)
-	f.jaw = r.randf_range(0.8, 0.9)
-	f.chin = 0.8
-	f.lip = r.randf_range(0.85, 1.05)
-	f.age = r.randf_range(0.2, 0.8)
-	f.b_head = B_HEAD
-	f.b_jaw = B_JAW
-	f.b_lid = B_LID
-	_face = f
-	return f
-
-
-# =====================================================================================================
-# the body
-# =====================================================================================================
 
 ## art pass: people of a cold valley are not saturated clay. Pull the palette's skin toward its own
 ## grey (saturation x0.72), shift its value by the person (seeded, +-11%) and give it a faint cool
@@ -280,398 +270,13 @@ func _pick(a: Array) -> Variant:
 	return a[_rng.randi_range(0, a.size() - 1)]
 
 
-func _body(mb: Variant, hat: String) -> void:
-	var tunic: Color = _pick(TUNICS)
-	var trouser: Color = _pick(TROUSERS)
-	var beard: Color = _pick(BEARDS)
-	var skin: Color = _realistic_skin(_pick(SKINS))
-	var eye: Color = _pick(EYES)
-	var leather: Color = _pick(LEATHERS)
-	if hat == "":
-		hat = String(_pick(["helm", "hood", "cap", "bare", "bare"]))
-	var belly := _rng.randf_range(0.92, 1.12) if not _o.get("apron", false) else 0.95
-	var long := _rng.randf()
-	var style := _rng.randi_range(0, 2)            # 0 one braid, 1 forked, 2 full and broad
-	var shirt := bool(_rng.randf() < 0.45)         # linen shirt sleeves under a sleeveless tunic
-	var fur := bool(_rng.randf() < 0.3) and hat != "hood"
-	var bracers := bool(_rng.randf() < 0.4)
-	if _o.get("apron", false):
-		shirt = true
-		fur = false
-	_torso(mb, tunic, leather, belly, shirt, fur)
-	_head(mb, skin, eye, beard)
-	_beard(mb, beard, long, style)
-	_hat(mb, hat, tunic, beard, leather)
-	_arms(mb, tunic, skin, leather, shirt, bracers)
-	_legs(mb, trouser, leather)
-	if has_mug:
-		_mug(mb)
-	if _o.get("rag", false):
+## What a hand carries, built at rest for folk_model.gd to hang on the body's hand: the tankard in the right fist (staves,
+## iron hoops, a handle into the fist, a foam head with a drip), the keep's cloth in the left.
+func _tool(mb: Variant, _side: int, kind: String, _skin: Color) -> void:
+	if kind == "mug":
+		_tankard(mb, _mug_center(), _mug_side(), fist[0])
+	elif kind == "rag":
 		_rag(mb)
-
-
-func _torso(mb: Variant, tunic: Color, leather: Color, belly: float, shirt: bool, fur: bool) -> void:
-	# chest (spine -> chest), belly (spine), pleated skirt (spine)
-	mb.bind_blend(B_SPINE, B_CHEST, Vector3(0, H + 0.12, 0), Vector3(0, H + 0.32, 0))
-	mb.blob(Vector3(0, H + 0.36, 0.0), Vector3(0.255, 0.27, 0.205), Basis.IDENTITY, tunic, DwarfMesh.MAT_CLOTH, {"rings": 12, "segs": 22, "lumps": 0.012, "folds": Vector3(0.015, 9.0, 0.55)})
-	mb.bind(B_SPINE)
-	mb.blob(Vector3(0, H + 0.16, -0.035), Vector3(0.245, 0.2, 0.226) * belly, Basis.IDENTITY, tunic.darkened(0.05), DwarfMesh.MAT_CLOTH, {"rings": 10, "segs": 22, "lumps": 0.012})
-	var hem := H - (0.08 if seated else 0.17)
-	var skirt := PackedVector3Array([Vector3(0, H + 0.1, -0.05), Vector3(0, H + 0.02, -0.05), Vector3(0, hem + 0.04, -0.045), Vector3(0, hem, -0.045)])
-	var flare := 0.272 if not seated else 0.255
-	mb.tube(skirt, PackedFloat32Array([0.222, 0.238, flare - 0.006, flare]), 26, tunic.darkened(0.12), DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.06, 9.0), "lumps": 0.02, "caps": false, "ao": 0.85})
-	# hem binding: a darker band round the skirt's foot
-	mb.tube(PackedVector3Array([Vector3(0, hem + 0.025, -0.045), Vector3(0, hem - 0.005, -0.045)]), PackedFloat32Array([flare + 0.004, flare + 0.006]), 26, tunic.darkened(0.3), DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.06, 9.0), "lumps": 0.02, "caps": false})
-	# belt: follows the body round the waist, a brass buckle, the tongue end hanging
-	var by := H + 0.085
-	var pts := PackedVector3Array()
-	var rr := PackedFloat32Array()
-	for i in 29:
-		var a := TAU * float(i) / 28.0
-		var dir := Vector3(sin(a), 0.0, -cos(a))
-		var r := _body_r(dir, by, belly) + 0.012
-		pts.append(Vector3(0, by, -0.035) + dir * r)
-		rr.append(0.013)
-	mb.tube(pts, rr, 6, leather, DwarfMesh.MAT_LEATHER, {"squash": Vector2(1.0, 2.6), "lumps": 0.0, "caps": false, "ref": Vector3.UP})
-	var front: Vector3 = pts[0] + Vector3(0, 0, -0.012)
-	for e: Array in [[Vector3(-0.034, 0.03, 0), Vector3(0.034, 0.03, 0)], [Vector3(-0.034, -0.03, 0), Vector3(0.034, -0.03, 0)], [Vector3(-0.034, -0.03, 0), Vector3(-0.034, 0.03, 0)], [Vector3(0.034, -0.03, 0), Vector3(0.034, 0.03, 0)], [Vector3(0, -0.026, -0.004), Vector3(0, 0.026, -0.004)]]:
-		mb.tube(PackedVector3Array([front + e[0], front + e[1]]), PackedFloat32Array([0.0065, 0.0065]), 6, BRASS, DwarfMesh.MAT_METAL, {"lumps": 0.0})
-	var tip := front + Vector3(-0.05, -0.005, -0.004)
-	mb.tube(PackedVector3Array([tip, tip + Vector3(-0.025, -0.04, -0.006), tip + Vector3(-0.03, -0.1, -0.004)]), PackedFloat32Array([0.012, 0.012, 0.011]), 6, leather.darkened(0.08), DwarfMesh.MAT_LEATHER, {"squash": Vector2(0.45, 1.0), "lumps": 0.0})
-	# pouch (right hip) and knife (left hip)
-	var pdir := Vector3(sin(0.75 * PI), 0, -cos(0.75 * PI))
-	pdir = Vector3(sin(1.15), 0, -cos(1.15))
-	var pc := Vector3(0, by - 0.07, -0.035) + pdir * (_body_r(pdir, by, belly) + 0.04)
-	var pb := Basis.looking_at(-pdir, Vector3.UP)
-	mb.blob(pc, Vector3(0.055, 0.06, 0.03), pb, leather.lightened(0.06), DwarfMesh.MAT_LEATHER, {"lumps": 0.12, "rings": 8, "segs": 12, "ao": 0.9})
-	mb.blob(pc + Vector3(0, 0.035, 0) + pdir * 0.012, Vector3(0.058, 0.03, 0.025), pb, leather.darkened(0.05), DwarfMesh.MAT_LEATHER, {"lumps": 0.04, "rings": 6, "segs": 12})
-	mb.blob(pc + Vector3(0, 0.02, 0) + pdir * 0.04, Vector3(0.01, 0.01, 0.006), pb, BRASS, DwarfMesh.MAT_METAL, {"lumps": 0.0, "rings": 4, "segs": 6})
-	var kdir := Vector3(sin(-1.2), 0, -cos(-1.2))
-	var kc := Vector3(0, by - 0.02, -0.035) + kdir * (_body_r(kdir, by, belly) + 0.02)
-	mb.tube(PackedVector3Array([kc, kc + Vector3(0.01, -0.17, 0.03)]), PackedFloat32Array([0.022, 0.008]), 6, leather.darkened(0.15), DwarfMesh.MAT_LEATHER, {"squash": Vector2(0.5, 1.0), "lumps": 0.0})
-	mb.tube(PackedVector3Array([kc + Vector3(0, 0.0, 0), kc + Vector3(-0.005, 0.07, -0.01)]), PackedFloat32Array([0.011, 0.012]), 6, WOOD.darkened(0.2), DwarfMesh.MAT_WOOD, {"lumps": 0.0})
-	mb.tube(PackedVector3Array([kc + Vector3(-0.015, 0.005, 0), kc + Vector3(0.015, 0.005, 0)]), PackedFloat32Array([0.007, 0.007]), 5, IRON, DwarfMesh.MAT_METAL, {"lumps": 0.0})
-	# patches on the tunic, with stitches
-	mb.bind_blend(B_SPINE, B_CHEST, Vector3(0, H + 0.12, 0), Vector3(0, H + 0.32, 0))
-	for k in _rng.randi_range(1, 3):
-		var a := _rng.randf_range(-2.4, 2.4)
-		var py := _rng.randf_range(H + 0.2, H + 0.42)
-		var dir := Vector3(sin(a), 0, -cos(a))
-		var r := _body_r(dir, py, belly)
-		var c := Vector3(0, py, 0.0) + dir * (r + 0.004)
-		var bb := Basis.looking_at(-dir, Vector3.UP) * Basis(Vector3.BACK, _rng.randf_range(-0.4, 0.4))
-		var sz := Vector2(_rng.randf_range(0.04, 0.06), _rng.randf_range(0.035, 0.055))
-		var pcol: Color = LINEN.darkened(0.25) if _rng.randf() < 0.5 else tunic.lightened(0.18).lerp(Color(0.4, 0.3, 0.2), 0.4)
-		mb.blob(c, Vector3(sz.x, sz.y, 0.006), bb, pcol, DwarfMesh.MAT_LINEN, {"lumps": 0.02, "rings": 4, "segs": 10, "occ": false})
-		for st in 8:
-			var sa := TAU * float(st) / 8.0
-			var sp := c + bb * Vector3(cos(sa) * sz.x * 0.9, sin(sa) * sz.y * 0.9, -0.004)
-			var sd := bb * Vector3(-sin(sa), cos(sa), 0.0) * 0.006 + bb * Vector3(cos(sa), sin(sa), 0) * 0.008
-			mb.tube(PackedVector3Array([sp - sd, sp + sd]), PackedFloat32Array([0.0018, 0.0018]), 3, Color(0.15, 0.1, 0.07), DwarfMesh.MAT_LINEN, {"lumps": 0.0})
-	# shoulders and collar (chest)
-	mb.bind(B_CHEST)
-	for s: float in [-1.0, 1.0]:
-		# models pass: a fitted shoulder (a cap over the joint, flatter, set into the chest), not a ball
-		mb.blob(Vector3(s * 0.2, H + 0.5, 0.015), Vector3(0.098, 0.072, 0.1), Basis(Vector3.FORWARD, s * 0.35), tunic.lightened(0.04), DwarfMesh.MAT_CLOTH, {"lumps": 0.03, "rings": 8, "segs": 14, "folds": Vector3(0.008, 7.0, 0.5)})
-		# seam along the shoulder
-		mb.tube(PackedVector3Array([Vector3(s * 0.12, H + 0.585, 0.0), Vector3(s * 0.2, H + 0.59, 0.01), Vector3(s * 0.3, H + 0.52, 0.02)]), PackedFloat32Array([0.006, 0.006, 0.006]), 4, tunic.darkened(0.3), DwarfMesh.MAT_CLOTH, {"lumps": 0.0})
-	mb.ring(Vector3(0, H + 0.585, 0.0), Vector2(0.105, 0.1), 0.02, 0.028, Basis.IDENTITY, LINEN.darkened(0.1) if shirt else tunic.darkened(0.15), DwarfMesh.MAT_LINEN, 18)
-	if fur:
-		var furc := Color(0.38, 0.3, 0.22) if _rng.randf() < 0.5 else Color(0.22, 0.2, 0.18)
-		mb.ring(Vector3(0, H + 0.56, 0.02), Vector2(0.2, 0.17), 0.055, 0.0, Basis.IDENTITY, furc, DwarfMesh.MAT_FUR, 22, {"lumps": 0.2, "ring_sides": 8})
-		for t in 22:
-			var a := TAU * float(t) / 22.0
-			var d := Vector3(sin(a), 0, -cos(a))
-			mb.strand(Vector3(0, H + 0.575, 0.02) + d * 0.2, d * 0.6 + Vector3.DOWN, 0.045, 0.02, furc.lightened(_rng.randf_range(-0.08, 0.1)), Vector3.ZERO, 0.3, 3, 4)
-	# apron (the keep): a sheet over the belly, bib to the chest, neck strap and ties
-	if _o.get("apron", false):
-		mb.bind_blend(B_SPINE, B_CHEST, Vector3(0, H + 0.12, 0), Vector3(0, H + 0.32, 0))
-		_apron(mb, belly)
-
-
-## Radius of the torso (belly/chest/skirt envelope) toward horizontal `dir` at height y.
-func _body_r(dir: Vector3, y: float, belly: float) -> float:
-	var best := 0.0
-	for e: Array in [[Vector3(0, H + 0.36, 0.0), Vector3(0.255, 0.27, 0.205)], [Vector3(0, H + 0.16, -0.035), Vector3(0.245, 0.2, 0.226) * belly]]:
-		var c: Vector3 = e[0]
-		var r: Vector3 = e[1]
-		var dy := (y - c.y) / r.y
-		if absf(dy) >= 1.0:
-			continue
-		var k := sqrt(1.0 - dy * dy)
-		# ray from the belt centre (0, y, -0.035) toward dir, against the ellipse slice
-		var o := Vector2(0.0, -0.035 - c.z)
-		var d := Vector2(dir.x, dir.z)
-		var ax := r.x * k
-		var az := r.z * k
-		var A := d.x * d.x / (ax * ax) + d.y * d.y / (az * az)
-		var B := 2.0 * (o.x * d.x / (ax * ax) + o.y * d.y / (az * az))
-		var C := o.x * o.x / (ax * ax) + o.y * o.y / (az * az) - 1.0
-		var disc := B * B - 4.0 * A * C
-		if disc > 0.0:
-			best = maxf(best, (-B + sqrt(disc)) / (2.0 * A))
-	if y < H + 0.1:
-		# the skirt: a circle of radius ~0.226 about (0, -0.05)
-		var o2 := Vector2(0.0, -0.035 + 0.05)
-		var d2 := Vector2(dir.x, dir.z)
-		var b2 := o2.dot(d2)
-		var c2 := o2.length_squared() - 0.226 * 0.226
-		best = maxf(best, -b2 + sqrt(maxf(b2 * b2 - c2, 0.0)))
-	return best
-
-
-func _apron(mb: Variant, belly: float) -> void:
-	var col := LINEN.darkened(0.08)
-	var top := H + 0.42
-	var bot := H - (0.05 if seated else 0.22)
-	var cols := 9
-	var rows := 12
-	var grid: Array[Vector3] = []
-	for r in rows + 1:
-		var v := float(r) / float(rows)
-		var y := lerpf(top, bot, v)
-		var half := lerpf(0.11, 0.2, smoothstep(0.0, 0.45, v))
-		for c in cols + 1:
-			var u := float(c) / float(cols) * 2.0 - 1.0
-			var x := u * half
-			var dir := Vector3(x, 0, -0.25).normalized()
-			var rr := _body_r(dir, clampf(y, H + 0.0, H + 0.55), belly) if y > H - 0.05 else 0.3
-			var p := Vector3(0, y, -0.035) + dir * (rr + 0.026)
-			p.z -= 0.012 * sin(u * 7.0 + v * 2.0) * smoothstep(0.3, 1.0, v)      # folds
-			grid.append(p)
-	mb.sheet(grid, cols, rows, col, DwarfMesh.MAT_LINEN, 0.006, Vector3.FORWARD)
-	mb.bind(B_CHEST)
-	for s: float in [-1.0, 1.0]:
-		mb.tube(PackedVector3Array([Vector3(s * 0.1, top, -0.2), Vector3(s * 0.085, H + 0.55, -0.12), Vector3(s * 0.07, H + 0.6, -0.03), Vector3(s * 0.06, H + 0.6, 0.06)]), PackedFloat32Array([0.01, 0.01, 0.01, 0.01]), 5, col.darkened(0.08), DwarfMesh.MAT_LINEN, {"squash": Vector2(0.5, 1.6), "lumps": 0.0})
-	mb.bind(B_SPINE)
-	for s: float in [-1.0, 1.0]:
-		var e := Vector3(s * 0.235, H + 0.1, -0.02)
-		mb.tube(PackedVector3Array([e, e + Vector3(s * 0.02, -0.05, 0.06), e + Vector3(s * 0.015, -0.14, 0.09)]), PackedFloat32Array([0.009, 0.009, 0.008]), 5, col.darkened(0.12), DwarfMesh.MAT_LINEN, {"squash": Vector2(0.5, 1.5), "lumps": 0.0})
-
-
-
-func _head(mb: Variant, skin: Color, eye: Color, beard: Color) -> void:
-	mb.bind_blend(B_CHEST, B_HEAD, Vector3(0, H + 0.58, 0), Vector3(0, H + 0.68, 0))
-	mb.tube(PackedVector3Array([Vector3(0, H + 0.55, 0.0), Vector3(0, H + 0.64, -0.015), Vector3(0, H + 0.72, -0.03)]), PackedFloat32Array([0.075, 0.072, 0.07]), 12, skin.darkened(0.06), DwarfMesh.MAT_SKIN, {"caps": false})
-	var f: Variant = face()
-	f.skin = skin
-	f.ruddy = skin.lerp(Color(0.86, 0.44, 0.26), 0.3)
-	f.lip_c = f.ruddy.lerp(Color(0.6, 0.2, 0.18), 0.35)
-	f.build(mb)
-	f.eyes(mb, eye, 0.35 + 0.3 * f.age)
-	f.ears(mb, f.ruddy.darkened(0.04), 0.95)
-
-
-func _beard(mb: Variant, beard: Color, long: float, style: int) -> void:
-	var hc := Vector3(0, H + 0.81, -0.03)
-	var f: Variant = face()
-	var my: float = f.mouth_y
-	# brows: a bushy band on the ridge, strands swept up and out; sideburns joining hair to beard
-	f.brows(mb, beard.darkened(0.04), 1.0, _rng)
-	mb.bind(B_HEAD)
-	for s: float in [-1.0, 1.0]:
-		mb.blob(hc + Vector3(s * 0.118, -0.04, -0.015), Vector3(0.038, 0.085, 0.06), Basis(Vector3.FORWARD, s * 0.15), beard.darkened(0.04), DwarfMesh.MAT_HAIR, {"lumps": 0.14, "rings": 8, "segs": 10})
-	# moustache: combed locks from under the nose over the upper lip, out past the corners and down
-	for s: float in [-1.0, 1.0]:
-		var path := PackedVector3Array()
-		for q: Array in [[0.03, my + 0.14, 0.012], [0.2, my + 0.08, 0.024], [0.38, my - 0.06, 0.03], [0.46, my - 0.28, 0.034]]:
-			path.append(f.point(s * float(q[0]), float(q[1])) + f.normal(s * float(q[0]), float(q[1])) * float(q[2]))
-		path.append(path[3] + Vector3(s * 0.01, -0.05, -0.012))
-		mb.tube(path, PackedFloat32Array([0.016, 0.02, 0.016, 0.01, 0.004]), 8, beard.lightened(0.04), DwarfMesh.MAT_HAIR, {"lumps": 0.08, "squash": Vector2(1.0, 0.7)})
-		for k in 7:
-			var t := float(k) / 6.0
-			var off := Vector3(0, _rng.randf_range(-0.006, 0.006), _rng.randf_range(-0.004, 0.004))
-			var lock := PackedVector3Array()
-			for j in path.size():
-				lock.append(path[j] + off * (1.0 + float(j)) + Vector3(0, -0.004 * t, -0.006 * t))
-			lock[0] = lock[0].lerp(path[1], t * 0.6)
-			mb.tube(lock, PackedFloat32Array([0.012, 0.013, 0.01, 0.007, 0.003]), 5, beard.lightened(_rng.randf_range(-0.06, 0.12)), DwarfMesh.MAT_HAIR, {"lumps": 0.0, "squash": Vector2(1.0, 0.65)})
-	# the beard: a jaw mass (jaw) and a chest mass that fades to the chest bone, then combed locks
-	# laid over that envelope (they hug it instead of sticking out as spikes), three layers deep
-	var top := hc + Vector3(0, -0.12, 0)
-	var bot := hc + Vector3(0, -0.34 - 0.08 * long, 0)
-	mb.bind_blend(B_JAW, B_CHEST, top, bot)
-	var broad := 1.18 if style == 2 else 1.0
-	mb.blob(hc + Vector3(0, -0.14, -0.055), Vector3(0.135 * broad, 0.085, 0.07), Basis.IDENTITY, beard.darkened(0.12), DwarfMesh.MAT_HAIR, {"lumps": 0.12, "rings": 10, "segs": 18})
-	mb.blob(hc + Vector3(0, -0.26 - 0.03 * long, -0.105), Vector3(0.12 * broad, 0.14 + 0.05 * long, 0.045), Basis(Vector3.RIGHT, -0.18), beard.darkened(0.14), DwarfMesh.MAT_HAIR, {"lumps": 0.15, "rings": 10, "segs": 16})
-	# locks: clumps that start under the lower lip in front and up at the sideburns, wave, taper to
-	# a point and curl a little at the tip; lengths vary so the hem is ragged, not a curtain
-	var y1 := -0.36 - 0.1 * long
-	var n := 34 if style == 2 else 30
-	for layer in 2:
-		var lift := 1.0 + 0.07 * float(layer)
-		for k in n:
-			var a := lerpf(-1.5, 1.5, (float(k) + _rng.randf_range(-0.45, 0.45)) / float(n - 1)) * (1.0 - 0.15 * float(layer))
-			var fork := signf(a) * 0.035 if style == 1 else 0.0
-			var ln := _rng.randf_range(0.7, 1.0) - absf(a) * 0.2
-			var y0 := lerpf(-0.112, -0.05, smoothstep(0.35, 1.3, absf(a)))
-			var segs := 8
-			var pts := PackedVector3Array()
-			var rr := PackedFloat32Array()
-			var wave := _rng.randf_range(0.0, TAU)
-			var amp := _rng.randf_range(0.003, 0.008)
-			var w0 := _rng.randf_range(0.024, 0.031) * (1.1 - 0.15 * float(layer))
-			var curl := _rng.randf_range(-1.0, 1.0)
-			for j in segs + 1:
-				var t := float(j) / float(segs) * ln
-				var y := lerpf(y0, y1, t)
-				var rx := lerpf(0.145, 0.055, pow(t, 1.2)) * broad
-				var rz := lerpf(0.068, 0.045, t)
-				var cz := lerpf(-0.045, -0.13, pow(t, 0.8))
-				var aa := a * lerpf(1.0, 0.72, t)
-				var p := hc + Vector3(sin(aa) * rx * lift + fork * t + sin(wave + t * 11.0) * amp, y, cz - cos(aa) * rz * lift - 0.012 * float(layer))
-				p += Vector3(curl * 0.02, 0.012, -0.012) * smoothstep(0.75, 1.0, t / ln)
-				pts.append(p)
-				rr.append(w0 * (1.0 - 0.88 * pow(t / ln, 1.4)))
-			mb.tube(pts, rr, 6, beard.lightened(_rng.randf_range(-0.1, 0.1) + 0.06 * float(layer) - 0.03), DwarfMesh.MAT_HAIR, {"lumps": 0.03, "squash": Vector2(1.0, 0.6), "ao": 0.85 + 0.08 * float(layer)})
-	# braids with iron rings, or a fork of two
-	var tips: Array[Vector3] = []
-	if style == 0:
-		tips.append(hc + Vector3(0, -0.38 - 0.08 * long, -0.17))
-	elif style == 1:
-		tips.append(hc + Vector3(-0.045, -0.37 - 0.07 * long, -0.165))
-		tips.append(hc + Vector3(0.045, -0.37 - 0.07 * long, -0.165))
-	for t: Vector3 in tips:
-		var lb := 0.16 + 0.08 * long
-		var path := PackedVector3Array([t, t + Vector3(t.x * 0.2, -lb * 0.5, -0.02), t + Vector3(t.x * 0.5, -lb, -0.01)])
-		mb.bind(B_CHEST)
-		mb.braid(path, 0.03, beard.darkened(0.02), 8)
-		for fr: float in [0.3, 0.75]:
-			var c := DwarfMesh._along(path, fr * lb)
-			mb.ring(c, Vector2(0.026, 0.024) * (1.0 - fr * 0.3), 0.007, 0.018, Basis.IDENTITY, IRON if _rng.randf() < 0.6 else BRASS, DwarfMesh.MAT_METAL, 12)
-		mb.strand(path[2], Vector3(t.x * 0.4, -1, 0.0), 0.05, 0.016, beard, Vector3.ZERO, 0.2, 3, 4)
-
-
-func _hat(mb: Variant, hat: String, tunic: Color, beard: Color, leather: Color) -> void:
-	var hc := Vector3(0, H + 0.81, -0.03)
-	mb.bind(B_HEAD)
-	if hat != "hood":
-		# hair over the nape, so no bare neck shows from behind
-		mb.bind_blend(B_HEAD, B_CHEST, hc + Vector3(0, -0.06, 0), hc + Vector3(0, -0.22, 0))
-		mb.blob(hc + Vector3(0, -0.085, 0.07), Vector3(0.118, 0.115, 0.08), Basis(Vector3.RIGHT, 0.25), beard.darkened(0.12), DwarfMesh.MAT_HAIR, {"lumps": 0.12, "rings": 8, "segs": 14})
-		mb.bind(B_HEAD)
-	match hat:
-		"helm":
-			# hair showing at the back, a riveted iron cap with a rim band, crest and nasal
-			for k in 30:
-				var a := lerpf(-2.1, 2.1, (float(k) + _rng.randf_range(-0.4, 0.4)) / 29.0) + PI
-				var root := hc + Vector3(sin(a) * 0.14, -0.005, -cos(a) * 0.14)
-				mb.strand(root, Vector3(sin(a) * 0.08, -1, -cos(a) * 0.1), _rng.randf_range(0.11, 0.17), 0.016, beard.lightened(_rng.randf_range(-0.08, 0.06)), Vector3.ZERO, 0.3, 4, 4)
-			mb.blob(hc + Vector3(0, 0.065, 0.005), Vector3(0.155, 0.14, 0.158), Basis.IDENTITY, IRON, DwarfMesh.MAT_METAL, {"phi": Vector2(0.0, 0.56), "lumps": 0.01, "rings": 10, "segs": 22})
-			mb.ring(hc + Vector3(0, 0.042, 0.005), Vector2(0.16, 0.163), 0.012, 0.03, Basis.IDENTITY, IRON.darkened(0.2), DwarfMesh.MAT_METAL, 24)
-			for k in 12:
-				var a := TAU * float(k) / 12.0
-				mb.blob(hc + Vector3(sin(a) * 0.172, 0.044, 0.005 - cos(a) * 0.175), Vector3(0.007, 0.007, 0.007), Basis.IDENTITY, IRON.lightened(0.15), DwarfMesh.MAT_METAL, {"lumps": 0.0, "rings": 4, "segs": 6, "occ": false})
-			mb.tube(PackedVector3Array([hc + Vector3(0, 0.05, -0.168), hc + Vector3(0, 0.18, -0.09), hc + Vector3(0, 0.215, 0.02), hc + Vector3(0, 0.17, 0.13)]), PackedFloat32Array([0.01, 0.014, 0.014, 0.01]), 6, IRON.lightened(0.08), DwarfMesh.MAT_METAL, {"lumps": 0.0, "squash": Vector2(1.0, 0.5)})
-			mb.tube(PackedVector3Array([hc + Vector3(0, 0.05, -0.168), hc + Vector3(0, 0.03, -0.19), hc + Vector3(0, 0.0, -0.198)]), PackedFloat32Array([0.012, 0.01, 0.008]), 6, IRON, DwarfMesh.MAT_METAL, {"lumps": 0.0, "squash": Vector2(1.0, 0.45)})
-		"hood":
-			# a deep hood framing the face, folds round the face opening, a cowl on the shoulders
-			# (chest) and a liripipe tail down the back
-			var hood := tunic.darkened(0.3).lerp(Color(0.3, 0.24, 0.18), 0.35)
-			mb.blob(hc + Vector3(0, 0.02, 0.025), Vector3(0.17, 0.175, 0.172), Basis(Vector3.RIGHT, 1.05), hood, DwarfMesh.MAT_CLOTH, {"phi": Vector2(0.0, 0.68), "lumps": 0.05, "rings": 10, "segs": 22, "folds": Vector3(0.05, 7.0, 0.3)})
-			mb.tube(PackedVector3Array([hc + Vector3(0, 0.08, 0.15), hc + Vector3(0, -0.05, 0.22), hc + Vector3(0.02, -0.25, 0.24), hc + Vector3(0.03, -0.42, 0.22)]), PackedFloat32Array([0.07, 0.045, 0.025, 0.01]), 10, hood, DwarfMesh.MAT_CLOTH, {"lumps": 0.08})
-			mb.bind(B_CHEST)
-			mb.blob(Vector3(0, H + 0.58, 0.03), Vector3(0.25, 0.08, 0.21), Basis.IDENTITY, hood, DwarfMesh.MAT_CLOTH, {"lumps": 0.06, "rings": 8, "segs": 22, "folds": Vector3(0.12, 8.0, 0.4)})
-		"cap":
-			# felt cap with a rolled brim and a floppy point, a little hair below
-			var felt := tunic.lightened(0.08).lerp(Color(0.5, 0.15, 0.1), 0.3)
-			for k in 24:
-				var a := lerpf(-1.9, 1.9, (float(k) + _rng.randf_range(-0.4, 0.4)) / 23.0) + PI
-				var root := hc + Vector3(sin(a) * 0.14, 0.01, -cos(a) * 0.14)
-				mb.strand(root, Vector3(sin(a) * 0.08, -1, -cos(a) * 0.1), _rng.randf_range(0.08, 0.13), 0.011, beard.lightened(_rng.randf_range(-0.08, 0.06)), Vector3.ZERO, 0.3, 4, 4)
-			mb.blob(hc + Vector3(0, 0.04, 0.01), Vector3(0.152, 0.13, 0.155), Basis.IDENTITY, felt, DwarfMesh.MAT_CLOTH, {"phi": Vector2(0.0, 0.52), "lumps": 0.04, "rings": 9, "segs": 20})
-			mb.ring(hc + Vector3(0, 0.03, 0.01), Vector2(0.158, 0.162), 0.022, 0.0, Basis.IDENTITY, felt.darkened(0.15), DwarfMesh.MAT_CLOTH, 22, {"lumps": 0.06})
-			mb.tube(PackedVector3Array([hc + Vector3(0, 0.15, 0.02), hc + Vector3(0.05, 0.22, 0.08), hc + Vector3(0.12, 0.2, 0.15), hc + Vector3(0.17, 0.1, 0.17)]), PackedFloat32Array([0.075, 0.055, 0.03, 0.012]), 12, felt, DwarfMesh.MAT_CLOTH, {"lumps": 0.06})
-		_:
-			if _rng.randf() < 0.5:
-				# bald pate (the skull's own skin) and a fringe of hair round the back
-				for k in 40:
-					var a := lerpf(-2.0, 2.0, (float(k) + _rng.randf_range(-0.4, 0.4)) / 39.0) + PI
-					var root := hc + Vector3(sin(a) * 0.14, 0.03 + 0.02 * cos(a * 2.0), -cos(a) * 0.14)
-					mb.strand(root, Vector3(sin(a) * 0.4, -1, -cos(a) * 0.5), _rng.randf_range(0.1, 0.16), 0.012, beard.lightened(_rng.randf_range(-0.08, 0.08)), Vector3.ZERO, 0.3, 4, 4)
-				mb.blob(hc + Vector3(0, -0.005, 0.03), Vector3(0.145, 0.11, 0.13), Basis.IDENTITY, beard.darkened(0.08), DwarfMesh.MAT_HAIR, {"phi": Vector2(0.4, 0.8), "lumps": 0.1, "rings": 6, "segs": 18})
-			else:
-				# a full mane combed back, tied at the nape
-				mb.blob(hc + Vector3(0, 0.03, 0.02), Vector3(0.15, 0.15, 0.155), Basis(Vector3.RIGHT, 0.5), beard.darkened(0.06), DwarfMesh.MAT_HAIR, {"phi": Vector2(0.0, 0.55), "lumps": 0.08, "rings": 9, "segs": 20})
-				for k in 44:
-					var a := lerpf(-1.9, 1.9, (float(k) + _rng.randf_range(-0.4, 0.4)) / 43.0)
-					var root := hc + Vector3(sin(a) * 0.12, 0.13, -0.08 + absf(a) * 0.02)
-					mb.strand(root, Vector3(sin(a) * 0.2, 0.25, 1.0), _rng.randf_range(0.2, 0.28), 0.011, beard.lightened(_rng.randf_range(-0.08, 0.08)), Vector3(0, -0.6, 0), 0.55, 6, 4)
-				mb.ring(hc + Vector3(0, -0.07, 0.15), Vector2(0.026, 0.026), 0.007, 0.016, Basis.IDENTITY, leather, DwarfMesh.MAT_LEATHER, 10)
-				mb.tube(PackedVector3Array([hc + Vector3(0, -0.02, 0.145), hc + Vector3(0, -0.12, 0.155), hc + Vector3(0, -0.24, 0.14)]), PackedFloat32Array([0.026, 0.022, 0.008]), 8, beard.darkened(0.06), DwarfMesh.MAT_HAIR, {"lumps": 0.1})
-
-
-func _arms(mb: Variant, tunic: Color, skin: Color, leather: Color, shirt: bool, bracers: bool) -> void:
-	var sleeve := LINEN.darkened(0.06) if shirt else tunic.lightened(0.03)
-	for side: int in [0, 1]:
-		var s := 1.0 if side == 0 else -1.0
-		var ba := B_ARM_R if side == 0 else B_ARM_L
-		var sh: Vector3 = rests[ba]
-		var el: Vector3 = rests[ba + 1]
-		var wr: Vector3 = rests[ba + 2]
-		var up := (el - sh).normalized()
-		var fo := (wr - el).normalized()
-		# upper sleeve: puffed, bunched at the elbow, soft-skinned arm -> fore over the elbow
-		mb.bind_blend(ba, ba + 1, el - up * 0.05, el + fo * 0.05)
-		mb.tube(PackedVector3Array([sh - up * 0.02, sh.lerp(el, 0.35), sh.lerp(el, 0.75), el, el + fo * 0.06]), PackedFloat32Array([0.074, 0.075, 0.066, 0.062, 0.058]), 14, sleeve, DwarfMesh.MAT_LINEN if shirt else DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.06, 5.0), "ripple": Vector2(0.04, 9.0), "lumps": 0.03})
-		mb.bind(ba + 1)
-		mb.tube(PackedVector3Array([el + fo * 0.04, el.lerp(wr, 0.5), wr - fo * 0.03]), PackedFloat32Array([0.058, 0.053, 0.048]), 14, sleeve.darkened(0.03), DwarfMesh.MAT_LINEN if shirt else DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.05, 6.0), "ripple": Vector2(0.03, 11.0), "lumps": 0.03})
-		if bracers:
-			mb.tube(PackedVector3Array([wr - fo * 0.12, wr - fo * 0.06, wr - fo * 0.005]), PackedFloat32Array([0.054, 0.052, 0.05]), 12, leather, DwarfMesh.MAT_LEATHER, {"lumps": 0.02})
-			for k in 4:
-				var p := wr - fo * (0.02 + 0.028 * float(k))
-				var out := Vector3(s, 0.4, 0).normalized()
-				mb.tube(PackedVector3Array([p + out * 0.054 - fo * 0.008, p + out * 0.056 + fo * 0.008]), PackedFloat32Array([0.003, 0.003]), 3, leather.darkened(0.4), DwarfMesh.MAT_LEATHER, {"lumps": 0.0})
-		else:
-			# rolled cuff
-			mb.tube(PackedVector3Array([wr - fo * 0.05, wr - fo * 0.02, wr]), PackedFloat32Array([0.054, 0.058, 0.053]), 14, sleeve.lightened(0.05), DwarfMesh.MAT_LINEN if shirt else DwarfMesh.MAT_CLOTH, {"lumps": 0.06})
-		mb.tube(PackedVector3Array([wr - fo * 0.02, wr + fo * 0.02]), PackedFloat32Array([0.04, 0.042]), 10, skin, DwarfMesh.MAT_SKIN, {"caps": false})
-		mb.bind(ba + 2)
-		var grip := side == 0 and has_mug
-		_hand(mb, wr, fo, s, skin, grip)
-
-
-## A hand at wrist `w` along forearm `fo`. Grip: a fist with its knuckles stacked vertically round a
-## tankard handle (the tankard sits inboard of it). Else relaxed, fingers half curled.
-func _hand(mb: Variant, w: Vector3, fo: Vector3, s: float, skin: Color, grip: bool) -> void:
-	var f := Vector3(fo.x, 0.0, fo.z).normalized() if grip else fo
-	var up := Vector3.UP if grip else Vector3.UP.slide(fo).normalized()
-	var side := f.cross(up).normalized() * s          # outward (thumb side is inboard for a fist)
-	var bas := Basis(side, up, -f).orthonormalized()
-	var knuckle := skin.darkened(0.06)
-	if grip:
-		var palm := w + f * 0.045
-		mb.blob(palm, Vector3(0.028, 0.045, 0.047), bas, skin, DwarfMesh.MAT_SKIN, {"lumps": 0.05, "rings": 8, "segs": 12})
-		for k in 4:
-			var y := (1.5 - float(k)) * 0.0215
-			var r := 0.0125 - 0.001 * float(k)
-			var b0 := w + f * 0.083 + up * y + side * 0.006
-			var b1 := b0 + f * 0.022 - side * 0.016
-			var b2 := b1 - side * 0.02 - f * 0.012
-			var b3 := b2 - f * 0.018 - side * 0.002
-			mb.tube(PackedVector3Array([b0 - f * 0.012, b0, b1, b2, b3]), PackedFloat32Array([r * 1.1, r * 1.12, r, r * 0.95, r * 0.85]), 7, knuckle if k % 2 == 0 else skin, DwarfMesh.MAT_SKIN, {"lumps": 0.04})
-			mb.blob(b0 + side * 0.006, Vector3(0.008, 0.008, 0.007), bas, knuckle.darkened(0.05), DwarfMesh.MAT_SKIN, {"lumps": 0.0, "rings": 4, "segs": 6, "occ": false})
-		var t0 := w + f * 0.03 - side * 0.02 + up * 0.03
-		mb.tube(PackedVector3Array([t0, t0 + f * 0.03 - side * 0.006 + up * 0.016, t0 + f * 0.058 - side * 0.012 + up * 0.022]), PackedFloat32Array([0.016, 0.0135, 0.011]), 7, skin, DwarfMesh.MAT_SKIN, {"lumps": 0.04})
-	else:
-		var palm2 := w + f * 0.048
-		mb.blob(palm2, Vector3(0.042, 0.022, 0.05), Basis(Vector3.FORWARD, s * 0.3) * Basis.looking_at(-f, up), skin, DwarfMesh.MAT_SKIN, {"lumps": 0.05, "rings": 8, "segs": 12})
-		var across := f.cross(up).normalized()
-		for k in 4:
-			var x := (float(k) - 1.5) * 0.019
-			var r2 := 0.011 - 0.0008 * float(k)
-			var b0 := w + f * 0.09 + across * x + up * 0.004
-			var b1 := b0 + f * 0.03 - up * 0.012
-			var b2 := b1 + f * 0.018 - up * 0.022
-			mb.tube(PackedVector3Array([b0 - f * 0.01, b0, b1, b2]), PackedFloat32Array([r2 * 1.1, r2, r2 * 0.92, r2 * 0.8]), 6, skin if k % 2 == 0 else knuckle, DwarfMesh.MAT_SKIN, {"lumps": 0.04})
-		var tb := w + f * 0.03 - across * s * 0.035
-		mb.tube(PackedVector3Array([tb, tb + f * 0.035 - across * s * 0.012 - up * 0.008, tb + f * 0.06 - across * s * 0.012 - up * 0.02]), PackedFloat32Array([0.015, 0.012, 0.01]), 6, skin, DwarfMesh.MAT_SKIN, {"lumps": 0.04})
-
-
-## The tankard in the right fist: staves, iron hoops, a handle into the fist, a foam head with a drip.
-func _mug(mb: Variant) -> void:
-	mb.bind(B_HAND_R)
-	_tankard(mb, _mug_center(), _mug_side())
 
 
 func _mug_side() -> Vector3:
@@ -679,66 +284,237 @@ func _mug_side() -> Vector3:
 	return Vector3(fo.x, 0.0, fo.z).normalized().cross(Vector3.UP).normalized()
 
 
-## The tankard sits inboard of the right fist (rest pose); also sets mug_base / mug_rim, which the
-## animation needs whether the mesh was built or came from the cache.
+## The body's fist closed round a handle (folk_model.gd _fit_fist, before the tools are built): the grip is its hollow, and the
+## tankard and the keep's cloth are built round it.
+func set_fist(side: int, f: Dictionary) -> void:
+	fist[side] = f
+	if f.is_empty():
+		return
+	grip[side] = ((f.top as Vector3) + (f.bot as Vector3)) * 0.5
+	if side == 0:
+		_mug_center()
+
+
+## The tankard stands on the palm's side of the right fist (rest pose), its handle's bar through the fist's hollow and its wall
+## as near the fingers as clears them; also sets mug_base / mug_rim, which the animation reads.
 func _mug_center() -> Vector3:
-	var fo := (rests[B_HAND_R] - rests[B_FORE_R]).normalized()
-	var f := Vector3(fo.x, 0.0, fo.z).normalized()
-	var mc: Vector3 = rests[B_HAND_R] + f * 0.075 - _mug_side() * 0.072 + Vector3.DOWN * 0.005
-	mug_base = mc + Vector3.DOWN * 0.07
-	mug_rim = mc + Vector3(0, 0.075, 0) + Vector3(0, 0, 0.05)
-	return mc
+	var f: Dictionary = fist[0]
+	if f.is_empty():
+		var mc0: Vector3 = grip[0] - _mug_side() * 0.085 + Vector3.DOWN * 0.005
+		_mug_ends(mc0, 0.07)
+		return mc0
+	if not f.has("mc"):
+		place_mug(f)
+	_mug_ends(f.mc, float(f.hh))
+	return f.mc
 
 
-static func _tankard(mb: Variant, mc: Vector3, side: Vector3) -> void:
-	var lo := mc + Vector3.DOWN * 0.07
-	var hi := mc + Vector3.UP * 0.07
-	mb.tube(PackedVector3Array([lo, mc, hi]), PackedFloat32Array([0.047, 0.051, 0.05]), 16, WOOD, DwarfMesh.MAT_WOOD, {"lumps": 0.0, "folds": Vector2(0.03, 16.0)})
-	for hy: float in [-0.052, 0.0, 0.052]:
-		mb.ring(mc + Vector3.UP * hy, Vector2(0.0525, 0.0525) if hy == 0.0 else Vector2(0.051, 0.051), 0.004, 0.012, Basis.IDENTITY, IRON.darkened(0.15), DwarfMesh.MAT_METAL, 18)
-	mb.tube(PackedVector3Array([hi + Vector3.DOWN * 0.006, hi + Vector3.UP * 0.006]), PackedFloat32Array([0.044, 0.044]), 16, Color(0.55, 0.32, 0.08), DwarfMesh.MAT_FOAM, {"lumps": 0.0, "caps": false})
-	mb.blob(hi + Vector3.UP * 0.008, Vector3(0.05, 0.022, 0.05), Basis.IDENTITY, FOAM, DwarfMesh.MAT_FOAM, {"lumps": 0.22, "rings": 6, "segs": 14})
-	var drip := hi + Vector3(0, 0.0, 0) + (-side * 0.0 + Vector3(0, 0, -1)) * 0.05
-	mb.tube(PackedVector3Array([drip, drip + Vector3(0, -0.02, -0.004), drip + Vector3(0, -0.035, -0.002)]), PackedFloat32Array([0.007, 0.006, 0.004]), 5, FOAM.darkened(0.04), DwarfMesh.MAT_FOAM, {"lumps": 0.0})
-	# handle: from the mug's outboard side round into the fist
-	var hs := mc + side * 0.05
-	mb.tube(PackedVector3Array([hs + Vector3.UP * 0.045, hs + side * 0.03 + Vector3.UP * 0.04, hs + side * 0.04, hs + side * 0.03 + Vector3.DOWN * 0.04, hs + Vector3.DOWN * 0.045]), PackedFloat32Array([0.011, 0.011, 0.011, 0.011, 0.011]), 7, WOOD.darkened(0.15), DwarfMesh.MAT_WOOD, {"lumps": 0.0, "squash": Vector2(0.6, 1.0)})
+## Where the tankard stands by a fitted fist `f` (sets f.mc, f.hh): tall enough for the arms over and under the fist, its wall
+## as near the fingers as clears them along the palm's side.
+static func place_mug(f: Dictionary) -> void:
+	f.hh = maxf(0.07, ((f.top as Vector3).y - (f.bot as Vector3).y) * 0.5 + 0.016)
+	var at: Vector3 = ((f.top as Vector3) + (f.bot as Vector3)) * 0.5
+	var d := 0.03
+	while d < 0.14 and not mug_clear(at + (f.n as Vector3) * d, float(f.hh), f.pts):
+		d += 0.0005
+	f.mc = at + (f.n as Vector3) * d
 
 
-## The keep's bar cloth, hanging from the left hand.
+func _mug_ends(mc: Vector3, hh: float) -> void:
+	mug_base = mc + Vector3.DOWN * hh
+	mug_rim = mc + Vector3(0, hh + 0.005, 0.05)
+
+
+## No skin inside the tankard (staves 0.051, the hoops 0.055) with a millimetre to spare, from its foot to its foam.
+static func mug_clear(mc: Vector3, hh: float, pts: PackedVector3Array) -> bool:
+	for p in pts:
+		var y := p.y - mc.y
+		if y < -hh - 0.001 or y > hh + 0.03:
+			continue
+		var wall := 0.0515
+		for hy: float in [-(hh - 0.016), 0.0, hh - 0.016]:
+			if absf(y - hy) < 0.0075:
+				wall = 0.055
+		if Vector2(p.x - mc.x, p.z - mc.z).length() < wall + 0.001:
+			return false
+	return true
+
+
+## The handle's centre-line: level arms out of the wall into the bar, the bar down through the fist's hollow (`f`, rig rest
+## space) or, a served tankard's, upright at `side` (corners filleted, sampled smooth: no facets).
+static func handle_line(mc: Vector3, side: Vector3, f: Dictionary) -> PackedVector3Array:
+	var bar := PackedVector3Array()
+	var u := Vector3.UP
+	if f.is_empty():
+		var hs := mc + side * 0.092
+		bar = PackedVector3Array([hs + Vector3.UP * 0.05, hs, hs + Vector3.DOWN * 0.05])
+	else:
+		bar.append(f.top)
+		bar.append_array(f.c)
+		bar.append(f.bot)
+		u = f.u
+	var r := float(f.get("r", 0.011))
+	var t: Vector3 = bar[0]
+	var b: Vector3 = bar[bar.size() - 1]
+	var ctl := PackedVector3Array()
+	for end: Vector3 in [t, b]:
+		var out := Vector3(end.x - mc.x, 0.0, end.z - mc.z).normalized()
+		var wall := Vector3(mc.x, end.y, mc.z) + out * 0.046
+		var up := u if end == t else -u
+		var leg := (wall - end).normalized()
+		var arc := PackedVector3Array([wall, end + leg * 1.2 * r, end + (leg + up) * 0.35 * r, end - up * 1.2 * r])
+		if end == t:
+			ctl.append_array(arc)
+			for i in range(1, bar.size() - 1):
+				ctl.append(bar[i])
+		else:
+			arc.reverse()
+			ctl.append_array(arc)
+	var line := PackedVector3Array()
+	for i in ctl.size() - 1:
+		var p0 := ctl[maxi(i - 1, 0)]
+		var p3 := ctl[mini(i + 2, ctl.size() - 1)]
+		for k in 6:
+			line.append(Vector3(ctl[i]).cubic_interpolate(ctl[i + 1], p0, p3, float(k) / 6.0))
+	line.append(ctl[ctl.size() - 1])
+	if f.has("hh"):                                  # (the lower arm never hangs under the tankard's foot)
+		for i in line.size():
+			var q := line[i]
+			q.y = maxf(q.y, mc.y - float(f.hh) + 0.012 + r)
+			line[i] = q
+	return line
+
+
+## A coopered tankard round `mc`: fourteen staves (each its own tint and grain, bowed, dark at the joins) on a flat foot,
+## three iron hoops lying 4 mm proud, a foam head over the rim, and the round handle (handle_line: through a fist `f`).
+static func _tankard(mb: Variant, mc: Vector3, side: Vector3, f := {}) -> void:
+	var hh := float(f.get("hh", 0.07))
+	var base := mc + Vector3.DOWN * hh
+	var h2 := hh * 2.0
+	var wall := PackedVector2Array([Vector2(0.044, 0.0), Vector2(0.0465, 0.0015), Vector2(0.0475, 0.006), Vector2(0.0495, hh * 0.5),
+		Vector2(0.051, hh), Vector2(0.0505, hh * 1.5), Vector2(0.0495, h2), Vector2(0.0465, h2), Vector2(0.0465, h2 - 0.012)])
+	for i in 14:
+		var a0 := TAU * float(i) / 14.0
+		var tone := 0.92 + 0.16 * fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
+		var c := Color(WOOD.r * tone, WOOD.g * tone, WOOD.b * tone)
+		_lathe(mb, base, wall, a0, a0 + TAU / 14.0, 3, c, DwarfMesh.MAT_WOOD, {"bow": 0.03, "edge": 0.6, "grain": 0.2, "off": Vector2(float(i) * 0.37, float(i) * 0.21), "smooth": true})
+	# the foot: a flat board under the staves (it stands)
+	_lathe(mb, base, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.044, 0.0)]), 0.0, TAU, 28, WOOD.darkened(0.25), DwarfMesh.MAT_WOOD, {"plan": true})
+	# the hoops: flat iron straps, warm (they take the hearth, not the sky), smooth faces with a slightly raised lip at each edge
+	for hy: float in [0.016, hh, h2 - 0.016]:
+		var rw := 0.0475 + (0.051 - 0.0475) * clampf(hy / hh, 0.0, 1.0) if hy <= hh else 0.051 - 0.0015 * (hy - hh) / hh
+		_lathe(mb, base, PackedVector2Array([Vector2(rw - 0.0005, hy - 0.005), Vector2(rw + 0.003, hy - 0.005), Vector2(rw + 0.0038, hy - 0.0042),
+			Vector2(rw + 0.003, hy - 0.0033), Vector2(rw + 0.003, hy + 0.0033), Vector2(rw + 0.0038, hy + 0.0042), Vector2(rw + 0.003, hy + 0.005),
+			Vector2(rw - 0.0005, hy + 0.005)]), 0.0, TAU, 40, IRON_WARM, DwarfMesh.MAT_LEATHER, {"smooth": true})
+	# the head: the ale's face inside the rim and the foam domed over it (seen from above: no pole of specks)
+	_lathe(mb, base, PackedVector2Array([Vector2(0.0, h2 - 0.009), Vector2(0.0466, h2 - 0.009)]), 0.0, TAU, 28, Color(0.55, 0.32, 0.08), DwarfMesh.MAT_FOAM, {"plan": true, "flip": true, "smooth": true})
+	# a thin wet line of ale where the foam meets the staves, then the foam: soft and creamy, a gentle dome, its lip uneven
+	_lathe(mb, base, PackedVector2Array([Vector2(0.0466, h2 - 0.003), Vector2(0.0472, h2 - 0.0005), Vector2(0.0478, h2 + 0.001)]), 0.0, TAU, 36,
+		Color(0.42, 0.24, 0.07), DwarfMesh.MAT_EYE)
+	_lathe(mb, base, PackedVector2Array([Vector2(0.0478, h2 + 0.0005), Vector2(0.0488, h2 + 0.004), Vector2(0.045, h2 + 0.009), Vector2(0.034, h2 + 0.0135),
+		Vector2(0.018, h2 + 0.019), Vector2(0.0, h2 + 0.021)]), 0.0, TAU, 36, FOAM, DwarfMesh.MAT_FOAM, {"plan": true, "lumps": 0.45, "smooth": true})
+	# the handle, round in section so the fist closes on it
+	var line := handle_line(mc, side, f)
+	var radii := PackedFloat32Array()
+	radii.resize(line.size())
+	radii.fill(float(f.get("r", 0.011)))
+	mb.smooth = 1.0                                  # (the wood map wound round the tube read as twisted rope: plain turned wood)
+	mb.tube(line, radii, 14, WOOD.darkened(0.15), DwarfMesh.MAT_WOOD, {"lumps": 0.0, "caps": false})
+	mb.smooth = 0.0
+
+
+## A turned shape: the profile (radius, height above `base`) swept round the upright from a0 to a1 in `segs` steps, its
+## normals out of the profile's right side. o: bow (the middle of the sweep stands out by this share: a stave's belly),
+## edge (its ends darken by this share: the joins), grain (u's scale round: < 1 draws the wood's grain out along the stave),
+## off (uv offset), plan (uv = the shape seen from above, m), flip (a face seen from above), lumps (plan only: a foam's bubbling), smooth (no detail
+## normal or texture: dwarf.gdshader's smooth parts)
+static func _lathe(mb: Variant, base: Vector3, prof: PackedVector2Array, a0: float, a1: float, segs: int, col: Color, mat: int, o := {}) -> void:
+	var bow := float(o.get("bow", 0.0))
+	var edge := float(o.get("edge", 0.0))
+	var grain := float(o.get("grain", 1.0))
+	var off: Vector2 = o.get("off", Vector2.ZERO)
+	var plan := bool(o.get("plan", false))
+	var lumps := float(o.get("lumps", 0.0))
+	mb.smooth = 1.0 if bool(o.get("smooth", false)) else 0.0
+	var start: int = mb.vertex_count()
+	var rows := prof.size()
+	for s in segs + 1:
+		var k := float(s) / float(segs)
+		var a := lerpf(a0, a1, k)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var belly := 1.0 + bow * 0.06 * sin(PI * k)
+		var c := col.darkened(edge * (1.0 - sin(PI * k))) if edge > 0.0 else col
+		var along := 0.0
+		for i in rows:
+			if i > 0:
+				along += prof[i].distance_to(prof[i - 1])
+			var t := prof[mini(i + 1, rows - 1)] - prof[maxi(i - 1, 0)]
+			var n2 := Vector2(t.y, -t.x).normalized()
+			if bool(o.get("flip", false)):
+				n2 = -n2
+			var lift := lumps * 0.004 * sin(a * 7.0 + prof[i].x * 300.0) * sin(a * 3.0 - prof[i].x * 170.0) if prof[i].x > 0.001 else 0.0
+			var p := base + d * prof[i].x * belly + Vector3.UP * (prof[i].y + lift)
+			var uv := Vector2(p.x - base.x, p.z - base.z) if plan else Vector2((a - a0) * prof[i].x * grain, along) + off
+			if mat == DwarfMesh.MAT_WOOD and not plan:
+				uv = Vector2(along, (a - a0) * prof[i].x * grain * 5.0) + off      # (the wood map's grain runs along u: up the stave)
+			mb.vert_w(p, (d * n2.x + Vector3.UP * n2.y).normalized(), uv, c, mat, 1.0, 0, 0, 0.0)
+	for s in segs:
+		for i in rows - 1:
+			var v := start + s * rows + i
+			mb.tri(v, v + rows, v + 1)
+			mb.tri(v + 1, v + rows, v + rows + 1)
+	mb.smooth = 0.0
+
+
+## The wadded cloth's centre-line through a fitted fist `f`: a puff over the index, down the hollow, out under the little finger.
+static func wad_line(f: Dictionary) -> PackedVector3Array:
+	var line := PackedVector3Array([(f.top as Vector3) + (f.u as Vector3) * 0.014, f.top])
+	line.append_array(f.c)
+	line.append(f.bot)
+	return line
+
+
+## The keep's bar cloth: a linen sheet gathered through the left fist (its hollow, folk_model.gd _fit_fist), rolled where the
+## fingers close on it, a loose end standing over the index, the rest falling from under the little finger and opening into
+## soft folds. Two-sided and cloth-thin (1.5 mm), the linen at the apron's weave.
 func _rag(mb: Variant) -> void:
-	var w: Vector3 = rests[B_HAND_L]
-	var fo := (w - rests[B_FORE_L]).normalized()
+	var f: Dictionary = fist[1]
+	if f.is_empty():
+		return
 	mb.bind(B_HAND_L)
-	var c := w + fo * 0.07 + Vector3.DOWN * 0.04
-	mb.blob(c, Vector3(0.04, 0.03, 0.035), Basis.IDENTITY, LINEN.darkened(0.2), DwarfMesh.MAT_LINEN, {"lumps": 0.3, "rings": 6, "segs": 10})
-	mb.tube(PackedVector3Array([c, c + Vector3(0.01, -0.06, 0.0), c + Vector3(-0.01, -0.13, 0.01)]), PackedFloat32Array([0.035, 0.04, 0.03]), 10, LINEN.darkened(0.24), DwarfMesh.MAT_LINEN, {"lumps": 0.3, "squash": Vector2(1.0, 0.3)})
-
-
-func _legs(mb: Variant, trouser: Color, leather: Color) -> void:
-	for side: int in [0, 1]:
-		var s := 1.0 if side == 0 else -1.0
-		var bt := B_THIGH_R if side == 0 else B_THIGH_L
-		var hip: Vector3 = rests[bt]
-		var knee: Vector3 = rests[bt + 1]
-		var an := ankle(s)
-		var th := (knee - hip).normalized()
-		var sn := (an - knee).normalized()
-		mb.bind_blend(bt, bt + 1, knee - th * 0.06, knee + sn * 0.06)
-		mb.tube(PackedVector3Array([hip - th * 0.04, hip.lerp(knee, 0.5), knee - th * 0.03, knee + sn * 0.04]), PackedFloat32Array([0.1, 0.096, 0.088, 0.084]), 14, trouser, DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.05, 4.0), "ripple": Vector2(0.03, 7.0), "lumps": 0.03})
-		mb.bind(bt + 1)
-		var top := an + Vector3.UP * 0.19
-		mb.tube(PackedVector3Array([knee + sn * 0.02, knee.lerp(top, 0.6), top]), PackedFloat32Array([0.082, 0.078, 0.076]), 14, trouser.darkened(0.04), DwarfMesh.MAT_CLOTH, {"folds": Vector2(0.06, 5.0), "ripple": Vector2(0.04, 10.0), "lumps": 0.03})
-		# boot: shaft, folded cuff, strap and buckle, foot, toe cap, sole and heel
-		var fwd := Vector3(0, 0, -1)
-		mb.tube(PackedVector3Array([an + Vector3.DOWN * 0.03, an + Vector3.UP * 0.08, an + Vector3.UP * 0.17]), PackedFloat32Array([0.074, 0.078, 0.082]), 14, leather.darkened(0.25), DwarfMesh.MAT_LEATHER, {"lumps": 0.04, "ripple": Vector2(0.03, 14.0)})
-		mb.tube(PackedVector3Array([an + Vector3.UP * 0.15, an + Vector3.UP * 0.2, an + Vector3.UP * 0.215]), PackedFloat32Array([0.09, 0.094, 0.088]), 14, leather.darkened(0.12), DwarfMesh.MAT_LEATHER, {"lumps": 0.06})
-		mb.ring(an + Vector3.UP * 0.07, Vector2(0.082, 0.082), 0.007, 0.018, Basis.IDENTITY, leather.darkened(0.4), DwarfMesh.MAT_LEATHER, 16)
-		mb.blob(an + Vector3(s * 0.08, 0.07, -0.01), Vector3(0.006, 0.014, 0.012), Basis.IDENTITY, IRON, DwarfMesh.MAT_METAL, {"lumps": 0.0, "rings": 4, "segs": 6})
-		mb.blob(an + Vector3(0, -0.03, -0.075), Vector3(0.068, 0.052, 0.115), Basis.IDENTITY, leather.darkened(0.25), DwarfMesh.MAT_LEATHER, {"lumps": 0.05, "rings": 8, "segs": 14})
-		mb.blob(an + Vector3(0, -0.035, -0.15), Vector3(0.056, 0.044, 0.05), Basis.IDENTITY, leather.darkened(0.18), DwarfMesh.MAT_LEATHER, {"lumps": 0.03, "rings": 6, "segs": 12})
-		mb.blob(an + Vector3(0, -0.078, -0.07) + fwd * 0.0, Vector3(0.074, 0.018, 0.135), Basis.IDENTITY, Color(0.12, 0.09, 0.07), DwarfMesh.MAT_LEATHER, {"lumps": 0.0, "rings": 5, "segs": 16})
-		mb.blob(an + Vector3(0, -0.07, 0.02), Vector3(0.06, 0.022, 0.045), Basis.IDENTITY, Color(0.1, 0.08, 0.06), DwarfMesh.MAT_LEATHER, {"lumps": 0.0, "rings": 5, "segs": 12})
+	var u: Vector3 = f.u
+	var n: Vector3 = f.n
+	var r := float(f.r)
+	var mid := ((f.top as Vector3) + (f.bot as Vector3)) * 0.5
+	var top := mid + u * minf(((f.top as Vector3) - mid).length(), 0.04)       # (a slanted fist's bar ends run long: the cloth
+	var bot := mid - u * minf(((f.bot as Vector3) - mid).length(), 0.04)       # shows only a short end over the index)
+	var across := u.cross(n).normalized()
+	var wr := (r + 0.004) * TAU * 0.85                      # rolled a little thicker than the bar the fingers shut on: it fills the fist
+	# the spine (with how open the cloth is there: 0 rolled, 1 hanging free) and its width; over the index the roll is gathered
+	# shut to a tuft (an open end read from above as an empty ring in the fist)
+	var key := [[top + u * 0.016 + n * 0.004, 0.0, wr * 0.08], [top + u * 0.009 + n * 0.002, 0.0, wr * 0.55], [top, 0.0, wr], [mid, 0.0, wr], [bot - u * 0.004, 0.0, wr],
+		[bot + Vector3.DOWN * 0.03 + n * 0.006, 0.45, 0.09], [bot + Vector3.DOWN * 0.08 + n * 0.014 + across * 0.006, 0.8, 0.13],
+		[bot + Vector3.DOWN * 0.14 + n * 0.012 + across * 0.012, 1.0, 0.15], [bot + Vector3.DOWN * 0.19 + n * 0.006 + across * 0.014, 1.0, 0.16]]
+	var rows := (key.size() - 1) * 4
+	var cols := 14
+	var grid: Array[Vector3] = []
+	for ri in rows + 1:
+		var t := float(ri) / 4.0
+		var i := mini(int(t), key.size() - 2)
+		var k := t - float(i)
+		var p0: Vector3 = key[maxi(i - 1, 0)][0]
+		var p3: Vector3 = key[mini(i + 2, key.size() - 1)][0]
+		var sp: Vector3 = (key[i][0] as Vector3).cubic_interpolate(key[i + 1][0], p0, p3, k)
+		var g := lerpf(float(key[i][1]), float(key[i + 1][1]), k)
+		var w := lerpf(float(key[i][2]), float(key[i + 1][2]), k)
+		var span := lerpf(TAU * 0.85, PI * 0.45, g)          # rolled near round in the fist, a shallow curve hanging
+		var rad := w / span
+		for ci in cols + 1:
+			var th := (float(ci) / float(cols) - 0.5) * span
+			var fold := 1.0 + 0.09 * g * sin(th * 9.0 + t * 1.7)
+			var d := n * cos(th) + across * sin(th)
+			grid.append(sp + (d * rad * fold - n * rad * g) * (0.95 if g < 0.01 else 1.0))
+	mb.sheet(grid, cols, rows, LINEN.darkened(0.12), DwarfMesh.MAT_LINEN, 0.0015, n)
 
 
 # =====================================================================================================

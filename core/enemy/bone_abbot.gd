@@ -162,10 +162,12 @@ func _build() -> void:
 		rig = ClipRig.fit(self, model, &"bone_abbot", BossKit.AAA_SOCKETS.merged({"crozier": "Prop_crozier"}),
 				BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.2}))
 		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
+		preload("res://core/enemy/aaa_grip.gd").fit(rig, "Right", "Prop_crozier", {"upright": 0.0, "absolute": true, "curl": 1.2, "seat": "fist", "drop": true})    # the crozier in the fist, set down at death
 	else:
 		push_error("Bone Abbot: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
 		rig = attach_rig()
 	_rig.scale = Vector3.ONE * 1.34          # 1.95 tall in body units: at SCALE 2.6 and this, about 7.5 m (Luke: bosses 4-5x a man)
+	_rig.position.y = -0.35                  # the robe hem hangs 0.06-0.19 body units above the floor in idle, on the culled legs' plugs: sunk, the lower hem meets the stone and the feet stand on it (critic r3 F-30; seen in the arena at -0.35: the outer flare still floats a hand's width, -0.5 would bury the feet)
 	_rig_xf = _rig.transform
 	var col := get_node_or_null("Collision") as CollisionShape3D
 	if col and col.shape is CapsuleShape3D:
@@ -224,10 +226,8 @@ func _die() -> void:
 	# his dead go down with him
 	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var e := n as Enemy
-		if e and e != self and e.get_meta(&"summoned_by", "__") == bid and e.is_alive():
-			e.marks = maxi(e.marks, 1)
-			e.set_meta(&"test_no_floor", true)
-			e.call_deferred("take_hit", 999.0, null)
+		if e and e != self and e.get_meta(&"summoned_by", "__") == bid:
+			(func() -> void: BossKit.fell(e)).call_deferred()
 
 
 func _hall_ok() -> bool:
@@ -728,6 +728,9 @@ func _reckon_label() -> String:
 
 func _tick_plates() -> void:
 	if _plates.is_empty() or _p == null:
+		return
+	if not cast_name.begins_with("The Reckoning"):
+		_plates.clear()                         # the count was taken back (a held fight ends its cast): the plates counted on unseen, and held off the Tolling
 		return
 	var pp := _p.global_position
 	for pl: Dictionary in _plates:

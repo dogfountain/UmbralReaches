@@ -42,6 +42,11 @@ func ignores_sight() -> bool:
 	return false
 
 
+## True for a prompt that gives way to any other in reach, however near (a passer-by's greeting beside a brazier or a well).
+func yields_prompt() -> bool:
+	return false
+
+
 ## Override to use a wider reach than the player's default. <= 0 means use the player range.
 func interact_reach() -> float:
 	return -1.0

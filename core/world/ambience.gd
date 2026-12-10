@@ -13,7 +13,7 @@ extends Node
 ##   places   every soundscape has an open-air acoustic (a thin tail on open land, soft and short in the wood, a far echo
 ##            off rock on the cliffs and the Anchorholds, a long dark one at the Well): blended by the same region weights as the
 ##            beds, so walking from the heath into the Thornwood lets the reverb change gradually. SFX, the creature voices
-##            (the Voices bus: a gentle compressor, then SFX) and the Ambience bus all share it.
+##            (the Voices bus: no compressor of its own since 9 Dec, then SFX) and the Ambience bus all share it.
 ##   rooms    indoors the outdoor layers (beds, rain, wind, wildlife: the "AmbOut" bus) are muffled by
 ##            a low-pass; reverb zones (the tavern, the Ossuary, down in the Ashen Rift) add a room to
 ##            every sound (SFX and Ambience buses) and ease in and out.
@@ -49,7 +49,7 @@ const PAUSE_BEDS_DB := -4.0               ## the beds' own step down under a pau
 const DUCKED_BUSES: Array[String] = ["Music", "Ambience"]
 const DUCK_RATE := 12.0               ## dB a second
 const MUSIC_BUS := &"Music"       ## the generative music (scape_music.gd): its own level, no room reverb
-const VOICES_BUS := &"Voices"     ## creature voices (enemy_audio.gd): compressed a little, then into SFX (and its reverb)
+const VOICES_BUS := &"Voices"     ## creature voices (enemy_audio.gd): into SFX (its compressor and reverb)
 
 ## bed -> [source, top dB, outdoor]
 const BEDS := {

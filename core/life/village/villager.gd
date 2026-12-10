@@ -219,6 +219,9 @@ func interact_reach() -> float:
 func interact(by: Node) -> void:
 	if not can_interact():
 		return
+	if has_meta(&"wayfarer"):
+		get_parent().answer(self)                # the roads' people have no conversation: wayfarers.gd has their line
+		return
 	# (30 Nov, audit CAM-5: she no longer snaps round in one frame. The conversation keeps her awake through the box's pause
 	# (core/cine/talk_frame.gd) and the attend branch of _process turns her to the wanderer on a damped rate, in shot.)
 	attend = by as Node3D
@@ -297,6 +300,8 @@ func _next_step() -> void:
 
 func _start_step() -> void:
 	acts_done += 1
+	if hidden and not (step.has("hide") and _resolve(String(step.hide)) == at_node):
+		_set_hidden(false)                       # out of the door, unless this step goes straight back in at it
 	if step.has("lamps"):
 		lamp_queue = village.call("round_lamps")
 		_next_lamp()
@@ -426,7 +431,7 @@ func _set_hidden(on: bool) -> void:
 
 ## True while the step must not be cut short by a phase change.
 func busy() -> bool:
-	return pinned or follow != null or state == "hidden" or (state == "act" and act in ["light", "knock", "quench"])
+	return pinned or follow != null or (state == "hidden" and act_t < _hide_len) or (state == "act" and act in ["light", "knock", "quench"])
 
 
 ## Stop where it stands and do `a` (kneel, mourn, idle...) facing `face` until released (quests).
@@ -508,8 +513,9 @@ func _step_state(dt: float) -> void:
 					_next_step()
 		"hidden":
 			act_t += dt
-			if act_t >= _hide_len:
-				_set_hidden(false)
+			# a second past the time busy() lets go: the village begins the routine waiting behind a one-step hide ("flee"), which
+			# went straight back in for ever (and showed him at the door for a frame each time); _start_step brings him out
+			if act_t >= _hide_len + 1.0:
 				_next_step()
 
 
@@ -564,6 +570,16 @@ func _walk(dt: float) -> void:
 		looked_at = block
 		walk_amt = move_toward(walk_amt, 0.0, dt * 4.0)
 		if _blocked > 0.9 and _side_to == 0.0:
+			# the spot this walk ends at is taken (two routines share a fire's spot, and he stood in her): a look, and on to the
+			# next step from where he stands; with no other step he waits a pace short of it
+			var end := path[path.size() - 1]
+			if step.has("act") and block != _player_pos() and Vector2(block.x - end.x, block.z - end.z).length() < 0.5:
+				_blocked = 1.0
+				if steps.size() > 1:
+					at_node = goal
+					looked_at = Vector3.INF
+					_next_step()
+				return
 			var side := dir.cross(Vector3.UP).normalized()
 			var rel := block - here
 			var s := -signf(side.dot(rel)) if absf(side.dot(rel)) > 0.05 else 1.0
@@ -811,6 +827,7 @@ func _pose(dt: float) -> void:
 	_shift_z = 0.0
 	var k: float = r.k
 	r.reset()
+	r.walk = walk_amt
 	var off := 0.0
 	if not _rig_read:                           # (the rig's age and tools are fixed at setup: read once, not a String() each pose)
 		_rig_read = true
@@ -1141,7 +1158,7 @@ func _arms_carry(k: float, tool_r: String, tool_l: String, free: Array) -> void:
 				var plant := 0.06 * sr
 				r.hold(0, Vector3(0.27, 1.0, -0.2 - plant) * k, Vector3(0.04, 1.0, 0.22 - plant), Vector3(0, 0, -1))
 			"spade":
-				r.hold(0, Vector3(0.17, 1.13, -0.08) * k, Vector3(0.1, 0.5, 0.86), Vector3(0, -1, 0.3))
+				r.hold(0, Idle.Fidgets.at(r, Vector3(0.17, 1.13, -0.08), k), Vector3(0.1, 0.5, 0.86), Vector3(0, -1, 0.3))      # (on the body's own shoulder: an authored body's is lower)
 			"candle":
 				r.hold(0, Vector3(0.03, 1.0, -0.22) * k, Vector3(0, 1, 0), Vector3(-1, 0, -0.2))
 			_:

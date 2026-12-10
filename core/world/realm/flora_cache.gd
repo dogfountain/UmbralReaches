@@ -28,6 +28,8 @@ const READS := [
 	"res://core/world/world_lanes.gd", "res://core/life/village/village_cast.gd", "res://core/world/realm/flora_emit.gd", "res://core/world/realm/flora_tables.gd",
 	"res://core/world/realm/scale_pilot.gd", "res://core/world/realm/rift/scorch.gd", "res://core/world/realm/flora_layers.gd", "res://core/world/realm/flora_palette.gd", "res://core/world/realm/ground_detail.gd",
 	"res://core/world/realm/realm_wayside.gd", "res://core/world/realm/flora/flora_assets.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/wayside_kit.gd", "res://core/life/village/village_reach_towns.gd",
+	# (9 Dec) read by the placement and missing from the key: a fix to a tree's seat left the cached trees standing
+	"res://core/world/footing.gd", "res://core/world/realm/ground_seat.gd", "res://core/world/far_detail.gd", "res://core/life/secrets/site_fen.gd", "res://art/models/flora/footprints.json",
 ]
 
 

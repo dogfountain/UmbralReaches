@@ -16,6 +16,7 @@ const LANE_LEN := 17.0
 const HOP_BACK := 5.5
 var look_kind := "ossuant"
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
+const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
 
 var _hop_back_cd := 0.0
 var _aim_yaw := 0.0
@@ -68,9 +69,11 @@ func _build() -> void:
 		var r := sk.find_bone("RightEye")
 		if l >= 0 and r >= 0:
 			var mid := (sk.get_bone_global_rest(l).origin + sk.get_bone_global_rest(r).origin) * 0.5
-			var at := aaa_point("head", "Head", mid + Vector3(0.0, 0.01, -0.035))
+			var at := aaa_point("head", "Head", mid + Vector3(0.0, 0.0, -0.03))    # deep in the skull: the hood hides it from the sides
 			if at != Vector3.INF:
 				weak_offset = at
+		weak_r = 0.04    # a point of light behind the eyes, not a visor over the whole face (round 3, F-02)
+		AaaGrip.fit(_rig, "Right", "Prop_hand_r", {"upright": 0.0, "curl": 0.0, "seat": "fist"})    # the quill in the fist, not over the fingers
 		return
 	attach_rig()
 	posture({"hunch": 0.28, "crouch": 0.22, "arm_reach": 0.32, "head_jut": 0.55, "limp": 0.15, "sway": 0.45, "twitch": 0.4, "splay": 0.22})

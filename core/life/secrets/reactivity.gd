@@ -326,6 +326,35 @@ static func seal_marks(root: Node, host: Node3D, animate: bool) -> void:
 		_mark(s, String(s.get("look")), Vector2(s.get("size")), animate)
 
 
+## The reveals' pieces (the three seal marks, a fen candle cluster, the withered hedge's material) under `host` at `at`,
+## every part at instance transparency `fade`, as a reveal fades them in (zz/perf_moments.gd "fades" measures that first
+## blended draw: 10 Dec, no draw compile and no frame over 10.5 ms at 4K, so the loading cover does not show it).
+static func sample(host: Node3D, at: Vector3, fade: float) -> Node3D:
+	var node := Node3D.new()
+	node.name = "RevealSample"
+	host.add_child(node)
+	node.global_position = at
+	for look: String in ["bone", "thorn", "light"]:
+		_mark(node, look, Vector2(1.0, 1.0), false)
+	var k := OssKit.new()
+	k.keep_lanes = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1340
+	k.candle_cluster(at, 4, 0.2, rng)
+	k.commit(node, "CandleBody")
+	var hedge := host.get_tree().root.find_child("Brambles", true, false) as MeshInstance3D
+	if hedge != null and hedge.material_override is StandardMaterial3D:
+		var dead := hedge.material_override.duplicate() as StandardMaterial3D
+		dead.emission_enabled = false
+		var box := MeshInstance3D.new()
+		box.mesh = BoxMesh.new()
+		box.material_override = dead
+		node.add_child(box)
+	for c in node.find_children("*", "GeometryInstance3D", true, false):
+		(c as GeometryInstance3D).transparency = fade
+	return node
+
+
 static func _mark(seal: Node3D, look: String, size: Vector2, animate: bool) -> void:
 	var node := Node3D.new()
 	node.name = "SealMark"

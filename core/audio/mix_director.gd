@@ -2,7 +2,9 @@ extends Node
 ## The mix. One node (group "mix_director") that owns what the buses do over time, on top of the layout Ambience builds
 ## (reverb zones, the master compressor and limiter, the voices compressor, the indoor low-pass):
 ##   buses    "UI" (every interface cue, its own slider) and "Score" (the dynamic stems, its own slider) under SFX / Music; a gentle
-##            compressor on SFX (a pack in full cry and a crit land at one loudness), a slow one on Music (stems sit level)
+##            compressor on SFX (a pack in full cry and a crit land at one loudness), a slow one on Music (stems sit level).
+##            The Voices bus's own compressor is switched off in default_bus_layout.tres (9 Dec): with SFX's and Master's a
+##            creature's voice passed three in series (2.5:1, 3:1, 2:1); SFX's does the same levelling for the pack
 ##   ducks    named requests on the Music and Ambience buses, each a dB, a hold and a release: a stinger lowers the bed while it
 ##            sounds and lets it back slowly; the smallest request wins, so two stingers never stack into silence
 ##            (duck_music, duck_ambience, stinger). A dialogue box and a paused menu are Ambience's own ducks; these add to them
@@ -128,6 +130,7 @@ func _process(dt: float) -> void:
 		var list: Array = _reqs[b]
 		var goal := 0.0
 		var rel := 2.0
+		var back := 0.0
 		var i := list.size() - 1
 		while i >= 0:
 			var r: Array = list[i]
@@ -137,7 +140,11 @@ func _process(dt: float) -> void:
 				if float(r[0]) < goal:
 					goal = float(r[0])
 					rel = float(r[2])
+			else:
+				back = maxf(back, float(r[2]))       # let go: its own release still times the way back (it was always 2 s)
 			i -= 1
+		if goal >= 0.0 and back > 0.0:
+			rel = back
 		var cur: float = _cur[b]
 		if goal < cur:
 			cur = maxf(goal, cur - ATTACK_DB_S * dt)

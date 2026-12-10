@@ -225,10 +225,25 @@ func take(i: int) -> String:
 	_refresh_label()
 	_refresh_item()
 	if kept:
+		_sync_record()
 		Travel.save_soon()                          # the record must not still hold what was taken
 	if entries.is_empty():
 		_finish()
 	return line
+
+
+## The save's record of this bag (Travel.loot_bags) follows it at once. (9 Dec) A kept bag poured on the way out of a scene, or
+## taken from, stayed whole in that record until the next save: a quit before it wrote the record back, and Continue laid
+## the bag down again beside what it had already given.
+func _sync_record() -> void:
+	if not is_inside_tree():
+		return
+	for r: Dictionary in Travel.loot_bags.duplicate():
+		if (r.pos as Vector3).distance_squared_to(global_position) < 0.01:
+			if entries.is_empty():
+				Travel.loot_bags.erase(r)
+			else:
+				r["entries"] = entries.duplicate(true)
 
 
 func take_all() -> PackedStringArray:
@@ -281,5 +296,7 @@ func _exit_tree() -> void:
 				lines.append(l)
 		Reg.enabled = fx
 		entries.clear()
+		if kept:
+			_sync_record()
 		if has_meta("culled") and not lines.is_empty():          # (30 Nov: poured past LIVE_CAP without a word)
 			Events.toast.emit("An old bag is emptied into your satchel: " + ", ".join(lines))

@@ -21,6 +21,9 @@ const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const AaaHand := preload("res://core/enemy/aaa_hand.gd")
+const AaaStance := preload("res://core/enemy/aaa_stance.gd")
+const AaaFloor := preload("res://core/enemy/aaa_floor.gd")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const SHADER_2S := preload("res://core/enemy/grunt_pbr_2s.gdshader")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
@@ -180,6 +183,10 @@ func _build() -> void:
 		_anim = AaaClips.install(_model, archetype)
 		_set_library_strides()
 		_find_grip()
+		_leg_fit = AaaStance.fit(_skeleton, archetype)
+		_floor = AaaFloor.attach(_skeleton, self)
+	if _skeleton != null and (archetype != &"" or boss_tex != ""):
+		_fold_thumbs()
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		# an UmbralHumanoid model (a "Hips" bone) or an AAA boss is keyed and exported at 30 frames a second: no stretch
@@ -228,6 +235,18 @@ func _find_grip() -> void:
 			var nm := _skeleton.get_bone_name(i)
 			if nm.begins_with(side) and (nm.contains("Thumb") or nm.contains("Index") or nm.contains("Middle") or nm.contains("Ring") or nm.contains("Little")):
 				_grip.append(i)
+
+
+## A hand that carries nothing lets its thumb lie folded against the fingers: the clips' own thumb key reads as a thumbs-up on a
+## shared skeleton (aaa_hand.gd solves the fold once; animate lays it over the clip). A hand with a Prop_ bone keeps its grip.
+func _fold_thumbs() -> void:
+	for side: String in ["Left", "Right"]:
+		var hand := _skeleton.find_bone(side + "Hand")
+		var holds := false
+		for i in _skeleton.get_bone_count():
+			holds = holds or (_skeleton.get_bone_parent(i) == hand and _skeleton.get_bone_name(i).begins_with("Prop_"))
+		if not holds or boss_tex != "":      # (a boss's hand that carries something closes its fingers in AaaGrip; the thumb lies over them)
+			_thumbs.merge(AaaHand.relaxed(_skeleton, side), true)
 
 
 ## A shared body walks the library's strides: metres a loop covers on the 1.8 m rig, scaled by this model's pelvis height.
@@ -294,6 +313,9 @@ var _last_strike := -10.0
 var _chained := false
 var _tell_left := 0.0                             ## a shared body's held tell lets go this long after the telegraph (a feint is never struck)
 var _grip := PackedInt32Array()                   ## finger bones closed round a carried prop: held at their rest (the modelled grip)
+var _floor: SkeletonModifier3D                     ## keeps a corpse's legs above the ground (aaa_floor.gd), on from collapse()
+var _leg_fit := {}                                 ## the pelvis shifted by its Root bone's offset, so a body stands on the floor (aaa_stance.gd)
+var _thumbs := {}                                 ## thumb bone -> rotation: the thumb of a hand that carries nothing, folded in (aaa_hand.gd)
 
 
 func _spring_cloth() -> void:
@@ -656,6 +678,10 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	_anim.advance(delta * clip_rate)
 	for i in _grip:
 		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
+	for i: int in _thumbs:
+		_skeleton.set_bone_pose_rotation(i, _thumbs[i])
+	if not _leg_fit.is_empty():
+		AaaStance.plant(_skeleton, _leg_fit)
 	_capture_bones()
 	_place_sockets()
 
@@ -917,6 +943,8 @@ func collapse(_back := false) -> void:
 		return
 	_dead = true
 	_hold = &""
+	if _floor != null:
+		_floor.active = true
 	if has_clip(&"death"):
 		_play(&"death", 0.1)
 

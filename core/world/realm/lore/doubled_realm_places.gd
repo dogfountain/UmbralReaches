@@ -355,7 +355,7 @@ static func _row_stones(L: RefCounted, r: Rect2, n: int) -> void:
 static func _field(L: RefCounted) -> void:
 	var rng: RandomNumberGenerator = L.rng
 	var blocks := [Rect2(-29.0, 173.0, 12, 7), Rect2(-59.0, 185.0, 12, 7), Rect2(-25.0, 185.0, 12, 7), Rect2(-77.0, 165.0, 10, 7), Rect2(39.0, 136.5, 18.0, 9.0), Rect2(-45.0, 197.0, 6, 5), Rect2(-9.0, 201.0, 9, 6), Rect2(-73.0, 195.0, 8, 6), Rect2(-55.0, 163.0, 10, 6),
-		Rect2(-33.0, 159.0, 8, 6), Rect2(-23.0, 195.0, 10, 6), Rect2(-61.0, 199.0, 8, 6), Rect2(-5.0, 179.0, 8, 8), Rect2(-79.0, 177.0, 6, 8)]      # (a fifteenth block at (16, 148) is the Ossuary's quarry now)
+		Rect2(-33.0, 159.0, 8, 6), Rect2(-23.0, 195.0, 10, 6), Rect2(-61.0, 199.0, 8, 6), Rect2(-5.0, 179.0, 8, 8), Rect2(-79.0, 177.0, 6, 8)]      # (a fifteenth block at (16, 148) is the Ossuary's quarry now; the fifth, at (39, 136.5), stands on the fen's flat: dropped on purpose, tools/placement_baseline.txt)
 	var bi := 0
 	for r: Rect2 in blocks:
 		bi += 1
@@ -368,6 +368,7 @@ static func _field(L: RefCounted) -> void:
 				continue
 		var gr: Vector2 = L.g_range(r)
 		if gr.y - gr.x > 2.5 or gr.x < -0.6:
+			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "ground not level or under water (%.1f..%.1f)" % [gr.x, gr.y])      # (dropped with no word)
 			continue
 		L.site(name, r, gr.x)
 		var x := r.position.x + 1.0

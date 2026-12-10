@@ -61,9 +61,13 @@ static func click(map: Node, m: Dictionary) -> bool:
 	if from == dest:
 		return true
 	var n := FireRoad.toll(from.global_position.distance_to(dest.global_position))
-	map.close()
+	# (9 Dec) the road's own two refusals are asked before the map shuts: it closed first, so a ride the road then refused (a foe
+	# awake, too little ash) left her standing in the world. Refused, travel() says why and the map stays up.
+	if FireRoad.blocked_reason(tree) == "" and Travel.count("grave_ash") >= n:
+		map.close()
 	if FireRoad.travel(from, dest) != null and n > 0:
-		Travel.items["grave_ash"] = Travel.count("grave_ash") - n
+		Travel.items["grave_ash"] = maxi(0, Travel.count("grave_ash") - n)        # (as the fire's own menu takes it: fire_road.gd _go)
+		Events.item_gained.emit("grave_ash", -n, Travel.count("grave_ash"))
 		Events.toast.emit("The road keeps %d grave ash." % n)
 	return true
 

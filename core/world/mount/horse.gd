@@ -213,6 +213,8 @@ func face(yaw: float) -> void:
 
 
 func mount(p: Player) -> void:
+	p.traversal._end_traverse()            # a roll or a slide he mounted out of ran on for the whole ride (every spell and strike locked)
+	p.targeting._release_lock()            # only the on-foot tick ever let a lock go: the view stayed tied to a foe left behind
 	rider = p
 	_call_who = null
 	set_physics_process(false)
@@ -264,20 +266,33 @@ func _get_off(to: Vector3) -> void:
 	if p != null and is_instance_valid(p):
 		p.riding = null
 		if to == Vector3.INF:
-			to = _ground(global_position + global_basis.x.normalized() * 1.1) + Vector3.UP * 0.1
+			to = _foot_spot(p, global_basis.x.normalized() * 1.1) + Vector3.UP * 0.1
 		p.teleport(to)
 		var left: Dictionary = state().get("left", {}) if state().get("left") is Dictionary else {}
-		left[breed] = [roundi(global_position.x), roundi(global_position.z), snappedf(rotation.y, 0.01)]     # it waits where it was left
+		# it waits where it was left: [x, z, heading, height] (the height last: a save without it still loads, stables.gd)
+		left[breed] = [roundi(global_position.x), roundi(global_position.z), snappedf(rotation.y, 0.01), snappedf(global_position.y, 0.1)]
 		state()["left"] = left
+
+
+## Where the rider's feet come down, `off` to one side of the horse: ground at the horse's own level (from 3 m up, _ground found
+## the top of a roof it stood under; 8 m down, the foot of a drop) with room for him to stand (PlayerLocomotion._headroom, as
+## the Rift Step lands), the other side when that one has none. Neither, and it is the point it always was.
+func _foot_spot(p: Player, off: Vector3) -> Vector3:
+	var sp := Phys.space(self)
+	if sp != null and p != null:
+		for side: Vector3 in [off, -off]:
+			var at := global_position + side
+			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * (float(_d.seat) + 0.4), at + Vector3.DOWN * 1.5, Layers.WORLD))
+			if not hit.is_empty() and p.locomotion._headroom(hit.position as Vector3):
+				return hit.position as Vector3
+	return _ground(global_position + off)
 
 
 ## The brake is on and the horse has slowed: the rider swings off from here.
 func _begin_dismount() -> void:
 	_dis_wait = 0.0
 	_dis_t = 0.0
-	var left := -global_basis.x.normalized()
-	var at := global_position + left * 1.1 * _scale()
-	_dis_to = _ground(at) + Vector3.UP * 0.03       # (it was 0.1: the climb ended a hand above the ground and he, and the view, dropped it in one tick)
+	_dis_to = _foot_spot(rider as Player, -global_basis.x.normalized() * 1.1 * _scale()) + Vector3.UP * 0.03       # (it was 0.1: the climb ended a hand above the ground and he, and the view, dropped it in one tick)
 	_release_visual(true)                          # the Visual is the Player's again: the tick places the Player along the climb
 
 

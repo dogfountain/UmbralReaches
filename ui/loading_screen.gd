@@ -236,9 +236,26 @@ func _label(font: Font, text: String, size: int, c: Color) -> Label:
 ## Every key, click and button is held while the cover is up. (30 Nov, UI audit UI-7: after the second of the tour's stops any
 ## press, an idle tap to see whether it froze included, left the rest of the tour and the whole panel and pipeline sweep for the
 ## fade, so the hitches this screen exists to take were back in play. There is no skip now; Luke wants no hitches.)
+## (9 Dec: that held Esc too, and the build phase has no end but the Realm's own: a load that never finished could only be left
+## by the window's close. Still no skip. Esc or Menu asks, and again within QUIT_ASK_MS quits the game; nothing is saved, as the
+## night has not begun and the warm-up may have the wanderer.)
 func _input(event: InputEvent) -> void:
-	if _phase != "done" and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
+	if _phase == "done":
+		return
+	if event.is_action_pressed("toggle_settings"):
+		if Time.get_ticks_msec() < _quit_until:
+			Travel.leaving = true
+			get_tree().quit()
+		if _quit_until == 0:
+			_hint_before = _hint.text
+		_quit_until = Time.get_ticks_msec() + QUIT_ASK_MS
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
+
+
+const QUIT_ASK_MS := 3000
+var _quit_until := 0                 ## the tick until which a second Esc / Menu quits (and the hint says so)
+var _hint_before := ""               ## the phase's hint the ask stood in for: it comes back when the ask times out
 
 
 func _process(delta: float) -> void:
@@ -291,7 +308,8 @@ func _process(delta: float) -> void:
 			_hint.text = ""
 			_target = 0.98
 			var swept := _sweep_step()
-			if (_pw == null or _pw.done or _phase_t > 20.0) and swept:
+			# (9 Dec: the sweep had no cap, so one that never finished held the cover for good; 120 s, and the steady phase clears it)
+			if ((_pw == null or _pw.done or _phase_t > 20.0) and swept) or _phase_t > 120.0:
 				_next("steady")
 		"steady":
 			_stage.text = "Almost there"
@@ -322,6 +340,11 @@ func _process(delta: float) -> void:
 			if _fade <= 0.0:
 				_finish()
 				return
+	if _quit_until > 0:                          # Esc / Menu was pressed: the hint line asks for the second press, then goes back
+		var asking := Time.get_ticks_msec() < _quit_until
+		_hint.text = "Press %s again to quit the game." % ("Menu" if Settings.using_pad else "Esc") if asking else _hint_before
+		if not asking:
+			_quit_until = 0
 	# the bar is the work done (stops completed), not a crawl behind it: it arrives with the cover
 	_shown = move_toward(_shown, _target, delta * (1.2 if _phase == "build" else 6.0))
 	_fill.size.x = BAR_W * _shown

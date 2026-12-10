@@ -25,7 +25,7 @@ static func ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if persist and not "--fresh" in OS.get_cmdline_user_args():
+	if persist and not (OS.is_debug_build() and "--fresh" in OS.get_cmdline_user_args()):
 		load_file()
 
 

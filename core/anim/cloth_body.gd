@@ -15,6 +15,10 @@ const SOFT := 0.012                      ## m: the width of the smooth contact (
 const PCT := 0.9
 const DEEP := 0.3                        ## a vertex nearer a capsule axis than this share of its radius is left to the bones (a push there tears the cloth across the limb)
 const ROBE_WRAP := 0.025                 ## m the simulated skirt keeps further off a limb in the push (cloth_push.gdshaderinc)
+const ROBE_WRAP_WALK := 0.012            ## ... off a thigh at a walk or standing (28 Nov: the full clearance turned triangles over the
+                                         ## thighs: the dark pits, so -0.02; 9 Dec: at -0.02 the legs came through the coat in a stop,
+                                         ## a landing, a crouch, a death: the trousers stand up to 3.7 cm out of the thighs' capsules,
+                                         ## the boots' cuffs 2.8 cm out of the shins'); below the knee it keeps ROBE_WRAP
 const THIGH_TOP := 0.08                  ## a raised thigh's capsule starts this far down it (round 11)
 const THIGH_RAISE := Vector2(0.55, 1.1)  ## rad from its rest direction (with the hips): at rest 35% down, fully raised THIGH_TOP
 const DEEP_FADE := Vector2(0.15, 0.45)   ## the push fades in over this share of the radius (a hard cut at DEEP tore the cloth between neighbours)
@@ -43,6 +47,7 @@ var _hood_q: Array[Quaternion] = []      ## each hood-tail bone's turn as last d
 var _hood_us := 0
 var cap_a := PackedVector4Array()        ## this frame's capsules in the skeleton's (= the meshes') space: ends, radius, softness
 var cap_b := PackedVector4Array()
+var cap_ww := PackedFloat32Array()       ## per capsule: the coat's clearance off it at a walk (cloth_push.gdshaderinc cap_ww)
 
 
 ## The body's capsules as [bone name, end a, end b (rest, skeleton space), radius], fitted to `sk`'s body meshes (every skinned
@@ -234,17 +239,22 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 			var l2 := maxf(ab.length_squared(), 1e-8)
 			var off := Vector3.ZERO
 			var low: Array = []
+			var ys := Vector2(INF, -INF)
 			for p: Vector3 in ps:
 				if p.y < a.y + 0.03:
 					var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 					var d := p - (a + ab * t)
 					off += Vector3(d.x, 0.0, d.z)
+					ys = Vector2(minf(ys.x, d.y), maxf(ys.y, d.y))
 					low.append(p)
 			if low.size() > 50:
 				off /= low.size()
 				off -= ab.normalized() * off.dot(ab.normalized())
-				a += off
-				b += off
+				# (9 Dec, W1) and down to the boot's mid-height: at the ankle's it measured the sole 9.4 cm off its axis, a ball round
+				# the boot that threw the coat's hem up over the feet in a crouch, a bow, a fall (the push's most turned triangles)
+				var mid := Vector3(0.0, minf((ys.x + ys.y) * 0.5, 0.0), 0.0)
+				a += off + mid
+				b += off + mid
 				foot_shift[nm.trim_suffix("Foot")] = off
 				ps = low
 		if ps.size() >= 50 and (nm.ends_with("Foot") or ps.size() >= FIT_MIN):
@@ -368,6 +378,7 @@ func setup(sk: Skeleton3D) -> bool:
 		_up_dir.append(((c[2] as Vector3) - hip).normalized() if up else Vector3.ZERO)
 		var nm := String(c[0])
 		_leg.append(nm.ends_with("UpperLeg") or nm.ends_with("LowerLeg") or nm.ends_with("Foot") or nm.ends_with("Toes"))
+		cap_ww.append(ROBE_WRAP_WALK if up else ROBE_WRAP)
 	_hips = sk.find_bone("Hips")
 	if _hips >= 0:
 		_hips_rest_inv = sk.get_bone_global_rest(_hips).basis.get_rotation_quaternion().inverse()
@@ -422,6 +433,7 @@ func _process_modification() -> void:
 		m.set_shader_parameter(&"cap_a", cap_a)
 		m.set_shader_parameter(&"cap_b", cap_b)
 		m.set_shader_parameter(&"cap_n", _bone.size())
+		m.set_shader_parameter(&"cap_ww", cap_ww)
 
 
 ## The bone that carries capsule `i` (the review's report).
@@ -465,6 +477,30 @@ static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVecto
 				q = c + dir * lerpf(l, maxf(l, r) + h * h * k * 0.25, fade)
 			p = q
 	return p
+
+
+## (9 Dec, W1) Where capsule a-b (radius rr) must start for none of `pts` to lie inside it: its top end moved down its axis, at
+## most t_max of its length (RobeSim: a thigh raised in a crouch, a bend, a landing or a fall swelled its collider's top through
+## the coat's pinned waist row by up to 9 cm; no cloth under the belt could leave it within its length).
+static func clear_of(a: Vector3, b: Vector3, rr: float, pts: PackedVector3Array, t_max: float) -> Vector3:
+	var ab := b - a
+	var l2 := maxf(ab.length_squared(), 1e-8)
+	var t0 := 0.0
+	for p in pts:
+		var d := p - a
+		var u := d.dot(ab) / l2
+		var q := rr * rr - (d - ab * u).length_squared()
+		if q > 0.0:
+			t0 = maxf(t0, u + sqrt(q / l2))
+	return a + ab * minf(t0, t_max)
+
+
+## (9 Dec, W1) A boot's capsule (its lower end's axis at height `lo`, radius rr) sat on the floor at `ground`: the radius that
+## spans the floor to its top (at least half of rr; its ends then go up to that radius over the floor). Fitted round the boot it
+## reached 7-8 cm under the floor: the skirt's hem on the floor beside a boot was pushed down and out, the floor put it back up
+## inside, and the body's push threw the hem up over the boot (RobeSim's boots: the hem curled over the feet).
+static func floor_r(lo: float, rr: float, ground: float) -> float:
+	return clampf((lo + rr - ground) * 0.5, rr * 0.5, rr)
 
 
 ## How deep `p` lies inside the nearest of these capsules (m; 0 when outside all), and which (index).

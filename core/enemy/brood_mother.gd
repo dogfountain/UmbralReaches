@@ -57,7 +57,8 @@ func _build() -> void:
 		col.position.y = cap.height * 0.5
 	weak_r = 0.2
 	if _sac:
-		_sac.scale = Vector3.ONE * 1.4
+		_sac.scale = Vector3.ONE * 1.15          # (round 3, F-07) the swollen sac hung on her throat, not before her mouth: smaller, lower
+		_sac.position += Vector3(0.0, -0.06, 0.0)
 		var l := OmniLight3D.new()
 		l.name = "SacLight"
 		l.light_color = Color(0.5, 1.0, 0.7)
@@ -188,10 +189,10 @@ func _physics_process(delta: float) -> void:
 		Vfx.ring(global_position + Vector3.UP * 0.15, 6.0, Color(0.3, 1.6, 1.1), 0.8, 0.06, Vector3.UP, 1.2)
 	if _sac and _state == SPECIAL and _brooding:
 		var k := clampf(_state_t / BROOD_TELL, 0.0, 1.0)
-		_sac.scale = Vector3.ONE * (1.4 + k * 1.1 + sin(_state_t * 24.0) * 0.1 * k)
+		_sac.scale = Vector3.ONE * (1.15 + k * 0.95 + sin(_state_t * 24.0) * 0.1 * k)
 		_sac.set_instance_shader_parameter(&"swell", k)
 	elif _sac and _state != WINDUP:
-		_sac.scale = Vector3.ONE * (1.4 if not enraged else 1.8)
+		_sac.scale = Vector3.ONE * (1.15 if not enraged else 1.5)
 
 
 func voice_family() -> String:

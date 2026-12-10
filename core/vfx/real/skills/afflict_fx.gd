@@ -2,12 +2,13 @@ class_name AfflictFx
 extends RefCounted
 ## Afflictions on foes (core/skills/afflict.gd), on the real-FX kit. The old effect was an emitter parented to each foe (made per
 ## afflicted foe); this is pooled plays re-issued by the manager's own 0.5 s tick, so nothing is allocated per foe.
-##   BURN    EMBER: a lit spark of ignition, then every tick a few embers and a thread of hot smoke rising off the foe; when the
-##           fire dies it leaves grey ash (GRAVE motes sinking, a pinch of dust): the creeping rot of what burned
-##   CHILL   STORM/GRAVE: a frost crust on the ground under the foe that grows with each stack, pale mist at its feet, no light
-##   FREEZE  the crust forms: a pale flash and chips of ice, a ring of cold air
-##   SHATTER the Lance/Nova bonus: a flash, ice chips in every direction, pale streaks, a cold light and a shock
-##   THAW    the ice lets go: a few chips and a puff of mist
+##   BURN    EMBER: a burst of flame at ignition, then every tick a tongue of fire licking up the foe (a small cone of flowing
+##           flame) with a few embers and a thread of smoke; when the fire dies it leaves grey ash sinking
+##   CHILL   STORM/GRAVE: hoarfrost on the ground under the foe (the painted frost, ferns and needles of ice) that grows with each
+##           stack, pale mist at its feet, no light
+##   FREEZE  the crust forms: a pale starburst, slivers of ice, a ring of cold run out over the ground
+##   SHATTER the Lance/Nova bonus: a starburst, slivers of ice in every direction (real shards, lit), a cold light and a shock
+##   THAW    the ice lets go: a few slivers and a puff of mist
 ## `at` is the foe's feet unless it says chest; `h` the foe's height (hp_bar_y). The kit's lights and decals are shared and
 ## capped (4 and 6): the effects here use the lowest priority and short lives.
 
@@ -16,60 +17,75 @@ const COLD := &"storm"
 const PALE := &"grave"
 
 
+const ICE := {"mesh": &"shard", "tint": Color(0.5, 0.62, 0.72), "rough": 0.15, "metal": 0.3, "glow": Color(0.5, 0.9, 1.6)}
+
+
+## A tongue of fire licking up a burning foe.
+## A lick of fire up a body (also the Ember Scar: core/world/night_life/vfx_library.gd).
+static func lick(chest: Vector3, k: float) -> void:
+	RealFx.pillar(chest - Vector3.UP * 0.6, BURN, &"fire", 0.42, 0.1, 1.7 * k, 0.65, {"body": 0.14, "tile": Vector2(2.0, 0.7), "scroll": Vector2(0.1, -1.8),
+		"erode": Vector2(0.1, 0.55), "taper": 0.35, "fade": Vector3(0.15, 0.5, 0.0), "tin": 0.15, "tout": 0.5, "distort": 0.14, "edge": 0.14, "fresnel": 0.0,
+		"depth": 0.6, "twist": 1.0, "soft": 0.05})            # (soft: the flame is ON the body)
+
+
 ## Ignition: the first frame a foe catches.
 static func burn_start(chest: Vector3) -> void:
-	RealFx.flash(chest, BURN, 0.45, 2, 0.4)
-	RealFx.sparks(chest, Vector3.UP, BURN, {"count": 0.45, "cone": 1.2, "speed": Vector2(1.5, 4.5), "life": 0.5, "gravity": Vector3(0.0, -3.0, 0.0)})
+	RealFx.flash(chest, BURN, 0.2, 2, 0.4)
+	RealFx.card(chest, BURN, &"star", 0.5, 0.2, {"to": 1.2, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0})
 	RealFx.light(chest, BURN, 2.5, 4.0, 0.3, RealCurves.PULSE, {"pri": 0, "flicker": 0.4})
+	lick(chest, 1.3)
 	burn_tick(chest)
 
 
-## Every 0.5 s while the foe burns: embers off its body and a thread of hot smoke rising.
+## Every 0.5 s while the foe burns: a tongue of fire and embers off its body (no smoke: at night it was a black clump over the fire).
 static func burn_tick(chest: Vector3) -> void:
-	RealFx.embers(chest, BURN, {"count": 0.12, "life": 1.3, "speed": Vector2(0.2, 0.9), "cone": 1.3, "lift": 1.6, "radius": 0.3})
-	RealFx.smoke(chest + Vector3.UP * 0.25, BURN, {"count": 0.1, "size": Vector2(0.18, 0.34), "life": 1.5, "up": Vector3.UP, "speed": Vector2(0.2, 0.7),
-		"cone": 0.5, "radius": 0.22, "grow": 2.2, "lift": 0.9, "hot": 0.3})
+	lick(chest, 1.0)
+	RealFx.embers(chest, BURN, {"count": 0.08, "life": 1.3, "speed": Vector2(0.2, 0.9), "cone": 1.3, "lift": 1.6, "radius": 0.3})
 
 
 ## The fire dies: ash.
 static func burn_end(chest: Vector3) -> void:
 	RealFx.embers(chest, PALE, {"count": 0.2, "life": 1.6, "speed": Vector2(0.1, 0.4), "cone": 1.4, "lift": -0.25, "radius": 0.3})
-	RealFx.smoke(chest, PALE, {"count": 0.08, "size": Vector2(0.2, 0.4), "life": 1.4, "up": Vector3.UP, "speed": Vector2(0.1, 0.4), "cone": 0.7,
-		"radius": 0.2, "grow": 1.8, "lift": 0.35})
 
 
 ## One chill landed: `stacks` 1..3 grows the frost; the crust under the foe lasts as long as the chill does.
 static func chill(feet: Vector3, stacks: int, secs: float) -> void:
 	var k := float(clampi(stacks, 1, 3))
-	RealFx.decal(feet, Vector3.UP, &"frost", 0.55 + 0.3 * k, secs + 0.6, PALE, 0.5)
-	RealFx.sparks(feet + Vector3.UP * 0.9, Vector3.UP, COLD, {"count": 0.18, "cone": PI, "speed": Vector2(0.4, 1.4), "life": 0.4, "gravity": Vector3(0.0, -2.0, 0.0), "streak": 0.03})
+	RealFx.decal(feet, Vector3.UP, &"frost", 0.6 + 0.35 * k, secs + 0.6, COLD, 0.35, {"hue": Color(0.8, 0.9, 1.0), "cool": 2.0})
 	chill_mist(feet)
 
 
 ## Pale mist at the feet of a chilled foe (re-issued by the manager's tick).
 static func chill_mist(feet: Vector3) -> void:
-	RealFx.dust(feet, Vector3.UP, PALE, 0.5, 0.12, {"life": 1.2, "tint": Color(0.5, 0.58, 0.66, 0.35)})
+	RealFx.dust(feet, Vector3.UP, PALE, 0.5, 0.1, {"life": 1.2, "tint": Color(0.5, 0.58, 0.66, 0.3)})
 
 
 ## The third chill: the crust forms.
 static func freeze(chest: Vector3, feet: Vector3) -> void:
-	RealFx.flash(chest, PALE, 0.5, 3, 0.4)
-	RealFx.debris(chest, Vector3.UP, PALE, {"count": 0.5, "cone": 1.4, "speed": Vector2(1.5, 4.0), "life": 0.9, "ground": feet.y + 0.03})
-	RealFx.shock(feet + Vector3.UP * 0.1, Vector3.UP, COLD, 1.0, 0.3, 0.03)
-	RealFx.sparks(chest, Vector3.UP, COLD, {"count": 0.35, "cone": PI, "speed": Vector2(2.0, 5.0), "life": 0.35, "gravity": Vector3(0.0, -4.0, 0.0)})
+	RealFx.flash(chest, PALE, 0.12, 2, 0.4)
+	RealFx.card(chest, COLD, &"star", 0.6, 0.24, {"to": 1.5, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0, "energy": 0.6})      # (at full heat it was a white ball)
+	RealFx.ring(feet, Vector3.UP, COLD, &"wisp", 0.2, 1.3, 0.4, {"body": 0.1, "width": 0.5, "tile": Vector2(4.0, 0.6), "tin": 0.0, "tout": 0.6, "energy": 0.6, "edge": 0.25})
+	var o := ICE.duplicate()
+	o.merge({"count": 0.4, "cone": 1.4, "speed": Vector2(1.5, 4.0), "life": 0.9, "ground": feet.y + 0.03, "size": Vector2(0.06, 0.14)})
+	RealFx.debris(chest, Vector3.UP, COLD, o)
 
 
 ## The ice lets go.
 static func thaw(chest: Vector3, feet: Vector3) -> void:
-	RealFx.debris(chest, Vector3.UP, PALE, {"count": 0.3, "cone": 1.2, "speed": Vector2(1.0, 2.5), "life": 0.8, "ground": feet.y + 0.03})
+	var o := ICE.duplicate()
+	o.merge({"count": 0.3, "cone": 1.2, "speed": Vector2(1.0, 2.5), "life": 0.8, "ground": feet.y + 0.03, "size": Vector2(0.05, 0.12)})
+	RealFx.debris(chest, Vector3.UP, COLD, o)
 	chill_mist(feet)
 
 
 ## The Lance or the Nova breaks a frozen foe (the SHATTER combo).
 static func shatter(chest: Vector3, feet: Vector3) -> void:
-	RealFx.flash(chest, COLD, 0.9, 3, 0.8)
+	RealFx.flash(chest, COLD, 0.2, 3, 0.8)
+	RealFx.card(chest, COLD, &"star", 1.0, 0.26, {"to": 2.6, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0, "energy": 0.7})
 	RealFx.light(chest, COLD, 4.0, 6.0, 0.3, RealCurves.PULSE, {"pri": 2})
 	RealFx.shock(chest, Vector3.ZERO, COLD, 1.6, 0.26, 0.04)
-	RealFx.debris(chest, Vector3.UP, PALE, {"count": 1.0, "cone": PI, "speed": Vector2(3.0, 8.0), "life": 1.0, "ground": feet.y + 0.03})
-	RealFx.sparks(chest, Vector3.UP, COLD, {"count": 0.6, "cone": PI, "speed": Vector2(3.0, 8.0), "life": 0.6, "gravity": Vector3(0.0, -9.0, 0.0), "streak": 0.045, "ground": feet.y + 0.03})
-	RealFx.dust(feet, Vector3.UP, PALE, 1.0, 0.3, {"life": 1.0})
+	var o := ICE.duplicate()
+	o.merge({"count": 1.0, "cone": PI, "speed": Vector2(3.0, 8.5), "life": 1.2, "ground": feet.y + 0.03, "size": Vector2(0.08, 0.24)})
+	RealFx.debris(chest, Vector3.UP, COLD, o)
+	RealFx.ring(feet, Vector3.UP, COLD, &"wisp", 0.3, 1.8, 0.45, {"body": 0.1, "width": 0.5, "tile": Vector2(4.0, 0.6), "tin": 0.0, "tout": 0.6, "energy": 0.6, "edge": 0.25})
+	RealFx.dust(feet, Vector3.UP, PALE, 1.0, 0.2, {"life": 1.0, "tint": Color(0.5, 0.58, 0.66, 0.3)})

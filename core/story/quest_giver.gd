@@ -86,7 +86,7 @@ static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
 				continue
 			if Book.active(qid):
 				n += 1
-			elif _base(qid, tree, state):
+			elif Acts.quest_open(qid, state) and _base(qid, tree, state):      # (a task whose act is shut held the slot: Ruan's Act I task hid behind her Act II one)
 				open[qid] = true
 				n += 1
 		_win[giver] = open

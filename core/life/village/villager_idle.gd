@@ -40,24 +40,26 @@ static func stand(v: Variant, k: float, free_r: bool, free_l: bool, breath: floa
 		if kind == 2 and not (free_r or free_l):
 			kind = 3
 		match kind:
-			0:   # stretch: the back arched, the shoulders back, the arms thrown up when they are free
+			0:   # stretch: the back arched, the shoulders back, the arms thrown up when they are free (each to a point over the head: a
+				# turn of the arm bone alone swung a lone free arm out behind the back with the elbow folded, 10 Dec)
 				r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, 0.26 * env))
 				r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.RIGHT, 0.12 * env))
 				head = -0.35 * env
-				if free_r:
-					r.q(B_ARM_R, (r.get_q(B_ARM_R) as Quaternion) * Quaternion(Vector3.RIGHT, -2.5 * env) * Quaternion(Vector3.BACK, 0.25 * env))
-				if free_l:
-					r.q(B_ARM_L, (r.get_q(B_ARM_L) as Quaternion) * Quaternion(Vector3.RIGHT, -2.5 * env) * Quaternion(Vector3.FORWARD, 0.25 * env))
+				if free_r and env > 0.003:
+					r.arm_to("r", Fidgets.at(r, Vector3(0.22, 0.86, -0.02).lerp(Vector3(0.14, 1.85, 0.0), env), k), Vector3(0.9, 0.2, 0.4), null)
+				if free_l and env > 0.003:
+					r.arm_to("l", Fidgets.at(r, Vector3(-0.22, 0.86, -0.02).lerp(Vector3(-0.14, 1.85, 0.0), env), k), Vector3(-0.9, 0.2, 0.4), null)
 			1:   # hands rubbed together at the belly against the cold
 				var rub := 0.05 * sin(t * 11.0)
-				r.arm_to("r", Vector3(0.03 + rub, 0.98 - 0.04 * env, -0.28 * env) * k + Vector3(0, 0, -0.1) * k * (1.0 - env), Vector3(0.9, -0.6, 0.2), null)
-				r.arm_to("l", Vector3(-0.03 - rub, 0.98 - 0.04 * env, -0.28 * env) * k + Vector3(0, 0, -0.1) * k * (1.0 - env), Vector3(-0.9, -0.6, 0.2), null)
+				r.arm_to("r", Fidgets.at(r, Vector3(0.03 + rub, 0.98 - 0.04 * env, -0.28 * env + -0.1 * (1.0 - env)), k), Vector3(0.9, -0.6, 0.2), null)
+				r.arm_to("l", Fidgets.at(r, Vector3(-0.03 - rub, 0.98 - 0.04 * env, -0.28 * env + -0.1 * (1.0 - env)), k), Vector3(-0.9, -0.6, 0.2), null)
 				head = 0.2 * env
 				r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, -0.1 * env))
 			2:   # a hand to the strap over the opposite shoulder, and a settling of the shoulders
 				var side := "r" if free_r else "l"
 				var sx := -0.1 if free_r else 0.1
-				r.arm_to(side, Vector3(sx, 1.3, -0.12) * k, Vector3(0.9 if free_r else -0.9, -0.5, 0.3), null)
+				if env > 0.003:      # (the hand comes up and goes down with the gesture, not for the whole slot)
+					r.arm_to(side, Fidgets.at(r, Vector3(-sx * 2.2, 0.86, -0.02).lerp(Vector3(sx, 1.22, -0.1), env), k), Vector3(0.9 if free_r else -0.9, -0.5, 0.3), null)
 				r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.FORWARD, 0.08 * env * (1.0 if free_r else -1.0)))
 				head = 0.12 * env
 			4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14:

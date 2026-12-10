@@ -24,6 +24,7 @@ func _init() -> void:
 
 const BLAST_MIN := 3.0      ## blast radius at a tap ...
 const BLAST_MAX := 4.6      ## ... and at full charge (the aim circle reads these too)
+const SPEED := Vector2(18.0, 30.0)   ## m/s at a tap .. at full charge (the progression's Lance reads these too)
 const DMG_TAP := 2.0        ## damage at a tap ...
 const DMG_FULL := 6.5       ## ... and at full charge (r30: was 4; ~3.4 dps on a 1.9 s cycle vs the held bolt's ~4.8 / 3.6 hot)
 
@@ -40,7 +41,7 @@ func cast(book: SkillBook, charge: float) -> bool:
 		"dmg": lerpf(DMG_TAP, DMG_FULL, c) * spell_power(),        # (x power: WAN-14, 30 Nov)
 		"power": spell_power(),
 		"blast": lerpf(BLAST_MIN, BLAST_MAX, c),
-		"speed": lerpf(18.0, 30.0, c),
+		"speed": lerpf(SPEED.x, SPEED.y, c),
 		"pierce": c >= 0.98,
 	}
 	if book.player.fire_bolt(cfg) == null:

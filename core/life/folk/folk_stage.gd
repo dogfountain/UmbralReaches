@@ -473,7 +473,7 @@ func _town_defs() -> Array[Dictionary]:
 		var h3 := h as Node3D
 		if h3 == null or not String(h3.name).begins_with("Town_"):
 			continue
-		var cm: Variant = h3.get_meta("centre", null)
+		var cm: Variant = h3.get_meta("centre") if h3.has_meta("centre") else null
 		var c3: Vector3 = cm if cm is Vector3 else h3.global_position
 		var c := Vector2(c3.x, c3.z)
 		var tid := String(h3.name).substr(5)
@@ -805,7 +805,7 @@ func _makesites() -> void:
 		var h3 := host as Node3D
 		if h3 == null or not String(h3.name).begins_with("Town_"):
 			continue
-		var cm: Variant = h3.get_meta("centre", null)
+		var cm: Variant = h3.get_meta("centre") if h3.has_meta("centre") else null
 		var c3: Vector3 = cm if cm is Vector3 else h3.global_position
 		var c := Vector2(c3.x, c3.z)
 		var tid := String(h3.name).substr(5)

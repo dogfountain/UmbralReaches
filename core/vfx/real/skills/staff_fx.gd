@@ -5,11 +5,11 @@ extends RefCounted
 ##   SWING   a ribbon that follows the head's path: a dark smear (the motion blur, drawn as smoke not light), a violet middle and a
 ##           hot thin edge, facing the camera, tapering to nothing at the tail; embers shed from the arc, and on a finisher a pinch
 ##           of dust at the feet. Two pooled ribbons (one mesh, three materials each, rewritten per swing: nothing is made per swing)
-##   HIT     per foe struck: a 2-frame flash with a star, streaks thrown back along the blow (bouncing on the floor), a small shock
-##           in the air; a finisher adds a light and a wisp
-##   SLAM    the finisher and the heavy: a flash, a ground shock to the blow's radius, a dust skirt, chips, and on a heavy a crack that
-##           glows then dies, a light and a wisp of lit smoke
-##   PARRY   a Lantern flash with a long star, pale-gold streaks off the blocked blow, a shock, a bright pulse of light
+##   HIT     per foe struck: a 2-frame flash, a starburst and a crescent cut across the blow, a few streaks thrown back along it
+##           (bouncing on the floor); a finisher is half again as big and adds a light
+##   SLAM    the finisher and the heavy: a flash, a ring of void run out over the ground to the blow's radius, dust, stones, and
+##           on a heavy a crown of void thrown up, a crack that glows then dies, a light
+##   PARRY   a Lantern flash with a long starburst and a crescent, a few pale-gold streaks off the blocked blow, a bright pulse
 ## Gameplay stays in staff_arts.gd; it only calls these where it called the old Vfx/CastFx lines.
 
 const EL := &"umbral"
@@ -139,35 +139,37 @@ static func swing(pts: PackedVector3Array, finisher: bool, heavy: bool, fwd: Vec
 
 ## A foe struck. `fwd` the blow's direction, `floor_y` the floor under the foe (the streaks bounce on it).
 static func hit(at: Vector3, fwd: Vector3, finisher: bool, floor_y: float) -> void:
-	RealFx.flash(at, EL, 0.85 if finisher else 0.5, 2, 0.5)
-	RealFx.sparks(at, -fwd, EL, {"count": 0.75 if finisher else 0.4, "cone": 0.9, "speed": Vector2(3.0, 9.0), "life": 0.5, "ground": floor_y, "streak": 0.04})
-	RealFx.shock(at, Vector3.ZERO, EL, 0.85 if finisher else 0.45, 0.17, 0.03)
+	var k := 1.5 if finisher else 1.0
+	RealFx.flash(at, EL, 0.5 if finisher else 0.3, 2, 0.5)
+	RealFx.card(at, EL, &"star", 0.4 * k, 0.18, {"to": 1.1 * k, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7, "solid": 0.0, "soft": 0.06})
+	RealFx.card(at, EL, &"crescent", 0.5 * k, 0.2, {"to": 1.2 * k, "tin": 0.0, "tout": 0.7, "distort": 0.03, "edge": 0.16, "grow": 4.0, "soft": 0.06})
+	RealFx.sparks(at, -fwd, EL, {"count": 0.2 if finisher else 0.1, "cone": 0.9, "speed": Vector2(2.0, 6.0), "life": 0.3, "ground": floor_y, "streak": 0.04})
 	if finisher:
 		RealFx.light(at, EL, 3.0, 4.0, 0.14, RealCurves.PULSE, {"pri": 2})
-		RealFx.smoke(at, EL, {"count": 0.1, "size": Vector2(0.16, 0.3), "life": 0.9, "speed": Vector2(0.2, 0.7), "cone": 1.4, "radius": 0.05, "grow": 2.0, "hot": 0.2})
 
 
 ## The finisher or the heavy lands on the ground at `g` (the blow's radius `radius`).
 static func slam(g: Vector3, radius: float, heavy: bool) -> void:
 	var fy := RealFx.ground(g, g.y + 0.02)
 	var f := Vector3(g.x, fy, g.z)
-	RealFx.flash(f + Vector3.UP * 0.2, EL, radius * (0.24 if heavy else 0.15), 3 if heavy else 2, 0.6)
-	RealFx.shock(f + Vector3.UP * 0.06, Vector3.UP, EL, radius * 1.1, 0.3, 0.05 if heavy else 0.035)
-	RealFx.dust(f, Vector3.UP, EL, radius, 0.9 if heavy else 0.45, {"life": 1.3})
+	RealFx.flash(f + Vector3.UP * 0.2, EL, radius * (0.2 if heavy else 0.12), 3 if heavy else 2, 0.6)
+	RealFx.ring(f, Vector3.UP, EL, &"wisp", radius * 0.2, radius * 1.05, 0.4, {"body": 0.16, "width": 0.55, "tile": Vector2(5.0, 0.6), "tin": 0.0, "tout": 0.6,
+		"distort": 0.1, "edge": 0.2})
+	RealFx.dust(f, Vector3.UP, EL, radius, 0.5 if heavy else 0.25, {"life": 1.3})
 	RealFx.debris(f + Vector3.UP * 0.1, Vector3.UP, EL, {"count": 0.6 if heavy else 0.3, "ground": fy, "life": 1.1})
 	if heavy:
-		RealFx.decal(f, Vector3.UP, &"crack", 1.2, 6.0, EL, 0.9)
+		RealFx.pillar(f, EL, &"fire", 0.4, 1.0, 0.7, 0.45, {"size": radius * 0.25, "to": radius * 0.7, "body": 0.2, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
+			"erode": Vector2(0.08, 0.5), "taper": 0.45, "fade": Vector3(0.04, 0.4, 0.0), "tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.16, "fresnel": 0.0})
+		RealFx.decal(f, Vector3.UP, &"crack", minf(radius * 0.8, 2.0), 6.0, EL, 0.9)
 		RealFx.light(f + Vector3.UP * 0.5, EL, 4.0, radius * 2.2, 0.3, RealCurves.PULSE, {"pri": 2})
-		RealFx.smoke(f + Vector3.UP * 0.2, EL, {"count": 0.25, "size": Vector2(0.4, 0.8), "life": 1.6, "speed": Vector2(0.4, 1.4), "cone": 1.2,
-			"radius": 0.3, "grow": 2.2, "hot": 0.2, "ground": fy - 0.1})
 
 
 ## A perfect guard: the blow turned aside at `at` (chest height), `dir` the way the wanderer faces.
 static func parry(at: Vector3, dir: Vector3) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var p := at + d * 0.5
-	RealFx.flash(p, &"lantern", 0.7, 3, 0.9)
-	RealFx.core(p, &"lantern", 0.3, 0.2, RealCurves.PULSE, 1.8, 0.3)
-	RealFx.sparks(p, d, &"lantern", {"count": 0.7, "cone": 1.1, "speed": Vector2(4.0, 10.0), "life": 0.35, "gravity": Vector3(0.0, -9.0, 0.0), "streak": 0.045})
-	RealFx.shock(p, Vector3.ZERO, &"lantern", 0.6, 0.22, 0.035)
+	RealFx.flash(p, &"lantern", 0.5, 3, 0.9)
+	RealFx.card(p, &"lantern", &"star", 0.8, 0.24, {"to": 2.4, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7, "flash": 1.0})
+	RealFx.card(p, &"lantern", &"crescent", 0.7, 0.26, {"to": 1.6, "tin": 0.0, "tout": 0.7, "distort": 0.03, "edge": 0.16, "grow": 4.0})
+	RealFx.sparks(p, d, &"lantern", {"count": 0.25, "cone": 1.1, "speed": Vector2(3.0, 7.0), "life": 0.3, "gravity": Vector3(0.0, -9.0, 0.0), "streak": 0.045})
 	RealFx.light(p, &"lantern", 4.0, 5.0, 0.2, RealCurves.PULSE, {"pri": 3})

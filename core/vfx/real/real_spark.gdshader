@@ -44,13 +44,16 @@ void vertex() {
 }
 
 void fragment() {
-	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float head = 1.0 - UV.y;
+	// (clamped: an interpolated UV a hair outside 0..1 made pow() of a negative, a NaN pixel the glow spread into a white square)
+	float across = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
+	float head = clamp(1.0 - UV.y, 0.0, 1.0);
+	float nose = smoothstep(0.0, 0.14, UV.y);        // (10 Dec: the head ended on the card's edge, a hard blunt end: round it off)
+	across *= nose;
 	float body = pow(across, 1.6) * pow(head, 1.2);
 	float tip = pow(head, 7.0) * pow(across, 1.1);
 	float cool_t = smoothstep(0.0, 1.0, v_age);
 	vec3 col = mix(hot, cool, clamp(cool_t + (1.0 - head) * 0.5, 0.0, 1.0));
-	float fade = 1.0 - v_age * v_age;
+	float fade = max(0.0, 1.0 - v_age * v_age);
 	float blink = 1.0 - flicker * 0.7 * step(0.5, fract(TIME * 14.0 + v_seed * 9.0));
 	float lens = smoothstep(0.25, 1.4, -VERTEX.z);
 	// (fogged since 30 Nov, the visuals audit VIS-13; the whole fade in ALPHA: core/vfx/additive_fog.gdshaderinc)

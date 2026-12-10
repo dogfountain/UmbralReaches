@@ -219,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_grade"):
 		Settings.grade_enabled = not Settings.grade_enabled
 		Settings.apply()
-	elif event.is_action_pressed("render_scale") and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args()):      # F4: a dev key, as F8 (UI-19; world/main.gd _dev_keys)
+	elif event.is_action_pressed("render_scale") and OS.is_debug_build() and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args()):      # F4: a dev key, as F8 (UI-19; world/main.gd _dev_keys)
 		_quick_scale_step = (_quick_scale_step + 1) % QUICK_SCALES.size()
 		Settings.render_scale = QUICK_SCALES[_quick_scale_step]
 		Settings.apply()
@@ -390,6 +390,13 @@ func _move_to_screen(m: int) -> void:
 ## the screen's aspect) and let one stretch blit fill the window, unless the player wants native.
 func _apply_output() -> void:
 	var w := get_window()
+	if Settings.output_force != Vector2i.ZERO:
+		# the perf tools' 4K output on a smaller screen (zz/perf_out.gd): the whole frame rendered at that size, shown fitted
+		w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+		if w.content_scale_size != Settings.output_force:
+			w.content_scale_size = Settings.output_force
+		return
 	var big := w.size.y > int(Settings.OUTPUT_BASE.y * 1.15)
 	var mode := Window.CONTENT_SCALE_MODE_VIEWPORT if big and not Settings.native_output else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if w.content_scale_mode != mode:
@@ -456,7 +463,13 @@ func _apply_render_scale() -> void:
 	# dither (the soft moon penumbra, FADE_SELF hand-overs, the leaf fades, cloud edges) is resolved over frames instead of sharpened
 	# into speckle. At 1:1 TAA stays TAA (FSR 2 there would be TAA at a higher cost).
 	var fsr2 := Settings.aa_mode == 3 and s < 0.999
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if fsr2 else (Viewport.SCALING_3D_MODE_FSR if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR)
+	# 10 Dec (4K at 144, stream D): on a 4K output (more than 1.15x the 1080 reference's rows) the same 960 rows go up through MetalFX
+	# spatial on Metal: FSR 1 stretched 2.25x left 40 % of native 4K's fine-detail energy (blurrier than the 1080 reference), MetalFX
+	# spatial ~90 %, for the same internal pixels and an upscale pass of the same cost. At 1080 the reference path is unchanged.
+	var up := Viewport.SCALING_3D_MODE_FSR
+	if output_height() > int(Settings.OUTPUT_BASE.y * 1.15) and RenderingServer.get_current_rendering_driver_name() == "metal":
+		up = Viewport.SCALING_3D_MODE_METALFX_SPATIAL
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if fsr2 else (up if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR)
 	vp.fsr_sharpness = 2.0
 	vp.scaling_3d_scale = s
 	vp.use_taa = Settings.aa_mode == 3 and not fsr2

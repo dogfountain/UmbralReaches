@@ -1,25 +1,25 @@
 extends Node3D
 ## THE NIGHT'S VFX LIBRARY (events in, pooled effects out). Every one reads in the dark by shape and colour, and every one is
-## a Vfx burst, ring or flash: pooled (Vfx keeps its emitters), capped, and made nothing until the event happens. Together with
+## drawn on the real-FX kit (core/vfx/real: textured shapes, pooled) or a Vfx light: capped, and made nothing until the event happens. Together with
 ## hit_reads.gd (blows and kills), telegraph_glow.gd (enemy casts and breaks) and arena_light.gd (boss phases):
 ##   CASTS           when the wanderer begins a staged cast (Events.cast_started) a rune ring closes on the ground at his feet over the
 ##                   cast's time, in the skill's colour (ember orange, umbral violet, light blue-white); finishing it throws a burst
-##                   and, for the ground spells (nova, ward, peal), a wide shock ring the size of the spell; breaking it is a red
-##                   fizzle at his hand;
+##                   (the ground spells' own waves are the skills': core/vfx/real/skills); breaking it is a red fizzle at his
+##                   hand. Since 9 Dec the ring and bursts are the real-FX kit's (RealFx.wave, RealFx.burst), not flat rings and dots;
 ##   STATUSES        every buff and debuff (Events.status_changed) is a small continuous effect on whoever carries it, in the
-##                   status's own colour (core/skills/combat_state.gd DEFS): embers rising off a foe with an Ember Scar (more
-##                   of them per stack), violet shards falling from a Sundered one, a Shaken one's red sparks, the Umbral Mark's
-##                   motes circling up, the wanderer's Resonance violet drifting up round him and a Rift Surge's gold flicker;
-##                   at most ten carriers at a time, four bursts a second between them;
-##   PICKUPS         an item gained (Events.item_gained) lifts a few gold motes and a small ring at the wanderer's feet;
-##   LEVEL-UP        the Hearth's leveled_up: a tall column of light (one card, one tween) over the wanderer, a wide gold ring, sixty
-##                   motes rising, a flash, and the landmark cards flare a moment (the registry pulse).
+##                   status's own colour (core/skills/combat_state.gd DEFS), each one textured shape of the kit (9 Dec, were
+##                   sprays of dots): a lick of fire up a foe with an Ember Scar (taller per stack), a violet blot on a Sundered
+##                   one, a red star over a Shaken one, a violet ring closing under the Umbral Mark, a faint violet veil round
+##                   the wanderer's Resonance and a gold ring at his feet for a Rift Surge;
+##                   at most ten carriers at a time, four a second between them;
+##   PICKUPS         an item gained (Events.item_gained): a small gold star and a ring of light at the wanderer's feet;
+##   LEVEL-UP        the Hearth's leveled_up: a tall column of light (one card, one tween) over the wanderer, two bands of gold
+##                   running out, embers rising, a flash, and the landmark cards flare a moment (the registry pulse).
 ## No work between events beyond the status carriers. Skipped with the Living Night off.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Access := preload("res://ui/access.gd")
-const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
 const MAX_CARRIERS := 10
 
@@ -33,6 +33,7 @@ var _hearth_t := 1.0
 var _hearth_tries := 0
 var _wounded := {}                        ## instance id -> msec the wound read ends
 static var _col_tex: ImageTexture
+static var _red_pal := {}
 
 
 func _ready() -> void:
@@ -70,7 +71,7 @@ func _on_cast_started(id: StringName, total: float) -> void:
 	var p := _player()
 	if p == null:
 		return
-	Vfx.ring(p.global_position, 1.7, skill_colour(id), total, 0.07)
+	RealFx.wave(p.global_position, 1.7, skill_colour(id), total, Vector3.UP, true)      # (9 Dec: was a flat ring; a band of light drawn in)
 
 
 func _on_cast_stopped(id: StringName, reason: StringName) -> void:
@@ -81,9 +82,9 @@ func _on_cast_stopped(id: StringName, reason: StringName) -> void:
 		return
 	var at := p.global_position + Vector3(0.0, 1.1, 0.0)
 	if reason == &"done":
-		NightFx.burst(at, skill_colour(id), "cast_done")
+		RealFx.burst(at, skill_colour(id))
 	elif reason == &"interrupted" or reason == &"moved":
-		NightFx.burst(at, Color(2.0, 0.4, 0.3), "fizzle")
+		RealFx.burst(at, Color(2.0, 0.4, 0.3), {"gravity": -7.0})
 
 
 func _on_skill_cast(id: StringName) -> void:
@@ -101,8 +102,7 @@ func _on_skill_cast(id: StringName) -> void:
 	elif s.contains("ward"):
 		r = 3.2
 	if r > 0.0:
-		var c := skill_colour(id)
-		Vfx.ring(p.global_position, r, c, 0.55, 0.12)
+		var c := skill_colour(id)           # (9 Dec: the flat white hoop over the spell is gone; each skill draws its own wave)
 		Vfx.light(p.global_position + Vector3(0.0, 0.8, 0.0), c, 2.8, r + 3.0, 0.3, 2)
 
 
@@ -181,23 +181,38 @@ func _process(delta: float) -> void:
 		_status_burst(n, sid, int(rec.st[sid]))
 
 
+## One carrier's status, on the real-FX kit (9 Dec, Luke: no "fake particles": these were sprays of round dots). Each is one
+## small textured SHAPE on the body, under a second long, so the four a second played here hold a handful of the kit's pooled
+## shapes and none of its particle emitters (a skill's own embers are never stolen for a status).
 func _status_burst(n: Node3D, id: StringName, stacks: int) -> void:
-	var at := n.global_position + Vector3(0.0, 1.0, 0.0)
+	var feet := n.global_position
+	var at := feet + Vector3(0.0, 1.0, 0.0)
 	match id:
-		&"ember_scar":
-			NightFx.burst(at, Color(2.6, 0.9, 0.3), "scar", Vector3.UP, float(2 + stacks * 2) / 10.0)
-		&"sundered":
-			NightFx.burst(at + Vector3(0.0, 0.5, 0.0), Color(1.1, 0.7, 1.6), "shard")
-		&"shaken":
-			NightFx.burst(at, Color(1.6, 0.4, 0.35), "shaken")
-		&"wounded":
-			NightFx.burst(at, Color(1.6, 0.4, 0.35), "shaken")
-		&"resonance":
-			NightFx.burst(at, Color(1.2, 0.6, 2.6), "reson", Vector3.UP, float(1 + stacks) / 6.0)
-		&"surge":
-			NightFx.burst(at, Color(2.4, 1.6, 0.8), "surge", Vector3.UP)
-		_:
-			NightFx.burst(at, Color(1.4, 0.6, 3.0), "mark")
+		&"ember_scar":                     # a lick of fire up the body, taller with the stacks
+			AfflictFx.lick(at, 0.45 + 0.1 * float(stacks))
+		&"sundered":                       # a pale violet blot where the guard broke
+			RealFx.card(at + Vector3(0.0, 0.25, 0.0), &"umbral", &"splat", 0.3, 0.5, {"to": 0.75, "tin": 0.0, "tout": 0.7, "grow": 3.0, "distort": 0.07,
+				"edge": 0.2, "soft": 0.06, "energy": 0.7})
+		&"shaken":                         # a red star over the head
+			RealFx.card(at + Vector3(0.0, 0.6, 0.0), _red(), &"star", 0.2, 0.3, {"to": 0.6, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7, "solid": 0.0})
+		&"wounded":                        # a dim red blot at the chest: nearly down
+			RealFx.card(at, _red(), &"splat", 0.25, 0.5, {"to": 0.55, "tin": 0.0, "tout": 0.7, "grow": 3.0, "distort": 0.07, "edge": 0.2, "soft": 0.06,
+				"energy": 0.5})
+		&"resonance":                      # a thin veil of violet rising round the wanderer, fuller with the stacks (kept faint: the lens is behind him)
+			RealFx.pillar(feet, &"umbral", &"wisp", 0.5, 0.42, 1.7, 1.0, {"body": 0.0, "tile": Vector2(2.0, 0.4), "scroll": Vector2(0.05, -0.7), "distort": 0.2,
+				"erode": Vector2(0.2, 0.6), "fade": Vector3(0.1, 0.6, 0.0), "tin": 0.3, "tout": 0.5, "fresnel": 0.6, "depth": 0.8, "soft": 0.08, "twist": 0.6,
+				"energy": 0.1 + 0.05 * float(stacks)})
+		&"surge":                          # a gold ring running out at the feet
+			RealFx.wave(feet, 0.8, &"lantern", 0.45)
+		_:                                 # the Umbral Mark: a violet ring closing on the ground under it (at the chest it was a hairline hoop)
+			RealFx.wave(feet, 0.8, &"umbral", 0.6, Vector3.UP, true)
+
+
+## The red of a shaken or wounded foe as a kit palette, made once (a Color element would build one at every play).
+static func _red() -> Dictionary:
+	if _red_pal.is_empty():
+		_red_pal = RealPalette.custom(Color(1.6, 0.4, 0.35))
+	return _red_pal
 
 
 # --- pickups and the level -------------------------------------------------------------------------
@@ -208,8 +223,8 @@ func _on_item(_id: String, amount: int, _total: int) -> void:
 	var p := _player()
 	if p == null:
 		return
-	NightFx.burst(p.global_position + Vector3(0.0, 0.5, 0.0), Color(2.2, 1.7, 0.7), "pickup", Vector3.UP)
-	Vfx.ring(p.global_position, 0.9, Color(2.2, 1.7, 0.7), 0.4, 0.05)
+	RealFx.pop(p.global_position + Vector3(0.0, 0.6, 0.0), 0.3, &"lantern", 0.3)      # (9 Dec: was eight dots and a flat ring)
+	RealFx.wave(p.global_position, 0.9, &"lantern", 0.4)
 
 
 func _on_level(_level: int, _points: int) -> void:
@@ -219,9 +234,11 @@ func _on_level(_level: int, _points: int) -> void:
 	if p == null:
 		return
 	var c := Color(2.4, 1.8, 0.7)
-	Vfx.ring(p.global_position, 8.0, c, 1.0, 0.14, Vector3.UP, Access.flash())
-	Vfx.ring(p.global_position, 4.0, c, 0.7, 0.1, Vector3.UP, Access.flash())
-	NightFx.burst(p.global_position + Vector3(0.0, 0.3, 0.0), c, "level", Vector3.UP)
+	# (9 Dec: were two flat rings and sixty dots) two bands of golden light running out, and embers rising through the column
+	var o := {"body": 0.14, "width": 0.5, "tout": 0.55, "distort": 0.08, "edge": 0.2, "depth": 0.6, "energy": Access.flash()}
+	RealFx.ring(p.global_position, Vector3.UP, &"lantern", &"wisp", 1.6, 8.0, 1.0, o)
+	RealFx.ring(p.global_position, Vector3.UP, &"lantern", &"wisp", 0.8, 4.0, 0.7, o)
+	RealFx.embers(p.global_position + Vector3(0.0, 0.3, 0.0), &"lantern", {"life": 1.8, "radius": 1.0, "lift": 1.6, "cone": 0.4, "speed": Vector2(0.5, 2.0)})
 	Vfx.light(p.global_position + Vector3(0.0, 1.2, 0.0), c, 4.0, 14.0, 1.2, 3)
 	Reg.pulse = Access.flash()
 	_column.global_position = p.global_position + Vector3(0.0, 13.0, 0.0)

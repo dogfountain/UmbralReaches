@@ -115,7 +115,7 @@ func _think() -> void:
 				pass
 			elif _shroud_cd <= 0.0 and can_cast() and _pick_ally():
 				_start_shroud()
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_siege_t > 0.0 or not LightGrid.is_lit(_p.global_position)):
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_siege_t > 0.0 or not LightGrid.is_lit(_p.global_position)) and _take_token():
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
 				_set_state(WINDUP)

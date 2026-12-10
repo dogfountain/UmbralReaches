@@ -7,7 +7,9 @@ extends Node3D
 ## piece of gear from its quartermaster); a post whose watchmen are all down falls for a while.
 ## One node per post, built by WatchPosts (watch_posts.gd). Asleep (no per-frame work) while the
 ## wanderer is further than WAKE.
-##   state: Travel.system_state("watch") = {held: {id: n}, fallen: {id: unix time}}
+##   state: Travel.system_state("watch") = {held: {id: n}, fallen: {id: Days.played() when it stands again},
+##   paid: {id: [night, holds paid that night]}}  (9 Dec: `fallen` was never written, and every hold paid: a post held all
+##   night was 6 ash and a third of a piece every two minutes without end. It pays PAID_A_NIGHT holds a night now.)
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Footing := preload("res://core/world/footing.gd")
@@ -16,6 +18,7 @@ const GearDB := preload("res://core/items/gear_db.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
 const ReachState := preload("res://core/world/night/reach_state.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
+const Days := preload("res://core/story/days.gd")
 
 const WAKE := 70.0               ## the post wakes (watchmen, assaults) within this of the wanderer
 const ASSAULT_R := 55.0          ## assaults only come while she is this close
@@ -28,6 +31,7 @@ const CUT := 1.1                 ## what a watchman's cut does
 const REACH := 1.8
 const GUARD_R := 14.0            ## watchmen leave the post for foes this close to it
 const FALLEN_FOR := 150.0
+const PAID_A_NIGHT := 3          ## holds a post pays for in one night (18 ash and one piece); it still holds after, for thanks
 const SEE_FIRST := 10.0          ## seconds inside the ring before the dark may come
 const SWING := 1.7               ## a watchman's cut cycle (villager_fence.gd SWING); the blow lands at 0.62 of it
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -115,6 +119,7 @@ func _wake() -> void:
 	_awake = true
 	if not men.is_empty():
 		return
+	_fallen_t = float((_state().fallen as Dictionary).get(id, 0.0)) - Days.played()      # what is left of a fall (the save's, or one she walked away from)
 	var right := face.cross(Vector3.UP).normalized()
 	_posts = [face * 2.4 + right * -1.6, face * 2.8, face * 2.4 + right * 1.6]
 	for i in 3:
@@ -128,8 +133,10 @@ func _wake() -> void:
 		v.call("hold", "idle", v.global_position + face * 5.0)
 		men.append(v)
 		_hp_max = HP * ReachState.watch_hp_mult(global_position)
-		hp.append(_hp_max)
+		hp.append(_hp_max if _fallen_t <= 0.0 else 0.0)
 		_swing_t.append(0.0)
+		if _fallen_t > 0.0:
+			_down(i)
 
 
 func _sleep() -> void:
@@ -325,6 +332,14 @@ func _held() -> void:
 	var held: Dictionary = st.held
 	held[id] = int(held.get(id, 0)) + 1
 	var n := int(held[id])
+	var paid: Array = (st.paid as Dictionary).get(id, [])
+	var today := paid.size() == 2 and int(paid[0]) == Days.current()
+	if today and int(paid[1]) >= PAID_A_NIGHT:
+		Events.toast.emit("%s holds. Its quartermaster has no more to give tonight." % title)
+		Travel.save_soon()
+		_mend()
+		return
+	(st.paid as Dictionary)[id] = [Days.current(), (int(paid[1]) if today else 0) + 1]
 	Travel.give("grave_ash", 6, false)
 	var line := "%s holds. (+6 grave ash)" % title
 	if n % 3 == 0:
@@ -337,6 +352,11 @@ func _held() -> void:
 			Events.toast.emit(got)
 	Events.toast.emit(line)
 	Travel.save_soon()
+	_mend()
+
+
+## A hold gives each watchman half his life back.
+func _mend() -> void:
 	for m in men.size():
 		hp[m] = minf(_hp_max, hp[m] + _hp_max * 0.5)     # (30 Nov: capped at the bare HP, so a hardier country's watch lost its extra life on a hold)
 		if hp[m] > 0.0 and is_instance_valid(men[m]):
@@ -345,16 +365,23 @@ func _held() -> void:
 
 func _fall() -> void:
 	_fallen_t = FALLEN_FOR
+	(_state().fallen as Dictionary)[id] = Days.played() + FALLEN_FOR
+	Travel.save_soon()
 	Events.toast.emit("%s has fallen. Its watchmen will get up again, if the dark lets them." % title)
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	for e in _wave:
 		if is_instance_valid(e):
 			(e as Enemy).focus = null
+			# (a fallen post's hollowed stayed awake, drawn and ticking for the night: with no one near to see, they go)
+			if pl == null or (e as Enemy).global_position.distance_to(pl.global_position) > 75.0:
+				(e as Enemy).queue_free()
 	_wave.clear()
 	_blow_t.clear()
 	_in_assault = false
 
 
 func _rise() -> void:
+	(_state().fallen as Dictionary).erase(id)
 	# one after another, a short rise rather than a pop from kneel to idle at full health
 	for m in men.size():
 		hp[m] = _hp_max * 0.3
@@ -369,8 +396,9 @@ func _rise() -> void:
 
 func _state() -> Dictionary:
 	var st := Travel.system_state("watch")
-	if not (st.get("held") is Dictionary):
-		st["held"] = {}
+	for k: String in ["held", "fallen", "paid"]:
+		if not (st.get(k) is Dictionary):
+			st[k] = {}
 	return st
 
 

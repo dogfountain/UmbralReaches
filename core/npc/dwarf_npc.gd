@@ -24,6 +24,11 @@ extends Interactable
 @export var hat := ""
 
 const ACTIVE_R := 30.0
+const SIP_TILT := 0.4               ## the tankard tipped at the lips (rad): its far rim stays under the eyes (probed: 9 mm under)
+const SIP_TURN := 0.8               ## ...turned so its body goes out past the right cheek
+const SIP_HEAD := 0.08              ## the head back as he drinks (more lifts the lips, and the rim, over the eyes)
+const SIP_LIP := Vector3(0.0, -0.008, -0.004)   ## the rim on the lower lip, from lips()
+const PALM_DOWN_L := Quaternion(Vector3.RIGHT, 0.16) * Quaternion(Vector3.FORWARD, PI * 0.5)   ## the free (left) hand turned palm down (at rest its palm faces in)
 const Life := preload("res://core/npc/npc_life.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 
@@ -261,6 +266,7 @@ func animate(delta: float) -> void:
 	if not speaking and _act != "attend":
 		Voice.chatter(self, life, voice, -8.0 if _act == "argue" else -13.0)   # the dialogue box voices him in a conversation
 	note = maxf(0.0, note - delta * 3.5)
+	rig.walk = 0.0
 	if _trip in ["out", "back"]:
 		_animate_walk(delta)
 		return
@@ -301,7 +307,7 @@ func animate(delta: float) -> void:
 	var mug_goal := _mug_rest()
 	var mug_q := Quaternion.IDENTITY
 	var left := _left_rest() + Vector3(0, 0.006 * br, 0)
-	var left_q: Variant = null
+	var left_q: Variant = PALM_DOWN_L if (lean_bar or seated) else null      # flat on the board, not on its edge
 	match _act:
 		"drink":
 			# lean in (0-0.08), raise (to 0.24), swallow two or three times with the head going back
@@ -312,15 +318,15 @@ func animate(delta: float) -> void:
 			var sw := maxf(0.0, sin((k - 0.26) / 0.4 * TAU * 2.5)) * gulp
 			var ahh := smoothstep(0.76, 0.82, k) * (1.0 - smoothstep(0.86, 0.94, k))
 			head_yaw *= 1.0 - up
-			head_pitch = lerpf(head_pitch, 0.3 * gulp + 0.05 * up + 0.04 * sw, up) + 0.12 * ahh
+			head_pitch = lerpf(head_pitch, SIP_HEAD * gulp + 0.02 * up + 0.02 * sw, up) + 0.12 * ahh
 			chest = chest * Quaternion(Vector3.RIGHT, 0.06 * gulp - 0.08 * lean_in - 0.05 * ahh)
 			jaw = -0.05 * gulp - 0.1 * ahh
-			mug_q = Quaternion(Vector3.UP, 0.5 * up) * Quaternion(Vector3.RIGHT, (1.15 + 0.08 * sw) * gulp + 0.25 * up)
+			mug_q = Quaternion(Vector3.UP, SIP_TURN * up) * Quaternion(Vector3.RIGHT, (SIP_TILT - 0.15 + 0.04 * sw) * gulp + 0.15 * up)
 			rig.q(DwarfRig.B_SPINE, spine)
 			rig.q(DwarfRig.B_CHEST, chest)
 			rig.q(DwarfRig.B_HEAD, _head_q(head_yaw, head_pitch))
 			rig.fk_all()
-			var lip := rig.lips() + Vector3(0.0, -0.012, -0.018)
+			var lip := rig.lips() + SIP_LIP
 			var at := rig.wrist_for("r", rig.mug_rim, lip, mug_q)
 			var hold := rig.wrist_for("r", rig.mug_base, mug_goal, Quaternion.IDENTITY)
 			_pose(spine, chest, head_yaw, head_pitch, jaw, hold.lerp(at, up), mug_q, left, left_q)
@@ -347,14 +353,14 @@ func animate(delta: float) -> void:
 			chest = chest * Quaternion(Vector3.RIGHT, 0.05 * up2)
 			if k > 0.6:
 				var d := smoothstep(0.6, 0.7, k) * (1.0 - smoothstep(0.88, 1.0, k))
-				rig.q(DwarfRig.B_HEAD, _head_q(0.0, 0.3 * d))
+				rig.q(DwarfRig.B_HEAD, _head_q(0.0, SIP_HEAD * d))
 				rig.q(DwarfRig.B_SPINE, spine)
 				rig.q(DwarfRig.B_CHEST, chest)
 				rig.fk_all()
-				var lip2 := rig.lips() + Vector3(0.0, -0.012, -0.018)
-				var tq := Quaternion(Vector3.UP, 0.5 * d) * Quaternion(Vector3.RIGHT, 1.3 * d)
+				var lip2 := rig.lips() + SIP_LIP
+				var tq := Quaternion(Vector3.UP, SIP_TURN * d) * Quaternion(Vector3.RIGHT, SIP_TILT * d)
 				var hold2 := rig.wrist_for("r", rig.mug_base, _mug_rest(), Quaternion.IDENTITY)
-				_pose(spine, chest, head_yaw * (1.0 - d), lerpf(head_pitch, 0.3, d), -0.05 * d, hold2.lerp(rig.wrist_for("r", rig.mug_rim, lip2, tq), d), tq, left, left_q)
+				_pose(spine, chest, head_yaw * (1.0 - d), lerpf(head_pitch, SIP_HEAD, d), -0.05 * d, hold2.lerp(rig.wrist_for("r", rig.mug_rim, lip2, tq), d), tq, left, left_q)
 				rig.apply()
 				return
 		"laugh":
@@ -372,7 +378,7 @@ func animate(delta: float) -> void:
 			var bt: float = life.beat()
 			jaw = -0.085 * life.jaw()
 			var g := 0.5 + 0.5 * sin(_act_t * 1.9)
-			left = left.lerp(Vector3(-0.2 + 0.05 * sin(_act_t * 1.3), rig.H + 0.4 + 0.06 * g + 0.08 * bt, -0.4 - 0.05 * bt), 0.85)
+			left = left.lerp(Vector3(-0.2 + 0.05 * sin(_act_t * 1.3), rig.H + 0.4 + 0.06 * g + 0.08 * bt, -0.3 - 0.05 * bt), 0.85)      # (-0.4: the fingers reached the candles in the board's middle)
 			left_q = Quaternion(Vector3.FORWARD, -0.6 * g - 0.5 * bt) * Quaternion(Vector3.RIGHT, -0.5)
 			head_pitch += 0.24 * bt - 0.03
 			head_yaw += sin(_act_t * 1.1) * 0.3
@@ -407,7 +413,7 @@ func animate(delta: float) -> void:
 			var slam := smoothstep(0.62, 0.7, cyc) * (1.0 - smoothstep(0.74, 0.86, cyc))
 			if cyc >= 0.7 and cyc - delta * 0.55 < 0.7:
 				slam_hit = true
-			var jab := Vector3(-0.22 + 0.04 * sin(_act_t * 3.1), rig.H + 0.42 + 0.1 * bt3, -0.46 - 0.1 * bt3)
+			var jab := Vector3(-0.22 + 0.04 * sin(_act_t * 3.1), rig.H + 0.42 + 0.1 * bt3, -0.36 - 0.1 * bt3)
 			left = left.lerp(jab, 0.9 * (1.0 - slam)).lerp(_left_rest() + Vector3(0.02, 0.02, -0.04), slam)
 			left_q = Quaternion(Vector3.RIGHT, -0.9 * slam) * Quaternion(Vector3.FORWARD, -0.3 * (1.0 - slam))
 			head_pitch += 0.08 * bt3 - 0.1 - 0.06 * slam
@@ -421,7 +427,7 @@ func animate(delta: float) -> void:
 				_dice_fired = true
 				dice_out = true
 			var cup := Vector3(-0.16, rig.H + 0.52 + 0.035 * sin(_act_t * 31.0) * shake, -0.3)
-			var throw_to := Vector3(-0.04, table_top + 0.08, table_edge - 0.3)
+			var throw_to := Vector3(-0.04, table_top + 0.08, table_edge - 0.2)    # short of the candles in the board's middle
 			left = left.lerp(cup, shake).lerp(throw_to, thrown * (1.0 - smoothstep(0.75, 0.95, k)))
 			left_q = Quaternion(Vector3.RIGHT, -0.6 * shake)
 			head_pitch += -0.22 * thrown + 0.05 * shake
@@ -448,7 +454,7 @@ func animate(delta: float) -> void:
 				var bt2: float = life.beat()
 				var g2 := 0.5 + 0.5 * sin(_t * 1.8)
 				jaw = -0.085 * life.jaw()
-				left = left.lerp(Vector3(-0.2, rig.H + 0.4 + 0.06 * g2 + 0.08 * bt2, -0.4 - 0.04 * bt2), 0.7)
+				left = left.lerp(Vector3(-0.2, rig.H + 0.4 + 0.06 * g2 + 0.08 * bt2, -0.3 - 0.04 * bt2), 0.7)
 				left_q = Quaternion(Vector3.FORWARD, -0.6 * g2 - 0.4 * bt2) * Quaternion(Vector3.RIGHT, -0.5)
 				head_pitch += 0.15 * bt2
 				head_yaw += sin(_t * 1.1) * 0.18
@@ -494,10 +500,10 @@ func _mug_rest() -> Vector3:
 	return rig.mug_base
 
 
-## The free (left) wrist at rest: forearm on the board.
+## The free (left) wrist at rest: the hand flat on the board (PALM_DOWN_L), the forearm along its edge.
 func _left_rest() -> Vector3:
 	if lean_bar or seated:
-		return Vector3(-0.2, table_top + 0.045, table_edge - 0.06)
+		return Vector3(-0.2, table_top + 0.018, table_edge - 0.08)
 	return rig.rest_of("hand_l")
 
 
@@ -629,6 +635,7 @@ func _animate_walk(_delta: float) -> void:
 	if life:
 		life.turn_reset(global_rotation.y)
 	var w := _walk
+	rig.walk = w                       # (the body's captured stride over the legs: folk_model.gd _carry)
 	var drop := Life.walk_legs(rig, _gait, w, SWING, 0.95, 0.022)
 	var s := cos(TAU * _gait)          # +1 when the right heel strikes
 	rig.position = Vector3(0, drop + 0.006, 0)

@@ -22,7 +22,9 @@ extends "res://core/enemy/wretch.gd"
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const HermitScript := preload("res://core/enemy/wretch.gd")
+const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
 
+const GRIP := {"upright": 0.0, "absolute": true, "seat": "fist", "curl": 1.2, "thumb": true}    ## a hand closed on its bail or chain, whatever the clip keys
 const ID := "r37_anchoress"
 const HP := 560
 const SCALE := 3.0               ## 2.3 -> 3.0 (a boss in her own room)
@@ -97,6 +99,10 @@ func _build() -> void:
 			sk["muzzle"] = "Prop_anchor"
 			sk["lantern"] = "Cloth_lantern_0"
 			ClipRig.fit(self, model, &"anchoress", sk, BossKit.aaa_opts(&"r37_anchoress", {"walk_stride": 1.3}))
+			# (10 Dec critic: her clips key an open hand, and the lantern's bail and the chain ran through the flat of the palm)
+			# the fingers close on the bail and on the chain, and the bones carrying them move to the fist's hollow
+			AaaGrip.fit(_rig, "Left", "Prop_lantern", GRIP)
+			AaaGrip.fit(_rig, "Right", "Prop_chain_0", GRIP)
 			weak_socket = "lantern"                    # the caged lantern under her left fist
 			weak_offset = Vector3(-0.05, -0.07, 0.01)   # measured from the export
 		else:

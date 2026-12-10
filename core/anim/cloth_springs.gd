@@ -70,6 +70,8 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 		var last := 0
 		while sk.find_bone("%s%d" % [stem, last + 1]) >= 0:
 			last += 1
+		if last == 0:                       # a one-bone chain has nothing to swing (the Anchoress's lantern): the ramp sampled 0/0 and the engine warned "Offset is non-finite"
+			continue
 		chains.append([nm, "%s%d" % [stem, last], FAMILIES.get(fam, FAMILIES["robe"])])
 	if chains.is_empty():
 		return null

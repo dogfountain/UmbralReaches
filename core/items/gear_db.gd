@@ -68,7 +68,8 @@ const AFFIX := {
 	"shade_life": {"key": "shade_life", "op": "add", "roll": [0.8, 1.6], "fmt": "A Bound Shade stays %.1f s longer", "of": "of the Kept Shade"},
 	"tether_reach": {"key": "tether_reach", "op": "add", "roll": [1.0, 2.0], "fmt": "Rift Tether reaches %.1f m further", "of": "of the Long Chain"},
 	"peal_reach": {"key": "peal_reach", "op": "add", "roll": [0.5, 1.0], "fmt": "The Founder's Peal carries %.1f m further", "of": "of the Carrying Note"},
-	"ash_find": {"key": "ash_find", "op": "add", "roll": [0.04, 0.08], "fmt": "About %d kills in a hundred leave one more pinch of grave ash (a kill beside you, within 28 m; a great one does not pay)", "pct": true, "of": "of the Gleaner"},
+	# (9 Dec: rolled 0.04-0.08, a twentieth of one pinch a kill; doubled. A piece already rolled keeps its number.)
+	"ash_find": {"key": "ash_find", "op": "add", "roll": [0.08, 0.16], "fmt": "About %d kills in a hundred leave one more pinch of grave ash (a kill beside you, within 28 m; a great one does not pay)", "pct": true, "of": "of the Gleaner"},
 	# (30 Nov, WAN-1: gear had no defensive line at all; Stamina's "gear may raise it" Breath hook was never written)
 	"wounds_add": {"key": "wounds_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Wounds", "of": "of the Mended Plate"},
 	"breath_add": {"key": "breath_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Breath", "of": "of the Long Breath"},
@@ -119,19 +120,21 @@ const SETS := {
 }
 const SET_ORDER := ["kindler", "ferryman", "tally", "bell"]
 
-## Umbral uniques: one per slot. A legend switches on a behaviour (upgrade_db.gd mods flags).
+## Umbral uniques: one per slot. A legend switches on a behaviour (upgrade_db.gd mods flags) and carries one line of its
+## own ("mods", as a set's bonus). (9 Dec) Each flag is also an oath's, a rite's or a charm's, and a legend rolls one affix
+## fewer: to a wanderer who held that already it was less than a Reliquary piece. The line is about the affix it gave up.
 const LEGENDS := {
-	"door_splinter": {"slot": "focus", "name": "Splinter of the Door", "flags": ["door"],
-		"text": "Legend: Rift Step recovers twice as fast, and every step mends 3 Wounds.",
+	"door_splinter": {"slot": "focus", "name": "Splinter of the Door", "flags": ["door"], "mods": [["step_range", "add", 1.0]],
+		"text": "Legend: Rift Step recovers twice as fast, and every step mends 3 Wounds. It reaches 1\u00a0m further.",
 		"lore": "A sliver of the door in the sky, prised off the frame. It still wants to open."},
-	"sunk_shroud": {"slot": "vestment", "name": "Shroud of the Sunk", "flags": ["bramble"],
-		"text": "Legend: Lantern Ward roots what crosses its light in brambles: slowed hard, and Marked once.",
+	"sunk_shroud": {"slot": "vestment", "name": "Shroud of the Sunk", "flags": ["bramble"], "mods": [["gloom_add", "add", 12.0]],
+		"text": "Legend: Lantern Ward roots what crosses its light in brambles: slowed hard, and Marked once. +12 Gloom held.",
 		"lore": "Winding-cloth from the fen graves. Roots grew through it before you pulled it free."},
-	"unlit_lamp": {"slot": "lantern", "name": "Glass of the Unlit Lamp", "flags": ["jar"],
-		"text": "Legend: a Bound Shade stays 6\u00a0s longer, and its darts burst on a Marked foe.",
+	"unlit_lamp": {"slot": "lantern", "name": "Glass of the Unlit Lamp", "flags": ["jar"], "mods": [["well_life", "add", 1.0]],
+		"text": "Legend: a Bound Shade stays 6\u00a0s longer, and its darts burst on a Marked foe. Umbral Well holds 1\u00a0s longer.",
 		"lore": "A lamp-glass that was never lit. Something lives in it instead of a flame."},
-	"stair_rope": {"slot": "girdle", "name": "Rope of the Stair", "flags": ["ferrule", "step_briar"],
-		"text": "Legend: every foe within 2\u00a0m of where Rift Step lands takes a Mark, and the step slows what it passes (within about a metre and a half of the line) to a little under half speed for 2\u00a0s.",
+	"stair_rope": {"slot": "girdle", "name": "Rope of the Stair", "flags": ["ferrule", "step_briar"], "mods": [["step_cd", "mul", -0.1]],
+		"text": "Legend: every foe within 2\u00a0m of where Rift Step lands takes a Mark, and the step slows what it passes (within about a metre and a half of the line) to a little under half speed for 2\u00a0s. Rift Step recovers 10% sooner.",
 		"lore": "The pilgrims roped themselves together on the Stair. This length was cut."},
 }
 const LEGEND_ORDER := ["door_splinter", "sunk_shroud", "unlit_lamp", "stair_rope"]

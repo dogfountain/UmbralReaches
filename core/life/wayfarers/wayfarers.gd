@@ -288,9 +288,12 @@ func _person(look: Dictionary, kind: String, pi: int, i: int) -> VillagerScript:
 		mi.visibility_range_end = RIG_RANGE
 		mi.visibility_range_end_margin = 8.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if v.rig.model != null:
+			v.rig.model.set_range(RIG_RANGE, 8.0)
 	v.set_meta(&"wayfarer", kind)
 	if kind == "peddler" and i == 0:
 		# the pack is for sale (30 Nov, NPC-7): [E] at the peddler opens it (village_shop.gd "peddler")
+		v.get_node("InteractSense").queue_free()      # one prompt on him, the pack's: his own "Talk to" lay a metre nearer and took the key
 		var spot: Node3D = (load("res://core/life/folk/trade_spot.gd") as GDScript).new()
 		spot.name = "Trade"
 		spot.set("who", "peddler")
@@ -737,6 +740,28 @@ func _raining() -> bool:
 func _player() -> Vector3:
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	return pl.global_position if pl != null else Vector3.INF
+
+
+## The wanderer spoke to one of them (villager.gd interact; the prompt was there and nothing answered it): on the road the
+## party stops and turns to her as it does to greet her, and the one spoken to says the kind's line (wayfarer_db.gd KINDS
+## `say`) as a subtitle under the babble.
+func answer(v: VillagerScript) -> void:
+	for p: Dictionary in parties:
+		if not (p.people as Array).has(v):
+			continue
+		if int(p.state) == WALK:
+			for w: VillagerScript in p.people:
+				w.hold("watch" if String(p.kind) == "patrol" else "idle", _player())
+			p.state = HALT
+			p.t = 4.0
+			p.greet_t = 40.0                         # (spoken to: the leader does not stop again to greet her as they walk on)
+		_say(v, 4, false)
+		var st := get_tree().get_first_node_in_group(&"story")
+		var box: Variant = st.get("ui") if st != null else null
+		var line := String(p.spec.get("say", ""))
+		if line != "" and is_instance_valid(box) and not box.narrating():
+			box.narrate(["%s: \"%s\"" % [v.display_name, line]])
+		return
 
 
 func _say(v: VillagerScript, n: int, question: bool, vol := 0.0) -> void:

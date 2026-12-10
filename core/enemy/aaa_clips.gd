@@ -12,6 +12,8 @@ extends RefCounted
 const Data := preload("res://core/enemy/aaa_clip_data.gd")
 ## Archetypes baked on one model's own skeleton (tools/blender/aaa_wanderer_clips.py): each has its own glb and pelvis.
 const Own := preload("res://core/enemy/aaa_clip_data_own.gd")
+## The folk's motion-captured set on the reference rig (tools/blender/aaa_folk_clips.py): its own glb, read as Own's is.
+const Folk := preload("res://core/enemy/aaa_clip_data_folk.gd")
 const LIBRARY := "res://art/models/aaa/anim_humanoid.glb"
 const SKELETON_UNIQUE := "%GeneralSkeleton"
 ## The pelvis of the 1.8 m rig the clips were keyed on: a model's stride and pace scale by its own pelvis height over this.
@@ -23,12 +25,14 @@ static var _clips := {}            # archetype -> {clip name -> Animation}
 static func has(archetype: StringName) -> bool:
 	if Own.CLIPS.has(archetype):
 		return ResourceLoader.exists(Own.LIBRARY[archetype])
+	if Folk.CLIPS.has(archetype):
+		return ResourceLoader.exists(Folk.LIBRARY[archetype])
 	return Data.CLIPS.has(archetype) and ResourceLoader.exists(LIBRARY)
 
 
 ## The pelvis height of the skeleton an archetype's clips were keyed on (its strides are metres for that body).
 static func reference_hips(archetype: StringName) -> float:
-	return float(Own.HIPS.get(archetype, REFERENCE_HIPS))
+	return float(Own.HIPS.get(archetype, Folk.HIPS.get(archetype, REFERENCE_HIPS)))
 
 
 ## The model's own playback: an AnimationPlayer under `model`, holding the archetype's clips under their plain names.
@@ -49,7 +53,7 @@ static func clips(archetype: StringName) -> Dictionary:
 	if _clips.has(archetype):
 		return _clips[archetype]
 	var out := {}
-	var ps := load(String(Own.LIBRARY.get(archetype, LIBRARY))) as PackedScene
+	var ps := load(String(Own.LIBRARY.get(archetype, Folk.LIBRARY.get(archetype, LIBRARY)))) as PackedScene
 	if ps != null:
 		var inst := ps.instantiate()
 		var ap := inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
@@ -129,5 +133,5 @@ static func _keep_proportions(a: Animation) -> void:
 
 
 static func clip_info(archetype: StringName, clip: StringName) -> Dictionary:
-	var d: Dictionary = Own.CLIPS.get(archetype, Data.CLIPS.get(archetype, {}))
+	var d: Dictionary = Own.CLIPS.get(archetype, Folk.CLIPS.get(archetype, Data.CLIPS.get(archetype, {})))
 	return d.get(clip, {})

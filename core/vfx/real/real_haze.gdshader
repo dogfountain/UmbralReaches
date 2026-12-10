@@ -26,7 +26,7 @@ void fragment() {
 	float r = length(q);
 	float mask = 1.0 - smoothstep(0.35, 1.0, r);
 	vec2 sc = UV * 1.3 + vec2(seed * 3.1, seed * 1.7 - TIME * 0.35);
-	vec2 o = texture(noise_tex, sc).rg + texture(noise_tex, sc * 2.1 + vec2(0.0, -TIME * 0.2)).gb - vec2(1.0);
+	vec2 o = texture(noise_tex, sc).rg + texture(noise_tex, sc * 2.1 + vec2(0.0, -TIME * 0.2)).rg - vec2(1.0);
 	float dz = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
 	float scene_z = -vp.z / vp.w;

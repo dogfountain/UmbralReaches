@@ -53,7 +53,7 @@ const PREFS_VERSION := 2               ## 2 (30 Nov): HUD Rests on by default; a
 static var _loaded := false
 
 
-## Every choice back to its default (Settings' Reset to Defaults), saved.
+## Every HUD choice back to its default (Settings' Reset to Defaults), saved; the four accessibility choices stay.
 static func reset() -> void:
 	ensure()
 	for k: String in track:
@@ -68,10 +68,8 @@ static func reset() -> void:
 	markers = MARKS_FULL
 	crosshair = true
 	opacity = 1.0
-	reduce_shake = false
-	reduce_flash = false
-	subtitle_style = 0
-	palette = 0
+	# reduce_shake, reduce_flash, subtitle_style and palette stay: a player undoing a bad graphics setting lost the
+	# photosensitivity and colour-blind choices with it. Each has its own row to turn off.
 	save()
 
 

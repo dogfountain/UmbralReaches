@@ -34,6 +34,7 @@ extends Control
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
+const Access := preload("res://ui/access.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Elites := preload("res://core/life/encounters/elites.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
@@ -1066,7 +1067,7 @@ func _draw_auras(list: Array, at: Vector2, a: float, most: int, sz := ICON) -> v
 		if left > 0.0 and dur > 0.0:
 			var gone := clampf(1.0 - left / dur, 0.0, 1.0)
 			_ci.draw_rect(Rect2(r.position, Vector2(sz, sz * gone)), Color(0.0, 0.0, 0.0, 0.45 * a))
-		_ci.draw_rect(r.grow(-1.0), Color(DEBUFF_RIM if deb else BUFF_RIM, 0.8 * a), false, 1.0)
+		_ci.draw_rect(r.grow(-1.0), Color(Access.safe("bad", DEBUFF_RIM) if deb else Access.safe("good", BUFF_RIM), 0.8 * a), false, 1.0)
 		Forge.bevel(_ci, r.grow(1.0), a, 2.0, Color(1.0, 0.7, 0.62) if deb else Color.WHITE)
 		var stacks := int(b.get("stacks", 0))
 		if stacks > 1 or (stacks == 1 and String(b.get("glyph", "")) in ["mark", "rime", "hollow"]):

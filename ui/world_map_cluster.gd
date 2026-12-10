@@ -6,7 +6,7 @@ extends RefCounted
 ## Load by path (no class_name): const MapCluster := preload("res://ui/world_map_cluster.gd")
 
 const NEVER := ["you", "boss", "boss_down", "quest_target"]
-## Filters: keys 1 to 5 on the open map hide or show a kind of pin (saved with the run in story["map_hide"]).
+## Filters: keys 1 to 5 on the open map (a pad: LB, RB, d-pad up, right, down) hide or show a kind of pin (saved with the run in story["map_hide"]).
 const GROUPS := [["Tasks", ["quest_available", "quest_turnin"]], ["Fires", ["fire", "ash"]], ["Lamps", ["lamp"]],
 	["Rares and posts", ["rare", "watch"]], ["Horses and marks", ["horse", "beacon"]]]
 

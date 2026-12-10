@@ -32,7 +32,7 @@ static func attach(root: Node) -> void:
 	if tree == null or root.has_meta(&"fade_guard"):
 		return
 	root.set_meta(&"fade_guard", true)
-	if "--no-fade-guard" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--no-fade-guard" in OS.get_cmdline_user_args():
 		return                                         # A/B: perf tours
 	var guard := (load("res://core/world/fade_guard.gd") as GDScript).new() as Node
 	guard.name = "FadeGuard"
@@ -101,7 +101,7 @@ func _fix_later(w: WeakRef) -> void:
 
 ## Every instance under `root` (the sweep after the Realm's build).
 static func sweep(root: Node) -> int:
-	if "--no-fade-guard" in OS.get_cmdline_user_args():
+	if OS.is_debug_build() and "--no-fade-guard" in OS.get_cmdline_user_args():
 		return 0
 	var fixed := 0
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
@@ -112,7 +112,7 @@ static func sweep(root: Node) -> int:
 
 ## Every instance under one node (a chunk the stream built after the Realm's sweep: realm_stream.gd).
 static func sweep_under(node: Node) -> int:
-	if node == null or "--no-fade-guard" in OS.get_cmdline_user_args():
+	if node == null or (OS.is_debug_build() and "--no-fade-guard" in OS.get_cmdline_user_args()):
 		return 0
 	var fixed := 0
 	for n in node.find_children("*", "GeometryInstance3D", true, false):
@@ -195,7 +195,7 @@ static var _rk := -1.0
 static func _range_k() -> float:
 	if _rk < 0.0:
 		_rk = StreamingQuality.range_k()          # by tier
-		for a in OS.get_cmdline_user_args():
+		for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 			if a.begins_with("--range-k="):
 				_rk = float(a.trim_prefix("--range-k="))
 	return _rk

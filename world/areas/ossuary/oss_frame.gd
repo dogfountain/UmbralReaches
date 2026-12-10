@@ -24,6 +24,10 @@ const PIT_Z0 := -116.0                   ## chapel end
 const PIT_Z1 := -15.0                    ## gate hall end
 const POOL_Y := -16.0                    ## local y of the still pool (the pier feet stand in it)
 const FLOOR_Y := -18.2                   ## local y of the pit's bed
+## The pit's world z span with 16 m of room (ORIGIN.z + PIT_X0 - 16 .. ORIGIN.z + PIT_X1_HALL + 16): the cheap test before
+## pit_d. Three callers carried the old frame's 128..196, which never fired once the Ossuary moved 59 m south (the whole
+## pit counted as pond water: the wade's slow and splash on the bridge, reeds, frogs, deer homes).
+const PIT_WZ := Vector2(ORIGIN.z + PIT_X0 - 16.0, ORIGIN.z + PIT_X1_HALL + 16.0)     ## (196, 256.6: it was hand-typed 196..257)
 const LANDING := Vector3(-3.5, 12.6, -34.0)   ## local: the landing the bone bridge starts from (the gate hall's west door's axis)
 
 

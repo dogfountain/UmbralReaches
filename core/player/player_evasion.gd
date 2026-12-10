@@ -124,7 +124,7 @@ func is_evading() -> bool:
 
 
 func can_shadowstep() -> bool:
-	return not player._hollowing and player._step_t <= 0.0
+	return not player._hollowing and player._step_t <= 0.0 and player.riding == null      # (from the saddle it paid, marked a line never travelled and snapped back to the seat)
 
 
 ## Rift Step: tear out here, tear in up to `step_range` metres along the move direction (camera
@@ -265,6 +265,21 @@ func is_rolling() -> bool:
 ## A tucked roll along the stick (or a backstep with no stick): brief i-frames, keeps the run, no
 ## cooldown beyond its own length. Distinct from the Rift Step: no riposte, no marks, stays visible.
 
+## The dodge press, read at the top of the physics frame, before the states that take the frame over and return early (a
+## mantle, a climb, a hang, a vault, a pull): pressed during one of them it was never read at all. Held for
+## Player.DODGE_BUFFER, it rolls the first frame it can.
+func read_dodge(delta: float) -> void:
+	player._dodge_buf = maxf(0.0, player._dodge_buf - delta)
+	if player._hollowing or player.input_locked or player._hang or not Input.is_action_just_pressed("dodge"):
+		return                                      # (on a ledge the press is the let-go, never a roll on landing)
+	# (30 Nov: a pad's B is the dodge and the slide: at a run, or in the air, the press is the slide's)
+	if Input.is_action_just_pressed("slide"):
+		if player.locomotion.slide_takes_press(Vector2(player.velocity.x, player.velocity.z).length()):
+			return
+		player._slide_latch = true                  # the roll had this press: held on, it does not slide after it
+	player._dodge_buf = Player.DODGE_BUFFER
+
+
 func _try_dodge(wish: Vector3) -> bool:
 	if player._roll_cd > 0.0 or player._roll_t >= 0.0 or not player._grounded or player._hollowing or player.traversal._trav_busy() or player._mantle_t >= 0.0 or player._step_t > 0.0:
 		return false
@@ -297,6 +312,20 @@ func _try_dodge(wish: Vector3) -> bool:
 	StaffSfx.play("swish", player.global_position + Vector3.UP, -10.0, 0.85)
 	EnemyAudio.player("dodge", player.global_position + Vector3.UP, -6.0)
 	Sfx.play("res://art/audio/step_%d.wav" % randi_range(0, 7), player.global_position, -8.0, 0.8, 0.03)
+	return true
+
+
+## The ground goes on under a landing roll along `flat` (its line and speed): no edge within its length, an edge being a
+## drop deeper than a step down and a slope he could walk. A wall or a rise ends the roll first and is no edge.
+func _roll_has_ground(flat: Vector3) -> bool:
+	var run := maxf(flat.length(), player.walk_speed * 1.2) * Player.ROLL_TIME * 0.85      # (the roll's speed eases to 0.55 of itself: _tick_roll)
+	var from := player.global_position + Vector3.UP * 0.4
+	for k: float in [0.34, 0.67, 1.0]:
+		var at := from + flat.normalized() * run * k
+		if not player.locomotion._ray(from, at).is_empty():
+			break
+		if player.locomotion._ray(at, at + Vector3.DOWN * (0.4 + Player.STEP_DOWN + run * k)).is_empty():
+			return false
 	return true
 
 

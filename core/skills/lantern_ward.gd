@@ -109,7 +109,7 @@ func _ready() -> void:
 ## and the pulses waited for _t > 0.4, i.e. for the extension to be spent.
 func _plant_fx() -> void:
 	_life = LIFE - minf(_t, 0.0)
-	WardFx.plant(global_position, RADIUS, _life)
+	WardFx.plant(global_position, RADIUS, _life, self)          # its circle goes with it when a new plant replaces it
 
 
 func _process(delta: float) -> void:

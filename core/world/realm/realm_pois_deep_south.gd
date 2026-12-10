@@ -54,7 +54,7 @@ static func release() -> void:
 
 
 static func _skip() -> bool:
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		if a == "--no-deep-south":
 			return true
 	return false

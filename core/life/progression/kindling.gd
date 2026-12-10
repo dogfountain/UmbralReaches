@@ -261,8 +261,13 @@ func _apply_skills(book: SkillBook) -> void:
 				var ch := float(v.get("max_charge", s.max_charge))
 				if int(m.get("lance", 0)) >= 1:
 					ch *= 0.75
-				s.max_charge = ch * float(m.get("lance_charge", 1.0))
+				s.max_charge = ch * maxf(0.5, float(m.get("lance_charge", 1.0)))      # (floored as `cd` is below: six sources stacked to a full Lance every 0.6 s)
 		s.cooldown = cd * maxf(0.4, float(m.get("cd", 1.0)))
+		if s.id == &"ward":
+			# (9 Dec) the Ward is out by the time it can be laid again: the longer burns (glass, affix, two charms, the Long
+			# Wick's path, the hearth's ward) stacked past its recovery, a mending light that never went out. 3.0: its rank I (skills/ward.gd)
+			var room: float = s.cooldown - LanternWard.LIFE - (3.0 if int(m.get("ward", 0)) >= 1 else 0.0)
+			m["ward_life"] = maxf(0.0, minf(float(m.get("ward_life", 0.0)), room))
 		if s is SkillStep:                         # (30 Nov, WAN-3: the number shown is the one the SkillBook enforces)
 			s.cooldown = maxf(s.cooldown, (s as SkillStep).min_recovery(book))
 		var r := int(m.get(String(s.id), 0))

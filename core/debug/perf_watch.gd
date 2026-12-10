@@ -34,10 +34,13 @@ var _post_done := false
 
 
 ## Is this node wanted on this run: an editor build (Luke's runs and the packed dev app), `--dev` / `--perf-watch`, or any
-## measurement flag it reads (the tools and tests pass those). A player's exported game has none of them.
+## measurement flag it reads (the tools and tests pass those). A player's exported game has none of them, and a release
+## export answers no flag (`--dev` made this node there, and `--tp=` then put the wanderer anywhere); a debug export does.
 static func wanted() -> bool:
 	if OS.has_feature("editor"):
 		return true
+	if not OS.is_debug_build():
+		return false
 	for a: String in OS.get_cmdline_user_args():
 		for f: String in ["--dev", "--perf-watch", "--fps-log", "--calm", "--no-particles", "--census", "--pcensus", "--snap=", "--tp=", "--tp3="]:
 			if a == f or (f.ends_with("=") and a.begins_with(f)):

@@ -33,13 +33,13 @@ func cast(book: SkillBook, charge: float) -> bool:
 	var c := clampf(charge, 0.0, 1.0)
 	var full := c >= 0.98
 	var perfect := r >= 1 and full and book.last_overcharge >= 0.0 and book.last_overcharge <= PERFECT
-	var tap := 2.5 if r >= 2 else 2.0
+	var tap := DMG_TAP + (0.5 if r >= 2 else 0.0)
 	var power := float(DB.get_mod("power", 1.0))
 	var cfg := {
 		"heavy": true,
 		"dmg": lerpf(tap, DMG_FULL, c) * power * (1.5 if full and bool(DB.get_mod("pyre", false)) else 1.0) * (PERFECT_MULT if perfect else 1.0),
 		"blast": lerpf(BLAST_MIN, BLAST_MAX, c) + (1.0 if r >= 2 else 0.0) + float(DB.get_mod("lance_blast", 0.0)),
-		"speed": lerpf(18.0, 30.0, c) * (1.15 if perfect else 1.0),
+		"speed": lerpf(SPEED.x, SPEED.y, c) * (1.15 if perfect else 1.0),
 		"pierce": full,
 		"power": power,
 	}
@@ -73,9 +73,8 @@ func cast(book: SkillBook, charge: float) -> bool:
 func _perfect_fx(p: Player, b: Node3D) -> void:
 	var at := b.global_position
 	var dir := (b as MagicBolt).direction
-	CastFx.pop(at, 0.9, Color(3.4, 3.0, 2.4), 0.22)
-	CastFx.pop(at, 1.5, Color(3.0, 1.6, 0.7), 0.3)
-	Vfx.burst(at, Color(3.6, 3.2, 2.6), {"count": 24, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "gravity": 0.0, "trail": 0.07, "dir": dir, "spread": 30.0})
+	RealFx.pop(at, 1.5, Color(3.0, 1.6, 0.7), 0.3)
+	RealFx.burst(at, Color(3.6, 3.2, 2.6), {"count": 24, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "gravity": 0.0, "trail": 0.07, "dir": dir, "spread": 30.0})
 	StaffSfx.play("perfect", at, -1.0)
 	HitText.pop(p.global_position + Vector3.UP * 2.3, "PERFECT", Color(1.0, 0.92, 0.7), true)
 
@@ -98,4 +97,4 @@ func _brand(p: Player, at: Vector3, r: float) -> void:
 			e.add_mark(2)
 			n += 1
 	if n > 0:
-		Vfx.ring(at + Vector3.UP * 0.06, r, Color(3.0, 1.2, 0.4), 0.35, 0.08, Vector3.UP, 1.2)
+		RealFx.wave(at, r, Color(3.0, 1.2, 0.4), 0.35)

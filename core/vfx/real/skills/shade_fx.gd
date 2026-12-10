@@ -1,57 +1,63 @@
 class_name ShadeFx
 extends RefCounted
-## The Bound Shade (core/skills/bound_shade.gd), on the real-FX kit. UMBRAL: a wisp of the void that rides the wanderer's shoulder.
-##   SUMMON  (anticipation) streaks and a lit smoke ring pulled in to the point, a core that swells; then the arrival: a flash, a
-##           column of dark lit smoke, a shock ring and streaks thrown up
-##   LIFE    an ember stream riding the shade (the pooled slot; none when the four are busy), no additive disc but a faint one
-##   DART    a streak thrown along the line (stretched sparks, fast), a hot point at the shade; where it strikes: a flash, a
-##           mark-sized spray, a wisp, a light; Wisp-Jar: a ring of cold air on the neighbours
-##   DIVE    Last Breath: a hard flash and core, a negative light dip (the void eats the ground), a shock to the blast radius, a
-##           lit void cloud, streaks, dust, chips, a crack that glows violet then goes dead
-##   FADE    the summon in reverse: a smoke ring running out and motes rising for 2 s
+## The Bound Shade (core/skills/bound_shade.gd) on the real-FX kit. UMBRAL: a wisp of the void that rides the wanderer's shoulder.
+##   SUMMON  (anticipation) a starburst drawn in to the point and a core that swells; then the arrival: a flash, a starburst out,
+##           a blot of void
+##   LIFE    an ember stream riding the shade (the pooled slot; none when they are busy)
+##   DART    a thin band of void thrown along the line, a hot point at the shade; where it strikes: a flash, a blot, a light;
+##           Wisp-Jar: a wider starburst and a shock of air on the neighbours
+##   DIVE    Last Breath: a hard flash and a blot of void, a negative light dip (the void eats the ground), a crown of void thrown
+##           up, a ring run out to the blast radius, slivers, a crack that glows violet then goes dead
+##   FADE    the summon in reverse
+
 const EL := &"umbral"
 
 
+static func _star(at: Vector3, from: float, to: float, life: float) -> void:
+	RealFx.card(at, EL, &"star", from, life, {"to": to, "erode": Vector2(0.02, 0.5), "tin": 0.0 if to > from else 0.15, "tout": 0.7, "solid": 0.0})
+
+
+static func _blot(at: Vector3, size: float, life := 0.34) -> void:
+	RealFx.card(at, EL, &"splat", size * 0.5, life, {"to": size, "tin": 0.0, "tout": 0.7, "grow": 4.0, "distort": 0.07, "edge": 0.2, "soft": 0.06})
+
+
 static func summon(at: Vector3) -> void:
-	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.7, "ring": 1.0, "cone": PI, "speed": Vector2(0.2, 0.8), "pull": 14.0, "life": 0.3,
-		"gravity": Vector3.ZERO, "drag": 0.3, "streak": 0.06, "size": Vector2(0.018, 0.035), "energy": 1.3})
-	RealFx.smoke(at, EL, {"count": 0.4, "size": Vector2(0.35, 0.6), "life": 0.5, "ring": 0.8, "ring_out": -1.6, "flat_k": 0.0, "cone": 1.4,
-		"speed": Vector2(0.1, 0.5), "grow": 0.6, "hot": 0.2, "drag": 0.4})
+	_star(at, 1.6, 0.3, 0.3)
 	RealFx.core(at, EL, 0.16, 0.34, RealCurves.SWELL, 1.4, 0.2)
 	RealFx.light(at, EL, 2.6, 4.0, 0.34, RealCurves.SWELL, {"pri": 2})
 	RealFx.later(0.3, func() -> void:
-		RealFx.flash(at, EL, 0.55, 3, 0.7)
-		RealFx.smoke(at, EL, {"count": 0.45, "size": Vector2(0.4, 0.8), "life": 1.8, "up": Vector3.UP, "cone": 0.5, "speed": Vector2(0.6, 1.8),
-			"radius": 0.15, "grow": 2.2, "hot": 0.3, "decay": 1.4})
-		RealFx.shock(at, Vector3.ZERO, EL, 1.0, 0.3, 0.04)
-		RealFx.sparks(at, Vector3.UP, EL, {"count": 0.6, "cone": 0.9, "speed": Vector2(3.0, 8.0), "life": 0.6, "gravity": Vector3(0.0, -4.0, 0.0)}))
+		RealFx.flash(at, EL, 0.4, 3, 0.7)
+		_star(at, 0.6, 1.5, 0.22)
+		_blot(at, 1.0))
 
 
-## The ember stream riding a shade; null when the pool's four are in use.
+## The ember stream riding a shade; null when the pool's are in use.
 static func life_stream(shade: Node3D) -> RealHost.Slot:
-	return RealFx.stream(shade, EL, {"life": 0.7, "speed": Vector2(0.05, 0.5), "cone": 1.6, "size": Vector2(0.025, 0.05), "energy": 1.2, "flicker": 0.5, "lift": 0.3})
+	var s := RealFx.stream(shade, EL, {"life": 0.7, "speed": Vector2(0.05, 0.5), "cone": 1.6, "size": Vector2(0.02, 0.04), "energy": 1.2, "flicker": 0.5, "lift": 0.3})
+	if s != null:
+		s.node.amount_ratio = 0.5
+	return s
 
 
 ## A dart leaving the shade for `to`.
 static func dart(from: Vector3, to: Vector3) -> void:
-	var d := (to - from).normalized()
 	RealFx.core(from, EL, 0.16, 0.12, RealCurves.PULSE, 1.8, 0.3)
-	RealFx.sparks(from, d, EL, {"count": 0.35, "cone": 0.05, "speed": Vector2(26.0, 40.0), "life": 0.14, "gravity": Vector3.ZERO, "drag": 0.0,
-		"streak": 0.06, "size": Vector2(0.02, 0.04), "energy": 1.9})
+	RealFx.strip(from, to, EL, &"streak", 0.22, 0.18, {"scroll": Vector2(0.0, -6.0), "body": 0.1, "fade": Vector3(0.05, 0.1, 0.4), "tin": 0.0, "tout": 0.7,
+		"solid": 0.3})
 
 
 ## A dart striking.
 static func strike(at: Vector3) -> void:
-	RealFx.flash(at, EL, 0.38, 2, 0.5)
-	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.5, "cone": PI, "speed": Vector2(2.5, 6.5), "life": 0.5, "gravity": Vector3(0.0, -6.0, 0.0)})
-	RealFx.smoke(at, EL, {"count": 0.1, "size": Vector2(0.16, 0.3), "life": 0.9, "speed": Vector2(0.2, 0.7), "cone": 1.4, "radius": 0.05, "grow": 2.0, "hot": 0.2})
+	RealFx.flash(at, EL, 0.3, 2, 0.5)
+	_blot(at, 0.8, 0.28)
+	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.2, "cone": PI, "speed": Vector2(2.5, 6.5), "life": 0.5, "gravity": Vector3(0.0, -6.0, 0.0)})
 	RealFx.light(at, EL, 2.0, 3.5, 0.14, RealCurves.PULSE, {"pri": 1})
 
 
 ## The Wisp-Jar: the dart bursts on its neighbours.
 static func jar(at: Vector3, radius: float) -> void:
 	RealFx.shock(at, Vector3.ZERO, EL, radius, 0.24, 0.03)
-	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.4, "cone": PI, "speed": Vector2(2.0, 5.0), "life": 0.4, "gravity": Vector3.ZERO})
+	_star(at, radius * 0.5, radius * 1.3, 0.22)
 
 
 ## Last Breath: the dive ends. `radius` is the detonation's.
@@ -59,26 +65,25 @@ static func dive(at: Vector3, radius: float) -> void:
 	var fy := RealFx.ground(at)
 	var low := absf(at.y - fy) < 1.8
 	var feet := Vector3(at.x, fy, at.z)
-	RealFx.flash(at, EL, radius * 0.3, 3, 0.9)
-	RealFx.core(at, EL, radius * 0.18, 0.3, RealCurves.PULSE, 1.8, 0.4)
+	RealFx.flash(at, EL, radius * 0.14, 3, 0.9)
+	_blot(at, radius * 1.2, 0.45)
 	RealFx.light(at, EL, 6.0, radius * 2.4, 0.4, RealCurves.PULSE, {"pri": 3})
 	RealFx.light(at, EL, 4.0, radius * 1.8, 0.8, RealCurves.SWELL, {"pri": 2, "negative": true})
 	RealFx.shock(at, Vector3.UP if low else Vector3.ZERO, EL, radius * 1.05, 0.4, 0.05)
-	RealFx.smoke(at, EL, {"count": 0.8, "size": Vector2(0.7, 1.4), "life": 2.2, "ring": radius * 0.1, "ring_out": radius * 0.9, "flat_k": 0.5,
-		"cone": 1.3, "speed": Vector2(0.4, 1.4), "lift": 0.5, "grow": 2.3, "hot": 0.4, "decay": 1.4, "ground": fy - 0.2})
-	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.9, "cone": PI, "speed": Vector2(4.0, 11.0), "life": 0.8, "ground": fy, "streak": 0.045})
+	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.35, "cone": PI, "speed": Vector2(4.0, 11.0), "life": 0.8, "ground": fy, "streak": 0.045})
 	if low:
-		RealFx.dust(feet, Vector3.UP, EL, radius * 0.8, 0.7, {"life": 1.3})
-		RealFx.debris(feet + Vector3.UP * 0.1, Vector3.UP, EL, {"count": 0.5, "ground": fy, "life": 1.1})
+		RealFx.pillar(feet, EL, &"fire", 0.4, 1.0, 0.8, 0.5, {"size": radius * 0.3, "to": radius * 0.9, "body": 0.1, "energy": 0.6, "depth": 0.9, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
+			"erode": Vector2(0.08, 0.5), "taper": 0.45, "fade": Vector3(0.04, 0.4, 0.0), "tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.16, "fresnel": 0.0})
+		RealFx.ring(feet, Vector3.UP, EL, &"wisp", radius * 0.2, radius * 1.03, 0.5, {"body": 0.16, "width": 0.55, "tile": Vector2(5.0, 0.6), "tin": 0.0, "tout": 0.6,
+			"distort": 0.1, "edge": 0.2})
+		RealFx.debris(feet + Vector3.UP * 0.1, Vector3.UP, EL, {"count": 0.5, "ground": fy, "life": 1.1, "mesh": &"shard", "size": Vector2(0.1, 0.22)})
 		RealFx.decal(feet, Vector3.UP, &"crack", radius * 0.7, 5.0, EL, 0.9)
 		RealFx.decal(feet, Vector3.UP, &"scorch", radius * 0.5, 4.0, EL, 0.5)
-	RealFx.embers(at, EL, {"count": 0.5, "life": 2.4, "ring": radius * 0.6, "lift": 1.0, "speed": Vector2(0.2, 0.7), "cone": 0.7})
 	RealFx.kick(at, 0.3, 10.0)
 
 
 ## The time runs out: the summon in reverse.
 static func fade(at: Vector3) -> void:
-	RealFx.smoke(at, EL, {"count": 0.35, "size": Vector2(0.3, 0.55), "life": 1.2, "ring": 0.1, "ring_out": 1.2, "cone": 1.4, "speed": Vector2(0.1, 0.5),
-		"grow": 2.0, "hot": 0.1})
-	RealFx.embers(at, EL, {"count": 0.35, "life": 2.0, "radius": 0.25, "speed": Vector2(0.1, 0.5), "cone": 1.2, "lift": 0.7})
-	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.25, "cone": PI, "speed": Vector2(0.5, 1.6), "life": 0.4, "gravity": Vector3(0.0, 0.8, 0.0)})
+	_star(at, 1.0, 0.25, 0.3)
+	_blot(at, 0.7, 0.4)
+	RealFx.embers(at, EL, {"count": 0.25, "life": 2.0, "radius": 0.25, "speed": Vector2(0.1, 0.5), "cone": 1.2, "lift": 0.7})

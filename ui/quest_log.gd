@@ -573,7 +573,7 @@ func _fill_detail() -> void:
 		ph.text = "WHAT IT PAYS"
 		_detail.add_child(ph)
 		var pay := _lbl(19, INK, false)
-		pay.text = Offer.pay_line(qd.get("reward", {}))
+		pay.text = Offer.pay_line(Book.reward(sel))
 		pay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var pieces := Book.offered_gear(sel)
 		QuestMarks.row(_detail, pay, QuestMarks.reward_art(qd.get("reward", {}), not pieces.is_empty() and qd.get("reward", {}).is_empty()), 24.0)
@@ -640,7 +640,11 @@ func _step_sel(d: int) -> void:
 	for j in _rows.size():
 		if String(_rows[j][0]) == sel:
 			i = j
-	select(String(_rows[clampi(i + d, 0, _rows.size() - 1)][0]))
+	var to: Array = _rows[clampi(i + d, 0, _rows.size() - 1)]
+	# the list follows the keys (it never scrolled: the mark walked off its foot). Asked of the row as it stands, laid out: _fill
+	# builds the rows again in the same places and the scroll keeps its offset
+	(_list.get_parent() as ScrollContainer).ensure_control_visible(to[1] as Control)
+	select(String(to[0]))
 
 
 func _input(event: InputEvent) -> void:

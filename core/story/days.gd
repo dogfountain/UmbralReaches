@@ -22,6 +22,14 @@ static func age() -> float:
 	return float(Travel.story.get("night_age", 0.0))
 
 
+## Every second of play this save has seen (story["played"]; the night's age starts again at each camp, this never does): the
+## clock a respawn is saved on (a named rare, a fallen watch post, a gathered bloom), so a quit does not bring them back.
+## A save from before it (or one whose number is not a number: no migration checks this key) reads 0.
+static func played() -> float:
+	var v: Variant = Travel.story.get("played", 0.0)
+	return float(v) if (v is float or v is int) else 0.0
+
+
 ## Has enough of the night gone for a camp to begin the next one?
 static func due() -> bool:
 	return age() >= (300.0 if Vows.has("longnight") else MIN_NIGHT_S)
@@ -47,4 +55,5 @@ func _process(delta: float) -> void:
 	_acc += delta
 	if _acc >= 1.0:
 		Travel.story["night_age"] = age() + _acc
+		Travel.story["played"] = played() + _acc
 		_acc = 0.0

@@ -35,29 +35,6 @@ const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 var _props := {}
 
 
-## Start making every rig mesh the Keg will ask for on worker threads (cache misses only); the Realm
-## starts it with the load and prewarm_rigs() collects it.
-static func warm_start() -> Dictionary:
-	var warm: Array = []
-	for i in PATRONS.size():
-		var sd := 911 + i * 37
-		warm.append({"seated": bool(PATRONS[i][3]), "seed": sd, "hat": String(PATRONS[i][4])})
-		if WANDERERS.has(i) and bool(PATRONS[i][3]):
-			warm.append({"seated": false, "seed": sd, "hat": String(PATRONS[i][4])})
-	for st: Array in STANDERS:
-		warm.append({"seated": false, "seed": int(st[2]), "hat": String(st[1])})
-	warm.append({"seated": false, "seed": 5150, "apron": true, "hat": "bare", "rag": true})
-	return DwarfRig.warm_start(warm)
-
-
-## Wait for the Keg's rig meshes (started by the Realm, or started here when it is not running).
-static func prewarm_rigs(root: Node) -> void:
-	var h: Dictionary = DwarfRig.warm_batches.get("tavern", {})
-	if h.is_empty():
-		h = warm_start()
-	await DwarfRig.warm_finish(h, root.get_tree())
-
-
 static func build(root: Node) -> Tavern:
 	if root.get_node_or_null("HollowLantern") != null:
 		return null
@@ -692,7 +669,12 @@ func _lights(lamp: Vector3) -> void:
 	hl.light_cull_mask &= ~Brazier.COAL_LAYER         # (its coals glow in their seams, not lit flat peach by their own fire)
 	# two iron-ring chandeliers (a ring of wax: 2300 K) with shadows; they carry the tables' candle pools (each table is within 2 m of one)
 	for cx: float in [14.2, 20.6]:
-		Interiors.light(self, "Chandelier", Vector3(cx, FY + H1 - 0.7, 30.2), Color(1.0, 0.7, 0.36), 1.95, 7.5, true, 0.06)
+		var ch := Interiors.light(self, "Chandelier", Vector3(cx, FY + H1 - 0.7, 30.2), Color(1.0, 0.7, 0.36), 1.95, 7.5, true, 0.06)
+		# the Keg is firelight (9 Dec): the Gloom rose at the bar of the room hearth.gd already counts as a rest, and a Shade
+		# could form at a table. Light, not a fire: no checkpoint, no camps refilled (LightGrid's "mirror", as a camp's fire is);
+		# two rings of 7.6 m from the chandeliers reach every corner of the floor and about 2.5 m past the long walls
+		LightGrid.register(ch, 7.6, LightGrid.MIRROR)
+		ch.tree_exiting.connect(func() -> void: LightGrid.unregister(ch))
 	# the counter's candles: one pool for both ends
 	Interiors.light(self, "BarCandles", Vector3(14.9, FY + 1.5, Z1 - T - 1.3), Color(1.0, 0.7, 0.36), 1.15, 5.2, false, 0.09)
 	# out of the door and the front windows the room spills warm onto the porch and the yard: one light a window, one at the door

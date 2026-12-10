@@ -26,7 +26,8 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd != null and _shader.is_valid():
-		_rd.free_rid(_shader)                # (the pipeline goes with its shader)
+		# (the pipeline goes with its shader; free_rid is render-thread only: from here it was an ERROR at every quit, 10 Dec)
+		RenderingServer.call_on_render_thread(_rd.free_rid.bind(_shader))
 
 
 func _build() -> void:

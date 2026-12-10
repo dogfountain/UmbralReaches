@@ -4,9 +4,14 @@ extends RefCounted
 ##
 ## Prices (30 Nov, SYS-1 and WAN-10; the targets are in /home/claude/audit_reports/fix_11_systems.md): the old note
 ## said "everything costs about 620 ash; a full run earns about a third of it". It cost 1,064 and a run earned about
-## 8,000, so everything was bought by Act II. Now everything costs about 3,800 ash and 41 relic fragments, and a night
-## of five acts earns about 5,500 once tasks, chests and rares pay ItemDB.scaled_ash: a run buys a build (60-70 %),
-## not the lot. Gates count great ones felled in any cycle (felled(), so the Deeper Night does not re-lock the menu):
+## 8,000, so everything was bought by Act II. Now everything here costs about 3,800 ash and 41 relic fragments (3,830
+## and 41 by count; the hearth's tiers and works, hearth_db.gd, are 620 and 11 more: about 4,450 and 52 in all).
+## (9 Dec: this note said a night of five acts earns about 5,500. Counted from the tables, not measured in play, every
+## one-time source taken once pays about 3,200 at ItemDB.scaled_ash: the tasks 1,340 (3,833 at 0.35), the chests and
+## hidden places 830 (1,662 at 0.5), the 37 rares' first falls 755 (1,510 at 0.5), the five great ones 250, and a
+## pinch a kill on top.) A thorough run buys about 70 % of it, a build and not the lot; repeats pay half (a daily
+## handed in again, a rare's later falls). Relic fragments are not short: the tasks give 126, the rares' first falls 75
+## and the chest tables about 125, against the 52. Gates count great ones felled in any cycle (felled(), so the Deeper Night does not re-lock the menu):
 ## 0 Act I, 1 Act II (after the Thornwarden), 2 Act III, 3 Act IV, 4 Act V, 5 after the Warden. Each act opens
 ## something: ranks II at 1, the Cord and the second vow at 2, ranks III (and the third embers) at 3, the last vow at 4;
 ## the Anchoress's and the Crown's trophies teach a spell each (RITES).

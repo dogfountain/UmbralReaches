@@ -275,3 +275,109 @@ func update_lod(sk: Skeleton3D, dist: float) -> void:
 	if want != lod:
 		lod = want
 		ClothSprings.set_lod(sk, lod)
+
+
+## (10 Dec, 4K pass) The authored model's shadow proxies, the 26 Nov scheme the procedural body had (character_rig.gd _shadow_proxy):
+## every part casts nothing itself and two skinned, shadow-only stand-ins on the same skeleton cast for it: the moon's from the
+## parts' LOD1 (half the triangles) on LightPolicy.MOON_PROXY_LAYER, the hand lantern's from their LOD2 on LANTERN_PROXY_LAYER.
+## The parts were ~37k triangles in ~28 draws in every shadow view, the lantern's six cube faces included. The coat stands in as
+## itself (its LOD mesh and cloth material: the skirt's shadow follows the robe simulation); the rest is merged into one mesh a
+## light, drawn double-sided with the near-lens fade (wanderer_shadow.gdshader). Call after the robe simulation has embedded the
+## coat (WandererClips.setup). `--no-shadow-proxy` (debug A/B) keeps the parts casting as before.
+func shadow_proxies(model: Node) -> void:
+	if "--no-shadow-proxy" in OS.get_cmdline_user_args():
+		return
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return
+	var sk := found[0] as Skeleton3D
+	var coat := String(sk.get_meta(&"robe_sim", "G_Coat"))
+	var moon: Array[MeshInstance3D] = []
+	var lant: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in sk.find_children("G_*", "MeshInstance3D", false, false):
+		var nm := String(mi.name)
+		if nm.contains("_LOD") or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or mi.skin == null:
+			continue
+		var l1 := sk.get_node_or_null(NodePath(nm + "_LOD1")) as MeshInstance3D
+		var l2 := sk.get_node_or_null(NodePath(nm + "_LOD2")) as MeshInstance3D
+		for x: MeshInstance3D in [mi, l1, l2]:
+			if x != null:
+				x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not mi.visible:
+			continue                                 # (the parts WandererLayers hides: the head, hair, eyes, the hood's tail)
+		var m1 := l1 if l1 != null else mi
+		var m2 := l2 if l2 != null else m1
+		if nm == coat or not mi.transform.is_equal_approx(Transform3D.IDENTITY) or (not moon.is_empty() and m1.skin != moon[0].skin):
+			_proxy_copy(sk, m1, LightPolicy.MOON_PROXY_LAYER)
+			_proxy_copy(sk, m2, LightPolicy.LANTERN_PROXY_LAYER)
+		else:
+			moon.append(m1)
+			lant.append(m2)
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SHADOW_SHADER) as Shader
+	mat.set_shader_parameter(&"near_gone", NEAR_GONE)
+	mat.set_shader_parameter(&"near_full", NEAR_FULL)
+	for pair: Array in [["MoonShadowProxy", moon, LightPolicy.MOON_PROXY_LAYER], ["LanternShadowProxy", lant, LightPolicy.LANTERN_PROXY_LAYER]]:
+		var srcs: Array[MeshInstance3D] = pair[1]
+		if srcs.is_empty():
+			continue
+		var p := _shadow_only(sk, String(pair[0]), _merged(srcs), srcs[0].skin, int(pair[2]))
+		p.material_override = mat
+
+
+const SHADOW_SHADER := "res://core/player/wanderer_shadow.gdshader"
+
+
+## A shadow-only twin of `src` (same mesh, skin and materials, so the coat's robe embedding and push still shape it).
+func _proxy_copy(sk: Skeleton3D, src: MeshInstance3D, layer: int) -> void:
+	var p := _shadow_only(sk, String(src.name) + "_Shadow", src.mesh, src.skin, layer)
+	p.transform = src.transform
+	for s in src.mesh.get_surface_count():
+		p.set_surface_override_material(s, src.get_active_material(s))
+	var robe: Variant = src.get_instance_shader_parameter(&"robe_on")
+	if robe != null:
+		p.set_instance_shader_parameter(&"robe_on", robe)
+
+
+func _shadow_only(sk: Skeleton3D, nm: String, mesh: Mesh, skin: Skin, layer: int) -> MeshInstance3D:
+	var p := MeshInstance3D.new()
+	p.name = nm
+	p.mesh = mesh
+	p.skin = skin
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	p.layers = layer
+	p.extra_cull_margin = 1.0                    # (a raised staff or a swung hem reaches out of the rest bounds, as on the procedural body)
+	sk.add_child(p)
+	p.skeleton = NodePath("..")
+	return p
+
+
+## The first surface of each mesh as one skinned surface (all share the model's one Skin and four weights a vertex).
+static func _merged(srcs: Array[MeshInstance3D]) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var b := PackedInt32Array()
+	var w := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for mi in srcs:
+		var a := mi.mesh.surface_get_arrays(0)
+		var base := v.size()
+		var iv: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var at := idx.size()
+		idx.append_array(iv)
+		for k in range(at, idx.size()):
+			idx[k] += base
+		v.append_array(a[Mesh.ARRAY_VERTEX])
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		b.append_array(a[Mesh.ARRAY_BONES])
+		w.append_array(a[Mesh.ARRAY_WEIGHTS])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_BONES] = b
+	arr[Mesh.ARRAY_WEIGHTS] = w
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m

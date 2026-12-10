@@ -92,7 +92,7 @@ func _detonate(p: Player) -> void:
 			CombatState.strike(e, ring, &"umbral", p)     # (WAN-13: a bare take_hit had no crit, no Sundered, no damage event)
 		if undertow and dist > UNDERTOW_MIN:
 			e.shove(-away * minf(SHOVE * 1.1, (dist - 1.6) * 3.2))
-			Vfx.arc(e.global_position + Vector3.UP * 0.9, at, Color(1.4, 0.6, 3.0), 0.3, 0.2)
+			RealFx.strand(e.global_position + Vector3.UP * 0.9, at, Color(1.4, 0.6, 3.0), 0.3)
 		else:
 			e.shove(away * SHOVE * (1.0 - dist / r * 0.5))
 	for node in tree.get_nodes_in_group(Groups.SHADE):
@@ -136,9 +136,8 @@ func _echo(p: Player, r: float, undertow: bool, power: float) -> void:
 		var away := d / dist if dist > 0.05 else -p.global_basis.z
 		CombatState.strike(e, ECHO_DMG * power, &"umbral", p)
 		e.shove((-away if undertow and dist > UNDERTOW_MIN else away) * SHOVE * 0.55)
-	SpellFx.disc(feet, r, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.6, 0.6)
-	SpellFx.shell(feet + Vector3.UP * 0.9, 0.5, r * 1.05, Color(0.8, 0.35, 2.0), 0.4)
-	Vfx.ring(feet + Vector3.UP * 0.1, r, Color(1.6, 0.8, 3.4), 0.45, 0.12, Vector3.UP, 1.4)
+	RealFx.wave(feet, r, Color(1.6, 0.8, 3.4), 0.5)                                     # the Echo: the Nova's ring again, thinner
+	RealFx.shock(feet + Vector3.UP * 0.1, Vector3.UP, &"umbral", r * 1.05, 0.4, 0.05)
 	StaffSfx.play("echo", feet + Vector3.UP, -2.0)
 
 
@@ -153,8 +152,8 @@ func _motes(p: Player, e: Enemy, marks: int) -> void:
 			if p2 == null:
 				return
 			var to := p2.global_position + Vector3.UP * 1.2
-			Vfx.arc(from, to, Color(1.2, 1.4, 3.2), 0.3, 0.12)
-			Vfx.burst(to, Color(1.4, 1.5, 3.4), {"count": 8, "life": 0.3, "speed": Vector2(0.5, 1.5), "size": 0.035, "gravity": 0.5, "radius": 0.25})
+			RealFx.strand(from, to, Color(1.2, 1.4, 3.2), 0.3)
+			RealFx.burst(to, Color(1.4, 1.5, 3.4), {"count": 8, "life": 0.3, "speed": Vector2(0.5, 1.5), "size": 0.035, "gravity": 0.5, "radius": 0.25})
 			StaffSfx.play("mote", to, -6.0, 1.0 + 0.08 * float(k))
 			p2.mend(MOTE_GLOOM))                       # r35: a mote mends Wounds
 

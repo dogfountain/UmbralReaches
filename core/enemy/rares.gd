@@ -5,12 +5,16 @@ extends Node3D
 ## relic fragments, and the loot system's rare bag (core/items/gear_runtime.gd reads metas "rare_id" and
 ## "rare_name": ember shards and a gear piece, a named one on its first fall).
 ## Their haunts are map markers (group "map_marker", meta map_kind "rare"); the marker leaves the map
-## while its rare is dead and comes back when it does (RESPAWN seconds later, not while you watch).
+## while its rare is dead and comes back when it does (RESPAWN seconds of play later, not while you watch).
 ## Built by EnemySpawner once the Realm's camps are planted (realm only). Load by path (no class_name).
+##   state: Travel.system_state("rares") = {fell: {id: times it has fallen}, back: {id: Days.played() when it walks again}}
+##   (9 Dec: neither was saved and the clock was the machine's, so a quit brought every rare back and each fall paid in full.
+##   A rare that has fallen before pays half its ash and no relic fragments; its bag is gear_runtime.gd drop_rare's.)
 ##   rares.spawn_rare(id) -> Enemy     tests call it directly
 ##   rares.marker(id) -> Node3D        its map marker
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Days := preload("res://core/story/days.gd")
 const EliteKit := preload("res://core/life/encounters/elite_kit.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Variants := preload("res://core/life/encounters/variants.gd")
@@ -184,7 +188,6 @@ const RARES := {
 var haunts: Dictionary = {}      ## id -> Vector3 on the ground
 var nodes: Dictionary = {}       ## id -> Enemy
 var _markers: Dictionary = {}    ## id -> Node3D
-var _dead_until: Dictionary = {} ## id -> msec when it may walk again
 var _acc := 0.0
 var _scripts: Dictionary = {}
 
@@ -239,7 +242,6 @@ func _physics_process(delta: float) -> void:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null:
 		return
-	var now := Time.get_ticks_msec()
 	var built := false
 	for id: String in haunts:
 		var at: Vector3 = haunts[id]
@@ -247,11 +249,11 @@ func _physics_process(delta: float) -> void:
 		var d := p.global_position.distance_to(at)
 		if e == null:
 			nodes.erase(id)
-			var due := now >= int(_dead_until.get(id, 0))
+			var back := due(id)
 			var lit := LightGrid.is_lit(at)
-			_show_marker(id, due and not lit)      # a lit haunt has no body, so no pin either
+			_show_marker(id, back and not lit)     # a lit haunt has no body, so no pin either
 			# one a tick (a teleport built every rare in reach in one frame); the builder builds them ahead, unseen (staging.gd)
-			if due and not lit and not built and d < NEAR:
+			if back and not lit and not built and d < NEAR:
 				spawn_rare(id)
 				built = true
 			continue
@@ -270,7 +272,15 @@ func _physics_process(delta: float) -> void:
 
 ## Its respawn time has come (it is not lying dead).
 func due(id: String) -> bool:
-	return Time.get_ticks_msec() >= int(_dead_until.get(id, 0))
+	return Days.played() >= float(_saved("back").get(id, 0.0))
+
+
+## One of the two saved tables ("fell", "back"), made on first use (a save from before them has neither).
+func _saved(key: String) -> Dictionary:
+	var st := Travel.system_state("rares")
+	if not (st.get(key) is Dictionary):
+		st[key] = {}
+	return st[key]
 
 
 func spawn_rare(id: String) -> Enemy:
@@ -335,16 +345,23 @@ func _on_killed(e: Node) -> void:
 	if not RARES.has(id):
 		return
 	var d: Dictionary = RARES[id]
-	_dead_until[id] = Time.get_ticks_msec() + int(RESPAWN * 1000.0)
+	var fell := _saved("fell")
+	var again := int(fell.get(id, 0)) > 0
+	fell[id] = int(fell.get(id, 0)) + 1
+	_saved("back")[id] = Days.played() + RESPAWN
 	nodes.erase(id)
 	_show_marker(id, false)
 	var got: Array[String] = []
 	# (30 Nov: systems fixer, ItemDB.scaled_ash) the economy's one scale for a rare; the x2 at tier 3+ is gone (tiers run to 9
 	# in the Deeper Night now, and the doubling grew with them)
 	var ash := ItemDB.scaled_ash(int(d.ash), "rare")
+	if again:
+		ash = maxi(1, ash / 2)                 # a repeat pays half: the first fall is the deed, as a daily's is
 	Travel.give("grave_ash", ash, false)
 	got.append("%d grave ash" % ash)
 	for pair: Array in d.loot:
+		if again and String(pair[0]) == "relic_fragment":
+			continue
 		Travel.give(String(pair[0]), int(pair[1]), false)
 		got.append("%d %s" % [int(pair[1]), String(ItemDB.def(String(pair[0])).get("name", pair[0]))])
 	Events.toast.emit("%s  (%s)" % [String(d.line), ", ".join(got)])

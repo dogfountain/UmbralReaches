@@ -183,7 +183,7 @@ func interact(by: Node) -> void:
 		push_warning("Brazier %s: kindled by %s, which is not a Player: no checkpoint saved" % [name, by])
 	Events.brazier_kindled.emit(self)
 	# every fire by its one name (display_name: FIRE_NAMES, else its place's); 30 Nov: a second table named only four
-	Events.toast.emit("%s burns. Stand in it; the dark leaves slowly." % display_name())
+	Events.toast.emit("%s burns." % display_name())       # (the lesson is Hints' one "gloom" line, not a second sentence here)
 
 
 ## r33: what the Ember Road and the map call this fire.

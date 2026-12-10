@@ -20,6 +20,7 @@ const VMesh := preload("res://core/life/village/villager_mesh.gd")
 const Extra := preload("res://core/life/village/villager_tools_extra.gd")   ## broom, bucket, sack, fiddle, bow, torch
 const SELF_V := "res://core/life/village/villager_rig.gd"
 const VShadow := preload("res://core/life/village/villager_shadow.gd")
+const FolkShadow := preload("res://core/life/village/folk_shadow.gd")
 const Body := preload("res://core/life/village/villager_body.gd")   ## the arms and hands (the sculpted-bodies pass)
 const BODY_SRC := "res://core/life/village/villager_body.gd"
 const SCALE := 1.1                 ## adults are built 1.53 m tall and shown at 1.68 m
@@ -35,13 +36,10 @@ static var _mem := {}              ## key -> ArrayMesh (the portrait reuses the 
 ## outlive the renderer at quit ("RID allocations leaked at exit"). Rebuilt on next use.
 static func release() -> void:
 	_mem.clear()
+	FolkModel.release()
+	FolkShadow.release()
 
-var cfg := {}
-var k := 1.0                       ## body size factor (child 0.68)
-var hs := 1.0                      ## head size factor
 var P := 0.8                       ## pelvis height (model)
-var hc := Vector3.ZERO             ## head centre at rest
-var grip: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      ## [r, l] grip point at rest
 var grip_ax: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 var grip_up: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
 var tips: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   ## [r, l] tool working ends at rest (pole hook, blade, lantern)
@@ -50,6 +48,7 @@ var glow_mat: StandardMaterial3D
 var _glow_side := 0
 var _glow_at := Vector3.ZERO
 var _glow_basis := Basis.IDENTITY
+var _face: Variant = null          ## the sculpted face (face()), once made
 
 
 ## A villager from build options (see KEYS; unknown keys ignored). Returns the rig, built.
@@ -62,6 +61,15 @@ static func create(opts: Dictionary) -> Node3D:
 
 func _build(opts: Dictionary) -> void:
 	var key := _prep(opts)
+	if body != &"":                 # an authored body: the rig is its driver, and builds only what the hands carry
+		_assemble(ArrayMesh.new())
+		scale = Vector3.ONE * SCALE
+		model = FolkModel.new()
+		model.build(self, body)
+		model.shadow = FolkShadow.attach(model)      # its opaque pieces' shadow from one merged lower-LOD stand-in (folk_shadow.gd)
+		_glow_part()
+		model.carry_glow(glow, _glow_side, Transform3D(_glow_basis, _glow_at))
+		return
 	var mesh: ArrayMesh = _mem.get(key)
 	if mesh == null:
 		mesh = GenCache.load_mesh(key, SELF_V)
@@ -158,10 +166,16 @@ func _rest_layout() -> void:
 		grip[side] = w + fo * 0.05 * k + pn * 0.036 * k
 		grip_ax[side] = fo.cross(pn).normalized() * s
 		grip_up[side] = fo
+	body = FolkModel.body_of(cfg)
+	if body != &"":
+		FolkModel.layout(self, body)
+		for i in BONES.size():
+			_gp[i] = rests[i]
 
 
 func ankle(s: float) -> Vector3:
-	return Vector3(s * 0.1, 0.075, 0.012) * k
+	return Vector3(s * foot.x, foot.y, foot.z) if body != &"" else Vector3(s * 0.1, 0.075, 0.012) * k
+
 
 
 ## The sculpted face (npc_face.gd): proportions by sex and age, varied by seed with a generator of
@@ -965,7 +979,7 @@ func _glow_part() -> void:
 
 ## Carry the glow part with its hand (call after posing; needs fk of the hand).
 func update_glow() -> void:
-	if glow == null:
+	if glow == null or model != null:            # (an authored body carries it on its hand)
 		return
 	var b := B_HAND_R if _glow_side == 0 else B_HAND_L
 	fk_all()

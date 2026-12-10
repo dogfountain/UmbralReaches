@@ -94,6 +94,7 @@ static func contributions(st: Dictionary) -> Dictionary:
 				mods.append([String(d.key), String(d.op), GearDB.affix_value(p, float(a[1]))])
 		var lg := String(p.get("legend", ""))
 		if GearDB.LEGENDS.has(lg):
+			mods.append_array(GearDB.LEGENDS[lg].get("mods", []))     # its own line (gear_db.gd LEGENDS)
 			flags.append_array(GearDB.LEGENDS[lg].get("flags", []))
 	var counts := set_counts(st)
 	for s: String in counts:
@@ -215,6 +216,8 @@ static func piece_stats(p: Dictionary) -> Dictionary:
 		if a is Array and (a as Array).size() >= 2 and GearDB.AFFIX.has(String(a[0])):
 			var d: Dictionary = GearDB.AFFIX[String(a[0])]
 			out[String(d.key)] = float(out.get(String(d.key), 0.0)) + GearDB.affix_value(p, float(a[1]))
+	for step: Array in (GearDB.LEGENDS.get(String(p.get("legend", "")), {}) as Dictionary).get("mods", []):
+		out[String(step[0])] = float(out.get(String(step[0]), 0.0)) + float(step[2])
 	return out
 
 

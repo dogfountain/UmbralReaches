@@ -55,7 +55,7 @@ const TURN_RATE := 10.0                   ## same turn smoothing the Player uses
 const CAPSULE_R := 0.35
 const CAPSULE_H := 1.7
 const MARK_MAX := 3
-const MARK_LIFE := 5.0
+const MARK_LIFE := 5.0            ## (the Nova's lesson in ui/hints.gd says "5 seconds": change both)
 const BAR_RANGE := 28.0          ## the plate and its beads end here (sleep is 46), fading over BAR_FADE
 const BAR_FADE := 4.0
 const STRIKE_AT := 0.2           ## the rake's damage lands as the arm comes through (the pose peaks around it)
@@ -1201,7 +1201,7 @@ func _think() -> void:
 	match _state:
 		IDLE:
 			_calm_t = maxf(0.0, _calm_t - 1.0 / think_hz)
-			if dist <= chase_range * WxState.sight * WxState.heard and _calm_t <= 0.0 and _lit_t <= 0.0:       # (heard: his steps splash in puddles, hush in snow and ash)       # fog and ash shorten their sight, a blood moon lengthens it (core/weather)
+			if dist <= chase_range * WxState.sight * WxState.heard * PlayerVitals.scent(_p) and _calm_t <= 0.0 and _lit_t <= 0.0:       # (heard: his steps splash in puddles, hush in snow and ash; scent: the Gloom he carries)       # fog and ash shorten their sight, a blood moon lengthens it (core/weather)
 				_aim_at_player()
 				_set_state(CALL if _should_call() else CHASE)
 			elif role == &"guard" and is_instance_valid(_ward_ally) and _ward_ally._state != IDLE and dist <= chase_range * 2.0 and _calm_t <= 0.0:
@@ -1764,7 +1764,7 @@ func _held(pool: StringName) -> int:
 	var held := 0
 	for id: int in _tokens.keys():
 		var o := instance_from_id(id) as Enemy
-		if o == null or not is_instance_valid(o) or not o.is_inside_tree() or o._state == DEAD:
+		if o == null or not is_instance_valid(o) or not o.is_inside_tree() or o._state == DEAD or not o.can_process():   # (a boss's add frozen mid-windup by a walk-out kept its token: no camp struck)
 			_tokens.erase(id)
 		elif StringName(_tokens[id]) == pool:
 			held += 1
@@ -2302,6 +2302,7 @@ func _begin_evade() -> void:
 	_release_token()
 	_combo_left = 0
 	_knock = Vector3.ZERO
+	_sep = Vector3.ZERO                      # (the evade tick never refreshes it: a stale push crabbed a leashed pack sideways)
 	_rally_t = 0.0
 	_hunt_t = 0.0
 	_flee_t = 0.0

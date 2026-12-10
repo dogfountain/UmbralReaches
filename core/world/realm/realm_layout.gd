@@ -353,10 +353,10 @@ const WELL_C := Vector2(108.0, 289.5)
 const WELL_R := 20.0                          ## the rim radius; the floor pool ~24 m below the downs
 ## the March Wall: the old Realm's west and east boundary, from the Crowns' foot (z -112) to the south
 ## edge. It follows the land: one polyline (x, z; z ascending) per side that swings out onto knolls and
-## ridges and back, straight only where the road crosses (the gates, MARCH_GATES: x -253 and 232.5). The line itself is
+## ridges and back, straight only where the road crosses (the gates, MARCH_GATES: x -232.5 and 232.5). The line itself is
 ## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the r34 downs' rise fades out.
 const MARCH_WALL_X := 232.5
-const MARCH_GATES := [Vector2(-253.0, 87.5), Vector2(232.5, 85.5)]
+const MARCH_GATES := [Vector2(-232.5, 87.5), Vector2(232.5, 85.5)]      # (9 Dec: the west one read x -253, the Weirford frame's shift; RealmMarch.WALL_WEST is straight at -232.5 there, and the gatehouse was built on the wall)
 
 
 ## r34 layout: suggested slots for phase 2 in the new ground: a fire (an Ember Road
@@ -466,7 +466,7 @@ const SLOTS := {
 	# --- the signature landmarks (docs/world_aaa/landmarks.md; LandmarkSites, which builds them) ---
 	"fallmtn": [
 		{"kind": "poi", "at": Vector2(-350.0, -152.0), "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
-		{"kind": "poi", "at": Vector2(-358.0, -190.0), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
+		{"kind": "poi", "at": Vector2(-366.1, -176.1), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
 	"drowned_tower": [
 		{"kind": "poi_wet", "at": Vector2(322.0, -2.0), "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
 	"moonbridge": [

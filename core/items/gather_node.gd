@@ -4,6 +4,8 @@ extends Interactable
 ## through old graves). [E] gathers 1-2 of it (sometimes a little more), then it is spent for
 ## RESPAWN seconds. It is a map marker (group "map_marker", map_kind "gather") while it can be
 ## gathered. Placed by gather.gd; no class_name. Nothing here runs per frame.
+##   state: Travel.system_state("gather") = {node name: Days.played() when it has grown back}  (9 Dec: nothing was kept,
+##   so Quit and Continue grew every bloom and stone back at once)
 
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const KINDS := {
@@ -12,6 +14,7 @@ const KINDS := {
 }
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const LevelDB := preload("res://core/life/progression/level.gd")
+const Days := preload("res://core/story/days.gd")
 const RESPAWN := 300.0
 
 var kind := "ash_bloom"
@@ -37,7 +40,7 @@ func _ready() -> void:
 	set_meta("map_color", k.color)
 	set_meta("gather_kind", kind)
 	_build()
-	_set_ready(true)
+	_spent_for(float(Travel.system_state("gather").get(String(name), 0.0)) - Days.played())
 
 
 func _build() -> void:
@@ -117,6 +120,15 @@ func _set_ready(on: bool) -> void:
 		remove_from_group("map_marker")
 
 
+## Spent for `left` seconds of play from now (none left: it stands ready).
+func _spent_for(left: float) -> void:
+	_set_ready(left <= 0.0)
+	if left > 0.0 and is_inside_tree():
+		get_tree().create_timer(left, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(self):
+				_set_ready(true))
+
+
 func can_interact() -> bool:
 	return _ready_to_take
 
@@ -146,6 +158,7 @@ func gather() -> Dictionary:
 	if randf() < float(bonus[1]):
 		Travel.give(String(bonus[0]), 1, false)
 		got[String(bonus[0])] = 1
+	Travel.system_state("gather")[String(name)] = Days.played() + RESPAWN
 	Travel.save_soon()
 	if is_inside_tree():
 		var h := get_tree().get_first_node_in_group("hearth")
@@ -153,10 +166,5 @@ func gather() -> Dictionary:
 			h.call("give_memory", LevelDB.xp_for("gather"), "gather")     # (30 Nov: a const 5 against level.gd's table, 3)
 		var col: Color = (KINDS.get(kind, KINDS.ash_bloom) as Dictionary).color
 		Vfx.burst(global_position + Vector3(0, 0.3, 0), Color(col.r * 2.0, col.g * 2.0, col.b * 2.0), {"count": 18, "life": 0.7, "speed": Vector2(0.5, 1.5), "size": 0.03, "gravity": -0.8})
-		_set_ready(false)
-		get_tree().create_timer(RESPAWN, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(self):
-				_set_ready(true))
-	else:
-		_set_ready(false)
+	_spent_for(RESPAWN)
 	return got

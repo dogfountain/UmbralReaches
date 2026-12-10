@@ -130,7 +130,6 @@ func _build() -> void:
 	for ki2 in KINDS.size():
 		var mmi := Kit.group(String(KINDS[ki2]), maxi(counts[ki2], 1))
 		mmi.name = "Stock_" + String(KINDS[ki2])
-		mmi.visibility_range_end = SLEEP_R + 20.0
 		add_child(mmi)
 		mmi.multimesh.custom_aabb = AABB(Vector3(-1000, -200, -1000), Vector3(2000, 600, 2000))
 		_mm.append(mmi)

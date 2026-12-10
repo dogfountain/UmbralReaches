@@ -22,7 +22,8 @@ extends Node
 ##   - call it yourself:  get_tree().get_first_node_in_group("gear").call("drop_rare", "the_tollman", at)
 ##     (at: Vector3; opts {"name": String} titles the bag). Returns the entries laid.
 ## A rare's FIRST fall (per rare_id, saved in gear.rares) adds a named piece from LootDB.RARE_TABLE
-## (or LootDB.RARE_OWN[rare_id]); every fall gives a Hallowed-or-better piece and ember shards.
+## (or LootDB.RARE_OWN[rare_id]) and gives a Hallowed-or-better piece; every fall gives ember shards, and a later one
+## a piece a step plainer (Kindled, 3 in 10 Hallowed) and no relic fragment.
 ## XP: hearth.gd gives LevelDB.XP.rare for a kill that carries &"rare_id".
 
 const GearDB := preload("res://core/items/gear_db.gd")
@@ -176,7 +177,8 @@ func drop_rare(rare_id: String, at: Vector3, opts := {}) -> Array:
 		var nm := own if GearDB.NAMED.has(own) else _pick_named(st, LootDB.RARE_TABLE)
 		if nm != "":
 			out.append({"kind": "gear", "piece": GearDB.make(rng, {"named": nm, "uid": _next_uid()})})
-	var r := 3 if rng.randf() < 0.3 else 2
+	# (9 Dec) a rare that comes back (every 8 minutes of play) gave what its first fall gave, less the name: a repeat is a step plainer
+	var r := (3 if rng.randf() < 0.3 else 2) - (0 if first else 1)
 	var o2 := {"rarity": r, "uid": _next_uid()}
 	if rng.randf() < 0.4:
 		var pick := _missing_set_piece(st)
@@ -184,7 +186,7 @@ func drop_rare(rare_id: String, at: Vector3, opts := {}) -> Array:
 		o2["slot"] = pick[1]
 	out.append({"kind": "gear", "piece": GearDB.make(rng, o2)})
 	out.append({"kind": "item", "id": "ember_shard", "n": rng.randi_range(LootDB.RARE_SHARDS.x, LootDB.RARE_SHARDS.y)})
-	if rng.randf() < LootDB.RARE_FRAG_CHANCE:
+	if first and rng.randf() < LootDB.RARE_FRAG_CHANCE:
 		out.append({"kind": "item", "id": "relic_fragment", "n": 1})
 	var title := String(opts.get("name", ""))
 	drop_bag(out, at, title if title != "" else "the rare one's remains")
@@ -283,13 +285,29 @@ func _umbral(st: Dictionary, opts: Dictionary) -> void:
 		opts["rarity"] = 3
 
 
-## A legend not in the bag and not in `except` (the ones already in this hoard), or "".
+## A legend not in the bag, not lying untaken on the ground and not in `except` (the ones already in this hoard), or "".
 func _missing_legend(st: Dictionary, except: Array = []) -> String:
+	var skip := except + _lying_legends()
 	var open: Array = []
 	for lg: String in GearDB.LEGEND_ORDER:
-		if not _owned(st, "legend", lg) and not except.has(lg):
+		if not _owned(st, "legend", lg) and not skip.has(lg):
 			open.append(lg)
 	return "" if open.is_empty() else String(open[rng.randi_range(0, open.size() - 1)])
+
+
+## The legends in the loot bags and drops still on the ground (9 Dec: only the satchel was asked, so a second hoard rolled
+## the "unique" that lay unopened beside it).
+func _lying_legends() -> Array:
+	var out: Array = []
+	if not is_inside_tree():
+		return out
+	for b: Node in get_tree().get_nodes_in_group("loot_bag"):
+		for e: Variant in b.get("entries"):
+			if e is Dictionary and (e as Dictionary).get("piece") is Dictionary:
+				out.append(String(((e as Dictionary).piece as Dictionary).get("legend", "")))
+	for d: Node in get_tree().get_nodes_in_group("gear_drop"):
+		out.append(String((d.get("piece") as Dictionary).get("legend", "")))
+	return out
 
 
 ## [set id, slot]: a piece not yet owned (any set) if one is left, else any.
@@ -326,7 +344,9 @@ func drop_at(piece: Dictionary, at: Vector3) -> void:
 	d.global_position = at + Vector3(0, 0.1, 0)
 
 
-## Put a piece in the bag (from a drop, a test or a reward). A full bag salvages it into shards.
+## Put a piece in the bag (from a drop, a test or a reward). A full bag salvages the least of them into shards: the cheapest
+## unworn piece that is no legend, or the new one if it is worth no more than that (never a legend: salvage()'s own rule;
+## a full satchel burned whatever arrived, a hoard's legend and a chosen quest reward with it).
 ## A piece for an empty slot is worn at once. Returns a line for the toast.
 static func store(piece: Dictionary) -> String:
 	piece.erase("_chest")
@@ -339,10 +359,30 @@ static func store(piece: Dictionary) -> String:
 		piece["uid"] = n
 	var line := ""
 	GearStats.seen_init(st)                  # a piece that arrives after this is new to the gear screen until looked at
+	var burnt := ""
+	# a legend with nothing plain to burn for it is kept, one over the cap
+	# shortcut: the gear screen draws BAG_CAP slots, so that piece shows once another leaves; give the screen a row if it comes up
+	var over := false
+	var gone := false                        # the newcomer itself went to the fire
 	if bag.size() >= GearDB.BAG_CAP:
+		var out := piece
+		var keep := String(piece.get("legend", "")) != ""
 		var v := GearDB.salvage_value(piece)
-		Travel.give("ember_shard", v, false)
-		line = "%s: the satchel is full, so the fire took it. +%d Ember Shards." % [nm, v]
+		var on: Array = (st.worn as Dictionary).values().map(func(u: Variant) -> int: return int(u))
+		for q: Dictionary in bag:
+			if String(q.get("legend", "")) == "" and not on.has(int(q.get("uid", 0))) and (keep or GearDB.salvage_value(q) < v):
+				out = q
+				v = GearDB.salvage_value(q)
+				keep = false
+		over = is_same(out, piece) and String(piece.get("legend", "")) != ""
+		if not over:
+			Travel.give("ember_shard", v, false)
+			burnt = "the satchel is full, so the fire took %s. +%d Ember Shards." % ["it" if is_same(out, piece) else String(out.get("name", "gear")), v]
+			gone = is_same(out, piece)
+			if not gone:
+				bag.erase(out)
+	if gone:
+		line = "%s: %s" % [nm, burnt]
 	else:
 		bag.append(piece)
 		var w: Dictionary = st.worn
@@ -352,6 +392,8 @@ static func store(piece: Dictionary) -> String:
 			line = "%s %s. You wear it." % [GearDB.rarity_name(int(piece.rarity)), nm]
 		else:
 			line = "%s %s." % [GearDB.rarity_name(int(piece.rarity)), nm]
+		if burnt != "":
+			line += " T" + burnt.substr(1)
 		if not st.get("told", false):
 			st["told"] = true
 			line += " [%s] to see your gear." % _gear_key()

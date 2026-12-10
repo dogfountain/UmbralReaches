@@ -176,6 +176,7 @@ func open(warming := false) -> void:
 	_recentre()
 	_root.visible = true
 	_hover = -1
+	_use_mouse = not Settings.using_pad         # opened from a pad: its reticle is up from the first frame, not the first button
 	UiSound.play(self, "map_open")
 	set_process(true)
 
@@ -271,10 +272,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton and event.pressed:
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y and Wayfarer.toggle_pin(get_tree(), _s2w(_area.get_center()), _marks[_hover] if _hover >= 0 and _hover < _marks.size() else {}):
 			_collect()
-		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_SHOULDER:
-			MapCluster.toggle_key(KEY_1)                     # the pad's filters: LB tasks, RB fires
-		elif (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			MapCluster.toggle_key(KEY_2)
+		# the pad's filters in the keys' order 1-5: LB tasks, RB fires, d-pad up lamps, right rares, down horses (9 Dec: those three had no button)
+		MapCluster.toggle_key(KEY_1 + [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN].find((event as InputEventJoypadButton).button_index))
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_A:
 			if _hover < 0 or _hover >= _marks.size() or not MapTravel.click(self, _marks[_hover]):
 				_recentre()
@@ -558,6 +557,8 @@ func paint(c: Control) -> void:
 	if _quest >= 0:
 		_pointer(c, _marks[_quest].at, GOLD, "Task")
 	_plate(c)
+	if not _use_mouse:                               # the pad's reticle: the point A, Y and the name plate read, which nothing marked
+		_art.reticle(c, _area.get_center())
 	if _hover >= 0 and _hover < _marks.size():
 		_tip(c, _w2s(_marks[_hover].at), _marks[_hover])
 	_bar(c, vs)
@@ -576,7 +577,7 @@ func _bar(c: Control, vs: Vector2) -> void:
 	_forge(c, Rect2(0.0, by, vs.x, BAR_H))
 	var pad := Input.get_connected_joypads().size() > 0 and not _use_mouse
 	var close_k := InputSetup.live_label(ACTION, pad, "M")
-	var txt := "Drag or stick: pan     Wheel or triggers: zoom     Space or A: find yourself     Right-click or Y: set or lift a mark     1-5: filters     %s or Esc: close" % close_k
+	var txt := "Drag or stick: pan     Wheel or triggers: zoom     Space or A: find yourself     Right-click or Y: set or lift a mark     %s: filters     %s or Esc: close" % ["LB, RB, D-pad" if pad else "1-5", close_k]
 	c.draw_string(_serif, Vector2(34.0, by + 66.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Med.BONE_DIM)
 	var lamps := Lamp.tally(get_tree())
 	var x := 34.0

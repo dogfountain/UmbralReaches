@@ -516,7 +516,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 		if float(s.t) < 0.0:
 			continue
 		s.t = float(s.t) + dt
-		var f := ImpactFx.pattern(float(s.t)) * float(s.gain) * acc
+		var f := ImpactFx.pattern(float(s.t), acc < 1.0) * float(s.gain) * acc
 		(s.mat as ShaderMaterial).set_shader_parameter("flash", f if float(s.t) < 0.5 else 0.0)
 		if not bool(s.real):
 			mi.global_position = cp                  # the sky rides with the camera: the bolt keeps its direction
@@ -537,7 +537,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 			near_f = f
 			near_i = i
 	# sheet lightning inside the clouds
-	var sf := ImpactFx.sheet_pattern(float(_sheet.t), float(_sheet.len)) * float(_sheet.gain)
+	var sf := ImpactFx.sheet_pattern(float(_sheet.t), float(_sheet.len), acc < 1.0) * float(_sheet.gain) * acc
 	if sf > flash:
 		fdir = _sheet.dir
 		fcol = Color(0.72, 0.78, 1.0)
@@ -545,7 +545,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 	# a meteor's impact
 	if float(_flash_imp.t) >= 0.0:
 		_flash_imp.t = float(_flash_imp.t) + dt
-		var fi := ImpactFx.pattern(float(_flash_imp.t) * 0.7) * float(_flash_imp.gain) * acc
+		var fi := ImpactFx.pattern(float(_flash_imp.t) * 0.7, acc < 1.0) * float(_flash_imp.gain) * acc
 		if fi > flash:
 			fdir = ((_flash_imp.at as Vector3) + Vector3(0, 20.0, 0) - cp).normalized()
 			fcol = Color(1.0, 0.82, 0.6)

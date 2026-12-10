@@ -164,13 +164,14 @@ static func complete(id: String, choice := -1) -> void:
 	if not active(id):
 		return
 	var d := q(id)
+	var rw := reward(id)                       # (read before the count below: it is what tells a repeat)
 	d["d"] = true
 	d["s"] = (Chains.QUESTS[id].steps as Array).size()
 	d["day"] = today()
 	d["c"] = int(d.get("c", 0)) + 1
 	d.erase("left")
 	_touch(d)
-	var got := grant(Chains.QUESTS[id].get("reward", {}))
+	var got := grant(rw)
 	var pieces: Array = d.get("rw", [])
 	if choice >= 0 and choice < pieces.size():
 		var gl := GearRuntime.store((pieces[choice] as Dictionary).duplicate(true))
@@ -189,6 +190,37 @@ static func complete(id: String, choice := -1) -> void:
 	_changed(id)
 
 
+## A new cycle (the Deeper Night): every task's hand-in count goes, so a daily's first hand-in pays in full again (reward, xp).
+static func new_cycle() -> void:
+	for d: Variant in (st().quests as Dictionary).values():
+		if d is Dictionary:
+			(d as Dictionary).erase("c")
+
+
+## What handing `id` in pays now (the accept and turn-in screens should show this, not the table). (9 Dec) A daily handed
+## in before pays half its ash and half of each thing (rounded up), as its XP already did (xp()), and its gear comes a step
+## plainer (offered_gear): every night paid the first night's reward in full.
+static func reward(id: String) -> Dictionary:
+	var rw: Dictionary = (Chains.QUESTS.get(id, {}) as Dictionary).get("reward", {})
+	if int(q(id).get("c", 0)) < 1:
+		return rw
+	rw = rw.duplicate(true)
+	rw["ash"] = ceili(float(rw.get("ash", 0)) * 0.5)
+	var things: Dictionary = rw.get("items", {})
+	for k: String in things.keys():
+		things[k] = ceili(float(things[k]) * 0.5)
+	return rw
+
+
+## The task whose coal the wanderer is carrying ("" none). For the Ember Road (core/world/fire_road.gd blocked_code): it flew a
+## timed coal across the Realm.
+static func carrying() -> String:
+	for id: String in Chains.ORDER:
+		if active(id) and String(Chains.step(id, step(id)).get("kind", "")) == "carry":
+			return id
+	return ""
+
+
 ## r36 Act II: how many of the Founder's bells have been answered for (rung where they lie, or their
 ## tongue carried to Hearthward): the bell quest's choice is made at the bell, so a picked bell counts
 ## before it is handed in.
@@ -200,8 +232,8 @@ static func bells() -> int:
 	return n
 
 
-## The summit door's peal: `need` bells answered for (one; the door is hung to a bell, not a count). Every bell past the
-## first costs the Ascended Warden some of his hold (core/enemy/warden_peal.gd).
+## The summit door's peal: `need` bells answered for (one; the door is hung to a bell, not a count). Every answered
+## bell, the first with them, costs the Ascended Warden some of his hold (core/enemy/warden_peal.gd).
 static func peal_open(need: int) -> bool:
 	return bells() >= need
 
@@ -317,9 +349,11 @@ static func offered_gear(id: String) -> Array:
 	var opts: Array = (Chains.QUESTS.get(id, {}) as Dictionary).get("choose", [])
 	var out: Array = []
 	var rng := RandomNumberGenerator.new()
+	var again := int(q(id).get("c", 0)) > 0         # handed in before: a daily's gear comes a step plainer (never under Kindled)
 	rng.seed = hash("%s|%s|%d" % [id, today(), int(q(id).get("c", 0))])
 	for o: Dictionary in opts:
-		out.append(GearDB.make(rng, o))
+		var r := int(o.get("rarity", 0))
+		out.append(GearDB.make(rng, o.merged({"rarity": r - 1}, true) if again and r > 1 else o))
 	return out
 
 

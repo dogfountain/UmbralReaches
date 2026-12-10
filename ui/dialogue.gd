@@ -24,6 +24,7 @@ const LANTERN := Med.GILT
 const QUIET := Med.BONE_DIM
 const CPS := 52.0                          ## typed characters per second
 const DwarfRigScript := preload("res://core/npc/dwarf_rig.gd")
+const FolkPortrait := preload("res://core/life/village/folk_portrait.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 const FaceBus := preload("res://core/face/face_bus.gd")
 const UiSound := preload("res://ui/ui_sound.gd")   ## quiet menu sounds (F)
@@ -114,7 +115,7 @@ func _build_box() -> void:
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(frame)
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(256, 256)
+	_vp.size = Vector2i(512, 512)                  # (drawn at twice the square it is shown in: the eyes and the hair's strands are a few pixels at 256)
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -165,7 +166,7 @@ func _build_box() -> void:
 	col.add_child(_choices)
 	_hint = Label.new()
 	_hint.add_theme_font_override("font", UIType.body())
-	_hint.add_theme_font_size_override("font_size", 15)
+	_hint.add_theme_font_size_override("font_size", 16)
 	_hint.add_theme_color_override("font_color", Color(QUIET, 0.9))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -233,23 +234,31 @@ func _portrait_set() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.05, 0.035, 0.03)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.35, 0.42, 0.62)
+	e.ambient_light_color = Color(0.42, 0.4, 0.44)        # (near grey: the beard's side away from the candle read blue)
 	e.ambient_light_energy = 0.45
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	_vp.add_child(env)
 	var key := OmniLight3D.new()
 	key.light_color = Color(1.0, 0.64, 0.34)
-	key.light_energy = 2.2
+	key.light_energy = 1.9
 	key.omni_range = 3.0
 	key.position = Vector3(0.5, 1.5, -0.7)
 	_vp.add_child(key)
 	var rim := OmniLight3D.new()
-	rim.light_color = Color(0.5, 0.7, 1.0)
+	rim.light_color = Color(0.74, 0.8, 0.92)       # (a cold edge, not a blue one: a pale beard's side locks took it as blue hair)
 	rim.light_energy = 1.1
 	rim.omni_range = 3.0
 	rim.position = Vector3(-0.6, 1.7, 0.6)
 	_vp.add_child(rim)
+	var eyes := OmniLight3D.new()                  # lights the eyes alone (render layer 2, _eyes_lit): a catch-light, out of the brow's shade
+	eyes.light_color = Color(1.0, 0.95, 0.88)
+	eyes.light_energy = 2.4
+	eyes.light_specular = 1.0
+	eyes.omni_range = 3.0
+	eyes.light_cull_mask = 2
+	eyes.position = Vector3(0.3, 1.62, -1.35)
+	_vp.add_child(eyes)
 	var cam := Camera3D.new()
 	cam.fov = 26.0
 	_vp.add_child(cam)
@@ -268,8 +277,12 @@ func _portrait_rig(opts: Dictionary) -> void:
 	_rig_key = key
 	if opts.is_empty():
 		return
-	_rig = DwarfRigScript.make(opts)
+	var made: DwarfRig = DwarfRigScript.make(opts)
+	_rig = made
 	_vp.add_child(_rig)
+	FolkPortrait.make(made)
+	# the authored head is smaller and stands lower than the lens was set for: its crown under the frame's top, the beard in
+	_rig.position = Vector3(0.0, 1.5 - made.head_top(), 0.25)
 
 
 # --- the box ----------------------------------------------------------------------------------
@@ -284,6 +297,8 @@ func show_portrait(bust: Node3D) -> void:
 	if is_instance_valid(_ext) and _ext != bust:
 		_ext.queue_free()
 	_ext = bust
+	if is_instance_valid(bust):
+		FolkPortrait.make(bust)
 	if is_instance_valid(bust) and bust.get_parent() != _vp:
 		if bust.get_parent():
 			bust.get_parent().remove_child(bust)

@@ -7,6 +7,11 @@
 // then the cut). Columns past an open row's edge (the front split below its top) are extended along the row's last step;
 // rows at or above robe_closed wrap round. robe_sim.gd embed_weights() / embed_fast() are this function on the CPU (the review's twin).
 const float ROBE_UNDER = 0.012;      // m: the inner front drawn at least this far behind the outer front's cloth where it is covered
+// (9 Dec) ... and kept this much deeper than its own place in the body's push (the layer robe_embed returns): pushed off a leg onto
+// the same radius as the outer front's shell (both 0 off their own surfaces) it came through the outer front's band and lining as
+// dark and green shards by the trim (walk, sprint, crouch, the hit from behind; none with the push off)
+const float ROBE_UNDER_PUSH = 0.025;
+const float ROBE_BEND_KEEP = 0.35;    // the least share of its length a fold's cloth keeps under the body's push (robe_embed `lim`)
 uniform sampler2D robe_tex : filter_nearest, repeat_disable;
 uniform int robe_cols = 0;
 uniform int robe_rows = 0;
@@ -114,8 +119,10 @@ float robe_flatten(float o, vec2 k0, vec2 k1) {
 // vertex's own normal off the skirt): the body's push keeps a vertex's layer and lifts it out of a leg along `sn` (round 11: where
 // the fronts overlap the outer front lies ~5 cm over the inner; pushed onto one surface over a thigh they z-fought). The surface
 // frame's third axis (du x drow) points in, toward him.
-float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c0, vec4 c1, vec4 c2, vec4 c3, out vec3 sn) {
+float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c0, vec4 c1, vec4 c2, vec4 c3, out vec3 sn,
+		out float lim) {
 	sn = n;
+	lim = 1.0;
 	if (robe_on < 0.5 || robe_cols <= 0 || c0.z <= 0.0) {
 		return 0.0;
 	}
@@ -131,6 +138,7 @@ float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 
 	vec3 o = transpose(f0) * (c1.xyz - s0);
 	o.z *= robe_flatten(o.z, k0, k1);
 	vec3 p = s1 + f1 * o;
+	float under = 0.0;
 	if (c0.w > 32.0) {
 		// (round 14) the inner front under the outer front: never nearer the eye than ROBE_UNDER behind the outer front's cloth
 		// where that cloth covers it. Its place on the outer front as cut (c0.w - 64), moved along the outer row to where this
@@ -152,6 +160,7 @@ float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 
 		float lat = length(dd - fo[2] * depth);
 		float cover = smoothstep(-0.2, 0.0, un) * (1.0 - smoothstep(0.04, 0.10, lat));
 		p += fo[2] * (max(ROBE_UNDER - depth, 0.0) * cover);
+		under = cover * ROBE_UNDER_PUSH;
 	}
 	vec3 rn = normalize(rot * c2.xyz);
 	vec3 rt = normalize(rot * c3.xyz);
@@ -164,7 +173,17 @@ float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 
 	tg = nt;
 	bn = cross(nn, nt) * (c3.w < 0.0 ? -1.0 : 1.0);
 	sn = normalize(mix(sn, -f1[2], w));
-	return -o.z * w;
+	// (10 Dec, W1) how far the body's push may lift this vertex off its surface: an offset along the normal turns the cloth inside
+	// out where it passes the centre of the surface's bend on its outer side (1 + k t < 0: a fold between the thighs, the cloth caught
+	// between a folded leg's thigh and shin), and the push marched such folds 5-17 cm out (the torn, dark patches of a fall, a roll,
+	// a kneel); kept to ROBE_BEND_KEEP of that, its own place off the surface counted
+	for (int d = 0; d < 2; d++) {
+		if (k1[d] < -1e-3) {
+			lim = min(lim, (1.0 - ROBE_BEND_KEEP) / -k1[d] + o.z);
+		}
+	}
+	lim = mix(1.0, max(lim, 0.0), w);
+	return clamp(-o.z * w, -0.015, 0.05) - under * w;     // (the push's own clamp of a layer, then the inner front's depth under the outer)
 }
 
 // how much of the body's push (cloth_push.gdshaderinc) a coat vertex takes: all of it from just above the belt down (round 11: a

@@ -75,7 +75,7 @@ func _cull(pool: Array[Node3D], cap: int) -> void:
 			if pool[i].global_position.distance_to(cam.global_position) > 70.0:
 				drop = i
 				break
-	var g: Variant = pool[drop].get_meta(&"grit", null)
+	var g: Variant = pool[drop].get_meta(&"grit") if pool[drop].has_meta(&"grit") else null
 	if g is Node and is_instance_valid(g):
 		(g as Node).queue_free()
 	pool[drop].queue_free()

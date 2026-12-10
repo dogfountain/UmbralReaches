@@ -66,8 +66,9 @@ func _scan_interactables() -> void:
 		if reach <= 0.0:
 			reach = player.interact_range
 		var d := player.global_position.distance_squared_to(it.global_position)
-		if d < reach * reach and d < best_d and _seen(it):
-			best_d = d
+		var rank := d + (1e4 if it.yields_prompt() else 0.0)
+		if d < reach * reach and rank < best_d and _seen(it):
+			best_d = rank
 			best = it
 	player._interact_target = best
 	_hold_tick(best)

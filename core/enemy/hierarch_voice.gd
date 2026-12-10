@@ -36,6 +36,8 @@ const EDICT_R := 27.0              ## (18 Nov: x1.6 with the fight's yard; 17 be
 const EDICT_EVERY := 11.0
 const FALL_EVERY := 8.5
 const CHOIR_EVERY := 30.0
+## Casts it stands still through, and for how long: the Toll and Verdict bars run to their last lane/ring but it moves again at its old time.
+const SPEECH_HOLD := {"Edict of Silence": INF, "Double Edict": INF, "Toll of the Crown": 2.6, "Verdict": 1.6}
 const TOLL_EVERY := 24.0
 const VERDICT_EVERY := 17.0
 const CANTOR := preload("res://core/enemy/chanter.gd")
@@ -215,12 +217,12 @@ func _physics_process(delta: float) -> void:
 		_echo_pending -= delta
 		if _echo_pending <= 0.0:
 			_echo()
-	if casting() and cast_name in ["Edict of Silence", "Double Edict", "Toll of the Crown", "Verdict"]:
+	if casting() and cast_elapsed < float(SPEECH_HOLD.get(cast_name, -1.0)):
 		_state_t = minf(_state_t, 0.0)           # it holds still while it speaks
 		velocity.x = 0.0
 		velocity.z = 0.0
 		return
-	if casting():
+	if casting() and not SPEECH_HOLD.has(cast_name):
 		return
 	if not is_on_floor():
 		return
@@ -374,12 +376,12 @@ func _toll() -> void:
 	_glint = 1.0
 	if not _rite(&"toll"):                   # the horn bowed, the trunk turning like the clock hand of its lanes
 		_howl(2.4)
-	BossKit.cast(self, "Toll of the Crown", 2.4)
+	var steps := 14
+	BossKit.cast(self, "Toll of the Crown", 1.6 + 0.2 * float(steps - 1))    # the bar runs to the last lane (it ended at 2.4 s, 1.8 s before it)
 	BossKit.emote(self, "The crown sheds its tines one after another, round the floor.", Color(1.0, 0.6, 0.35))
 	var c: Vector3 = _arena_c if _arena_c != Vector3.INF else global_position
 	var from := atan2(_p.global_position.z - c.z, _p.global_position.x - c.x)
 	var dirn := -1.0 if randf() < 0.5 else 1.0
-	var steps := 14
 	for i in steps:
 		var a := from + dirn * (0.32 * float(i) + 0.4)
 		var yaw := atan2(-cos(a), -sin(a))                        # the lane runs from the centre out along `a`
@@ -395,7 +397,7 @@ func _verdict() -> void:
 	_glint = 1.0
 	if not _rite(&"verdict"):                # three blasts from the open horn, a jolt at each ring
 		_howl(1.4)
-	BossKit.cast(self, "Verdict", 1.5)
+	BossKit.cast(self, "Verdict", 3.2)       # the bar runs to the last ring (it ended at 1.5 s, 1.7 s before it)
 	BossKit.emote(self, "Three voices go out from the horn, one after another.", Color(1.0, 0.45, 0.3))
 	var c := global_position
 	for rg: Array in [[1.4, 4.2, 8.6], [2.3, 14.4, 19.2], [3.2, 24.8, 29.6]]:

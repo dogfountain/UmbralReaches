@@ -174,6 +174,8 @@ const CAST := {
 			"chop": [
 				{"act": "chop", "at": "chop", "face": Vector2(-8.8, 61.9), "t": [16.0, 24.0]},
 				{"act": "idle", "at": "road_s", "face": Vector2(0.0, 33.0), "t": [4.0, 6.0]},
+				{"act": "chop", "at": "chop", "face": Vector2(-8.8, 61.9), "t": [10.0, 16.0]},       # (9 Dec: two steps on a loop read as clockwork)
+				{"act": "idle", "at": "wright_door", "face": Vector2(-8.8, 61.9), "t": [5.0, 9.0]},
 			],
 			"keg": [{"act": "warm", "at": "brazier_n", "face": Vector2(0.0, 33.0), "t": [10.0, 14.0]},
 				{"act": "chat", "at": "keg_e", "face": "%fennick", "t": [16.0, 22.0]},
@@ -192,7 +194,7 @@ const CAST := {
 				{"hide": "reed_door", "t": [12.0, 18.0]},
 			],
 			"mourn": [{"act": "mourn", "at": "reed_grave", "face": Vector2(31.6, 47.6), "t": [25.0, 35.0]}],
-			"indoors": [{"hide": "reed_door", "t": [30.0, 50.0]}, {"act": "idle", "at": "reed_door", "face": Vector2(5.0, 39.0), "t": [4.0, 6.0]}],
+			"indoors": [{"hide": "reed_door", "t": [16.0, 24.0]}, {"act": "idle", "at": "reed_door", "face": Vector2(5.0, 39.0), "t": [14.0, 20.0]}],       # (9 Dec: 30-50 s in for 4-6 s out left the garden shop and her favour shut nine parts in ten of a wet night)
 		}},
 	"wenna": {"name": "Wenna", "title": "Wenna Ashby", "when": "v:wenna",
 		"rig": {"seed": 4707, "sex": "f", "age": "teen", "garment": "robe", "hair": "long", "r": "candle", "satchel": true,
@@ -204,6 +206,8 @@ const CAST := {
 			"vigil": [
 				{"act": "sit", "at": "brazier_s", "face": Vector2(0.0, 33.0), "t": [30.0, 45.0], "seat": 0.0},
 				{"act": "idle", "at": "harrow", "face": Vector2(-19.0, 13.0), "t": [8.0, 12.0]},
+				{"act": "kneel", "at": "shrine", "face": Vector2(-8.5, 19.5), "t": [10.0, 15.0]},       # (9 Dec: two steps on a loop read as clockwork)
+				{"act": "look_up", "at": "brazier_s", "face": Vector2(0.0, 33.0), "t": [5.0, 8.0]},
 			],
 			"shrine": [{"act": "kneel", "at": "shrine", "face": Vector2(-8.5, 19.5), "t": [30.0, 40.0]}],
 		}},
@@ -241,6 +245,8 @@ const CAST := {
 			"dig": [
 				{"act": "dig", "at": "s_dig", "face": "@pit", "t": [18.0, 26.0]},
 				{"act": "lean", "at": "s_dig", "face": "@pit", "t": [5.0, 8.0]},
+				{"act": "watch", "at": "s_gate_out", "face": Vector2(-111.0, 53.7), "t": [7.0, 11.0]},  # (9 Dec: two steps on a loop read as clockwork) the Yard, from its gate
+				{"act": "look_up", "at": "s_dig", "face": "@pit", "t": [4.0, 6.0]},
 			],
 			"edda": [{"go": "s_gate_in"}, {"act": "mourn", "at": "s_edda", "face": Vector2(-85.2, 44.0), "t": [16.0, 22.0]}, {"go": "s_dig"}],
 		}},
@@ -250,7 +256,9 @@ const CAST := {
 			"skin": Color(0.78, 0.58, 0.44), "leather": Color(0.36, 0.22, 0.12)},
 		"home": "cart", "speed": 0.8,
 		"schedule": {"dusk": "sell", "work": "sell", "midnight": "sell", "late": "sell"},
-		"routines": {"sell": [{"act": "sell", "at": "cart", "face": "@cart", "t": [20.0, 30.0]}, {"act": "sift", "at": "cart", "face": "@cart", "t": [10.0, 14.0]}]}},
+		"routines": {"sell": [{"act": "sell", "at": "cart", "face": "@cart", "t": [20.0, 30.0]}, {"act": "sift", "at": "cart", "face": "@cart", "t": [10.0, 14.0]},
+			# (9 Dec: two steps on a loop read as clockwork) round the cart's tail to look the green over for custom, and back to stand by it
+			{"act": "watch", "at": "cart_s", "face": Vector2(0.0, 33.0), "t": [6.0, 9.0]}, {"act": "idle", "at": "cart", "face": Vector2(0.0, 33.0), "t": [4.0, 6.0]}]}},
 
 	# --- r34: the doubled world's givers, each camped at an outpost fire in their region (OUTPOSTS;
 	# village.gd builds the camp and its walks: <id>_fire, _seat, _w1.._w3, anchors @fire_<id>,

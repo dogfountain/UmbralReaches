@@ -63,6 +63,7 @@ const ASIDE := Vector2(28.0, 420.0)        ## in a fight the lower lane's lines 
 const ASIDE_W := 600.0                     ## (their left, top), clear of the banner lane above and the toasts below
 var _toasts: Array[Label] = []
 var _toast_box: VBoxContainer
+var _toast_layer: CanvasLayer
 var _tip: Label
 var _tip_aside := false                    ## the lesson showing went to the fight's column (plate_low)
 var _tip_raw := ""                         ## the lesson as posted ({action} tokens kept): _tip shows its plain words
@@ -337,7 +338,11 @@ func build(root: Control, title_font: Font) -> void:
 	_toast_box.offset_bottom = -130
 	_toast_box.alignment = BoxContainer.ALIGNMENT_END
 	_toast_box.add_theme_constant_override("separation", 8)
-	root.add_child(_toast_box)
+	# (9 Dec) the toasts' own layer, over every menu (59-70): one raised from a menu ("Saved to slot 1", a map filter, a road
+	# refused) was drawn on the HUD's layer 10, under the menu that raised it
+	_toast_layer = CanvasLayer.new()
+	add_child(_toast_layer)
+	_toast_layer.add_child(_toast_box)
 	_tip = _make_label(24, Color(0.95, 0.91, 0.82), UIType.body())
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -496,6 +501,13 @@ func _poll_world() -> void:
 func _toast_tick(delta: float) -> void:
 	if _toast_box == null:
 		return
+	var hud := get_parent() as CanvasLayer
+	_toast_layer.visible = hud == null or hud.visible     # photo mode, a scene and the camp rite hide the HUD: its toasts go with it
+	var over := 9 if opening else 71                      # a new game's black opening still covers them (under the HUD's fade, as before)
+	if _dialogue_open:
+		over = 59                                         # a toast left up when a talk opens goes under its box (60), never over its lines
+	if _toast_layer.layer != over:
+		_toast_layer.layer = over
 	for l in _toasts.duplicate() if not _toasts.is_empty() else _toasts:
 		if not is_instance_valid(l):
 			_toasts.erase(l)

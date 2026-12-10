@@ -145,7 +145,7 @@ static func reserve(root: Node, skip: PackedStringArray) -> void:
 	spots.clear()
 	causeways.clear()
 	floors.clear()
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		if a == "--no-r34-pois":
 			return
 	var space := (root as Node3D).get_world_3d().direct_space_state
@@ -218,7 +218,7 @@ static func _search(space: PhysicsDirectSpaceState3D, id: String, d: Dictionary,
 	var rmax := float(d.search)
 	var best := Vector2.INF
 	var best_s := INF
-	var dbg := ("--poi-debug=" + id) in OS.get_cmdline_user_args()
+	var dbg := OS.is_debug_build() and ("--poi-debug=" + id) in OS.get_cmdline_user_args()
 	var r := 0.0
 	while r <= rmax + 0.01:
 		var n := 1 if r == 0.0 else maxi(6, int(TAU * r / 2.0))

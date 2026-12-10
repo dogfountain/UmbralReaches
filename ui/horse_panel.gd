@@ -235,7 +235,7 @@ func _care(d: Dictionary) -> Control:
 			UiSound.play(self, "confirm")
 			_fill())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.add_child(_label(String(t.text) + ("" if why == "" or why == "Already on." else "  " + why), 15, DIM if why == "" or why == "Already on." else WARN))
+		row.add_child(_label(String(t.text) + ("" if why == "" or why == "Already on." else "  " + why), 16, DIM if why == "" or why == "Already on." else WARN))
 	return first
 
 
@@ -298,7 +298,7 @@ func _courier() -> Control:
 			else:
 				close())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.add_child(_label("Carry " + String((Courier.ROUTES[rid] as Array)[3]) + ".", 15, DIM))
+		row.add_child(_label("Carry " + String((Courier.ROUTES[rid] as Array)[3]) + ".", 16, DIM))
 		if first == null and not Courier.active():
 			first = b
 	_body.add_child(Med.rule())
@@ -335,7 +335,7 @@ func _race() -> Control:
 			else:
 				close())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.add_child(_label(String(c.line), 15, DIM))
+		row.add_child(_label(String(c.line), 16, DIM))
 		if first == null and why == "":
 			first = b
 	var d := Tally.data()

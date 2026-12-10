@@ -211,7 +211,7 @@ func setup(root: Node, seed_v: int) -> void:
 	_rumble.panning_strength = 0.6
 	_rumble.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	add_child(_rumble)
-	for a in OS.get_cmdline_user_args():
+	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):      # (dev switches: not in a release export)
 		if a.begins_with("--life-weather="):          # renders / debugging: start in a given front
 			force(a.trim_prefix("--life-weather="), true)
 
@@ -707,7 +707,7 @@ func _bank_home(r: Rect2, rng: RandomNumberGenerator) -> Vector2:
 	var best_h := INF
 	for k in 14:
 		var q := Vector2(rng.randf_range(inner.position.x, inner.end.x), rng.randf_range(inner.position.y, inner.end.y))
-		var ok := not (q.y > 128.0 and q.y < 196.0 and OssFrame.pit_d(q) < 14.0)       # (never in the Ossuary's quarry: it is the lowest ground there is)
+		var ok := not (q.y > OssFrame.PIT_WZ.x and q.y < OssFrame.PIT_WZ.y and OssFrame.pit_d(q) < 14.0)       # (never in the Ossuary's quarry: it is the lowest ground there is)
 		for b in _banks:
 			if b.rect == r and (b.home as Vector2).distance_to(q) < 22.0:
 				ok = false
@@ -825,7 +825,9 @@ func _thunder(dt: float, real_dt: float) -> void:
 		_flash_t += real_dt
 		# a flicker: on, off, a second return stroke, a dying glow
 		var f := 0.0
-		if _flash_t < 0.06:
+		if _flash_t < 0.2 and Access.flash() < 1.0:
+			f = 0.85                      # Reduce Flashes: one held flash into the glow, no on-off-on (dimmed to a quarter it still strobed)
+		elif _flash_t < 0.06:
 			f = 1.0
 		elif _flash_t < 0.12:
 			f = 0.12

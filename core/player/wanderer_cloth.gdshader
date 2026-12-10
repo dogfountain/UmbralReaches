@@ -44,12 +44,18 @@ instance uniform float inside_dark = 0.0;
 // wraps' own shading kept. White on every other garment.
 instance uniform vec4 dye : source_color = vec4(1.0);
 
+// (10 Dec, W1) the coat's own outward side as drawn, in the view (the fragment's test for a triangle the body's push turned over)
+varying vec3 robe_nv;
+const float INSIDE_EDGE = 0.55;
+
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
 	UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
 	vec3 robe_out;
-	float robe_lay = robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, robe_out);   // the skirt on its cloth simulation
-	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0), robe_deep_out(CUSTOM0), robe_lay, robe_out);
+	float robe_lim;
+	float robe_lay = robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, robe_out, robe_lim);   // the skirt on its cloth simulation
+	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0), robe_deep_out(CUSTOM0), robe_lay, robe_out, robe_lim);
+	robe_nv = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
@@ -78,12 +84,23 @@ void fragment() {
 	EMISSION = emission.rgb * texture(texture_emission, UV).rgb * emission_energy;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.0;
+	// (10 Dec, W1) a back face whose vertices' own normals face the eye is cloth's underside at an edge or a fold seen from outside
+	// (the hood's lower lip either side of the chin, a mantle's hem): it darkens only to INSIDE_EDGE; the hood's and the sleeves'
+	// real inside (its normals face away from the eye) keeps the full dark
+	float cloth_out = smoothstep(-0.1, 0.35, dot(normalize(robe_nv), VIEW));
 	if (!FRONT_FACING && inside_dark > 0.5) {
-		ALBEDO *= 0.16;
+		ALBEDO *= mix(0.16, INSIDE_EDGE, cloth_out);
 		EMISSION = vec3(0.0);
 		ROUGHNESS = 1.0;
 	}
-	if (!FRONT_FACING && robe_on > 0.5) {
+	// (10 Dec, W1) a triangle of the coat the body's push turned over (a fold caught between a thigh and the cloth round it in a
+	// fall, a kneel, a roll) faces the eye with its back while its vertices' own normals face the eye: it was drawn as the lining,
+	// dark and lit from behind (the black blotches under the waist). It is the cloth's outside: drawn as the outside
+	bool robe_turned = FRONT_FACING != (dot(robe_nv, VIEW) > 0.0);
+	if (robe_turned && !FRONT_FACING && inside_dark < 0.5) {
+		NORMAL = -NORMAL;
+	}
+	if (!FRONT_FACING && robe_on > 0.5 && !robe_turned) {
 		// the coat's inside is its lining in its own shade: a hem lifted by a stride or the wind showed its inner face lit as
 		// bright as the outside, and the dagged edge read as torn
 		ALBEDO *= 0.42;

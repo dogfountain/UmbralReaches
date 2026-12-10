@@ -107,15 +107,17 @@ func _process(dt: float) -> void:
 	if _t <= 0.0:
 		_t = TickPhase.next(_t, 0.5)
 		_sense()
+	# eased before the composed score's return: Ambience reads `intensity` to space the wildlife's calls out in a fight, and
+	# under a suite (every suite ships) it stayed at its value from when the suite took over
+	var danger := 1.0 if state == "danger" else 0.0
+	intensity = move_toward(intensity, danger, dt / (2.0 if danger > intensity else 6.0))
+	rest_k = move_toward(rest_k, 1.0 if state == "rest" else 0.0, dt / 5.0)
 	if composed:                                   # the composed score (score_suites.gd) is sounding: the generative layer is off
 		for pad: AudioStreamPlayer in [_pad_rest, _pad_dark]:
 			if pad.playing:
 				pad.stop()
 		_phrase.clear()
 		return
-	var danger := 1.0 if state == "danger" else 0.0
-	intensity = move_toward(intensity, danger, dt / (2.0 if danger > intensity else 6.0))
-	rest_k = move_toward(rest_k, 1.0 if state == "rest" else 0.0, dt / 5.0)
 	# r35: a boss's own theme (boss_themes.gd) takes the fight: the dark pad and heartbeat step aside
 	var tk := _theme_k()
 	_pad(_pad_rest, -27.0, rest_k * (1.0 - intensity), dt)

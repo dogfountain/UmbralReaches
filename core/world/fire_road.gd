@@ -59,7 +59,7 @@ static func fires(tree: SceneTree, at: Vector3) -> Array[Brazier]:
 
 const BLOCKED := {"boss": "The fires will not carry you out of a warden's fight.", "parcel": "You carry a parcel. The fires will not carry it.",
 	"race": "You are in a race. The fires will wait.", "flight": "You are already on the road.", "nobody": "No one to carry.",
-	"hunted": "Something hunts you. Break off the fight first."}
+	"hunted": "Something hunts you. Break off the fight first.", "coal": "You carry a coal. It goes on foot, or it goes out."}
 
 
 ## Why the road is shut right now ("" = open): a boss fight anywhere, a flight already under way,
@@ -69,7 +69,7 @@ static func blocked_reason(tree: SceneTree) -> String:
 
 
 ## The same as a code (30 Nov: the camp re-worded the sentences by matching their first words, so a new or reworded one
-## broke it silently): "" open, boss, parcel, race, flight, nobody, hunted.
+## broke it silently): "" open, boss, parcel, race, flight, nobody, hunted, coal.
 static func blocked_code(tree: SceneTree) -> String:
 	if Player.boss_fight_active(tree):
 		return "boss"
@@ -91,7 +91,10 @@ static func blocked_code(tree: SceneTree) -> String:
 			continue
 		if e.global_position.distance_squared_to(at) < FIGHT_R * FIGHT_R:
 			return "hunted"
-	return ""
+	# (9 Dec: a timed coal flew the Realm in a breath. Last, so the camp's own refusals read as before. Loaded, not
+	# preloaded: the quest book reaches this script through the hearth)
+	var book: Variant = load("res://core/story/quest_book.gd")
+	return "coal" if String(book.carrying()) != "" else ""
 
 
 ## Fly from `a` to `b` now (tests call this; the menu does too). Returns the flight, or null with

@@ -121,8 +121,8 @@ func _ready() -> void:
 		set_flag("met_keep")
 	if not flag("arrived"):
 		_after_cover(_opening)
-	elif Travel.bosses_slain.has("ascended_warden") and not flag("ending_seen"):
-		# the game was left in the seconds between the Warden's fall and the ending's words
+	elif Travel.bosses_slain.has("ascended_warden") and _ending_owed():
+		# the game was left between the Warden's fall and the ending's words, or in the middle of them (the bell never rang)
 		_after_cover(_ending)
 
 
@@ -405,6 +405,9 @@ func _ending_card() -> void:
 func _on_closed() -> void:
 	# the box was closed from the UI (Esc): end the conversation where it stands
 	if _conv != "":
+		# the keep's first talk left early is "I'll find my own way." (it replayed from the top, and every task stayed shut)
+		if _conv == "keep" and DialogueDB.start_node("keep", world()) == "meet_1":
+			_do(String(DialogueDB.node("keep", "meet_brief")["do"]))
 		_shop_after = ""
 		_end()
 
@@ -555,8 +558,8 @@ func _stage_opening(hud_node: Node) -> void:
 ## The Last Lantern (opening_shot.gd): the three lines are spoken at the shot's beats, the HUD arrives when the lens
 ## is given back. True when it played (or was skipped); false when there was nothing to shoot and the old beats run.
 func _play_opening(hud: HudUI, p: Node3D) -> bool:
-	if "--no-opening" in OS.get_cmdline_user_args():
-		return false                                  # (measuring tools: zz/smooth_probe.gd walks the wanderer at once)
+	if OS.is_debug_build() and ("--no-opening" in OS.get_cmdline_user_args() or Engine.has_meta(&"no_opening")):
+		return false                                  # (measuring tools: zz/smooth_probe.gd walks the wanderer at once; the perf tools set the meta)
 	Profile.ensure()
 	var again := Profile.endings > 0                  # a New Game after an ending: the second night's opening
 	var lines: Array = DialogueDB.OPENING_AGAIN if again else DialogueDB.OPENING
@@ -599,20 +602,32 @@ func _on_boss(id: String) -> void:
 		get_tree().create_timer(9.5, true, true).timeout.connect(_ending)      # after the 9 s spin tween, the bar dropped; a breath of silence
 
 
+## The Warden is down and the beat is not finished: never begun, or begun by this build and left before the bell (`ending_mid`,
+## cleared when it rings). A save from before 9 Dec that has `ending_seen` and no `ending_mid` saw it (its Cine never set
+## `ending_rung`), so it is not owed it again, nor is any save past Brannoc's last talk (`ending_told`).
+func _ending_owed() -> bool:
+	return not flag("ending_seen") or (flag("ending_mid") and not flag("ending_told"))
+
+
 ## The ending, staged as one beat (r30): no toasts (boss_arena, summit_dress and reactivity keep
 ## quiet for the Warden); the sky's spin is already easing to still (reactivity.gd, ~9 s) when
 ## "The sky stops turning." is said; once it has been read, one deep bell (Brannoc's: low, long,
 ## once, everywhere at once); then the last two lines. The flag is set when the beat starts, not when
-## the Warden falls, so leaving the game in between still lets it play on the next load (_ready).
+## the Warden falls, so leaving the game in between still lets it play on the next load (_ready); `ending_rung` is the
+## beat's end, so a game left in the middle of the words is owed them again too (it was marked seen and never shown).
 func _ending() -> void:
-	if flag("ending_seen") or not is_instance_valid(ui):
+	if (_end_on and flag("ending_seen")) or not _ending_owed() or not is_instance_valid(ui):   # (a Deeper Night files `ending_seen` away: its own ending may start, reload or not)
 		return
+	_end_on = true
+	if not flag("ending_seen"):
+		Profile.note_ending()                     # the profile remembers once: a later New Game opens as the second night
 	set_flag("ending_seen")
-	Profile.note_ending()                         # the profile remembers: a later New Game opens as the second night
+	set_flag("ending_mid")
 	var sky := Cine.play(self, "ending_sky")      # the scene carries the three lines and the one bell (core/cine/cine_lib_story.gd)
 	if sky != null:
 		sky.finished.connect(func(skipped: bool) -> void:
 			set_flag("ending_rung")                # the scene rang the bell: the latch-stone may be found (was only set without the scene)
+			set_flag("ending_mid", false)
 			if skipped and is_instance_valid(ui):
 				ui.narrate(DialogueDB.ENDING))    # (a skip ran the bell, a `must` cue; the words are still owed)
 		return
@@ -622,6 +637,7 @@ func _ending() -> void:
 
 
 var _end_step := 0                ## the ending beat: 1 = first line showing, 2 = the bell ringing
+var _end_on := false              ## the beat has started this session
 var _end_t := 0.0
 
 func _ending_tick(d: float) -> void:
@@ -636,6 +652,7 @@ func _ending_tick(d: float) -> void:
 		ui.narrate(DialogueDB.ENDING.slice(1))
 		_end_step = 0
 		set_flag("ending_rung")                    # the bell has rung: the latch-stone on the dais may be found now (quest the_latch)
+		set_flag("ending_mid", false)
 
 
 ## The one bell. r35: a great bell of its own (boss_themes.gd great_bell: a tower bell's partials on

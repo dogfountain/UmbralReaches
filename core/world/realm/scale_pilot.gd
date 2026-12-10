@@ -23,7 +23,7 @@ const PROP := 1.25
 const CHUNK := 1.4                                  ## masonry, boards and slates are this much coarser on scaled buildings
 const WALL := 1.4                                   ## the gatehouse, and the wall at the gate
 const WALL_REACH := 44.0                            ## the wall is back to its own size this far along it from the gate
-const GATE_Z := 84.0                                  ## the March gate (RealmLayout.MARCH_GATES, spread 1.5x about the pivot: 33 + (67 - 33) * 1.5)
+const GATE_Z := 87.5                                  ## the west March gate's z (RealmLayout.MARCH_GATES[0].y: the gatehouse is built there; 84, the plain spread of 67, eased the wall 3.5 m north of it)
 
 ## id -> the pilot's plot and proportions (realm_pois_west_marches.gd BLD holds the design): at, s (scale about the
 ## foot), h (wall height, design metres), door_h, door_w.

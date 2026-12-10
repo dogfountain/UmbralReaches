@@ -124,10 +124,12 @@ func _physics_process(delta: float) -> void:
 	if _down_t <= 0.0:
 		_down_t = TickPhase.next(_down_t, 0.25)
 		_get_down()
-	if hold:
+	# (let go part way down it finishes the descent before its round begins again: `_t = 0` set it on the bottom stop in one
+	# tick. And it comes down from where it is: `_held_u` is the height as placed, and eased a second time it jumped as the hold began)
+	if hold or (_t <= 0.0 and _held_u > 0.0):
 		_held_u = move_toward(_held_u, 0.0, delta / maxf(travel_time, 0.1))
 		_t = 0.0
-		_place(smoothstep(0.0, 1.0, _held_u))
+		_place(_held_u)
 		return
 	_t = fmod(_t + delta, (travel_time + dwell) * 2.0)
 	var u := 0.0

@@ -95,16 +95,22 @@ jobs:
           path: .godot
           key: godot-import-v2-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
 
+      # every script of autoload/ core/ ui/ world/ zz/ is compiled (about 10 s on the Mac): the quick tier loads only what its
+      # world-free tests reach, so a parse error anywhere else passed CI. Exits 1 on the first run with a bad script.
+      - name: Parse every script
+        run: godot --headless --path . --script res://tools/parse_all.gd
+
+      # --quick is the world-free tier (tools/fast_tests.txt), the same call as ./ur quick; without it the runner ran its longest
+      # test alone first, to warm a Realm cache this tier never builds
       - name: Lint and fast tests
         env:
           GODOT: godot
           TEST_FIXED_FPS: "60"      # the tests' own waits run at the speed of their frames (tools/run_tests.sh)
-          TESTS_FILE: tools/fast_tests.txt
           SCRATCH: ${{ runner.temp }}
         run: |
           echo "cores: $(nproc)"
           start=$(date +%s)
-          rc=0; tools/run_tests.sh || rc=$?
+          rc=0; tools/run_tests.sh --quick || rc=$?
           echo "tests took $(( $(date +%s) - start )) s"
           exit $rc
 

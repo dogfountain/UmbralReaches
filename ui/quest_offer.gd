@@ -267,7 +267,7 @@ func _fill(giver_name: String) -> void:
 			l.text = Chains.step_text(quest, si, preview)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			QuestMarks.row(_obj, l, ico, 32.0)
-	_pay.text = pay_line(qd.get("reward", {}))
+	_pay.text = pay_line(Book.reward(quest))         # (what it pays now: a daily handed in before pays half)
 	var rec := Danger.task_hint(qd)
 	if rec != "":
 		_pay.text += "\n" + rec
@@ -410,6 +410,9 @@ func _confirm() -> void:
 		if Book.accept(id):
 			UiSound.play(self, "confirm")
 			close()
+		else:                                      # (9 Dec) refused (finished already, or a daily done today): Accept did nothing and said nothing
+			UiSound.play(self, "deny")
+			_keys.text = ("Done for today. Ask again tomorrow." if Book.resting(id) else "This task is already done.") + Foot.pick("      [Esc] ", "      [B] ") + _no.text.to_lower()
 		return
 	if not _pieces.is_empty() and choice < 0:
 		UiSound.play(self, "back")

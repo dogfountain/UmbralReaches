@@ -1,9 +1,11 @@
 class_name RealFx
 extends RefCounted
-## THE REAL-FX KIT: the shared building blocks every skill's effect is made from (Luke, 24 Nov: skills must read like Destiny 2,
-## "5x more realistic"; docs/skills_aaa/basis.md has the research, docs/skills_aaa/kit.md the recipes). A skill builds its cast
-## from LAYERS, never from one shape: an HDR core, a lit-smoke body, sparks and embers, dust and debris, refraction, a light, a
-## decal, a long tail; and it times them with RealCurves (anticipation, a 1-3 frame flash, impact, tail).
+## THE REAL-FX KIT: the shared building blocks every skill's effect is made from (Luke, 9 Dec: "take inspiration from poe and
+## how detailed they are, not like these fake particles"; docs/skills_aaa/basis.md has the research, docs/skills_aaa/kit.md the
+## recipes). A skill is built the way Path of Exile builds one: PAINTED, TEXTURED SHAPES first (a ring, a dome, a pillar, a card,
+## a strip: grey paint coloured by the element, scrolling, bent by noise and ERODED in and out), a mark left on the ground, a
+## real light, simulated smoke, solid debris; and only then a FEW particles. It is timed with RealCurves (anticipation, a 1-3
+## frame flash, impact, tail).
 ##
 ## Every call here is static, takes a world position first and the ELEMENT second (a RealPalette id such as &"ember", a palette
 ## Dictionary, or an HDR Color for a custom tint), and returns at once: the effect is a play on a POOLED node (RealHost). Nothing
@@ -23,7 +25,25 @@ extends RefCounted
 ##   haze(at, el, radius, life, strength)         heat haze (refracts the screen, drifts up)
 ##   shock(at, normal, el, radius, life, strength) a refraction ring running out over a plane (Vector3.ZERO normal: face the camera)
 ##   light(at, el, energy, range, life, shape, o) a pooled OmniLight3D with an envelope: o.flicker, pri, negative, hue
-##   decal(at, normal, kind, radius, life, el)    &"scorch", &"crack" or &"frost", fading over seconds (glow cools, then the mark)
+##   decal(at, normal, kind, radius, life, el, glow, o)   a painted mark (RealDecals.SETS: scorch, crack, frost, lichtenberg,
+##                          sigil_lantern, sigil_umbral) with a normal map; its glow cools, then it fades. o.cool 0 holds the glow
+##                          (a sigil), o.spin turns it, o.hue tints it, o.follow a node it rides and fades with when that
+##                          leaves the tree, o.hold it waits at full strength while that node stands.
+##   TEXTURED SHAPES (each returns a handle for layer_stop; `look` is a LOOKS id: &"fire", &"wisp", &"arc",
+##   &"streak" scroll along the shape; &"star", &"crescent", &"tear", &"splat" are painted once; &"bolt" is lightning):
+##   ring(at, normal, el, look, r0, r1, life, o)  a band lying on a plane, its outer edge running from r0 to r1 metres
+##   dome(at, el, look, r0, r1, life, o)          a half sphere standing on `at`
+##   pillar(at, el, look, r0, r1, h, life, o)     a tube or a cone: radius at its foot and at its top, height
+##   surf(at, el, look, o)                        any surface of revolution: o.r0, r1, h, arc, bulge, twist, fresnel
+##   card(at, el, look, size, life, o)            a quad facing the lens (o.stand 2: in the plane of o.normal / o.basis)
+##   strip(a, b, el, look, width, life, o)        a band from a to b, turned to the lens: a beam, a trail, a slash
+##   bolt(a, b, el, o)                            a stroke of lightning from a to b that re-strikes as it burns out
+##     common o: size, to (it grows from one to the other), grow, tile, scroll, distort, erode Vector2 (threshold at birth, at
+##     death), edge, depth, body (a floor under a flowing pattern: 0 rags, 0.3 a whole sheet), fade Vector3 (eaten ends: v0,
+##     v1, u), taper, c_edge / c_mid / c_in, solid, energy, tin, tout
+##     (shares of its life it appears and dissolves over), flash, hold (stays until layer_stop or until what it follows leaves the tree),
+##     follow (a Node3D it rides, keeping the offset it was played at; it dissolves when that node leaves the tree), rot,
+##     spin, normal, dir, basis, soft (depth fade in metres; 0 on the ground)
 ##   charge(at, el, c, over) / charge_end()       the held-charge rig on the staff head (call every rendered frame)
 ##   stream(follower, el, o) / stream_stop(slot)  a continuous trail that rides a moving node
 ##   later(delay, callable)                       a delayed call on the host clock (no SceneTreeTimer per cast)
@@ -53,7 +73,6 @@ static func host() -> RealHost:
 ## Forget the host and the generated textures (the night is torn down: SpellFx.release). Rebuilt on next use.
 static func release() -> void:
 	_host_id = 0
-	RealDecals.release()
 	OrbFx.release()                       # (its orb ids were never forgotten)
 
 
@@ -64,7 +83,6 @@ static func warm(at: Vector3, right: Vector3) -> void:
 	var h := host()
 	if h == null:
 		return
-	RealDecals.noise()
 	for i in RealPalette.DATA.keys().size():
 		var el: StringName = RealPalette.DATA.keys()[i]
 		var p := at + right * (float(i) - 2.0) * 0.8
@@ -72,19 +90,17 @@ static func warm(at: Vector3, right: Vector3) -> void:
 		dust(p, Vector3.UP, el, 1.0, 0.5, {"life": 0.5})
 		sparks(p + Vector3.UP * 0.3, Vector3.UP, el, {"life": 0.4, "count": 0.3})
 		embers(p, el, {"life": 0.5, "count": 0.3})
-		debris(p, Vector3.UP, el, {"life": 0.5, "count": 0.3})
+		debris(p, Vector3.UP, el, {"life": 0.5, "count": 0.3, "mesh": &"shard" if i % 2 == 1 else &"chunk"})
 		core(p + Vector3.UP * 0.8, el, 0.6, 0.3)
 		haze(p + Vector3.UP * 0.8, el, 0.6, 0.3, 0.02)
 	shock(at + Vector3.UP * 0.1, Vector3.UP, &"ember", 1.2, 0.3, 0.03)
 	light(at + Vector3.UP, &"ember", 0.5, 3.0, 0.3, RealCurves.PULSE)
 	light(at + Vector3.UP, &"umbral", 0.5, 3.0, 0.3, RealCurves.PULSE, {"negative": true})
-	for kind: StringName in [&"scorch", &"crack", &"frost"]:
-		decal(at, Vector3.UP, kind, 0.8, 0.5, &"umbral")
-		for el2: StringName in RealPalette.DATA:          # every element's tinted pair now: each is a 128 x 128 per-pixel pass in
-			var p2 := RealPalette.of(el2)                 # script (10-20 ms), which landed on the first cast of an element mid-fight
-			RealDecals.textures(kind, String(el2), p2["decal"], p2["decal_glow"])
-	decal(at, Vector3.UP, &"scorch", 0.8, 0.5, &"ember")
-	decal(at, Vector3.UP, &"crack", 0.8, 0.5, &"ember")
+	for kind: StringName in RealDecals.SETS:
+		decal(at, Vector3.UP, kind, 0.8, 0.5, &"ember")
+	ring(at, Vector3.UP, &"ember", &"fire", 0.3, 1.0, 0.4)
+	card(at + Vector3.UP, &"umbral", &"splat", 0.6, 0.4)
+	bolt(at + Vector3.UP * 2.0, at, &"storm", {"life": 0.3})
 	var s := h.play(RealHost.Kind.STREAM, at + Vector3.UP * 0.5, 0.4, 1.0, {}, _spark_draw(RealPalette.of(&"ember"), {}))
 	h.stop_stream(s)
 	charge(at + Vector3.UP * 1.2, &"ember", 1.0, 1.0)
@@ -204,7 +220,9 @@ static func sparks(at: Vector3, dir: Vector3, element: Variant, o := {}) -> void
 	var proc := _pick(o, ["cone", "speed", "size", "gravity", "drag", "bounce", "friction", "pull", "ring", "ring_out", "radius", "life_var"])
 	proc["aim"] = dir
 	proc["ground_y"] = float(o.get("ground", -10000.0))
-	h.play(RealHost.Kind.SPARK, at, float(o.get("life", 0.9)), float(o.get("count", 1.0)), proc, _spark_draw(p, o))
+	# (x 0.22: sparks are an accent on a shape, a few streaks, never the effect; the recipes' counts are from before the shapes.
+	# It was 0.35 while a burst was born smeared off its mark: all on the mark, the same count was a dandelion)
+	h.play(RealHost.Kind.SPARK, at, float(o.get("life", 0.9)), float(o.get("count", 1.0)) * 0.22, proc, _spark_draw(p, o))
 
 
 static func embers(at: Vector3, element: Variant, o := {}) -> void:
@@ -227,8 +245,12 @@ static func debris(at: Vector3, normal: Vector3, element: Variant, o := {}) -> v
 	var proc := _pick(o, ["cone", "speed", "size", "gravity", "bounce", "spin"])
 	proc["aim"] = normal
 	proc["ground_y"] = float(o.get("ground", -10000.0))
-	var draw := {"tint": o.get("tint", p["debris"]), "glow": _v3(p["debris_glow"]), "glow_decay": float(o.get("glow_decay", 3.0))}
-	h.play(RealHost.Kind.DEBRIS, at, float(o.get("life", 1.3)), float(o.get("count", 1.0)), proc, draw)
+	# a sliver's facets are large and flat: at a stone's heat each one read as a glowing flat triangle, so it is dark glass with a sheen
+	var heat: Color = p["debris_glow"] * (0.3 if o.get("mesh", &"chunk") == &"shard" else 1.0)
+	var draw := {"tint": o.get("tint", p["debris"]), "glow": _v3(o.get("glow", heat)), "glow_decay": float(o.get("glow_decay", 3.0)),
+		"rough": float(o.get("rough", 0.85)), "metal": float(o.get("metal", 0.0))}
+	var s := h.play(RealHost.Kind.DEBRIS, at, float(o.get("life", 1.3)), float(o.get("count", 1.0)), proc, draw)
+	s.node.draw_pass_1 = RealHost.MESHES[o.get("mesh", &"chunk")]          # a stone, or &"shard": a sliver of ice or crystal
 
 
 static func haze(at: Vector3, element: Variant, radius: float, life: float, strength := 0.03) -> void:
@@ -253,15 +275,85 @@ static func light(at: Vector3, element: Variant, energy: float, rng: float, life
 	var p := pal(element)
 	var hue: Color = o.get("hue", p["light"])
 	var neg := bool(o.get("negative", false))
-	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg)
+	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg, o.get("follow"))
 
 
-static func decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, life: float, element: Variant, glow := 1.0) -> void:
+static func decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, life: float, element: Variant, glow := 1.0, o := {}) -> RealHost.DecalAnim:
 	var h := host()
 	if h == null:
-		return
-	var el: StringName = StringName(element) if (element is StringName or element is String) else &"custom"
-	h.play_decal(at, normal, kind, radius, life, el, pal(element), glow)
+		return null
+	var g: Color = pal(element)["decal_glow"]
+	var peak := maxf(g.r, maxf(g.g, maxf(g.b, 0.001)))
+	var hue: Color = o.get("hue", Color(g.r / peak, g.g / peak, g.b / peak))
+	return h.play_decal(at, normal, kind, radius, life, hue, peak * glow, float(o.get("cool", 9.0)), float(o.get("spin", 0.0)), o.get("follow"),
+		bool(o.get("hold", false)))
+
+
+# --- textured shapes -----------------------------------------------------------------------------------------------------
+
+## What a shape wears (RealDecals.FLOW / SHAPE / BOLT): the paint, how it tiles and runs, how it is bent and eaten.
+const LOOKS := {
+	&"fire": {"src": 0, "chan": 0, "tile": Vector2(2.0, 1.0), "scroll": Vector2(0.0, -0.9), "distort": 0.06, "erode": Vector2(0.1, 0.55), "depth": 0.35},
+	&"wisp": {"src": 0, "chan": 1, "tile": Vector2(2.0, 1.0), "scroll": Vector2(0.04, -0.5), "distort": 0.08, "erode": Vector2(0.12, 0.6)},
+	&"arc": {"src": 0, "chan": 2, "tile": Vector2(2.0, 1.0), "scroll": Vector2(0.0, -1.5), "distort": 0.04, "erode": Vector2(0.14, 0.6)},
+	&"streak": {"src": 0, "chan": 3, "tile": Vector2(3.0, 1.0), "scroll": Vector2(0.0, -2.0), "distort": 0.02, "erode": Vector2(0.1, 0.6), "depth": 0.4},
+	&"star": {"src": 1, "chan": 0, "distort": 0.012, "erode": Vector2(0.04, 0.5), "fade": Vector3.ZERO, "depth": 0.5},
+	&"crescent": {"src": 1, "chan": 1, "distort": 0.012, "erode": Vector2(0.06, 0.55), "fade": Vector3.ZERO, "depth": 0.4},
+	&"tear": {"src": 1, "chan": 2, "distort": 0.02, "erode": Vector2(0.08, 0.6), "fade": Vector3.ZERO, "depth": 0.4},
+	&"splat": {"src": 1, "chan": 3, "distort": 0.02, "erode": Vector2(0.08, 0.7), "fade": Vector3.ZERO, "depth": 0.4},
+	&"bolt": {"src": 2, "distort": 0.0, "erode": Vector2(0.05, 0.5), "fade": Vector3(0.02, 0.02, 0.0), "depth": 0.8, "tin": 0.0, "tout": 0.5},
+}
+
+
+## `base` is the shape's own defaults; the look fills what it leaves open, the play's `o` overrides both.
+static func _layer(card: bool, at: Vector3, element: Variant, look: StringName, o: Dictionary, base: Dictionary) -> int:
+	var h := host()
+	if h == null:
+		return 0
+	base.merge(LOOKS[look])
+	base.merge(o, true)
+	return h.play_layer(card, at, pal(element), base)
+
+
+static func surf(at: Vector3, element: Variant, look: StringName, o := {}) -> int:
+	return _layer(false, at, element, look, o, {})
+
+
+static func ring(at: Vector3, normal: Vector3, element: Variant, look: StringName, r0: float, r1: float, life: float, o := {}) -> int:
+	return _layer(false, at + normal * 0.07, element, look, o, {"normal": normal, "r0": 1.0 - float(o.get("width", 0.45)), "r1": 1.0, "size": r0, "to": r1,
+		"life": life, "soft": 0.0})
+
+
+static func dome(at: Vector3, element: Variant, look: StringName, r0: float, r1: float, life: float, o := {}) -> int:
+	return _layer(false, at, element, look, o, {"r0": 1.0, "r1": 0.03, "h": 1.0, "bulge": 1.0, "size": r0, "to": r1, "life": life, "fresnel": -0.6,
+		"tile": Vector2(3.0, 1.0), "fade": Vector3(0.05, 0.3, 0.0)})
+
+
+static func pillar(at: Vector3, element: Variant, look: StringName, r0: float, r1: float, h: float, life: float, o := {}) -> int:
+	return _layer(false, at, element, look, o, {"r0": r0, "r1": r1, "h": h, "life": life, "fresnel": 0.6})
+
+
+static func card(at: Vector3, element: Variant, look: StringName, size: float, life: float, o := {}) -> int:
+	return _layer(true, at, element, look, o, {"size": size, "life": life, "roll": randf() * TAU})
+
+
+static func strip(a: Vector3, b: Vector3, element: Variant, look: StringName, width: float, life: float, o := {}) -> int:
+	return _layer(true, a, element, look, o, {"stand": 1.0, "axis": b - a, "size": Vector3(width, 1.0, 1.0), "life": life,
+		"tile": Vector2(1.0, maxf(a.distance_to(b) / (width * 4.0), 0.1))})
+
+
+## Lightning from `a` to `b`: a painted stroke, white inside its glow, that re-strikes (another stroke every `strobe` seconds)
+## while it burns out. o.width (m), life, glow 0..1.
+static func bolt(a: Vector3, b: Vector3, element: Variant, o := {}) -> int:
+	var w := float(o.get("width", 0.7))
+	return _layer(true, a, element, &"bolt", o, {"stand": 1.0, "axis": b - a, "size": Vector3(w, 1.0, 1.0), "life": 0.24, "strobe": 0.05, "flash": 1.0,
+		"tile": Vector2(1.0, maxf(a.distance_to(b) / (w * 8.0), 0.04))})
+
+
+static func layer_stop(handle: int) -> void:
+	var h := host()
+	if h != null:
+		h.stop_layer(handle)
 
 
 # --- the held charge and the trails ---------------------------------------------------------------------------------------
@@ -304,7 +396,53 @@ static func stream(follower: Node3D, element: Variant, o := {}) -> RealHost.Slot
 	return h.start_stream(follower, proc, draw, float(o.get("life", 0.5)))
 
 
+## Tie a textured shape to a stream: it is let go (it dissolves) when the stream stops. With no stream it is let go now.
+static func stream_layer(slot: RealHost.Slot, handle: int) -> void:
+	if slot != null:
+		slot.layers.append(handle)
+	else:
+		layer_stop(handle)
+
+
 static func stream_stop(slot: RealHost.Slot) -> void:
 	var h := host()
 	if h != null and slot != null:
 		h.stop_stream(slot)
+
+
+# --- the skill scripts' old Vfx / CastFx / SpellFx calls, redrawn on shapes ------------------------------------------------
+# (the same arguments, so a call site changed only its class; the old calls stay as they were for everything that is not a skill)
+
+## Was Vfx.burst (a spray of additive dots): a starburst the size the spray reached and a few short streaks. A dark
+## (non-additive) spray is dust.
+static func burst(at: Vector3, color: Color, o := {}) -> void:
+	var sp: Vector2 = o.get("speed", Vector2(1.0, 3.0))
+	var life := minf(float(o.get("life", 0.4)), 0.35)
+	var reach := clampf(sp.y * 0.16 + float(o.get("radius", 0.0)), 0.35, 2.4)
+	if not bool(o.get("additive", true)):
+		dust(at, Vector3.UP, &"grave", reach, 0.3, {"life": 0.9})
+		return
+	card(at, color, &"star", reach * 0.6, life, {"to": reach * 1.7, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7})
+	sparks(at, o.get("dir", Vector3.UP), color, {"count": 0.25, "cone": deg_to_rad(float(o.get("spread", 180.0))), "speed": sp, "life": life,
+		"gravity": Vector3(0.0, float(o.get("gravity", -4.0)), 0.0)})
+
+
+## Was Vfx.ring / SpellFx.disc / CastFx.surface_ring (a flat ring wave): a band of flowing light run out over the surface to
+## `radius` (`inward`: drawn in from it).
+static func wave(at: Vector3, radius: float, color: Variant, time := 0.45, up := Vector3.UP, inward := false) -> void:
+	ring(at, up, color, &"wisp", radius if inward else radius * 0.2, radius * 0.2 if inward else radius, time, {"body": 0.14, "width": 0.5,
+		"tile": Vector2(maxf(3.0, radius * 1.4), 0.6), "scroll": Vector2(0.0, 1.6 if inward else -1.4), "tin": 0.2 if inward else 0.0, "tout": 0.55,
+		"distort": 0.08, "edge": 0.2, "depth": 0.6})
+
+
+## Was Vfx.arc (a jagged ribbon): a strand of crackling light strung between two points.
+static func strand(from: Vector3, to: Vector3, color: Color, time := 0.22) -> void:
+	var l := from.distance_to(to)
+	strip(from, to, color, &"arc", clampf(l * 0.1, 0.3, 0.7), time, {"tile": Vector2(1.0, maxf(1.0, l * 0.3)), "scroll": Vector2(0.0, -3.0),
+		"fade": Vector3(0.06, 0.06, 0.4), "tin": 0.0, "tout": 0.6})
+
+
+## Was CastFx.pop (a ball of light swelling): a starburst.
+static func pop(at: Vector3, radius: float, color: Variant, time: float) -> void:
+	card(at, color, &"star", radius * 0.8, time, {"to": radius * 2.0, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7})
+

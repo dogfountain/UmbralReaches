@@ -78,6 +78,23 @@ func _boss_cards() -> void:
 		if sz == 21:
 			l.add_theme_constant_override("outline_size", 6)
 		layer.add_child(l)
+	# the bar and the cast bar themselves (their rects, notch lines and polygons: canvas pipelines of their own, the
+	# Hierarch's fight drew one for the first time mid-fight, a 21 ms frame, 4K pass 10 Dec)
+	var bar := BossArena.BossBar.new()
+	bar.custom_minimum_size = Vector2(640, 14)
+	bar.value = 0.6
+	bar.marks.append(0.5)
+	bar.phase_flash()
+	layer.add_child(bar)
+	var cast := BossArena.CastBar.new()
+	cast.custom_minimum_size = Vector2(360, 8)
+	cast.position = Vector2(0, 40)
+	cast.shown = true
+	cast.progress = 0.5
+	layer.add_child(cast)
+	await _frames()
+	cast.interruptible = true                     # the other edge width
+	cast.queue_redraw()
 	await _frames()
 	t.queue_free()
 	layer.queue_free()

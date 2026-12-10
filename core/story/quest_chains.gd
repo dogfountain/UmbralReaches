@@ -523,7 +523,7 @@ const _QUESTS := {
 		"reward": {"ash": 10, "items": {"ember_shard": 1}},
 		"outcome": {"": "Corvin's lamps burn on the mere another night."}},
 	# --- r36 Act II: the Founder's peal. The summit ward knows heart and crown, but the door was hung
-	# to a bell: it opens to a peal (BELLS_NEEDED of the eight: one answered bell wakes it, and every further bell weakens the one who holds it). Each far country's last giver has its
+	# to a bell: it opens to a peal (BELLS_NEEDED of the eight: one answered bell wakes it, and every answered bell weakens the one who holds it). Each far country's last giver has its
 	# bell; a named keeper holds it; at the bell the wanderer rings it there (the country quiets) or
 	# lifts the tongue out for Hearthward (the Keg rings it when the Warden is faced: he holds less).
 	"founders_peal": {"name": "The Founder's Peal", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "hearth",
@@ -611,7 +611,7 @@ const _QUESTS := {
 			{"kind": "turnin", "who": "keep", "text": "Sit on your stool at the Kindled Keg"},
 		],
 		"reward": {"ash": 50},
-		"choose": [{"set": "bell", "slot": "focus", "rarity": 4}, {"set": "bell", "slot": "vestment", "rarity": 4}, {"set": "bell", "slot": "lantern", "rarity": 4}, {"set": "bell", "slot": "girdle", "rarity": 4}],
+		"choose": [{"set": "bell", "slot": "focus", "rarity": 3}, {"set": "bell", "slot": "vestment", "rarity": 3}, {"set": "bell", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "girdle", "rarity": 3}],
 		"outcome": {"": "The keep poured two. He drank his and then, after a while, yours. \"Somebody should,\" he said."}},
 	"full_peal": {"name": "The Full Peal", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "summit",
 		"offer": true, "avail": "qd:the_latch",

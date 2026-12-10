@@ -78,6 +78,7 @@ var _lee_said := false       ## "sheltered" is said once on entering the lee
 var _star_t := 2.0
 var _star_p_t := 3.0
 var _asc_t := 0.0
+var _sky_serial := -1               ## move_serial when The Sky Breaks was told: cancel_moves (a held fight) takes the tell back
 var _asc_from := Vector3.ZERO
 var _asc_dir := Vector3.FORWARD     ## from the deck's centre toward the door in the cirque (away from the arena's mouth)
 var _room: Node = null
@@ -191,8 +192,10 @@ func on_engaged(arena: Node) -> void:
 	# r35: world cues, not text: one short line a mechanic, no instructions (the arena shows what to do)
 	# r36 Act II: every bell-tongue carried to Hearthward rings at the Keg as he wakes: he holds the
 	# door with that much less (5% of his life a bell, up to 40% for all eight)
-	var carried := QuestBook.bells_carried()
-	var rung := maxi(0, QuestBook.bells() - carried)
+	# (9 Dec) a Deeper Night's peal is spent: last cycle's answered bells are kept, so he woke at 0.6 of a night meant to be harder
+	var spent := bool((Travel.story.get("flags", {}) as Dictionary).get("deeper", false))
+	var carried := 0 if spent else QuestBook.bells_carried()
+	var rung := 0 if spent else maxi(0, QuestBook.bells() - carried)
 	var hold := WardenPeal.hold_factor(carried, rung, BELL_HOLD)
 	if hold < 1.0:
 		max_hp = maxi(1, roundi(float(max_hp) * hold))   # a shorter life, a full bar
@@ -620,7 +623,8 @@ func _tick_ascended(delta: float) -> void:
 		return
 	if _asc_t >= asc_end - 10.0 and _asc_t - delta < asc_end - 10.0:
 		BossKit.emote(self, "The sky is breaking.", Color(1.0, 0.6, 0.4))
-	if _asc_t >= asc_end - SKY_TELL and _asc_t - delta < asc_end - SKY_TELL:
+	if _asc_t >= asc_end - SKY_TELL and _sky_serial != move_serial:
+		_asc_t = asc_end - SKY_TELL              # told whole, again too when a held fight took the red back (the sky broke unseen, for SKY_WOUNDS)
 		_sky_tell()
 	_star_t -= delta
 	_star_p_t -= delta
@@ -644,6 +648,7 @@ func _sky_tell() -> void:
 	var z := SpellFx.danger(_arena_c, SKY_TELL, {"radius": _arena_r + 1.0, "color": BossKit.HOLY, "holes": holes})
 	if z:
 		track_move(z)
+	_sky_serial = move_serial
 
 
 ## A pylon was rekindled (the room tells us).

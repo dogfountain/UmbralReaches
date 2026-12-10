@@ -17,7 +17,7 @@ extends RefCounted
 ##     speaks in unison); idle murmurs are capped at MAX_IDLE at once and are dropped far away
 ##   - a pool of POOL voices: when it is full the new sound takes the lowest-scored one only if it scores
 ##     higher (score = act priority + boss bonus - distance): a wind-up or a boss always wins, a far murmur never does
-##   - 3D voices on the Voices bus (a gentle compressor, then SFX, so the room reverb is theirs too), a
+##   - 3D voices on the Voices bus (no compressor of their own, then SFX's, so the room reverb is theirs too), a
 ##     distance low-pass so the far ones are muffled, panning that reads in headphones, no doppler
 ## Nothing runs per frame; nothing is built at runtime but the players; streams load on first use.
 

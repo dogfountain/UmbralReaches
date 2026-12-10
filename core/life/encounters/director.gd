@@ -384,7 +384,7 @@ func end_tide(safe: bool) -> void:
 func _wave(pos: Vector3) -> void:
 	_waves += 1
 	var tier := clampi(Tiers.tier_at(pos) + 1, 0, Tiers.top())
-	var want := mini(2 + (1 if tier >= 2 else 0) + (1 if _waves >= 2 and tier >= 3 else 0), room(pos))
+	var want := 0 if _busy_fight() else mini(2 + (1 if tier >= 2 else 0) + (1 if _waves >= 2 and tier >= 3 else 0), room(pos))   # a wave due in a great one's fight is spent, not raised
 	var pool: Array = Tiers.REGION_POOL.get(Tiers.region_id(pos), ["wretch", "crawler"])
 	var base := randf() * TAU
 	var spots: Array[Vector3] = []
@@ -799,15 +799,15 @@ func begin_deeper_night(reload: bool) -> void:
 	EnemySpawner._seal_kills.clear()
 	# the story's side (r30): this cycle's ending is filed away (ending_seen_ng1 ...) so the next
 	# Warden gets his own narration, last talk and card, and the keep greets the wrong-way bell
-	if not Travel.story.has("flags"):
-		Travel.story["flags"] = {}
-	var fl: Dictionary = Travel.story.flags
+	var fl: Dictionary = Travel.story.get_or_add("flags", {})
 	# (30 Nov, camera fixer's note: the great ones' first-rise scenes, cine_boss_*, play again once a cycle: they rise again)
-	for k: String in ["ending_seen", "ending_told", "ending_card", "deeper_met"] + fl.keys().filter(func(f: Variant) -> bool: return String(f).begins_with("cine_boss_") and not String(f).contains("_ng")):
+	for k: String in ["ending_seen", "ending_rung", "ending_told", "ending_card", "deeper_met", "ending_mid"] + fl.keys().filter(func(f: Variant) -> bool: return String(f).begins_with("cine_boss_") and not String(f).contains("_ng")):
 		if fl.has(k):
 			fl["%s_ng%d" % [k, ng()]] = true
 			fl.erase(k)
 	fl["deeper"] = true
+	Travel.system_state("rares").erase("fell")          # a new cycle: a rare's first fall pays in full again (rares.gd)
+	preload("res://core/story/quest_book.gd").new_cycle()   # and a daily's first hand-in
 	Travel.save_game()                         # at once: a rare turn of the night, and a reload may follow straight after
 	hud.set_deeper(ng())
 	hud.close_note()

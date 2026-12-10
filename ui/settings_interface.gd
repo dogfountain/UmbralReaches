@@ -127,8 +127,13 @@ func _slider(p: VBoxContainer, label: String, hint: String, field: String, lo: f
 			_set_pref(field, v)
 			HudPrefs.save()
 		else:
+			var was: float = Settings.ui_factor()
 			Settings.set(field, v)
-			Settings.apply())
+			Settings.apply()
+			# (9 Dec) at 1280 x 720 the fit already draws the interface as large as the menus allow, so above 100% the slider
+			# moved and nothing did, with no word why: a step that changes nothing says so on the hint line
+			if field == "ui_scale" and is_equal_approx(was, Settings.ui_factor()):
+				host._hint_line.text = "The interface is already as large as this window fits. A larger window gives the scale more room.")
 	_sliders[field] = [sl, lab, owner]
 
 

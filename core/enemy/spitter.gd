@@ -42,6 +42,8 @@ func _init() -> void:
 	role = &"support"
 	can_call = false
 	mass = 0.8
+	token_pool = &"shot"               ## two shots wind up at once, as two blows do: a pack of casters fired as one (the Gaunt's darts keep their own)
+	pool_max = 2
 
 
 func voice_family() -> String:
@@ -123,7 +125,7 @@ func _build() -> void:
 		_sac.name = "Sac"
 		_sac.mesh = _sac_mesh
 		var at := aaa_point("chest", "Prop_sac")         # a modelled throat cradle holds it (its Prop_sac bone)
-		_sac.position = at if at != Vector3.INF else SAC_AT
+		_sac.position = at * Vector3(0.55, 1.0, 0.55) if at != Vector3.INF else SAC_AT    # sunk back toward the neck's axis, not hung before the chin (round 3, F-04/07)
 		_sac.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chest.add_child(_sac)
 		_weak = _sac                             # r31: the swollen sac is its weak point
@@ -209,12 +211,12 @@ func _think() -> void:
 					_calm_t = 3.5                   # sheltered in light: it gives up the chase like a melee body
 				_set_state(IDLE)
 				_hold_post(from_home)
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_on_threat or _strike_clear(_p)):
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_on_threat or _strike_clear(_p)) and (has_meta(&"elite_id") or _take_token()):   # (an elite caster fires on its own turn)
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
 				_lobbing = _dist > kite_max + 1.5 and randf() < 0.5 and not has_meta(&"elite_id")
 				_set_state(WINDUP)
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and not _on_threat and not has_meta(&"elite_id"):
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and not _on_threat and not has_meta(&"elite_id") and _take_token():
 				# no line on you (cover, a rise): lob over it
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)

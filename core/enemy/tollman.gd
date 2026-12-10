@@ -13,6 +13,7 @@ extends Spitter
 ## No class_name (project rule): the spawner and Tiers load it by path.
 
 const KinLook := preload("res://core/enemy/kin_look.gd")
+const AaaHand := preload("res://core/enemy/aaa_hand.gd")
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const RING := 2.4
 const TOLL_R := 34.0
@@ -45,6 +46,7 @@ func _init() -> void:
 	kite_min = 8.0
 	kite_max = 13.0
 	fire_range = 0.0                   # it never spits
+	token_pool = &"melee"              # its clang is a blow: it queues with the Husks as before, not with the casters
 	poise = 0.8
 	hp_bar_y = 2.1
 	can_call = false
@@ -117,6 +119,12 @@ func _hang_bell() -> void:
 		mi.set_surface_override_material(i, src.get_surface_override_material(i))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	pivot.add_child(mi)
+	var fist: Vector3 = AaaHand.fist_center(sk, "Right")
+	var shift := Vector3.ZERO
+	if fist != Vector3.INF:      # the bell and its swing point to the fist's hollow, the fingers on its handle and not in its globe (round 3, F-16)
+		var at := aaa_point("hand_r", "Prop_hand_r", sk.get_bone_global_rest(sk.find_bone("RightHand")) * fist)
+		shift = at - pivot.position
+		pivot.position = at
 	if src.get_surface_override_material_count() > 0 and src.get_surface_override_material(0) is ShaderMaterial:
 		mi.set_instance_shader_parameter(&"pulse_phase", randf() * TAU)
 	var flesh: Array[MeshInstance3D] = []
@@ -134,7 +142,7 @@ func _hang_bell() -> void:
 	_swing_axis = hang.cross(Vector3.UP).normalized() if absf(hang.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	var mid := aaa_point("hand_r", "Prop_hand_r", src.mesh.get_aabb().get_center())
 	if mid != Vector3.INF:
-		weak_offset = mid
+		weak_offset = mid + shift
 
 
 func _bell_at() -> Vector3:

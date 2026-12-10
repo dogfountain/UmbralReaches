@@ -130,7 +130,9 @@ func slide_takes_press(speed: float) -> bool:
 		return true
 	if is_instance_valid(player._lock) and not Input.is_action_pressed("sprint"):
 		return false
-	return speed >= player.slide_min_speed and player._slide_cd <= 0.0
+	# at a run: over the walk's own speed (the walk, 4.05 m/s, is itself over slide_min_speed, so a walking pad player's
+	# B always slid and never rolled)
+	return speed >= maxf(player.slide_min_speed, player.walk_speed * 1.15) and player._slide_cd <= 0.0
 
 
 func _try_slide(horiz: Vector3, wish: Vector3, min_speed: float, bonus: float) -> bool:
@@ -362,6 +364,13 @@ func _on_teleported() -> void:
 	player._air_base = player.global_position.y
 	player._cam_air = 0.0
 	player._cam_air_prev = 0.0
+	# a travel (a respawn, the Ember Road, a ride): the last ground stood on is another place's, and a burn or a fall before
+	# he had stood 0.25 s in the new one threw him back across the map to it. His own throws back to it are no travel.
+	if player._safe_ground != Vector3.INF and player._safe_ground.distance_squared_to(player.global_position) > SAFE_FAR * SAFE_FAR:
+		player._safe_ground = Vector3.INF
+
+
+const SAFE_FAR := 30.0             ## m: moved further than this from Player._safe_ground, it is forgotten (the checkpoint stands in)
 
 
 ## Teleport helper: same as setting global_position, plus no interpolation streak.
@@ -461,7 +470,8 @@ func _land(was_grounded: bool, vy_before: float) -> void:
 		return
 	var impact := -vy_before
 	var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
-	if impact > Player.ROLL_LAND_V and not player._sliding and player._roll_t < 0.0 and (flat.length() > 2.5 or Input.is_action_pressed("dodge")):
+	# (the roll his speed alone starts looks for its ground first: it carried him 2-4 m on, off the ledge he had landed on)
+	if impact > Player.ROLL_LAND_V and not player._sliding and player._roll_t < 0.0 and (Input.is_action_pressed("dodge") or (flat.length() > 2.5 and player.evasion._roll_has_ground(flat))):
 		player.evasion._land_roll(flat.normalized() if flat.length() > 0.1 else -player._visual.global_basis.z.normalized(), flat.length())
 		player.camera_ctl.kick(0.3)                                # rolled out: no speed lost
 	elif impact > Player.LAND_SLOW_V:

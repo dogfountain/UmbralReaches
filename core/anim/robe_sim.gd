@@ -96,6 +96,8 @@ const BEND := 0.45                       ## of a curvature error (along a row or
 const COMPRESS := 0.9                    ## how much of a compression the edges push back in one pass
 const THIGH_DROP := 0.35                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
                                          ## the hips into the coat's waist, where the coat hangs from the belt anyway)
+const WAIST_CLEAR := 0.01                ## m: a thigh's collider keeps this clear of the pinned waist row (ClothBody.clear_of)
+const WAIST_T_MAX := 0.6                 ## ... its top end moved down the thigh at most this share of it (the knee stays solid)
 const STRETCH_LIM := 0.005               ## the last pass clamps every edge to its cut length + this
 const THIGH_ROW := 2                     ## rows above this (the two just under the belt) let a thigh raised to the hip pass under
                                          ## them; the GPU push (core/anim/cloth_push.gdshaderinc) lays the wool on it there
@@ -192,6 +194,9 @@ var _h0 := Transform3D.IDENTITY          ## the hips' cut in the world, last ste
 var _h_ok := false
 var _hp0 := Vector3.ZERO                 ## the hips in the world, last drawn frame (the teleport test)
 var _foot_bones := PackedInt32Array()
+var _waist := PackedVector3Array()       ## the waist row in the world this frame
+var _feet := PackedInt32Array()          ## the boots' colliders (Foot, Toes) and their radii as fitted
+var _foot_r := PackedFloat32Array()
 var _t := 0.0
 var _acc := 0.0                          ## time not yet stepped (s)
 var _fb := PackedFloat32Array()          ## the frame buffer as packed (F_SIZE vec4)
@@ -563,6 +568,11 @@ func _build_colliders() -> void:
 		_cap_r.append(0.07 * _k)
 		break
 	var nc := _cap_bone.size()
+	_waist.resize(COLS)
+	_foot_r = _cap_r.duplicate()
+	for c in nc:
+		if String(sk.get_bone_name(_cap_bone[c])).ends_with("Foot") or String(sk.get_bone_name(_cap_bone[c])).ends_with("Toes"):
+			_feet.append(c)
 	_ca0.resize(nc + HORSE)               # (each by name: a packed array put in an Array is a copy; + the horse's)
 	_cb0.resize(nc + HORSE)
 	_ca1.resize(nc + HORSE)
@@ -606,6 +616,8 @@ func _process_modification() -> void:
 	_hp0 = hpose.origin
 	var nc := _cap_bone.size()
 	var hq := hpose.basis.get_rotation_quaternion() * _hips_rest_q
+	for k in _waist.size():                   # (9 Dec, W1) the waist row as pinned this frame: a raised thigh's collider swelled
+		_waist[k] = h1 * _rest[COLS + k]      # through it, and the front's columns under the belt could not leave the thigh
 	for c in nc:
 		var g := sx * sk.get_bone_global_pose(_cap_bone[c])          # (the ends are kept in the bone's own rest frame)
 		_ca1[c] = g * _cap_la[c]
@@ -614,6 +626,7 @@ func _process_modification() -> void:
 			var raise := smoothstep(ClothBody.THIGH_RAISE.x, ClothBody.THIGH_RAISE.y, (hq * _cap_dir[c]).angle_to((_cb1[c] - g.origin).normalized()))
 			if raise > 0.0:
 				_ca1[c] = _ca1[c].lerp(g * _cap_up[c], raise)
+			_ca1[c] = ClothBody.clear_of(_ca1[c], _cb1[c], _cap_r[c] + THICK + WAIST_CLEAR * _k, _waist, WAIST_T_MAX)
 	var riding := saddle.x > 0.0
 	# (W109, 2 Dec: in the frame he sat, the horse's five colliders came in round a skirt still hanging as on foot, inside the barrel,
 	# and threw it up and out for frames before it settled) taking the saddle starts the cloth again as the seat's cut, on him as he
@@ -648,6 +661,11 @@ func _process_modification() -> void:
 	if riding:
 		ground -= 1.2 * _k                    # (his feet are in the stirrups: the ground is far under them)
 		nc += HORSE
+	for c: int in _feet:                      # (9 Dec, W1) the boots' colliders sit on the floor (ClothBody.floor_r)
+		_cap_r[c] = ClothBody.floor_r(minf(_ca1[c].y, _cb1[c].y), _foot_r[c] + THICK, ground)
+		_ca1[c].y = maxf(_ca1[c].y, ground + _cap_r[c])
+		_cb1[c].y = maxf(_cb1[c].y, ground + _cap_r[c])
+		_cap_r[c] -= THICK
 	var mode := 0
 	var ns := 0
 	if to_cut:                                # (a teleport, travel, a respawn, a stall, the saddle taken or left: no step across it)

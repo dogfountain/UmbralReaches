@@ -31,8 +31,10 @@ static func sized(o: Dictionary, k: float) -> Dictionary:
 	return d
 
 
-## The flicker: on, off, a return stroke, a dying glow.
-static func pattern(t: float) -> float:
+## The flicker: on, off, a return stroke, a dying glow. `calm` (Reduce Flashes): one swell and a slow fall, no on-off-on.
+static func pattern(t: float, calm := false) -> float:
+	if calm:
+		return 0.85 * minf(t / 0.12, 1.0) * exp(-maxf(t - 0.12, 0.0) * 5.0) if t < 0.9 else 0.0
 	if t < 0.06:
 		return 1.0
 	if t < 0.12:
@@ -45,8 +47,10 @@ static func pattern(t: float) -> float:
 
 
 ## Sheet lightning: a few flickers inside the cloud over half a second.
-static func sheet_pattern(t: float, ln: float) -> float:
+static func sheet_pattern(t: float, ln: float, calm := false) -> float:
 	if t < 0.0 or t > ln:
 		return 0.0
 	var x := t / ln
+	if calm:
+		return 0.55 * sin(x * PI)
 	return clampf(sin(x * PI) * (0.55 + 0.45 * sin(t * 47.0) * sin(t * 23.0 + 1.0)), 0.0, 1.0)
