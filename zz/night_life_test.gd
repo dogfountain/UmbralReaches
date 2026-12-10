@@ -11,6 +11,7 @@ const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const SkyLife := preload("res://core/world/night_life/sky_life.gd")
 const Stage := preload("res://core/life/folk/folk_stage.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
+const Actor := preload("res://core/life/folk/folk_actor.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Arena := preload("res://core/world/night_life/arena_light.gd")
 const Warm := preload("res://core/world/night_life/night_warm.gd")
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_smooth()
 	_sky()
 	_folk()
+	_folk_talk()
 	_arena()
 	_tools()
 	_warm()
@@ -143,6 +145,42 @@ func _folk() -> void:
 		ok(roles.has(r), "role %s present" % r)
 	ok(Roles.node_pos("keg", Vector2.ZERO) != Vector2.ZERO, "the Keg's step is found among the village's nodes")
 	st.free()
+
+
+## The ambient folk answer when spoken to (folk_talk.gd): a prompt only while awake, a wave or nod for an answer, none while a foe
+## hushes them; a trader has his counter's prompt instead.
+func _folk_talk() -> void:
+	var look := {"seed": 77, "sex": "m", "age": "adult", "garment": "shirt", "r": "broom"}
+	var a: Variant = Actor.new()
+	a.setup("t_sweeper", "sweeper", look, {})
+	add_child(a)
+	var talk: Interactable = null
+	for c in a.get_children():
+		if c is Interactable:
+			talk = c
+	ok(talk != null, "a person of the folk has a talk spot")
+	if talk != null:
+		ok(not talk.can_interact(), "asleep: no prompt")
+		a.set_awake(true)
+		ok(talk.can_interact() and talk.interact_text().contains("sweeper"), "awake: the prompt names them (%s)" % talk.interact_text())
+		talk.interact(null)
+		ok(a.wave_t > 0.0 or a.nod_t > 0.0, "spoken to, they wave or nod")
+		ok(talk.interact_reach() <= 1.6 and talk.yields_prompt(), "a greeting is close (%.1f m) and gives way to a fire's, a well's or a shrine's prompt" % talk.interact_reach())
+		for act: String in ["hide", "count"]:
+			a.act = act
+			ok(not talk.can_interact(), "a child at hide and seek (%s) is not greeted (it would give the hider away)" % act)
+		a.act = "stand"
+		a.data["hush"] = true
+		ok(not talk.can_interact(), "a foe near and they say nothing")
+	a.free()
+	var t: Variant = Actor.new()
+	t.setup("t_trader", "trader", look, {})
+	var spots := 0
+	for c in t.get_children():
+		if c is Interactable:
+			spots += 1
+	ok(spots == 0, "a trader gets no greeting spot (his stall sells)")
+	t.free()
 
 
 func _arena() -> void:

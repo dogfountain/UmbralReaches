@@ -2,9 +2,14 @@ extends Node3D
 ## Frame strips of a foe on the shared animation library, in the game's own Wretch with the game's ClipRig: every clip across
 ## one PNG, from the side and from the front three-quarter, the foe really travelling on a striped floor so skating shows.
 ##   godot --path . --resolution 900x700 res://tools/foe_reel.tscn -- --out=shots/aaa/anim [--only=idle,walk] [--model=res://art/models/aaa/mannequin_wretch.glb]
-##       [--kind=gaunt]   another humanoid kind's shared body (its GruntModel.AAA glb unless --model) on its own archetype
+##       [--kind=gaunt]   another humanoid kind's shared body (its GruntModel.AAA glb unless --model) on its own archetype;
+##                        crawler, leaper, burrower or mite (no shared-skeleton model): the foe's own QuadRig, its own gait
 ##       [--night]        the Realm's own night (world/main.tscn's Environment and Moon) on a dark floor, not the studio light
 ##       [--close=LeftHand] the cameras close on that bone (a fist on its grip, a face in its hood)
+##       [--back]         the cameras on the foe's other side (from the right, and from behind three-quarter): a quiver, a hood's back
+##       [--jobs=quiller,quiller@UpperChest/back,chanter@Head,crawler#idle+walk]   many reels in this one process (one window, one load):
+##                        each job is kind[@Bone][/back][#clip+clip] with the options above (--only unless the job names its clips),
+##                        its strips in <out>/<kind>[_<Bone>][_back]/
 ## Without --model the Wretch's own body is used (art/models/aaa/wretch.glb), or the plain mannequin until that exists.
 ## --kind=<kind> spawns another foe (core/enemy/<kind>.gd: the spitter, quiller, chanter...) on its own model and archetype.
 ## Tiles are 1/30 s apart (the strike's contact, STRIKE_AT, is the 7th tile) except the loops and the long clips, which are
@@ -30,6 +35,10 @@ var close := ""
 var cams: Array[Camera3D] = []
 var views: Array[SubViewport] = []
 var travel := 0.0                          ## metres the foe has walked (it moves for real)
+var back := false                          ## --back: both cameras mirrored round the foe
+var own := false                           ## the foe keeps its own rig (a QuadRig: no ClipRig, no shared clips)
+var span := 1.0                            ## the cameras' scale: a crawler is a third of a person
+var jobs := PackedStringArray()            ## --jobs: kind[@Bone][/back], each a reel of its own in the one process
 
 
 func _ready() -> void:
@@ -48,14 +57,42 @@ func _ready() -> void:
 			kind = StringName(a.trim_prefix("--kind="))
 		elif a == "--night":
 			night = true
+		elif a == "--back":
+			back = true
 		elif a.begins_with("--close="):
 			close = a.trim_prefix("--close=")
+		elif a.begins_with("--jobs="):
+			jobs = a.trim_prefix("--jobs=").split(",", false)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
 	_stage()
 	await get_tree().process_frame
-	_spawn()
-	await get_tree().process_frame
-	await _run()
+	if jobs.is_empty():
+		_spawn()
+		await get_tree().process_frame
+		await _run()
+		get_tree().quit()
+		return
+	var base := out
+	var base_only := only
+	for j in jobs:
+		only = j.get_slice("#", 1).split("+", false) if "#" in j else base_only
+		var jk := j.get_slice("#", 0)
+		back = jk.ends_with("/back")
+		var kb := jk.trim_suffix("/back")
+		kind = StringName(kb.get_slice("@", 0))
+		close = kb.get_slice("@", 1) if "@" in kb else ""
+		out = base.path_join(String(kind) + ("_" + close if close != "" else "") + ("_back" if back else ""))
+		DirAccess.make_dir_recursive_absolute(out)
+		own = false
+		_warned = false
+		span = 1.0
+		travel = 0.0
+		_spawn()
+		await get_tree().process_frame
+		await _run()
+		foe.queue_free()
+		await get_tree().process_frame
+	print("FOE ALL ", jobs.size(), " reels done")
 	get_tree().quit()
 
 
@@ -172,7 +209,13 @@ func _spawn() -> void:
 	foe.set_physics_process(false)
 	foe.set_process(false)
 	rig = foe._rig
-	if kind != &"":
+	if kind != &"" and model == "" and GruntModel.aaa_model(kind) == "":
+		own = true                                      # the crawler kinds' own QuadRig and model: nothing to fit
+		var bb := AABB()
+		for mi: Node in rig.find_children("*", "MeshInstance3D", true, false):
+			bb = bb.merge((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb())
+		span = clampf(maxf(0.55 * maxf(bb.size.x, bb.size.z), 0.45 * bb.size.y), 0.15, 1.2)    # the whole foe in a 300 x 400 tile
+	elif kind != &"":
 		arch = GruntModel.aaa_archetype(kind)
 		var path := model if model != "" else GruntModel.aaa_model(kind)
 		foe._rig.queue_free()
@@ -181,7 +224,7 @@ func _spawn() -> void:
 		rig = foe._rig
 		var grip: Variant = load("res://core/enemy/aaa_grip.gd")
 		if kind == &"pilgrim":
-			grip.fit(rig, "Right", "Prop_staff")
+			grip.fit(rig, "Right", "Prop_staff", {"curl": 0.0})      # as pilgrim.gd closes it
 		elif kind == &"bulwark":
 			grip.fit(rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
 	elif not (rig is ClipRig):
@@ -192,23 +235,30 @@ func _spawn() -> void:
 		rig = foe._rig
 	elif model != "":
 		push_warning("foe_reel: the Wretch already wears its own model; --model ignored")
-	print("FOE rig ", rig.get_script().resource_path, " hips k ", rig.walk_stride)
+	print("FOE rig ", rig.get_script().resource_path, " hips k ", rig.get("walk_stride"))
 
 
 func _cam(c: float, h: float) -> void:
 	# camera 0 from the foe's left, camera 1 from the front three-quarter; both track the foe
-	var at := Vector3(0.0, h, foe.position.z)
-	if close != "" and _close_node() != null:
-		var b := _close_node().global_position
-		cams[0].look_at_from_position(b + Vector3(-0.9, 0.15, 0.0), b)
-		cams[1].look_at_from_position(b + Vector3(0.45, 0.2, -0.75), b)
-		return
-	cams[0].look_at_from_position(at + Vector3(-5.2, 0.15, -c * 0.0), at)
-	cams[1].look_at_from_position(at + Vector3(3.0, 0.5, -4.2), at)
+	var at := Vector3(0.0, h * span, foe.position.z)
+	var m := Vector3(-1.0, 1.0, -1.0) if back else Vector3.ONE
+	if close != "":
+		var cn := _close_node()
+		if cn != null:
+			var b := cn.global_position
+			cams[0].look_at_from_position(b + Vector3(-0.9, 0.15, 0.0) * m, b)
+			cams[1].look_at_from_position(b + Vector3(0.45, 0.2, -0.75) * m, b)
+			return
+		if not _warned:
+			_warned = true
+			push_warning("foe_reel: no bone '%s' on %s: the wide cameras are used" % [close, kind])
+	cams[0].look_at_from_position(at + Vector3(-5.2, 0.15, -c * 0.0) * span * m, at)
+	cams[1].look_at_from_position(at + Vector3(3.0, 0.5, -4.2) * span * m, at)
 
 
 ## Step the foe `n` ticks, walking `speed` m/s (0: standing).
 var _close_at: Node3D
+var _warned := false
 
 
 ## A marker on the bone `close` names, placed each step (the cameras look at it).
@@ -267,10 +317,12 @@ func _want(n: String) -> bool:
 
 
 func _run() -> void:
-	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(arch, &"walk").get(&"stride", 1.0)), 0.01)
-	var walk_v := float(AaaClips.clip_info(arch, &"walk").get(&"speed", 1.0)) * k
-	var run_v := float(AaaClips.clip_info(arch, &"run").get(&"speed", 3.0)) * k
-	var sprint_v := float(AaaClips.clip_info(arch, &"sprint").get(&"speed", 6.0)) * k
+	# a QuadRig's gait is its stride over its own walk_speed: a walk is 0.7 of it, a run 1.2, a sprint 1.4 (its clamp)
+	var k := 1.0 if own else float(rig.walk_stride) / maxf(float(AaaClips.clip_info(arch, &"walk").get(&"stride", 1.0)), 0.01)
+	var ws := float(rig.get("walk_speed")) if own else 1.0
+	var walk_v := 0.7 * ws if own else float(AaaClips.clip_info(arch, &"walk").get(&"speed", 1.0)) * k
+	var run_v := 1.2 * ws if own else float(AaaClips.clip_info(arch, &"run").get(&"speed", 3.0)) * k
+	var sprint_v := 1.4 * ws if own else float(AaaClips.clip_info(arch, &"sprint").get(&"speed", 6.0)) * k
 	_cam(0.0, 1.0)
 	_step(30, 0.0)
 	if _want("idle"):
@@ -315,7 +367,7 @@ func _run() -> void:
 		await _take("air", 5, 0.0, 6, false)
 		await _take("land", 3, 0.0, 10, true)
 		_step(40, 0.0)
-	if _want("turn"):
+	if _want("turn") and rig.has_method("boss_move"):
 		rig.boss_move(&"turn_l", 0.0)
 		await _take("turn_l", 3, 0.0)
 		_step(60, 0.0)

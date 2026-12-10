@@ -21,6 +21,7 @@ import json
 import math
 import os
 
+import bmesh
 import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -453,6 +454,161 @@ def fix_colour_slots(objs):
         print("  colour slot: %s -> %s" % (o.name, pick.name))
 
 
+# ---- static meshes: mend before export (fix_faces.py's code, here so every rebuilt model comes out clean) ----
+def _islands(bm):
+    seen, out = set(), []
+    for f0 in bm.faces:
+        if f0 in seen:
+            continue
+        isl, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        out.append(isl)
+    return out
+
+
+def _inside_out(isl):
+    """A closed, consistently wound piece whose faces point into its own volume (negative signed volume): 1 Dec, the model
+    audit found whole lathed pots, crocks and cupboard boxes built inside out (props_rooms.py)."""
+    if any(len(e.link_faces) != 2 or not e.is_contiguous for f in isl for e in f.edges):
+        return False
+    c = isl[0].verts[0].co
+    vol = 0.0
+    for f in isl:
+        vs = [v.co - c for v in f.verts]
+        for k in range(1, len(vs) - 1):
+            vol += vs[0].dot(vs[k].cross(vs[k + 1]))
+    return vol < 0.0
+
+
+def counts(bm):
+    tri = bm.copy()                           # zero-area as the audit and the exporter see it: per triangle (a quad with a flat corner has one)
+    bmesh.ops.triangulate(tri, faces=[f for f in tri.faces if len(f.verts) > 3])
+    zero = sum(1 for f in tri.faces if f.calc_area() < 1e-8)
+    tri.free()
+    welded = bm.copy()                        # glTF splits vertices at hard edges: weld a copy to see seams and closed pieces
+    bmesh.ops.remove_doubles(welded, verts=welded.verts[:], dist=1e-5)
+    flipped = sum(1 for e in welded.edges if len(e.link_faces) == 2 and not e.is_contiguous)
+    inside = sum(len(i) for i in _islands(welded) if _inside_out(i))
+    welded.free()
+    return flipped, zero, inside
+
+
+def _corner_data(me):
+    """(position, corner normal, owning face's normal) per face corner, as arrays."""
+    import numpy as np
+    n = len(me.loops)
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    lv = np.empty(n, dtype=np.int64)
+    me.loops.foreach_get("vertex_index", lv)
+    cn = np.empty(n * 3)
+    me.corner_normals.foreach_get("vector", cn)
+    pn = np.empty(len(me.polygons) * 3)
+    me.polygons.foreach_get("normal", pn)
+    ls = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", ls)
+    owner = np.repeat(np.arange(len(me.polygons)), np.diff(np.append(ls, n)))
+    return co.reshape(-1, 3)[lv], cn.reshape(-1, 3), pn.reshape(-1, 3)[owner]
+
+
+def _restore_normals(me, old):
+    """A mend welds and re-winds, and a weld drops the file's split normals (a faceted rock came out smooth, 2 Dec). Each corner of
+    the mended mesh takes the normal of the old corner at the same point on a face of the same plane, turned round where the mend
+    reversed its face; a corner with no match keeps its face's normal."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.kdtree import KDTree
+    if not me.loops:
+        return
+    opos, ocn, ofn = old
+    npos, _ncn, nfn = _corner_data(me)
+    kd = KDTree(len(opos))
+    for i, p in enumerate(opos):
+        kd.insert(Vector(p), i)
+    kd.balance()
+    out = nfn.copy()
+    for i in range(len(npos)):
+        best, bd = -1, 0.9
+        for _co, j, _d in kd.find_range(Vector(npos[i]), 2e-4):
+            d = abs(float(ofn[j] @ nfn[i]))
+            if d > bd:
+                best, bd = j, d
+        if best >= 0:
+            out[i] = ocn[best] if float(ofn[best] @ nfn[i]) > 0.0 else -ocn[best]
+    me.normals_split_custom_set([tuple(v) for v in out])
+
+
+def mend(me, winding=True):
+    """winding=False (the export hook): only zero-area faces and closed pieces built inside out; the per-piece re-winding is for
+    fix_faces.py, which judges a file against its audit (touching solids read as seams there and must not be turned)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    before = counts(bm)
+    if before == (0, 0, 0) or (not winding and before[1:] == (0, 0)):
+        bm.free()
+        return before, before
+    old = _corner_data(me)
+    bmesh.ops.dissolve_degenerate(bm, dist=1.5e-4, edges=bm.edges[:])     # edges under 0.1 mm collapse (a lathe's pole fan, 0.1 mm wide)
+    # slivers whose three corners lie on a line (edges far longer than dist) survive the dissolve; a triangle of no area covers
+    # no pixels, so deleting it changes nothing drawn (lamp_niche kept 20 of 51, drowned_tower's collider 108). A quad or n-gon
+    # with a flat corner triangulates to one (the exporter does the same cut), so those are cut first; the audit counts < 1e-8.
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-8], context='FACES')
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)     # welded, so a piece's winding is judged across its hard edges
+    bm.normal_update()
+    keep = {f: f.normal.copy() for f in bm.faces}
+    if winding:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    seen = set()
+    for f0 in bm.faces if winding else ():    # each connected piece keeps the side most of it faced before
+        if f0 in seen:
+            continue
+        isl, stack = [], [f0]
+        seen.add(f0)
+        while stack:
+            f = stack.pop()
+            isl.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        stack.append(g)
+        s = sum(f.normal.dot(keep[f]) * f.calc_area() for f in isl if keep.get(f) is not None)
+        if s < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=isl)
+    for isl in _islands(bm):                  # then a closed piece still pointing inward is turned right side out
+        if _inside_out(isl):
+            bmesh.ops.reverse_faces(bm, faces=isl)
+    after = counts(bm)
+    if sum(after) > sum(before):              # a mend that makes it worse is not applied (reach_towns' LL_Stable: 3 seams -> 21)
+        bm.free()
+        return before, before
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    _restore_normals(me, old)
+    return before, after
+
+
+def tidy_static(objs, log=print):
+    """Before a static export (2 Dec, V2): zero-area faces dissolved and a closed piece built inside out turned right side out. A
+    mesh that needs nothing is not touched; one with modifiers or shape keys is left alone (its base mesh is not what ships)."""
+    for o in objs:
+        if o.type != 'MESH' or o.modifiers or o.data.shape_keys:
+            continue
+        b, a = mend(o.data, winding=False)
+        if b != a:
+            log("  tidy: %s flipped %d -> %d, zero-area %d -> %d, inside out %d -> %d" % (o.name, b[0], a[0], b[1], a[1], b[2], a[2]))
+
+
 def _selected_meshes():
     return [o for o in bpy.context.selected_objects if o.type == 'MESH']
 
@@ -474,6 +630,8 @@ def install_export_hook(factor, floor=40, planar=False):
             path = str(kw.get("filepath", "")).replace("\\", "/")
             by_angle = any(path.endswith(k) for k in NORMALS_BY_ANGLE)
             fix_colour_slots(objs)
+            if not skinned:
+                tidy_static(objs)
             if path.endswith("_far.glb"):                         # a far file is its own budget (landmark_*.py's <name>_far.glb)
                 print("REDUCE export", kw.get("filepath"), "(a far silhouette: kept as authored)")
                 return base_gltf(*a, **kw)

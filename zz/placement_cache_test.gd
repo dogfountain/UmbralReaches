@@ -64,7 +64,8 @@ func _check() -> void:
 	# an edit to any script a pass runs retires its entry: the key hashes the source of each of them
 	for sp: String in ["res://core/world/realm/realm_wayside.gd", "res://core/world/realm/site_dress.gd", "res://core/world/terrain_stamp.gd",
 			"res://core/enemy/enemy_spawner.gd", "res://core/life/encounters/director.gd", "res://core/life/encounters/ambush_sites.gd",
-			"res://core/life/encounters/spawn_rules.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/placement_cache.gd"]:
+			"res://core/life/encounters/spawn_rules.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/placement_cache.gd",
+			"res://core/util/layers.gd"]:
 		check("the key hashes %s" % sp.get_file(), PlacementCache.covers(sp))
 	# the key moves with what a pass reads, and with nothing else
 	var a := PlacementCache.key("probe", [1, 2])

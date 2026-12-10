@@ -10,6 +10,9 @@ a rosary and five notched tally bones (he never stops counting).
 
 Palette (docs/world_aaa/basis.md, the Barrows and the Ossuary: bone-white, candle gold, grave blue; vibrant dark): garnet
 cope, gilt, ivory bone, ash-plum wool, iron, ember and candle gold. Body units: 1.95 m to the crown (the old model's).
+
+The SHIPPED face is not built by this file alone: its patch, seam, plug and glow stages live in abbot_face/ (README.md there: the
+order and the md5 of the glb they produced, 10 Dec). skull() below is the new skull they cut the patch from.
 """
 import math
 
@@ -59,7 +62,7 @@ def mats(B):
     M = {}
     M["skin"] = B.src_mat("AB_skin", (0.09, 0.075, 0.06), (0.36, 0.31, 0.24), nscale=7, rough=(0.5, 0.78), cc0="Travertine009",
                           cc0_scale=7, cc0_detail=0.45, bump=0.25, grime=(0.035, 0.22), wear=(0.72, 0.66, 0.52), wear_amt=0.35,
-                          fine=0.3, sss=0.03)
+                          fine=0.3, sss=0.03, emit=((1.0, 0.36, 0.07), SOCKET_GLOW), emit_mask=("attr", "socket"))
     M["wool"] = B.src_mat("AB_wool", (0.030, 0.022, 0.028), (0.105, 0.078, 0.080), nscale=5, rough=(0.78, 0.96), cc0="Fabric085",
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.35, (0.06, 0.05, 0.04)), fine=0.15)
     M["cope"] = B.src_mat("AB_cope", (0.11, 0.010, 0.020), (0.36, 0.035, 0.055), nscale=4, rough=(0.6, 0.86), cc0="Fabric031",
@@ -84,34 +87,59 @@ def mats(B):
 
 # ------------------------------------------------------------------------------------------------------- the body
 def skull(P, N, J):
-    """The face gone to skull: the orbits sunk deep, cheeks hollow under a sharp zygomatic arch, the nose fallen into
-    its cavity, the lips thinned back to the teeth, the temples sunk, the brow ridge standing."""
+    """The face gone to skull: two separate orbits sunk with a raised bridge between, cheeks hollow under a sharp zygomatic arch, the nose
+    fallen into its cavity, the lips thinned back to the teeth, the temples sunk, the brow ridge standing. (10 Dec, S2-19: the orbits and
+    nose were sunk 3.4-5 cm in 1.6-1.8 cm gaussians, a slope past 1 against the game body's 5 mm vertices: the surface folded over itself
+    into goggle rings with a black band across the brow and no cheek or nose surface. Then 2.8 cm in 2.4/4.2 cm gaussians left one
+    28 mm trench across both eyes and the bridge, walled to a hard step where the head mask cut at 16 cm: goggles again. Now each orbit is
+    1.4 + 0.5 cm in 1.9/3.2 cm gaussians (slope under 0.7, a bridge 1 cm higher between), the mask a taper; the rest of the dark is the baked
+    occlusion and the embers' light.)"""
     from aaa import boss_lib as B
     D = np.zeros(len(P))
     eye_l, eye_r = J["l-eye"], J["r-eye"]
     ez = 0.5 * (eye_l[2] + eye_r[2])
     ey = 0.5 * (eye_l[1] + eye_r[1])
-    head = np.linalg.norm(P - (J["head"] + J["head-2"]) * 0.5, axis=1) < 0.16
+    r = np.linalg.norm(P - (J["head"] + J["head-2"]) * 0.5, axis=1)
+    head = B.sm(0.17, 0.135, r)
     front = B.sm(0.02, -0.04, P[:, 1] - ey)
     for e, s in ((eye_l, 1), (eye_r, -1)):
         d = np.linalg.norm((P - e) * np.array([1.0, 0.8, 1.15]), axis=1)
-        D += -0.034 * B.g(d, 0.016) - 0.016 * B.g(d, 0.032)
+        D += -0.014 * B.g(d, 0.019) - 0.005 * B.g(d, 0.032)
         D += 0.0035 * B.g(P[:, 2] - (ez + 0.024), 0.007) * B.g(P[:, 0] - s * 0.032, 0.03) * front           # brow ridge
-        D += -0.013 * B.g(np.linalg.norm(P - (e + np.array([s * 0.014, -0.004, -0.048])), axis=1), 0.022)     # cheek hollow
+        D += -0.008 * B.g(np.linalg.norm(P - (e + np.array([s * 0.014, -0.004, -0.048])), axis=1), 0.026)     # cheek hollow
         da, _ = B.seg(P, e + np.array([s * 0.03, 0.0, -0.022]), e + np.array([s * 0.068, 0.05, -0.02]))
         D += 0.004 * B.g(da, 0.006)                                                                            # zygomatic arch
-        D += -0.006 * B.g(np.linalg.norm(P - (e + np.array([s * 0.035, 0.03, 0.03])), axis=1), 0.022)      # temple
+        D += -0.004 * B.g(np.linalg.norm(P - (e + np.array([s * 0.035, 0.03, 0.03])), axis=1), 0.026)      # temple
     nose_xz = np.linalg.norm((P[:, [0, 2]] - np.array([0.0, ez - 0.042])) * np.array([1.3, 0.9]), axis=1)
-    D += -0.032 * B.g(nose_xz, 0.018) * (P[:, 1] < ey - 0.012)
+    D += -0.014 * B.g(nose_xz, 0.017) * (P[:, 1] < ey - 0.012)
     mouth = J["mouth"]
-    D += -0.011 * B.g(np.linalg.norm((P - mouth) * np.array([0.6, 1.0, 1.4]), axis=1), 0.022) * front
+    D += -0.008 * B.g(np.linalg.norm((P - mouth) * np.array([0.6, 1.0, 1.4]), axis=1), 0.026) * front
     return D * head
+
+
+SOCKET_GLOW = 0.15   # the embers' light on their sockets' walls (emission, the skin's ember colour times this at the most). 10 Dec: 0.25 read as two lit lamps in the FACE shot at fight distance; the shipped body emit texture is the 0.25 bake with its emission squared (out = in * in / max * 0.9, only the cores stay lit) until a rebake with this value replaces it
+
+
+def sockets(ctx, hi):
+    """The orbits are sunk 5 cm (skull) round an ember 1.7 cm across: no lamp of the night reaches their walls, and they drew
+    black right across the eyes whatever the bake's occlusion, the albedo, the normal map, SSAO, the shadows or the cowl
+    were (9 Dec, an A/B of each in zz/boss_aaa_shots: none lifted them). The embers light them: an
+    attribute "socket" (1 at the ember, falling off over 1.7 cm now the orbits are 2-3 cm deep, the orbit only: 3 cm and 0.4 lit the whole brow and nose, 9 Dec) the skin's emission reads."""
+    J = {k: np.array(v[:]) for k, v in _J(ctx).items()}
+    co = np.array([v.co[:] for v in hi.data.vertices])
+    glow = np.zeros(len(co))
+    for e in (J["l-eye"], J["r-eye"]):
+        glow = np.maximum(glow, ctx.B.g(np.linalg.norm((co - e) * np.array([1.0, 0.8, 1.15]), axis=1), 0.017))
+    glow *= np.linalg.norm(co - (J["head"] + J["head-2"]) * 0.5, axis=1) < 0.16
+    ctx.B.attr(hi, "socket", glow)
+    print("AAA_BOSS sockets: %d vertices lit (over 0.1)" % int((glow > 0.1).sum()))
 
 
 def stage_high(ctx):
     """The high body again (the skull's displacement retuned) without touching the garments draped on the low body."""
     B, K, P = ctx.B, ctx.K, ctx.P
     hi = K.high(P, STARVE, SKIN, skull)
+    sockets(ctx, hi)
     B.wear_mat(hi, mats(B)["skin"])
 
 
@@ -119,6 +147,7 @@ def build_body(ctx):
     B, K, P = ctx.B, ctx.K, ctx.P
     B.body(P, MACRO, TARGETS, HEIGHT)
     hi = K.high(P, STARVE, SKIN, skull)
+    sockets(ctx, hi)
     M = mats(B)
     B.wear_mat(hi, M["skin"])
     B.wear_mat(bpy.data.objects[P + "_Body"], M["skin"])

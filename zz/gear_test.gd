@@ -147,8 +147,22 @@ func _bag_and_stats() -> void:
 	while (st.bag as Array).size() < GearDB.BAG_CAP:
 		GearRuntime.store(GearDB.make(rng, {"rarity": 0}))
 	var shards := Travel.count("ember_shard")
-	line = GearRuntime.store(GearDB.make(rng, {"rarity": 3}))
-	ok((st.bag as Array).size() == GearDB.BAG_CAP and Travel.count("ember_shard") == shards + GearDB.SALVAGE[3], "a full bag salvages the newcomer: \"%s\"" % line)
+	# (9 Dec, W97: the fire takes the cheapest unworn plain piece, not whatever arrived; the newcomer only if it is worth no more)
+	var rare := GearDB.make(rng, {"rarity": 3})
+	line = GearRuntime.store(rare)
+	ok((st.bag as Array).size() == GearDB.BAG_CAP and (st.bag as Array).has(rare) and Travel.count("ember_shard") == shards + GearDB.SALVAGE[0],
+			"a full bag keeps the better newcomer and burns its cheapest: \"%s\"" % line)
+	var plain := GearDB.make(rng, {"rarity": 0})
+	line = GearRuntime.store(plain)
+	ok((st.bag as Array).size() == GearDB.BAG_CAP and not (st.bag as Array).has(plain) and Travel.count("ember_shard") == shards + 2 * GearDB.SALVAGE[0],
+			"a newcomer worth no more is the one burnt: \"%s\"" % line)
+	# a legend kept one over the cap: the next better newcomer still burns the cheapest and is kept itself (it was burnt-paid and lost)
+	(st.bag as Array).append(GearDB.make(rng, {"legend": "unlit_lamp", "uid": 902}))
+	var shards2 := Travel.count("ember_shard")
+	var rare2 := GearDB.make(rng, {"rarity": 3})
+	line = GearRuntime.store(rare2)
+	ok((st.bag as Array).size() == GearDB.BAG_CAP + 1 and (st.bag as Array).has(rare2) and Travel.count("ember_shard") == shards2 + GearDB.SALVAGE[0],
+			"over the cap, a better newcomer is kept as the cheapest burns: \"%s\" (bag %d)" % [line, (st.bag as Array).size()])
 
 
 func _working() -> void:

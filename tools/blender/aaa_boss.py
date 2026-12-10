@@ -89,9 +89,11 @@ def main():
             B.body_shape(bpy.data.objects["G_Body"], P, getattr(spec, "STARVE", 0.0), getattr(spec, "skull", None))
         elif st == "body_uv":
             B.pack_uv([bpy.data.objects["G_Body"]])
+        elif st == "reskin":
+            stage_reskin(ctx)
         elif st.startswith("finish_"):
             stem = "%s_%s" % (boss, st[7:])
-            B.finish_textures(ctx.tex, stem, jpg=True)
+            B.finish_textures(ctx.tex, stem, jpg=True, soften=getattr(spec, "SOFTEN", {}).get(st[7:]))
             publish(ctx, stem)
         elif st == "anim":
             stage_anim(ctx)
@@ -186,8 +188,38 @@ def stage_bake(ctx, which, batch=None):
                 m.render_levels = min(m.render_levels, 1)
     B.bake(ctx.tex, stem, pairs, size, resume=resume, final=final, **kw)
     if final:
-        B.finish_textures(ctx.tex, stem, jpg=True)
+        B.finish_textures(ctx.tex, stem, jpg=True, soften=getattr(spec, "SOFTEN", {}).get(which))
         publish(ctx, stem)
+
+
+def stage_reskin(ctx):
+    """`--stage body,reskin`: the body's set baked again from the high onto the SHIPPED model's body, its UVs as the glb has
+    them (no cloth, no export: the glb is not touched). The game bodies were reshaped and their islands repacked after the
+    body bake (body_shape, body_uv) and the bake was never run again: 78-94% of each body's corners lay on unpainted
+    texels, so every boss's face and hands drew black in the game (found 9 Dec in zz/boss_aaa_shots)."""
+    from mathutils.bvhtree import BVHTree
+    import numpy as np
+    for o in [o for o in bpy.data.objects if o.name.startswith("G_")]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=ctx.out)
+    g = bpy.data.objects["G_Body"]
+    for m in list(g.modifiers):
+        g.modifiers.remove(m)
+    M = g.matrix_world.copy()
+    g.parent = None
+    g.matrix_world = M
+    for o in [o for o in bpy.data.objects if o not in before and o != g]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.context.view_layer.update()
+    hi = bpy.data.objects[ctx.spec.SOURCE["Body"]]
+    tree = BVHTree.FromObject(hi, bpy.context.evaluated_depsgraph_get())
+    d = np.array([tree.find_nearest(g.matrix_world @ v.co)[3] for v in g.data.vertices])
+    print("AAA_BOSS reskin: the glb's body off the high, median %.1f mm, 95%% %.1f mm, max %.1f mm (%d vertices)" % (
+        float(np.median(d)) * 1e3, float(np.percentile(d, 95)) * 1e3, float(d.max()) * 1e3, len(d)))
+    if float(np.percentile(d, 95)) > 0.02:
+        raise RuntimeError("the shipped body does not lie on the rebuilt high: not baking")
+    stage_bake(ctx, "body")
 
 
 IMPORT = """[remap]
@@ -207,8 +239,8 @@ compress/normal_map=%d
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-roughness/mode=0
-roughness/src_normal=""
+roughness/mode=%d
+roughness/src_normal="%s"
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
@@ -225,7 +257,9 @@ detect_3d/compress_to=0
 
 def publish(ctx, stem):
     """The finished maps into art/models/bosses/<boss>/, each with an .import asking for VRAM compression (BPTC/ASTC) and
-    mipmaps (a normal map as a normal map), so the importer never keeps a 4K atlas uncompressed."""
+    mipmaps (a normal map as a normal map), so the importer never keeps a 4K atlas uncompressed. The ORM's roughness (green)
+    is mipped against its own normal map's variance (`roughness/src_normal`): a woven robe's fine normals average flat down
+    the mip chain, and without that the cloth glittered in a fine stipple at a distance (the Ascended Warden's robe)."""
     os.makedirs(ctx.final, exist_ok=True)
     for pas in ("albedo", "normal", "orm", "emit"):
         p = B.tex_path(ctx.tex, stem, pas)
@@ -235,7 +269,8 @@ def publish(ctx, stem):
         shutil.copy(p, dst)
         if not os.path.exists(dst + ".import"):
             with open(dst + ".import", "w") as fh:
-                fh.write(IMPORT % (1 if pas == "normal" else 0))
+                fh.write(IMPORT % (1 if pas == "normal" else 0, 2 if pas == "orm" else 0,
+                                   "res://art/models/bosses/%s/%s_normal.png" % (ctx.boss, stem) if pas == "orm" else ""))
 
 
 def stage_anim(ctx):

@@ -313,7 +313,7 @@ func _guardians(enc: Node) -> void:
 	check("at half it enrages and calls its kin", bool(e.get_meta(&"guardian_enraged", false)) and get_tree().get_nodes_in_group(Groups.ENEMY).size() >= n0 + 2)
 	check("the name bar shows it", g.call("shown", p.global_position) == e)
 	var ash0 := Travel.count("grave_ash")
-	e.set_meta(&"test_no_floor", true)
+	e.set_meta(&"no_hp_floor", true)
 	e.take_hit(999.0, null)
 	await _frames(3)
 	check("felled: recorded and paid", bool(g.call("slain", "test_api_site")) and Travel.count("grave_ash") >= ash0 + 16, "%d -> %d" % [ash0, Travel.count("grave_ash")])

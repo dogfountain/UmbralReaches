@@ -43,13 +43,15 @@ PI2 = 2.0 * math.pi
 
 # ---------------------------------------------------------------------------------------------------------------------
 # the two bodies
+# (an upper arm's lean is OUT from the A-pose rest, which already holds it 45 degrees out: a carried arm leans in.
+#  9 Dec: both bases leaned 9-12 degrees further out, so every foe stood and walked with its arms held wide)
 # ---------------------------------------------------------------------------------------------------------------------
 SHAMBLER = {
     "name": "shambler",
     "base": P(hips=(0, 0.04, -0.085), Hips=(10, 0, 0), Spine=(14, 0, 0), Chest=(14, 0, 0), UpperChest=(8, 0, 0),
               Neck=(12, 0, 0), Head=(-27, 0, 0),
               LeftShoulder=(9, -4, 0), RightShoulder=(9, -4, 0),
-              LeftUpperArm=(14, 12, 0), RightUpperArm=(14, 12, 0), LeftLowerArm=(24, 0, 0), RightLowerArm=(24, 0, 0),
+              LeftUpperArm=(14, -18, 0), RightUpperArm=(14, -18, 0), LeftLowerArm=(24, 0, 0), RightLowerArm=(24, 0, 0),
               LeftHand=(14, 0, 0), RightHand=(14, 0, 0), handL=0.55, handR=0.55,
               footL=(0.035, 0, 0, 0), footR=(0.035, 0, 0, 0)),
 }
@@ -57,8 +59,8 @@ SOLDIER = {
     "name": "soldier",
     "base": P(hips=(0, 0.01, -0.03), Hips=(1, 0, 0), Spine=(2, 0, 0), Chest=(1, 0, 0), Neck=(-1, 0, 0),
               LeftShoulder=(2, -1, 0), RightShoulder=(2, -1, 0),
-              RightUpperArm=(28, 9, 0), RightLowerArm=(75, 0, 0), RightHand=(-8, 0, 0), handR=0.9,
-              LeftUpperArm=(22, 11, 0), LeftLowerArm=(58, 0, 0), LeftHand=(4, 0, 0), handL=0.5,
+              RightUpperArm=(28, -24, 0), RightLowerArm=(75, 0, 0), RightHand=(-8, 0, 0), handR=0.9,
+              LeftUpperArm=(22, -26, 0), LeftLowerArm=(58, 0, 0), LeftHand=(4, 0, 0), handL=0.5,
               footL=(0.02, 0, 0, 0), footR=(0.02, 0, 0, 0)),
 }
 ARCH = {a["name"]: a for a in (SHAMBLER, SOLDIER)}

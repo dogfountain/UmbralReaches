@@ -27,6 +27,15 @@ What this does, on the hood's meshes only (the outer wall keeps its shape but fo
     and given its own smooth normals, the whole outer wall laid on the wool's clean patch of the atlas, the back's hem given
     the mantle's skin weights (it stays on the shoulders when he bows his head) (back()); the hood's tail (G_Tail, a flat strip
     down the back that read as a faceted fold) is not drawn (core/player/wanderer_layers.gd void_face);
+  * fit (9 Dec; Luke: "why is the hood of the wanderer so much higher than the face, fix the hood so it actually sits in the
+    head"): the cowl drawn in round his head: its crown 4 cm over his own (it was 19), its sides 2.5 cm off his ears (7), its
+    back 4 cm off his skull (19), the brim 4 cm forward of his brow, the cloth falling from the nape to the hem on the mantle
+    (fit(); the game no longer draws the Head bone small to shrink it: core/player/wanderer_layers.gd). Drawn in, its sides
+    met the coat's shoulders (G_Coat stands bare as a cone from the mantle's top to the neck; the wide dome hid that the
+    wall's sides dived through it): the wall rides FIT_COAT over the coat where it is bare and ends just inside the coat
+    where the coat goes under the mantle (the hood is the robe's own wool: it lies on the robe's collar and ends in it, none
+    of it lies on the mantle or crosses it; Luke, 9 Dec: "why is the hood not connect as one piece to the robe"), and in
+    back() the cloth on the coat takes the coat's skin weights (the shoulder's and the arm's), all round from SEAT_AT;
   * under: every vertex of an inner wall that stood outside the outer wall, or nearer under it than GAP, set GAP under it, and
     any inner face still coming through (the facets differ) set deeper; rims and the wall's own pleats are left.
 The geometry goes back into the glb through tools/blender/glb_splice.py (as reduce_glb.py does it): skeleton, skin, materials
@@ -43,6 +52,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,9 +93,52 @@ FINE = 0.055                           # m: an edge of the outer wall's back lon
 COARSE = 0.12                          # while any there is longer than this (as cut 4.5x: 0.22; cut finer: 0.07)
 SEAT = 0.22                            # m: the outer wall's back this near over its bottom edge goes with the mantle it sits on
 EVEN_AT = (-0.02, 0.07)                # the outer wall is evened from here (not at all) to here and behind (all of it), by Blender y
+SEAT_AT = (-0.13, -0.04)               # and its hem goes with the mantle from here to here and behind (9 Dec: it was EVEN_AT, and the
+                                       # collar's share ends at FRONT[0]: beside his ears neither held the hem, the Head lifted it off
+                                       # the shoulders and the coat showed under it as an arch)
 EVEN_ROUNDS = 14                       # pairs of evening steps (toward the neighbours' middle and back out)
-WOOL = (188, 42, 291, 237)             # the wool's patch in the cloth atlas (texels: x, y, along the cloth, across it) and
+# the fit (Luke, 9 Dec: "why is the hood of the wanderer so much higher than the face, fix the hood so it actually sits in the
+# head"). Measured at rest: the cowl's crown stood 19 cm over his own, its back 19 cm behind his skull, its sides 7 cm off each
+# ear, the opening 42 cm tall for a 23 cm face: a dome for a head twice his (the game drew it at 0.85, the Head bone posed
+# small: still 14 cm over the crown; that pose is gone).
+SKULL = Vector((0.0, -0.048, 1.70))    # his skull's middle at rest, at the ears' height, and its half sizes: across, front to
+SKULL_R = (0.097, 0.108, 0.105)        # back, up (G_BodyHead and G_Hair: ears 0.097, brow -0.155, nape 0.061, crown 1.805)
+FIT_OFF = 0.012                        # m: the cloth lies this far off the skull, and keeps
+FIT_KEEP = (0.15, 0.35)                # this share of the room it had (crown 4 cm, sides 2.5, nape 4), or this share at the brim
+                                       # (it stands 4 cm forward of the brow, its top at the crown's height: at 0.45 the opening
+                                       # reached as high as the hood itself, 30 cm of black for a 23 cm face)
+FIT_Z = (1.44, 1.68)                   # none of it at the hem (it lies on the mantle), all of it from the ears up: between them
+                                       # the cloth falls from the nape to the shoulders
+FIT_DONE = 0.08                        # m: a crown this near over the skull's is fitted (as built 0.19, fitted 0.04)
+FIT_COAT = 0.015                       # m: the cloth stays this far over the coat's shoulders (G_Coat stands as a cone from the
+                                       # mantle's top, 1.53 m, to its neck, 1.64 m, 20 to 9 cm wide: drawn in, the hood's sides
+                                       # cut through it and it showed as a lump on each side; the hood's faces span it, so not CLEAR)
+WOOL = (690, 1604, 150, 70)            # the hood's patch in the cloth atlas (texels: x, y, along the cloth, across it): a flat piece of
+                                       # the mantle's own wool (0.281 0.133 0.190 against the mantle's 0.275 0.129 0.184 on the shoulders;
+                                       # albedo, normal and AO flat: a patch 80 texels lower carries an AO smudge, a dark panel on the
+                                       # hood's back). Was the skirt's crimson (188, 42, 291, 237): the hood stood crimson on the purple
+                                       # mantle (Luke, 9 Dec: "why is the hood not connect as one piece to the robe")
 WOOL_PXM = 291 / 0.92                  # its texels a metre (tools/blender/aaa/wanderer_skirt.py TILE_CLOTH, CLOTH_PXM)
+MELT_Z = (1.62, 1.70)                  # m: the wall below the first is smoothed all through, above the second not at all (the dome stays)
+MELT_ITERS = 6                         # rounds of smoothing (each vertex half way to the mean of its neighbours), the edge along itself
+MELT_FLARE = 0.05                      # m: from its bottom edge the wall goes from lying on the cloth under it (zero thickness) to its own height
+MELT_FLUSH = 0.001                     # m: the bottom edge lies this far over the cloth
+MELT_EDGE = 0.03                       # m: the bottom edge is cut (twice at most) until none of its edges is longer: it follows the cloth
+MELT_DOWN = 10                         # steps of 6 mm a bottom edge on the bare coat goes on down its cone, to the mantle
+SKIRT_Y = 0.212                        # the back's hem lies on the mantle from this Blender y down its roll (it lay at 0.16-0.19): the mantle's atlas
+                                       # has a baked dark band there (y 0.15-0.205: albedo 6-15 % under the hood's wool, AO 0.78 against 0.9),
+                                       # a flat edge under a hem that lay on it; from 0.21 its texels are the wool's own (albedo 0.28, AO 0.93)
+SKIRT_X = (0.12, 0.20)                 # |x|: the whole width of it inside the first, none from the second (the hem there is on the shoulders)
+SKIRT_MIN = 0.008                      # m: no back hem vertex stays where it is (the tab at the middle of the back lay at 0.21 already), and
+                                       # the skirt ends where its reach would be less
+SKIRT_ROW = 0.008                      # m: a row of it: the mantle rolls over its edge there (a radius of 3 cm), and
+                                       # a flat triangle across a roll lets the cloth under it through
+SKIRT_FLUSH = 0.002                    # m: its rows lie this far over the cloth (not MELT_FLUSH): a flat triangle across the roll sags 1 mm under it
+TOGGLE = (0.09, (-0.22, -0.11), (1.48, 1.55))   # the cloak's toggle at the throat in G_Gear (|x|, y, z): two cord loops and a bar
+TOGGLE_IN = 0.03                       # m: set this far inside the mantle's cloth (it read as dark chips on the one smooth cloth)
+STRAP = (0.12, 0.30, 1.46)             # the baldric over his left shoulder in G_Gear (|x| from, to; z over): its top, front and back, stood
+                                       # 5 mm through the mantle at the hood's hem (a dark piece with pale stitches); within STRAP_UNDER of
+STRAP_UNDER = 0.02                     # the cloth or over it, it goes TOGGLE_IN inside it (the strap runs under the mantle, as it does lower down)
 ATLAS = 2048
 
 
@@ -125,6 +178,19 @@ class Body:
             if p.normal.dot((p.center - CHEST).normalized()) > 0.2:
                 self.polys.append(tuple(p.vertices))
         self.tree = BVHTree.FromPolygons(self.co, [list(p) for p in self.polys])
+        vn = [Vector() for _ in me.vertices]       # the cloth's shading normals at its corners, a vertex's mean (what the engine lights)
+        for p in me.polygons:
+            for li in p.loop_indices:
+                vn[me.loops[li].vertex_index] += Vector(me.corner_normals[li].vector)
+        self.vn = [v.normalized() if v.length > 1e-9 else Vector((0.0, 0.0, 1.0)) for v in vn]
+
+    def snormal(self, p):
+        """the cloth's smooth shading normal at the nearest place to p"""
+        q, _n, i, _d = self.tree.find_nearest(p)
+        tri = self.polys[i][:3]
+        w = poly_3d_calc([self.co[k] for k in tri], q)
+        n = sum((self.vn[k] * x for k, x in zip(tri, w)), Vector())
+        return n.normalized() if n.length > 1e-9 else self.vn[tri[0]]
 
     def clear(self, p):
         """(how far p is over the cloth (+) or inside it (-), the nearest place on it, the cloth's normal there, its skin weights there)"""
@@ -640,7 +706,7 @@ class Hood:
         self.log["stood_out_most_mm"] = round(worst * 1000, 1)
 
     # ---------------------------------------------------------------------------------------------------- the back
-    def back(self, fine=2, body=None):
+    def back(self, fine=2, body=None, coat=None):
         """The hood's back as smooth cloth with nothing under it to show (W96, 2 Dec). Three things made it read wrong: the walls
         under the outer one (the cloth's inner wall, the lining's two) kept coming through it as flecks whatever was set under
         (their facets differ, each level of detail's differently); the outer wall itself was 280 triangles for the whole hood
@@ -667,7 +733,8 @@ class Hood:
             o = stat.setdefault(self.piece.get(f, -1), [0.0, 0.0])
             o[0] += a
             o[1] += a * f.normal.dot(_out_dir(f.calc_center_median()))
-        band = {c for c, (a, o) in stat.items() if a < BAND_A and a > 0.02 and o > 0.5 * a}
+        # (over 0.01 m2: a fitted hood's bands are 0.021, a loose rim quad under 0.003; 0.02 was a hair under the fitted bands)
+        band = {c for c, (a, o) in stat.items() if a < BAND_A and a > 0.01 and o > 0.5 * a}
         dead = [f for f in bm.faces if f not in outer and self.piece.get(f, -1) not in band]
         self.log["back_out"] = len(dead)
         if dead:
@@ -728,18 +795,10 @@ class Hood:
         self.log["back_moved_mm"] = round(moved * 1000, 1)
         # the wool's patch: up the cloth by height, across it by the way round from the middle of the back (both halves the same)
         x0, y0, tw, th = WOOL
-        lo = min(v.co.z for f in outer for v in f.verts)
         on = lambda uv: x0 - 1 <= uv.x * ATLAS <= x0 + tw + 1 and y0 - 1 <= uv.y * ATLAS <= y0 + th + 1
         laid = 0
         if not all(on(l[self.uv].uv) for f in outer for l in f.loops):
-            reach = max(math.atan2(abs(v.co.x), v.co.y - HEAD.y) * math.hypot(v.co.x, v.co.y - HEAD.y) for f in outer for v in f.verts)
-            ky = min(WOOL_PXM, (th - 8.0) / max(reach, 1e-6))          # (the widest way round fits the patch's width)
-            for f in outer:
-                for l in f.loops:
-                    q = l.vert.co
-                    arc = math.atan2(abs(q.x), q.y - HEAD.y) * math.hypot(q.x, q.y - HEAD.y)
-                    l[self.uv].uv = ((x0 + 6.0 + (q.z - lo) * WOOL_PXM) / ATLAS, (y0 + 4.0 + arc * ky) / ATLAS)
-                laid += 1
+            laid = self._lay(outer)
         self.log["back_laid"] = laid
         # (4) the back's hem sits on the mantle and stays there: the wall's lowest hand's width behind his ears takes the mantle's own
         # skin weights where it lies on it, more toward the edge (it was the Head's and the Jaw's all the way down: a bowed head lifted
@@ -757,7 +816,7 @@ class Hood:
                     k = sect(v.co)
                     hem[k] = min(hem.get(k, 9.0), v.co.z)
             for v in {v for f in outer for v in f.verts}:
-                sh = _smooth(EVEN_AT[0], EVEN_AT[1], v.co.y) * _smooth(hem[sect(v.co)] + SEAT, hem[sect(v.co)] + 0.01, v.co.z)
+                sh = _smooth(SEAT_AT[0], SEAT_AT[1], v.co.y) * _smooth(hem[sect(v.co)] + SEAT, hem[sect(v.co)] + 0.01, v.co.z)
                 if sh < 0.02:
                     continue
                 old = {names[g]: x for g, x in v[dl].items()}
@@ -765,6 +824,10 @@ class Hood:
                 tot = sum(own.values())
                 own = {k: x / tot for k, x in own.items()} if tot > 1e-6 else dict(old)
                 _c, _q, _n, wts = body.clear(v.co)
+                if coat is not None:               # (9 Dec) over the coat's bare shoulder it goes with the coat: that is the
+                    cc, cq, _cn, cw = coat.clear(v.co)      # shoulder's and the arm's where the mantle beside it is the chest's, and
+                    if cc <= 0.0 or (cc < _c and body.clear(cq)[0] > 0.0):   # with the arms down the hem tented off the shoulder
+                        wts = cw                            # (so does what ends inside the coat: it is part of the collar)
                 mix = {}
                 for k in set(own) | set(wts):
                     mix[k] = own.get(k, 0.0) * (1.0 - sh) + wts.get(k, 0.0) * sh
@@ -785,7 +848,7 @@ class Hood:
             rim = [v for v in {v for f in outer for e in f.edges if self._open(e) for v in e.verts} if v.co.y > EVEN_AT[1]]
             off = sorted(body.clear(v.co)[0] for v in rim)
             self.log["back_rim_mm"] = round(1000.0 * off[len(off) // 2], 1) if rim else None
-            if rim and off[len(off) // 2] > -(SINK - 0.004):         # (a hem tucked less than SINK, less 4 mm, is tucked again)
+            if rim and coat is None and off[len(off) // 2] > -(SINK - 0.004):   # (a hem tucked less than SINK, less 4 mm, is tucked again; with the coat given melt() has laid it flush, no lip)
                 for v in {v for f in outer for v in f.verts}:
                     k = _smooth(EVEN_AT[0], EVEN_AT[1], v.co.y) * _smooth(hem[sect(v.co)] + 0.05, hem[sect(v.co)] + 0.004, v.co.z)
                     if k < 0.01:
@@ -799,6 +862,306 @@ class Hood:
                     v.co = v.co + d
                     seated += 1
         self.log["back_seated"] = seated
+
+    def _lay(self, outer):
+        """the outer wall on the wool's patch: up the cloth by height, across it by the way round from the middle of the back"""
+        x0, y0, _tw, th = WOOL
+        lo = min(v.co.z for f in outer for v in f.verts)
+        reach = max(math.atan2(abs(v.co.x), v.co.y - HEAD.y) * math.hypot(v.co.x, v.co.y - HEAD.y) for f in outer for v in f.verts)
+        ky = min(WOOL_PXM, (th - 8.0) / max(reach, 1e-6))          # (the widest way round fits the patch's width)
+        for f in outer:
+            for l in f.loops:
+                q = l.vert.co
+                arc = math.atan2(abs(q.x), q.y - HEAD.y) * math.hypot(q.x, q.y - HEAD.y)
+                l[self.uv].uv = ((x0 + 6.0 + (q.z - lo) * WOOL_PXM) / ATLAS, (y0 + 4.0 + arc * ky) / ATLAS)
+        return len(outer)
+
+    # ---------------------------------------------------------------------------------------------------- the fit
+    def fit(self, body=None, coat=None):
+        """The cowl drawn in round his head (9 Dec; the numbers are at SKULL above). Every place on the outer wall moves along its
+        line from the skull's middle (from the head's axis below the ears: cloth hangs from the widest of the skull, it does not
+        follow the neck in) until its room over the skull is FIT_OFF and a share of what it was: the dome keeps its shape, a
+        size smaller; the brim keeps more, the hem none (FIT_Z). The trim bands move the same way and stay as high over the wall as
+        they lay, nothing moves nearer the mantle than CLEAR or the coat's shoulders than FIT_COAT, and the moved cloth takes its own smooth normals, its
+        weave by where it now is and the wool's patch again (the texels a metre stay). A fitted hood is left."""
+        bm = self.bm
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        outer = {f for f in self.outer if f.is_valid}
+        wall = {v for f in outer for v in f.verts}
+
+        def room(p):
+            """(the way out from the skull's middle, or from the head's axis below it; how far p is off the skull that way)"""
+            d = p - Vector((SKULL.x, SKULL.y, min(p.z, SKULL.z)))
+            r = d.length
+            if r < 1e-6:
+                return Vector((0.0, 0.0, 1.0)), 0.0
+            u = d / r
+            return u, r - 1.0 / math.sqrt((u.x / SKULL_R[0]) ** 2 + (u.y / SKULL_R[1]) ** 2 + (u.z / SKULL_R[2]) ** 2)
+
+        # (the crown: the wall's vertex nearest over the skull's middle; the highest one is toward the brim, which keeps more room)
+        crown = lambda: room(min((v for v in wall if v.co.z > SKULL.z + 0.05), key=lambda v: math.hypot(v.co.x, v.co.y - SKULL.y)).co)[1]
+        self.log.update(fit=0, fit_most_mm=0.0, fit_held=0, fit_seated=0, fit_crown_mm=round(crown() * 1000.0, 1))
+        if crown() <= FIT_DONE:
+            return
+
+        def move(p):
+            u, g = room(p)
+            keep = FIT_KEEP[0] + (FIT_KEEP[1] - FIT_KEEP[0]) * _smooth(0.2, 0.8, -u.y)
+            g2 = FIT_OFF + keep * g
+            return u * ((g2 - g) * _smooth(FIT_Z[0], FIT_Z[1], p.z)) if g2 < g else Vector()
+
+        # a trim band's row that lies on the wall keeps its height over it (2-4 mm: moved as the wall is, it would lie a fifth as
+        # high and flicker in it); its other row stands in the opening, 4-8 cm past the wall's own edge, and only moves
+        vi = {v: i for i, v in enumerate(wall)}
+        over = {}
+        tree = BVHTree.FromPolygons([v.co.copy() for v in vi], [[vi[v] for v in f.verts] for f in outer])
+        for v in bm.verts:
+            if v not in wall:
+                q, n, _i, _d = tree.find_nearest(v.co)
+                up = (v.co - q).dot(n)
+                if ((v.co - q) - n * up).length < 0.002:
+                    over[v] = up
+        held = 0
+        was = {}
+        bm.normal_update()
+        faced = {f: f.normal.copy() for f in bm.faces}
+        seated = 0
+        for v in bm.verts:
+            d = move(v.co)
+            for cloth, off in ((body, CLEAR), (coat, FIT_COAT)):   # (the mantle, then the coat over it: no nearer than this, or than it was)
+                if cloth is None or d.length < 1e-5:
+                    continue
+                least = min(off, cloth.clear(v.co)[0])
+                if cloth.clear(v.co + d)[0] < least:
+                    lo, hi = 0.0, 1.0
+                    for _k in range(6):
+                        mid = (lo + hi) * 0.5
+                        lo, hi = (mid, hi) if cloth.clear(v.co + d * mid)[0] >= least else (lo, mid)
+                    d = d * lo
+                    held += 1
+            if v in wall and body is not None and coat is not None:
+                # the neckline (Luke, 9 Dec: "why is the hood not connect as one piece to the robe"): the hood is the robe's own
+                # wool, so it lies on the robe's collar and ends in it. Over the coat's bare shoulders the wall rides FIT_COAT
+                # off them; where the coat goes under the mantle the wall ends just inside the coat: none of it lies on the
+                # mantle as a loose skirt or crosses it. The lower front keeps its seat on the chest (collar(), FRONT)
+                q0 = v.co + d
+                c, q, n, _w = coat.clear(q0)
+                bare = body.clear(q)[0] > 0.0
+                k = 0.0 if bare else 1.0 - _smooth(FRONT[0], FRONT[1], q0.y)
+                q1 = q0 + n * (FIT_COAT - c) if bare and c < FIT_COAT else q0 + (q - n * 0.003 - q0) * k
+                if (q1 - q0).length > 1e-5:
+                    d = q1 - v.co
+                    seated += 1
+            if d.length < 1e-5:
+                continue
+            was[v] = v.co.copy()
+            v.co = v.co + d
+        tree = BVHTree.FromPolygons([v.co.copy() for v in vi], [[vi[v] for v in f.verts] for f in outer])
+        for v, up in over.items():
+            q, n, _i, _d = tree.find_nearest(v.co)
+            now = (v.co - q).dot(n)
+            if now < up:
+                was.setdefault(v, v.co.copy())
+                v.co = v.co + n * (up - now)
+        most = 0.0
+        for v, c in was.items():
+            d = v.co - c
+            most = max(most, d.length)
+            if self.uv2 is not None:
+                du = ((d.x + 0.6 * d.y) / WEAVE, d.z / WEAVE)
+                for l in v.link_loops:
+                    l[self.uv2].uv = (l[self.uv2].uv[0] + du[0], l[self.uv2].uv[1] + du[1])
+        bm.normal_update()
+        # (a sliver at the crown may turn over as the dome shrinks: a face still faces the way it did. Not the way out of the head:
+        # a trim band turns in round the brim, and its faces there were turned over and then taken for a wall under the hood)
+        turn = [f for f in bm.faces if f.normal.dot(faced[f]) < 0.0]
+        if turn:
+            bmesh.ops.reverse_faces(bm, faces=turn)
+            bm.normal_update()
+        vn = {}
+        for f in bm.faces:
+            for v in f.verts:
+                vn[v] = vn.get(v, Vector()) + f.normal * f.calc_area()
+        for v, c in was.items():
+            k = _smooth(0.0, 0.01, (v.co - c).length)
+            if vn[v].length > 1e-9:
+                for l in v.link_loops:
+                    l[self.cn] = Vector(l[self.cn]).lerp(vn[v].normalized(), k).normalized()
+        # (and a sliver of the wall that lay folded under its neighbours faces the way its corners' normals now do, as in back())
+        turn = [f for f in outer if f.normal.dot(sum((Vector(l[self.cn]) for l in f.loops), Vector())) < 0.0]
+        if turn:
+            bmesh.ops.reverse_faces(bm, faces=turn)
+            bm.normal_update()
+        self.melt(body, coat)
+        self.skirt(body)
+        outer = {f for f in self.outer if f.is_valid}          # (melt cut the bottom edge, skirt added to the wall: the wall as it is now)
+        wall = {v for f in outer for v in f.verts}
+        self._lay(outer)
+        self.log.update(fit=len(was), fit_most_mm=round(most * 1000.0, 1), fit_held=held, fit_seated=seated, fit_crown_mm=round(crown() * 1000.0, 1))
+
+    def skirt(self, body):
+        """The back's hem on down the mantle (Luke, 9 Dec: a faint crease where its hem lies; the cause is in SKIRT_Y). Run after melt()
+        has laid the edge on the cloth: from each hem vertex of the back rows of triangles go down the mantle's roll, SKIRT_ROW apart, to
+        the line at SKIRT_Y, lying SKIRT_FLUSH over it with the cloth's own shading normals. The tab of the hem at the middle of the back
+        (it hung 3 cm lower than the rest, its long triangles under the roll let the mantle through) is first drawn up to the rest's line.
+        Not in the levels of detail (the crease is a close view's, and their edges are not all on the cloth)."""
+        bm = self.bm
+        walks = self.outer_edge()
+        if body is None or "_LOD" in self.ob.name or not walks:
+            return
+        walk = min(walks, key=lambda w: sum(v.co.z for v in w) / len(w))
+
+        def lay(v, y, up):
+            """v on the mantle at (its x, y), UP over it, as the cloth lying there is shaded and woven"""
+            hit = body.tree.ray_cast(Vector((v.co.x, y, 1.9)), Vector((0.0, 0.0, -1.0)))
+            p = hit[0] + hit[1] * up if hit[0] is not None else Vector((v.co.x, y, v.co.z))
+            d = p - v.co
+            for l in v.link_loops:
+                l[self.cn] = body.snormal(p)
+                if self.uv2 is not None:
+                    l[self.uv2].uv = (l[self.uv2].uv[0] + (d.x + 0.6 * d.y) / WEAVE, l[self.uv2].uv[1] + d.z / WEAVE)
+            v.co = p
+
+        back = [v for v in walk if v.co.y > 0.1 and abs(v.co.x) < SKIRT_X[0]]
+        tab = [v for v in back if v.co.y > SKIRT_Y - 0.015]
+        for v in tab if len(tab) < len(back) else []:
+            lay(v, max(u.co.y for u in back if u not in tab), MELT_FLUSH)
+        reach = {v: max(SKIRT_Y - v.co.y, SKIRT_MIN) * (1.0 - _smooth(SKIRT_X[0], SKIRT_X[1], abs(v.co.x))) for v in walk if v.co.y > 0.1}
+        edges = [e for i, v in enumerate(walk) for e in [bm.edges.get((v, walk[(i + 1) % len(walk)]))]
+                 if e is not None and min(reach.get(u, 0.0) for u in e.verts) >= SKIRT_MIN]
+        if not edges:
+            return
+        rows = math.ceil(max(reach.get(u, 0.0) for e in edges for u in e.verts) / SKIRT_ROW)
+        root = {u: u for e in edges for u in e.verts}      # the hem vertex each row's vertex comes from
+        for u in root:
+            lay(u, u.co.y, SKIRT_FLUSH)                    # (the old hem is inside the wall now: its long chords sag 1 mm under the roll)
+        tris = []
+        for j in range(1, rows + 1):
+            at = {tuple(u.co): u for e in edges for u in e.verts}
+            geom = bmesh.ops.extrude_edge_only(bm, edges=edges)["geom"]
+            new = [g for g in geom if isinstance(g, bmesh.types.BMVert)]
+            for v in new:
+                r = root[v] = root[at[tuple(v.co)]]
+                lay(v, r.co.y + reach[r] * j / rows, SKIRT_FLUSH)
+            tris += bmesh.ops.triangulate(bm, faces=[g for g in geom if isinstance(g, bmesh.types.BMFace)])["faces"]
+            nv = set(new)
+            edges = [g for g in geom if isinstance(g, bmesh.types.BMEdge) and all(v in nv for v in g.verts)]
+        self.outer.update(tris)
+        for f in tris:
+            self.piece[f] = self.outer_c
+        bm.normal_update()
+        turn = [f for f in tris if f.normal.dot(sum((Vector(l[self.cn]) for l in f.loops), Vector())) < 0.0]
+        if turn:
+            bmesh.ops.reverse_faces(bm, faces=turn)
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.faces.index_update()
+        self.log["skirt"] = (len(tris), rows)
+
+    def melt(self, body, coat):
+        """One smooth cloth with the robe (Luke, 9 Dec: "but its not one smooth fabric?"): the wall below MELT_Z is smoothed (the
+        pleats, the front's crease and the hem's teeth go), and its bottom edge lies on the cloth under it, MELT_FLUSH over it, the
+        wall going from zero thickness there to its own height over MELT_FLARE: no lip of the mantle over it, no edge of it on the
+        mantle. The cloth under a place is the coat where that is bare there, else the mantle (as the seat in fit() has it).
+        The edge's corners take that cloth's own shading normal, the flare's less and less: the lighting has no line to show."""
+        bm = self.bm
+        if body is None or coat is None:
+            return
+        for _pass in range(2):                     # (the bottom edge was 42 chords of 3-6 cm: each cut where it hung off the cloth)
+            walks = self.outer_edge()
+            if not walks:
+                return
+            walk = min(walks, key=lambda w: sum(v.co.z for v in w) / len(w))
+            long = [e for e in (bm.edges.get((v, walk[(i + 1) % len(walk)])) for i, v in enumerate(walk)) if e is not None and e.calc_length() > MELT_EDGE]
+            if not long:
+                break
+            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+            self.walls()
+            bm.verts.ensure_lookup_table()
+            bm.edges.ensure_lookup_table()
+            bm.faces.ensure_lookup_table()
+            bm.faces.index_update()
+        outer = {f for f in self.outer if f.is_valid}
+        wall = {v for f in outer for v in f.verts}
+        walks = self.outer_edge()
+        if not walks:
+            return
+        hem_walk = min(walks, key=lambda w: sum(v.co.z for v in w) / len(w))
+        hem = set(hem_walk)
+        rim = {v for w in walks for v in w} - hem
+        nb = {v: [e.other_vert(v) for e in v.link_edges if e.other_vert(v) in wall] for v in wall}
+        free = [v for v in wall if v not in hem and v not in rim and nb[v] and v.co.z < MELT_Z[1]]
+        mix = {v: 1.0 - _smooth(MELT_Z[0], MELT_Z[1], v.co.z) for v in free}
+        was = {v: v.co.copy() for v in wall}
+        for _k in range(MELT_ITERS):
+            new = {v: v.co + (sum((u.co for u in nb[v]), Vector()) / len(nb[v]) - v.co) * (0.5 * mix[v]) for v in free}
+            for v, q in new.items():
+                v.co = q
+        for v in hem_walk:                         # (a bottom edge over the bare coat goes on down the cone: the coat showed under it)
+            for _k in range(MELT_DOWN):
+                _c, q, nn, _w = coat.clear(v.co)
+                t = Vector((0.0, 0.0, -1.0)) + nn * nn.z
+                if body.clear(q)[0] <= 0.0 or t.length < 1e-4:
+                    break
+                v.co = q + nn * MELT_FLUSH + t.normalized() * 0.006
+        n = len(hem_walk)
+        for _k in range(MELT_ITERS):
+            pts = [v.co.copy() for v in hem_walk]
+            for i, v in enumerate(hem_walk):
+                v.co = pts[i] + ((pts[i - 1] + pts[(i + 1) % n]) * 0.5 - pts[i]) * 0.5
+        kd = KDTree(n)
+        for i, v in enumerate(hem_walk):
+            kd.insert(v.co, i)
+        kd.balance()
+        under = {}                                 # vertex -> (the cloth's normal under it, the share of that normal it takes)
+        for v in wall:
+            if v in rim:
+                continue
+            s = 0.0 if v in hem else _smooth(0.0, MELT_FLARE, kd.find(v.co)[2])
+            c, q, nn, _w = coat.clear(v.co)
+            base, qn = (coat, nn) if body.clear(q)[0] > 0.0 else (body, None)
+            if base is body:
+                c, q, nn, _w = body.clear(v.co)
+            if c > 0.08 or c < -0.08:
+                continue
+            full = FIT_COAT if base is coat else CLEAR
+            floor = MELT_FLUSH + (full - MELT_FLUSH) * s
+            h = max(floor, MELT_FLUSH + max(c - MELT_FLUSH, 0.0) * s) if s < 1.0 else max(c, floor)
+            v.co = v.co + nn * (h - c)
+            if s < 1.0:
+                under[v] = (base, 1.0 - s)
+        bm.normal_update()
+        vn = {}
+        for f in bm.faces:
+            for v in f.verts:
+                vn[v] = vn.get(v, Vector()) + f.normal * f.calc_area()
+        most = 0.0
+        for v in wall:
+            d = v.co - was[v]
+            if d.length < 1e-6:
+                continue
+            most = max(most, d.length)
+            if self.uv2 is not None:
+                du = ((d.x + 0.6 * d.y) / WEAVE, d.z / WEAVE)
+                for l in v.link_loops:
+                    l[self.uv2].uv = (l[self.uv2].uv[0] + du[0], l[self.uv2].uv[1] + du[1])
+            k = _smooth(0.0, 0.01, d.length)
+            if vn[v].length > 1e-9:
+                for l in v.link_loops:
+                    l[self.cn] = Vector(l[self.cn]).lerp(vn[v].normalized(), k).normalized()
+        for v, (base, share) in under.items():
+            mn = base.snormal(v.co)
+            for l in v.link_loops:
+                if l.face in outer:
+                    l[self.cn] = Vector(l[self.cn]).lerp(mn, share).normalized()
+        turn = [f for f in outer if f.normal.dot(sum((Vector(l[self.cn]) for l in f.loops), Vector())) < 0.0]
+        if turn:
+            bmesh.ops.reverse_faces(bm, faces=turn)
+            bm.normal_update()
+        self.log["melt_mm"] = round(most * 1000.0, 1)
 
     # ---------------------------------------------------------------------------------------------------- the collar
     def collar(self, body):
@@ -894,7 +1257,37 @@ class Hood:
         me.update()
 
 
-def fix(ob, body=None, force=False):
+def hide_gear(body):
+    """The cloak's toggle at the throat (G_Gear and its two levels: two cord loops of small tiles and a bar) and the baldric's top
+    over his left shoulder (STRAP) set TOGGLE_IN inside the mantle's cloth: on the one smooth cloth of hood and mantle they read
+    as dark chips pasted on it (Luke, 9 Dec: "but its not one smooth fabric?"; the strap's top at the hem: "a strap buckle on each
+    shoulder"). The strap comes out from under the mantle at the chest, as it goes under it at the shoulder. Returns the meshes
+    changed; what is inside already is left (a second run does nothing)."""
+    done = []
+    if body is None:
+        return done
+    for name in ("G_Gear", "G_Gear_LOD1", "G_Gear_LOD2"):
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            continue
+        moved = 0
+        for v in ob.data.vertices:
+            c = v.co
+            toggle = abs(c.x) < TOGGLE[0] and TOGGLE[1][0] < c.y < TOGGLE[1][1] and TOGGLE[2][0] < c.z < TOGGLE[2][1]
+            strap = STRAP[0] < abs(c.x) < STRAP[1] and c.z > STRAP[2]
+            if toggle or strap:
+                d, q, n, _w = body.clear(c)
+                if d > (-0.01 if toggle else -STRAP_UNDER):
+                    v.co = q - n * TOGGLE_IN
+                    moved += 1
+        print("HOODFIX %s toggle and strap: %d vertices set %.0f mm inside the mantle" % (name, moved, TOGGLE_IN * 1000.0))
+        if moved:
+            ob.data.update()
+            done.append(name)
+    return done
+
+
+def fix(ob, body=None, force=False, coat=None):
     """one hood mesh; returns what was done. A hood whose seam is already sewn and whose collar is seated is left as it is (the
     walls under it were set then; --force looks at them again)."""
     h = Hood(ob)
@@ -908,12 +1301,26 @@ def fix(ob, body=None, force=False):
     h.log.update(moved=0, moved_most_mm=0.0, stood_out_most_mm=0.0, collar=0, collar_most_mm=0.0)
     if body is not None:
         h.collar(body)
-    h.back(fine=0 if "_LOD" in ob.name else 2, body=body)
+    h.fit(body, coat)                              # (before the back: its hem takes the mantle's weights by where the cloth then lies)
+    h.back(fine=0 if "_LOD" in ob.name else 2, body=body, coat=coat)
+    for _k in range(6 if h.log["fit"] else 0):     # (the hem's weights settle over a few looks once the cloth has moved: the next
+        first = dict(h.log)                        # run would find a few vertices more and write the file again)
+        h.back(fine=0, body=body, coat=coat)
+        again = h.log["back_seated"]
+        for k in ("back_out", "back_cut", "back_laid", "back_seated"):
+            h.log[k] += first[k]
+        if not again:
+            break
+    if h.log["fit"]:                               # (and the moved wall's normals looked at again, as the next run would)
+        first = (h.log["normals"], h.log["faces_turned"])
+        h.normals()
+        h.log["normals"] += first[0]
+        h.log["faces_turned"] += first[1]
     if h.new or h.log["collar"] or h.log["back_out"] or h.log["back_cut"] or force:
         h.under()
     h.log["tris"] = len(h.bm.faces)
     h.changed = bool(h.new or h.log["normals"] or h.log["faces_turned"] or h.log["moved"] or h.log["collar"] or h.log["recoloured"]
-                     or h.log["back_out"] or h.log["back_cut"] or h.log["back_laid"] or h.log["back_seated"])
+                     or h.log["back_out"] or h.log["back_cut"] or h.log["back_laid"] or h.log["back_seated"] or h.log["fit"])
     if h.changed:
         h.save()
     else:
@@ -935,10 +1342,12 @@ def main():
     if len(obs) != len(PARTS):
         raise SystemExit("HOODFIX: %s has no %s" % (o["glb"], [p for p in PARTS if p not in obs]))
     changed = []
+    fitted = False
     body = None if o["no_collar"] else Body(bpy.data.objects["G_Mantle"])
+    coat = None if o["no_collar"] else Body(bpy.data.objects["G_Coat"])
     for p in PARTS:
         before = open_edges(obs[p].data)
-        log, did = fix(obs[p], body, o["force"])
+        log, did = fix(obs[p], body, o["force"], coat)
         print("HOODFIX %s collar: %d vertices set down on the mantle (by up to %.1f mm); its bottom front edge was %s mm over the "
               "mantle (least, middle, most); %d outer faces off the lining's teal texels" % (
                   p, log["collar"], log["collar_most_mm"], log.get("collar_gap_mm"), log["recoloured"]))
@@ -950,10 +1359,15 @@ def main():
         print("HOODFIX %s back: %d faces of the pieces under the outer wall taken out; %d long edges of the outer "
               "wall's back halved and it evened (a vertex moved by up to %.1f mm); %d outer faces laid on the wool's patch; %d vertices of "
               "the back's hem given the mantle's weights (its edge's middle %s mm off the mantle)" % (p, log["back_out"], log["back_cut"], log["back_moved_mm"], log["back_laid"], log["back_seated"], log.get("back_rim_mm")))
+        print("HOODFIX %s fit: %d vertices drawn in round his head (by up to %.1f mm; %d held off the mantle or the coat, %d set on the coat's "
+              "collar or ended in it, the wall smoothed and its edge laid flush: up to %.1f mm; the back's skirt %s triangles, rows); its crown is %.1f mm over the skull's" % (p, log["fit"], log["fit_most_mm"], log["fit_held"], log["fit_seated"], log.get("melt_mm", 0.0), log.get("skirt"), log["fit_crown_mm"]))
         if log.get("turned_at"):
             print("HOODFIX   faces turned at (centre, mm2):", log["turned_at"])
         if did:
             changed.append(p)
+        fitted = fitted or bool(log["fit"])
+    if not o["no_collar"]:
+        changed += hide_gear(body)
     if not changed:
         print("HOODFIX: nothing to do")
         return
@@ -964,7 +1378,7 @@ def main():
     arm = next(x for x in bpy.context.scene.objects if x.type == 'ARMATURE')
     for x in bpy.context.selected_objects:
         x.select_set(False)
-    for x in [arm] + [obs[p] for p in changed]:
+    for x in [arm] + [bpy.data.objects[p] for p in changed]:
         x.hide_set(False)
         x.select_set(True)
     bpy.context.view_layer.objects.active = arm
@@ -977,7 +1391,8 @@ def main():
     with open(tmp, "rb") as f:
         new = f.read()
     os.remove(tmp)
-    glb, report = glb_splice.splice(old, new, only=set(changed))
+    # (a fitted hood is 15 cm lower on purpose: the splice's own gate is for a mesh that should not have changed size)
+    glb, report = glb_splice.splice(old, new, only=set(changed), skinned_tol=0.25 if fitted else 0.06)
     for r in report:
         print("HOODFIX splice:", r)
     if report:

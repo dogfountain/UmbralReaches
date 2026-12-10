@@ -94,8 +94,11 @@ func _process(d: float) -> void:
 		any += delta[k]
 	_prev = now
 	var ms := d * 1000.0
+	var t0 := Time.get_ticks_usec()
 	if suspects:
 		_scan(any > 0)
+		_lit_before = _lit_now
+		_lit_now = _lit_at_wanderer()
 	if not _lifted:
 		var cover := get_tree().get_first_node_in_group(&"loading_screen") != null
 		_saw_cover = _saw_cover or cover
@@ -130,6 +133,10 @@ func _process(d: float) -> void:
 			cam.global_position.snapped(Vector3.ONE * 0.1) if cam else Vector3.ZERO, _state() if suspects else ""])
 		if suspects:
 			_print_fresh()
+			# the watch's own cost lands in the NEXT frame's delta and is not in the tour's scripts column (10 Dec: on a compile
+			# frame the re-key of everything in view took ~40 ms at the bosses: the "50 ms frame after a compile" was this)
+			print("PSO~   lights on the wanderer: %s (the frame before: %s) | the watch itself %.1f ms" % [_lit_now, _lit_before,
+				float(Time.get_ticks_usec() - t0) / 1000.0])
 	elif slow and _compiled_last and _lines < 600:
 		_lines += 1
 		print("PSO. %s t %.2f frame %.1f ms SLOW (the frame after a compile)" % [where, _t, ms])
@@ -379,6 +386,32 @@ func _state() -> String:
 		("depth" if env.fog_mode == Environment.FOG_MODE_DEPTH else "exp") if env != null and env.fog_enabled else "off",
 		str(env.volumetric_fog_enabled) if env != null else "-", str(env.ambient_light_source) if env != null else "-",
 		str(env.reflected_light_source) if env != null else "-", omni, omni_sh, dp, spot, spot_sh, proj, soft, soft_sh]
+
+
+## The lights whose reach holds the wanderer (the per-instance colour-pass state of what stands by him: a size, a
+## projector, a shadow and its mode), and the environment's fog and sources; kept a frame back so a compile names a change.
+var _lit_now := ""
+var _lit_before := ""
+
+
+func _lit_at_wanderer() -> String:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	var cam := get_viewport().get_camera_3d()
+	if p == null or cam == null:
+		return "-"
+	var out := PackedStringArray()
+	for id in RenderingServer.instances_cull_aabb(AABB(p.global_position - Vector3.ONE * 2.0, Vector3.ONE * 4.0), cam.get_world_3d().scenario):
+		var l := instance_from_id(id) as Light3D
+		if l == null or not l.is_visible_in_tree() or l.light_energy <= 0.0:
+			continue
+		var omni := l is OmniLight3D
+		out.append("%s%s%s%s" % ["omni" if omni else "spot", " size" if l.light_size > 0.0 else "", " proj" if l.light_projector != null else "",
+			(" dp" if omni and (l as OmniLight3D).omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID else " shadow") if l.shadow_enabled else ""])
+	out.sort()
+	var env := cam.environment if cam.environment != null else get_viewport().find_world_3d().environment
+	if env != null:
+		out.append("env fog %s vol %s glow %s ssao %s ssr %s" % [env.fog_enabled, env.volumetric_fog_enabled, env.glow_enabled, env.ssao_enabled, env.ssr_enabled])
+	return ", ".join(out)
 
 
 func _print_fresh() -> void:

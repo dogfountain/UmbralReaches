@@ -24,7 +24,7 @@ func _ready() -> void:
 ## been seen twice (BossKit.phase_floor): the test's killing blow lifts both.
 func _slay(b: Enemy) -> void:
 	b._ward_t = 0.0
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b.take_hit(999.0)
 
 

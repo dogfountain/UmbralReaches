@@ -364,7 +364,7 @@ def audit_material(src):
 
 def render_sheet(objs, segs, lo, hi, png):
     sc = bpy.context.scene
-    sc.render.engine = 'BLENDER_EEVEE_NEXT'
+    sc.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in [e.identifier for e in sc.render.bl_rna.properties["engine"].enum_items] else 'BLENDER_EEVEE'   # (Blender 5 dropped _NEXT)
     try:
         sc.eevee.taa_render_samples = 4
     except AttributeError:

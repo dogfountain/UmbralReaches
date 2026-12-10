@@ -5,6 +5,11 @@ extends Node3D
 ## view. Per act it prints how much of the 15 m picture moves ("VSTUDIO <act> 15m motion x%") and writes a sheet.
 ##   godot --path . res://zz/villager_studio.tscn -- [--tag=x] [--only=hammer,heat]
 ## -> shots/villagers/<tag>_<act>.png (rows 1-2: 15 m, 16 frames --step s apart (0.25); rows 3-4: 5 m) ; "VSTUDIO done".
+## STALE FRAMES (the cause, 9 Dec): macOS stops drawing a window that is covered or hidden, but the main loop keeps running, so
+## `process_frame` fires and get_texture() hands back the last image that WAS drawn: sixteen copies of one pose, a "no motion"
+## reading. _shoot() therefore waits on Engine.get_frames_drawn() (frames actually drawn), not on process ticks, and after 3 s with
+## no draw it prints "VSTUDIO STALE" and the run ends non-zero in its log (grep it). The workaround for a covered window: keep it in
+## front (run through tools/run_capture.sh and leave the screen alone) or the sheet is not a sheet.
 const Cast := preload("res://core/life/village/village_cast.gd")
 const Villager := preload("res://core/life/village/villager.gd")
 const FRAMES := 16
@@ -17,6 +22,7 @@ var near := true               ## --near=0: the 15 m row only (half the time)
 const ONCE := {"quench": 4.6, "light": 5.0, "knock": 7.0}
 const SETTLE := 2.5
 var tag := "x"
+var stale := false             ## a draw never came (see the header)
 var only: PackedStringArray = []
 var cam: Camera3D
 var glow: OmniLight3D
@@ -157,13 +163,25 @@ func _spawn(job: Array) -> void:
 	cur = holder
 
 
+## Wait until `n` more frames have been drawn (see the header: a covered window processes without drawing).
+func _drawn(n: int) -> void:
+	var want := Engine.get_frames_drawn() + n
+	var t0 := Time.get_ticks_msec()
+	while Engine.get_frames_drawn() < want:
+		if Time.get_ticks_msec() - t0 > 3000:
+			if not stale:
+				stale = true
+				print("VSTUDIO STALE the window is not being drawn (covered or hidden): the frames below repeat one image")
+			return
+		await get_tree().process_frame
+
+
 func _shoot(dist: float, crop: Vector2i, up: int) -> Image:
 	var at := Vector3(0, 0.9, 0)
 	var a := deg_to_rad(-55.0)                    # from the front and the side (he faces -Z)
 	cam.global_position = Vector3(sin(a) * dist, 1.5, -cos(a) * dist)
 	cam.look_at(at)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await _drawn(2)
 	var im := get_viewport().get_texture().get_image()
 	var c := Vector2i(800, 450)
 	var r := im.get_region(Rect2i(c.x - crop.x / 2, c.y - crop.y / 2, crop.x, crop.y))
@@ -213,5 +231,5 @@ func _run() -> void:
 				var im: Image = (rows[ri] as Array)[i]
 				sheet.blit_rect(im, Rect2i(0, 0, im.get_width(), im.get_height()), Vector2i((i % 8) * 300, (ri * 2 + i / 8) * 380))
 		sheet.save_png(ProjectSettings.globalize_path("res://shots/villagers/%s_%s.png" % [tag, job[0]]))
-	print("VSTUDIO done")
-	get_tree().quit()
+	print("VSTUDIO done" if not stale else "VSTUDIO done (STALE: not a real film)")
+	get_tree().quit(1 if stale else 0)

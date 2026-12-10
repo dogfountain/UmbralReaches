@@ -13,6 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import glb_splice  # noqa: E402
+from reduce_lib import _islands, _inside_out, _corner_data, _restore_normals, counts, mend  # noqa: E402  (the mend lives with the export hook: it runs there too)
 
 SCRATCH = os.environ.get("TMPDIR", "/tmp")
 
@@ -24,104 +25,16 @@ def reset():
             blk.remove(x)
 
 
-def _islands(bm):
-    seen, out = set(), []
-    for f0 in bm.faces:
-        if f0 in seen:
-            continue
-        isl, stack = [], [f0]
-        seen.add(f0)
-        while stack:
-            f = stack.pop()
-            isl.append(f)
-            for e in f.edges:
-                for g in e.link_faces:
-                    if g not in seen:
-                        seen.add(g)
-                        stack.append(g)
-        out.append(isl)
-    return out
-
-
-def _inside_out(isl):
-    """A closed, consistently wound piece whose faces point into its own volume (negative signed volume): 1 Dec, the model
-    audit found whole lathed pots, crocks and cupboard boxes built inside out (props_rooms.py)."""
-    if any(len(e.link_faces) != 2 or not e.is_contiguous for f in isl for e in f.edges):
-        return False
-    c = isl[0].verts[0].co
-    vol = 0.0
-    for f in isl:
-        vs = [v.co - c for v in f.verts]
-        for k in range(1, len(vs) - 1):
-            vol += vs[0].dot(vs[k].cross(vs[k + 1]))
-    return vol < 0.0
-
-
-def counts(bm):
-    zero = sum(1 for f in bm.faces if f.calc_area() < 1e-10)
-    welded = bm.copy()                        # glTF splits vertices at hard edges: weld a copy to see seams and closed pieces
-    bmesh.ops.remove_doubles(welded, verts=welded.verts[:], dist=1e-5)
-    flipped = sum(1 for e in welded.edges if len(e.link_faces) == 2 and not e.is_contiguous)
-    inside = sum(len(i) for i in _islands(welded) if _inside_out(i))
-    welded.free()
-    return flipped, zero, inside
-
-
-def mend(me):
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    before = counts(bm)
-    if before == (0, 0, 0):
-        bm.free()
-        return before, before
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
-    # slivers whose three corners lie on a line (edges far longer than dist) survive the dissolve; a face of no area covers
-    # no pixels, so deleting it changes nothing drawn (lamp_niche kept 20 of 51, drowned_tower's collider 108)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-10], context='FACES_ONLY')
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)     # welded, so a piece's winding is judged across its hard edges
-    bm.normal_update()
-    keep = {f: f.normal.copy() for f in bm.faces}
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    seen = set()
-    for f0 in bm.faces:                       # each connected piece keeps the side most of it faced before
-        if f0 in seen:
-            continue
-        isl, stack = [], [f0]
-        seen.add(f0)
-        while stack:
-            f = stack.pop()
-            isl.append(f)
-            for e in f.edges:
-                for g in e.link_faces:
-                    if g not in seen:
-                        seen.add(g)
-                        stack.append(g)
-        s = sum(f.normal.dot(keep[f]) * f.calc_area() for f in isl if keep.get(f) is not None)
-        if s < 0.0:
-            bmesh.ops.reverse_faces(bm, faces=isl)
-    for isl in _islands(bm):                  # then a closed piece still pointing inward is turned right side out
-        if _inside_out(isl):
-            bmesh.ops.reverse_faces(bm, faces=isl)
-    after = counts(bm)
-    bm.to_mesh(me)
-    bm.free()
-    me.update()
-    return before, after
-
-
 def _dirs14():
     from mathutils import Vector
     d = [Vector(v) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
     return d + [Vector((x, y, z)).normalized() for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
 
 
-def outside(objs):
-    """--outside (1 Dec, the model audit): an OPEN piece (a mound, a band, a sheet) that the 14 audit directions see mostly from
-    behind is turned to face them: the cut and some builds left such pieces wound inward. Rays come from outside the model, so a
-    room's inner shell, seen only from inside, gets no votes and is never touched. Returns the object names changed."""
+def _scene_bvh(vis):
+    """(BVH of every face of the visible meshes in world space, (object name, polygon) per face, a ray's start distance)."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    vis = [o for o in objs if not o.name.lower().endswith("colonly") and "colonly" not in o.name.lower()]
     verts, polys, own = [], [], []
     for o in vis:
         mw = o.matrix_world
@@ -131,11 +44,104 @@ def outside(objs):
             polys.append([base + i for i in p.vertices])
             own.append((o.name, p.index))
     if not polys:
-        return []
-    bvh = BVHTree.FromPolygons(verts, polys)
+        return None, own, 0.0
     lo = Vector([min(v[k] for v in verts) for k in range(3)])
     hi = Vector([max(v[k] for v in verts) for k in range(3)])
-    rad = (hi - lo).length + 1.0
+    return BVHTree.FromPolygons(verts, polys), own, (hi - lo).length + 1.0
+
+
+def _fkeys(me):
+    """One key per polygon: its corners' positions to 0.1 mm, sorted (the mend welds and re-orders, so faces are matched by place)."""
+    import numpy as np
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = [tuple(c) for c in np.round(co.reshape(-1, 3), 4).tolist()]
+    lv = np.empty(len(me.loops), dtype=np.int64)
+    me.loops.foreach_get("vertex_index", lv)
+    ls = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", ls)
+    lt = np.diff(np.append(ls, len(lv)))             # (polygons' loops run in order)
+    lv = lv.tolist()
+    return [tuple(sorted(co[i] for i in lv[s:s + n])) for s, n in zip(ls.tolist(), lt.tolist())]
+
+
+def snapshot(me):
+    """{face key: normal} before the mend."""
+    return {k: p.normal.copy() for k, p in zip(_fkeys(me), me.polygons)}
+
+
+def keep_visible(objs, olds):
+    """The re-winding turns a minority patch to match the rest of its piece; where the rest is hidden stone (the overlapping blobs
+    of a sculpt, rift_rocks) it turned faces the audit's directions saw from the front (Shore2: back hits 1.8 -> 9.7 %). A turned
+    patch that the 14 directions now see mostly from behind is turned back. Returns the object names changed."""
+    vis = [o for o in objs if "colonly" not in o.name.lower()]
+    todo = []
+    for o in vis:
+        old = olds.get(o.name)
+        if old:
+            me = o.data
+            flip = [p.index for k, p in zip(_fkeys(me), me.polygons) if k in old and p.normal.dot(old[k]) < 0.0]
+            if flip:
+                todo.append((o, set(flip)))
+    if not todo:
+        return []
+    bvh, own, rad = _scene_bvh(vis)
+    changed = []
+    for o, flip in todo:
+        me = o.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        nm = o.matrix_world.to_3x3().inverted_safe().transposed()
+        back_to_old, seen = [], set()
+        for i0 in flip:                       # each connected patch of turned faces is judged on its own
+            if i0 in seen:
+                continue
+            patch, stack = [], [i0]
+            seen.add(i0)
+            while stack:
+                f = bm.faces[stack.pop()]
+                patch.append(f)
+                for e in f.edges:
+                    for g in e.link_faces:
+                        if g.index in flip and g.index not in seen:
+                            seen.add(g.index)
+                            stack.append(g.index)
+            front = back = 0.0
+            for f in sorted(patch, key=lambda f: -f.calc_area())[:80]:
+                c = o.matrix_world @ f.calc_center_median()
+                n = (nm @ f.normal).normalized()
+                for d in _dirs14():
+                    hit = bvh.ray_cast(c + d * rad, -d, 2.0 * rad)
+                    if hit[0] is None or own[hit[2]] != (o.name, f.index):
+                        continue
+                    if n.dot(d) > 0.02:
+                        front += f.calc_area()
+                    elif n.dot(d) < -0.02:
+                        back += f.calc_area()
+            if back > front:
+                back_to_old += patch
+        if back_to_old:
+            held = _corner_data(me)
+            bmesh.ops.reverse_faces(bm, faces=back_to_old)
+            bm.to_mesh(me)
+            me.update()
+            _restore_normals(me, held)
+            changed.append(o.name)
+            print("KEEPVIS %s: %d turned faces put back (seen from the front before)" % (o.name, len(back_to_old)))
+        bm.free()
+    return changed
+
+
+def outside(objs):
+    """--outside (1 Dec, the model audit): an OPEN piece (a mound, a band, a sheet) that the 14 audit directions see mostly from
+    behind is turned to face them: the cut and some builds left such pieces wound inward. Rays come from outside the model, so a
+    room's inner shell, seen only from inside, gets no votes and is never touched. Returns the object names changed."""
+    vis = [o for o in objs if not o.name.lower().endswith("colonly") and "colonly" not in o.name.lower()]
+    bvh, own, rad = _scene_bvh(vis)
+    if bvh is None:
+        return []
     changed = []
     for o in vis:
         me = o.data
@@ -185,9 +191,11 @@ def outside(objs):
                 if bk >= 2 and fr == 0:
                     flip.append(f.index)
         if flip:
+            held = _corner_data(me)
             bmesh.ops.reverse_faces(bm, faces=[bm.faces[i] for i in flip])
             bm.to_mesh(me)
             me.update()
+            _restore_normals(me, held)
             changed.append(o.name)
             print("OUTSIDE %s: %d faces turned to face out" % (o.name, len(flip)))
         bm.free()
@@ -300,15 +308,19 @@ def do_file(path, outside_pass=False):
         return
     reset()
     bpy.ops.import_scene.gltf(filepath=path, import_shading='NORMALS', import_scene_extras=True, merge_vertices=True)
-    changed = []
+    changed, olds = [], {}
     for o in bpy.context.scene.objects:
         if o.type != 'MESH':
             continue
+        if "colonly" not in o.name.lower():
+            olds[o.name] = snapshot(o.data)
         b, a = mend(o.data)
         if b != a or o.name in need:
             changed.append(o.name)
             print("MEND %s %s flipped %d -> %d, zero-area %d -> %d, inside out %d -> %d" % (os.path.basename(path), o.name, b[0], a[0],
                                                                                           b[1], a[1], b[2], a[2]))
+    changed += [n for n in keep_visible([o for o in bpy.context.scene.objects if o.type == 'MESH'], olds) if n not in changed]
+    olds.clear()
     if outside_pass:
         changed += [n for n in outside([o for o in bpy.context.scene.objects if o.type == 'MESH']) if n not in changed]
     if strays_pass:

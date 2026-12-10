@@ -172,6 +172,11 @@ def lathe(P, key, c, profile, seg, rot=0.0, cap_top=True, cap_bot=False, lean=0.
                 pass
 
 
+def band(P, key, c, r, h, seg, rot=0.0, t=0.008):
+    """A closed ring (a collar, a rail): a rectangle swept round, `t` thick, so no open rim shows its inside."""
+    lathe(P, key, c, [(r, -h), (r, h), (r - t, h), (r - t, -h), (r, -h)], seg, rot=rot, cap_top=False, smooth=False)
+
+
 def torus(P, key, c, R, r, nmaj=6, nmin=4, yaw=0.0):
     """A ring standing in the XY plane (faces the viewer at +z), turned `yaw` about y."""
     bm = P.of(key)
@@ -248,11 +253,11 @@ def lantern(P, ring, glass_r=0.092):
     for sx in (-1, 1):
         for sz in (-1, 1):
             bar(P, "iron", (x + sx * 0.098, y - 0.4, z + sz * 0.098), (x + sx * 0.104 + rg.uniform(-0.004, 0.004), y - 0.105, z + sz * 0.104), 0.028, 0.028, 1.0)
-    lathe(P, "iron", (x, y - 0.27, z), [(0.152, -0.009), (0.152, 0.009)], 4, rot=math.pi / 4, cap_top=False)
+    band(P, "iron", (x, y - 0.27, z), 0.152, 0.009, 4, rot=math.pi / 4)
     # foot: a plate, a cup beneath, three little feet
     lathe(P, "iron", (x, y, z), [(0.08, -0.485), (0.15, -0.44), (0.15, -0.415), (0.0, -0.415)], 4, rot=math.pi / 4, cap_top=False, cap_bot=True)
     # candle on a pricket, wax with a drip
-    lathe(P, "wax", (x, y, z), [(0.03, -0.405), (0.025, -0.35), (0.0, -0.345)], 8)
+    lathe(P, "wax", (x, y, z), [(0.03, -0.405), (0.025, -0.35), (0.0, -0.345)], 8, cap_bot=True)
     # glass: six-sided belly, centre at the flame point
     fp = (x, y - 0.28, z)
     s = glass_r / 0.092
@@ -272,7 +277,7 @@ def lantern_pane(P, fp):
             bar(P, "iron", (x + sx * W, bot, z + sz * W), (x + sx * W, top, z + sz * W), 0.03, 0.03, 0.92)
     # top and bottom rails and the glazing bar: bands that wrap all four faces
     for yy, h in ((top - 0.012, 0.013), (bot + 0.012, 0.013), (y - 0.01, 0.008)):
-        lathe(P, "iron", (x, yy, z), [(W * 1.4142 + 0.006, -h), (W * 1.4142 + 0.006, h)], 4, rot=math.pi / 4, cap_top=False)
+        band(P, "iron", (x, yy, z), W * 1.4142 + 0.006, h, 4, rot=math.pi / 4)
     for sg in (-1, 1):
         bar(P, "iron", (x, bot, z + sg * (W + 0.002)), (x, top, z + sg * (W + 0.002)), 0.012, 0.012)
     # hat: a deep eave, a steep pyramid, a vent cap and the bail handle
@@ -287,8 +292,8 @@ def lantern_pane(P, fp):
     for a in (0.5, 2.6, 4.7):
         lathe(P, "iron", (x + 0.09 * math.cos(a), bot - 0.05, z + 0.09 * math.sin(a)), [(0.022, 0.0), (0.008, 0.045)], 4, cap_top=True)
     # candle and its dish
-    lathe(P, "wax", (x, bot, z), [(0.034, 0.016), (0.028, 0.12), (0.0, 0.126)], 8)
-    lathe(P, "iron", (x, bot, z), [(0.07, 0.018), (0.075, 0.032)], 6, cap_top=False, cap_bot=False)
+    lathe(P, "wax", (x, bot, z), [(0.034, 0.016), (0.028, 0.12), (0.0, 0.126)], 8, cap_bot=True)
+    band(P, "iron", (x, bot + 0.025, z), 0.075, 0.007, 6, t=0.005)
     # four flat panes, a slight pillow so the facets catch light differently
     for k, (nx, nz) in enumerate(((0, 1), (1, 0), (0, -1), (-1, 0))):
         tx, tz = nz, nx          # tangent
@@ -313,7 +318,7 @@ def build_hang():
     box(P, "iron", (0, 0.0, 0.02), (0.14, 0.34, 0.04), jitter=0.002)
     for sy in (-0.13, 0.13):
         for sx in (-0.045, 0.045):
-            lathe(P, "iron", (sx, sy, 0.04), [(0.016, 0.0), (0.0, 0.013)], 4, rot=0.4)
+            lathe(P, "iron", (sx, sy, 0.04), [(0.016, 0.0), (0.0, 0.013)], 4, rot=0.4, cap_bot=True)
     # arm: a flat bar with a drooping tip, a rake strut and a scrolled curl by the wall
     bar(P, "iron", (0, 0.1, 0.03), (0, 0.1, 0.66), 0.045, 0.034, 0.85)
     bar(P, "iron", (0, -0.12, 0.04), (0, 0.085, 0.5), 0.034, 0.026, 0.9)
@@ -369,20 +374,21 @@ def arch_frame(P, key, outer, inner, z_back, z_out, z_front, z_in_back, chamfer=
             else:
                 want = Vector((0, 0, 1))
             bm.faces.new(f if nn.dot(want) > 0 else f[::-1])
+    return rings, raw
 
 
 def build_niche():
     P = Parts(21)
     outer = [(-0.34, 0.0), (0.34, 0.0), (0.34, 0.58), (0.32, 0.75), (0.2, 0.87), (0.0, 0.94), (-0.2, 0.87), (-0.32, 0.75), (-0.34, 0.58)]
     inner = [(-0.2, 0.07), (0.2, 0.07), (0.2, 0.5), (0.17, 0.62), (0.09, 0.71), (0.0, 0.76), (-0.09, 0.71), (-0.17, 0.62), (-0.2, 0.5)]
-    arch_frame(P, "ashlar", outer, inner, 0.0, 0.21, 0.25, 0.04)
-    # the sooted back of the recess
+    rings, raw = arch_frame(P, "ashlar", outer, inner, 0.0, 0.21, 0.25, 0.04)
+    # the sooted back of the recess, on the reveal's own (jittered) back ring so no crack runs between them
     bm = P.of("dark")
-    bk = [bm.verts.new(B((x, y, 0.045))) for (x, y) in inner]
-    bm.faces.new(bk)
-    # the frame's back on the wall plane, facing the wall (1 Dec, the model audit: the free-standing niche showed its open back)
+    bm.faces.new([bm.verts.new(B(p)) for p in raw[4]])
+    # the frame's back on the wall plane, facing the wall (1 Dec, the model audit: the free-standing niche showed its open back),
+    # made of the frame's own back ring, not a second outline 5 mm off
     ba = P.of("ashlar")
-    ba.faces.new([ba.verts.new(B((x, y, 0.0))) for (x, y) in reversed(outer)])
+    ba.faces.new(rings[0][::-1])
     # a keystone and a corbelled sill lip, a chipped corner, a fallen chip
     box(P, "ashlar", (0, 0.9, 0.2), (0.15, 0.09, 0.12), jitter=0.004, taper=0.8)
     box(P, "ashlar", (0, 0.03, 0.22), (0.7, 0.06, 0.12), jitter=0.005, bevel=0.01)
@@ -390,11 +396,11 @@ def build_niche():
     box(P, "ashlar", (-0.22, 0.02, 0.33), (0.06, 0.04, 0.05), yaw=0.2, jitter=0.01)
     # moss tufts clinging to the lip
     for mx in (-0.27, 0.24):
-        lathe(P, "moss", (mx, 0.05, 0.3), [(0.032, 0.0), (0.02, 0.025), (0.0, 0.035)], 5, wob=0.2)
+        lathe(P, "moss", (mx, 0.05, 0.3), [(0.032, 0.0), (0.02, 0.025), (0.0, 0.035)], 5, wob=0.2, cap_bot=True)
     # wax: the burning candle on a puddle, its drips, and a stub beside it
-    lathe(P, "wax", (0, 0.07, 0.12), [(0.075, 0.0), (0.04, 0.016)], 8, cap_top=False)
-    lathe(P, "wax", (0, 0.07, 0.12), [(0.034, 0.0), (0.027, 0.12), (0.0, 0.118)], 8)
-    lathe(P, "wax", (0.13, 0.07, 0.16), [(0.028, 0.0), (0.025, 0.05), (0.0, 0.055)], 8)
+    lathe(P, "wax", (0, 0.07, 0.12), [(0.075, 0.0), (0.04, 0.016)], 8, cap_bot=True)
+    lathe(P, "wax", (0, 0.07, 0.12), [(0.034, 0.0), (0.027, 0.12), (0.0, 0.118)], 8, cap_bot=True)
+    lathe(P, "wax", (0.13, 0.07, 0.16), [(0.028, 0.0), (0.025, 0.05), (0.0, 0.055)], 8, cap_bot=True)
     for ang, ln in ((0.5, 0.08), (4.3, 0.09)):
         ax, az = 0.0265 * math.cos(ang), 0.0265 * math.sin(ang)
         bar(P, "wax", (ax, 0.07 + 0.115, 0.12 + az), (ax * 1.02, 0.07 + 0.115 - ln, 0.12 + az * 1.02), 0.012, 0.009, 0.5)
@@ -420,13 +426,13 @@ def build_post():
     # an octagonal post, slightly tapered, with three iron bands and a spiral of nail heads
     lathe(P, "wood", (0, 0, 0), [(0.058, 0.26), (0.048, 1.88)], 8, rot=math.pi / 8, smooth=False)
     for by in (0.5, 1.2, 1.76):
-        lathe(P, "iron", (0, by, 0), [(0.074, -0.022), (0.074, 0.022)], 8, rot=math.pi / 8, cap_top=False)
+        band(P, "iron", (0, by, 0), 0.074, 0.022, 8, rot=math.pi / 8, t=0.01)
     for i in range(3):
         a = i * 2.1
         y = 0.7 + i * 0.25
         box(P, "iron", (0.054 * math.cos(a), y, 0.054 * math.sin(a)), (0.016, 0.016, 0.016), yaw=a, taper=0.5)
     # top plate the lantern stands on, with a lip
-    lathe(P, "iron", (0, 1.84, 0), [(0.135, 0.0), (0.135, 0.032), (0.1, 0.038)], 8, rot=math.pi / 8, cap_top=False, cap_bot=True)
+    lathe(P, "iron", (0, 1.84, 0), [(0.135, 0.0), (0.135, 0.032), (0.1, 0.038)], 8, rot=math.pi / 8, cap_bot=True)
     # two scrolled brackets
     for sg in (-1, 1):
         bar(P, "iron", (sg * 0.05, 1.56, 0), (sg * 0.13, 1.84, 0), 0.026, 0.026, 0.9)
@@ -491,8 +497,8 @@ def build_ember():
     box(P, "ashlar", (0, 0.3, 0), (0.42, 0.14, 0.42), yaw=-0.2, jitter=0.008, bevel=0.012)
     # the post: octagonal timber, collars, nails
     lathe(P, "wood", (0, 0, 0), [(0.07, 0.36), (0.055, 2.6)], 12)
-    lathe(P, "iron", (0, 0.45, 0), [(0.094, -0.035), (0.094, 0.035)], 8, rot=math.pi / 8, cap_top=False)
-    lathe(P, "iron", (0, 2.2, 0), [(0.078, -0.028), (0.078, 0.028)], 8, rot=math.pi / 8, cap_top=False)
+    band(P, "iron", (0, 0.45, 0), 0.094, 0.035, 8, rot=math.pi / 8, t=0.012)
+    band(P, "iron", (0, 2.2, 0), 0.078, 0.028, 8, rot=math.pi / 8, t=0.012)
     for i in range(3):
         a = i * 1.9
         box(P, "iron", (0.062 * math.cos(a), 0.9 + i * 0.4, 0.062 * math.sin(a)), (0.018, 0.018, 0.018), yaw=a, taper=0.5)
@@ -506,12 +512,12 @@ def build_ember():
     torus(P, "iron", (0.62, 2.385, 0), 0.026, 0.007, 6, 3, yaw=math.pi / 2)
     # the cage: top ring, bowl ring, six slim bars, a little cap
     cx, cy = 0.62, 2.05
-    lathe(P, "iron", (cx, cy + 0.19, 0), [(0.13, -0.012), (0.13, 0.012)], 8, cap_top=False)
-    lathe(P, "iron", (cx, cy - 0.19, 0), [(0.07, -0.03), (0.13, 0.015)], 8, cap_top=False, cap_bot=True)
+    band(P, "iron", (cx, cy + 0.19, 0), 0.13, 0.012, 8)
+    lathe(P, "iron", (cx, cy - 0.19, 0), [(0.07, -0.03), (0.13, 0.015)], 8, cap_bot=True)
     for i in range(4):
         a = math.tau * i / 4 + 0.2
         bar(P, "iron", (cx + math.cos(a) * 0.12, cy - 0.17, math.sin(a) * 0.12), (cx + math.cos(a) * 0.12, cy + 0.19, math.sin(a) * 0.12), 0.014, 0.014)
-    lathe(P, "iron", (cx, cy + 0.2, 0), [(0.14, 0.0), (0.05, 0.075), (0.0, 0.09)], 8, cap_top=False)
+    lathe(P, "iron", (cx, cy + 0.2, 0), [(0.14, 0.0), (0.05, 0.075), (0.0, 0.09)], 8, cap_bot=True)
     # the coal: an irregular lump, its own mesh (Flame) so the game keeps toggling its material
     lathe(P, "flame", (cx, cy - 0.15, 0), [(0.0, 0.0), (0.085, 0.06), (0.06, 0.125), (0.0, 0.155)], 6, wob=0.18, cap_bot=True)
     bar(P, "wood", (0.03, 2.16, 0), (0.4, 2.47, 0), 0.04, 0.036, 0.9)
@@ -584,6 +590,9 @@ def finish(P, name, prefix="Body"):
             # (1 Dec, the model audit: the bars, lathes and boxes came out inverted here and there) each CLOSED piece turned outward,
             # welded first so a piece's seams join; an open piece keeps its built facing
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            # (zero-area faces: a lathe's pole quads. They hold an island's edges open, so the test below never saw it closed)
+            bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-10], context='FACES')
             seen = set()
             for f0 in list(bm.faces):
                 if f0 in seen:

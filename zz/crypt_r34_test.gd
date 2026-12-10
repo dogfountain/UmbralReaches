@@ -242,7 +242,7 @@ func _fight() -> void:
 	set_meta(&"let_gloom", false)
 	_tp(Hall.wat(da, 15.0, Hall.FLOOR_Y + 0.2))
 	# the intermission
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b.hp = b.max_hp * 0.65
 	await _secs(2.6)
 	check("at 66 % he sinks into the mound (intermission)", int(b.get("_inter")) == 1 and not b.is_in_group(Groups.ENEMY), "inter %d" % int(b.get("_inter")))

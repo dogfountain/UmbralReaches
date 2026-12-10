@@ -75,6 +75,30 @@ func _ready() -> void:
 		["removed", _clear],
 		["instance transparency 0.5 on every box", func() -> void: _alpha(0.5)],
 		["transparency back to 0", func() -> void: _alpha(0.0)],
+		# (10 Dec, 4K stream A) the loading sweep's four states with its shadowed lights on, then the light kinds play has
+		# that the sweep's lights are not: does any of them make a pipeline the sweep's states did not?
+		["SWEEP shadowed lights on", _sweep_shadows],
+		["SWEEP soft", func() -> void: _omni_plain(0.35, Vector3(0, 2.5, 1.5))],
+		["SWEEP plain", _clear],
+		["SWEEP projector", func() -> void: _spot(false, tex, 0.0)],
+		["SWEEP soft+projector", func() -> void: _clear(); _omni_plain(0.35, Vector3(0, 2.5, 1.5)); _spot(false, tex, 0.0)],
+		["removed", _clear],
+		["soft omni, cube shadow", func() -> void: _omni(OmniLight3D.SHADOW_CUBE, 0.35)],
+		["removed", _clear],
+		["soft omni, dp shadow", func() -> void: _omni(OmniLight3D.SHADOW_DUAL_PARABOLOID, 0.35)],
+		["removed", _clear],
+		["projector spot, shadow", func() -> void: _spot(true, tex, 0.0)],
+		["removed", _clear],
+		["soft spot (size 0.3), no shadow", func() -> void: _spot(false, null, 0.3)],
+		["removed", _clear],
+		["projector omni, no shadow", func() -> void: _omni_plain(0.0, Vector3(0, 2.5, 1.5)); (_extra[-1] as Light3D).light_projector = tex],
+		["removed", _clear],
+		["soft cube omni + projector spot", func() -> void: _omni(OmniLight3D.SHADOW_CUBE, 0.35); _spot(false, tex, 0.0)],
+		["removed", _clear],
+		["projector spot with a size", func() -> void: _spot(false, tex, 0.3)],
+		["removed", _clear],
+		["MultiMesh, soft+projector", func() -> void: _mm(); _omni_plain(0.35, Vector3(0, 2.5, 1.5)); _spot(false, tex, 0.0)],
+		["removed", _clear],
 		["end", func() -> void: pass],
 	]
 	_last = PsoWatch._counts()
@@ -140,6 +164,19 @@ func _mm() -> void:
 	_extra.append(mmi)
 
 
+var _sh: Array[Node] = []
+
+
+## The loading sweep's shadowed lights (pipeline_warm.gd): a dual paraboloid omni, a cube omni, a shadowed spot, kept on.
+func _sweep_shadows() -> void:
+	_clear()
+	_omni(OmniLight3D.SHADOW_DUAL_PARABOLOID, 0.0, Vector3(-3, 2.5, 1.5))
+	_omni(OmniLight3D.SHADOW_CUBE, 0.0, Vector3(3, 2.5, 1.5))
+	_spot(true, null, 0.0, Vector3(0, 4, 4))
+	_sh = _extra.duplicate()
+	_extra.clear()
+
+
 func _clear() -> void:
 	for n in _extra:
 		if is_instance_valid(n):
@@ -147,7 +184,11 @@ func _clear() -> void:
 	_extra.clear()
 
 
-func _process(_d: float) -> void:
+var _worst := 0.0
+
+
+func _process(dt: float) -> void:
+	_worst = maxf(_worst, dt * 1000.0)
 	_f += 1
 	if _f < HOLD:
 		return
@@ -157,7 +198,8 @@ func _process(_d: float) -> void:
 		var d: PackedInt64Array = []
 		for i in now.size():
 			d.append(now[i] - _last[i])
-		print("SPECPROBE %-46s %s" % [_steps[_k][0], PsoWatch.totals_text(d)])
+		print("SPECPROBE %-46s %s  worst frame %.1f ms" % [_steps[_k][0], PsoWatch.totals_text(d), _worst])
+	_worst = 0.0
 	_last = now
 	_k += 1
 	if _k >= _steps.size():

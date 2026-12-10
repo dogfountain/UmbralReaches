@@ -1,9 +1,12 @@
-extends SceneTree
-## NPC voice synth check: builds every family's bank (timed), checks the PCM, estimates the pitch,
-## and writes shots/voice_<family>.wav (a babbled phrase) to listen to.
-##   godot --headless --path . -s zz/voice_test.gd
+extends Node
+## NPC voice synth check: builds every family's bank (timed), checks the PCM, estimates the pitch. With `-- --wav` it also
+## writes shots/voice_<family>.wav (a babbled phrase) to listen to.
+##   godot --headless --path . res://zz/voice_test.tscn   (tools/run_tests.sh voice)
 const Voice := preload("res://core/npc/npc_voice.gd")
-func _init() -> void:
+func _ready() -> void:
+	var wav := OS.get_cmdline_user_args().has("--wav")
+	if wav:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 	var bad := 0
 	var expect := {"dwarf": [70, 140], "keep": [80, 150], "man": [90, 170], "old_man": [95, 180], "woman": [150, 280], "old_woman": [140, 270], "teen": [170, 300], "child": [200, 360]}
 	for fam: String in Voice.FAMILIES:
@@ -46,10 +49,13 @@ func _init() -> void:
 		if not ok:
 			bad += 1
 		print("VOICE %-9s bank %d in %6.1f ms  pitch ~%3.0f Hz %s" % [fam, bank.size(), ms, med, "ok" if ok else "OUT OF RANGE"])
-		var w := AudioStreamWAV.new()
-		w.format = AudioStreamWAV.FORMAT_16_BITS
-		w.mix_rate = 22050
-		w.data = phrase
-		w.save_to_wav(ProjectSettings.globalize_path("res://shots/voice_%s.wav" % fam))
+		if wav:
+			var w := AudioStreamWAV.new()
+			w.format = AudioStreamWAV.FORMAT_16_BITS
+			w.mix_rate = 22050
+			w.data = phrase
+			w.save_to_wav(ProjectSettings.globalize_path("res://shots/voice_%s.wav" % fam))
 	print("VOICE DONE bad=%d" % bad)
-	quit()
+	if bad > 0:
+		print("FAIL voice: %d silent syllable(s) or pitch out of range" % bad)      # (it counted them and exited 0)
+	get_tree().quit(1 if bad > 0 else 0)

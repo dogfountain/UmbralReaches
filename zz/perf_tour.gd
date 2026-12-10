@@ -37,6 +37,14 @@ extends Node
 ##   --pan=40                        points (and attrib) swing the view +-10 deg at up to 40 deg/s, like a
 ##                                   player looking about: motion blur and streaming work as in play
 ##   --luke                          Luke's pacing and window: vsync on, 144 fps cap, 1920x1080
+##   --out=3840x2160 [--out-window] [--upscale=fsr|fsr2|metalfx_spatial|metalfx_temporal|bilinear] [--rows=N | --scale=F]
+##   [--mip-bias=F] [--uncapped] [--sweep=fsr:960,bilinear:2160,metalfx_temporal:1280,...]
+##                                   the frame at 4K output (zz/perf_out.gd: the root viewport at that size, or a real borderless
+##                                   window), the 3D at N rows (default the game's 960 cap), that upscaler (--sweep: every point
+##                                   once per upscaler:rows, back to back, one load; points only); no HUD calibration block
+##                                   (perf_hud.py aligns by wall time). Each window then also prints "PERF4K": p50, 1% low, counts
+##                                   over 6.94 / 8.33 / 10 ms (the 144 Hz budget). GPU ms: run with MTL_HUD_ENABLED=1
+##                                   MTL_HUD_LOG_ENABLED=1 and `python3 zz/perf_hud.py <log>` (Godot's own GPU timer reads 0 on Metal)
 ##   --night-off                     the Living Night setting off (Settings.night_life, in memory only)
 ##   --moon=k:v,...  --rs=atlas:N,filter:N   moon / shadow-atlas overrides once the Realm is built (A/B)
 ##   --hitches[=ms]                  points: print every frame over 20 ms (or ms): time into the window, draws
@@ -68,6 +76,9 @@ extends Node
 ## delta). "scripts" = every _process and _physics_process per frame (stamped first/last in line), "render-cpu" = the
 ## renderer's CPU side, "rest(gpu)" = frame - scripts - render-cpu: on Metal (no GPU timings) that is the GPU wait plus engine overhead.
 const SECONDS := 4.0
+const PerfOut := preload("res://zz/perf_out.gd")
+var _out: Node                        ## --out= / --upscale= / --rows= ... (zz/perf_out.gd), null without them
+var _sweep := {}                      ## --sweep: point name -> "mode:rows" applied before its window
 const RiftCrossing := preload("res://core/world/realm/rift/crossing.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 var _mem_every := 0.0                 ## --mem=N: every N s of play, the heap, objects, nodes, orphans and video memory (growth)
@@ -208,6 +219,11 @@ func _ready() -> void:
 	_first.set_meta("tour", self)
 	get_tree().root.add_child.call_deferred(_first)
 	var args := OS.get_cmdline_user_args()
+	PerfOut.skip_opening()
+	if PerfOut.wanted():
+		_out = PerfOut.new()
+		add_child(_out)
+		_cal = -2                            # (the 4x-pixel calibration block would be 8K at a 4K output: perf_hud.py aligns by time)
 	if Array(args).any(func(a: String) -> bool: return a.begins_with("--hitches")):
 		get_tree().node_added.connect(_ev_added)
 		get_tree().node_removed.connect(_ev_removed)
@@ -271,6 +287,19 @@ func _ready() -> void:
 	if "--night-off" in args:
 		Settings.night_life = false                     # the Living Night off (A/B its cost; in memory only)
 		print("PERF config: Living Night off")
+	for a in args:
+		if a.begins_with("--sweep=") and _out != null:
+			# --sweep=fsr:960,bilinear:2160,metalfx_temporal:1280: every point once per upscaler:rows, the configs back to back at
+			# each view (the same streaming state), in one load
+			var sw := []
+			for e: Array in points:
+				for k: String in a.trim_prefix("--sweep=").split(","):
+					var e2 := e.duplicate()
+					e2[0] = String(e[0]) + "@" + k
+					sw.append(e2)
+					_sweep[e2[0]] = k
+			points = sw
+			do_path = false
 	print("PERF config preset %s fov %.0f window 1600x1000 vsync off uncapped%s" % [Settings.PRESET_NAMES[clampi(preset, 0, 2)], fov,
 		" STRESS render scale %.2f (GPU-bound: fps compares GPU cost)" % stress if stress > 0.0 else ""])
 	Travel._busy = true                                 # no save writes from this tool
@@ -541,6 +570,8 @@ func _process(d: float) -> void:
 				get_window().size = Vector2i(int(wh[0]), int(wh[1]))   # e.g. --size=2560x1440 (Luke's 1440p target)
 			elif a == "--native":
 				Settings.native_output = true
+		if _out != null:
+			_out.call("apply_later")
 		if "--fullscreen" in OS.get_cmdline_user_args():
 			get_tree().create_timer(2.0).timeout.connect(func() -> void:
 				var w := get_window()
@@ -960,6 +991,9 @@ func _next_point() -> void:
 			_finish()
 		return
 	settle = SETTLE
+	if _sweep.has(points[i][0]):
+		if _out.call("set_config", String(_sweep[points[i][0]])):
+			settle += 1.5                        # a new upscaler builds its pipelines and history first
 	if (points[i] as Array).size() > 3:
 		_wx_force(String(points[i][3]))
 		settle = SETTLE + 3.0                    # the forced weather fades in (pools, air, body) before the window
@@ -1053,6 +1087,7 @@ func _hold() -> void:
 func _sample(d: float) -> void:
 	if not acc.has("f0"):
 		acc.f0 = Engine.get_frames_drawn()
+		acc.w0 = Time.get_unix_time_from_system()
 	acc.f1 = Engine.get_frames_drawn()
 	acc.frames = int(acc.get("frames", 0)) + 1
 	acc.time = float(acc.get("time", 0.0)) + d
@@ -1119,7 +1154,8 @@ static func frame_stats(times: PackedFloat32Array) -> Array:
 ## MTL_HUD_LOG_ENABLED=1, per-frame GPU time on stderr) can be matched to the window: zz/perf_hud.py.
 func _report(label: String) -> Array:
 	if acc.has("f0"):
-		print("PERFWIN %s %d %d" % [label.get_slice(" ", 1) if label.get_slice(" ", 1) != "" else label, int(acc.f0), int(acc.f1)])
+		print("PERFWIN %s %d %d %.3f %.3f" % [label.get_slice(" ", 1) if label.get_slice(" ", 1) != "" else label, int(acc.f0), int(acc.f1),
+			float(acc.get("w0", 0.0)), Time.get_unix_time_from_system()])
 	var n := float(acc.frames)
 	var st := frame_stats(ft)
 	var frame_ms := 1000.0 / float(st[0])
@@ -1131,6 +1167,8 @@ func _report(label: String) -> Array:
 		int(float(acc.draws) / n), int(acc.max_draws), int(float(acc.get("sh_draws", 0)) / n), int(float(acc.objs) / n),
 		int(float(acc.prims) / n), int(acc.max_prims), int(float(acc.get("sh_prims", 0)) / n), roundi(100.0 * float(acc.get("blur", 0)) / n),
 		int(float(acc.get("cv_draws", 0)) / n), int(acc.get("slow_tick", 0)), int(acc.get("slow_other", 0))])
+	if _out != null:
+		print(PerfOut.budget_line(label, ft))
 	return [st[0], st[1], st[3], int(float(acc.draws) / n), int(float(acc.prims) / n), int(acc.max_draws), int(acc.max_prims), st[6]]
 
 
@@ -1422,6 +1460,11 @@ func _features() -> Array:
 			RenderingServer.directional_shadow_atlas_set_size(r29_atlas if on else 2048, true)])
 		out.append(["moon filter %d (vs 1)" % r29_filter, func(on: bool) -> void:
 			RenderingServer.directional_soft_shadow_filter_set_quality((r29_filter if on else 1) as RenderingServer.ShadowQuality)])
+		# (9 Dec, the wanderer's screen-door dither is the very-low filter's rotated taps: what each better filter costs over the shipped one)
+		for fq: int in [0, 2, 3, 4]:
+			out.append(["moon filter q%d (vs shipped %d)" % [fq, r29_filter], func(on: bool) -> void:
+				RenderingServer.directional_soft_shadow_filter_set_quality((fq if on else r29_filter) as RenderingServer.ShadowQuality)
+				settle = 3.0])                   # (a new filter recompiles every lit pipeline: the first frames after it are compiles)
 		var bl := moon.directional_shadow_blend_splits
 		if bl:
 			out.append(["moon blend splits", func(on: bool) -> void: moon.directional_shadow_blend_splits = on])
@@ -1581,6 +1624,8 @@ func _features() -> Array:
 	var lt := vp.mesh_lod_threshold
 	out.append(["mesh lod threshold x2", func(on: bool) -> void: vp.mesh_lod_threshold = lt if on else lt * 2.0])
 	var sc := vp.scaling_3d_scale
+	var taa0 := get_viewport().use_taa
+	out.append(["engine TAA (vs %s)" % ("on" if taa0 else "off"), func(on: bool) -> void: get_viewport().use_taa = (not taa0) if on else taa0])
 	out.append(["render scale 100->50%", func(on: bool) -> void: vp.scaling_3d_scale = sc if on else sc * 0.5])
 	if sc < 0.999:
 		# what the 3D upscale costs (only below 1:1, e.g. the 960-row cap at 1080): the current mode
@@ -1681,6 +1726,7 @@ func _attrib_step(d: float) -> void:
 		return
 	if not acc.has("f0"):
 		acc.f0 = Engine.get_frames_drawn()
+		acc.w0 = Time.get_unix_time_from_system()
 	acc.frames = int(acc.get("frames", 0)) + 1
 	acc.time = float(acc.get("time", 0.0)) + d
 	if _a_spike_ms > 0.0 and d * 1000.0 > _a_spike_ms:
@@ -1695,7 +1741,8 @@ func _attrib_step(d: float) -> void:
 		_a_sp_off += int(acc.get("spikes", 0))
 		_a_t_off += float(acc.time)
 	var f: Array = feats[fi]
-	print("PERFWIN %s|%s|%s %d %d" % [points[i][0], String(f[0]).replace(" ", "_"), "on" if a_phase % 2 == 0 else "off", int(acc.f0), Engine.get_frames_drawn()])
+	print("PERFWIN %s|%s|%s %d %d %.3f %.3f" % [points[i][0], String(f[0]).replace(" ", "_"), "on" if a_phase % 2 == 0 else "off", int(acc.f0), Engine.get_frames_drawn(),
+		float(acc.get("w0", 0.0)), Time.get_unix_time_from_system()])
 	acc = {}
 	settle = 0.35
 	# phases: 0 measure on, 1 measure off, repeated (on/off/on/off, --reps=N pairs, default 2) so
@@ -2037,6 +2084,7 @@ var _bs_t := 0.0
 var _bs_stage := 0
 var _bs_worst := 0.0
 var _bs_over := 0
+## --gallop: the approach is a ride in at 14 m/s from 70 m past the edge (does the warm and the staging finish first?)
 ## --boss-only=thornwarden,bone_abbot: only these arenas; --fight-secs=N: after the pull, N s of the fight measured like a point
 var _bs_only: PackedStringArray = []
 var _bs_fight := 0.0
@@ -2056,11 +2104,11 @@ func _bosses_begin() -> void:
 	for a: Node in get_tree().get_nodes_in_group(&"boss_arena"):
 		var ar := a as BossArena
 		if ar != null and not ar.slain() and ar.boss_script != null and (_bs_only.is_empty() or ar.boss_id in _bs_only):
-			if not _bs_only.is_empty():
-				ar.requires_bosses = []           # (in memory) the fight wakes whatever the save's progress
-				ar.requires_bells = 0
+			ar.requires_bosses = []               # (in memory) the fight wakes whatever the save's progress (the Warden's
+			ar.requires_bells = 0                 # four great ones and the peal kept his fight from ever beginning)
 			_bs_arenas.append(ar)
 	print("BOSSES %d arenas" % _bs_arenas.size())
+	_hitch_n = 0                                  # the HITCH records for the arenas (a slow settle used up the budget)
 	_bs_i = -1
 	_bosses_next()
 
@@ -2123,8 +2171,12 @@ func _bosses_step(d: float) -> void:
 		if d > 0.016:
 			_bs_over += 1
 	if _bs_stage == 0:
-		_bosses_stand(a, _bosses_approach(a))
-		if _bs_t > 6.0:
+		var off := _bosses_approach(a)
+		var gallop := "--gallop" in OS.get_cmdline_user_args()
+		if gallop:                               # --gallop: in from 70 m past the edge at a palfrey's gallop (14 m/s), no stop
+			off = off.normalized() * maxf(a.radius + 70.0 - 14.0 * _bs_t, 0.0)
+		_bosses_stand(a, off)
+		if _bs_t > 6.0 or (gallop and off == Vector3.ZERO):
 			print("BOSSES %s approach: worst frame %.1f ms, %d frames over 16 ms (stood %s, arena %s, warmed %s, staged %s)" % [a.boss_id,
 				_bs_worst, _bs_over, p.global_position.snapped(Vector3.ONE * 0.1), a.global_position.snapped(Vector3.ONE * 0.1),
 				a.get("_warmed"), a.get("_staged") != null])
@@ -2220,7 +2272,7 @@ func _blame_step(d: float) -> void:
 		results.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		for r: Array in results:
 			print("BLAME %6.3f ms  %-34s x%d" % [r[0], r[1], r[2]])
-		OS.kill(OS.get_process_id())
+		get_tree().quit()                    # (10 Dec: OS.kill lost the buffered BLAME lines when stdout was a pipe)
 		return
 	_set_group(gi, false)
 	_phase = 0

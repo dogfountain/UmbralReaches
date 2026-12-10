@@ -66,7 +66,7 @@ class Beast:
                         g = V((co.x, co.z, -co.y))                           # back to the game's frame for the colour
                         c = colfn(g, V((lp.vert.normal.x, lp.vert.normal.z, -lp.vert.normal.y)))
                         lp[col] = (c[0], c[1], c[2], 0.0 if horn else 1.0)       # (COLOR.a 0: horn / hoof, the shader's own)
-                        lp[uv2].uv = (float(pid), eye)
+                        lp[uv2].uv = (float(pid), 1.0 - eye)                    # (glTF turns V over on export: the shader reads UV2.y 1 = eye)
                         lp[uv].uv = (g.x * 5.0 + g.y * 2.0, g.z * 5.0 - g.y * 3.0)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-10], context='FACES_ONLY')

@@ -44,7 +44,9 @@ func _physics_process(_d: float) -> void:
 	match step:
 		0:
 			if t < 60: return
-			if not _ready_world(): return
+			if not _ready_world():
+				if t == 60 * 240: print("FAIL combat_qa: the world was not ready after 240 s of ticks")      # (it waited for the runner's kill with no word)
+				return
 			var dlg := get_tree().get_first_node_in_group(&"dialogue")
 			get_tree().paused = false
 			dlg.call("open", "Test")
@@ -69,7 +71,7 @@ func _run_boss_and_aim() -> void:
 		return
 	var w := b as Thornwarden
 	w._ward_t = 0.0
-	w.set_meta(&"test_no_floor", true)
+	w.set_meta(&"no_hp_floor", true)
 	w._begin_rooting()
 	var hp0 := w.hp
 	w.take_hit(40.0, p)

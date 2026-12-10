@@ -99,20 +99,7 @@ func _hanging(spot: Vector3) -> void:
 	slab.global_position = base + Vector3(0.0, 1.4, 0.0)          # top 0.1 m above base + 3.0
 	var top := slab.global_position.y + 1.5
 	await get_tree().physics_frame
-	# in the air with the lip 1.7 m above the feet and 0.9 m off the face, falling toward it
-	var face_z := slab.global_position.z + 2.0
-	p.teleport(Vector3(base.x, top - 1.7, face_z + 0.9))
-	p.set_view(atan2(0.0, -1.0), -0.2)
-	var toward := Vector3(0.0, 0.0, -1.0)
-	var got := false
-	for i in 90:
-		p.debug_drive(toward)
-		await get_tree().physics_frame
-		if p._hang:
-			got = true
-			break
-	p.debug_drive(Vector3.ZERO)
-	if not got:
+	if not await _catch(slab, base):
 		fails += 1
 		print("GLOOMTICK FAIL hanging (no hang caught; pos %s, lip %.2f)" % [p.global_position.snapped(Vector3.ONE * 0.01), top])
 		slab.queue_free()
@@ -145,4 +132,50 @@ func _hanging(spot: Vector3) -> void:
 	else:
 		fails += 1
 		print("GLOOMTICK FAIL rescued while hanging (not hanging to begin with)")
+	await _dodge_let_go(slab, base)
 	slab.queue_free()
+
+
+## Falling at the slab's face with the stick toward it, until Traversal catches the lip. True if he hangs.
+func _catch(slab: StaticBody3D, base: Vector3) -> bool:
+	var top := slab.global_position.y + 1.5
+	# in the air with the lip 1.7 m above the feet and 0.9 m off the face, falling toward it
+	p.teleport(Vector3(base.x, top - 1.7, slab.global_position.z + 2.0 + 0.9))
+	p.set_view(atan2(0.0, -1.0), -0.2)
+	var got := false
+	for i in 90:
+		p.debug_drive(Vector3(0.0, 0.0, -1.0))
+		await get_tree().physics_frame
+		if p._hang:
+			got = true
+			break
+	p.debug_drive(Vector3.ZERO)
+	return got
+
+
+## The dodge press lets go of the ledge, and that same press is not kept to roll him on landing.
+func _dodge_let_go(slab: StaticBody3D, base: Vector3) -> void:
+	if not await _catch(slab, base):
+		fails += 1
+		print("GLOOMTICK FAIL dodge let-go (no hang caught)")
+		return
+	await get_tree().create_timer(0.4, true, true).timeout       # past the catch (Traversal's ready at 0.18 s)
+	Input.action_press("dodge")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("dodge")
+	var buf := p._dodge_buf
+	var rolled := false
+	var landed := -1.0
+	var t := 0.0
+	while t < 1.5:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		rolled = rolled or p._roll_t >= 0.0
+		if landed < 0.0 and p.is_on_floor():
+			landed = t
+	if not p._hang and buf == 0.0 and not rolled and landed >= 0.0:
+		print("GLOOMTICK ok dodge let-go (dropped, landed at %.2f s, no roll)" % landed)
+	else:
+		fails += 1
+		print("GLOOMTICK FAIL dodge let-go (hang %s buf %.2f rolled %s landed %.2f)" % [p._hang, buf, rolled, landed])

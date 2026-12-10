@@ -20,6 +20,16 @@ fi
 PCK="${TMPDIR:-/tmp}/Umbral Reaches.pck"
 
 cd "$ROOT"
+# The baked Realm (art/realm_cache, .gitignored, in every preset's include_filter) ships in the pack. A fresh clone has none:
+# the pack was made without it, with no word, and the app built the whole Realm at its first launch.
+if ! compgen -G "art/realm_cache/*.bin" >/dev/null; then
+	echo "art/realm_cache holds no .bin: this pack would ship without the baked Realm (PACK_NO_CACHE=1 packs anyway)" >&2
+	[[ "${PACK_NO_CACHE:-}" == "1" ]] || exit 2
+fi
+# Stale entries (a generator or the placement code edited since the bake) are never read but ride in the pack: say how many.
+echo "== shipped cache (bake after the last code change; zz/storage_cache --prune deletes the stale ones)"
+mkdir -p "${TMPDIR:-/tmp}/umbral_pack_home"
+HOME="${TMPDIR:-/tmp}/umbral_pack_home" "$GODOT" --headless --path "$ROOT" res://zz/storage_cache.tscn 2>&1 | grep -E -m2 '^CACHE res:|^  stale:' || true
 echo "== tests (must end ALL n PASS)"
 tools/run_tests.sh
 echo "== import"

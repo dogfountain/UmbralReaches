@@ -548,7 +548,13 @@ func _s_well() -> void:
 		# fov 54, offsets put it 4.2 m off, the foe walked out of the 4.5 m rim and the collapse missed). The aim
 		# is the camera's test, the pull and the collapse are the well's. 3 m off the foe, inside the 4.5 m rim, so the pull
 		# still has ground to drag it over.
-		well.global_position = r0 + Vector3(3.0, 0.0, 0.0)
+		# On a side the well can see the foe from: it holds only what it sees (Skill.line_clear, WORLD), and a sapling's FloraBody
+		# stood between the two at 3 m east of this spot (full run, 9 Dec): the first Mark tick went by with the foe in its shade.
+		var sp := p.get_world_3d().direct_space_state
+		for side in 8:
+			well.global_position = r0 + Vector3(3.0, 0.0, 0.0).rotated(Vector3.UP, TAU * float(side) / 8.0)
+			if Skill.line_clear(sp, well.global_position + Vector3.UP * 0.6, in1):
+				break
 	var c0 := well.global_position if well else Vector3.ZERO
 	await _wait(1.6)
 	var dd0 := Vector2(r0.x - c0.x, r0.z - c0.z).length()

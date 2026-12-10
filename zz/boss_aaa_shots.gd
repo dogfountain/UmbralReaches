@@ -1,6 +1,9 @@
 extends Node3D
 ## An AAA boss (docs/world_aaa/bosses_aaa.md) in a night studio, for review stills (windowed, through tools/run_capture.sh):
 ##   tools/run_capture.sh godot --path . res://zz/boss_aaa_shots.tscn -- --kind=bone_abbot --out=<dir> [--plan=idle:1.0,strike:0.14,...]
+##       [--close=Head [--dist=0.9]]   four views round that bone (front, both three-quarters, profile) instead of the wide and close pair
+##       [--jobs=bone_abbot,bone_abbot@Head:0.9,anchoress]   many bosses and close-ups in this one process: each job is kind[@Bone[:dist]]
+##                        (the first --kind, --close and --dist are replaced by the job's; files are named <kind>[_<Bone>]_<step>_<clip>_<view>)
 ## Each plan step plays a clip (the shared calls for idle/walk/windup/strike/stagger/howl/death, ClipRig.boss_move for the
 ## boss's own) and saves a frame that many seconds into it, from a 3/4 front camera and a close one. Never writes the save.
 const Studio := preload("res://zz/combat_studio.gd")
@@ -13,6 +16,11 @@ var step := -1
 var t := 0.0
 var shot := false
 var warm := 0.0
+var close := ""
+var dist := 0.9
+var jobs := PackedStringArray()
+var shooting := false          ## the views of a step are being saved: the plan waits
+var stem := ""                 ## the files' first name: the kind, and the bone a close-up is on
 
 
 func _ready() -> void:
@@ -23,6 +31,12 @@ func _ready() -> void:
 			kind = a.trim_prefix("--kind=")
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		elif a.begins_with("--close="):
+			close = a.trim_prefix("--close=")
+		elif a.begins_with("--dist="):
+			dist = float(a.trim_prefix("--dist="))
+		elif a.begins_with("--jobs="):
+			jobs = a.trim_prefix("--jobs=").split(",", false)
 		elif a.begins_with("--plan="):
 			plan.clear()
 			for it in a.trim_prefix("--plan=").split(","):
@@ -74,15 +88,34 @@ func _ready() -> void:
 	cam.fov = 40.0
 	add_child(cam)
 	cam.current = true
+	if not _spawn():
+		return
+
+
+## The next job's boss: kind[@Bone[:dist]], the plan from its start. False (the capture quits) when the kind is not one.
+func _spawn() -> bool:
+	if not jobs.is_empty():
+		var j: String = jobs[0]
+		jobs.remove_at(0)
+		var kb := j.get_slice("@", 0)
+		kind = kb
+		close = j.get_slice("@", 1).get_slice(":", 0) if "@" in j else ""
+		if "@" in j and ":" in j:
+			dist = float(j.get_slice(":", 1))
+	stem = kind + ("_" + close if close != "" else "")
+	step = -1
+	t = 0.0
+	shot = false
+	warm = 0.0
 	if not Studio.KINDS.has(kind):
 		push_error("boss_aaa_shots: no kind %s" % kind)
 		get_tree().quit(1)
-		return
+		return false
 	cur = (load(Studio.KINDS[kind]) as GDScript).new() as Enemy
 	if cur == null:
 		push_error("boss_aaa_shots: %s is not an Enemy" % kind)
 		get_tree().quit(1)
-		return
+		return false
 	add_child(cur)
 	cur.global_position = Vector3.ZERO
 	cur.sleep()
@@ -90,6 +123,7 @@ func _ready() -> void:
 		cur._hp_bar.visible = false
 	for sk: Node in cur.find_children("*", "Skeleton3D", true, false):
 		sk.process_mode = Node.PROCESS_MODE_ALWAYS
+	return true
 
 
 func _start(nm: String) -> void:
@@ -121,6 +155,8 @@ func _process(d: float) -> void:
 	var budget := 30.0
 	for it: Array in plan:
 		budget += float(it[1]) + 1.0
+	if shooting:
+		return
 	if cur == null or not is_instance_valid(cur) or warm > budget:
 		push_error("boss_aaa_shots: %s quit early (boss gone or over %.0f s)" % [kind, budget])
 		get_tree().quit(1)
@@ -140,7 +176,15 @@ func _process(d: float) -> void:
 			pass
 		step += 1
 		if step >= plan.size():
-			get_tree().quit()
+			if jobs.is_empty():
+				get_tree().quit()
+			else:
+				shooting = true
+				cur.queue_free()
+				cur = null
+				await get_tree().process_frame
+				_spawn()
+				shooting = false
 			return
 		t = 0.0
 		shot = false
@@ -148,11 +192,25 @@ func _process(d: float) -> void:
 	t += d
 	if not shot and t >= float(plan[step][1]):
 		shot = true
-		for view in [["wide", Vector3(0.6, 0.15, -1.0), h * 1.9 + 2.0, 0.5], ["close", Vector3(0.35, 0.05, -1.0), h * 0.75 + 1.0, 0.78]]:
-			var at := Vector3(0, h * float(view[3]), 0)
+		var views: Array = [["wide", Vector3(0.6, 0.15, -1.0), h * 1.9 + 2.0, 0.5], ["close", Vector3(0.35, 0.05, -1.0), h * 0.75 + 1.0, 0.78]]
+		if close != "":
+			views = []
+			for side: Array in [["front", 0.0], ["q34l", 40.0], ["q34r", -40.0], ["side", 90.0]]:
+				views.append([side[0], Vector3(sin(deg_to_rad(side[1])), 0.1, -cos(deg_to_rad(side[1]))), dist, _bone_at(close)])
+		shooting = true
+		for view in views:
+			var at: Vector3 = view[3] if view[3] is Vector3 else Vector3(0, h * float(view[3]), 0)
 			cam.global_position = at + (view[1] as Vector3).normalized() * float(view[2])
 			cam.look_at(at)
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(out.path_join("%s_%02d_%s_%s.png" % [kind, step, plan[step][0], view[0]]))
+			get_viewport().get_texture().get_image().save_png(out.path_join("%s_%02d_%s_%s.png" % [stem, step, plan[step][0], view[0]]))
+		shooting = false
 		print("AAASHOT ", kind, " ", plan[step][0], " at ", plan[step][1])
+
+
+## Where the bone `nm` of the boss's model is now, in the world.
+func _bone_at(nm: String) -> Vector3:
+	var sk := cur._rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var i := sk.find_bone(nm)
+	return sk.global_transform * sk.get_bone_global_pose(i).origin if i >= 0 else Vector3(0, 1.0, 0)

@@ -5,18 +5,19 @@
 # a dead owner's window are reclaimed.
 #   tools/run_capture.sh godot --path . res://zz/weather_shots.tscn -- --out=<dir> ...
 # Never run windowed Godot captures any other way.
-# Two windows (Luke, 25 Nov: "if ram stays under 20gb it's fine"; 1 Dec, on the 48 GB M5 Max: raised to 40 GB, then 44 GB: the guard (run_guarded.sh) still kills a run on memory pressure). The second window opens only when
+# One window at a time (CAPTURE_ALONE=1, the default since 9 Dec: with two open, a covered one stopped drawing and wrote the same still
+# for six views, grey). CAPTURE_ALONE=0 allows a second window (Luke, 25 Nov: "if ram stays under 20gb it's fine"; the guard,
+# run_guarded.sh, still kills a run on memory pressure), and only when
 #   - RAM in use (Activity Monitor's Memory Used: app + wired + compressed) plus one world load's peak (CAPTURE_PEAK_GB, 6.5)
 #     stays under CAPTURE_RAM_GB (44),
-#   - the other window has finished its world load (open for GUARD_LOAD_S, 300 s): two loads never overlap,
-#   - neither run is a perf tour or soak: those run alone, so their frame times are clean (CAPTURE_ALONE=1 forces it).
+#   - the other window has finished its world load (open for GUARD_LOAD_S, 300 s): two loads never overlap.
 # On 25 Nov two windows plus a bake held memory pressure at warn and the guard killed the loads; the RAM rule is what stops that.
 WINDOWS=(/tmp/umbral_capture_lock /tmp/umbral_capture_lock_b)
 CAPTURE_RAM_GB=${CAPTURE_RAM_GB:-44}
 CAPTURE_PEAK_GB=${CAPTURE_PEAK_GB:-6.5}
 GUARD_LOAD_S=${GUARD_LOAD_S:-300}
-case "$*" in *perf_tour*|*soak*) CAPTURE_ALONE=1 ;; esac
-CAPTURE_ALONE=${CAPTURE_ALONE:-0}
+case "$*" in *perf_tour*|*soak*) CAPTURE_ALONE=1 ;; esac      # (those always run alone, so their frame times are clean)
+CAPTURE_ALONE=${CAPTURE_ALONE:-1}
 used_gb() {
 	vm_stat | awk -v p=$(pagesize) '/Anonymous pages/ {gsub("\\.","",$3); a=$3} /Pages purgeable/ {gsub("\\.","",$3); u=$3}
 		/Pages wired down/ {gsub("\\.","",$4); w=$4} /occupied by compressor/ {gsub("\\.","",$5); c=$5}
@@ -56,8 +57,9 @@ while true; do
 		fi
 		# a headless world test (tools/run_tests.sh, ~5 GB) still LOADING its world: wait (26 Nov: two loads at once and the guard killed
 		# the capture); once it is past GUARD_LOAD_S it runs beside us like a second window (1 Dec: the RAM rule above counts it)
-		for t in $(pgrep -f -- "--headless --render-thread safe --path"); do
-			[ $(ps -o etime= -p $t | awk -F'[-:]' '{s=0; for(i=1;i<=NF;i++) s=s*60+$i; print s}') -lt $GUARD_LOAD_S ] && ok=0
+		for t in $(pgrep -f -- "--render-thread safe --path"); do
+			age=$(ps -o etime= -p $t 2>/dev/null | awk -F'[-:]' '{s=0; for(i=1;i<=NF;i++) s=s*60+$i; print s}')      # (empty: the test ended between pgrep and ps)
+			[ -n "$age" ] && [ $age -lt $GUARD_LOAD_S ] && ok=0
 		done
 		if [ $ok -eq 1 ]; then
 			for w in $WINDOWS; do
@@ -67,7 +69,7 @@ while true; do
 		[ -n "$LOCK" ] && break
 	fi
 	if [ $announced -eq 0 ]; then
-		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line; a second window opens only while RAM stays under ${CAPTURE_RAM_GB} GB)" >&2
+		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line$([ $CAPTURE_ALONE -eq 1 ] && echo ', one window at a time'))" >&2
 		announced=1
 	fi
 	sleep 3
@@ -81,4 +83,10 @@ trap 'rm -rf $LOCK' EXIT
 # so each run made the other's cold: ~80 s builds that peaked higher and were killed). An explicit UMBRAL_CACHE_DIR still wins.
 export UMBRAL_CACHE_DIR="${UMBRAL_CACHE_DIR-$(pwd -P)/.godot/realm_cache_capture}"
 mkdir -p "$UMBRAL_CACHE_DIR"
-GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
+# The guard runs in the background and a kill of this script is forwarded to it: otherwise the window lock (this script's pid) frees
+# after 10 s while the guard and Godot still run, and a second window opens (9 Dec).
+GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@" &
+gpid=$!
+trap 'kill -TERM $gpid 2>/dev/null; wait $gpid 2>/dev/null; rm -rf $LOCK; exit 143' TERM INT HUP
+wait $gpid
+exit $?

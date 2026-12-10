@@ -36,3 +36,9 @@ weather_audio_fix
 water_walk
 quest_migrate
 shelter
+camp_tables
+wanderer_power
+horse_course
+horse_walls
+staff_sfx
+voice

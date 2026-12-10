@@ -1,7 +1,10 @@
+# Skipped placements the Realm build is allowed (system/id). A line starting with # is the reason for the key under it.
+# The Anchorhold cells' candles 3, 7 and 8 (unlit niches): all four tries per cell (lamp_places.gd _anchorholds) land on an interactable, a cell's page or a cairn. Not moved: it needs a look at the cell.
+lamps/cell_3
 lamps/cell_7
 lamps/cell_8
+# The Well's top ledge lamp (the third slab, y 7.5; the lamp hangs at y 9.8): the pit's rim there is 9.4 m and the ground up to it is a slope, not a wall, so nothing within 6 m; the other six ledge lamps find a wall.
 lamps/ledge_0
-lamps/wf_bank_e
 lore/r34_field_1
 lore/r34_field_11
 lore/r34_field_12
@@ -17,18 +20,13 @@ lore/r34_row_9
 lore/r34_wf_lamp_-1
 lore/rd_cairn_-68
 lore/r34_field_4
-camps/camp_90_-118
-lamps/cell_3
-lamps/cell_9
-lamps/press_window
-lore/br_rooted
 lore/br_stone_103
 lore/r34_field_10
 lore/r34_row_2
-lore/r37w_hr_boy
 lore/rd_mile_-72
-lore/rd_rd_way_3
 lore/rd_wall_-147_99
 lore/rd_wall_-98_79
 lore/tw_menhir_-86
 lore/tw_wall_-120_49
+# The Waiting Field's east block (39..57 x 136.5..145.5), dropped on purpose: its ground is the fen's flat at -0.85 m, 5 cm over the water (-0.9), no ground for graves. The nearest rect that passes the ground rule is 36 m south (-0.55..0.44, the same marsh edge); the field's two standing blocks are 80-135 m west.
+lore/r34_field_5

@@ -1,6 +1,6 @@
 extends Node3D
 ## Village studio (village agent): the cast built in an empty lit set, for model review.
-##   godot --path . res://zz/village_studio.tscn -- [--only=hild,fennick] [--view=line|face|back] [--name=x] [--pose=idle|walk]
+##   godot --path . res://zz/village_studio.tscn -- [--only=hild,fennick] [--view=line|face|back] [--name=x] [--pose=idle|walk|hold]
 ##   headless: builds every rig and prints vertex/triangle counts, then quits.
 ## Writes shots/village_studio_<name>.png. Never touches the save.
 const Rig := preload("res://core/life/village/villager_rig.gd")
@@ -40,7 +40,7 @@ func _ready() -> void:
 		var tris := 0
 		for s in m.get_surface_count():
 			tris += m.surface_get_array_index_len(s) / 3
-		print("STUDIO %s verts %d tris %d lods %d in %d ms (top %.2f m)" % [id, m.surface_get_array_len(0), tris, m.surface_get_blend_shape_count() if false else 0, Time.get_ticks_msec() - t0, r.call("head_top")])
+		print("STUDIO %s verts %d tris %d lods %d in %d ms (top %.2f m)" % [id, m.surface_get_array_len(0) if m.get_surface_count() > 0 else 0, tris, m.surface_get_blend_shape_count() if false else 0, Time.get_ticks_msec() - t0, r.call("head_top")])
 		rigs.append(r)
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
@@ -116,6 +116,11 @@ func _pose(r: Node3D, time: float) -> void:
 			r.call("q", 12 + side * 2, Quaternion(Vector3.RIGHT, -(0.08 + 0.7 * maxf(c, 0.0))))
 			r.call("q", 5 + side * 3, Quaternion(Vector3.RIGHT, -0.3 * s))
 			r.call("q", 6 + side * 3, Quaternion(Vector3.RIGHT, 0.25))
+	elif pose == "hold":
+		# the game's own carry of a pole and a lantern (villager.gd _arms_carry), so a tool is seen as it is held
+		var k := float(r.get("k"))
+		r.call("hold", 0, Vector3(0.27, 0.95, -0.17) * k, Vector3(0.03, 1.0, -0.1), Vector3(0, 0, -1))
+		r.call("hold", 1, Vector3(-0.24, 0.8, -0.14) * k, Vector3(0, 0, -1), Vector3(0, -1, 0))
 	else:
 		for side in 2:
 			r.call("q", 5 + side * 3, Quaternion(Vector3.FORWARD, (0.08 if side == 0 else -0.08)))

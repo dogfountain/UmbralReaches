@@ -193,7 +193,7 @@ func _henge() -> void:
 	_tp(C + gout * 10.0)
 	await _frames(10)
 	await _over("henge_p3_briars", b, 11.0, 7.0)
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b._ward_t = 0.0
 	b.take_hit(9999.0)
 	await _secs(2.0)
@@ -250,7 +250,7 @@ func _summit() -> void:
 	_to_hp(b, 0.3)
 	await _secs(3.0)
 	await _over("summit_p3_hierarch", b, 11.0, 5.0)
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b._ward_t = 0.0
 	b.take_hit(9999.0)
 	await _secs(2.0)

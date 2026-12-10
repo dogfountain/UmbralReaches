@@ -7,6 +7,9 @@ Ready to run once the model is installed; it NEVER downloads (local_files_only) 
               [--device mps|cuda|cpu] [--resume] [--dry-run]
   then   post.py --raw /scratch/sao_raw --out art/audio_ai   (trim, layer, normalise, loop-crossfade)
 
+Licence: Stable Audio Open's own licence has commercial terms. Read it before a sound made here is sold with the game, and list
+each one in assets/provenance.csv with ai_generated = yes (docs/PROBLEMS.md H2). Nothing made here is in art/ yet.
+
 Memory guard (the Mac crashed on a wired Blender, see the project notes): one clip at a time, float16 on cuda / float32 on mps and cpu,
 the clip length capped at the model's 47 s, the cache emptied between clips. Output: <out>/<id with / as _>/take<N>/<role>.wav
 (44.1 kHz stereo). Seeds are crc32(id, take, role): the same list renders the same sounds."""

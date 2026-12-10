@@ -37,6 +37,7 @@ THICK = {"Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Hood": 0.006}    # 
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
 SOURCE = {"Body": "AW_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.01, "ray": 0.04}}
+SOFTEN = {"gear": (3, 0.1)}      # the robe's weave in the gear normal: finer than 7 x 7 texels keeps 10% (it sparkled under TAA)
 KEYED = ("Prop_halo",)
 TIPS = (("Prop_halo", (0.0, 0.3, 0.0)),)
 MEASURE = {"halo": ("AW_Disc", "Prop_halo")}

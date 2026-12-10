@@ -14,6 +14,11 @@
 #     one script cascades silently otherwise; the tests' own PASS lines do not catch it);
 #   - the log has a word-boundary, upper-case "FAIL" (every zz test prints FAIL on a failed check,
 #     but several still quit(0)); "0 FAIL" / "FAIL 0" counts are ignored.
+# A test that exits 0 with a word-boundary, upper-case "SKIP" line and no "PASS" line (palette_test under headless:
+# nothing to measure) is reported SKIP: not a failure, and not counted among the passes.
+# Plain engine "ERROR:" lines do not fail a test (today's logs carry known ones); each test's count and its most
+# frequent one are printed, so a new one is seen. (A missing PASS line is not a failure: 13 tests end on
+# "<NAME> done bad=0" or "PROBE ok" instead.)
 #   - (whole run) the static lint finds a Node/Callable-typed `static var` that
 #     core/world/session_state.gd does not list (it would dangle after the night is freed).
 #   - (whole run) the ratchet lint (tools/lint.sh, baseline tools/lint_baseline.txt) finds a file with
@@ -43,6 +48,9 @@ mkdir -p "$OUT_DIR"
 BAD_RE='SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script|Instance index out of bounds|p_count > instance_count'
 FAIL_RE='(^|[^A-Za-z_])FAIL([^A-Za-z_]|$)'
 ZERO_RE='(^|[^0-9])0 FAIL([^A-Za-z_]|$)|FAIL 0([^0-9]|$)'   # "DIAG 0 FAIL ok" is a count, not a failure
+PASS_RE='(^|[^A-Za-z_])PASS([^A-Za-z_]|$)'
+SKIP_RE='(^|[^A-Za-z_])SKIP([^A-Za-z_]|$)'
+ERR_RE='^(USER )?ERROR:'                                    # the engine's own error lines (SCRIPT ERROR is BAD_RE's)
 
 fail_lines() { grep -nE "$FAIL_RE" "$1" | grep -vE "$ZERO_RE"; }
 
@@ -69,7 +77,7 @@ if [ "$#" -gt 0 ]; then
 		tests+=("zz/${n}_test.tscn")
 	done
 elif [ -n "${TESTS_FILE:-}" ]; then
-	# TESTS_FILE=tools/fast_tests.txt: one test name per line (CI's world-free tier)
+	# TESTS_FILE (--quick sets it to tools/fast_tests.txt): one test name per line; the world-free tier, which CI runs as --quick
 	while IFS= read -r n || [ -n "$n" ]; do
 		n="${n%$'\r'}"; [ -z "$n" ] && continue
 		case "$n" in \#*) continue ;; esac
@@ -140,11 +148,14 @@ run_one() {
 		echo "SCRIPT_ERROR" > "$OUT_DIR/$name.status"
 	elif fail_lines "$log" > /dev/null; then
 		echo "FAIL" > "$OUT_DIR/$name.status"
-	elif [ "$rc" -eq 137 ] && tail -n 3 "$log" | grep -qE '(^|[^A-Za-z_])PASS([^A-Za-z_]|$)'; then
+	elif [ "$rc" -eq 137 ] && tail -n 3 "$log" | grep -qE "$PASS_RE"; then
 		# secrets tests print their PASS line, then OS.kill() themselves (exit 137) on purpose
 		echo "PASS ${waited}s (self-kill after PASS)" > "$OUT_DIR/$name.status"
 	elif [ "$rc" -ne 0 ]; then
 		echo "EXIT_$rc" > "$OUT_DIR/$name.status"
+	elif grep -qE "$SKIP_RE" "$log" && ! grep -qE "$PASS_RE" "$log"; then
+		# the test said it could not measure here (palette_test under headless): it did not pass
+		echo "SKIP ${waited}s ($(grep -m1 -E "$SKIP_RE" "$log" | cut -c1-80))" > "$OUT_DIR/$name.status"
 	else
 		echo "PASS ${waited}s" > "$OUT_DIR/$name.status"
 	fi
@@ -213,29 +224,40 @@ wait
 {
 	for t in "${tests[@]}"; do
 		n="$(basename "$t" .tscn)"
-		s="$(grep -oE '^PASS [0-9]+' "$OUT_DIR/$n.status" 2>/dev/null | awk '{print $2}')"
+		s="$(grep -oE '^(PASS|SKIP) [0-9]+' "$OUT_DIR/$n.status" 2>/dev/null | awk '{print $2}')"   # (a skip is timed too: untimed it sorts first and would be the one sent to warm the cache)
 		[ -n "$s" ] && echo "$n $s"
 	done
-	awk 'NR==FNR {seen[$1]=1; next} !($1 in seen)' <(for t in "${tests[@]}"; do basename "$t" .tscn; done) "$TIMES" 2>/dev/null
+	awk 'NR==FNR {seen[$1]=1; next} !($1 in seen)' <(for t in "${tests[@]}"; do basename "$t" .tscn; done) "$TIMES" 2>/dev/null || true   # (no file yet, on a fresh .godot: awk failed, so the new one was never moved in and no run was ever timed)
 } > "$TIMES.new" && mv "$TIMES.new" "$TIMES"
 
 failed=0
+skipped=0
+err_total=0
 for t in "${tests[@]}"; do
 	name="$(basename "$t" .tscn)"
 	st="$(cat "$OUT_DIR/$name.status" 2>/dev/null || echo NO_STATUS)"
+	errs="$(grep -cE "$ERR_RE" "$OUT_DIR/$name.log" 2>/dev/null)"; errs="${errs:-0}"
+	err_total=$((err_total + errs))
+	if [ "$errs" -gt 0 ]; then st="$st, $errs engine ERROR line(s)"; fi
 	printf '%-28s %s\n' "$name" "$st"
 	case "$st" in
 		PASS*) ;;
+		SKIP*) skipped=$((skipped + 1)) ;;
 		*)
 			failed=$((failed + 1))
 			{ grep -nE "$BAD_RE|RUNNER TIMEOUT" "$OUT_DIR/$name.log"; fail_lines "$OUT_DIR/$name.log"; } | head -8 | sed 's/^/    /'
 			;;
 	esac
+	# counted and shown, never a failure: the most frequent one (a passing run deletes its logs; KEEP_LOGS=1 keeps them)
+	if [ "$errs" -gt 0 ]; then grep -E "$ERR_RE" "$OUT_DIR/$name.log" | sort | uniq -c | sort -rn | head -1 | cut -c1-200 | sed 's/^ */    x/'; fi
 done
 if [ "$lint_fail" -ne 0 ]; then echo "static lint                  FAIL"; failed=$((failed + 1)); fi
 if [ "$ratchet_fail" -ne 0 ]; then echo "ratchet lint                 FAIL (tools/lint.sh; --update only when counts fell)"; failed=$((failed + 1)); fi
 echo "----"
-if [ "$failed" -eq 0 ]; then echo "ALL ${#tests[@]} PASS"; else echo "$failed of ${#tests[@]} FAILED (logs: $OUT_DIR)"; fi
+if [ "$err_total" -gt 0 ]; then echo "$err_total engine ERROR line(s) in the logs (counted, not failures)"; fi
+note=""
+if [ "$skipped" -gt 0 ]; then note=", $skipped SKIPPED (not measured)"; fi
+if [ "$failed" -eq 0 ]; then echo "ALL $(( ${#tests[@]} - skipped )) PASS$note"; else echo "$failed of ${#tests[@]} FAILED$note (logs: $OUT_DIR)"; fi
 if [ "$failed" -eq 0 ]; then
 	if [ -z "${KEEP_LOGS:-}" ]; then rm -rf "$RUN_DIR"; else echo "logs kept in $OUT_DIR"; fi
 fi

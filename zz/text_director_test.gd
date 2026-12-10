@@ -146,6 +146,17 @@ func _busy() -> void:
 	_ok(not td.can_begin(&"discovery") and td.queued() >= 1, "a dialogue box holds banners and toasts")
 	td.test_set(false, false)
 	_run(20.0)
+	# a toast still up when a talk opens goes under the box (layer 60), and back over the menus (71) once it shuts
+	td.post_toast("Up before the talk")
+	_run(1.0)
+	td.test_set(true, false)                    # (the director's own stand-in for a dialogue box being up)
+	_run(0.5)
+	var under := int((td.get("_toast_layer") as CanvasLayer).layer)
+	td.test_set(false, false)
+	_run(0.5)
+	var back := int((td.get("_toast_layer") as CanvasLayer).layer)
+	_ok(under < 60 and back == 71, "a toast goes under an open dialogue box (layer %d) and over the menus after (%d)" % [under, back])
+	_run(20.0)
 
 
 func _limit() -> void:

@@ -253,6 +253,31 @@ func _flow() -> void:
 	ok(Travel.story.has("flags") and (Travel.story.flags as Dictionary).has("met_keep"), "flags live in Travel.story")
 	await get_tree().create_timer(10.2).timeout   # the ending waits out the 9 s sky spin (sheet 240)
 	ok(story.flag("ending_seen"), "ending narration fired")
+	# which saves are owed the ending (_ending_owed): one that never saw it, and one this build began and left before the bell
+	# (ending_mid); not a save from before 9 Dec that saw the Cine ending and never talked to Brannoc (seen, no mid, no told)
+	var fl: Dictionary = Travel.story.flags
+	var fl0 := fl.duplicate()
+	for k: String in ["ending_rung", "ending_told", "ending_mid"]:
+		fl.erase(k)
+	ok(not story._ending_owed(), "an old save that saw the ending and never talked to Brannoc is not owed it again")
+	var e0: int = StoryScript.Profile.endings
+	story._end_on = false
+	story._ending()
+	ok(StoryScript.Profile.endings == e0 and not fl.has("ending_mid"), "and loading it neither replays the ending nor counts it again (%d -> %d)" % [e0, StoryScript.Profile.endings])
+	fl["ending_mid"] = true
+	ok(story._ending_owed(), "left in the middle of the words (begun, the bell never rung): owed")
+	story._ending()
+	ok(StoryScript.Profile.endings == e0, "replayed, the ending is counted once (%d -> %d)" % [e0, StoryScript.Profile.endings])
+	fl["ending_told"] = true
+	ok(not story._ending_owed(), "past Brannoc's last talk: not owed")
+	# a Deeper Night files ending_seen away: its own ending starts though this session began one (_end_on), reload or not
+	for k: String in ["ending_seen", "ending_told", "ending_mid"]:
+		fl.erase(k)
+	story._end_on = true
+	story._ending()
+	ok(story.flag("ending_seen") and StoryScript.Profile.endings == e0 + 1, "a new cycle's ending starts in the same session and is counted once more (%d)" % StoryScript.Profile.endings)
+	fl.clear()
+	fl.merge(fl0)
 	story.queue_free()
 	await get_tree().process_frame
 
@@ -279,8 +304,42 @@ func _persist() -> void:
 
 # --- rigs -----------------------------------------------------------------------------------------
 
-func _verts(r: DwarfRig) -> PackedVector3Array:
-	return (r.mesh_instance.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+## The dwarf's body as it stands, in the rig's space: the authored model's skinned vertices (9 Dec: the rig builds no mesh
+## of its own now). Arms and hands are left out unless asked for: a hand rests on the table, a belly must not.
+func _verts(r: DwarfRig, arms := false) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var sk := r.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var to_rig := r.global_transform.affine_inverse() * sk.global_transform
+	for mi: MeshInstance3D in r.model.shown:
+		var a := mi.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n := bs.size() / vs.size()
+		var xf: Array[Transform3D] = []
+		var arm: Array[bool] = []
+		for b in mi.skin.get_bind_count():
+			var nm := String(mi.skin.get_bind_name(b))
+			var bi := sk.find_bone(nm) if nm != "" else mi.skin.get_bind_bone(b)
+			if bi < 0:
+				ok(false, "%s: the skin's bind \"%s\" names no bone of the skeleton" % [mi.name, nm])
+				bi = 0
+			xf.append(sk.get_bone_global_pose(bi) * mi.skin.get_bind_pose(b))
+			var bn := sk.get_bone_name(bi)
+			arm.append(bn.contains("Arm") or bn.contains("Hand") or bn.contains("Index") or bn.contains("Middle")
+					or bn.contains("Ring") or bn.contains("Little") or bn.contains("Thumb"))
+		for i in vs.size():
+			var p := Vector3.ZERO
+			var aw := 0.0
+			for k in n:
+				var w := ws[i * n + k]
+				if w > 0.0:
+					p += (xf[bs[i * n + k]] * vs[i]) * w
+					if arm[bs[i * n + k]]:
+						aw += w
+			if arms or aw < 0.5:
+				out.append(to_rig * p)
+	return out
 
 
 func _rigs() -> void:
@@ -289,6 +348,7 @@ func _rigs() -> void:
 	# the keep: his lane on the duckboard clears the counter's back edge and the shelves
 	var keep := DwarfRig.make({"seated": false, "seed": 5150, "apron": true, "hat": "bare", "rag": true})
 	add_child(keep)
+	await get_tree().process_frame           # (the model takes the rig's pose)
 	var lane_z := bz - Tavern.KEEP_IN
 	var front := INF
 	var back := -INF
@@ -305,6 +365,7 @@ func _rigs() -> void:
 	var bar_z := float(Tavern.PATRONS[8][1])
 	var reg := DwarfRig.make({"seated": false, "seed": 911 + 8 * 37, "hat": "hood"})
 	add_child(reg)
+	await get_tree().process_frame
 	var rf := INF
 	for v in _verts(reg):
 		var wy2 := v.y + Tavern.STEP_Y
@@ -315,18 +376,23 @@ func _rigs() -> void:
 	var worst_edge := -INF
 	var worst_back := -INF
 	var seat_low := INF
+	var worst_hand := 0.0
 	for i in 8:
 		var r := DwarfRig.make({"seated": true, "seed": 911 + i * 37, "hat": String(Tavern.PATRONS[i][4])})
 		add_child(r)
+		await get_tree().process_frame
+		for v in _verts(r, true):
+			if v.y > 0.5 and v.y < 1.05 and absf(v.x) < 0.2:
+				worst_back = maxf(worst_back, v.z)       # arms and hands too: nothing of him goes through the chair's back
+			worst_hand = maxf(worst_hand, minf(minf(-v.z - 0.4, 0.8 - v.y), v.y - 0.72))    # how deep inside the board (0.72-0.80 high, from 0.4 ahead)
 		for v in _verts(r):
 			if v.y > 0.7 and v.y < 0.8 and absf(v.x) < 0.3:
 				worst_edge = maxf(worst_edge, -v.z)
-			if v.y > 0.5 and v.y < 1.05 and absf(v.x) < 0.2:
-				worst_back = maxf(worst_back, v.z)
-			if absf(v.x) < 0.2 and absf(v.z) < 0.12:
+			if absf(v.x) < 0.2 and v.z > -0.05 and v.z < 0.12:          # (the seat's footprint, rump to just ahead of the hip joints: the thighs are pitched down now, so the shins and boots hang within the old box)
 				seat_low = minf(seat_low, v.y)
 		r.free()
 	ok(worst_edge < 0.4 - 0.02, "seated bellies stop short of the table edge (%.3f < 0.38)" % worst_edge)
+	ok(worst_hand < 0.015, "seated hands rest on the board or at its edge, never inside it (%.3f m deep < 0.015)" % worst_hand)
 	ok(worst_back < 0.19 + Tavern.CHAIR_IN, "chair sitters clear the chair back (%.3f < %.3f)" % [worst_back, 0.19 + Tavern.CHAIR_IN])
 	ok(seat_low > DwarfRig.SEAT - 0.06 and seat_low < DwarfRig.SEAT + 0.06, "seated pelvis rests on the seat (%.3f vs %.2f)" % [seat_low, DwarfRig.SEAT])
 	# IK reaches
@@ -365,7 +431,7 @@ func _rigs() -> void:
 	a.animate(0.016)
 	a.rig.fk_all()
 	var mug_top: Vector3 = a.rig.carry(DwarfRig.B_HAND_R, a.rig.mug_rim)
-	ok(mug_top.distance_to(a.rig.lips()) < 0.06, "mid-drink the mug rim is at the lips (%.3f m)" % mug_top.distance_to(a.rig.lips()))
+	ok(mug_top.distance_to(a.rig.lips()) < 0.015, "mid-drink the mug rim is at the lips (%.3f m)" % mug_top.distance_to(a.rig.lips()))
 	a.free()
 	b.free()
 	var k := Bartender.new()

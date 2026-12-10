@@ -80,7 +80,9 @@ if [ $others -eq 0 ] && awk -v w=$wired_gb -v g=$GUARD_WIRED_GB 'BEGIN {exit !(w
 	exit 3
 fi
 guard_t0=$(date +%s)
-trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
+trap '[ -n "$glog" ] && rm -f $glog; rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
+# Edit this file (and run_capture.sh) by writing a new file and renaming it over this one, never in place: zsh reads a script as it
+# runs, so an in-place edit gives every run already live a garbled tail (a stray parse error and exit 1; 9 Dec).
 # No debug run may hang (Luke, 25 Nov). Two watchdogs: a wall-clock cap, GUARD_MAX_S (Godot 1800 s, anything else 3600 s; a
 # 20-minute soak fits; raise it on the command line only for a run known to need longer), and a stall check: when the run and
 # every process under it use under GUARD_IDLE_PCT (5 %) of one core for GUARD_IDLE_S (default 120) seconds it is deadlocked (a Godot window or a bake
@@ -95,8 +97,22 @@ tree() {      # the run and every process under it, at any depth
 	echo $q
 	for c in $(pgrep -P $q); do tree $c; done
 }
-"$@" &
+# A capture that logs a script or parse error is dead on arrival (9 Dec, Luke: "grey debug means it doesn't work", "you need to start
+# preventing hangs"): its window stays up, grey, erroring every frame, and burns just enough CPU to dodge the stall check. So a
+# windowed capture (GUARD_IS_CAPTURE=1, set by run_capture.sh) tees its output through a log this loop reads, and the first
+# SCRIPT ERROR / Parse Error / Failed to load script / Failed loading kills it with the line that caused it (GUARD_ERR_OK=1 keeps it).
+glog=""
+GUARD_ERR_RE='SCRIPT ERROR|Parse [Ee]rror|Failed to load script|Failed loading'
+if [ "${GUARD_IS_CAPTURE:-0}" = 1 ] && [ "${GUARD_ERR_OK:-0}" != 1 ]; then
+	glog=$(mktemp -t umbral_guard_log)
+	"$@" > >(tee $glog) 2>&1 &
+else
+	"$@" &
+fi
 pid=$!
+# Killed from outside (the caller's timeout, Ctrl-C, a closed terminal), the guard takes its run down with it instead of leaving it
+# alive with no watchdog and a claimed slot (zsh runs no EXIT trap when TERM kills it, and a background job ignores SIGINT; 9 Dec).
+trap 'procs_now=($(tree $pid)); kill -TERM $procs_now 2>/dev/null; sleep 1; kill -9 $procs_now 2>/dev/null; exit 143' TERM INT HUP
 page=$(pagesize)
 started=$(date +%s)
 win_t=$started
@@ -137,6 +153,10 @@ while kill -0 $pid 2>/dev/null; do
 	[ -n "$reason" ] && [ -n "$newest" ] && [ "$newest" != "$slot" ] && reason=""
 	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
 	if [ $((now - started)) -ge $GUARD_MAX_S ]; then reason="ran over ${GUARD_MAX_S} s"; fi
+	if [ -n "$glog" ]; then
+		bad=$(grep -aE -m1 "$GUARD_ERR_RE" $glog)      # the whole log each second: an offset scan skipped bytes and split lines (9 Dec)
+		[ -n "$bad" ] && reason="script error in the run: ${bad[1,160]}"
+	fi
 	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: under ${GUARD_IDLE_PCT} % CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
 		echo "GUARD killed $* ($reason)" >&2
@@ -152,8 +172,17 @@ while kill -0 $pid 2>/dev/null; do
 		esac
 		kill -9 ${procs[@]} 2>/dev/null
 		wait $pid 2>/dev/null
+		[ -n "$glog" ] && rm -f $glog
 		exit 137
 	fi
 	sleep 1
 done
 wait $pid
+rc=$?
+if [ -n "$glog" ]; then
+	sleep 0.5      # the tee drains its last lines
+	bad=$(grep -aE -m1 "$GUARD_ERR_RE" $glog)      # Godot exits 0 after a script error: a run that logged one and quit within a second still failed
+	[ -n "$bad" ] && { echo "GUARD: script error in the run: ${bad[1,160]}" >&2; rc=137; }
+	rm -f $glog
+fi
+exit $rc

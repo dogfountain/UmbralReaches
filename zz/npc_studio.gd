@@ -125,7 +125,7 @@ func _sheet() -> void:
 	var n := faces.size()
 	if n == 0:
 		return
-	var sheet := Image.create(400 * n, 500, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(400 * n, 500, false, (faces[0] as Image).get_format())      # (the window's own format: a blit needs the same)
 	for i in n:
 		sheet.blit_rect(faces[i], Rect2i(0, 0, 400, 250), Vector2i(400 * i, 0))
 		if i < fulls.size():

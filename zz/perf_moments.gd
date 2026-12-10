@@ -4,6 +4,8 @@ extends Node
 ##   mount    a horse called beside the wanderer, mounted, ridden at a trot and a gallop, got down
 ##   fight    the first fight: five kinds of foe woken in front of the wanderer, who casts every slotted spell at them
 ##   spells   every other spell (one of each school), swapped into a slot and cast at the foes
+##   fades    the foes of the fight killed (their death fades) and a reveal faded in by the lens (Reactivity.sample:
+##            the seal marks, the fen candles, the withered hedge), through instance transparency: a blended draw
 ##   travel   the Ember Road: from one lit fire to another (both kindled quietly first), and the landing
 ## Prints "MOMENT <name> frames <n> worst <ms> over16 <n> PSO <kinds>" per window (the pipeline counters' delta);
 ## PsoWatch names each compile frame under "moments:<name>". Calls tour._finish() at the end.
@@ -12,6 +14,7 @@ const HorseScript := preload("res://core/world/mount/horse.gd")
 const FireRoad := preload("res://core/world/fire_road.gd")
 const PsoWatch := preload("res://zz/pso_watch.gd")
 const WorldMap := preload("res://ui/world_map.gd")
+const Reactivity := preload("res://core/life/secrets/reactivity.gd")
 const FIGHT_AT := Vector3(-39.4, NAN, 8.7)              ## the west way into the wood (out of Hearthward's ward)
 const FIGHT_YAW := 1.9                                   ## west, along the way
 const EXTRA := ["res://core/skills/skill_familiar.gd", "res://core/skills/skill_tether.gd", "res://core/skills/skill_well.gd",
@@ -80,6 +83,7 @@ func run() -> void:
 	await _mount()
 	await _fight()
 	await _spells()
+	await _fades()
 	_clear_foes()
 	await _travel()
 	tour.call("_finish")
@@ -170,6 +174,23 @@ func _spells() -> void:
 	if keep != null:
 		sb.set_slot(1, keep)
 	await _wait(1.5)
+	_end()
+
+
+func _fades() -> void:
+	_begin("fades")
+	for e in _foes:
+		if is_instance_valid(e) and e is Enemy:
+			(e as Enemy).take_hit(1.0e6)
+	await _wait(3.0)
+	var cam := get_viewport().get_camera_3d()
+	var at := cam.global_position - cam.global_basis.z * 4.0
+	at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.05
+	var r := Reactivity.sample(main as Node3D, at, 1.0)
+	for c in r.find_children("*", "GeometryInstance3D", true, false):
+		c.create_tween().tween_property(c, "transparency", 0.0, 2.0)
+	await _wait(3.0)
+	r.queue_free()
 	_end()
 
 

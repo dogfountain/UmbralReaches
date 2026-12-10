@@ -1,7 +1,7 @@
 extends Node
 ## Skipped placements (core/world/realm/placement_log.gd): after the Realm is built, every skip that is
 ## not listed in tools/placement_baseline.txt fails. A baseline key that no longer skips is only an info line
-## (delete it from the baseline when you fix that spot).
+## (delete it from the baseline when you fix that spot). A line starting with "#" is a comment: the reason for the key below it.
 ## Run: SCRATCH=<dir> JOBS=1 tools/run_tests.sh placement
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const BASELINE := "res://tools/placement_baseline.txt"
@@ -37,7 +37,7 @@ func _process(d: float) -> void:
 		return
 	while not f.eof_reached():
 		var line := f.get_line().strip_edges()
-		if line != "":
+		if line != "" and not line.begins_with("#"):      # ("# ..." lines give the reason for the key under them)
 			base.append(line)
 	var now := PlacementLog.keys()
 	var fails := 0

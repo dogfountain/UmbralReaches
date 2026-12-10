@@ -348,7 +348,7 @@ func _henge() -> void:
 	check("henge: the theme's high stem has risen with the phases", themes != null and float(themes.get("_high_k")) > 0.3, "%.2f" % (float(themes.get("_high_k")) if themes else 0.0))
 	# the kill
 	b._ward_t = 0.0
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b.take_hit(9999.0)
 	await _frames(40)
 	check("henge: the kill is saved", Travel.bosses_slain.has("thornwarden"))
@@ -483,7 +483,7 @@ func _summit() -> void:
 	check("summit: the bar names him", arena._bar_name != null and arena._bar_name.text.contains("AUREL"), arena._bar_name.text if arena._bar_name else "")
 	check("summit: no soft enrage (r35)", not (AscendedWarden as Script).get_script_constant_map().has("ENRAGE_AT") and is_equal_approx(b.dmg_mult, 1.0))
 	b._ward_t = 0.0
-	b.set_meta(&"test_no_floor", true)
+	b.set_meta(&"no_hp_floor", true)
 	b.take_hit(9999.0)
 	await _frames(40)
 	check("summit: the kill is saved", Travel.bosses_slain.has("ascended_warden"))

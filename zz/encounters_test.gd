@@ -443,9 +443,22 @@ func _ng() -> void:
 	check("bell: built at the Crossing's foot and the summit", bells.size() == 2, str(bells.size()))
 	if bells.size() > 0:
 		check("bell: awake once the Warden is down", bool((bells[0] as Node).call("awake")))
+	if not Travel.story.has("flags"):
+		Travel.story["flags"] = {}
+	for ef: String in ["ending_seen", "ending_rung", "ending_told"]:
+		Travel.story.flags[ef] = true
+	Travel.system_state("rares")["fell"] = {"sentry": 2}
+	if not (Travel.story.get("quests") is Dictionary):
+		Travel.story["quests"] = {}
+	(Travel.story.quests as Dictionary)["ng_probe_daily"] = {"s": 0, "d": true, "c": 3}
 	await d.call("begin_deeper_night", false)
+	check("ng: the rares' falls are forgotten (a new cycle's first fall pays in full)", not Travel.system_state("rares").has("fell"))
+	check("ng: the dailies' hand-in counts are forgotten (first hand-in pays in full)", not ((Travel.story.quests as Dictionary)["ng_probe_daily"] as Dictionary).has("c"))
+	(Travel.story.quests as Dictionary).erase("ng_probe_daily")
 	var st := Travel.system_state("encounters")
 	check("ng: level 1", int(st.ng) == 1)
+	var sf: Dictionary = Travel.story.flags
+	check("ng: the ending's flags are filed away, the bell's with them (a mid-ending leave in cycle 2 is owed again)", not sf.has("ending_seen") and not sf.has("ending_rung") and not sf.has("ending_told") and sf.has("ending_rung_ng1"))
 	check("ng: bosses reset", Travel.bosses_slain.is_empty())
 	check("ng: seals reset", Travel.seals_broken.is_empty() and EnemySpawner._seal_kills.is_empty())
 	check("ng: elite slates clean", (st.slain as Dictionary).is_empty())

@@ -1246,9 +1246,47 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes
         os.remove(os.path.join(out_dir, "%s_%s.png" % (stem, p)))
 
 
-def finish_textures(out_dir, stem, size_out=None, jpg=True):
+def _drop_icc(path):
+    """Blender 5 writes an ICC profile (APP2) into a colour picture's JPEG and Godot 4.7 refuses to load such a file
+    ("Error loading image", 9 Dec: the albedo and emission, not the ORM): the segment is cut out, the picture untouched."""
+    b = open(path, "rb").read()
+    i, out = 2, [b[:2]]
+    while i + 4 <= len(b) and b[i] == 0xFF and b[i + 1] != 0xDA:
+        n = int.from_bytes(b[i + 2:i + 4], "big")
+        if not (b[i + 1] == 0xE2 and b[i + 4:i + 15] == b"ICC_PROFILE"):
+            out.append(b[i:i + 2 + n])
+        i += 2 + n
+    out.append(b[i:])
+    open(path, "wb").write(b"".join(out))
+
+
+def _box(x, r):
+    """Mean over a (2r+1)^2 window, edges repeated (x: h, w, c)."""
+    k = 2 * r + 1
+    for ax in (0, 1):
+        pad = [(0, 0)] * 3
+        pad[ax] = (r + 1, r)
+        c = np.cumsum(np.pad(x, pad, mode="edge"), axis=ax, dtype=np.float64)
+        x = ((np.take(c, range(k, c.shape[ax]), axis=ax) - np.take(c, range(0, c.shape[ax] - k), axis=ax)) / k).astype(np.float32)
+    return x
+
+
+def soften_normal(px, r, keep):
+    """A normal picture (h, w, 4, 0..1) whose part finer than a (2r+1)^2 box keeps `keep` of itself, renormalised: a weave
+    baked at 2-3 texels a thread sparkles at screen resolution under TAA (the Ascended Warden's robe, 9 Dec)."""
+    xy = px[..., :2] * 2.0 - 1.0
+    lo = _box(xy, r)
+    xy = lo + keep * (xy - lo)
+    xy = xy / np.maximum(np.sqrt((xy ** 2).sum(-1)), 1.0)[..., None]       # (never longer than the unit)
+    px[..., :2] = xy * 0.5 + 0.5
+    px[..., 2] = np.sqrt(np.maximum(1.0 - (xy ** 2).sum(-1), 0.0)) * 0.5 + 0.5
+    return px
+
+
+def finish_textures(out_dir, stem, size_out=None, jpg=True, soften=None):
     """The game copies: albedo/ORM/emission as JPEG (quality 92; the importer recompresses to VRAM anyway), the normal a
-    PNG (8-bit), optionally downsized. The bake PNGs are replaced."""
+    PNG (8-bit), optionally downsized. The bake PNGs are replaced. `soften`: (r, keep) for soften_normal on the normal
+    (a spec's SOFTEN[set])."""
     for pas, fmt in (("albedo", "JPEG" if jpg else "PNG"), ("orm", "JPEG" if jpg else "PNG"), ("emit", "JPEG" if jpg else "PNG"),
                      ("normal", "PNG")):
         src = os.path.join(out_dir, "%s_%s.png" % (stem, pas))
@@ -1261,6 +1299,11 @@ def finish_textures(out_dir, stem, size_out=None, jpg=True):
         px = np.empty(w * h * 4, np.float32)
         im.pixels.foreach_get(px)                      # (loads the buffer: a FILE image re-pointed elsewhere has none)
         bpy.data.images.remove(im)
+        if pas == "normal" and stem.endswith("_body"):  # a ray that missed the high leaves a wild normal (9 Dec: chrome
+            p4 = px.reshape(-1, 4)                      # sparkle in the Abbot's sunk orbits): skin tilted past 60 degrees is flat
+            p4[p4[:, 2] < 0.75, :3] = (0.5, 0.5, 1.0)
+        if pas == "normal" and soften:
+            px = soften_normal(px.reshape(h, w, 4), *soften).ravel()
         if size_out and w != size_out:
             w = h = size_out
         im_w = w
@@ -1281,6 +1324,7 @@ def finish_textures(out_dir, stem, size_out=None, jpg=True):
         if fmt == "JPEG":
             bpy.context.scene.render.image_settings.quality = 92
             im.save(quality=92)
+            _drop_icc(dst)
         else:
             im.save()
         bpy.data.images.remove(im)

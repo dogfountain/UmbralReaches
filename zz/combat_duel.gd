@@ -302,7 +302,7 @@ func _boss(id: String, path: String) -> void:
 	get_tree().node_added.connect(count_danger)
 	var b := _spawn(path, Vector3(0, 0.1, -8.0))
 	b.set_meta(&"boss_id", id)
-	b.set_meta(&"test_no_floor", true)          # the signature-move floor (r35 solo bosses) is not under test here
+	b.set_meta(&"no_hp_floor", true)          # the signature-move floor (r35 solo bosses) is not under test here
 	if b.has_method("on_engaged"):
 		b.call("on_engaged", self)
 	check(id + " is a boss", b.boss)

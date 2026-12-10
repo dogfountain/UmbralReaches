@@ -329,7 +329,7 @@ func _whole_beat(beat: String, b: Enemy) -> void:
 			b.call("_grave_spikes")
 		"kill":
 			d.boss = null
-			b.set_meta(&"test_no_floor", true)
+			b.set_meta(&"no_hp_floor", true)
 			b.hp = 1.0
 			b.take_hit(50.0, d.p)
 
@@ -511,7 +511,7 @@ func _events(id: String, tt: float, b: Enemy) -> void:
 		"final_blow":
 			if b and tt > 0.5 and d.once("a4_" + id):
 				d.boss = null
-				b.set_meta(&"test_no_floor", true)
+				b.set_meta(&"no_hp_floor", true)
 				b.hp = 1.0
 				b.take_hit(50.0, d.p)
 

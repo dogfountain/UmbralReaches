@@ -570,6 +570,7 @@ def build(name, m, sc=None):
     assert lv.size == len(me.loops)
     UV = np.array(m.uv, dtype=np.float32)
     UV2 = np.array(m.uv2, dtype=np.float32)
+    UV2[:, 1] = 1.0 - UV2[:, 1]             # glTF turns V over on export: the shader reads UV2.y 1 = eye (9 Dec: every body drew as an eye)
     CO = np.clip(np.array(m.c, dtype=np.float32), 0.0, 1.0)
     A = np.array(m.a, dtype=np.float32)
     me.uv_layers["UVMap"].data.foreach_set("uv", UV[lv].ravel())

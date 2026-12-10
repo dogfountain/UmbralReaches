@@ -3,7 +3,7 @@ extends SceneTree
 ## loads what main.tscn reaches, so a merge can hide errors behind each other).
 ##   godot --headless --path . --script res://tools/parse_all.gd 2>&1 | grep -E "Parse Error|PARSE_ALL"
 
-const ROOTS := ["res://autoload", "res://core", "res://ui", "res://world", "res://zz"]
+const ROOTS := ["res://autoload", "res://core", "res://ui", "res://world", "res://zz", "res://tools"]
 
 
 func _initialize() -> void:

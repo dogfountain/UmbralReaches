@@ -3,7 +3,8 @@ extends Node
 ## player camera, grade on, HUD off; the positions are zz/look_shots.gd's VIEWS) and measures the
 ## share of coloured pixels (saturation > 0.15) whose hue lies in 200-290 degrees.
 ## FAILs under 85 % (README's v0.1 table had 91-99.9 %). Headless cannot render, so there it
-## prints "PALETTE SKIP headless" and passes. Windowed runs write nothing; run it with a scratch
+## prints "PALETTE SKIP headless", which tools/run_tests.sh reports as SKIP, not as a pass (no other line
+## here may say PASS on that path). Windowed runs write nothing; run it with a scratch
 ## HOME so user:// is not the owner's profile:
 ##   HOME=/tmp/umbral_palette godot --path . res://zz/palette_test.tscn
 const MIN_SHARE := 0.85
