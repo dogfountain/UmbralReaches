@@ -518,14 +518,14 @@ zoomed engine stills (`scratchpad/agents/FB/stills/after2/<kind>/`, round 1 in `
   - **F-14 Pilgrim sleeve end, F-16 lantern grip, F-18 Cinder Caster crotch under the apron: NOT WORKED ON.**
   - **Stills of `after3` not looked at:** spitter, cinder_caster, wretch, gaunt (their only change is the margin bleed), the Husk spade and Quiller bracer close sets, Chanter and Tollman calves in strike and death. Chanter and Tollman `walk_c_Hips` and `walk_a_Hips` were seen.
 
-### 0b.6 The overnight run, 9-10 Dec: wrap-up and everything still open (10 Dec, 06:45; uncommitted)
+### 0b.6 The overnight run, 9-10 Dec: wrap-up and everything still open (10 Dec, 06:45; committed and pushed 10 Dec 07:50 as a414b72d..9e1f4f62)
 
 Luke, 9 Dec night: make everything triple-A by morning, fix every open row, critique today's work until a round finds nothing, 144 fps at 4K.
 Nine fixers and three rounds of opus critics (`critique3/foes.md`, `bosses.md`, `dwarves_vfx.md`, crops beside them, in the session scratchpad)
 ran in parallel. Luke stopped it at about 06:40 ("finish up what you are working on, write everything up, we can resume another time").
 **Nothing is committed** (425 files modified, 640 untracked: the folk glTFs, the Bulwark's `bulwark_*.webp`, the VFX rewrite's `real_*` shaders,
 `art/textures/vfx`, `tools/gen_vfx_*.py`, `tools/skill_fx_bench.gd` and more have no git fallback: commit them with the rest).
-Every backup named below sits in the session scratchpad (`/private/tmp/claude-501/s/139863617463/scratchpad/agents/<agent>/`): a reboot clears it.
+**Cleaned up 10 Dec (Luke: delete everything that is not the latest):** every backup, still, capture, work script and agent folder named below (the session scratchpad `.../scratchpad/agents/<agent>/`, `critique3/`, `shots/`) is DELETED; `shots/` is empty, 133 unreferenced one-off capture and probe scripts (zz/ and tools/) were removed (commit a414b72d; `git show a414b72d --stat` lists them, `git checkout a414b72d~1 -- <path>` brings one back). The only fallback now is git: the previous glb of each model is in the parent of bb71b4ef, the installed one is the md5 named in the rows. Rows that say "fallback: agents/..." or "stills in scratchpad/..." are history, not files. `*.webp` and `*.bin` are LFS patterns since a414b72d.
 The details of each area are in 0b.3 (villagers), 0b.4 (foe code), 0b.5 (foe models) and BM1..BM12 (bosses, section 13); this is the index and the open list.
 
 **Seen fixed in engine stills (zoomed).**
