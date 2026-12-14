@@ -29,6 +29,7 @@ const CloudShader := preload("res://core/world/cloud_shadow.gdshader")
 const FlareShader := preload("res://world/post/lens_flare.gdshader")
 const WeatherLight := preload("res://core/world/weather_light.gd")
 const NodeHooks := preload("res://core/util/node_hooks.gd")
+const RealmLandH := preload("res://core/world/realm/realm_land.gd")
 
 const FOREST_R := 22.0                  ## m: trees counted round the camera
 const FOREST_FULL := 60.0               ## tree shapes within FOREST_R that make a full wood (roots and limbs count too)
@@ -36,8 +37,9 @@ const CELL := 16.0
 const CELL_CAP := 200                   ## tree shapes a cell counts at most
 const CELL_FULL := 10.0                 ## tree shapes in one cell that make it a full wood (FOREST_FULL over the ~6 cells FOREST_R covers)
 const MASK_N := 8                       ## cells a side of the haze's tree mask (128 m: the box's 76 m from any point of the camera's cell)
-const BOX := Vector3(76.0, 28.0, 76.0)  ## the canopy haze box (m); its froxels are only those inside the fog's reach
-const BOX_DROP := 2.0                   ## m the box's floor sits under the camera's ground
+const LAND_N := 32                      ## texels a side of the land's height under the haze (4 m each, the same square as the mask)
+const BOX := Vector3(76.0, 64.0, 76.0)  ## the canopy haze box (m), centred on the camera: the land within its 38 m reach lies inside it on any slope
+                                        ## (14 Dec, V7: 28 m tall, its floor 2 m under the wanderer's feet; the air's height is now the land's, canopy_haze.gdshader)
 const CLOUD_UP := 58.0                  ## m over the camera
 const CLOUD_REF_Y := 0.0                ## world height the cloud noise is pinned to (see _clouds)
 const CLOUD_SIZE := 340.0
@@ -58,6 +60,9 @@ var _mask_img: Image                    ## the trees per cell round the camera, 
 var _mask_tex: ImageTexture
 var _mask_cell := Vector2i(1 << 30, 0)  ## the corner cell the mask was last filled from
 var _mask_any := false                  ## a cell of the mask holds trees
+var _land_img: Image                    ## the land's height round the camera (canopy_haze.gdshader `land`)
+var _land_tex: ImageTexture
+var _land_age := 0                      ## mask fills since the heights were read (the land streams in after load: reread now and then)
 var _drift := Vector3.ZERO
 var _cloud: MeshInstance3D
 var _cloud_mat: ShaderMaterial
@@ -127,6 +132,9 @@ func _ready() -> void:
 	_mask_img = Image.create(MASK_N, MASK_N, false, Image.FORMAT_R8)
 	_mask_tex = ImageTexture.create_from_image(_mask_img)
 	_haze_mat.set_shader_parameter(&"mask", _mask_tex)
+	_land_img = Image.create(LAND_N, LAND_N, false, Image.FORMAT_RF)
+	_land_tex = ImageTexture.create_from_image(_land_img)
+	_haze_mat.set_shader_parameter(&"land", _land_tex)
 	_haze_mat.set_shader_parameter(&"mask_size", MASK_N * CELL)
 	add_child(_haze)
 	_cloud = MeshInstance3D.new()
@@ -287,9 +295,9 @@ func _canopy(at: Vector3, dt: float, ticked: bool) -> void:
 	var corner := Vector2i(floori(at.x / CELL), floori(at.z / CELL)) - Vector2i(MASK_N, MASK_N) / 2
 	if ticked or corner != _mask_cell:
 		_fill_mask(corner)
-	# (the camera's eased tree count still fades the air in and out over a few seconds at the wood's edge and in a room's door,
-	# but it is full a quarter of the way into a wood: where the air is thick is the mask's to say)
-	var d := LightingQuality.canopy_haze() * minf(_forest * 4.0, 1.0) * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
+	# (the camera's eased tree count scales the air as it always did: a full wood full, a village's or a copse's thin; 10 Dec it was
+	# made full a quarter of the way in, which thickened every village and thin wood to a full wood's air: V7)
+	var d := LightingQuality.canopy_haze() * _forest * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
 	var on := d > 0.0005 and _mask_any and Settings.fog_enabled
 	if _warm > 0.0:
 		_warm -= dt
@@ -299,9 +307,7 @@ func _canopy(at: Vector3, dt: float, ticked: bool) -> void:
 		_haze.visible = on
 	if not on:
 		return
-	var ground := _player.global_position.y if _player != null else at.y - 1.7
-	ground = minf(ground, at.y)
-	_haze.global_position = Vector3(at.x, ground - BOX_DROP + BOX.y * 0.5, at.z)
+	_haze.global_position = at
 	var wind := WxState.dir * (0.6 + 2.4 * WxState.strength)
 	_drift += Vector3(wind.x, 0.06, wind.y) * dt
 	_haze_mat.set_shader_parameter(&"density", d)
@@ -322,6 +328,15 @@ func _fill_mask(corner: Vector2i) -> void:
 	_mask_any = any
 	if changed:
 		_mask_tex.update(_mask_img)
+	_land_age += 1
+	if moved or _land_age >= 20:            # (each new square, and every ten seconds: the land's heights are read once it has settled)
+		_land_age = 0
+		var o := Vector2(corner) * CELL
+		var step := MASK_N * CELL / LAND_N
+		for z in LAND_N:
+			for x in LAND_N:
+				_land_img.set_pixel(x, z, Color(RealmLandH.height_at(o.x + (x + 0.5) * step, o.y + (z + 0.5) * step), 0.0, 0.0))
+		_land_tex.update(_land_img)
 	if moved:
 		_mask_cell = corner
 		_haze_mat.set_shader_parameter(&"mask_origin", Vector2(corner) * CELL)
