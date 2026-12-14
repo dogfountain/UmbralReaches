@@ -14,6 +14,9 @@ const Data := preload("res://core/enemy/aaa_clip_data.gd")
 const Own := preload("res://core/enemy/aaa_clip_data_own.gd")
 ## The folk's motion-captured set on the reference rig (tools/blender/aaa_folk_clips.py): its own glb, read as Own's is.
 const Folk := preload("res://core/enemy/aaa_clip_data_folk.gd")
+## The foes' motion-captured clips (tools/blender/aaa_foe_mocap.py): laid over the keyed library's clips of the same archetype
+## (a clip named there replaces the keyed one; the rest stay keyed).
+const Mocap := preload("res://core/enemy/aaa_clip_data_mocap.gd")
 const LIBRARY := "res://art/models/aaa/anim_humanoid.glb"
 const SKELETON_UNIQUE := "%GeneralSkeleton"
 ## The pelvis of the 1.8 m rig the clips were keyed on: a model's stride and pace scale by its own pelvis height over this.
@@ -53,23 +56,36 @@ static func clips(archetype: StringName) -> Dictionary:
 	if _clips.has(archetype):
 		return _clips[archetype]
 	var out := {}
-	var ps := load(String(Own.LIBRARY.get(archetype, Folk.LIBRARY.get(archetype, LIBRARY)))) as PackedScene
-	if ps != null:
-		var inst := ps.instantiate()
-		var ap := inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-		var pre := String(archetype) + "_"
-		for full: StringName in ap.get_animation_list():
-			if not String(full).begins_with(pre):
-				continue
-			var nm := StringName(String(full).substr(pre.length()))
-			var a := ap.get_animation(full)
-			_keep_proportions(a)
-			_despike(a)
-			a.loop_mode = Animation.LOOP_LINEAR if bool(clip_info(archetype, nm).get(&"loop", false)) else Animation.LOOP_NONE
-			out[nm] = a
-		inst.free()
+	_read(String(Own.LIBRARY.get(archetype, Folk.LIBRARY.get(archetype, LIBRARY))), archetype, out)
+	if _has_mocap(archetype):
+		_read(Mocap.LIBRARY, archetype, out)
 	_clips[archetype] = out
 	return out
+
+
+static func _has_mocap(archetype: StringName) -> bool:
+	return Mocap.CLIPS.has(archetype) and not Own.CLIPS.has(archetype) and not Folk.CLIPS.has(archetype) \
+			and ResourceLoader.exists(Mocap.LIBRARY)
+
+
+## The archetype's clips in one library glb into `out` (a clip already there is replaced).
+static func _read(path: String, archetype: StringName, out: Dictionary) -> void:
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return
+	var inst := ps.instantiate()
+	var ap := inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var pre := String(archetype) + "_"
+	for full: StringName in ap.get_animation_list():
+		if not String(full).begins_with(pre):
+			continue
+		var nm := StringName(String(full).substr(pre.length()))
+		var a := ap.get_animation(full)
+		_keep_proportions(a)
+		_despike(a)
+		a.loop_mode = Animation.LOOP_LINEAR if bool(clip_info(archetype, nm).get(&"loop", false)) else Animation.LOOP_NONE
+		out[nm] = a
+	inst.free()
 
 
 ## A bone that turns more than SPIKE_DEG between two keys, where the keys either side of that stretch (up to SPIKE_RUN keys)
@@ -133,5 +149,7 @@ static func _keep_proportions(a: Animation) -> void:
 
 
 static func clip_info(archetype: StringName, clip: StringName) -> Dictionary:
+	if _has_mocap(archetype) and (Mocap.CLIPS[archetype] as Dictionary).has(clip):
+		return Mocap.CLIPS[archetype][clip]
 	var d: Dictionary = Own.CLIPS.get(archetype, Folk.CLIPS.get(archetype, Data.CLIPS.get(archetype, {})))
 	return d.get(clip, {})
