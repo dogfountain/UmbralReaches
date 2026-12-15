@@ -21,6 +21,8 @@ Claude Code reads the same playbook: `.claude/skills` is a link to `.cursor/skil
 
 **Commits come only from Luke:** never add a `Co-Authored-By:` line (Claude, Cursor or any AI) or a "Generated with" footer to a commit message or PR.
 
+**A commit's first line is for someone who has never opened `docs/`:** say what changed in the game in plain words ("Fire sounds: the brazier loop is quieter"). `PROBLEMS` and `DECISIONS` references, round numbers and run dates go in the body, not the subject, and a subject is never only a date range ("Work from 1-2 Dec").
+
 ## Code graph: use it before every change
 
 `tools/code_graph.py` indexes how this project really links (preload/load paths and their consts, `"res://"` path strings,

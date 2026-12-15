@@ -1,8 +1,8 @@
 # Umbral Reaches
 
-A short, dark, solo action RPG built in Godot 4.7 (Forward+, GDScript). The sky is draining out of a valley; you are the wanderer who carries light into it. One night, one connected world, played on foot or, for now, on horseback.
+[![tests](https://github.com/dogfountain/UmbralReaches/actions/workflows/tests.yml/badge.svg)](https://github.com/dogfountain/UmbralReaches/actions/workflows/tests.yml)
 
-Read `docs/PILLARS.md` first, then `AGENTS.md` and `ARCHITECTURE.md`. Decisions are logged in `docs/DECISIONS.md`.
+A short, dark, solo action RPG built in Godot 4.7 (Forward+, GDScript). The sky is draining out of a valley; you are the wanderer who carries light into it. One night, one connected world, played on foot or, for now, on horseback.
 
 ## What it is now
 
@@ -64,6 +64,8 @@ User args go after `--`: `--realm-modules=land,flora`, `--save-dir=PATH`.
 Do not headless-rebake `world/main.tscn` (it drops MultiMesh data). Bake and export traps are in `.cursor/skills/umbral-pipeline`.
 
 ## Project layout
+
+Working on the code: read `docs/PILLARS.md` first, then `AGENTS.md` and `ARCHITECTURE.md`. Decisions are logged in `docs/DECISIONS.md`.
 
 ```
 autoload/      Events, LightGrid, InputSetup, Settings, Travel
