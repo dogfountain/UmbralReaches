@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4jbdnjatavbn"
-path="res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.ctex"
+path.s3tc="res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "27bb3eee210aaed48d54c05599b69bb9"
+"md5": "4ce838627edd2530ebb91f4f1ccf7a28"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_quiller_gear_orm.webp"
-dest_files=["res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.ctex"]
+dest_files=["res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.s3tc.ctex", "res://.godot/imported/quiller_quiller_gear_orm.webp-9422547232af18fc3e3299056ca65ab8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

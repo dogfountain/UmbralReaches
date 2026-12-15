@@ -177,7 +177,8 @@ func _ready() -> void:
 
 func _build_display(p: VBoxContainer) -> void:
 	_head(p, "WINDOW")
-	_fullscreen_btn = _check(p, "Fullscreen", "%s toggles it in play" % InputSetup.live_label("fullscreen", false, "F11"), func(v: bool) -> void:
+	_fullscreen_btn = _check(p, "Fullscreen", "%s toggles it in play" % (InputSetup.live_label("fullscreen", false, "F11") \
+			+ (" or Ctrl + Cmd + F" if OS.get_name() == "macOS" else "")), func(v: bool) -> void:
 		Settings.fullscreen = v
 		_res_option.disabled = v
 		Settings.apply())
@@ -278,7 +279,7 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
 		Settings.night_life = v
 		Settings.apply())
-	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette (%s)" % InputSetup.live_label("toggle_grade", false, "F1"), func(v: bool) -> void:
+	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette", func(v: bool) -> void:
 		Settings.grade_enabled = v
 		_custom())
 	_ssr_btn = _check(p, "Screen Reflections", "The engine's screen reflections on wet stone, metal and lava; costly. The water's own reflection follows the Quality Preset's lighting tier (Balanced and Cinematic), not this box", func(v: bool) -> void:
@@ -567,6 +568,7 @@ func _slider(row: HBoxContainer, lo: float, hi: float, step: float) -> HSlider:
 			UiSound.play(self, "tick"))
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Med.mark_slider_focus(s)
 	row.add_child(s)
 	return s
 
@@ -850,6 +852,7 @@ func close() -> void:
 	_b.listen = ""
 	UiSound.play(self, "back")
 	Settings.flush()          # write out whatever the debounce is still holding
+	_iface.flush()            # and hud.cfg's (a HUD slider's drag)
 	# opened over the Kindling, a dialogue, the shop or the Journal (each pauses the world): leave
 	# the world paused for them. Unpausing here let the night run on behind an open menu.
 	get_tree().paused = _was_paused
@@ -860,8 +863,8 @@ func close() -> void:
 
 # --- the night pauses by itself (UI-20) ----------------------------------------------------------------
 
-## The window lost focus (alt-tab mid-fight: the Gloom kept rising): the pause page opens. The shipped game only, as the Zone's
-## frame cap (core/world/zone.gd _fps_cap): dev runs and the tests' windows are often unfocused.
+## The window lost focus (alt-tab mid-fight: the Gloom kept rising): the pause page opens. Not in --dev runs or the tests
+## (_may_auto_pause): their windows are often unfocused.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _may_auto_pause():
 		open_pause()
@@ -873,10 +876,15 @@ func _on_joy(device: int, connected: bool) -> void:
 		open_pause()
 
 
+## (14 Dec: it was the exported game only, OS.has_feature("template"); Luke's app runs the editor binary, so the setting
+## did nothing there. Now off only for a --dev run and the tests: headless, or a zz/ harness scene.)
 func _may_auto_pause() -> bool:
-	if on_title or _root.visible or not is_inside_tree() or not Settings.pause_unfocused or not OS.has_feature("template"):
+	if on_title or _root.visible or not is_inside_tree() or not Settings.pause_unfocused:
+		return false
+	if "--dev" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
 		return false
 	var tree := get_tree()
-	if tree.paused or tree.current_scene == null or tree.current_scene.get_node_or_null("LoadingScreen") != null:
+	if tree.paused or tree.current_scene == null or tree.current_scene.get_node_or_null("LoadingScreen") != null \
+			or tree.current_scene.scene_file_path.begins_with("res://zz/"):
 		return false
 	return tree.get_first_node_in_group(Groups.PLAYER) != null

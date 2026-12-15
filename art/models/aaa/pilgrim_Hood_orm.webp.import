@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bamqfgw10dgbs"
-path="res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.ctex"
+path.s3tc="res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.s3tc.ctex"
+path.etc2="res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c541bb1f154d27ecec990f5d68a9c181"
+"md5": "c2a157df2f24afe95ccb12776ef54a7a"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/pilgrim_Hood_orm.webp"
-dest_files=["res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.ctex"]
+dest_files=["res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.s3tc.ctex", "res://.godot/imported/pilgrim_Hood_orm.webp-9989eb9d08f43c0dd52268fd226704ef.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

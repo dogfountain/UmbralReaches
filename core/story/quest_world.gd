@@ -246,7 +246,7 @@ func take(k: String) -> void:
 	# r36: a pickup with a conversation (the Founder's bells) asks what to do; the conversation's
 	# choice records it and moves the task on (qp: / qa:), so nothing advances here
 	if d.has("conv"):
-		var story := get_tree().get_first_node_in_group("story")
+		var story := get_tree().get_first_node_in_group(Groups.STORY)
 		if story and story.has_method("talk"):
 			story.call("talk", String(d.conv), null, _player())
 		return
@@ -271,7 +271,7 @@ func take(k: String) -> void:
 
 
 func _narrate(s: String) -> void:
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var ui: Variant = story.get("ui") if story else null
 	if ui and is_instance_valid(ui):
 		(ui as Object).call("narrate", [s])

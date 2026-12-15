@@ -21,7 +21,9 @@ static var light_tint := Color.WHITE      ## x the moon's colour: the weather's 
 static var shaft_mul := 1.0               ## x the moon's fog energy: how strongly the beams read (mist up, blizzard down)
 static var fire_mul := 1.0                ## x every fire's light (rain shrinks them, a gale or a fire sky feeds them)
 static var lamp_flicker := 1.0            ## x the open fires' and lamps' flicker (a gale whips them, still air steadies them)
-static var breathers: Array = []          ## the folk (set by the folk stage): the frost shows their breath
+static var breathers: Array[Node3D] = [] ## the folk (set by the folk stage): the frost shows their breath. Dropped by SessionState.reset_night
+                                          ## (14 Dec: code audit: it kept the last night's freed folk), not by clear(): NightLife's _ready may run after
+                                          ## the folk stage's, and this is the stage's own list.
 static var haze := 0.0                    ## 0..1 mist and rain in the air: far cards swell into halos (weather_life.gd)
 static var rain := 0.0                    ## 0..1 rain falling: fires gutter and spit
 static var gust := 0.0                    ## wind with its gusts: fires lean and flicker harder

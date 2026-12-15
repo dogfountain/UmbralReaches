@@ -14,7 +14,7 @@ from aaa_foes import _robed as R  # noqa: E402
 ROBE = (0.15, 0.17, 0.135)
 SPEC = {
     "skin": "old_caucasian_male", "flesh": (0.33, 0.39, 0.34), "bruise": (0.15, 0.2, 0.19), "glow": (0.45, 1.0, 0.3),
-    "skirt_half": 0.14, "body": 1.0, "claws": 0.024, "props": ("G_Staff", "G_Cage", "G_Light", "G_Charms", "G_Belt"), "prop_ref": "Hips", "clear": ("G_Robe",),
+    "skirt_half": 0.14, "body": 0.38, "claws": 0.024, "props": ("G_Staff", "G_Cage", "G_Light", "G_Charms", "G_Belt"), "prop_ref": "Hips", "clear": ("G_Robe",),
     "hood": (0.42, 0.7),
     "pieces": [("Hood", "donitz_monk_robe_hood", 0.3, ROBE, "head", None),
                ("Robe", "donitz_monk_robe", 0.37, ROBE, "skirt hide", ("calf_l", -0.2))],
@@ -56,6 +56,9 @@ def fit(name, o, P):
 def cut(h, P):
     R.bare(h, R.TRUNK, P["calf_l"].z + 0.1, P["neck_01"].z - 0.05)
     R.behind(h, P["lid_l"].y + 0.055, P["neck_01"].z - 0.02)
+
+
+def sparse(h):
     R.thin(h, [(R.FACE, 0.55), (R.HANDS, 0.33), (R.FEET, 0.25), (None, 0.38)])
 
 

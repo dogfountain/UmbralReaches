@@ -157,6 +157,8 @@ var _rumble_emit := false
 var _beds := {}                 ## rain_light, rain_heavy, rain_torrential (the open ground), rain_leaves, rain_roof, rain_water, wind -> AudioStreamPlayer
 var _gust_p: AudioStreamPlayer  ## the gust swells (one-shots, played as a gust arrives)
 var _gust_slow := 0.0           ## the gust, slowly followed: a swell plays when the gust runs well above it
+const WIND_BUS := &"WxWindBed"     ## 14 Dec: the wind bed's bus; a gust opens its low-pass 0.7 -> 6 kHz (its pitch swung the take 0.85-1.17x)
+var _wind_lp: AudioEffectLowPassFilter
 var _gust_cd := 3.0
 var _rumble: AudioStreamPlayer3D
 var _fog_tint_d := Color(0, 0, 0, 0)   ## what _fog_light_tint added to the depth fog's light
@@ -202,6 +204,7 @@ func setup(root: Node, seed_v: int) -> void:
 		_beds["rain_water"] = _bed(Sounds.stream("rain_water"))
 		_grab_foliage()
 	_beds["wind"] = _bed(Sounds.stream("wind_bed"))
+	_wind_lp = Sounds.lowpass_bus(_beds["wind"], WIND_BUS, _out_bus())
 	_gust_p = _bed(null)
 	_gust_p.name = "GustSwell"
 	_rumble = AudioStreamPlayer3D.new()
@@ -211,6 +214,7 @@ func setup(root: Node, seed_v: int) -> void:
 	_rumble.panning_strength = 0.6
 	_rumble.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	add_child(_rumble)
+	Sounds.prepare(_rumble)               # 14 Dec: its low-pass bus and tail now, under the loading cover (as WeatherVoices does), not at the first strike
 	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):      # (dev switches: not in a release export)
 		if a.begins_with("--life-weather="):          # renders / debugging: start in a given front
 			force(a.trim_prefix("--life-weather="), true)
@@ -250,7 +254,6 @@ func note_strike(info: Dictionary) -> void:
 
 static func _out_bus() -> StringName:
 	return &"AmbOut" if AudioServer.get_bus_index("AmbOut") >= 0 else &"Ambience"
-
 
 ## Jump to a front (tests, debug). instant = no easing.
 func force(id: String, instant := false) -> void:
@@ -664,7 +667,7 @@ func _sway(dt: float) -> void:
 	_sway_t -= dt
 	if _sway_t > 0.0:
 		return
-	_sway_t = 0.1
+	_sway_t = TickPhase.next(_sway_t, 0.1)
 	sway_k = 0.6 + 2.0 * WxState.strength
 
 
@@ -1139,7 +1142,8 @@ func _beds_step(dt: float) -> void:
 		else:
 			_level(_beds[k], float(tops[k]), g * rain, dt)
 	_level(_beds["wind"], -15.0, clampf(gust, 0.0, 1.3) * 0.8 + 0.08, dt)
-	(_beds["wind"] as AudioStreamPlayer).pitch_scale = 0.85 + 0.25 * clampf(gust, 0.0, 1.3)
+	if _wind_lp != null:
+		_wind_lp.cutoff_hz = lerpf(700.0, 6000.0, smoothstep(0.0, 1.3, gust))       # 14 Dec: louder and brighter, not higher (WIND_BUS)
 	_gust_swell(dt)
 
 

@@ -26,7 +26,8 @@ uniform float alpha_cut = 0.42;
 uniform float mip_boost = 0.3;           // alpha grows with the mip level so far crowns do not thin out
 uniform float normal_scale = 0.8;
 uniform float roughness = 0.62;
-uniform float spec = 0.32;
+uniform float spec = 0.15;                // 0.32 until 15 Dec: the moon's glint off every card was most of a lit crown's light, and broadleaf crowns
+                                         // read as crumpled silver foil (the visual audit of 14 Dec, item 2); this is a quarter of that glint
 uniform float backlight = 0.55;          // light through a leaf (trans r): a storm's key light behind a crown washed it pale at 0.9
 uniform vec3 transmit_tint = vec3(1.0, 1.06, 0.78);
 uniform float occl_k = 0.62;             // crown and branchlet occlusion depth
@@ -170,6 +171,12 @@ void fragment() {
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul * (moss ? 0.62 : 1.0);   // (the moss was the palest thing in the fen at night)
 	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
 	vec3 emis = glow * tr.b * glow_k * vpulse;
+	if (tr.b > 0.01) {
+		// (15 Dec, the visual audit of 14 Dec, item 23: a card's glowing leaves were lit to its very edge, so over the fen every
+		// card hung in the dark as a lit rectangle.) The glow comes in drifts a pace across, set in the world and not on the card,
+		// so a card's outline is lost in them; and at 0.6 of the strength, a fleck in the crown, not a panel
+		emis *= 0.6 * smoothstep(0.46, 0.7, cv_noise(wpos.xz * 1.5 + wpos.y * vec2(0.9, 1.3)));
+	}
 	float rough = roughness;
 	float alpha_k = 1.0;
 	float covered = 0.0;

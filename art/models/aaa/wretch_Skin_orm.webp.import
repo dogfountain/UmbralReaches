@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3a5opqkl28ou"
-path="res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.ctex"
+path.s3tc="res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.s3tc.ctex"
+path.etc2="res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "0b592ee30e63d3ba699635484f245800"
+"md5": "a6ca86513a17d5aa016a87ba4f8d4af4"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/wretch_Skin_orm.webp"
-dest_files=["res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.ctex"]
+dest_files=["res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.s3tc.ctex", "res://.godot/imported/wretch_Skin_orm.webp-e1ce39de3f707fd4ea4fd06b83d7432b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

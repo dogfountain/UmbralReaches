@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpbjyi1o3xwsi"
-path="res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.ctex"
+path.s3tc="res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.s3tc.ctex"
+path.etc2="res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "7cc7341ef56ccc1d5973ecd060942cbc"
+"md5": "fc38d9e76797a05f92e7e225914d6f8b"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/bulwark_bulwark_gear_orm.webp"
-dest_files=["res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.ctex"]
+dest_files=["res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.s3tc.ctex", "res://.godot/imported/bulwark_bulwark_gear_orm.webp-28f02f5dfeab6f32f5b3a9b802aefd7f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

@@ -21,6 +21,7 @@ const BbArt := preload("res://ui/bb_art.gd")
 const GearStats := preload("res://core/items/gear_stats.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const UIType := preload("res://ui/type.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
 const Card := preload("res://ui/item_card.gd")
 const LootDB := preload("res://core/items/loot_db.gd")
@@ -745,7 +746,7 @@ func _show() -> void:
 ## line each in two columns, at the stat size. Nothing more is said than the changes.
 func _diff_line(p: Dictionary, cur: Dictionary, st: Dictionary) -> String:
 	var diffs := GearStats.compare(p, cur, st)
-	var head := "[center][font_size=15]%s[/font_size][/center]" % Tip._c(Med.GILT, ("INSTEAD OF " + String(cur.get("name", "")).to_upper()) if not cur.is_empty() else "THE SLOT IS EMPTY")
+	var head := "[center][font_size=%d]%s[/font_size][/center]" % [TextDirector.px(16), Tip._c(Med.GILT, ("INSTEAD OF " + String(cur.get("name", "")).to_upper()) if not cur.is_empty() else "THE SLOT IS EMPTY")]
 	if diffs.is_empty():
 		return head + "\n[center]%s[/center]" % Tip._c(QUIET, "no change")
 	var cells := ""

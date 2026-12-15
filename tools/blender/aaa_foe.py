@@ -16,12 +16,14 @@ import importlib
 import json
 import math
 import os
+import re
 import sys
 
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE]
@@ -31,17 +33,21 @@ LUM = np.array((0.2126, 0.7152, 0.0722), np.float32)
 PROPS = os.path.join(F.ROOT, "art", "blender", "foe_props")
 # One spec a kind, tools/blender/aaa_foes/<kind>.py (so two kinds are never one file's edit):
 #   SPEC = {"skin": a MakeHuman skin (MPFB's data/skins), "flesh": the dead skin's colour, "bruise": where blood settled,
-#           "glow": the eyes' (and wounds') light, "body": triangles kept of the body, "claws": their length in metres (or none),
+#           "glow": the eyes' (and wounds') light, "body": triangles kept of the skin its clothes cover whole (the skin that is
+#           seen keeps every one: under_cloth, thin), "claws": their length in metres (or none),
 #           "props": the old model's meshes carried over (hard gear, on their own bones), "hood": (lift, back) of a raised hood's rim,
 #           "pieces": [(name, MPFB clothes asset, triangles kept, colour, flags, tear)]}
 #     flags: aaa_folk's ("head": a raised hood, "skirt": hangs as one cloth), "hide": the skin under it is not drawn
 #     tear: (bone, metres above its head) the cloth is torn off at, or None for the whole piece
 #     "clear": (optional) names of long cloths (G_Robe) held clear of the legs under them in every pose the game plays (_clear.py), "under": (optional) the garments worn under those, kept clear of as well (the apron over the breeches)
+#     "clear_deaths": (optional) True for a cloth closed all round (a habit): the drawn legs go in under it for the deaths too (_clear.draw_in)
 #   def skin(c): optional, the kind's own marks on its skin (c: see paint_skin); returns an emission picture or None
 #   def fit(name, o, P): optional, the kind's own fit of a piece as MPFB hung it, before it is weighted, cut and painted
 #   def gear(arm, objs): optional, last touches to what it wears and carries (props are on); returns the objects or None
 #   def cut(h, P): optional, the skin the kind never shows (under a whole robe, behind a raised hood) taken off the body
-#     before it is decimated, so "body" is spent on what is seen (bone groups still carry MakeHuman's names here)
+#     before it is thinned (bone groups still carry MakeHuman's names here)
+#   def sparse(h): optional, how the copy of the body that the clearance pass reads is thinned (a kind with "clear"; without
+#     it: all over to "body", the head, the hands and SPEC "keep"'s bone groups held, as the drawn body was until 14 Dec)
 
 
 def smooth(a, b, x):
@@ -69,9 +75,10 @@ def fbm(p, freq, seed=0.0, octaves=4):
     return sum(noise3(p, freq * 2 ** k, seed + k) / 2 ** k for k in range(octaves)) / (2.0 - 2.0 ** (1 - octaves))
 
 
-def posmap(o, size):
+def posmap(o, size, normals=False):
     """Each texel's place on the mesh at rest (metres) and whether a face covers it: the painters work in the body's
-    own space (a seam down the gut, a hem at the knee), at the picture's resolution, not the mesh's."""
+    own space (a seam down the gut, a hem at the knee), at the picture's resolution, not the mesh's. normals: also each
+    texel's face normal (the surfaces pass lays its materials on by it), returned third."""
     me = o.data
     me.calc_loop_triangles()
     n = len(me.loop_triangles)
@@ -87,6 +94,9 @@ def posmap(o, size):
     U = uv.reshape(-1, 2)[lp].reshape(n, 3, 2) * size - 0.5
     pos = np.zeros((size, size, 3), np.float32)
     hit = np.zeros((size, size), bool)
+    fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    nrm = np.zeros((size, size, 3), np.float32)
     for a in range(n):
         u = U[a]
         x0, y0 = np.maximum(np.floor(u.min(0)).astype(int) - 1, 0)
@@ -101,13 +111,15 @@ def posmap(o, size):
         m = (w0 >= -0.03) & (w1 >= -0.03) & (w2 >= -0.03)          # (a hair over the edge: no seam of unpainted texels)
         if m.any():
             pos[y0:y1 + 1, x0:x1 + 1][m] = w0[m, None] * P[a, 0] + w1[m, None] * P[a, 1] + w2[m, None] * P[a, 2]
+            nrm[y0:y1 + 1, x0:x1 + 1][m] = fn[a]
             hit[y0:y1 + 1, x0:x1 + 1] |= m
     for _ in range(6):                                              # and bled past every island's edge (mip levels read there)
         for ax, s in ((0, 1), (0, -1), (1, 1), (1, -1)):
             take = np.roll(hit, s, ax) & ~hit
             pos[take] = np.roll(pos, s, ax)[take]
+            nrm[take] = np.roll(nrm, s, ax)[take]
             hit |= take
-    return pos, hit
+    return (pos, hit, nrm) if normals else (pos, hit)
 
 
 def uv_fit(o):
@@ -391,6 +403,109 @@ def hide_under(h, z0, z1, groups):
     bm.free()
 
 
+def solid(o, n=4, part=False):
+    """Which of a worn piece's triangles (its loop triangles, in their order: an array of bool) are cloth all over: its tear
+    is alpha (paint_cloth), so a triangle with a transparent texel at any of 15 places on it is a hem's rag or a hole, and
+    covers nothing. `part`: those with cloth at any of the 15 instead (the rags too: all of the piece that is drawn)."""
+    me = o.data
+    me.calc_loop_triangles()
+    m = len(me.loop_triangles)
+    lp, uv = np.empty(m * 3, np.int32), np.empty(len(me.loops) * 2, np.float32)
+    me.loop_triangles.foreach_get("loops", lp)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    img = pictures(o)[0]
+    a = pixels(img, img.size[0])[..., 3]
+    w = np.array([(i, j, n - i - j) for i in range(n + 1) for j in range(n + 1 - i)], np.float32) / n
+    at = np.clip((np.einsum("kc,mcd->mkd", w, uv.reshape(-1, 2)[lp].reshape(m, 3, 2)) * a.shape[0]).astype(int), 0, a.shape[0] - 1)
+    return (np.any if part else np.all)(a[at[..., 1], at[..., 0]] > 0.5, 1)
+
+
+def under_cloth(h, cloths, rings=2, rays=96):
+    """Which of the body's vertices a worn piece covers whole (a list of bool): from each one, every way out over its own
+    side of the skin (`rays` ways round the sphere: those more than 15 degrees off the skin, and no steeper down than 30
+    degrees, where no eye is: up a skirt from under its hem) ends on solid cloth. A way that slips out under a hem, through
+    a tear, a neckline, a cuff or a hood's opening makes it seen; so does cloth that lies in the skin. The body itself
+    hides nothing (an armpit opens at a stride). `rings`: the covered skin's outer rings of vertices count as seen too (a
+    cloth slides a few centimetres over the skin when the foe moves).
+    First the skin that stands through a piece at rest goes back under it: a vertex with solid cloth, facing its way, up
+    to 2 cm behind it is put 3 mm under that cloth (the Husk's navel through its kilt's band: with all its triangles kept
+    it stood out as a knob, where the thinned skin had only dented the cloth)."""
+    me = h.data
+    P = [me_.vertices[i].co for me_, ok in ((o.data, solid(o)) for o in cloths) for t, k in zip(me_.loop_triangles, ok) if k for i in t.vertices]
+    if not P:
+        return [False] * len(me.vertices)
+    tree = BVHTree.FromPolygons(P, [(i, i + 1, i + 2) for i in range(0, len(P), 3)])
+    back = [(v, at, v.normal.copy()) for v in me.vertices for at, nrm, _i, _d in (tree.ray_cast(v.co - v.normal * 0.0005, -v.normal, 0.02),)
+            if at is not None and nrm.dot(v.normal) > 0.3]
+    for v, at, n in back:
+        v.co = at - n * 0.003
+    me.update()
+    # and the skin between its vertices: a triangle whose corners lie under the cloth still came through it where the
+    # cloth creases (the Husk's belly in slivers through the fold of its kilt, 15 Dec), or lay in it where they touch.
+    # Seven places on every triangle; one that stands up to 5 mm through solid cloth facing its way, or lies less than
+    # 1.5 mm under it, takes the triangle's corners in until it is 3 mm under: 8 mm at most for any vertex (cloth further
+    # behind is the pass above's, once: a foot went up through the layers of its boot, each push finding the next).
+    moved = {}
+    for _ in range(3):
+        push = {}
+        for t in me.polygons:
+            vs = [me.vertices[i] for i in t.vertices]
+            mid = sum((v.co for v in vs), Vector()) / len(vs)
+            worst = 0.0
+            for q in [mid] + [q for k, v in enumerate(vs) for q in ((v.co + mid) / 2, (v.co + vs[(k + 1) % len(vs)].co) / 2)]:
+                at, nrm, _i, far = tree.ray_cast(q + t.normal * 0.006, -t.normal, 0.011)
+                if at is not None and nrm.dot(t.normal) > 0.3 and far > 0.0045:
+                    worst = max(worst, far - 0.003)
+            if worst:
+                for v in vs:
+                    push[v.index] = max(push.get(v.index, 0.0), worst)
+        push = {i: min(d, 0.008 - moved.get(i, 0.0)) for i, d in push.items() if moved.get(i, 0.0) < 0.008}
+        if not push:
+            break
+        for i, d in push.items():
+            me.vertices[i].co -= me.vertices[i].normal * d
+            moved[i] = moved.get(i, 0.0) + d
+        me.update()
+    print("FOE skin through cloth: %d vertices put back under it, %d more for the skin between them (%.1f mm at most)" % (len(back), len(moved), max(moved.values(), default=0.0) * 1000.0))
+    k = np.arange(rays) + 0.5
+    z, lon = 1.0 - 2.0 * k / rays, k * math.pi * (3.0 - math.sqrt(5.0))
+    ways = [Vector(d) for d in np.stack([np.sqrt(1.0 - z * z) * np.cos(lon), np.sqrt(1.0 - z * z) * np.sin(lon), z], 1) if d[2] > -0.5]
+    on = [all(tree.ray_cast(v.co + v.normal * 0.001, d, 3.0)[0] is not None for d in ways if d.dot(v.normal) > 0.25) for v in me.vertices]
+    for _ in range(rings):
+        for i in {i for e in me.edges if on[e.vertices[0]] != on[e.vertices[1]] for i in e.vertices}:
+            on[i] = False
+    return on
+
+
+def thin(h, on, keep):
+    """Fewer triangles only among the vertices `on` picks (under_cloth), to the share `keep` of the triangles wholly theirs:
+    the collapse is weighted so that it is paid there alone (Blender adds 8 x an edge's length to the cost of a held
+    edge, thousands of times a covered one's own), and every vertex that is seen keeps its place. A blanket ratio
+    (aaa_folk.decimate at 0.35-0.45, the fingers and toes not held) left a torso of a hundred uneven triangles, a wedge
+    for a thumb and blocks for toes (14 Dec): MakeHuman's own 26,756 triangles are the detail, wherever they show."""
+    me = h.data
+    me.calc_loop_triangles()
+    total = len(me.loop_triangles)
+    n = sum(1 for t in me.loop_triangles if all(on[i] for i in t.vertices))
+    seen = len(on) - sum(on)
+    if n and keep < 0.999:
+        g = h.vertex_groups.new(name="_dec")
+        g.add([i for i, x in enumerate(on) if x], 1.0, "REPLACE")
+        g.add([i for i, x in enumerate(on) if not x], 0.0, "REPLACE")
+        m = h.modifiers.new("dec", "DECIMATE")
+        m.ratio, m.vertex_group, m.vertex_group_factor = (total - n * (1.0 - keep)) / total, "_dec", 4.0
+        bpy.context.view_layer.objects.active = h
+        while h.modifiers[0].name != "dec":
+            bpy.ops.object.modifier_move_up(modifier="dec")
+        bpy.ops.object.modifier_apply(modifier="dec")
+        g = h.vertex_groups["_dec"]                           # (the one above went with the old mesh)
+        held = sum(1 for v in me.vertices if not any(x.group == g.index and x.weight > 0.0 for x in v.groups))
+        h.vertex_groups.remove(g)
+        assert held == seen, "the collapse took %d of the %d vertices that are seen" % (seen - held, seen)
+        me.calc_loop_triangles()
+    print("FOE skin: %d triangles, %d of them under cloth > %d (%d left)" % (total, n, round(n * keep) if keep < 0.999 else n, len(me.loop_triangles)))
+
+
 def claws(arm, tmp, length):
     """Horn claws on the finger ends: the old kit's claw (tools/blender/aaa/live_kit.py), set on this rig's last finger bones."""
     sys.path.insert(0, os.path.join(HERE, "aaa"))
@@ -403,6 +518,53 @@ def claws(arm, tmp, length):
             tips[b.name] = b.tail_local.copy()
     K.joints_v = lambda _prefix: J
     o = K.claws("FOE", length)
+    # the kit's claw is an open horn begun 4 mm inside the finger's end, as wide there as a thin finger or wider: on a finger
+    # end that keeps its round (14 Dec) the rim stood half clear of the skin and showed the horn's inside. Sunk 6 mm further
+    # in and capped, the flat cap's edge still stood out of the finger's back, a faceted wedge on the nail (15 Dec: the bone
+    # runs nearer the finger's back than its pad). Now the horn's root is fitted to the finger it grows from: the rim goes
+    # 4 mm further in, to where the finger is whole, and is drawn in under the skin all round (0.8 mm under, by a ray from
+    # the bone out to the skin each way); no ring further out is wider than nine tenths of the finger there, so the horn
+    # stays under the finger's back and sides; and the root ends in a point 5 mm behind the rim. The horn leaves the skin
+    # only where the finger's end rounds off, and steeply: no edge of its own shows, and no ragged line along the finger.
+    worn = [x for x in bpy.data.objects if x.type == "MESH" and x is not o and "index_03_l" in x.vertex_groups]
+    flesh = max(worn, key=lambda x: len(x.data.vertices)) if worn else None                # (the body: the most of what the finger bones move)
+    bvh = BVHTree.FromPolygons([v.co for v in flesh.data.vertices], [p.vertices[:] for p in flesh.data.polygons]) if flesh else None
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    rim = [e for e in bm.edges if e.is_boundary]
+    of = {v: min(tips, key=lambda k: (tips[k] - v.co).length_squared) for e in rim for v in e.verts}
+    end, under, slimmed = {}, 0, 0
+    for n in set(of.values()):
+        b, vs = arm.data.bones[n], [v for v in of if of[v] == n]
+        d = (b.tail_local - b.head_local).normalized()
+        c = sum((v.co for v in vs), Vector()) / len(vs) - d * 0.004
+        most = {}                                                    # a rim vertex: how wide its side of the horn may be (the skin there)
+        for v in vs:
+            v.co -= d * 0.004
+            w = v.co - c
+            hit = bvh.ray_cast(c, w.normalized(), 0.02)[0] if bvh else None
+            if hit is not None:
+                most[v] = (hit - c).length
+                if most[v] - 0.0008 < w.length:
+                    v.co, under = c + w.normalized() * max(most[v] - 0.0008, 0.0005), under + 1
+        ring, was, col = set(vs), set(), {v: v for v in vs}          # ring by ring out to the tip, each vertex by the rim's it stands over
+        while True:
+            col = {next(x for x in (e.other_vert(u) for e in u.link_edges) if x not in ring and x not in was): v for u, v in col.items()}
+            if len(col) < len(vs):                                   # (the tip: one vertex over them all)
+                break
+            mid = sum((u.co for u in col), Vector()) / len(col)
+            for u, v in col.items():
+                if v in most and most[v] * 0.9 < (u.co - mid).length:
+                    u.co, slimmed = mid + (u.co - mid).normalized() * (most[v] * 0.9), slimmed + 1
+            ring, was = set(col), ring
+        end[n] = bm.verts.new(c - d * 0.005)
+    for e in rim:
+        bm.faces.new((e.verts[0], e.verts[1], end[of[e.verts[0]]])).smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    print("FOE claws: %d roots in %s, %d of their %d rim vertices drawn in under the skin, %d further out drawn in to the finger's width" % (
+        len(end), flesh.name if flesh else "nothing", under, len(of), slimmed))
     for n in tips:
         o.vertex_groups.new(name=n)
     for v in o.data.vertices:
@@ -506,6 +668,42 @@ def ease_normals(o, rounds=2, below=None):
     for e in me.edges:
         e.use_edge_sharp = False
     me.normals_split_custom_set_from_vertices([tuple(nrm[i]) for i in pid])
+
+
+def ease_webs(h, rounds=6):
+    """The skin round each thumb's root eased once the body rests as the clips do (rest_pose): MakeHuman's thumb lies half
+    closed beside the palm, the library's stands well out of it, and the skin the hand and the thumb's first bone share
+    folded there into a step and a square tab (linear skinning; plain to see since the hands keep every triangle, 14 Dec).
+    Each of those places and the two rings round them goes halfway to the mean of its neighbours, `rounds` times (a place:
+    the vertices at one position, as in ease_normals); the skin outside stays where it is."""
+    me = h.data
+    name = {g.index: g.name for g in h.vertex_groups}
+    co = np.array([v.co for v in me.vertices], np.float64)
+    key = {}
+    pid = np.array([key.setdefault(tuple(np.round(c, 4)), len(key)) for c in co])
+    on = np.zeros(len(key), bool)
+    for v in me.vertices:
+        w = {name[g.group]: g.weight for g in v.groups}
+        on[pid[v.index]] |= any(w.get(s + "ThumbMetacarpal", 0.0) > 0.05 and w.get(s + "Hand", 0.0) > 0.05 for s in ("Left", "Right"))
+    ea, eb = (pid[np.array([e.vertices[k] for e in me.edges], np.int64)] for k in (0, 1))
+    for _ in range(2):
+        near = on.copy()
+        np.logical_or.at(near, ea, on[eb])
+        np.logical_or.at(near, eb, on[ea])
+        on = near
+    at = np.zeros((len(key), 3))
+    at[pid] = co
+    n = np.zeros(len(key))
+    np.add.at(n, ea, 1.0)
+    np.add.at(n, eb, 1.0)
+    for _ in range(rounds):
+        total = np.zeros_like(at)
+        np.add.at(total, ea, at[eb])
+        np.add.at(total, eb, at[ea])
+        at[on] = 0.5 * at[on] + 0.5 * total[on] / n[on, None]
+    me.vertices.foreach_set("co", at[pid].ravel())
+    me.update()
+    print("FOE thumb webs eased: %d places" % on.sum())
 
 
 def outward(o):
@@ -758,7 +956,19 @@ def build(kind, tmp):
     covered = posmap(h, 2048)[1]
     for _ in range(7):                                             # (less the ring posmap bled past each island's edge)
         covered = covered & np.roll(covered, 1, 0) & np.roll(covered, -1, 0) & np.roll(covered, 1, 1) & np.roll(covered, -1, 1)
-    F.decimate(h, spec["body"], F.BODY_KEEP + tuple(spec.get("keep", ())), 0.35)
+    # the clearance pass (_clear.relieve, below) reads the legs as it was tuned on them: the body thinned all over, as every
+    # foe's was until 14 Dec (a few hundred leg vertices). On every vertex of MakeHuman's legs the same pass asked for cloth
+    # at the mesh's unseen lower edge and over thighs gear() takes out afterwards, and flared the Pilgrim's habit 13 cm forward
+    sparse = None
+    if spec.get("clear"):
+        sparse = h.copy()
+        sparse.data = h.data.copy()
+        h.users_collection[0].objects.link(sparse)
+        if hasattr(mod, "sparse"):
+            mod.sparse(sparse)
+        else:
+            F.decimate(sparse, spec["body"], F.BODY_KEEP + tuple(spec.get("keep", ())), 0.35)
+    thin(h, under_cloth(h, [o for _p, o in worn]), spec["body"])
     F.decimate(teeth, 0.12)
     paint_skin(h, arm, spec, P, tmp, getattr(mod, "skin", None), valid=covered)
     # the eyes: the picture gone dark and bloodshot, every coloured part of it (iris and pupil) lit
@@ -774,27 +984,113 @@ def build(kind, tmp):
         o.name = o.data.name = "G_" + n
     if spec.get("claws"):
         objs.append(claws(arm, tmp, spec["claws"]))
-    ground(arm, objs, spec.get("soles", 0.04))
+    ground(arm, objs + ([sparse] if sparse else []), spec.get("soles", 0.04))
     for b in arm.data.bones:
         b.name = F.BONES[b.name]
     arm.name = arm.data.name = "UmbralHumanoid"
     if spec.get("props"):
         objs += props(arm, kind, spec["props"])
     for n in spec.get("clear", ()):                        # the long cloths out of the legs' way (the shins came through a robe's back)
-        importlib.import_module("aaa_foes._clear").relieve(kind, arm, h, next(o for o in objs if o.name == n), 0.18, arm.data.bones["LeftUpperLeg"].head_local.z - 0.02,
-                                                           margin=spec.get("clear_margin", 0.014), rounds=spec.get("clear_rounds", 6), unders=[o for o in objs if o.name in spec.get("under", ())])
+        clear, cloth, hip = importlib.import_module("aaa_foes._clear"), next(o for o in objs if o.name == n), arm.data.bones["LeftUpperLeg"].head_local.z - 0.02
+        clear.relieve(kind, arm, sparse, cloth, 0.18, hip, margin=spec.get("clear_margin", 0.014), rounds=spec.get("clear_rounds", 6),
+                      unders=[o for o in objs if o.name in spec.get("under", ())])
+        for c in [cloth] + [o for o in objs if o.name in spec.get("under", ())]:      # (and the legs that are drawn, where they still stand through it or what is worn under it)
+            clear.draw_in(kind, arm, h, c, 0.18, hip, solid(c, part=True), solid(c), deaths=c is not cloth or spec.get("clear_deaths", False))
+    if sparse:
+        bpy.data.objects.remove(sparse)
     if hasattr(mod, "gear"):
         objs = mod.gear(arm, objs) or objs
+    importlib.import_module("aaa_foes._surfaces").apply(kind, objs, tmp)
     rest_pose(arm, objs)
+    ease_webs(h)
     for o in objs:                                         # (the cloths of the kind's pieces; a prop keeps the normals it came with; the Bulwark's mail is its own)
         if kind != "bulwark" and o.name in ["G_" + p[0] for p in spec["pieces"]]:
             ease_normals(o)
-        elif kind != "bulwark" and o is h:                 # (the decimated body's hands and feet shaded in facets: eased once below the neck)
+        elif kind != "bulwark" and o is h:                 # (the skin thinned under cloth shades in facets where a stride shows it: eased once below the neck)
             ease_normals(o, 1, arm.data.bones["Neck"].head_local.z)
     print("FOE %s %.3f m: %s" % (kind, max(v.co.z for v in h.data.vertices), ", ".join(
         "%s %d" % (o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in objs)))
     print("FOE heights: " + ", ".join("%s %.2f" % (k, P[k].z) for k in ("calf_l", "thigh_l", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head")))
     return arm, objs
+
+
+# What Godot's texture importer is asked for each picture of a foe's glb (its scene importer writes them out beside the glb,
+# <kind>_<picture>.webp). Left to itself it keeps them lossless: RGBA8 in video memory, 22 MB for one 2048 map with its
+# mipmaps, 1.9 GB for the eleven kinds' 263 (14 Dec). Asked for here, as aaa_boss.py asks for the bosses': VRAM compression
+# (BC1/BC3, or BC5 for a normal map: 0.5-1 byte a texel), mipmaps, and no side over TEXTURE_LIMIT, but for the skin's own
+# 2048 pictures (TEXTURE_FULL: at 1024 a face lost its pores and fine creases in a close view, and the Bulwark's gauntlets
+# are the hands' skin in iron; a kind's gear atlas and its cloths showed no loss).
+TEXTURE_LIMIT = 1024
+TEXTURE_FULL = ("Skin_", "Gauntlet")
+TEXTURE_IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+generator_parameters={
+"md5": ""
+}
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=%d
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=%d
+detect_3d/compress_to=0
+"""
+
+
+def texture_imports(path, limit=TEXTURE_LIMIT):
+    """An .import beside the glb at `path` for every picture it carries, under the name Godot's scene importer extracts it
+    to (<glb>_<picture>.webp: gltf_document.cpp's naming), so the next `godot --import` compresses it for video memory.
+    A picture that already has one keeps its [remap] (its uid, and the md5 the scene importer knows its bytes by: without
+    that key it takes the file for someone else's and leaves it alone); only the lines above that differ are rewritten,
+    and Godot imports a file again when its .import changed. A new picture gets the whole text, its md5 empty: the scene
+    importer then writes the picture and imports it with these. Returns how many it wrote."""
+    with open(path, "rb") as fh:
+        b = fh.read()
+    j = json.loads(b[20:20 + int.from_bytes(b[12:16], "little")])
+    source = lambda t: t.get("extensions", {}).get("EXT_texture_webp", {}).get("source", t.get("source"))
+    normals = {source(j["textures"][m["normalTexture"]["index"]]) for m in j.get("materials", ()) if "normalTexture" in m}
+    used, wrote = set(), 0
+    for i, im in enumerate(j.get("images", ())):
+        name = re.sub(r'[:/\\?*"|%<>]', "_", os.path.splitext(os.path.basename(im.get("name", "")))[0]) or str(i)
+        while name in used:
+            name += "_%d" % i
+        used.add(name)
+        to = "%s_%s%s.import" % (os.path.splitext(path)[0], name, {"image/png": ".png", "image/jpeg": ".jpg"}.get(im.get("mimeType"), ".webp"))
+        new = TEXTURE_IMPORT % (i in normals, 0 if name.startswith(TEXTURE_FULL) else limit)
+        old = None
+        if os.path.exists(to):
+            with open(to) as fh:
+                old = fh.read()
+            want = dict(ln.split("=", 1) for ln in new.split("[params]")[1].split("\n") if ln.startswith(("compress/mode=", "compress/normal_map=", "mipmaps/generate=", "process/size_limit=", "detect_3d/compress_to=")))
+            head, _, params = old.partition("[params]")
+            new = head + "[params]" + "\n".join("%s=%s" % (ln.split("=", 1)[0], want[ln.split("=", 1)[0]]) if ln.split("=", 1)[0] in want else ln for ln in params.split("\n"))
+        if new != old:
+            with open(to + ".tmp", "w") as fh:
+                fh.write(new)
+            os.replace(to + ".tmp", to)
+            wrote += 1
+    return wrote
 
 
 def main():
@@ -819,6 +1115,8 @@ def main():
                               export_morph=False, export_apply=False, export_yup=True, export_tangents=True,
                               export_image_format="WEBP", export_image_quality=90)
     print("FOE exported %s %d KB" % (os.path.relpath(path, F.ROOT), os.path.getsize(path) // 1024))
+    if os.path.abspath(path).startswith(F.ROOT + os.sep):               # (a test build outside the game has no importer to ask)
+        print("FOE texture imports: %d written (VRAM compressed, at most %d px but the skin's)" % (texture_imports(path), TEXTURE_LIMIT))
 
 
 if __name__ == "__main__":

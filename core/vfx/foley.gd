@@ -10,7 +10,9 @@ extends RefCounted
 ##   Foley.horse_sfx(kind, at, db, pitch)           "jingle" "creak" "snort" "breath" "grunt" "thump"
 ##   Foley.step(surface, at, run)                   the texture layer under a footstep (grass swish, squelch, crunch ...)
 ##   Foley.cloth(kind, at, db)                      "walk" "run" "flap"
-##   Foley.surface_at(space, pos)                   what a horse is standing on
+##   Foley.surface_at(space, pos)                   what a horse (or a creature, enemy_audio.gd) is standing on
+##   Foley.ground_at(pos)                           the open ground's surface there (no ray: biome, water, path, the weather's cover)
+##   Foley.collider_surface(collider, at)           what a built thing under a ray is made of (the wanderer's rig reads it too)
 ##   Foley.bed(kind)                                looping beds "river" and "murmur" for Ambience
 ## `python3 tools/analyze_foley.py` renders every kind to WAV and spectrograms (see that file).
 
@@ -143,30 +145,81 @@ static func surface_at(space: PhysicsDirectSpaceState3D, pos: Vector3) -> String
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.6, pos + Vector3.DOWN * 1.4, Layers.WORLD | Layers.PROPS))
 	var on_terrain := hit.is_empty() or (hit.collider is Node and String((hit.collider as Node).name).begins_with("Terrain"))
 	if on_terrain:
-		if RealmLand.in_water(pos.x, pos.z):
-			return &"water"
-		# the weather's cover, read under the wanderer (cover_sim.gd probes his feet): it is the horse's too while he rides or leads her
-		var pl := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(Groups.PLAYER) as Node3D
-		if COVER.has(WxState.underfoot) and pl != null and Vector2(pl.global_position.x - pos.x, pl.global_position.z - pos.z).length() < 4.0:
-			return COVER[WxState.underfoot]
-		var biome := RealmLayout.biome_at(pos.x, pos.z)
-		if biome == "fen":
-			return &"mud"
-		# the wanderer's own feet already know these grounds (character_rig._surface); the horse did not: the Cinder
-		# Orchard's ash and the White Pans' salt crust rang as turf under her hooves, bare crag as grass
-		if biome == "ash" or biome == "salt":
-			return StringName(biome)
-		if biome == "crag":
-			return &"stone"
-		if biome == "oldforest":
-			return &"leaves"
-		if RealmLayout.path_dist(Vector2(pos.x, pos.z)) < 0.4:
-			return &"road"
-		return &"grass"
-	var nm := String((hit.collider as Node).name).to_lower() if hit.collider is Node else ""
+		return ground_at(pos)
+	return collider_surface(hit.collider, hit.position)
+
+
+## The open ground's surface at `pos` (no ray): the ford, the weather's cover round the wanderer, then the biome and the path.
+## 14 Dec: split out of surface_at so a creature's feet read the same ground as the horse's (enemy_audio.gd) when no ray can be cast.
+static func ground_at(pos: Vector3) -> StringName:
+	if RealmLand.in_water(pos.x, pos.z):
+		return &"water"
+	# the weather's cover, read under the wanderer (cover_sim.gd probes his feet): it is the horse's too while he rides or leads her
+	var tree := Engine.get_main_loop() as SceneTree
+	var pl := tree.get_first_node_in_group(Groups.PLAYER) as Node3D if tree != null else null
+	if COVER.has(WxState.underfoot) and pl != null and Vector2(pl.global_position.x - pos.x, pl.global_position.z - pos.z).length() < 4.0:
+		return COVER[WxState.underfoot]
+	var biome := RealmLayout.biome_at(pos.x, pos.z)
+	if biome == "fen":
+		return &"mud"
+	# the wanderer's own feet already know these grounds (character_rig._surface); the horse did not: the Cinder
+	# Orchard's ash and the White Pans' salt crust rang as turf under her hooves, bare crag as grass
+	if biome == "ash" or biome == "salt":
+		return StringName(biome)
+	if biome == "crag":
+		return &"stone"
+	if biome == "oldforest":
+		return &"leaves"
+	if RealmLayout.path_dist(Vector2(pos.x, pos.z)) < 0.4:
+		return &"road"
+	return &"grass"
+
+
+## What a built thing a ray hit at `at` is made of: wood or stone. 14 Dec: a kit's whole build is one merged body ("Body",
+## "TavernBody", oss_kit.gd commit), so its name said stone for its boards too (the tavern's and the crypt's wooden floors rang as
+## flags). Read first: a "surface" meta on the collider (anything may set one), then the kit's wood solids ("surface_wood": per box its
+## centre and three half-axes in the body's space, OssKit._mark_wood), then the old rule by name.
+static func collider_surface(col: Object, at: Vector3) -> StringName:
+	if col == null:
+		return &"stone"
+	if col.has_meta(&"surface"):
+		return StringName(col.get_meta(&"surface"))
+	if col.has_meta(&"surface_wood") and col is Node3D:
+		var w: PackedVector3Array = col.get_meta(&"surface_wood")
+		var lp := (col as Node3D).global_transform.affine_inverse() * at
+		for i in range(0, w.size() - 3, 4):
+			var d := lp - w[i]
+			if _within(d, w[i + 1]) and _within(d, w[i + 2]) and _within(d, w[i + 3]):
+				return &"wood"
+	var nm := String((col as Node).name).to_lower() if col is Node else ""
 	if nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge") or nm.contains("plank"):
 		return &"wood"
 	return &"stone"
+
+
+## 14 Dec: a kit's build (oss_kit.gd commit) is one merged body with one concave shape, so a footstep's ray could not tell its boards
+## from its flags by the collider's name (the tavern's and the crypt's wooden floors rang as stone). Its wood solids (keys wood*,
+## bark; a solid is [centre, basis, half extents, key]) go on the body as meta "surface_wood": per box its centre and three half-axes,
+## in the body's space (the body stands at its parent's origin, as the solids do). collider_surface reads a hit point against them.
+## The collision itself is untouched.
+static func mark_wood(body: Node3D, solids: Array) -> void:
+	var w := PackedVector3Array()
+	for s: Array in solids:
+		if s.size() < 4:
+			continue
+		var key := String(s[3])
+		if key.begins_with("wood") or key == "bark":
+			var b: Basis = s[1]
+			var h: Vector3 = s[2]
+			w.append_array(PackedVector3Array([s[0], b.x * h.x, b.y * h.y, b.z * h.z]))
+	if not w.is_empty():
+		body.set_meta(&"surface_wood", w)
+
+
+## `d` lies within the half-axis `a` of a box (3 cm to spare: a ray's hit sits on the face, never strictly inside).
+static func _within(d: Vector3, a: Vector3) -> bool:
+	var l := a.length()
+	return l < 0.0001 or absf(d.dot(a)) / l <= l + 0.03
 
 
 # --- the cache ---------------------------------------------------------------------------------------

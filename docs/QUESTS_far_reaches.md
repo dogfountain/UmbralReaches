@@ -83,3 +83,24 @@ quest's `place` pickup near, `HOOKS.at` and the step's text move together). A du
   mere, the king's door and the Nave's step on terraces, the punt's bow and Ebba's boat on Reedholm's decks.
 - The found task `wr_tansys_boat` starts when the wanderer comes within 9 m of the toll-house; a carry that runs out of time
   falls back one step; the escort's ambushes on nave_track and its arrival at the shrine; the defend at the castellum.
+
+## The second turn (14 Dec)
+
+The content audit found the `HOOKS` and the deep halls' metadata (`deep_hall`, `threshold_at`, `reward_at`, `hall_id`) read by
+nothing, the Drowned Tower and the Moonbridge with no task, and the Bellfall and the Greyfell with a clause each. Eight tasks in
+`core/story/quest_chains_far_reaches_more.gd` (merged by `quest_chains_added.gd`):
+
+| Task | Giver | Gate | Steps |
+|---|---|---|---|
+| The Second Stair (`wr_undercroft`) | Siany | `HOOKS.kings_barrow.done` | the King's Undercroft: the stair's head, the end room |
+| What the Bailiff Kept (`ds_cisterns`) | Penn | `HOOKS.castellum.done` | the Castellum Cisterns, the same |
+| The Root-Cellar (`ds_witch_cellar`) | Hesper | `HOOKS.witchs_hollow.done` | the Witch's Cellar, the same |
+| Below the Flood-Line (`er_nave_crypt`) | Maudlin | `HOOKS.drowned_nave.done` | the Nave's Crypt, the same |
+| Who Trims the Lamp (`st_tower_lamp`, FOUND) | Orrin Vail | the causeway's shore | the tower's door; a vigil on the island |
+| The Moon's Key (`dn_moon_key`, FOUND) | Dunstan Pike | the ring under the arch | three stones in the moon's order; a vigil in the beam |
+| The Ringers' Last Round (`er_ringers_round`) | Coyle | `qd:er_ringers_candle` | the boot-nails round the crater's lip (tracks); a vigil at the apron |
+| The Morning Count (`wr_morning_count`) | Gorse | `qd:wr_stand_down` | the keep's west bailey; the count read off its wall (clues) |
+
+The halls' pins are their metadata as built; `HALLS` in the file maps each `hall_id` to its task and hook, and
+`zz/quests_reaches_test` checks the pins against the live `deep_hall` group and plays all thirty tasks (these, the sixteen above,
+and the six long story tasks).

@@ -404,7 +404,7 @@ func _fan() -> void:
 	var second := _fans_left == 1 and phase >= 3                      # the second volley fills the gaps: six between the seven
 	for k in (6 if second else 7):
 		var ang := deg_to_rad((-25.0 if second else -30.0) + 10.0 * float(k))    # inside the cone's 33 degrees (+35 flew outside it)
-		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0, second or k != 3)
+		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0 * dmg_mult, second or k != 3)     # (14 Dec: audit 17) its ramp
 	Vfx.burst(from, Color(2.2, 1.8, 1.0), {"count": 30, "life": 0.4, "speed": Vector2(2.0, 5.0), "size": 0.05, "dir": aim.normalized(), "spread": 40.0, "gravity": 0.0})
 
 

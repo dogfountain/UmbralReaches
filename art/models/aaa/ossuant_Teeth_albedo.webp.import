@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u4y6b66lqhe3"
-path="res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.ctex"
+path.s3tc="res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.s3tc.ctex"
+path.etc2="res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c1856da980b3399ed684bf18ef2693b8"
+"md5": "bcd522cf625d4f433aa28c0800cf5649"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/ossuant_Teeth_albedo.webp"
-dest_files=["res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.ctex"]
+dest_files=["res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.s3tc.ctex", "res://.godot/imported/ossuant_Teeth_albedo.webp-3f0af9dbc63c76657cc20f6e352707e2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mabt2sjia37s"
-path="res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.ctex"
+path.s3tc="res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.s3tc.ctex"
+path.etc2="res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "154f3d6c6ef65ea87e3bcb349aa87141"
+"md5": "0acfc1ddb4c39af9f1c650a990fee432"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/bulwark_Skin_orm.webp"
-dest_files=["res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.ctex"]
+dest_files=["res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.s3tc.ctex", "res://.godot/imported/bulwark_Skin_orm.webp-696af02783de1305f15166441d5bb62b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

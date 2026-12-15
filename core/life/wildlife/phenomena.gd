@@ -24,6 +24,7 @@ const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const METEOR_SH := preload("res://core/life/wildlife/meteor.gdshader")
 const SURGE_SH := preload("res://core/life/wildlife/surge_sky.gdshader")
 const WISP_SH := preload("res://world/wisp.gdshader")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SKY_R := 60.0
 const RIFT_C := Vector3(0.0, -12.0, -62.0) + Endgame.O          # the chasm (the far north-east: Endgame)
 const WISP_BIOMES := ["fen", "oldforest", "glade", "ruin"]
@@ -575,7 +576,7 @@ func step(dt: float, pp: Vector3, enemies: Array) -> void:
 	_check_t -= dt
 	if _check_t > 0.0:
 		return
-	_check_t = 4.0
+	_check_t = TickPhase.next(_check_t, 4.0)
 	if _braziers.is_empty() or _rng.randf() < 0.05:
 		_braziers.clear()
 		for n in get_tree().get_nodes_in_group(Groups.INTERACTABLE):

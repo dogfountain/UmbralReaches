@@ -127,8 +127,7 @@ func _build(root: Node, v: Node) -> void:
 	_lamps()
 	for spec: Dictionary in kept_parties():
 		_party(spec)
-	if Events.has_signal("gloom_tide"):
-		Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)
+	Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)      # (14 Dec: typed, no has_signal guard)
 	report.append("%d nodes (%d kept), %d havens, %d parties" % [graph.pts.size(), graph.cnode.size(), havens.size(), parties.size()])
 	print("LIFE wayfarers: ", " | ".join(report))
 
@@ -756,7 +755,7 @@ func answer(v: VillagerScript) -> void:
 			p.t = 4.0
 			p.greet_t = 40.0                         # (spoken to: the leader does not stop again to greet her as they walk on)
 		_say(v, 4, false)
-		var st := get_tree().get_first_node_in_group(&"story")
+		var st := get_tree().get_first_node_in_group(Groups.STORY)
 		var box: Variant = st.get("ui") if st != null else null
 		var line := String(p.spec.get("say", ""))
 		if line != "" and is_instance_valid(box) and not box.narrating():

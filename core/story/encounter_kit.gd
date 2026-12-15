@@ -5,6 +5,8 @@ extends RefCounted
 ## Load by path: const Kit := preload("res://core/story/encounter_kit.gd")
 
 const FRAME_TOP := 84.0
+const UIType := preload("res://ui/type.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 
 
 ## Living foes within `r` metres (on the ground plane) of `at`.
@@ -114,7 +116,8 @@ static func make_frame(title: String, max_hp: float) -> Dictionary:
 	var label := Label.new()
 	label.text = title
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_override("font", UIType.title())                 # (14 Dec: 13 px in the default font)
+	label.add_theme_font_size_override("font_size", TextDirector.px(16))
 	label.add_theme_color_override("font_color", Color(0.93, 0.83, 0.62))
 	box.add_child(label)
 	var bar := ProgressBar.new()

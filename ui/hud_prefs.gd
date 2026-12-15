@@ -49,6 +49,10 @@ const MARKS_NAMES := ["Full", "Compass Only", "Off"]
 static var markers := MARKS_FULL
 static var crosshair := true           ## the aim mark at the centre of the screen (ui/hud.gd)
 static var opacity := 1.0              ## the HUD's opacity, 0.4-1 (ui/hud.gd's root; the prompts and the text lanes stay whole)
+## HUD Width (14 Dec): 0 the whole screen, 1 a 16:9 band in its middle, so on an ultrawide the corner gauges (the frames, the
+## minimap, the XP strip) and the threat marks sit where the eye already is. ui/hud.gd insets its gauges by safe_inset().
+static var hud_width := 0
+const HUD_WIDTH_NAMES := ["Full Screen", "16:9"]
 const PREFS_VERSION := 2               ## 2 (30 Nov): HUD Rests on by default; a file written before it takes the new default
 static var _loaded := false
 
@@ -68,6 +72,7 @@ static func reset() -> void:
 	markers = MARKS_FULL
 	crosshair = true
 	opacity = 1.0
+	hud_width = 0
 	# reduce_shake, reduce_flash, subtitle_style and palette stay: a player undoing a bad graphics setting lost the
 	# photosensitivity and colour-blind choices with it. Each has its own row to turn off.
 	save()
@@ -99,6 +104,7 @@ static func ensure() -> void:
 	compass_density = clampi(_i(cfg, "hud", "compass_density", 1), 0, 2)
 	markers = clampi(_i(cfg, "hud", "markers", MARKS_FULL), 0, MARKS_NAMES.size() - 1)
 	crosshair = _b(cfg, "hud", "crosshair", true)
+	hud_width = clampi(_i(cfg, "hud", "hud_width", 0), 0, HUD_WIDTH_NAMES.size() - 1)
 	var op: Variant = cfg.get_value("hud", "opacity", 1.0)
 	opacity = clampf(float(op), 0.4, 1.0) if (op is float and is_finite(op)) or op is int else 1.0
 	reduce_shake = _b(cfg, "access", "reduce_shake", false)
@@ -131,6 +137,7 @@ static func save() -> void:
 	cfg.set_value("hud", "markers", markers)
 	cfg.set_value("hud", "crosshair", crosshair)
 	cfg.set_value("hud", "opacity", opacity)
+	cfg.set_value("hud", "hud_width", hud_width)
 	cfg.set_value("hud", "prefs_version", PREFS_VERSION)
 	cfg.set_value("access", "reduce_shake", reduce_shake)
 	cfg.set_value("access", "reduce_flash", reduce_flash)
@@ -140,6 +147,14 @@ static func save() -> void:
 
 
 ## The waypoint over the place and the trail on the ground show (Guidance Marks: Full).
+## How far each side of the gauges stands in from the screen's edge on a canvas `vs` (0 on Full Screen, or a screen no wider
+## than 16:9).
+static func safe_inset(vs: Vector2) -> float:
+	if hud_width != 1:
+		return 0.0
+	return maxf(0.0, (vs.x - vs.y * 16.0 / 9.0) * 0.5)
+
+
 static func marks_in_world() -> bool:
 	ensure()
 	return markers == MARKS_FULL

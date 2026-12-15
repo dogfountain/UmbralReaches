@@ -43,6 +43,7 @@ const MacHelpers := preload("res://core/util/mac_helpers.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SLOTS := 3                     ## save slots: <dir>/slot_<n>/savegame.cfg
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 var slot := 1                        ## the slot in play (use_slot); the last one used is remembered in slots.cfg
 var forced_title := false            ## set by to_title(): ui/title_boot.gd shows the title even under a harness flag
 var title_page := ""                 ## set before to_title() by the pause menu's Load Game: "continue" opens the slot list at once
@@ -280,6 +281,26 @@ func give(id: String, amount := 1, save := true, soon := true) -> void:
 		save_soon()
 
 
+## Take `n` of `id` out of the Satchel: clamped at what is there, the entry erased at 0, a negative item_gained for
+## whatever counts it (the Satchel's feed reads <= 0 as a spend, not a pickup), the save within 0.6 s (`save` false: the
+## caller saves). True when all `n` were there. (14 Dec: code audit: seventeen spends wrote items[...] by hand; some
+## let a count go negative, most told no one, and none erased an emptied entry.)
+func take(id: String, n: int, save := true) -> bool:
+	if n <= 0:
+		return true
+	var have := count(id)
+	var left := maxi(0, have - n)
+	if left > 0:
+		items[id] = left
+	else:
+		items.erase(id)
+	if have > left:
+		Events.item_gained.emit(id, left - have, left)
+		if save:
+			save_soon()
+	return have >= n
+
+
 func count(id: String) -> int:
 	return int(items.get(id, 0))
 
@@ -345,7 +366,7 @@ func _process(delta: float) -> void:
 	_bag_restore_t -= delta
 	if _bag_restore_t > 0.0:
 		return
-	_bag_restore_t = 0.5
+	_bag_restore_t = TickPhase.next(_bag_restore_t, 0.5)
 	# Continue: lay each saved bag back once the night has a wanderer and a gear service to lay it
 	var gear: Variant = get_tree().get_first_node_in_group("gear")        # gear_runtime.gd (no class_name)
 	if gear == null or get_tree().get_first_node_in_group(Groups.PLAYER) == null or get_tree().current_scene == null:
@@ -703,7 +724,7 @@ func _migrate_legacy() -> void:
 					push_error("Travel: could not rename %s to .migrated (error %d)" % [legacy + suffix, rerr])
 
 
-## The pause menu's Return to Title and Load Game (each saves first), and anything else that ends a run: back to the title.
+## The pause menu's Return to Title (it saves first) and Load Game (it does not), and anything else that ends a run: back to the title.
 func to_title() -> void:
 	forced_title = true
 	pending = false

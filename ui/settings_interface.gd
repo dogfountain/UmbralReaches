@@ -9,10 +9,11 @@ const HudPrefs := preload("res://ui/hud_prefs.gd")
 const Access := preload("res://ui/access.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const Med := preload("res://ui/medieval_style.gd")
+const HOLD_TOGGLE := ["Hold", "Toggle"]
 
 var host: Variant                      ## the settings menu
 var _checks := {}                      ## CheckButton -> the HudPrefs choice it shows ("unit_frames", ... or "track:quests"), or "s:<Settings field>"
-var _options := {}                     ## OptionButton -> "compass" / "markers" / "subtitles" / "palette"
+var _options := {}                     ## OptionButton -> "compass" / "markers" / "subtitles" / "palette" / "sprint" / "guard"
 var _sliders := {}                     ## field -> [HSlider, Label, "hud"|"settings"]
 
 
@@ -25,6 +26,7 @@ func build(p: VBoxContainer) -> void:
 	_option(p, "Compass Detail", ["Minimal", "Standard", "Full"], "Minimal: your objective and danger only. Standard: also the nearest fire when you need one, near places and landmarks as faint ticks. Full: more of each, further out.", "compass")
 	_hud_check(p, "Crosshair", "The aim mark at the middle of the screen. Spells fly to it", "crosshair")
 	_slider(p, "HUD Opacity", "How solid the gauges, the compass, the minimap and the frames are drawn. The prompts and the words on screen stay whole", "opacity", 0.4, 1.0, 0.05, "hud")
+	_option(p, "HUD Width", HudPrefs.HUD_WIDTH_NAMES, "Full Screen: the frames, the minimap and the XP strip sit in the screen's corners. 16:9: on a wider screen they keep to a 16:9 band in the middle, with the marks of foes out of view", "hud_width")
 	_hud_check(p, "HUD Rests While Exploring", "The wanderer's frame, the spell bar, the XP strip and the minimap fade out while the night is quiet and come back the moment something hunts you, you cast, or a bar runs low. The objective, the waypoint and the prompts stay", "immersion")
 	host._head(p, "TEXT AND SCALE")
 	_slider(p, "Text Scale", "The size of the words: the objective, toasts, lessons and subtitles, the conversation, and every menu (a menu grows as a whole, as far as the window has room)", "text_scale", 0.85, 1.5, 0.05, "settings")
@@ -50,7 +52,9 @@ func build(p: VBoxContainer) -> void:
 	_hud_check(p, "Reduce Camera Shake", "Blows, casts and landings no longer shake or kick the camera, and its strafe roll, the sprint's widening, the landing dip and the scenes' handheld drift are held still (Controls > Hit Feel sets how hard a blow lands)", "reduce_shake")
 	_hud_check(p, "Reduce Flashes", "The brightest flashes (lightning, the eclipse, spell bursts, the photo shutter) are dimmed to a quarter", "reduce_flash")
 	_option(p, "Colour Palette", Access.PALETTES, "Colour-blind safe: the danger scale and enemy telegraphs use blue, yellow, orange and magenta instead of green and red", "palette")
-	_settings_check(p, "Pause When Unfocused", "The night pauses (the pause menu opens) when the game's window loses focus or the controller is unplugged. In the shipped game", "pause_unfocused")
+	_settings_check(p, "Pause When Unfocused", "The night pauses (the pause menu opens) when the game's window loses focus or the controller is unplugged", "pause_unfocused")
+	_option(p, "Sprint", HOLD_TOGGLE, "Hold: the wanderer runs while the key is down. Toggle: a press sets him running, the next press or standing still stops him. (A controller's stick click always toggles)", "sprint")
+	_option(p, "Guard", HOLD_TOGGLE, "Hold: the guard stands while the key is down. Toggle: a press raises it, the next lowers it. Its first instant parries either way", "guard")
 	host._head(p, "MINIMAP TRACKING")
 	for k: String in HudPrefs.TRACK:
 		var key := k
@@ -111,6 +115,11 @@ func _option(p: VBoxContainer, label: String, items: Array, hint: String, what: 
 			"markers": HudPrefs.markers = i
 			"subtitles": HudPrefs.subtitle_style = i
 			"palette": HudPrefs.palette = i
+			"hud_width": HudPrefs.hud_width = i
+			"sprint", "guard":
+				Settings.set(what + "_toggle", i == 1)    # settings.cfg, not hud.cfg
+				Settings.apply()
+				return
 		HudPrefs.save())
 	_options[ob] = what
 
@@ -125,7 +134,7 @@ func _slider(p: VBoxContainer, label: String, hint: String, field: String, lo: f
 			return
 		if owner == "hud":
 			_set_pref(field, v)
-			HudPrefs.save()
+			save_soon()
 		else:
 			var was: float = Settings.ui_factor()
 			Settings.set(field, v)
@@ -135,6 +144,24 @@ func _slider(p: VBoxContainer, label: String, hint: String, field: String, lo: f
 			if field == "ui_scale" and is_equal_approx(was, Settings.ui_factor()):
 				host._hint_line.text = "The interface is already as large as this window fits. A larger window gives the scale more room.")
 	_sliders[field] = [sl, lab, owner]
+
+
+## A slider's drag writes hud.cfg once it rests (14 Dec: every value_changed wrote the file, dozens a second while dragged);
+## the menu's close() flushes what is still held.
+var _save_pending := false
+
+
+func save_soon() -> void:
+	if _save_pending:
+		return
+	_save_pending = true
+	host.get_tree().create_timer(0.4, true).timeout.connect(flush)
+
+
+func flush() -> void:
+	if _save_pending:
+		_save_pending = false
+		HudPrefs.save()
 
 
 ## Every control back to what is saved (the menu is filling, or Reset to Defaults ran).
@@ -156,6 +183,8 @@ func refresh() -> void:
 			"markers": ob.select(HudPrefs.markers)
 			"subtitles": ob.select(HudPrefs.subtitle_style)
 			"palette": ob.select(HudPrefs.palette)
+			"hud_width": ob.select(HudPrefs.hud_width)
+			"sprint", "guard": ob.select(1 if bool(Settings.get(String(_options[ob]) + "_toggle")) else 0)
 	for field: String in _sliders:
 		var e: Array = _sliders[field]
 		var v := float(_get_pref(field)) if String(e[2]) == "hud" else float(Settings.get(field))

@@ -132,7 +132,8 @@ static func build(root: Node) -> void:
 	else:
 		_scatter(root, space)
 		Cache.save(fp, {"items": _final_items, "stones": _final_stones, "canopy": _canopy, "trees": trees, "placed": placed, "rejects": rejects,
-			"gy": _gy, "cover": _cover, "sp": Cache.sparse(_gy, _gn, _ok, _nx, _nz)})
+			"gy": _gy, "cover": _cover, "sp": Cache.sparse(_gy, _gn, _ok, _nx, _nz),
+			"layers": preload("res://core/world/realm/flora_layers.gd").counts.duplicate()})   # (14 Dec) so a warm build can be checked too
 		_lap("cache save")
 		_release_scratch()
 	var t4 := Time.get_ticks_msec()
@@ -230,6 +231,7 @@ static func _adopt(hit: Dictionary) -> void:
 	rejects = hit["rejects"]
 	_gy = hit["gy"]
 	_cover = hit["cover"]
+	preload("res://core/world/realm/flora_layers.gd").counts = (hit.get("layers", {}) as Dictionary).duplicate()   # (14 Dec) the counts the scatter made
 
 
 static var _lap_at := 0
@@ -683,7 +685,7 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 				continue
 			var at := c + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
 			var k := _idx(at.x, at.y)
-			if _gn[k] < (0.72 if sp != "pine" else 0.62):
+			if _gn[k] < (0.72 if sp != "pine" else 0.62) or Tables.on_walk_route(at):      # (no tree on the postern shortcut: secrets_test walks it)
 				continue
 			var y := _gy[k]
 			if sp == "willow" or sp == "sapling" or sp == "snag":
@@ -1594,7 +1596,7 @@ static func _add(items: Dictionary, id: String, xf: Transform3D, col: Color, sp 
 		kd = [Emit.chunk_of(id), 0]
 		_kinds[id] = kd
 	var cs: Vector2 = kd[0]
-	var key := _push(items, id, cs.x, int(cs.y), xf, col)
+	var key := _push(items, id, cs.x, int(cs.y), xf, Tables.wet_col(col, id, xf.origin))      # (a reed in the water: its depth rides in the alpha)
 	if sp == "":
 		sp = id.substr(0, id.rfind("_"))
 	placed[sp] = int(placed.get(sp, 0)) + 1

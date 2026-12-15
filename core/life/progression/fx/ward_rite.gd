@@ -7,6 +7,7 @@ extends Node
 ## Ticks five times a second over the enemy group, only while the ward stands.
 
 const CombatState := preload("res://core/skills/combat_state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const HEARTH_MEND := 2.0
 const HEARTH_SHORT := 2.0
 const CINDER_DMG := 0.6
@@ -25,7 +26,7 @@ func _physics_process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = TICK
+	_tick = TickPhase.next(_tick, TICK)
 	var w := get_parent() as Node3D
 	if w == null:
 		return

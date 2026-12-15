@@ -256,8 +256,7 @@ func _go(b: Brazier) -> void:
 	var n := toll(a.global_position.distance_to(b.global_position))
 	close()
 	if travel(a, b) != null and n > 0:
-		Travel.items["grave_ash"] = maxi(0, Travel.count("grave_ash") - n)
-		Events.item_gained.emit("grave_ash", -n, Travel.count("grave_ash"))
+		Travel.take("grave_ash", n)                       # (14 Dec: Travel.take clamps, tells and saves)
 		Events.toast.emit("The road keeps %d grave ash." % n)
 
 

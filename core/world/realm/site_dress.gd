@@ -733,6 +733,11 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 			mmi.multimesh = mm
 			if g.mat:
 				mmi.material_override = g.mat
+			if kind == "saltheap" and String((g.mesh as Mesh).resource_name).contains("daub"):
+				# (15 Dec, the visual audit of 14 Dec, item 12: the heap wore the plaster set, a flagstone net wrapped round a mound)
+				var salt := ShaderMaterial.new()
+				salt.shader = load("res://world/realm/salt_heap.gdshader")       # raked coarse salt: no pattern larger than a clod
+				mmi.material_override = salt
 			var small := kind in SMALL
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(d.shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.extra_cull_margin = 2.0

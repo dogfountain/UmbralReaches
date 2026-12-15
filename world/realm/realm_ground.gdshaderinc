@@ -53,6 +53,8 @@ uniform float normal_strength = 1.2;             // (1.0 until 28 Nov: the open 
 uniform float slope_lo = 0.70;                   // world normal.y: all rock below
 uniform float slope_hi = 0.83;                   // all ground above (cos 34 deg)
 uniform float cliff_scale = 0.11;
+uniform float proj_lean = 1.35;                  // a slope's textures are PROJECTED by the smoothed normal leant this much further over (a 2 m grid's
+                                                 // normal lies flatter than a short steep face); 1 = the normal as it is. Never the triangle's own face
 uniform vec3 rim_color = vec3(0.64);              // (30 Nov: a neutral at the old blue (0.45, 0.72, 1.0)'s luminance; mixed with the ground's own hue below)
 uniform float rim_strength = 0.03;               // a glow at grazing angles that the moon and albedo do not touch (0.07 washed the far fields blue)
 uniform float blend_depth = 0.2;                 // height-blend softness
@@ -79,6 +81,7 @@ uniform float lamp_gain = 2.24;                  // a fire lights the dark groun
                                                  // LightPolicy (WARM_LIFT), so a fire's pool on the ground is as it was and the walls and folk by it take more
                                                  // (cold local lights, the bounce and the lantern, light the ground a fifth less than before)
 uniform float lamp_untint = 0.75;
+uniform float moon_cool = 0.5;                   // how far a warm ground cools under the moon's own light (see light(); 0 = as it was until 14 Dec)
 // The far land's geomorph (30 Nov, the visuals audit LL-26; terrain_tiles.gd): x the distance at which a 2 m tile hands over to its
 // 4 m twin (StreamingQuality.land_far_begin; 0 = off: --no-far-land, or before the tiles), y the band (m) a vertex eases over.
 // Distances are to flora_cam (the main camera, flora_cam.gd), not CAMERA_POSITION_WORLD: a shadow pass's camera is the light's, and
@@ -375,6 +378,20 @@ void fragment() {
 	// turned and scaled (a texture() inside the per-layer branches would take its derivatives in non-uniform flow)
 	vec2 dpx = dFdx(pq);
 	vec2 dpy = dFdy(pq);
+	// (30 Nov, the visuals audit LL-33: the triplanar fetches' derivatives are taken here, in uniform flow, and they are
+	// textureGrad with them. Plain texture() inside the branches took its derivatives in divergent flow: an undefined mip on the
+	// rim of every cliff and where an axis weight crosses 0.01 (speckled seams).)
+	vec3 dwx = dFdx(wpos);
+	vec3 dwy = dFdy(wpos);
+	// (15 Dec, the visual audit 7: leaf litter drawn out into streaks down every bank, strata smeared at a cliff's foot.) A 2 m
+	// grid's smoothed normal lies flatter than a short steep face, so the face was textured top-down. The projection's normal is
+	// the smoothed one leant further over (proj_lean; the triangle's own face was tried: every triangle showed as a patch), the
+	// rock's three planes blend over a wide band, and on a slope the two heaviest ground layers are also read from the side(s)
+	// they face, so the grain keeps its size. Near only: far off the mips hide the stretch.
+	vec3 pn = normalize(vec3(wnrm.x * proj_lean, wnrm.y, wnrm.z * proj_lean));
+	vec3 pn3 = abs(pn * pn * pn);
+	float side_k = (pn3.x + pn3.z) / max(pn3.x + pn3.y + pn3.z, 1e-4) * (1.0 - fk);
+	vec2 side_w = pn3.xz / max(pn3.x + pn3.z, 1e-5);
 
 #if GROUND_TIER >= 2
 	// ---- parallax occlusion (High): march the heaviest layer's height along the view ray, offset every layer by the hit
@@ -456,6 +473,39 @@ void fragment() {
 				n = mix(textureGrad(nrm, vec3(uv, float(L)), ux, uy), n, fk);
 			}
 		}
+		if (L == 15) {
+			// (15 Dec, the visual audit 11: one crack net at one size from end to end of the pans) drifts where the plates are twice
+			// the size and turned: the same layer read again, mixed in by a field 20-odd metres across
+			float big = smoothstep(0.4, 0.6, vnoise(v_tw_sq.zw * 0.047 + vec2(3.0, 17.0)));
+			if (big > 0.01) {
+				vec2 buv = vec2(0.34 * uv.x - 0.94 * uv.y, 0.94 * uv.x + 0.34 * uv.y) * 0.47;
+				a = mix(a, textureGrad(alb, vec3(buv, 15.0), ux * 0.47, uy * 0.47), big);
+				if (near_on) {
+					vec4 n2 = textureGrad(nrm, vec3(buv, 15.0), ux * 0.47, uy * 0.47);
+					vec2 t2 = n2.rg * 2.0 - 1.0;
+					n2.rg = vec2(0.34 * t2.x + 0.94 * t2.y, -0.94 * t2.x + 0.34 * t2.y) * 0.5 + 0.5;
+					n = mix(n, n2, big * (1.0 - fk));
+				}
+			}
+		}
+#if GROUND_TIER >= 1
+		if (side_k > 0.04 && k < 2 && !paving && L != 15) {
+			// the layer from the side(s) the slope faces (the visual audit 7, above)
+			vec4 sa = vec4(0.0);
+			float swn = 0.0;
+			if (side_w.x > 0.04) {
+				vec2 q = wpos.zy;
+				sa += textureGrad(alb, vec3(vec2(cs.x * q.x - cs.y * q.y, cs.y * q.x + cs.x * q.y) * lsc, float(L)), dwx.zy * lsc, dwy.zy * lsc) * side_w.x;
+				swn += side_w.x;
+			}
+			if (side_w.y > 0.04) {
+				vec2 q = wpos.xy;
+				sa += textureGrad(alb, vec3(vec2(cs.x * q.x - cs.y * q.y, cs.y * q.x + cs.x * q.y) * lsc, float(L)), dwx.xy * lsc, dwy.xy * lsc) * side_w.y;
+				swn += side_w.y;
+			}
+			a = mix(a, sa / max(swn, 0.04), side_k);
+		}
+#endif
 		// the tilt back from the layer's turn into world x, z
 		vec2 t = n.rg * 2.0 - 1.0;
 		n.rg = vec2(t.x * cs.x + t.y * cs.y, -t.x * cs.y + t.y * cs.x) * 0.5 + 0.5;
@@ -496,6 +546,15 @@ void fragment() {
 			rough = mix(rough, n_k[k].b, jk);
 			ao = mix(ao, n_k[k].a * 0.8, jk);
 		}
+	}
+	// ---- the White Pans (15 Dec, the visual audit 11): not one white sheet. Dry drifts stay pale; where the brine stands under
+	// the crust it is a damp grey with a little sheen; and the whole is a pale grey under the moon, not snow
+	if (w[7] > 0.01) {
+		vec2 sp = v_tw_sq.zw;
+		float damp_f = smoothstep(0.42, 0.7, vnoise(sp * 0.023 + vec2(11.0, 2.0)) * 0.7 + vnoise(sp * 0.11) * 0.3);
+		float pale = vnoise(sp * 0.013 + vec2(40.0, 9.0));
+		col = mix(col, col * mix(0.6, 0.86, pale) * mix(vec3(1.0), vec3(0.64, 0.7, 0.78), damp_f), w[7]);
+		rough = mix(rough, rough * mix(1.0, 0.62, damp_f), w[7]);
 	}
 
 	// ---- the rift's scorch: charred turf, roped black basalt where the lava ran over the lip, pale ash in the lee
@@ -605,16 +664,11 @@ void fragment() {
 	// ---- steep ground: triplanar rock (the crags' strata, basalt in the ash country, chalk on the downs)
 	float flat_k = smoothstep(slope_lo, slope_hi, wnrm.y + (macro - 0.5) * 0.08);
 	vec3 n_ws = gn;
-	// (30 Nov, the visuals audit LL-33: the triplanar rock's derivatives are taken here, in uniform flow, and its fetches are
-	// textureGrad with them. Plain texture() inside `if (flat_k < 0.999)` and the per-axis branches took its derivatives in divergent
-	// flow: an undefined mip on the rim of every cliff and where an axis weight crosses 0.01 (speckled seams).)
-	vec3 dwx = dFdx(wpos);
-	vec3 dwy = dFdy(wpos);
 	if (flat_k < 0.999) {
 		float rn_ = vnoise(p * 0.08) - 0.5;
 		int CL = chalk + rn_ * 0.3 > 0.45 ? 21 : (w[4] + rn_ * 0.3 > 0.5 ? 18 : 8);
 		float csc = CL == 8 ? cliff_scale : 0.14;
-		vec3 bw = pow(abs(wnrm), vec3(4.0));
+		vec3 bw = abs(pn * pn * pn);               // (the projection's normal and a wide band: the audit's 7, above)
 		// far off one axis only (cheaper, and the strata stay straight), blended in by fz over 90-150 m (LL-34: it was a hard switch
 		// at 120 m, a ring that moved with the player)
 		bw = mix(bw, step(bw.yzx, bw) * step(bw.zxy, bw), fz);
@@ -801,6 +855,18 @@ void light() {
 			}
 			lc *= cshade;
 		}
+	}
+	if (LIGHT_IS_DIRECTIONAL && moon_cool > 0.0) {
+		// WARMTH IS EARNED (docs/PILLARS.md 2; 14 Dec, the visual audit 5 and 16: leaf litter, ochre and dry turf stood terracotta and
+		// mustard under a blue moon, as if a fire lit them). Under the moon.s own light (the directional one) a warm ground gives back part of its
+		// warmth: its albedo, for this light only, goes moon_cool of the way to its own luminance in a cool neutral. The cool hues
+		// (moss, peat, heather, slate) are not touched, a fire lights the ground's full colour as before, and a warm sky (a fire
+		// sky, the dawn) leaves it too. The albedo is multiplied in after light(), so the light carries the change.
+		vec3 al = max(ALBEDO, vec3(1e-4));
+		float a_l = dot(al, vec3(0.2126, 0.7152, 0.0722));
+		float warm = smoothstep(0.1, 0.55, (al.r - al.b) / (al.r + al.b));
+		float l_warm = clamp((LIGHT_COLOR.r - LIGHT_COLOR.b) / max(LIGHT_COLOR.r + LIGHT_COLOR.b, 1e-4) * 4.0, 0.0, 1.0);
+		lc *= mix(al, vec3(a_l) * vec3(0.92, 1.0, 1.12), moon_cool * warm * (1.0 - l_warm)) / al;
 	}
 	DIFFUSE_LIGHT += lc * ATTENUATION * NdotL * fl * fv / PI;
 	float a = max(ROUGHNESS * ROUGHNESS, 0.04);

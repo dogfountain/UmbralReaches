@@ -18,6 +18,7 @@ extends Node
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Days := preload("res://core/story/days.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 
 const CYCLE_NIGHTS := 8
 const FIRE_R := 260.0
@@ -99,11 +100,18 @@ func _process(delta: float) -> void:
 	_g("aurora", aur * (1.0 + 0.6 * e + 1.4 * surge + 0.5 * float(Reg.fx.frost)))
 	var base := 0.45 * fposmod(sin(float(n) * 78.233) * 43758.5453, 1.0)
 	var wet := 0.0
+	var deck := 0.0
 	_weather = Reg.weather(get_tree())
 	if _weather != null:
 		var st: Dictionary = _weather.get("state")
 		wet = float(st.get("mist", 0.0)) * 0.45 + float(st.get("rain", 0.0)) * 0.6
-	_cloud_goal = clampf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), 0.0, 1.0)
+		# rain falls from a deck (14 Dec, the visual audit 9: a shower at rain 0.13 gave the sky 0.08 of cover, and the rain fell out
+		# of a field of stars): any rain worth seeing closes most of the sky
+		deck = smoothstep(0.02, 0.15, float(st.get("rain", 0.0))) * 0.9
+	# and the director's weathers (WxState.light, the contract NightAir's cloud shadows already read: a thunderstorm 0.88, a blizzard
+	# 0.8 against a clear night's 0.2) never reached the sky's own deck
+	deck = maxf(deck, (float(WxState.light.get("cloud_cover", 0.2)) - 0.2) / 0.8)
+	_cloud_goal = clampf(maxf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), deck), 0.0, 1.0)
 	_g("cloud_speed", 1.0 + 4.0 * float(Reg.fx.windstorm))
 	_g("cloud_cover", _cloud)
 	_fires()

@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jar66otcuegh"
-path="res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.ctex"
+path.s3tc="res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c1856da980b3399ed684bf18ef2693b8"
+"md5": "fcf989e149c598004e6b16403482dec3"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_Teeth_albedo.webp"
-dest_files=["res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.ctex"]
+dest_files=["res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.s3tc.ctex", "res://.godot/imported/quiller_Teeth_albedo.webp-f17af598a6379c755be0e35aebc49935.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

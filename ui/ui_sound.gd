@@ -11,6 +11,7 @@ extends RefCounted
 ## which carries the room's reverb, so a menu opened in a cave or the crypt echoed in it).
 
 const RATE := 44100
+const FADE_OUT := 0.015                ## s: every kind's tail is faded to silence (at most a quarter of a short tick's length)
 const KINDS := {
 	# [length s, start Hz, end Hz, second partial ratio (0 = none), decay per s, volume dB]
 	"move": [0.022, 2300.0, 2100.0, 0.0, 190.0, -21.0],
@@ -20,10 +21,12 @@ const KINDS := {
 	"tick": [0.012, 3200.0, 3200.0, 0.0, 320.0, -25.0],
 	# A task taken up, and a task done, were silent (a banner and a toast only). A spec's seventh entry is
 	# further notes as [start s, Hz]: the first note's contour is not bent for them. Rising fifth; then a rising triad
-	"quest_new": [0.30, 523.0, 523.0, 2.0, 11.0, -15.0, [[0.09, 784.0]]],
-	"quest_done": [0.62, 523.0, 523.0, 2.0, 7.5, -11.0, [[0.12, 659.0], [0.24, 784.0], [0.38, 1047.0]]],
+	# (14 Dec: these three were cut at 0.3-0.7 s while their last note still rang, -10 to -20 dB: a click at the end. Now 1.2 s, so
+	# the ring has died away, and _make fades every kind out over its last 15 ms as synth_kit.finish does)
+	"quest_new": [1.2, 523.0, 523.0, 2.0, 11.0, -15.0, [[0.09, 784.0]]],
+	"quest_done": [1.2, 523.0, 523.0, 2.0, 7.5, -11.0, [[0.12, 659.0], [0.24, 784.0], [0.38, 1047.0]]],
 	# A level gained: a quicker, higher rising run than a task done (ward_chime.wav served for both, and for a chest)
-	"level_up": [0.70, 392.0, 392.0, 2.0, 6.0, -10.0, [[0.08, 494.0], [0.16, 587.0], [0.26, 784.0], [0.38, 988.0]]],
+	"level_up": [1.2, 392.0, 392.0, 2.0, 6.0, -10.0, [[0.08, 494.0], [0.16, 587.0], [0.26, 784.0], [0.38, 988.0]]],
 }
 
 
@@ -93,6 +96,7 @@ static func _make(spec: Array) -> AudioStreamWAV:
 	var ph2 := 0.0
 	var extra_ph := PackedFloat64Array()
 	extra_ph.resize(more.size())
+	var fo := mini(int(FADE_OUT * RATE), int(n * 0.25))
 	for i in n:
 		var t := float(i) / RATE
 		var k := float(i) / float(maxi(n - 1, 1))
@@ -110,6 +114,8 @@ static func _make(spec: Array) -> AudioStreamWAV:
 			var e2 := exp(-float(spec[4]) * (t - t0)) * minf(1.0, (t - t0) * 2000.0)
 			v += (sin(extra_ph[j]) + (0.35 * sin(extra_ph[j] * float(spec[3])) if float(spec[3]) > 0.0 else 0.0)) * e2
 		v /= 1.0 + 0.5 * float(more.size())
+		if n - 1 - i < fo:
+			v *= float(n - 1 - i) / float(maxi(fo, 1))      # the last 15 ms to silence: no step at the cut
 		data.encode_s16(i * 2, int(clampf(v * 0.6, -1.0, 1.0) * 32767.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS

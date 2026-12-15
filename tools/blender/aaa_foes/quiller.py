@@ -21,7 +21,7 @@ LUM = np.array((0.2126, 0.7152, 0.0722), np.float32)
 MOUTH = 0.045        # the lips' line over the chin's underside, metres (R.face)
 SPEC = {
     "skin": "old_asian_male", "flesh": (0.2, 0.185, 0.175), "bruise": (0.11, 0.1, 0.12), "glow": (0.6, 0.8, 1.0), "eyes": 0.35,
-    "body": 1.0, "claws": 0.03, "props": ("G_Pauldron", "G_Bracer", "G_Quiver", "G_Quills", "G_Strap", "G_Rib", "G_Wraps"),
+    "body": 0.36, "claws": 0.03, "props": ("G_Pauldron", "G_Bracer", "G_Quiver", "G_Quills", "G_Strap", "G_Rib", "G_Wraps"),
     "prop_ref": "Hips", "clear": ("G_Loin",), "hood": (0.5, 0.7),
     "pieces": [("Hood", "donitz_monk_robe_hood", 0.3, SHROUD, "head", None),
                ("Mantle", "donitz_monk_robe", 0.32, SHROUD, "", ("spine_03", 0.1)),
@@ -146,6 +146,9 @@ def fit(name, o, P):
 
 def cut(h, P):
     R.behind(h, P["lid_l"].y + 0.055, P["neck_01"].z - 0.02)
+
+
+def sparse(h):
     R.thin(h, [(R.FACE, 0.5), (R.HANDS, 0.3), (R.FEET, 0.22), (None, 0.36)])
 
 

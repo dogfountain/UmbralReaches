@@ -4,6 +4,7 @@ extends RefCounted
 ##   const W := preload("res://ui/gear_widgets.gd")
 
 const UIType := preload("res://ui/type.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const Med := preload("res://ui/medieval_style.gd")
 const Card := preload("res://ui/item_card.gd")
 const KeyCap := preload("res://ui/key_cap.gd")
@@ -54,8 +55,9 @@ static func chip(text: String, cb: Callable) -> Button:
 	return b
 
 
-## A key badge: the key in gilt Cinzel on a small steel-rimmed plate.
-static func badge(key: String, size := 14) -> PanelContainer:
+## A key badge: the key in gilt Cinzel on a small steel-rimmed plate. Never under 16 px, and it follows the Text Scale
+## (14 Dec: the badges were 14 and 15 px).
+static func badge(key: String, size := 16) -> PanelContainer:
 	var kc := PanelContainer.new()
 	var ksb := Med.slot(Med.BRONZE.lightened(0.2))
 	ksb.set_content_margin_all(2)
@@ -64,7 +66,7 @@ static func badge(key: String, size := 14) -> PanelContainer:
 	kc.add_theme_stylebox_override("panel", ksb)
 	kc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var kl := label(key, size, Med.GILT, UIType.title())
+	var kl := label(key, TextDirector.px(maxi(size, 16)), Med.GILT, UIType.title())
 	kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kc.add_child(kl)
 	return kc
@@ -94,7 +96,7 @@ static func action(name: String, key: String, cb: Callable) -> Button:
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(nm)
-	var kc := badge(key, 14)
+	var kc := badge(key)
 	kc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(kc)
 	var sub := label("", 16, QUIET)

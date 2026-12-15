@@ -82,8 +82,7 @@ static func salt(script_path: String) -> int:
 	if not _salts.has(script_path):
 		var s := 0
 		if dev():
-			# a source script hashes its text; any other source (a glb exported from Blender) its bytes
-			s = (FileAccess.get_file_as_string(script_path) if script_path.ends_with(".gd") else FileAccess.get_md5(script_path)).hash()
+			s = _src_salt(script_path)
 			_note_salt(script_path, s)
 		else:
 			s = int(_read_manifest().get(script_path, 0))   # 0 = unknown: trust what was baked
@@ -91,6 +90,47 @@ static func salt(script_path: String) -> int:
 	var out: int = _salts[script_path]
 	_lock.unlock()
 	return out
+
+
+static var _deep := {}                   ## script -> salt over it and every script it preloads (dev only)
+static var _text := {}                   ## script -> hash of its own text
+
+
+## A source script hashes its text and, recursively, the text of every script it preloads; any other source (a glb exported
+## from Blender) its bytes. (14 Dec) only the generator's own text was hashed: an edit to a kit it preloads (rock_kit, a
+## layout table) left every entry looking fresh and the tests ran on yesterday's Realm.
+static func _src_salt(script_path: String) -> int:
+	_lock.lock()
+	if not _deep.has(script_path):
+		if not script_path.ends_with(".gd"):
+			_deep[script_path] = FileAccess.get_md5(script_path).hash()
+		else:
+			var seen := {}
+			_deps(script_path, seen)
+			var keys := seen.keys()
+			keys.sort()
+			var parts: Array = []
+			for k: String in keys:
+				parts.append(seen[k])
+			_deep[script_path] = parts.hash() if keys.size() > 1 else int(seen[script_path])   # (alone: the old text salt, so a leaf's entries survive)
+	var out: int = _deep[script_path]
+	_lock.unlock()
+	return out
+
+
+static var _preload_re: RegEx = null
+
+
+static func _deps(path: String, seen: Dictionary) -> void:
+	if seen.has(path) or not FileAccess.file_exists(path):
+		return
+	if not _text.has(path):
+		_text[path] = FileAccess.get_file_as_string(path).hash()
+	seen[path] = _text[path]
+	if _preload_re == null:
+		_preload_re = RegEx.create_from_string("preload\\(\\s*\"(res://[^\"]+\\.gd)\"")
+	for m in _preload_re.search_all(FileAccess.get_file_as_string(path)):
+		_deps(m.get_string(1), seen)
 
 
 static func _read_manifest() -> Dictionary:
@@ -271,7 +311,7 @@ static func _all_salts() -> Dictionary:
 	var out := {}
 	for p: String in _read_manifest():
 		if FileAccess.file_exists(p):
-			out[FileAccess.get_file_as_string(p).hash()] = p
+			out[_src_salt(p)] = p
 	var stack: Array[String] = ["res://core", "res://world", "res://autoload"]
 	while not stack.is_empty():
 		var d: String = stack.pop_back()
@@ -283,7 +323,7 @@ static func _all_salts() -> Dictionary:
 		for f in da.get_files():
 			if f.get_extension() == "gd":
 				var p := d.path_join(f)
-				out[FileAccess.get_file_as_string(p).hash()] = p
+				out[_src_salt(p)] = p
 	return out
 
 
@@ -332,7 +372,7 @@ static func report(dir := RES_DIR) -> Dictionary:
 			pc.code_fp()                                # (seeds overrides[PLACEMENT_OWNER] from the sources as they are now)
 			cur[script] = int(overrides.get(script, 0))
 		if script != "" and not cur.has(script):
-			cur[script] = FileAccess.get_file_as_string(script).hash() if FileAccess.file_exists(script) else 0
+			cur[script] = _src_salt(script) if FileAccess.file_exists(script) else 0   # (14 Dec) the same deep salt the entries carry
 		var live := script != "" and int(cur[script]) == s
 		var tag := script if live else "(stale)"
 		var row: Array = (out.by_script as Dictionary).get(tag, [0, 0])

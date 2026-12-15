@@ -10,7 +10,7 @@ const Voice := preload("res://core/npc/npc_voice.gd")
 
 
 static func _ui(tree: SceneTree) -> DialogueUI:
-	var story := tree.get_first_node_in_group("story")
+	var story := tree.get_first_node_in_group(Groups.STORY)
 	return story.get("ui") as DialogueUI if story != null else null
 
 

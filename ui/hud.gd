@@ -55,6 +55,8 @@ var _tip_check := 0.0
 var _sprint_t := 0.0
 var _aim: Control
 var _gloom_label: Label
+var _gauges: Control                    ## the corner gauges (frames, minimap, XP strip): inset by HudPrefs.safe_inset (HUD Width)
+var _inset := 0.0
 var _card_req := 0
 var _air_t := 0.0
 const HudRest := preload("res://ui/hud_rest.gd")
@@ -65,6 +67,7 @@ const LootWindow := preload("res://ui/loot_window.gd")
 const KeyCap := preload("res://ui/key_cap.gd")
 const Guide := preload("res://core/story/guide.gd")
 const QuestTrack := preload("res://core/story/quest_track.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 
 class Crosshair extends Control:
@@ -202,6 +205,7 @@ func _ready() -> void:
 	rest.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.add_child(rest)
+	_gauges = rest
 	var bar := Hotbar.new()
 	bar.name = "Hotbar"
 	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -329,6 +333,13 @@ func _process(delta: float) -> void:
 		show_card()
 	if not is_equal_approx(_dim.modulate.a, HudPrefs.opacity):
 		_dim.modulate.a = HudPrefs.opacity
+	var inset := HudPrefs.safe_inset(get_viewport().get_visible_rect().size)
+	if not is_equal_approx(inset, _inset):
+		_inset = inset                              # HUD Width: the gauges and the plain Gloom bar stand in from the edges
+		_gauges.offset_left = inset
+		_gauges.offset_right = -inset
+		_gloom_label.position.x = 48.0 + inset
+		_bar.position.x = 48.0 + inset
 	_prompt_row.visible = not _loot_open()      # the world prompt belongs to the world: under the loot window it was a ghost behind the hotbar
 	_hold_ring_tick()
 	_bar.pulse += delta
@@ -588,7 +599,7 @@ func _tips_tick(delta: float) -> void:
 	_tip_check -= delta
 	if _tip_check > 0.0:
 		return
-	_tip_check = 0.25
+	_tip_check = TickPhase.next(_tip_check, 0.25)
 	if _menu_open() or (not staged_in() and not _lifting) or title_busy():
 		return                         # the title card goes first: no tip draws under it
 	if get_tree().get_first_node_in_group(&"opening_shot") != null or get_tree().get_first_node_in_group(&"fire_flight") != null:
@@ -708,7 +719,7 @@ func _stage_tick(delta: float) -> void:
 	_stage_t -= delta
 	if _stage_t > 0.0:
 		return
-	_stage_t = 0.3
+	_stage_t = TickPhase.next(_stage_t, 0.3)
 	var flags: Variant = Travel.story.get("flags", {})
 	var met: bool = flags is Dictionary and bool((flags as Dictionary).get("met_keep", false))
 	met = met or not HudPrefs.new_game_open_cached()      # only a new game keeps them back

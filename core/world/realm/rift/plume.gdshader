@@ -23,6 +23,8 @@ uniform float density = 0.8;
 uniform float seed = 0.0;
 uniform float rise = 0.05;                 // UV.y per second the billows climb
 uniform float soft_depth = 5.0;            // metres over which a shell fades into the rock behind it
+// seen only from its own side of the March Wall (plume.gd SEEN_WEST: gone west of x, whole east of y; the default is everywhere)
+uniform vec2 seen_west = vec2(-100000.0, -99999.0);
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 
 varying vec3 wnrm;
@@ -73,7 +75,11 @@ void fragment() {
 	float n_up = fbm(q + w * 2.4 + vec2(0.0, 0.16), 5.0);
 	// thick and whole low, breaking up as it spreads and thins
 	float body = mix(0.26, 0.5, smoothstep(0.15, 1.0, h));
-	float a = smoothstep(body - 0.12, body + 0.18, n);
+	// (15 Dec, the visual audit of 14 Dec, items 14 and 15: from the summit's deck and from the moor the column read as a length of
+	// dark cloth, smooth folds with a hard hem.) Finer curls ride the big puffs and fray their edge, the edge itself is twice as
+	// soft, and the shading below is a cloud's (a grey lee and a grey belly: smoke scatters the sky) rather than satin's
+	float fine = fbm(q * 3.0 + w * 5.0 + vec2(1.7, -t * 4.0), 15.0);
+	float a = smoothstep(body - 0.2, body + 0.28, n + (fine - 0.5) * 0.24);
 	// the silhouette is the puffs' own edge; only the very grazing rim of a shell is let go
 	float face = abs(dot(NORMAL, VIEW));
 	a *= smoothstep(0.0, 0.22, face + (n - 0.5) * 0.5);
@@ -84,10 +90,10 @@ void fragment() {
 	float scene_z = up.z / up.w;
 	a *= clamp((VERTEX.z - scene_z) / soft_depth, 0.0, 1.0);
 	// shading: the moon's side and the puff's crown lit, the lee and the belly dark, the lava's light from below
-	float lit = clamp(dot(wnrm, normalize(moon_dir_w)) * 0.5 + 0.5, 0.0, 1.0) * mix(0.25, 1.0, sky_moon_glow);
-	float puff = clamp((n - n_up) * 9.0 + 0.5, 0.0, 1.0);
+	float lit = mix(0.3, 1.0, clamp(dot(wnrm, normalize(moon_dir_w)) * 0.5 + 0.5, 0.0, 1.0)) * mix(0.25, 1.0, sky_moon_glow);
+	float puff = clamp((n - n_up) * 5.0 + 0.5, 0.0, 1.0);
 	puff = puff * puff * (3.0 - 2.0 * puff);
-	vec3 c = mix(smoke_dark, smoke_lit, lit * mix(0.2, 1.0, puff) * (0.75 + 0.5 * n));
+	vec3 c = mix(smoke_dark, smoke_lit, lit * mix(0.5, 1.0, puff) * (0.68 + 0.36 * n + 0.3 * (fine - 0.5)));
 	float under = 1.0 - smoothstep(0.0, glow_reach, h);
 	// the lava lights the puffs' bellies from below, not the whole column
 	c += glow_color * glow_energy * under * under * mix(0.15, 1.0, smoothstep(0.35, 0.8, 1.0 - puff)) * (0.5 + 0.5 * n);
@@ -96,6 +102,9 @@ void fragment() {
 	// close to, the column thins away: from the summit's deck (its spine passes 18 m east of the Warden's floor) its shells
 	// were a black curtain over half the arena (places/arena_ascended_warden: 19 Nov, the visual pass); a column is read
 	// from afar, and near its foot the slow puffs carry it
-	a *= smoothstep(24.0, 62.0, -VERTEX.z);
+	// (15 Dec, the visual audit of 14 Dec, item 14: past 62 m it stood whole again, a dark cloth hung over the summit's plaza. A long
+	// ramp: overhead it is a thin pall, and only from the country below the whole column)
+	a *= smoothstep(24.0, 62.0, -VERTEX.z) * mix(0.3, 1.0, smoothstep(60.0, 190.0, -VERTEX.z));
+	a *= smoothstep(seen_west.x, seen_west.y, CAMERA_POSITION_WORLD.x);
 	ALPHA = clamp(a * density, 0.0, 1.0);
 }

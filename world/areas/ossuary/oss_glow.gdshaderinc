@@ -40,7 +40,8 @@ void fragment() {
 		float lead = smoothstep(0.39 - w, 0.39 + w, max(f.x, f.y));
 		lead *= 1.0 - smoothstep(0.2, 0.5, w);
 		float pane = mix(0.82, 0.5 + 0.55 * hash(floor(d)), 1.0 - smoothstep(0.2, 0.5, w));
-		hot = mix(pane, 0.06, lead);
+		// (14 Dec, the visual audit 13) and the room behind is never even: a slow unevenness the distance keeps when the quarries go
+		hot = mix(pane * (0.74 + 0.5 * vnoise(q * 1.3 + vec2(3.0, 1.0))), 0.06, lead);
 	}
 	vec3 tint = vec3(1.0);
 	if (style > 0.5 && n.y <= 0.7) {
@@ -60,6 +61,14 @@ void fragment() {
 		// the room behind: a warm, uneven glow (a lamp off to one side, dark shapes before it)
 		float room = 0.65 + 0.45 * vnoise(q * 1.6 + vec2(2.0, 5.0)) - 0.25 * smoothstep(0.55, 0.8, vnoise(vec2(q.x * 4.0, q.y * 0.7)));
 		hot = mix(pane * room * (1.0 - grime), 0.04, came);
+	}
+	if (n.y <= 0.7) {
+		// (14 Dec, the visual audit 13: the abbey's row of windows was one flat orange slit a dozen times.) No two rooms are lit
+		// alike: a slow field along the wall (about a window's pitch) takes a window from a low candle to a full fire and from
+		// amber to paler glass, and it holds at any distance
+		vec2 bq = vec2(n.x > n.z ? wp.z : wp.x, wp.y);
+		hot *= mix(0.2, 1.12, smoothstep(0.25, 0.75, vnoise(bq * vec2(0.46, 0.3) + vec2(5.0, 9.0))));
+		tint *= mix(vec3(1.0, 0.8, 0.62), vec3(1.0, 1.02, 0.98), vnoise(bq * vec2(0.37, 0.26) + vec2(31.0, 4.0)));
 	}
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	hot *= mix(0.45, 1.0, facing);

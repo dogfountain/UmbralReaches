@@ -14,6 +14,7 @@ const RiftRend := preload("res://core/life/progression/fx/rift_rend.gd")
 const StepMist := preload("res://core/life/progression/fx/step_mist.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 const SHOCK_R := 2.5
 const SHOCK_DMG := 0.5
 const SLIP := 1.5
@@ -121,13 +122,6 @@ func _briar_path(p: Player, from: Vector3, to: Vector3) -> void:
 		var c := e.global_position + Vector3.UP
 		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) > 1.4:
 			continue
-		if not e.has_meta(&"briar_base"):
-			e.set_meta(&"briar_base", e.walk_speed)
-		e.walk_speed = float(e.get_meta(&"briar_base")) * 0.45
-		e.set_meta(&"briar_until", Time.get_ticks_msec() + 2000)
+		# (14 Dec: audit 7, 14) the Briar's own hold: a slow multiplier on game time, not walk_speed from a cached base
+		Afflict.hold(e, &"briar", 2000)
 		RealFx.wave(e.global_position, 0.9, Color(2.0, 0.3, 0.25), 0.5)
-		var eid := e.get_instance_id()
-		e.get_tree().create_timer(2.05, false, true).timeout.connect(func() -> void:
-			var e2 := instance_from_id(eid) as Enemy
-			if e2 != null and int(e2.get_meta(&"briar_until", 0)) <= Time.get_ticks_msec():
-				e2.walk_speed = float(e2.get_meta(&"briar_base", e2.walk_speed)))

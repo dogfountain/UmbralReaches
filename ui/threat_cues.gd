@@ -11,6 +11,7 @@ extends Control
 
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Access := preload("res://ui/access.gd")
+const HudPrefs := preload("res://ui/hud_prefs.gd")
 const REACH := 20.0
 const MAX := 4
 const SIZE := 58.0                        ## 44 read as a speck at the edge in the flank strips
@@ -62,6 +63,8 @@ func _gather(p: Player, cam: Camera3D) -> void:
 		var e := fi.node(i) as Enemy
 		if e == null or not is_instance_valid(e) or not e.is_alive() or e.is_evading() or e.process_mode == Node.PROCESS_MODE_DISABLED:
 			continue
+		if e.on_threat():
+			continue                              # (14 Dec: code audit) winding up at a ward or watchman, not at her
 		var k := _tell(e)
 		if k < 0.0:
 			continue
@@ -77,7 +80,7 @@ func _gather(p: Player, cam: Camera3D) -> void:
 		if dir.length_squared() < 0.0001:
 			continue
 		dir = dir.normalized()
-		_add(view * 0.5 + dir * view * EDGE, atan2(dir.y, dir.x) + PI * 0.5, k, e.strike_range <= 0.0)
+		_add(view * 0.5 + dir * Vector2(view.x - 2.0 * HudPrefs.safe_inset(view), view.y) * EDGE, atan2(dir.y, dir.x) + PI * 0.5, k, e.strike_range <= 0.0)
 
 
 ## How far a foe's tell aimed at the wanderer has filled (0..1), or -1 when it has none: a windup, a coiled pounce or

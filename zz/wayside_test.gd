@@ -79,11 +79,10 @@ func _check() -> void:
 	_boxes()
 	_writings(plan)
 	_coverage()
-	if Flora.cached:
-		print("WAYSIDE_T skip the flora layers' counts (the placement came from the cache)")
-	else:
-		for layer: String in ["feet", "verges", "thickets", "deadfall", "drifts", "glades", "creep"]:
-			check("flora layer %s grew (%d)" % [layer, int(FloraLayers.counts.get(layer, 0))], int(FloraLayers.counts.get(layer, 0)) > 20)
+	# (14 Dec) checked on a warm build too: the cache entry carries the counts its scatter made (realm_flora.gd _adopt)
+	print("WAYSIDE_T flora layers %s (%s)" % [FloraLayers.counts, "from the cache" if Flora.cached else "scattered"])
+	for layer: String in ["feet", "verges", "thickets", "deadfall", "drifts", "glades", "creep"]:
+		check("flora layer %s grew (%d)" % [layer, int(FloraLayers.counts.get(layer, 0))], int(FloraLayers.counts.get(layer, 0)) > 20)
 
 
 func _ground(plan: Array) -> void:

@@ -208,6 +208,10 @@ static func mesh(path: String, nm: String) -> Mesh:
 		var mi := inst.find_child(nm, true, false) as MeshInstance3D
 		if mi:
 			out = mi.mesh
+			if nm == "Salt_Heap":                       # (15 Dec, the visual audit 12: it wore the pans' cracked crust, flagstones round a mound)
+				var heap := ShaderMaterial.new()
+				heap.shader = load("res://world/realm/salt_heap.gdshader")
+				out.surface_set_material(0, heap)
 			# the art wave's textures are night values (the lore kit lifts them 1.1-1.5x): lift them here too
 			for i in out.get_surface_count():
 				var sm := out.surface_get_material(i) as StandardMaterial3D

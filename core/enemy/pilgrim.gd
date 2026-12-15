@@ -16,6 +16,7 @@ const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const RISE_R := 14.0
 const RISE_T := 1.15
 const SUNK := 1.3
+const ARM_OUT := 0.14                            ## rad: the arms this far out from the sides (ClipRig.arm_out), the hands clear of the habit's skirt
 const CLOTH := Color(0.33, 0.29, 0.24)
 const CANDLE := Color(0.95, 0.9, 0.78)
 const FLAME := Color(2.4, 1.5, 0.45)
@@ -58,6 +59,7 @@ func _build() -> void:
 			_rig.scale = Vector3(0.96, 1.06, 0.96)
 		else:
 			AaaGrip.fit(_rig, "Right", "Prop_staff", {"curl": 0.0})    # the staff kept upright (the fist is the model's own rest)
+			_rig.set(&"arm_out", ARM_OUT)               # (the idle hung the left hand inside the skirt)
 		_rig_y = _rig.position.y
 	_tint()
 	_dress()

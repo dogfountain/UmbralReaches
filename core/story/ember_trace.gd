@@ -15,6 +15,7 @@ extends Node
 const Tally := preload("res://core/story/tally.gd")
 const Chronicle := preload("res://core/story/chronicle.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const FIRST := [
 	"The fire has your name before you have it back. The cold lets go slowly.",
@@ -91,7 +92,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll > 0.0:
 		return
-	_poll = 2.0
+	_poll = TickPhase.next(_poll, 2.0)
 	var at := mound_at()
 	if at == _last_at:
 		return
@@ -134,7 +135,7 @@ func _return() -> void:
 	else:
 		line = LATER[falls % LATER.size()]
 	_bars(true)
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var ui: Variant = story.get("ui") if story != null else null
 	if ui is CanvasLayer and is_instance_valid(ui):
 		(ui as CanvasLayer).narrate([line])
@@ -160,8 +161,7 @@ func _toll(falls: int) -> void:
 	if have < n:
 		Events.toast.emit(EMPTY)
 		return
-	Travel.items["grave_ash"] = have - n
-	Events.item_gained.emit("grave_ash", -n, have - n)
+	Travel.take("grave_ash", n, false)              # (14 Dec: Travel.take; saved below)
 	var d := Tally.data()
 	d["tolls"] = int(d.get("tolls", 0)) + n
 	Events.toast.emit(TOLL % n)

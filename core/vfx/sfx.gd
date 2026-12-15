@@ -65,8 +65,10 @@ static func play(path: String, at: Vector3, volume_db := 0.0, pitch := 1.0, jitt
 
 
 ## Same voice pool for a stream built in code (core/vfx/synth.gd) rather than loaded by path. `reach` (m, 0 = by its kind).
-static func play_stream(s: AudioStream, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08, reach := 0.0) -> void:
-	_fire(s, at, volume_db, pitch, jitter, "", reach)
+## `bus`: 14 Dec, the cue bank's own bus for a cue (CueBank.bus_of: World, Combat, Voices ...); every voice was forced onto SFX,
+## so the World and Combat sliders missed the 27 positional cues. A bus that does not exist falls back to SFX.
+static func play_stream(s: AudioStream, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08, reach := 0.0, bus: StringName = &"SFX") -> void:
+	_fire(s, at, volume_db, pitch, jitter, "", reach, bus)
 
 
 static var _cue_bank: GDScript = null
@@ -81,7 +83,7 @@ static func chime(meaning: String, at: Vector3, volume_db := 0.0, pitch := 1.0) 
 	var cue := String(CHIMES.get(meaning, "chime_ward"))
 	var s: AudioStream = _cue_bank.stream(cue) if _cue_bank != null else null
 	if s != null:
-		_fire(s, at, float(_cue_bank.level_of(cue)) + volume_db, pitch, 0.04, cue, 45.0)
+		_fire(s, at, float(_cue_bank.level_of(cue)) + volume_db, pitch, 0.04, cue, 45.0, _cue_bank.bus_of(cue))
 	else:
 		play(OLD_CHIME, at, volume_db, pitch)
 
@@ -102,7 +104,7 @@ static func edge_db(d: float, r: float) -> float:
 	return -FADE_DB * k * k
 
 
-static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, jitter: float, label: String, reach := 0.0) -> void:
+static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, jitter: float, label: String, reach := 0.0, bus: StringName = &"SFX") -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if s == null or tree == null or tree.current_scene == null or not tree.current_scene.is_inside_tree():
 		return
@@ -130,6 +132,7 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 	if p == null:
 		return
 	p.stream = s
+	p.bus = bus if bus == &"SFX" or AudioServer.get_bus_index(bus) >= 0 else &"SFX"     # (a pooled voice: set every time)
 	p.max_distance = r + 4.0
 	p.set_meta(&"heard_db", db - 20.0 * log(maxf(dist, UNIT) / UNIT) / log(10.0))     # its level where the listener is (stealing)
 	if s.resource_path.begins_with("res://art/audio/kit/"):
@@ -140,7 +143,7 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 	_rise(p, db)
 	p.play()
 	if late and cam != null:
-		_occlude_late(p, cam, at, db)
+		occlude_late(p, cam, at, db)
 	if _trace < 0:
 		_trace = 1 if "--sfx-trace" in OS.get_cmdline_user_args() else 0
 	if _trace == 1:
@@ -151,8 +154,11 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 
 ## What the repeat limiter counts as the same sound: a file's kind with its take number stripped (flesh_0, flesh_1
 ## and flesh_2 are one kind: EnemyAudio hands the takes out round-robin, so a wave of hits in one frame was never
-## attenuated), else the stream itself (a stream built in code has no path).
+## attenuated), a cue bank stream by its cue (14 Dec: the bank's takes are streams built in code, keyed apart per take, so a
+## pack's cues in one frame were never turned down; CueBank.stream sets the "cue" meta), else the stream itself.
 static func _limit_key(s: AudioStream) -> Variant:
+	if s.has_meta(&"cue"):
+		return "cue:" + String(s.get_meta(&"cue"))
 	var path := s.resource_path
 	if path == "":
 		return s.get_instance_id()
@@ -196,7 +202,7 @@ static func loop_off(p: AudioStreamPlayer3D, fall := 0.2) -> void:
 static var _late_n := 0
 
 
-static func _occlude_late(p: AudioStreamPlayer3D, cam: Camera3D, at: Vector3, db: float) -> void:
+static func occlude_late(p: AudioStreamPlayer3D, cam: Camera3D, at: Vector3, db: float) -> void:
 	_late_n += 1
 	var n := _late_n
 	p.set_meta(&"sfx_late", n)

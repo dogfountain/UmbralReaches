@@ -45,7 +45,7 @@ other files. Briefs for agents carry this rule.
 
 ```sh
 godot --headless --path . --import --quit
-tools/run_tests.sh --quick  # the world-free tier (tools/fast_tests.txt), ~30 s: run on every change
+tools/run_tests.sh --quick  # the world-free tier (tools/fast_tests.txt), ~80 s (43 tests, 14 Dec): run on every change
 tools/run_tests.sh        # every zz/*_test.tscn (before a merge); isolated HOME, one shared Realm cache
                           # (.godot/realm_cache_tests); fails on SCRIPT ERROR / Parse Error / FAIL
 godot --headless --path . --export-pack "Linux" "/tmp/Umbral Reaches.pck"

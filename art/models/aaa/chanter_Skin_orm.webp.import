@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxi05vj6kkpk0"
-path="res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.ctex"
+path.s3tc="res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.s3tc.ctex"
+path.etc2="res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "66c55cc6e3e4af21dcaac957de9411df"
+"md5": "23fd1109d2da4d5b70478e3af29c5221"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/chanter_Skin_orm.webp"
-dest_files=["res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.ctex"]
+dest_files=["res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.s3tc.ctex", "res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

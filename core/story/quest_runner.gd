@@ -250,7 +250,7 @@ func _near(pl: Node3D, at: Vector2, r: float) -> bool:
 
 
 func _world() -> Dictionary:
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	if story and story.has_method("world"):
 		return story.call("world")
 	return {"flags": Travel.story.get("flags", {}), "kindled": 0, "seals": Travel.seals_broken,

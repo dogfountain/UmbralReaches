@@ -36,7 +36,7 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-$(command -v godot || echo /opt/homebrew/bin/godot)}"
-TEST_TIMEOUT="${TEST_TIMEOUT:-300}"   # the doubled Realm builds in ~20 s more
+export TEST_TIMEOUT="${TEST_TIMEOUT:-300}"   # the doubled Realm builds in ~20 s more
 JOBS="${JOBS:-$(( $(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || nproc 2>/dev/null || echo 4) ))}"   # one per performance core
 SCRATCH="${SCRATCH:-${TMPDIR:-/tmp}}"
 mkdir -p "$SCRATCH"
@@ -61,8 +61,25 @@ fail_lines() { grep -nE "$FAIL_RE" "$1" | grep -vE "$ZERO_RE"; }
 # turns the shared cache off.
 export UMBRAL_CACHE_DIR="${UMBRAL_CACHE_DIR-$ROOT/.godot/realm_cache_tests}"
 [ -n "$UMBRAL_CACHE_DIR" ] && mkdir -p "$UMBRAL_CACHE_DIR"
+# (14 Dec) a salt only sees its own generator (and what it preloads): a table or a glb it reads by path changed under it and the
+# tests ran on yesterday's Realm. So the cache carries a stamp of every tracked core/ world/ script and art json/glb, plus the
+# uncommitted state of those paths; when it moves the cache is wiped. (zz/storage_cache --prune-user judges entries against the
+# shipped manifest, which a worktree does not have: it pruned nothing, so it is a wipe.)
+if [ -n "$UMBRAL_CACHE_DIR" ] && [ "${1:-}" != "--quick" ]; then   # (the quick tier builds no Realm)
+	stamp_paths=(core world ':(glob)art/**/*.json' ':(glob)art/**/*.glb')
+	stamp="$(cd "$ROOT" && {
+		git ls-files -s -- "${stamp_paths[@]}"
+		git diff HEAD --name-only -- "${stamp_paths[@]}" | while IFS= read -r f; do [ -f "$f" ] && echo "$f $(git hash-object "$f")" || echo "$f gone"; done
+		git ls-files --others --exclude-standard -- "${stamp_paths[@]}" | while IFS= read -r f; do echo "$f $(git hash-object "$f")"; done
+	} 2>/dev/null | shasum | cut -c1-40)"
+	if [ "$(cat "$UMBRAL_CACHE_DIR/_stamp" 2>/dev/null)" != "$stamp" ]; then
+		echo "realm cache: sources moved since it was filled, wiping $UMBRAL_CACHE_DIR"
+		find "$UMBRAL_CACHE_DIR" -mindepth 1 -delete 2>/dev/null
+		echo "$stamp" > "$UMBRAL_CACHE_DIR/_stamp"
+	fi
+fi
 
-# --quick: only the world-free tier (tools/fast_tests.txt), a couple of minutes; the full run before a merge
+# --quick: only the world-free tier (tools/fast_tests.txt), ~80 s (43 tests, measured 14 Dec); the full run before a merge
 QUICK=""
 if [ "${1:-}" = "--quick" ]; then
 	shift
@@ -198,12 +215,22 @@ $(for t in "${tests[@]}"; do
 	echo "${s:-999} $t"
 done | sort -rn)
 EOF3
-# Warm the shared cache: the first (longest) test runs alone, so it builds the Realm once and every
-# test after it adopts the cached flora, rocks and trees instead of all of them building it at once.
+# Warm the shared cache: the Realm is built once, alone, so every test after it adopts the cached flora, rocks and trees instead
+# of all of them building it at once. (14 Dec) by zz/bake_cache.tscn without --bake-cache (load the night until realm_done, write
+# the misses to UMBRAL_CACHE_DIR, quit), not the slowest test: that one held every slot idle for its whole run, not just the build.
 if [ -z "$QUICK" ] && [ "${#ordered[@]}" -gt 1 ] && [ -n "$UMBRAL_CACHE_DIR" ]; then
-	echo "warming the shared cache with ${ordered[0]} ..."
-	run_one "${ordered[0]}"
-	ordered=("${ordered[@]:1}")
+	echo "warming the shared cache (zz/bake_cache.tscn) ..."
+	run_one "zz/bake_cache.tscn"
+	echo "  $(cat "$OUT_DIR/bake_cache.status" 2>/dev/null)"
+	# (14 Dec) a night built on a cold cache keys its flora placement differently from one built on a warm one (its tree_clear
+	# and WorldLanes.sites differ: PROBLEMS.md), so after a cold warm-up every test missed the placement and scattered (~75 s
+	# each under load). A second pass on the now-warm cache writes the key the tests will compute.
+	if grep -q "FLORA scattered" "$OUT_DIR/bake_cache.log" 2>/dev/null; then
+		mv "$OUT_DIR/bake_cache.log" "$OUT_DIR/bake_cache_cold.log"
+		echo "warming again (the flora's key on a warm cache) ..."
+		run_one "zz/bake_cache.tscn"
+		echo "  $(cat "$OUT_DIR/bake_cache.status" 2>/dev/null)"
+	fi
 fi
 pids=()
 live() {

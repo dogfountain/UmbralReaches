@@ -56,7 +56,8 @@ def gear(arm, objs):
     zs = sorted(v.co.z for v in spade.data.vertices)
     low, high = zs[0], zs[-1]
     over = R.tree([body, mantle, spade])                  # (the whole mantle: the upper band lies over it, round the chest)
-    strap = R.band(arm, "G_Strap", over, (low + 0.2 * (high - low), low + 0.62 * (high - low)))
+    strap, lay = R.band(arm, "G_Strap", over, (low + 0.2 * (high - low), low + 0.62 * (high - low)))
     K.on_skin(strap, body)
-    R.repaint(strap, "Strap", (0.14, 0.095, 0.06))
+    R.band_paint(strap, lay, "Strap", (0.14, 0.095, 0.06))      # (its own picture in strips, the leather laid along it: R.repaint's
+                                                                # 256 texels of smart-projected scraps were a blur with seams)
     return objs + [strap]

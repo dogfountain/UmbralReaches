@@ -29,6 +29,7 @@ const UiSound := preload("res://ui/ui_sound.gd")
 const Icons := preload("res://core/life/progression/icons.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
+const StickStep := preload("res://ui/stick_step.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
 const DIM := Med.BONE_FAINT
@@ -107,6 +108,7 @@ const Glyph := Card.Glyph
 func _ready() -> void:
 	layer = 61
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)
 	add_to_group("growth")
 	_title_font = load("res://ui/fonts/Cinzel.ttf")
 	var sf: Font = preload("res://ui/type.gd").body()
@@ -428,6 +430,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not _root.visible:
+		return
+	if StickStep.swallows(event):
+		get_viewport().set_input_as_handled()       # the left stick steps through StickStep (ui/stick_step.gd), once a push
 		return
 	if event.is_action_pressed("toggle_settings") or (event.is_action_pressed("inventory") and not event is InputEventJoypadButton):
 		close_menu()

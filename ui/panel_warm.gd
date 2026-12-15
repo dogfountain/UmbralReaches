@@ -215,7 +215,7 @@ func _dialogue() -> void:
 
 ## The shop, built the way the first talk builds it (the story director makes it on demand).
 func _shop() -> void:
-	var st := get_tree().get_first_node_in_group(&"story") as StoryDirector
+	var st := get_tree().get_first_node_in_group(Groups.STORY) as StoryDirector
 	if st == null:
 		return
 	var t0 := Time.get_ticks_usec()

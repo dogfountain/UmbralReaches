@@ -15,7 +15,7 @@ SPEC = {
     "skin": "middleage_caucasian_male", "flesh": (0.36, 0.35, 0.35), "bruise": (0.24, 0.2, 0.24), "glow": (1.0, 0.45, 0.12),
     "body": 0.35, "claws": 0.028, "prop_ref": "Hips",
     "props": ("G_Cudgel", "Kin_shield_hand_l"),
-    "pieces": [("Mail", "rehmanpolanski_viking_tunic", 0.45, (0.2, 0.2, 0.215), "", None),
+    "pieces": [("Mail", "rehmanpolanski_viking_tunic", 1.0, (0.2, 0.2, 0.215), "", None),      # (thinned in fit(), to MAIL: its belt is held)
                ("Trews", "rehmanpolanski_viking_pants", 0.5, (0.13, 0.115, 0.1), "hide", None),
                ("Plate", "matcreator_mc-scifi-armor_jupiter7", 0.32, (0.3, 0.3, 0.31), "", None)],
 }
@@ -29,8 +29,40 @@ ARMS = ("LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm")
 LEGS = ("Hips", "Root", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes")
 
 
+MAIL = 0.45                           # the mail's cloth: the share of its triangles kept
+
+
+def _thin_mail(o, reach=0.015):
+    """The tunic thinned to MAIL of its triangles, its belt and the buckle (its smaller loose parts) held whole, and the cloth
+    within `reach` of them with them. Thinned with the cloth, as every piece is (aaa_folk.decimate over all of it), the belt,
+    a closed band a few millimetres thick, was collapsed through its own thickness: shards standing off the waist with their
+    faces turned in, dark gaps all round the back of it (15 Dec); and with only the belt held, the cloth under it, thinned
+    to long triangles, came through it at the spine."""
+    import aaa_folk as F
+    from mathutils.kdtree import KDTree
+    vs = o.data.vertices
+    parts = sorted(K.parts(o), key=len)
+    belt = [i for part in parts[:-1] for i in part]
+    kd = KDTree(len(belt))
+    for i in belt:
+        kd.insert(vs[i].co, i)
+    kd.balance()
+    held = set(belt) | {i for i in parts[-1] if kd.find(vs[i].co)[2] < reach}
+    o.vertex_groups.new(name="_held").add(sorted(held), 1.0, "REPLACE")
+    tris = lambda ps: sum(len(p.vertices) - 2 for p in ps)
+    total = tris(o.data.polygons)
+    n = tris(p for p in o.data.polygons if not all(i in held for i in p.vertices))
+    F.decimate(o, (total - n * (1.0 - MAIL)) / total, ("_held",))
+    o.vertex_groups.remove(o.vertex_groups["_held"])
+    print("BULWARK mail: %d triangles, %d of them free cloth > %d; %d held (the belt's %d and the cloth under it)" % (
+        total, n, tris(o.data.polygons) - (total - n), total - n, tris(p for p in o.data.polygons if p.vertices[0] not in set(parts[-1]))))
+
+
 def fit(name, o, P):
-    """The plate set's hip guard would sit over the mail's skirt as underclothes: that part is gone."""
+    """The plate set's hip guard would sit over the mail's skirt as underclothes: that part is gone. The mail is thinned
+    here (_thin_mail)."""
+    if name == "Mail":
+        _thin_mail(o)
     if name != "Plate":
         return
     import bmesh

@@ -747,7 +747,7 @@ func _s_variants() -> void:
 	var from := a.global_position
 	_cast(&"tether")
 	await _wait(0.5)
-	ok(a.global_position.distance_to(from) < 1.5 and a.walk_speed == 0.0 and a.marks >= 2, "Anchor: pinned where it stood, Marked twice (moved %.1f m)" % a.global_position.distance_to(from))
+	ok(a.global_position.distance_to(from) < 1.5 and a.slow_mult == 0.0 and a.marks >= 2, "Anchor: pinned where it stood, Marked twice (moved %.1f m)" % a.global_position.distance_to(from))
 	_clear_foes()
 	await _place()
 	Travel.relics["coin"] = &"haul"

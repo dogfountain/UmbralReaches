@@ -584,11 +584,11 @@ static func absorb(e: Enemy, dmg: float, from: Node, floor_hp: float) -> float:
 	# the first blow clamps hp to the floor, and the next must not slip through before the signature.
 	if floor_hp > 0.0 and e.hp > floor_hp - 0.01 and e.hp - dmg < floor_hp:
 		var left := maxf(0.0, e.hp - floor_hp)
-		var now := Time.get_ticks_msec()
+		var now := game_now(e)
 		var held: Array = e.get_meta(&"floor_held", [])
 		if held.size() != 2 or not is_equal_approx(float(held[0]), floor_hp):
 			e.set_meta(&"floor_held", [floor_hp, now])          # phase_floor lets this floor go FLOOR_HOLD s from now
-		if now - int(e.get_meta(&"floor_pop", 0)) > 450:
+		if now - float(e.get_meta(&"floor_pop", -INF)) > 0.45:
 			e.set_meta(&"floor_pop", now)
 			HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 0.6), "warded", Color(0.8, 0.7, 1.0))
 			Vfx.ring(e.global_position + Vector3.UP * (e.hp_bar_y * 0.55), 1.2, Color(0.5, 0.45, 0.6), 0.25, 0.06, Vector3.UP, 0.8)
@@ -638,16 +638,16 @@ static func riposte_ok(e: Enemy) -> bool:
 ## him on threads of light, the dark pylons stand in their rings). `hint` and `col` are kept for the callers.
 static func warded_hit(e: Enemy, _hint: String, _col: Color, from: Node = null) -> void:
 	deflect_fx(e, from)
-	var now := Time.get_ticks_msec()
-	if now - int(e.get_meta(&"ward_pop", 0)) > 600:
+	var now := game_now(e)
+	if now - float(e.get_meta(&"ward_pop", -INF)) > 0.6:
 		e.set_meta(&"ward_pop", now)
 		HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 0.6), "warded", Color(0.8, 0.75, 1.0))
 
 
 ## The spark and note of a turned blow (throttled: a held trigger must not machine-gun it).
 static func deflect_fx(e: Enemy, from: Node) -> void:
-	var now := Time.get_ticks_msec()
-	if now - int(e.get_meta(&"deflect_ms", 0)) < 110:
+	var now := game_now(e)
+	if now - float(e.get_meta(&"deflect_ms", -INF)) < 0.11:     # (seconds since 14 Dec; the meta keeps its name for the tests)
 		return
 	e.set_meta(&"deflect_ms", now)
 	var at := e.global_position + Vector3.UP * (e.hp_bar_y * 0.55)
@@ -661,6 +661,15 @@ static func deflect_fx(e: Enemy, from: Node) -> void:
 	Vfx.burst(at, Color(1.8, 1.6, 2.4), {"count": 14, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.03, "gravity": -9.0, "trail": 0.05, "dir": dir, "spread": 70.0})
 	Vfx.ring(at, 0.9, Color(0.7, 0.6, 1.0), 0.2, 0.05, Vector3.UP, 0.8)
 	Sfx.play_stream(Synth.get_stream("block"), at, -1.0, 1.5)
+
+
+## (14 Dec: audit 14) game seconds (Player.now(): slowed and paused with the world, WAN-19) for the floor hold and the
+## warded/deflect throttles: on the wall clock a pause or a slow-motion beat spent a boss's FLOOR_HOLD.
+static func game_now(e: Node) -> float:
+	var p := e.get_tree().get_first_node_in_group(Groups.PLAYER) as Player if e != null and e.is_inside_tree() else null
+	if p != null:
+		return p.now()
+	return float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
 
 
 ## True while the boss turns every blow (an intermission names its way out in the `ward_hint` meta).
@@ -677,8 +686,8 @@ static func phase_floor(e: Enemy, phase: int, marks: Array[float], sig: int) -> 
 	if sig >= SIG_NEEDED or e.has_meta(&"no_hp_floor"):
 		return 0.0
 	var f := marks[phase - 1] * float(e.max_hp) + 0.5 if phase - 1 < marks.size() else 1.0
-	var held: Array = e.get_meta(&"floor_held", [])               # [floor, first ms a blow was turned at it]
-	if held.size() == 2 and is_equal_approx(float(held[0]), f) and Time.get_ticks_msec() - int(held[1]) > int(FLOOR_HOLD * 1000.0):
+	var held: Array = e.get_meta(&"floor_held", [])               # [floor, first game second a blow was turned at it]
+	if held.size() == 2 and is_equal_approx(float(held[0]), f) and game_now(e) - float(held[1]) > FLOOR_HOLD:
 		return 0.0
 	return f
 

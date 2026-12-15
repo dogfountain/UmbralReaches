@@ -444,9 +444,9 @@ func _sync_bars() -> void:
 			bar.layers = layers
 
 
-## What the wanderer carries: anything the player reports (buffs()), plus what the game already
+## What the wanderer carries: her statuses, plus what the game already
 ## knows about: firelight, a Lantern Ward's store, the Ward's quickening, a riposte held ready, a
-## kill chain, the Gloom tide and being winded.
+## kill chain, the Gloom tide and being winded. (14 Dec: code audit: the Player has no buffs(); that branch went.)
 func _collect_buffs() -> Array:
 	var out: Array = []
 	var cs := _combat()
@@ -454,12 +454,6 @@ func _collect_buffs() -> Array:
 		for st: Variant in cs.statuses_of(_player):
 			if st is Dictionary:
 				out.append(_from_status(st as Dictionary, "me"))
-	if _player.has_method("buffs"):
-		var ext: Variant = _player.call("buffs")
-		if ext is Array:
-			for b: Variant in ext:
-				if b is Dictionary:
-					out.append((b as Dictionary).duplicate())
 	var lit := float(LightGrid.drain_at(_player.global_position)) < 0.0      # (an autoload: always there)
 	if lit:
 		out.append({"name": "Firelight", "glyph": "flame", "color": LANTERN, "left": -1.0, "stacks": 0})
@@ -671,7 +665,7 @@ func _subline(e: Node, rank: String) -> String:
 	if lv >= 1:
 		parts.append("Lv %d  %s" % [lv, String(Danger.NAMES[Danger.rate(lv)]) if rank != "boss" else Danger.NAMES[Danger.rate(lv - Danger.BOSS_RANK)]])
 	elif lv == -1 and e.has_method("level"):
-		parts.append("Lv ??")                                    # a boss: beyond counting
+		parts.append("Beyond reckoning")                         # a boss: no level to read (14 Dec: it was "Lv ??")
 	if e.has_meta(&"enc_umbral"):
 		parts.append("Umbral")
 	if e.has_method("is_evading") and bool(e.call("is_evading")):
@@ -855,9 +849,11 @@ func _tick_encounter_layout() -> void:
 		_enc_hud._elite_box.modulate.a = 0.0 if ours else 1.0
 
 
-## The canvas size (the Control's own size is not trusted: it is added before its parent is laid out).
+## The canvas size (the Control's own size is not trusted: it is added before its parent is laid out), less the HUD Width's
+## inset on each side (the frames stand in the HUD's gauges, which the HUD insets: HudPrefs.safe_inset).
 func _vs() -> Vector2:
-	return get_viewport_rect().size
+	var vs := get_viewport_rect().size
+	return Vector2(vs.x - 2.0 * HudPrefs.safe_inset(vs), vs.y)
 
 
 func _buff_row_y() -> float:

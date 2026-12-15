@@ -16,6 +16,12 @@ extends SkeletonModifier3D
 ##             its clips key an open or a swinging hand), not curled further from the clip's pose
 ##   drop      the prop lets go when the rig dies: its bone falls to the floor and lies down (the Bone Abbot's crozier hung level
 ##             in mid-air above his corpse, round 3 F-06), instead of riding the hand the death clip leaves raised
+##   upright_in  the ClipRig states `upright` holds in (none: every state), eased in and out over a few frames: the Bulwark's
+##             door-shield stands in its fist while it idles, walks and runs, and the blows, staggers and deaths carry it as their
+##             clips key it (14 Dec: the mocap walk's wrist swung the shield flat across its front for a few frames)
+##   steady    true: in the `upright_in` states the prop keeps the turn the idle clip gives it, in the body's own frame (turning
+##             with its facing, not with a run's lean): its whole turn, not only its length (a door-shield's face tipped flat in
+##             the mocap run with its length held up), by `upright`; it still rides the fist. In place of the length-only `upright`
 ##   keep_off  a bone ("Head") the prop's face must stay clear of: when a clip swings the prop in at it (the Bulwark's
 ##             door-shield across the helm in the soldier stagger), the prop slides out along its own face's normal
 ##             until the bone's sphere (keep_r metres round its centre, keep_up metres up the bone) clears it
@@ -28,6 +34,11 @@ const SEGMENTS := ["Proximal", "Intermediate", "Distal"]
 
 var curl := 1.25                  ## radians each finger joint bends
 var upright := 0.85
+var upright_in: Array = []       ## ClipRig states `upright` holds in ([]: all)
+var steady := false
+var _steady_off := Quaternion.IDENTITY   ## the prop's turn in the idle clip, in the skeleton's frame
+var _steady_n := 0                ## idle frames seen before that turn is taken (the clip settled on the body)
+var _up_w := 1.0                  ## how far `upright` holds now (eased toward 1 in those states, 0 out of them)
 var absolute := false
 var drop := false
 var owner_rig = null              ## the ClipRig (for `drop`: it is dead when its `_dead` is set)
@@ -59,6 +70,9 @@ static func fit(rig: Node, side: String, prop: String, opts := {}) -> Node:
 	g.upright = float(opts.get("upright", 0.85))
 	g.absolute = bool(opts.get("absolute", false))
 	g.drop = bool(opts.get("drop", false))
+	g.upright_in = opts.get("upright_in", [])
+	if not g.upright_in.is_empty():
+		g._up_w = 0.0
 	if bool(opts.get("thumb", false)):
 		g._thumb = AaaHand.relaxed(sk, side)    # (round 3, a): a closed fist, not a "C" with the thumb out
 	g.owner_rig = rig
@@ -66,6 +80,7 @@ static func fit(rig: Node, side: String, prop: String, opts := {}) -> Node:
 	g.keep_up = float(opts.get("keep_up", 0.1))
 	sk.add_child(g)
 	g.setup(sk, side, prop, String(opts.get("keep_off", "")))
+	g.steady = bool(opts.get("steady", false))
 	if String(opts.get("seat", "fist" if g.upright > 0.0 else "")) == "fist" and g._prop >= 0 and sk.get_bone_parent(g._prop) == g._hand:
 		g._seat = AaaHand.fist_center(sk, side, g.curl)
 		g._seat_off = g._seat - sk.get_bone_rest(g._prop).origin if g._seat != Vector3.INF else Vector3.ZERO
@@ -112,11 +127,22 @@ func _process_modification() -> void:
 		sk.set_bone_pose_position(_prop, sk.get_bone_pose_position(_prop) + _seat_off)        # the prop's bone to the fist's hollow
 	var par := sk.get_bone_parent(_prop)
 	var pg := sk.get_bone_global_pose(par) if par >= 0 else Transform3D.IDENTITY
-	if upright > 0.0:
+	if not upright_in.is_empty():
+		var on: bool = owner_rig != null and not owner_rig._dead and upright_in.has(owner_rig._state)
+		_up_w = move_toward(_up_w, 1.0 if on else 0.0, 0.12)
+	var up := upright * _up_w
+	if steady and _steady_n == 0:                      # (the turn the idle clip keys, read from its keys: a foe spawned into a chase never idles)
+		_steady_n = 1
+		_steady_off = _idle_turn(sk)
+	if up > 0.0 and steady:
+		var gq := sk.get_bone_global_pose(_prop).basis.orthonormalized().get_rotation_quaternion()
+		var turn := gq.slerp(_steady_off, up)
+		sk.set_bone_pose_rotation(_prop, pg.basis.orthonormalized().get_rotation_quaternion().inverse() * turn)
+	elif up > 0.0:
 		var gp := sk.get_bone_global_pose(_prop)
 		var cur := (gp.basis * _prop_axis).normalized()
 		if cur.dot(Vector3.UP) > -0.99:
-			var want := cur.slerp(Vector3.UP, upright)
+			var want := cur.slerp(Vector3.UP, up)
 			_close_round(sk, want)
 			pg = sk.get_bone_global_pose(par) if par >= 0 else Transform3D.IDENTITY     # (the hand carried the prop's bone with it)
 			gp = sk.get_bone_global_pose(_prop)
@@ -140,6 +166,26 @@ func _process_modification() -> void:
 		if s > -keep_r and lateral < 0.6:
 			var push := (s + keep_r) * clampf(1.0 - (lateral - 0.45) / 0.15, 0.0, 1.0)
 			sk.set_bone_pose_position(_prop, pg.affine_inverse() * (p + n * push))
+
+
+## The prop bone's turn in the skeleton's frame at the idle clip's first key: each bone up the chain at its keyed turn (its rest
+## where the clip keys none).
+func _idle_turn(sk: Skeleton3D) -> Quaternion:
+	# the keyed idle's hold, not the mocap idle's: a man's free arm hangs the shield sideways, a wing off the flank (14 Dec)
+	var anim: Animation = null
+	if owner_rig != null and owner_rig.archetype != &"":
+		anim = preload("res://core/enemy/aaa_clips.gd").keyed(owner_rig.archetype, &"idle")
+	var q := Quaternion.IDENTITY
+	var b := _prop
+	while b >= 0:
+		var r := sk.get_bone_rest(b).basis.orthonormalized().get_rotation_quaternion()
+		if anim != null:
+			var t := anim.find_track(NodePath("%%%s:%s" % [sk.name, sk.get_bone_name(b)]), Animation.TYPE_ROTATION_3D)   # the library's tracks name the skeleton by its unique name
+			if t >= 0:
+				r = anim.rotation_track_interpolate(t, 0.0)
+		q = r * q
+		b = sk.get_bone_parent(b)
+	return q
 
 
 ## The hand turned at the wrist so its fist's hollow lies along `dir` (thumb toward it): the shortest turn from where the clip has it.

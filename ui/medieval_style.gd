@@ -244,6 +244,21 @@ static func _socket(on: bool) -> Texture2D:
 	return tx
 
 
+## A slider's focus, which the engine does not draw (a Slider has no "focus" style in 4.7): while it holds the focus its rod
+## takes a gilt rim and its knob the lit face. (14 Dec: a pad on the Settings page lost its place on every slider row.)
+static func mark_slider_focus(sl: Slider) -> void:
+	var rod := _scroll_flat(Color(0.06, 0.04, 0.03), 4, GILT)
+	rod.content_margin_top = 3
+	rod.content_margin_bottom = 3
+	sl.focus_entered.connect(func() -> void:
+		sl.add_theme_stylebox_override("slider", rod)
+		if _knob_hi_tex != null:
+			sl.add_theme_icon_override("grabber", _knob_hi_tex))
+	sl.focus_exited.connect(func() -> void:
+		sl.remove_theme_stylebox_override("slider")
+		sl.remove_theme_icon_override("grabber"))
+
+
 static func _scroll_flat(col: Color, w := 8, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col

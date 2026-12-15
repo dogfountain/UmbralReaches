@@ -37,7 +37,7 @@ const UNDER := {
 const LOOKS := {
 	"quarry": {"tree_mul": {"oak": 0.0, "birch": 0.3, "pine": 0.35, "sapling": 0.35},
 		"under_mul": {"grass": 0.62, "tallgrass": 0.7, "heather": 0.7, "flowers": 0.4, "fern": 0.45},
-		"under_add": {"scaffold": 0.012, "moss": 0.02},     # (map audit: 0.006 left the quarry 0-3 scaffolds on a reshuffle of the stream)
+		"under_add": {"scaffold": 0.02, "moss": 0.02},      # (map audit: 0.006 left the quarry 0-3 scaffolds on a reshuffle of the stream; 15 Dec: 0.012 left it 1 after the Downs' land changed)
 		"tint": Color(0.92, 0.9, 0.82), "props": {"rubble": 0.07, "block": 0.012}, "stone_mul": 1.6, "style": "granite"},
 	"holds": {"tree_mul": {"oak": 0.12, "birch": 0.5, "pine": 0.2, "sapling": 0.15, "snag": 0.3},
 		"under_mul": {"heather": 2.4, "grass": 2.3, "fern": 0.5, "litter": 0.4},
@@ -87,6 +87,23 @@ static func wet(x: float, z: float, gy := NAN) -> bool:
 	return false
 
 
+## A reed or a cattail (id "reeds_0", "cattail_0" ...) rooted under drawn water carries the water's depth over its root in its
+## instance colour's alpha, as 1 + metres (every other plant's alpha is 1). flora_grass.gdshader draws none of it under the
+## water's face: its blades come up out of the water one by one, and the water finds no card's straight foot to draw its contact
+## line round. (14 Dec, the visual audit 10.)
+## An ash drift ("ashdrift_0") is dimmed here too (15 Dec, the same audit's 19): its flakes are the floor atlas's palest texels
+## under the floor material's 1.8x tint, so under the moon every drift was a white disc of pebbles on the dark ground. At 0.42
+## it is grey ash that the eye finds second, after the embers in it. On the White Pans a drift is loose salt on the crust and
+## keeps the crust's own value (0.72: at 0.42 the pans were spotted with dark blots, at 1 with white ones).
+static func wet_col(col: Color, id: String, at: Vector3) -> Color:
+	if id.begins_with("ashdrift"):
+		var k := 0.72 if RealmLayout.PANS.grow(14.0).has_point(Vector2(at.x, at.z)) else 0.42
+		return Color(col.r * k, col.g * k * 1.02, col.b * k * 1.09, col.a)
+	if (id.begins_with("reeds") or id.begins_with("cattail")) and Land.water_cell(at.x, at.z):
+		col.a = 1.0 + clampf(Land.water_y_at(at.x, at.z) - at.y, 0.0, 2.0)
+	return col
+
+
 ## The world's edge on the west, east and south is a wall of cliff faces (RealmWayfinding.edges): a tree
 ## whose trunk or crown stands in that band grows through the rock.
 static func on_edge_wall(at: Vector2, spread: float) -> bool:
@@ -102,10 +119,15 @@ static var _walk_pts: PackedVector2Array = PackedVector2Array()
 
 
 ## Is this point on a walked route that is not a painted path? (The Fen postern's crest walk, site_fen.gd CREST,
-## sampled every 2 m: a fallen log across it stopped the shortcut dead.) Logs and stumps keep 5 m off it.
+## sampled every 2 m: a fallen log across it stopped the shortcut dead.) Logs, stumps and trees keep 5 m off it.
+## (15 Dec: the approach from Hearthward's rift rim, WALK_FROM, is part of it: a thicket grew on that leg.)
+const WALK_FROM := Vector2(24.0, 4.0)
 static func on_walk_route(at: Vector2) -> bool:
+	if at.x < WALK_FROM.x - 6.0 or at.x > 58.0 or at.y < -58.0 or at.y > WALK_FROM.y + 6.0:
+		return false                                   # (the route's box: most of the Realm never walks the list)
 	if _walk_pts.is_empty():
-		var crest: Array = (load("res://core/life/secrets/site_fen.gd") as GDScript).get_script_constant_map().get("CREST", [])
+		var crest: Array = [WALK_FROM]
+		crest.append_array((load("res://core/life/secrets/site_fen.gd") as GDScript).get_script_constant_map().get("CREST", []))
 		for i in crest.size():
 			var a: Vector2 = crest[i]
 			_walk_pts.append(a)

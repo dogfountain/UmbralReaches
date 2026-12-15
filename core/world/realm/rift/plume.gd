@@ -19,6 +19,11 @@ const SPINE := [
 ## Seen to here (m), from the column's middle (its box's centre, ~(387, 67, -77)). FadeGuard pushes every range out
 ## x1.5, so it goes at 285 m and is gone at 325: Lastlight (150 m), the Bellfall and the Anchorholds' way (~200 m) see
 ## it, Hearthward and its country (340 m and more) do not.
+## And only from the rift's own side of the east March Wall (camera x, m: gone west of the first, whole east of the second). The
+## column leans east-south-east, so from the Lanternless Moor (x 160-240, 200 m off: inside SEEN) it was seen end-on with its foot
+## behind the moor's rise: not a column but a dark blurred mass hung in the sky (the visual audit of 14 Dec, item 15; the same
+## reading Luke gave it from Hearthward's country on 16 Nov).
+const SEEN_WEST := Vector2(205.0, 245.0)
 const SEEN := 190.0
 const SEEN_FADE := 40.0
 const SHELLS := [[1.0, 0.0, 0.82, 0.045], [0.78, 3.7, 0.9, 0.055], [0.55, 7.9, 0.95, 0.066]]   ## radius scale, seed, density, rise
@@ -39,6 +44,7 @@ static func build(host: Node3D) -> void:
 		m.set_shader_parameter("seed", float(s[1]))
 		m.set_shader_parameter("density", float(s[2]))
 		m.set_shader_parameter("rise", float(s[3]))
+		m.set_shader_parameter("seen_west", SEEN_WEST)
 		m.render_priority = -1 - k                       # outer shells draw first
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

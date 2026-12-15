@@ -3,28 +3,30 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8u8pw6s1lsc1"
-path="res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.ctex"
+path.s3tc="res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "782668278a0da2a1c2adc3c710ecffda"
+"md5": "2c1d69c5e8c741e9f57773906a38fbd6"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_Loin_normal.webp"
-dest_files=["res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.ctex"]
+dest_files=["res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.s3tc.ctex", "res://.godot/imported/quiller_Loin_normal.webp-ff08a46a2b10c19a31b624a6705e74f5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

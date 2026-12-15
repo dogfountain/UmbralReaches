@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dirisu130bm0x"
-path="res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.ctex"
+path.s3tc="res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.s3tc.ctex"
+path.etc2="res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "8a48b468834803c5e918f84515907a74"
+"md5": "1bb6bd8b3eabe9893ff9515416ffacdb"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/wretch_Teeth_orm.webp"
-dest_files=["res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.ctex"]
+dest_files=["res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.s3tc.ctex", "res://.godot/imported/wretch_Teeth_orm.webp-e036adcdc568d00038d006c40133d8c4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

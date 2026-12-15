@@ -99,7 +99,7 @@ const FALLBACK := [
 	{"at": Vector2(-438.0, -145.5), "id": "castellan", "key": "fb_broken_keep", "r34": true},
 	{"at": Vector2(-495.0, -28.5), "id": "cap_mother", "key": "fb_ring_of_caps", "r34": true},
 	{"at": Vector2(-510.5, 211.5), "id": "barrow_king", "key": "fb_kings_barrow", "r34": true},
-	{"at": Vector2(-500.0, 515.5), "id": "reed_reeve", "key": "fb_heron_stones", "r34": true},
+	{"at": Vector2(-500.0, 518.5), "id": "reed_reeve", "key": "fb_heron_stones", "r34": true},      # (15 Dec: 3 m north, onto the nav mesh: the scanned stones carve wider)
 	{"at": Vector2(-178.0, 511.5), "id": "scarecrow", "key": "fb_scarecrow_field", "r34": true},
 	{"at": Vector2(-86.0, 505.5), "id": "water_bailiff", "key": "fb_castellum", "r34": true},
 	{"at": Vector2(335.0, 520.5), "id": "hollow_witch", "key": "fb_witchs_hollow", "r34": true},

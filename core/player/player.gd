@@ -109,7 +109,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const StaffArts := preload("res://core/player/staff_arts.gd")
 const Grapple := preload("res://core/player/grapple.gd")
 const BreathMeter := preload("res://ui/breath_meter.gd")
-const PERFECT_T := 0.2                  ## a dodge roll that a blow meets this early is a perfect dodge
+const PERFECT_T := 0.12                 ## a dodge roll that a blow meets this early is a perfect dodge (14 Dec: audit 10, was 0.2: a third of the i-frames was "perfect")
 const FALL_HURT_V := 14.0               ## landings harder than this (m/s down, ~5 m) wound you ...
 const FALL_WOUND := 2.6                 ## ... this many Wounds per m/s over (halved when rolled out), never to wounds_max (was FALL_GLOOM: WAN-20)
 const GLIDE_SINK := 2.3                 ## m/s down under the spread robe
@@ -312,8 +312,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if input_locked:
 		return                                    # a scene holds him (CAM-10): no look, no use, no lock
-	if event is InputEventJoypadButton and event.is_action_pressed("sprint"):
-		_sprint_latch = not _sprint_latch      # pad: L3 latches the sprint until you stop (holding a stick click hurts)
+	if event.is_action_pressed("sprint") and not event.is_echo() and (event is InputEventJoypadButton or Settings.sprint_toggle):
+		_sprint_latch = not _sprint_latch      # pad: L3 latches the sprint until you stop (holding a stick click hurts); Sprint: Toggle, every key
 		return
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -468,7 +468,7 @@ func _physics_process(delta: float) -> void:
 			wish = Basis(Vector3.UP, _yaw) * Vector3(v.x, 0.0, v.y)
 			if v.length_squared() < 0.04:
 				_sprint_latch = false
-			sprint = Input.is_action_pressed("sprint") or _sprint_latch
+			sprint = (Input.is_action_pressed("sprint") and not Settings.sprint_toggle) or _sprint_latch
 	_wish_len = wish.length()
 	# r36 on horseback (core/world/mount/horse.gd): the horse takes the wish; jump leaps it, interact gets down
 	if riding != null and mount.ride_tick(wish, sprint, delta):
@@ -480,7 +480,8 @@ func _physics_process(delta: float) -> void:
 
 	if sprint and _stam != null:
 		# r31 Breath: winded, no sprint; hunted (a foe awake near), the sprint spends it
-		if _stam.winded or (_arts != null and (_arts.guarding() or _arts.busy())):
+		# (14 Dec: audit 4) no sprint with the Rift Bolt held and firing: the walk slows (SkillBook.FIRE_MOVE)
+		if _stam.winded or (_arts != null and (_arts.guarding() or _arts.busy())) or (_book != null and _book.firing()):
 			sprint = false
 		elif _stam.in_fight() and _grounded and wish.length_squared() > 0.04 and stride_until <= _t:
 			_stam.drain(Stamina.SPRINT_COST * delta)
@@ -974,7 +975,7 @@ func _updraft(at: Vector3) -> float: return evasion._updraft(at)
 func is_gliding() -> bool: return evasion.is_gliding()
 func _grapple_begin() -> void: evasion._grapple_begin()
 func _grapple_end() -> void: evasion._grapple_end()
-func is_evading() -> bool: return evasion.is_evading()
+func is_evading(melee_from := Vector3.INF) -> bool: return evasion.is_evading(melee_from)
 func can_shadowstep() -> bool: return evasion.can_shadowstep()
 ## Rift Step: tear out here, tear in up to `step_range` metres along the move direction (camera
 ## forward with no input). A capsule sweep stops it short of walls; the far end settles onto

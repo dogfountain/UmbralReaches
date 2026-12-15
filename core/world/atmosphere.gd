@@ -914,7 +914,7 @@ static func _named_under(n: Node, ancestor: String) -> bool:
 static func _under_player(n: Node) -> bool:
 	var p := n
 	while p:
-		if p.is_in_group("player") or p.has_method("hollow"):
+		if p.is_in_group(Groups.PLAYER) or p.has_method("hollow"):
 			return true
 		p = p.get_parent()
 	return false

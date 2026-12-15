@@ -208,6 +208,12 @@ static func to_cover(m: StandardMaterial3D, character := false) -> ShaderMateria
 	sm.set_shader_parameter("uv1_blend_sharpness", m.uv1_triplanar_sharpness)
 	sm.set_shader_parameter("alpha_scissor", m.alpha_scissor_threshold)
 	sm.set_shader_parameter("cover_mode", 1 if character else 0)
+	# the close-up grain a plaster asks for and how much of its stains' contrast it gives up (cover_master.gdshader): by its meta, and
+	# for the lime daub and the abbey's bone-white render by their maps (they reach here from caches and merges that carry no meta)
+	var tex := m.albedo_texture.resource_path.get_file() if m.albedo_texture != null else ""
+	var daub := tex == "r37_daub_albedo.png" or tex == "oss_abbey_Oss_Bone_albedo.png"
+	sm.set_shader_parameter("micro", float(m.get_meta(&"cover_micro", 1.0 if daub else 0.0)))
+	sm.set_shader_parameter("calm", float(m.get_meta(&"cover_calm", 0.3 if daub else 0.0)))
 	_mats[id] = sm
 	converted += 1
 	return sm

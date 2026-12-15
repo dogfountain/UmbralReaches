@@ -276,7 +276,7 @@ func _spit() -> void:
 		return
 	var from := muzzle_point(1.45)
 	var aim := _spit_aim(from)
-	var orb := SpitOrb.launch(get_tree().current_scene, from, aim - from, spit_gloom)
+	var orb := SpitOrb.launch(get_tree().current_scene, from, aim - from, spit_gloom * dmg_mult)     # (14 Dec: audit 17) its ramp
 	if orb != null:
 		orb.at_ward = _on_threat
 	Sfx.play_stream(EnemyAudio.kit("spit"), from, -4.0)

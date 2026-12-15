@@ -72,7 +72,7 @@ static func kindled(tree: SceneTree) -> int:
 		return kindled_override
 	if tree == null:
 		return 0
-	var story := tree.get_first_node_in_group("story")
+	var story := tree.get_first_node_in_group(Groups.STORY)
 	if story and story.has_method("kindled"):
 		return int(story.call("kindled"))
 	var scene := tree.current_scene
@@ -190,7 +190,7 @@ static func lamps() -> Array[String]:
 static func pay(n: int) -> bool:
 	if ash() < n:
 		return false
-	Travel.items[ASH] = ash() - n
+	Travel.take(ASH, n, false)                   # (14 Dec: Travel.take; saved just below unless a sandbox)
 	data()["spent"] = int(data().get("spent", 0)) + n
 	if not (sandbox is Dictionary):
 		Travel.save_soon()

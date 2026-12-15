@@ -190,6 +190,7 @@ func _reached(i: int) -> void:
 ## single-threaded; with physics on its own thread on the next physics tick (the walk itself moved on at the waypoint:
 ## a walker ticked with no frame between, the quest test's, came to the end of its road).
 var _ambush_q: Array[int] = []
+var _rearm := false            ## the fall came after the checkpoint's ambush rose: it rises again on the revive
 
 
 func _ambush_due() -> void:
@@ -230,6 +231,7 @@ func _fall() -> void:
 	down = DOWN_S
 	rig.visible = false
 	Kit.clear_foes(foes)
+	_rearm = _ambushed.has(checkpoint)
 	_ambushed.erase(checkpoint)
 	Events.toast.emit("%s has fallen. They get up again at the last waymark." % String(step.get("label", "The walker")))
 
@@ -240,6 +242,13 @@ func _revive() -> void:
 	next_wp = checkpoint + 1
 	_stand_at(checkpoint)
 	rig.visible = true
+	# (14 Dec: code audit) "the ambush there waiting again": the fall erased it from _ambushed, but only _reached rises an
+	# ambush and the walker stands up already past that point, so it never came. The one that met it there rises again.
+	if _rearm:
+		_rearm = false
+		_ambushed[checkpoint] = true
+		_ambush_q.append(checkpoint)
+		Phys.at_tick(_ambush_due)
 
 
 func _show() -> void:

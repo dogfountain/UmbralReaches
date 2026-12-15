@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 	if _poll > 0.0:
 		return
 	_poll = TickPhase.next(_poll, 0.5)
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var lines: Array = story.call("objectives") if story and story.has_method("objectives") else []
 	show_lines(lines)
 

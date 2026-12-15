@@ -9,6 +9,8 @@ extends Husk
 
 const KinLook := preload("res://core/enemy/kin_look.gd")
 const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
+## The left fist on the shield (tools/foe_reel.gd fits the same): kept off the helm, held as the idle holds it while it idles and moves
+const SHIELD_GRIP := {"upright": 1.0, "steady": true, "upright_in": [&"idle", &"walk", &"run", &"sprint"], "seat": "", "keep_off": "Head"}
 const SHIELD_HP := 6.0
 const GUARD_ARC := 0.55         ## dot of facing vs. the blow's source above which the shield takes it
 
@@ -52,8 +54,9 @@ func _build() -> void:
 	if not aaa:
 		set_flesh(KinLook.dress(self, "bulwark"))
 	else:
-		# the left fist closed on the shield's grip bar; the shield kept off the helm when a clip swings it in
-		AaaGrip.fit(_rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
+		# the left fist closed on the shield's grip bar; the shield kept off the helm when a clip swings it in, and stood
+		# held as the idle holds it while it idles and moves (the mocap walk's and run's wrist swung it flat, 14 Dec)
+		AaaGrip.fit(_rig, "Left", "Prop_shield", SHIELD_GRIP)
 	if _rig:
 		_shield = _rig.find_child("Kin_shield_*", true, false) as MeshInstance3D
 

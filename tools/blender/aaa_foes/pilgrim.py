@@ -16,7 +16,7 @@ LINEN = (0.48, 0.42, 0.31)
 HABIT = (0.29, 0.265, 0.235)
 SPEC = {
     "skin": "jartur69_old_slavic_male_with_genitals_and_beard", "flesh": (0.6, 0.54, 0.45), "bruise": (0.47, 0.4, 0.36), "glow": (1.0, 0.72, 0.32),
-    "body": 0.28, "keep": ("foot_l", "foot_r", "ball_l", "ball_r"), "clear_margin": 0.022, "clear_rounds": 10, "claws": 0.02, "props": ("G_Staff", "G_Candle", "G_Eyes"), "clear": ("G_Robe",), "hood": (0.6, 0.7),
+    "body": 0.28, "keep": ("foot_l", "foot_r", "ball_l", "ball_r"), "clear_margin": 0.022, "clear_rounds": 10, "clear_deaths": True, "claws": 0.02, "props": ("G_Staff", "G_Candle", "G_Eyes"), "clear": ("G_Robe",), "hood": (0.6, 0.7),
     "pieces": [("Hood", "donitz_monk_robe_hood", 0.34, HABIT, "head", None),
                ("Robe", "donitz_monk_robe", 0.4, HABIT, "skirt hide", ("foot_l", 0.13))],
 }

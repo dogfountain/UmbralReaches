@@ -3,28 +3,30 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0yayrnybvhn8"
-path="res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.ctex"
+path.s3tc="res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.s3tc.ctex"
+path.etc2="res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "7cad6c6c0e9b46bc0c4e96db47d55adf"
+"md5": "d18ecf7a3801bf2f85ca0ec51e4b84b4"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/bulwark_Plate_normal.webp"
-dest_files=["res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.ctex"]
+dest_files=["res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.s3tc.ctex", "res://.godot/imported/bulwark_Plate_normal.webp-6b72c7877907930a46bc0e83e2ab189d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

@@ -1,5 +1,6 @@
 """What the hooded kinds' own hooks share (chanter, tollman, quiller: their specs' cut, skin and gear, see aaa_foe.py). Not a
-kind. The skin a robe and a raised hood cover is left out and the rest decimated where it is seen least; a carried piece
+kind. The skin a robe and a raised hood cover is left out (what is left under cloth the builder thins: aaa_foe.thin; the
+clearance pass's sparse copy of the body is thinned part by part here, as these kinds' bodies were until 14 Dec); a carried piece
 that was shaped on the old body and its old cloth is stood clear of the new ones, or hung from a new hem."""
 import bmesh
 import bpy
@@ -54,10 +55,11 @@ def behind(body, y, z0, bones=("head", "neck_01", "jaw")):
 
 
 def thin(body, parts):
-    """The body decimated part by part, each to its own share (the builder holds the whole head's triangles and lets the
-    rest pay: under a hood only the face shows, and the fingers and feet were left a handful). `parts`: [(bone groups, the
-    share of its triangles kept)], the last with None for all the rest. The spec's "body" is then 1 (the builder's own
-    pass leaves it be). Inside a part the collapse goes by shape alone; the other parts are held meanwhile."""
+    """A body decimated part by part, each to its own share. `parts`: [(bone groups, the share of its triangles kept)], the
+    last with None for all the rest. Inside a part the collapse goes by shape alone; the other parts are held meanwhile.
+    Until 14 Dec this was how the hooded kinds' drawn bodies were thinned (a wedge for a thumb, blocks for toes: the drawn
+    body now keeps every triangle that is seen, aaa_foe.thin); it is kept for their specs' sparse(h), the copy of the body
+    the clearance pass reads (aaa_foes/_clear.py was tuned on these legs, and the robes it shaped are the ones in the game)."""
     done, said = set(), []
     for bones, keep in parts:
         ids = {g.index for g in body.vertex_groups if (g.name in bones if bones else g.name not in done)}
@@ -77,7 +79,7 @@ def thin(body, parts):
         bpy.ops.object.modifier_apply(modifier="dec")
         body.vertex_groups.remove(body.vertex_groups["_dec"])
         said.append("%s %d > %d" % ((bones or ("rest",))[0], n, round(n * keep)))
-    print("FOE skin by part: " + ", ".join(said))
+    print("FOE sparse legs by part: " + ", ".join(said))
 
 
 def face(c):
@@ -258,11 +260,20 @@ def seat_flat(o, bvh, gap=0.004, drop=0.25):
     return float(np.degrees(best[1])), dy
 
 
-def band(arm, name, bvh, zs, width=0.045, thick=0.006, gap=0.001, n=48, xmax=0.22, reach=0.7):
+def band(arm, name, bvh, zs, width=0.045, thick=0.006, gap=0.001, n=48, xmax=0.22, reach=0.7, cuts=3, turn=0.25, pad=0.014):
     """Closed leather bands round the trunk at the heights `zs`, each lying on the outermost surface of `bvh` at `n` angles round
     (from straight behind; its two edges each by their own height, so it follows a taper), over whatever is carried on the
-    back. Hits further out than `xmax` sideways (an arm) are looked through. One object on the arm's rig, not yet on any bone."""
+    back. Hits further out than `xmax` sideways (an arm) are looked through. One object on the arm's rig, not yet on any bone.
+    Its picture is laid out here (band_paint() paints it): each band unrolled along its length as `cuts` straight strips,
+    one above the other, all at one scale both ways and all the same way up, `pad` of the picture clear round each: the
+    outer face with the band's two edges beside it; the inner face, which lies on the body, on the outer's texels. The
+    first cut is `turn` of the way round from straight behind (a quarter: under the left arm). Smart-projected, as it was
+    until 15 Dec, the band lay in scraps each seen from one side, stretched and turned every way: a blur with a seam
+    wherever two met. Returns (the object, the layout band_paint() reads)."""
     bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    strips = []                                                           # each: ([(face, {its vertex: (metres along, metres across)})], its length, its band)
+    across = ((thick, thick + width), (width + 2.0 * thick, thick + width), (thick + width, thick), (thick, 0.0))      # a face's two rows of corners
     for z in zs:
         ring = []
         for dz in (-0.5 * width, 0.5 * width):
@@ -293,10 +304,25 @@ def band(arm, name, bvh, zs, width=0.045, thick=0.006, gap=0.001, n=48, xmax=0.2
             zz = (z - 0.5 * width, z + 0.5 * width)
             rows.append([bm.verts.new(way * (ring[i][k] + off) + Vector((0.0, 0.0, zz[i])))
                          for i, off in ((0, gap), (1, gap), (1, gap + thick), (0, gap + thick))])
-        for k in range(n):
-            a, b = rows[k], rows[(k + 1) % n]
-            for i in range(4):
-                bm.faces.new((a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4]))
+        first = int(round(turn * n))
+        for j in range(cuts):                                             # (in a band, each strip begins where the one before it ends)
+            s, strip = 0.0, []
+            for k in range(first + n * j // cuts, first + n * (j + 1) // cuts):
+                a, b = rows[k % n], rows[(k + 1) % n]
+                step = 0.5 * ((b[2].co - a[2].co).length + (b[3].co - a[3].co).length)       # (along the outer face)
+                for i in range(4):
+                    f = bm.faces.new((a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4]))
+                    t0, t1 = across[i]
+                    strip.append((f, {a[i]: (s, t0), b[i]: (s + step, t0), b[(i + 1) % 4]: (s + step, t1), a[(i + 1) % 4]: (s, t1)}))
+                s += step
+            strips.append((strip, s, len(strips) // cuts))
+    longest = max(s for _f, s, _b in strips)
+    scale = min((1.0 - 2.0 * pad) / longest, (1.0 / len(strips) - 2.0 * pad) / (width + 2.0 * thick))
+    for r, (strip, length, _b) in enumerate(strips):
+        for f, at in strip:
+            for lp in f.loops:
+                s, t = at[lp.vert]
+                lp[uvl].uv = (pad + (length - s) * scale, float(r) / len(strips) + pad + t * scale)      # (run so that it reads unmirrored from outside)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -305,4 +331,86 @@ def band(arm, name, bvh, zs, width=0.045, thick=0.006, gap=0.001, n=48, xmax=0.2
     bpy.context.scene.collection.objects.link(o)
     o.parent = arm
     o.modifiers.new("Armature", "ARMATURE").object = arm
-    return o
+    print("ROBED band %s: %d bands in %d strips, %.2f of the picture to a metre (%.0f texels at 512), the longest strip %.3f m" % (
+        name, len(zs), len(strips), scale, scale * 512.0, longest))
+    return o, {"scale": scale, "pad": pad, "thick": thick, "width": width, "strips": [(b, s) for _f, s, b in strips]}
+
+
+def band_paint(o, lay, name, colour, grain=0.7, wear=0.9, rough=0.58, seed=3.0, size=512, surface="leather", clear=(0.46, 0.2)):
+    """band()'s bands painted in their own picture, every texel by its place along its band and across it (the picture's
+    own two ways: band() laid it so), the band taken as a ring: nothing here knows of a cut between strips, and what is
+    painted runs on round each band onto itself.
+    - repaint()'s recipe: `colour` broken by a fine `grain` and scuffed pale by `wear`, in patches that run along the band
+      and along its two edges, where a strap rubs. (By the texel's place on the body, as repaint() has it, the patches
+      follow the noise's own grid in the world: on a band round the trunk, pale blocks with upright edges, read as seams.)
+    - the `surface` set's relief, grain and sheen (_surfaces: a photographed CC0 material) laid along the band, not from
+      three sides: the band's length runs up the set's picture, a whole number of its tiles round the band, and the band's
+      width lies in a clear part of it (`clear`: where the first band's lower edge lies across the picture, and how far on
+      the next band's does; the leather set has a sewn seam down it at 0.39 of its width, which crossed a band every 35 cm).
+      From three sides, as _surfaces lays it on every other piece, a band round the trunk also passes four times through a
+      quarter where two sides blend: paler and smooth there, stepped at each face. _surfaces.KINDS leaves the piece to this."""
+    import os
+    import sys
+    from . import _surfaces as S
+    B = sys.modules["__main__"]                                 # (aaa_foe.py runs as the script)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for e in bm.edges:                                          # smooth along a band, sharp at its square edges
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle() < 0.7
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(o.data)
+    bm.free()
+    scale, pad, strips, thick, width = lay["scale"], lay["pad"], lay["strips"], lay["thick"], lay["width"]
+    round_ = {}                                                 # a band: its length round
+    for b, s in strips:
+        round_[b] = round_.get(b, 0.0) + s
+    start, left = [], dict(round_)                              # a strip's place along its band where its picture begins: the picture
+    for b, s in strips:                                         # runs against the band's own way (band(): unmirrored from outside)
+        left[b] -= s
+        start.append(left[b])
+    v, u = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
+    row = np.clip((v * len(strips)).astype(int), 0, len(strips) - 1)
+    band_ = np.array([b for b, _s in strips])[row]
+    length = np.array([round_[b] for b, _s in strips], np.float64)[row]
+    along = np.array(start, np.float64)[row] + (u - pad) / scale
+    across = (v - row / float(len(strips)) - pad) / scale       # (0 the band's inner edge below, `thick` on: the outer face's lower edge)
+    turn, rad = 2.0 * np.pi * along / length, length / (2.0 * np.pi)
+
+    def ring(k):                                                # the texels' places on a ring of the band's length, `k` times as wide
+        return np.stack([rad * np.cos(turn), rad * np.sin(turn), k * across + 0.31 * band_], -1).reshape(-1, 3)
+
+    def mottle(q, freq, sd):                                    # B.fbm, each octave's grid turned another way: no edge of a patch
+        out = 0.0                                               # follows the grid's planes straight up the band
+        for k in range(4):
+            a, c = 0.7 + 1.1 * k, 0.5 + 0.9 * k
+            m = np.array(((np.cos(a), -np.sin(a), 0.0), (np.sin(a) * np.cos(c), np.cos(a) * np.cos(c), -np.sin(c)),
+                          (np.sin(a) * np.sin(c), np.cos(a) * np.sin(c), np.cos(c))))
+            out = out + B.noise3(q @ m.T, freq * 2 ** k, sd + k) / 2 ** k
+        return (out / 1.875).reshape(size, size)
+    fine = mottle(ring(1.0), 90.0, seed)
+    edge = np.minimum(across - thick, thick + width - across)   # from the outer face's nearer edge (under 0: the band's cut edge)
+    worn = np.maximum(B.smooth(0.5, 0.72, mottle(ring(3.0), 18.0, seed + 6.0)),
+                      (1.0 - B.smooth(0.001, 0.006, edge)) * B.smooth(0.3, 0.7, mottle(ring(3.0), 30.0, seed + 11.0)) * 0.7)
+    alb = np.array(colour, np.float32) * ((1.0 - 0.5 * grain + grain * fine) * (1.0 + wear * worn))[..., None]
+    nrm = B.normal(B.blur(fine - 0.3 * worn), 2.0)              # (half as steep as repaint()'s, texel for texel: the set's own relief is the grain)
+    orm = np.dstack([0.6 + 0.4 * fine, rough + 0.25 * worn, np.zeros((size, size), np.float32)])
+    tile, ka, kn, kr, ko, _g = S.SETS[surface]
+    tiles = np.maximum(np.round(length / tile), 1.0)
+    tx, ty = clear[0] + clear[1] * (band_ % 2) + across / tile, 0.37 * band_ - along / length * tiles
+    mips = S._set(surface)
+    lod = float(np.clip(np.log2(max(1.0 / (scale * size) / tile * mips[0].shape[0], 1e-6)) + 0.5, 0.0, len(mips) - 1.0))
+    lo = int(lod)
+    d = (S._sample(mips[lo], tx.ravel(), ty.ravel()) * (1.0 - (lod - lo))
+         + S._sample(mips[min(lo + 1, len(mips) - 1)], tx.ravel(), ty.ravel()) * (lod - lo)).reshape(size, size, -1)
+    alb = alb * np.clip(1.0 + ka * (d[..., :1] - 1.0), 0.3, 1.8)
+    t = nrm[..., :2] * 2.0 - 1.0 + kn * np.dstack([-d[..., 2], d[..., 1]])      # (the set's picture lies a quarter turned in this one)
+    t /= np.maximum(np.linalg.norm(t, axis=2, keepdims=True), 1.0)
+    nrm = np.dstack([t * 0.5 + 0.5, np.sqrt(np.clip(1.0 - (t ** 2).sum(2), 0.0, 1.0)) * 0.5 + 0.5])
+    orm[..., 1] = np.clip(orm[..., 1] + kr * d[..., 3], 0.05, 1.0)
+    orm[..., 0] = np.clip(orm[..., 0] * (1.0 + ko * (d[..., 4] - 1.0)), 0.0, 1.0)
+    tmp = os.path.join(bpy.app.tempdir, "foe_" + name.lower())
+    os.makedirs(tmp, exist_ok=True)
+    B.material(o, name, tmp, alb.astype(np.float32), nrm.astype(np.float32), orm.astype(np.float32), None, False, True)
+    print("ROBED band %s painted at %d: %s in whole tiles round each band (%s), level %.1f of the set" % (
+        o.name, size, surface, ", ".join("%.3f m in %d" % (round_[b], max(round(round_[b] / tile), 1)) for b in sorted(round_)), lod))

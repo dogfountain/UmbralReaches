@@ -27,6 +27,8 @@ const GearStats := preload("res://core/items/gear_stats.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
 const TABS := ["Wares", "Sell", "Buy back"]
 const Med := preload("res://ui/medieval_style.gd")
+const StickStep := preload("res://ui/stick_step.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 const LANTERN := Med.GILT
 const QUIET := Med.BONE_DIM
 const ASH_TINT := Color(0.62, 0.58, 0.66)
@@ -44,6 +46,8 @@ var _d_rich: RichTextLabel
 
 var _font: Font
 var _panel: PanelContainer
+## The full-screen root the sheet stands in: MenuZoom.fit scales it by Settings > Text Scale (14 Dec: it never did here).
+var _root: Control
 var _title: Label
 var _line: Label
 var _list: VBoxContainer
@@ -69,6 +73,7 @@ var _syl_t := 0.0
 func _ready() -> void:
 	layer = 61
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	_build()
 	Settings.input_device_changed.connect(func(_pad: bool) -> void:
@@ -104,7 +109,11 @@ func _build() -> void:
 	sb.content_margin_top = 28
 	sb.content_margin_bottom = 26
 	_panel.add_theme_stylebox_override("panel", sb)
-	add_child(_panel)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_root.add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_panel.add_child(col)
@@ -251,6 +260,7 @@ func open(merchant: String, npc: Node3D = null) -> void:
 	_press_ask = ""
 	_refresh()
 	_panel.visible = true
+	MenuZoom.fit(_root)
 	_open = true
 	set_process(true)
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -523,6 +533,9 @@ func _step(d: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _open:
+		return
+	if StickStep.swallows(event):
+		get_viewport().set_input_as_handled()       # the left stick steps through StickStep (ui/stick_step.gd), once a push
 		return
 	var handled := true
 	if event.is_action_pressed("toggle_settings") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):

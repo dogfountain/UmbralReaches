@@ -1455,8 +1455,7 @@ func _surface() -> StringName:
 		if wx_under != "":
 			_surf = {"snow": &"salt", "puddle": &"water", "mud": &"fen", "ash": &"ash", "ice": &"stone", "dust": &"road"}.get(wx_under, _surf)
 	else:
-		var nm := String((hit.collider as Node).name).to_lower() if hit.collider is Node else ""
-		_surf = &"wood" if (nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge") or nm.contains("plank")) else &"stone"
+		_surf = Foley.collider_surface(hit.collider, hit.position)    # 14 Dec: a kit's merged body knows its boards (meta first, then the name)
 	return _surf
 
 

@@ -280,10 +280,12 @@ func _s_guard() -> void:
 	await _frames(1)
 	ok(bool(arts.call("guarding")), "holding guard raises the staff")
 	var wait := 0
-	while not p.is_evading() and wait < 20:      # sheet 38: the window opens when the staff is across the body
+	while not p.is_evading(w.global_position) and wait < 20:      # sheet 38: the window opens when the staff is across the body
 		await _frames(1)
 		wait += 1
-	ok(p.is_evading(), "a fresh guard is a parry window (open after %d frames)" % wait)
+	ok(p.is_evading(w.global_position), "a fresh guard is a parry window (open after %d frames)" % wait)
+	ok(not p.is_evading(), "a parry turns melee only: a zone or a bolt (no melee_from) is blocked, not parried")
+	ok(not p.is_evading(p.global_position - w.global_position + p.global_position), "a parry does not turn a blow from behind")
 	var b0: float = st.get("breath")
 	p.on_evaded(w)
 	ok(int(arts.get("parries")) == 1, "the blow is parried")
@@ -291,7 +293,7 @@ func _s_guard() -> void:
 	ok(bool(p.get("_riposte_ready")), "a parry arms a riposte")
 	ok(float(st.get("breath")) >= b0, "a parry costs no Breath")
 	await _secs(0.3)
-	ok(not p.is_evading(), "past the window the guard only blocks")
+	ok(not p.is_evading(w.global_position), "past the window the guard only blocks")
 	p.set("_hurt_grace_until", 0.0)
 	var g0 := p.wounds
 	p.take_wound(20.0, w.global_position)

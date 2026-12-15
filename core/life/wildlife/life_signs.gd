@@ -104,8 +104,7 @@ func setup(dir: Node3D, root: Node, space: PhysicsDirectSpaceState3D, add: Calla
 		a.panning_strength = 0.9
 		add_child(a)
 		_howlers.append(a)
-	if Events.has_signal("gloom_tide"):
-		Events.gloom_tide.connect(_on_tide)
+	Events.gloom_tide.connect(_on_tide)                       # (14 Dec: typed, no has_signal guard)
 	print("LIFE signs in %d ms: %d carrion, %d kettles, %d light fields, %d eye pairs" % [Time.get_ticks_msec() - t0, carrion.size(), kettles.size(), fields.size(), eyes.size()])
 	for c: Dictionary in carrion:
 		print("LIFE carrion %s at %s" % [c.region, c.at])

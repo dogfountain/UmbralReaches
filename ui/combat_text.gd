@@ -46,17 +46,14 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	HudPrefs.ensure()
-	if Events.has_signal("player_hurt"):
-		Events.player_hurt.connect(_on_hurt)
-	if Events.has_signal("combat_damage"):
-		Events.connect("combat_damage", _on_damage)
+	Events.player_hurt.connect(_on_hurt)                      # (14 Dec: typed, no has_signal guards)
+	Events.combat_damage.connect(_on_damage)
 
 
 func _on_damage(_target: Node, amount: float, crit: bool, _school: StringName, at: Vector3) -> void:
 	if not crit or amount <= 0.0 or at == Vector3.INF:
 		return
-	var t := str(roundi(amount)) if amount >= 10.0 or is_equal_approx(amount, roundf(amount)) else "%.1f" % amount
-	pop(at + Vector3.UP * 0.45, t + "!", "crit")
+	pop(at + Vector3.UP * 0.45, str(maxi(1, roundi(amount))) + "!", "crit")      # whole numbers (14 Dec: "7.4!")
 
 
 ## Pop `text` at `at` (world), styled by `kind` (KINDS).

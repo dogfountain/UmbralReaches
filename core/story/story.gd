@@ -60,7 +60,7 @@ var opening_delay := 6.0           ## after the zone title card
 
 
 func _ready() -> void:
-	add_to_group("story")
+	add_to_group(Groups.STORY)
 	process_mode = Node.PROCESS_MODE_ALWAYS      # the dialogue pauses the tree; the portrait lives on
 	_state()
 	ui = DialogueUI.new()

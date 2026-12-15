@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cao0ch3rk621s"
-path="res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.ctex"
+path.s3tc="res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.s3tc.ctex"
+path.etc2="res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3365fe2af2980715a60ff6f518c202a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/wretch_Claws_albedo.webp"
-dest_files=["res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.ctex"]
+dest_files=["res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.s3tc.ctex", "res://.godot/imported/wretch_Claws_albedo.webp-31d5e476b5efa5a1c5e53e2d08154da5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

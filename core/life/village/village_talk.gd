@@ -56,7 +56,7 @@ func active() -> bool:
 
 ## Start talking with villager `v`. false when the box is busy or missing.
 func start(v: Node3D, by: Node) -> bool:
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var box: Variant = story.get("ui") if story else null
 	if box == null or not is_instance_valid(box) or bool(box.call("is_open")):
 		return false
@@ -245,13 +245,13 @@ func _end() -> void:
 	if _quest_after != "":
 		var qa := _quest_after
 		_quest_after = ""
-		var st := get_tree().get_first_node_in_group("story")
+		var st := get_tree().get_first_node_in_group(Groups.STORY)
 		if st and st.has_method("open_quest"):
 			st.call_deferred("open_quest", qa, String(DB.CONV.get(String(last_npc.get("id")) if is_instance_valid(last_npc) else "", {}).get("name", "")))
 	if _shop_after != "":
 		var shop_who := _shop_after
 		_shop_after = ""
-		var story := get_tree().get_first_node_in_group("story")
+		var story := get_tree().get_first_node_in_group(Groups.STORY)
 		if story and story.has_method("open_shop"):
 			story.call_deferred("open_shop", shop_who, last_npc if is_instance_valid(last_npc) else null)
 

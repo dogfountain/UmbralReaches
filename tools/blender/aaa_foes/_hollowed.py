@@ -144,6 +144,295 @@ def keep(o, want, top=None):
     bm.free()
 
 
+def _round(yc):
+    """Round the trunk's upright axis through y = yc: (the angle of a place from straight ahead, the unit way out at an angle)."""
+    import math
+    from mathutils import Vector
+    return (lambda c: math.atan2(c.x, -(c.y - yc))), (lambda t: Vector((math.sin(t), -math.cos(t), 0.0)))
+
+
+def _out(bvh, way, yc, z, xmax=0.25):
+    """How far from the axis the outermost surface of `bvh` stands, a way out at a height (an arm, further than xmax to
+    the side, is looked through); None where nothing is."""
+    from mathutils import Vector
+    axis = Vector((0.0, yc, z))
+    at = axis + way * 0.7
+    for _ in range(8):
+        hit = bvh.ray_cast(at, -way, 0.75)[0]
+        if hit is None:
+            return None
+        if abs(hit.x) <= xmax:
+            return (hit - axis).length
+        at = hit - way * 0.002
+    return None
+
+
+def _loose(bm):
+    """A bmesh's loose parts as lists of its vertices, the largest last."""
+    left, parts = set(bm.verts), []
+    while left:
+        part, stack = [], [left.pop()]
+        while stack:
+            v = stack.pop()
+            part.append(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w in left:
+                    left.discard(w)
+                    stack.append(w)
+        parts.append(part)
+    return sorted(parts, key=len)
+
+
+def waist(o, yc, ratio, floor, margin=0.004, fall=0.12, roll=0.009, press=0.0015, least=0.011, seed=0.0, n=96):
+    """The top of a kilt cut from the monk's robe, tied with the robe's rope: drawn in to the waist and its hem rolled down
+    behind itself onto the rope. Until 15 Dec the robe's body was cut level 4 cm over the rope and left as it hung on a
+    fuller body: a level band of one sheet standing 1 to 4 cm off the starved waist, seen into from above.
+    1. The cloth and the rope round it are drawn in until the cloth under the rope lies `margin` off the skin (never
+       nearer to it anywhere), eased out to nothing `fall` under the rope: the rope ties the kilt to the body.
+    2. The piece is cropped at `floor` and thinned to `ratio` of its triangles here, as the builder would (aaa_foe.crop,
+       aaa_folk.decimate: its own are then asked for nothing, SPEC's ratio 1, so what is made in 3 keeps every triangle),
+       but for the rope's turn round the waist, which is held whole: thinned, it went round in a dozen straight pieces.
+    3. The cloth is cut level behind the rope's lowest turn (the cut's edges shorter than `least` merged and its long ones
+       split: a column of the roll to each vertex) and a strip is built on the cut's rim: up the skin behind the rope, out over the rope's
+       top and round over a roll about `roll` in radius, the hem turned in toward the body (the cloth's own face is what
+       shows), pressed `press` into the skin and ended inside it, unseen. The roll rides the rope's top, which is not
+       level, and it is gathered: thicker and thinner, higher and lower, no ruled line. The strip's picture is the robe's
+       own, run on past the rim as its triangles had it there; its weights run from the cloth's own at the cut (on the
+       rope) to the skin's under the roll (at the skin), so at a bend it leaves neither.
+    Called from a kind's fit(): the body is MakeHuman's still (the mesh that has its "body" group). A kind's gear() takes
+    the skin out under the new top with top()."""
+    import math
+    import sys
+    import bmesh
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    import aaa_folk as F
+    ang, way = _round(yc)
+    body = max((x for x in bpy.data.objects if x.type == "MESH" and x is not o and "body" in x.vertex_groups), key=lambda x: len(x.data.vertices))
+    me, bme = o.data, body.data
+    skin = BVHTree.FromPolygons([v.co for v in bme.vertices], [p.vertices[:] for p in bme.polygons])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    parts = _loose(bm)
+    cloth = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in {f for v in parts[-1] for f in v.link_faces}])
+    ring = max(parts[:-1], key=lambda part: max(v.co.x for v in part) - min(v.co.x for v in part))        # the rope's turn round the waist (its knot and ends are parts of their own)
+    # the rope's top and middle by the angle round, and how far the cloth under it stands off the skin
+    step = 2.0 * math.pi / n
+    tops, mids = [None] * n, [None] * n
+    for k in range(n):
+        zs = [v.co.z for v in ring if abs((ang(v.co) - k * step + math.pi) % (2.0 * math.pi) - math.pi) < 1.5 * step]
+        if zs:
+            tops[k], mids[k] = max(zs), 0.5 * (max(zs) + min(zs))
+
+    def table(a, rounds=2):
+        known = [k for k in range(n) if a[k] is not None]
+        for k in range(n):
+            if a[k] is None:                                          # (no vertex of the rope that way: between its neighbours)
+                lo, hi = max((j - n if j > k else j) for j in known), min((j + n if j < k else j) for j in known)
+                a[k] = a[lo % n] + (a[hi % n] - a[lo % n]) * (k - lo) / (hi - lo)
+        for _ in range(rounds):
+            a = [(a[k - 1] + 2.0 * a[k] + a[(k + 1) % n]) * 0.25 for k in range(n)]
+        return a
+
+    def at(a, t):
+        x = (t / step) % n
+        k = int(x)
+        return a[k] + (a[(k + 1) % n] - a[k]) * (x - k)
+    tops, mids = table(tops), table(mids)
+    gaps = table([max(0.0, (_out(cloth, way(k * step), yc, mids[k]) or 0.0) - (_out(skin, way(k * step), yc, mids[k]) or 1.0) - margin) for k in range(n)])
+    own = set(parts[-1])
+    moves = []
+    for v in bm.verts:
+        t = ang(v.co)
+        w = min(1.0, max(0.0, (v.co.z - at(mids, t) + fall) / fall))
+        if w <= 0.0:
+            continue
+        w = w * w * (3.0 - 2.0 * w) * at(gaps, t)
+        rs = _out(skin, way(t), yc, v.co.z)
+        r = (v.co - Vector((0.0, yc, v.co.z))).length if v in own else _out(cloth, way(t), yc, v.co.z)       # (the rope moves as the cloth under it does)
+        if rs is not None and r is not None:
+            moves.append((v, way(t) * -max(0.0, r - max(rs + margin, r - w))))
+    for v, by in moves:
+        v.co += by
+    held = [v.index for v in ring]
+    bm.to_mesh(me)
+    bm.free()
+    print("FOE waist %s: drawn in %.1f cm at most (%.1f at the middle of the back), %d vertices" % (
+        o.name, 100.0 * max(gaps), 100.0 * at(gaps, math.pi), sum(1 for _v, by in moves if by.length > 1e-5)))
+    o.vertex_groups.new(name="_rope").add(held, 1.0, "REPLACE")
+    sys.modules["__main__"].crop(o, floor)                            # (aaa_foe.py runs as the script)
+    tris = lambda ps: sum(len(p.vertices) - 2 for p in ps)
+    rope = {v.index for v in o.data.vertices if any(g.group == o.vertex_groups["_rope"].index for g in v.groups)}
+    total, free = tris(o.data.polygons), tris(p for p in o.data.polygons if p.vertices[0] not in rope)
+    F.decimate(o, (total - free * (1.0 - ratio)) / total, ("_rope",))
+    o.vertex_groups.remove(o.vertex_groups["_rope"])
+    names = {g.index: g.name for g in body.vertex_groups if g.name in o.find_armature().data.bones}
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    part = _loose(bm)[-1]
+    z0 = min(mids) - 0.002
+    bmesh.ops.bisect_plane(bm, geom=part + list({e for v in part for e in v.link_edges}) + list({f for v in part for f in v.link_faces}),
+                           plane_co=(0.0, 0.0, z0), plane_no=(0.0, 0.0, 1.0), clear_outer=True)
+    seamed = lambda v: len({tuple(round(x, 5) for x in lp[uvl].uv) for lp in v.link_loops}) > 1        # (the picture parts at this vertex)
+    while True:
+        rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - z0) < 1e-4 for v in e.verts)]
+        short = min((e for e in rim if not any(seamed(v) for v in e.verts)), key=lambda e: e.calc_length())
+        if short.calc_length() >= least:
+            break
+        bmesh.ops.collapse(bm, edges=[short], uvs=True)
+    off = lambda c: (c - Vector((0.0, yc, z0))).length - (_out(skin, way(ang(c)), yc, z0) or 0.0)       # (how far off the skin a place on the cut stands)
+    for e in [e for e in rim if e.calc_length() > 1.7 * least]:       # (a long edge is a straight one: the roll on it cut through the waist's round)
+        a, b = (v.co.copy() for v in e.verts)
+        for v in [x for x in bmesh.ops.subdivide_edges(bm, edges=[e], cuts=int(e.calc_length() / (1.3 * least)))["geom_inner"] if isinstance(x, bmesh.types.BMVert)]:
+            f = (v.co - a).length / (b - a).length
+            v.co = Vector((0.0, yc, z0)) + way(ang(v.co)) * ((_out(skin, way(ang(v.co)), yc, z0) or 0.0) + off(a) + (off(b) - off(a)) * f)
+    rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - z0) < 1e-4 for v in e.verts)]
+    # each rim edge as its face runs it (a > b), with the picture's two ways there: along it, and up the cloth
+    runs, ups = {}, []
+    for e in rim:
+        la = e.link_loops[0]
+        lb = la.link_loop_next
+        a, b, ua, ub = la.vert, lb.vert, la[uvl].uv.copy(), lb[uvl].uv.copy()
+        e1 = (b.co - a.co).normalized()
+        e2 = la.face.normal.cross(e1)                                 # in the face, across the edge
+        far = max((lp for lp in la.face.loops if lp.vert not in (a, b)), key=lambda lp: abs((lp.vert.co - a.co).dot(e2)))
+        d = far.vert.co - a.co
+        along = (ub - ua) / max((b.co - a.co).length, 1e-9)
+        up = (far[uvl].uv - ua - along * d.dot(e1)) / d.dot(e2) * (1.0 if e2.z > 0.0 else -1.0) if abs(d.dot(e2)) > 1e-6 else None
+        runs[a] = (b, ua, ub, along, up)
+        if up is not None and abs(e2.z) > 0.5:
+            ups.append(up.length)
+    assert len(runs) == len(rim) and all(b in runs for b, *_r in runs.values()), "the kilt's cut is not one closed rim"
+    size = sorted(ups)[len(ups) // 2]                                 # the picture's span to a metre of cloth, up it (the middle one: a sliver's own is wild)
+    wob = lambda t, k: (0.5 * math.sin(2.0 * t + 1.7 * seed + k) + 0.3 * math.sin(5.0 * t + 2.9 * seed + 2.0 * k)
+                        + 0.25 * math.sin(9.0 * t + 4.1 * seed + 3.0 * k))      # (nothing finer: the roll's columns would draw it as a zigzag)
+    cols, made = {}, []                                               # a rim vertex: (its column of new vertices, their lengths up the cloth)
+    dl = bm.verts.layers.deform.verify()
+    had = {g.index: g.name for g in o.vertex_groups if g.name in o.find_armature().data.bones}
+    HOLD = (0.0, 0.0, 0.0, 0.1, 0.3, 0.5, 0.75, 0.9, 1.0, 1.0)        # a column's share of the skin's weights, row by row: on the rope it is
+                                                                      # the cloth's (it stays on the rope at a bend), at the skin the skin's (no gap opens there)
+
+    def column(v):
+        if v not in cols:
+            t = ang(v.co)
+            w_, axis = way(t), Vector((0.0, yc, 0.0))
+            rad = roll * (1.0 + 0.3 * wob(t, 0.0))
+            rx, rz = 0.88 * rad, 1.15 * rad                           # (a roll of cloth sags against the body: taller than deep)
+            top_ = at(tops, t)
+            cz = top_ + 0.001 + rz + 0.002 * wob(t, 5.0)
+            rs = lambda z: _out(skin, w_, yc, z) or (v.co - Vector((0.0, yc, z0))).length
+            off = (v.co - Vector((0.0, yc, z0))).length - rs(z0)
+            path = [(rs(z) + off + (margin - off) * f, z) for f in (0.5, 1.0) for z in (z0 + (top_ - 0.002 - z0) * f,)]      # up the skin, behind the rope
+            cr = rs(cz) - press + rx
+            for deg in (-55.0, -15.0, 25.0, 65.0, 105.0, 145.0, 180.0):                                       # out over the rope, over the top, in to the skin
+                path.append((cr + rx * math.cos(math.radians(deg)), cz + rz * math.sin(math.radians(deg))))
+            path.append((rs(cz - 0.35 * rz) - 0.008, cz - 0.35 * rz))                                         # and its end inside it (deep: a bent hip draws the skin off it)
+            vs, ls, last = [], [], v.co.copy()
+            for r, z in path:
+                vs.append(bm.verts.new(axis + w_ * r + Vector((0.0, 0.0, z))))
+                ls.append((ls[-1] if ls else 0.0) + (vs[-1].co - last).length)
+                last = vs[-1].co.copy()
+            loc, _n, i, _d = skin.find_nearest(axis + w_ * rs(cz) + Vector((0.0, 0.0, cz)))
+            ws = {}
+            for j, wj in zip(bme.polygons[i].vertices, poly_3d_calc([bme.vertices[j].co for j in bme.polygons[i].vertices], loc)):
+                for g in bme.vertices[j].groups:
+                    if g.group in names:
+                        ws[names[g.group]] = ws.get(names[g.group], 0.0) + wj * g.weight
+            wr = {had[g]: w for g, w in v[dl].items() if g in had}      # the cloth's own at the cut: the rope's too
+            tr, ts = sum(wr.values()) or 1.0, sum(ws.values()) or 1.0
+            for x, f in zip(vs, HOLD):
+                made.append((x, {k: wr.get(k, 0.0) / tr * (1.0 - f) + ws.get(k, 0.0) / ts * f for k in set(wr) | set(ws)}))
+            cols[v] = (vs, ls)
+        return cols[v]
+    # the way up the picture at each end of an edge: square to the edge's own way in it, the two edges' at a vertex they share evened
+    turn = lambda u, up: Vector((-u.y, u.x)).normalized() * (1.0 if up is None or Vector((-u.y, u.x)).dot(up) >= 0.0 else -1.0)
+    way_up = {a: turn(along, up) for a, (_b, _ua, _ub, along, up) in runs.items()}
+    before = {r[0]: a for a, r in runs.items()}
+    faces = 0
+    for a, (b, ua, ub, _along, _up) in runs.items():
+        ga = gb = way_up[a]
+        if (runs[before[a]][2] - ua).length < 1e-5:                   # (no seam of the picture at a: the edge before's way counts)
+            ga = (way_up[before[a]] + way_up[a]).normalized()
+        if (runs[b][1] - ub).length < 1e-5:
+            gb = (way_up[a] + way_up[b]).normalized()
+        (va, la_), (vb, lb_) = column(a), column(b)
+        ra, rb = [(a, 0.0)] + list(zip(va, la_)), [(b, 0.0)] + list(zip(vb, lb_))
+        for k in range(len(va)):
+            f = bm.faces.new((rb[k][0], ra[k][0], ra[k + 1][0], rb[k + 1][0]))
+            f.smooth = True
+            for lp, (base, g, (_v, s)) in zip(f.loops, ((ub, gb, rb[k]), (ua, ga, ra[k]), (ua, ga, ra[k + 1]), (ub, gb, rb[k + 1]))):
+                lp[uvl].uv = base + g * (s * size)
+            faces += 1
+    bm.verts.index_update()
+    weights = [(v.index, ws) for v, ws in made]
+    bm.to_mesh(me)
+    bm.free()
+    for i, ws in weights:
+        for name, w in ws.items():
+            if w > 0.01:
+                (o.vertex_groups.get(name) or o.vertex_groups.new(name=name)).add([i], w, "REPLACE")
+    print("FOE waist %s: cut at %.3f m, %d columns on its rim, %d faces of rolled hem, the rope's top %.3f..%.3f m" % (
+        o.name, z0, len(cols), faces, min(tops), max(tops)))
+
+
+def top(o, yc, n=24):
+    """The height of a piece's top by the angle round the trunk (a function of a place): unseen() takes the skin out under
+    a kilt's rolled top, which is not level (waist)."""
+    import math
+    ang = _round(yc)[0]
+    zs = [-1.0] * n
+    for v in o.data.vertices:
+        k = int((ang(v.co) % (2.0 * math.pi)) / (2.0 * math.pi) * n) % n
+        zs[k] = max(zs[k], v.co.z)
+    return lambda c: min(zs[(int((ang(c) % (2.0 * math.pi)) / (2.0 * math.pi) * n) + d) % n] for d in (-1, 0, 1))
+
+
+def cover(o, body, yc, top, reach=0.045, off=0.0015, n=720, rounds=6):
+    """The cloth round a kilt's tie moved out over skin that stands through it. waist() lays the cloth and its rolled hem
+    off the skin as fit() finds it; the builder then thins the skin under the cloth (aaa_foe.thin), and the Gaunt's hip
+    bone, thinned to a few triangles, stood 2 mm through the roll's flank: pale skin in the dark cloth, three places
+    (15 Dec). Called from gear(), on the skin as it will be drawn: a ray in from outside at every half degree round and
+    every millimetre up, from `reach` under the top (`top`: waist's top()) to over it; where the skin stands further out
+    than the outermost cloth on the ray (by under 12 mm: over the roll the cloth met is the far side's), that face of the
+    cloth is moved out past the skin by `off`, its corners straight out from the trunk, and it is all measured again."""
+    import math
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    ang, way = _round(yc)
+    me = o.data
+    skin = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices[:] for p in body.data.polygons])
+    moved, most, left = set(), 0.0, 0
+    for _ in range(rounds):
+        cloth = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
+        need, left = {}, 0
+        for k in range(n):
+            w = way(2.0 * math.pi * k / n)
+            z1 = top(Vector((0.0, yc, 0.0)) + w)
+            for j in range(int((reach + 0.02) / 0.001)):
+                z = z1 - reach + 0.001 * j
+                axis = Vector((0.0, yc, z))
+                hit, _n, face, far = cloth.ray_cast(axis + w * 0.7, -w, 0.7)
+                rs = _out(skin, w, yc, z) if hit is not None else None
+                if rs is None or not 0.0002 < rs - (0.7 - far) < 0.012:
+                    continue
+                left += 1
+                for i in me.polygons[face].vertices:
+                    need[i] = max(need.get(i, 0.0), rs - (0.7 - far) + off)
+        if not need:
+            break
+        for i, d in need.items():
+            me.vertices[i].co += way(ang(me.vertices[i].co)) * d
+        moved |= set(need)
+        most = max(most, max(need.values()))
+    me.update()
+    print("HOLLOWED cover %s: %d vertices moved out over the skin, %.1f mm at most; %d rays still meet skin first" % (o.name, len(moved), 1000.0 * most, left))
+
+
 def soften(o, floor=-1.0, size=1024):
     """The asset's pictures averaged down to what the painter takes of them (aaa_foe.boxed takes texels as they stand: of
     a whole robe's 4096 picture one in four each way, and the weave it stepped over came out as moire blocks across the

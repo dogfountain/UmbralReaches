@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g20xrho1w0mh"
-path="res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.ctex"
+path.s3tc="res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.s3tc.ctex"
+path.etc2="res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3365fe2af2980715a60ff6f518c202a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/spitter_Claws_albedo.webp"
-dest_files=["res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.ctex"]
+dest_files=["res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.s3tc.ctex", "res://.godot/imported/spitter_Claws_albedo.webp-de1dfb5278df805af8cbe17218094b1d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

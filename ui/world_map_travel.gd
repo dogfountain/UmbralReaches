@@ -66,8 +66,7 @@ static func click(map: Node, m: Dictionary) -> bool:
 	if FireRoad.blocked_reason(tree) == "" and Travel.count("grave_ash") >= n:
 		map.close()
 	if FireRoad.travel(from, dest) != null and n > 0:
-		Travel.items["grave_ash"] = maxi(0, Travel.count("grave_ash") - n)        # (as the fire's own menu takes it: fire_road.gd _go)
-		Events.item_gained.emit("grave_ash", -n, Travel.count("grave_ash"))
+		Travel.take("grave_ash", n)                 # (as the fire's own menu takes it: fire_road.gd _go)
 		Events.toast.emit("The road keeps %d grave ash." % n)
 	return true
 

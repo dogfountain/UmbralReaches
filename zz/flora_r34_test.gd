@@ -271,4 +271,9 @@ func _cache() -> void:
 		var same := Flora.placement_digest(hit["items"], hit["stones"]) == Flora.built_digest()
 		check("the stored placement reads back as the one placed (%d plants)" % Flora.instance_list().size(), same)
 		check("the stored trees and counts read back", (hit["trees"] as Array).size() == Flora.trees.size() and (hit["placed"] as Dictionary).hash() == Flora.placed.hash())
+		# (14 Dec) the layers' counts ride in the entry, so a warm build is checked as a cold one is (they were skipped on a hit)
+		var layers: Dictionary = preload("res://core/world/realm/flora_layers.gd").counts
+		check("the stored layer counts read back (%s)" % [hit.get("layers", {})], (hit.get("layers", {}) as Dictionary).hash() == layers.hash())
+		for layer: String in ["feet", "verges", "thickets", "deadfall", "drifts", "glades", "creep"]:
+			check("flora layer %s grew (%d)" % [layer, int(layers.get(layer, 0))], int(layers.get(layer, 0)) > 20)
 		print("FLORA34 digest check %d ms" % [(Time.get_ticks_usec() - t0) / 1000])

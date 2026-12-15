@@ -26,6 +26,7 @@ const Danger := preload("res://core/life/encounters/danger.gd")
 const Landmarks := preload("res://ui/world_map_landmarks.gd")
 const Acts := preload("res://core/story/acts.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const ACTION := "world_map"
 const SHEET := Rect2(-630.0, -300.0, 1260.0, 940.0)   ## world xz the parchment covers: the Realm and its margins
@@ -226,10 +227,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		_mouse = mm.position
+		_mouse = mm.position / _root.scale.x          # (the root's own units: Text Scale draws it larger, _layout)
 		_use_mouse = true
 		if _drag:
-			_cen -= mm.relative / _zoom
+			_cen -= mm.relative / _root.scale.x / _zoom
 			_clamp_view()
 			_apply()
 		_pick_hover()
@@ -237,18 +238,19 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		var at := mb.position / _root.scale.x
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				_press_at = mb.position
-			elif mb.position.distance_to(_press_at) < 6.0 and _hover >= 0 and _hover < _marks.size():
+				_press_at = at
+			elif at.distance_to(_press_at) < 6.0 and _hover >= 0 and _hover < _marks.size():
 				MapTravel.click(self, _marks[_hover])
 			_drag = mb.pressed
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and Wayfarer.toggle_pin(get_tree(), _s2w(mb.position), _marks[_hover] if _hover >= 0 and _hover < _marks.size() else {}):
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and Wayfarer.toggle_pin(get_tree(), _s2w(at), _marks[_hover] if _hover >= 0 and _hover < _marks.size() else {}):
 			_collect()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(1.16, mb.position)
+			_zoom_by(1.16, at)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.0 / 1.16, mb.position)
+			_zoom_by(1.0 / 1.16, at)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_echo():
@@ -316,7 +318,8 @@ func _pad_in_use() -> bool:
 # --- the view -------------------------------------------------------------------------------------
 
 func _layout() -> void:
-	var vs := get_viewport().get_visible_rect().size
+	preload("res://ui/menu_zoom.gd").fit(_root)       # Settings > Text Scale reaches the sheet and its bar (14 Dec: it never did)
+	var vs := _root.size if _root.has_meta(&"menu_zoom") else get_viewport().get_visible_rect().size
 	_area = Rect2(0.0, 0.0, vs.x, vs.y - BAR_H)
 	_zoom_min = minf(_area.size.x * 0.985 / SHEET.size.x, _area.size.y * 0.985 / SHEET.size.y)
 	_zoom = clampf(maxf(_zoom, _zoom_min), _zoom_min, ZOOM_MAX)
@@ -674,7 +677,7 @@ func _bake_step(delta: float) -> void:
 	_check -= delta
 	if _check > 0.0:
 		return
-	_check = 0.4
+	_check = TickPhase.next(_check, 0.4)
 	if _task == -1:
 		var zone := get_parent()
 		if zone == null or not zone.has_meta("realm_done") or Land._h.is_empty() or Land._water.is_empty():

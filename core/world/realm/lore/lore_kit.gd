@@ -99,7 +99,7 @@ static func ensure_mats() -> void:
 	OssKit._mats["lore_tstone"] = LA.stone("oss_hewn", 0.5, Color(0.98, 0.95, 0.92), 0.45, 0.45, 0.6)
 	OssKit._mats["lore_rubble"] = LA.stone("oss_ruin", 0.4, Color(1.12, 1.06, 1.0), 0.45, 0.5, 0.6)
 	OssKit._mats["lore_tslate"] = LA.stone("oss_slate", 0.5, Color(1.7, 1.72, 1.8), 0.55, 0.0, 0.25)
-	OssKit._mats["lore_plaster"] = LA.stone("oss_plaster", 0.5, Color(0.8, 0.77, 0.7), 0.0, 0.55, 0.8)
+	OssKit._mats["lore_plaster"] = LA.stone("r37_daub", 0.3, Color(0.84, 0.81, 0.75), 0.0, 0.55, 0.8)    # (15 Dec, the audit's 22: oss_plaster's holes were soft leopard blots a pace from a cottage wall, as on the kit's own facades)
 	OssKit._mats["lore_ashlar"] = LA.stone("oss_ashlar", 0.32, Color(0.96, 0.93, 0.9), 0.5, 0.5, 0.65)
 	OssKit._mats["lore_slates"] = LA.stone("oss_slate", 1.3, Color(1.0, 1.02, 1.08), 0.5, 0.0, 0.0)
 	OssKit._mats["lore_carve"] = LA.carve(false)

@@ -182,6 +182,8 @@ func _breath(delta: float) -> void:
 	if player != null and randf() < 0.45:
 		NightFx.burst(player.global_position + Vector3(0.0, 1.55, 0.0) - player.global_basis.z * 0.25, Color(0.8, 0.85, 0.95, 0.35), "breath", -player.global_basis.z)
 	for f: Variant in Reg.breathers:
+		if not is_instance_valid(f):
+			continue                    # (14 Dec: code audit) a folk freed with a village or the night
 		if randf() < 0.3 and f.awake and not f.held and cp.distance_to((f as Node3D).global_position) < 14.0:
 			NightFx.burst((f as Node3D).global_position + Vector3(0.0, 1.55, 0.0), Color(0.8, 0.85, 0.95, 0.35), "breath", -(f as Node3D).global_basis.z)
 

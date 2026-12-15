@@ -23,6 +23,7 @@ const KeyCap := preload("res://ui/key_cap.gd")
 const MenuZoom := preload("res://ui/menu_zoom.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
+const StickStep := preload("res://ui/stick_step.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
 const LEAVE_R := 5.0
@@ -47,6 +48,7 @@ var _hidden_labels: Array[Label3D] = []      ## the open bag's floating name, hi
 func _ready() -> void:
 	layer = 59
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)
 	add_to_group("loot_window")
 	_font = UIType.body()
 	_build()
@@ -129,7 +131,7 @@ func _button(t: String, key: String, cb: Callable) -> Button:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(l)
-	row.add_child(W.badge(key, 14))
+	row.add_child(W.badge(key))
 	b.add_child(row)
 	return b
 
@@ -237,7 +239,7 @@ func _rebuild() -> void:
 		sub.text = _sub(e, q)
 		row.add_child(sub)
 		if i < 9 and not Settings.using_pad:     # the number that takes it (1-9 only: no key takes a tenth; a pad takes with A)
-			var key := W.badge(str(i + 1), 14)
+			var key := W.badge(str(i + 1))
 			key.position = Vector2(PANEL_W - 76.0 - 40.0, (ROW_H - 28.0) * 0.5)
 			row.add_child(key)
 		_rows_box.add_child(row)
@@ -344,6 +346,9 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not _root.visible:
+		return
+	if StickStep.swallows(event):
+		get_viewport().set_input_as_handled()       # the left stick steps through StickStep (ui/stick_step.gd), once a push
 		return
 	if event.is_action_pressed("toggle_settings") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):

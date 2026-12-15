@@ -74,6 +74,7 @@ func _ready() -> void:
 	_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_slider.custom_minimum_size = Vector2(560, 30)
 	_slider.value_changed.connect(_on_value)
+	Med.mark_slider_focus(_slider)
 	row.add_child(_slider)
 	_value = _text("", 20, Med.GILT, UIType.body())
 	_value.custom_minimum_size = Vector2(90, 0)

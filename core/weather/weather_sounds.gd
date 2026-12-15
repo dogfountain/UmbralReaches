@@ -139,18 +139,24 @@ static func fit(p: AudioStreamPlayer3D, kind: String, dist: float, rng: RandomNu
 	_lowpass(p, cutoff_for(dist))
 
 
-## The player's own low-pass bus (made once, sending to the bus it was on), its cutoff set.
+## The player's own low-pass bus (made once, sending to the bus it was on), its cutoff set. 14 Dec: a bus whose player is gone (the
+## last night's, freed with its zone) is taken over by name before a new one is added: every load added about twelve more, never removed.
 static func _lowpass(p: AudioStreamPlayer3D, cutoff: float, orig: StringName = &"") -> void:
 	var id := p.get_instance_id()
 	if not _bus.has(id):
-		var idx := AudioServer.bus_count
-		AudioServer.add_bus(idx)
-		var nm := "WxThunder%d" % _bus.size()
-		AudioServer.set_bus_name(idx, nm)
 		var send: StringName = orig if orig != &"" else p.bus
-		AudioServer.set_bus_send(idx, send)
-		AudioServer.add_bus_effect(idx, AudioEffectLowPassFilter.new())
-		_bus[id] = {"bus": StringName(nm), "orig": send}
+		var nm := _free_bus()
+		if nm == &"":
+			var k := 0
+			while AudioServer.get_bus_index("WxThunder%d" % k) >= 0:
+				k += 1
+			nm = StringName("WxThunder%d" % k)
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, nm)
+			AudioServer.add_bus_effect(idx, AudioEffectLowPassFilter.new())
+		AudioServer.set_bus_send(AudioServer.get_bus_index(nm), send)
+		_bus[id] = {"bus": nm, "orig": send}
 	var b := int(AudioServer.get_bus_index(_bus[id].bus))
 	if b < 0:
 		return
@@ -158,6 +164,36 @@ static func _lowpass(p: AudioStreamPlayer3D, cutoff: float, orig: StringName = &
 	if fx != null:
 		fx.cutoff_hz = cutoff
 	p.bus = _bus[id].bus
+
+
+## `a` onto a bus `nm` with a low-pass on it, sending to `send` (made once, found again by name on the next load); returns its filter,
+## or null when `send` does not exist (a bare test scene: `a` stays where it was). 14 Dec: the wind bed's (weather.gd), its gust
+## opening the filter instead of raising the pitch.
+static func lowpass_bus(a: AudioStreamPlayer, nm: StringName, send: StringName) -> AudioEffectLowPassFilter:
+	if AudioServer.get_bus_index(send) < 0:
+		return null
+	a.bus = nm
+	var bi := AudioServer.get_bus_index(nm)
+	if bi < 0:
+		bi = AudioServer.bus_count
+		AudioServer.add_bus(bi)
+		AudioServer.set_bus_name(bi, nm)
+		AudioServer.add_bus_effect(bi, AudioEffectLowPassFilter.new())
+	AudioServer.set_bus_send(bi, send)
+	return AudioServer.get_bus_effect(bi, 0) as AudioEffectLowPassFilter
+
+
+## A low-pass bus left by a player that no longer exists (its entry and its tail's dropped), or &"" when every one is in use.
+static func _free_bus() -> StringName:
+	for old_id: int in _bus.keys():
+		if is_instance_id_valid(old_id):
+			continue
+		var nm: StringName = _bus[old_id].bus
+		_bus.erase(old_id)
+		_tails.erase(old_id)
+		if AudioServer.get_bus_index(nm) >= 0:
+			return nm
+	return &""
 
 
 ## Make `p`'s low-pass bus and its tail player now (behind the loading cover: a bus added to the audio server mid-storm is a lock on

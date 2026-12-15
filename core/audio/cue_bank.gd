@@ -338,6 +338,7 @@ static func stream(id: String) -> AudioStream:
 		_mutex.unlock()
 		if b != null:
 			var w := Kit.wav(b as PackedByteArray)
+			w.set_meta(&"cue", id)                  # 14 Dec: Sfx's repeat limiter counts every take of a cue as one sound (Sfx._limit_key)
 			_streams[tk] = w
 			_turn[id] = take
 			return w
@@ -350,10 +351,20 @@ const COMBAT_PREFIX := ["hurt_", "parry_", "block_", "crit_", "school_", "kill_"
 
 ## The bus a cue plays on: the interface on UI, stingers on Stingers, the combat layer on Combat, everything else of the world's on World.
 ## A great one's phase cue is a tell of the fight, so Combat: the Stingers bus follows the Music slider, and with the music off the turn was silent.
+## 14 Dec: the eclipse's warning and totality are gameplay tells (the dark is coming), not music: World, so the Music slider at 0 keeps them.
+## A family layer under a creature voice (fam_*) is part of that voice: Voices, beside EnemyAudio's take (it played on SFX, over the
+## Voices compressor's head).
+const WORLD_TELLS := ["eclipse_warn", "eclipse_total"]
+
+
 static func bus_of(id: String) -> StringName:
 	var b := "World"
 	if id.begins_with("ui_") or UI_CUES.has(id):
 		b = "UI"
+	elif id.begins_with("fam_"):
+		b = "Voices"
+	elif WORLD_TELLS.has(id):
+		b = "World"
 	else:
 		for p: String in STINGER_PREFIX:
 			if id.begins_with(p):
@@ -400,7 +411,7 @@ static func play_at(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var s := stream(id)
 	if s == null or not has(id):
 		return
-	Sfx.play_stream(s, at, level_of(id) + db, pitch, 0.08, reach_of(id))
+	Sfx.play_stream(s, at, level_of(id) + db, pitch, 0.08, reach_of(id), bus_of(id))     # 14 Dec: its own bus (World, Combat ...), not SFX
 
 
 ## How far a cue carries (m; 30 Nov, WX-18): a great one's, a stinger's and a beacon's far; a creature's voice and a blow as Sfx's own

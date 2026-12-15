@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tpk5mvc0jypf"
-path="res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.ctex"
+path.s3tc="res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.s3tc.ctex"
+path.etc2="res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "9c9359c9a0b1eb9adb818a7a1202365c"
+"md5": "e8598fb458ba4006183d5d0fc12941f8"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/pilgrim_Skin_albedo.webp"
-dest_files=["res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.ctex"]
+dest_files=["res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.s3tc.ctex", "res://.godot/imported/pilgrim_Skin_albedo.webp-83d5f399fcde4a69dc35c7f2ea2a90c7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

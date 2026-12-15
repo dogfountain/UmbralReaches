@@ -119,8 +119,13 @@ func _grapple_end() -> void:
 	player._grounded = false
 
 
-func is_evading() -> bool:
-	return player._evade_t > 0.0 or (player._arts != null and player._arts.parrying())
+## `melee_from`: where a melee strike comes from. (14 Dec: audit 5) the staff's parry window turns only those, and only
+## from the front (StaffArts.covers, as its block): it was an evade for every blow, ground zones and arena fills
+## included, from any side. A zone, a bolt or a fill leaves it out: the guard blocks it, a roll or a Step dodges it.
+func is_evading(melee_from := Vector3.INF) -> bool:
+	if player._evade_t > 0.0:
+		return true
+	return melee_from != Vector3.INF and player._arts != null and player._arts.parrying() and player._arts.covers(melee_from)
 
 
 func can_shadowstep() -> bool:

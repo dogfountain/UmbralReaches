@@ -91,10 +91,7 @@ static func sell(row_id: String) -> Dictionary:
 		price = LootDB.sell_price_item(id)
 		if price <= 0 or Travel.count(id) <= 0:
 			return {"ok": false, "say": "Nobody here wants that."}
-		Travel.items[id] = Travel.count(id) - 1
-		if Travel.count(id) <= 0:
-			Travel.items.erase(id)
-		Events.item_gained.emit(id, -1, Travel.count(id))
+		Travel.take(id, 1, false)                   # (14 Dec: Travel.take)
 		entry = {"kind": "item", "id": id, "n": 1, "price": price}
 	else:
 		return {"ok": false, "say": "That's not for sale."}
@@ -160,10 +157,7 @@ static func buy_back(row_id: String) -> Dictionary:
 			return {"ok": false, "say": String(r.why)}
 	var d: Dictionary = bb[i]
 	var price := int(d.get("price", 0))
-	Travel.items["grave_ash"] = Travel.count("grave_ash") - price
-	if Travel.count("grave_ash") <= 0:
-		Travel.items.erase("grave_ash")
-	Events.item_gained.emit("grave_ash", -price, Travel.count("grave_ash"))
+	Travel.take("grave_ash", price, false)          # (14 Dec: Travel.take)
 	bb.remove_at(i)
 	if String(d.get("kind", "")) == "gear":
 		var GearRuntime: GDScript = load("res://core/items/gear_runtime.gd")

@@ -179,7 +179,7 @@ static func boss_intro(arena: Node3D, boss: Enemy) -> bool:
 	var id := "boss_" + (arena as BossArena).boss_id
 	if not CineLib.has(id) or not enabled():
 		return false
-	var story := arena.get_tree().get_first_node_in_group(&"story") as StoryDirector
+	var story := arena.get_tree().get_first_node_in_group(Groups.STORY) as StoryDirector
 	if story != null and story.flag("cine_" + id):
 		return false
 	return play(arena, id, {"boss": boss, "arena": arena}) != null
@@ -253,7 +253,7 @@ func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 		tree.paused = true
 	for n: String in sc.lights:
 		_make_light(n, sc.lights[n])
-	var story := tree.get_first_node_in_group(&"story") as StoryDirector
+	var story := tree.get_first_node_in_group(Groups.STORY) as StoryDirector
 	if sc.flag != "" and story != null:
 		story.set_flag(sc.flag)
 	if sc.hold_boss and ctx.get("boss") is Enemy:
@@ -798,7 +798,7 @@ func _do(c: Dictionary) -> void:
 			if sc != null:
 				sc.cue(String(c.get("kind", "bed")), float(c.get("secs", 10.0)))
 		"bell":
-			var st := get_tree().get_first_node_in_group(&"story") as StoryDirector
+			var st := get_tree().get_first_node_in_group(Groups.STORY) as StoryDirector
 			if st != null:
 				st.ring_bell()
 		"aurel":
@@ -818,7 +818,7 @@ func _do(c: Dictionary) -> void:
 				if is_instance_valid(_stage):
 					_stage.card(""))
 		"flag":
-			var sv := get_tree().get_first_node_in_group(&"story") as StoryDirector
+			var sv := get_tree().get_first_node_in_group(Groups.STORY) as StoryDirector
 			if sv != null:
 				sv.set_flag(String(c.name))
 		"emit":

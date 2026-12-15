@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w7dhs3jf5vmq"
-path="res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.ctex"
+path.s3tc="res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "d342f2d534d075f1acf8a93de89465c9"
+"md5": "554e5f9a66194e8d8e8490869fa250e3"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_Strap_orm.webp"
-dest_files=["res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.ctex"]
+dest_files=["res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.s3tc.ctex", "res://.godot/imported/quiller_Strap_orm.webp-9cc84a90b1879f0142e3a03a50acd7e5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

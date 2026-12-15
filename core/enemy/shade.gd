@@ -637,6 +637,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_instance_valid(target):
 		return
+	if target.input_locked:
+		# (14 Dec: audit 13) a scene holds him (a talk, a cutscene): the Shade holds off, drifting to a stop where it is,
+		# and cannot take a wanderer who cannot step aside (the Gloom gather pauses with it: player_vitals.gd)
+		_vel = _vel.lerp(Vector3.ZERO, 1.0 - exp(-3.0 * delta))
+		global_position += _vel * delta
+		return
 	var goal := target.global_position + Vector3.UP * HOVER
 	_look_for_wall(delta)
 	if _wall:
@@ -708,7 +714,7 @@ func _look_for_wall(delta: float) -> void:
 	_look_cd -= delta
 	if _look_cd > 0.0:
 		return
-	_look_cd = 0.1
+	_look_cd = TickPhase.next(_look_cd, 0.1)
 	_wall = _blocked(target)
 	if _wall:
 		_blocked_t += 0.1

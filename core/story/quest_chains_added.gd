@@ -12,8 +12,9 @@ const Favours2Q := preload("res://core/story/quest_chains_favours2.gd")
 const Regions2Q := preload("res://core/story/quest_chains_regions2.gd")
 const Regions3Q := preload("res://core/story/quest_chains_regions3.gd")
 const WanderQ := preload("res://core/story/quest_chains_wanderer.gd")
+const ReachesMoreQ := preload("res://core/story/quest_chains_far_reaches_more.gd")   ## (14 Dec) the deep halls, the Drowned Tower, the Moonbridge, the Bellfall and the Greyfell
 
-const FILES := [StoryQ, DoorsQ, RegionsQ, FavoursQ, EndingQ, WanderQ, Favours2Q, Regions2Q, Regions3Q]
+const FILES := [StoryQ, DoorsQ, RegionsQ, FavoursQ, EndingQ, WanderQ, Favours2Q, Regions2Q, Regions3Q, ReachesMoreQ]
 
 static var _order: Array = []
 static var _quests := {}

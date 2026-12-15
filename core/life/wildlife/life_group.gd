@@ -177,7 +177,7 @@ func voice(snd: String, db: float, unit := 8.0, max_d := 70.0) -> AudioStreamPla
 	# outdoor calls go through Ambience's AmbOut bus (muffled when you are indoors); the crypt's own
 	# creatures stay on Ambience
 	a.bus = &"AmbOut" if kind != "rat" and AudioServer.get_bus_index("AmbOut") >= 0 else &"Ambience"
-	a.volume_db = db
+	a.volume_db = db + (0.0 if snd.begins_with("scape:") else LifeSynth.trim(snd))   # 14 Dec: the files' loudness evened (LifeSynth.TRIM)
 	a.unit_size = unit
 	a.max_distance = max_d
 	a.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE

@@ -315,7 +315,9 @@ func _on_boss(id: String) -> void:
 			Events.toast.emit("The fires will take more of your ash now. Feed them at the Kindling."))
 
 
-func _on_item(id: String, _amount: int, _total: int) -> void:
+func _on_item(id: String, amount: int, _total: int) -> void:
+	if amount <= 0:
+		return                          # (14 Dec: code audit) a spend (Travel.take) is no find: a core taken out went back in the orb
 	var st := state()
 	if String(ItemDB.def(id).kind) == "core":
 		# a found core goes in the orb at once if the orb holds the Hollow Core
@@ -554,7 +556,7 @@ func set_core(core_id: String, at_fire: bool) -> String:
 
 
 func _spend(n: int) -> void:
-	Travel.items["grave_ash"] = maxi(0, ash() - n)
+	Travel.take("grave_ash", n, false)              # (14 Dec: Travel.take; _commit saves)
 	var st := state()
 	st["spent"] = int(st.get("spent", 0)) + n
 
@@ -564,8 +566,7 @@ func _spend(n: int) -> void:
 func _spend_frag(n: int) -> void:
 	if n <= 0:
 		return
-	Travel.items["relic_fragment"] = maxi(0, Travel.count("relic_fragment") - n)
-	Events.item_gained.emit("relic_fragment", -n, Travel.count("relic_fragment"))
+	Travel.take("relic_fragment", n, false)        # (14 Dec: Travel.take; _commit saves)
 
 
 func _commit(flare := true) -> void:

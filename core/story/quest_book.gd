@@ -615,7 +615,7 @@ static func run(actions: String) -> Dictionary:
 				if Travel.count(ASH) < cost:
 					out.poor = true
 					return out
-				Travel.items[ASH] = Travel.count(ASH) - cost
+				Travel.take(ASH, cost, false)          # (14 Dec: Travel.take: the Satchel is told; saved here)
 				save()
 			"teach":
 				# r35: teach:ward -- the story teaches a spell (kindling.gd teach)

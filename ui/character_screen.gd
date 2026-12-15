@@ -448,13 +448,13 @@ func _build() -> void:
 	inner.add_theme_constant_override("separation", 10)
 	well.add_child(inner)
 	_sub_inner = inner
-	inner.add_child(W.badge("Q", 15))
+	inner.add_child(W.badge("Q"))
 	_sub_row = HBoxContainer.new()
 	_sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_sub_row.add_theme_constant_override("separation", 6)
 	_sub_row.custom_minimum_size = Vector2(300, 0)
 	inner.add_child(_sub_row)
-	inner.add_child(W.badge("E", 15))
+	inner.add_child(W.badge("E"))
 	_sub_keys = [inner.get_child(0), inner.get_child(2)]
 	_hint = HBoxContainer.new()
 	_hint.add_theme_constant_override("separation", 18)
@@ -484,7 +484,7 @@ func _device_labels() -> void:
 		var old: Control = _sub_keys[k]
 		var at := old.get_index()
 		var vis := old.visible
-		var nb: Control = W.badge(String(words[k]), 15)
+		var nb: Control = W.badge(String(words[k]))
 		nb.visible = vis
 		_sub_inner.add_child(nb)
 		_sub_inner.move_child(nb, at)

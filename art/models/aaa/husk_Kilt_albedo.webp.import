@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjqqndnubrmtb"
-path="res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.ctex"
+path.s3tc="res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.s3tc.ctex"
+path.etc2="res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "8ec9a0ff2d43a79625f42b64ffd3bdd4"
+"md5": "9eb760e451d247de684af62bc07007b0"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/husk_Kilt_albedo.webp"
-dest_files=["res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.ctex"]
+dest_files=["res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.s3tc.ctex", "res://.godot/imported/husk_Kilt_albedo.webp-b9124ab0b692a488f6028360ca11e2bf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

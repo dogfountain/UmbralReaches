@@ -36,7 +36,6 @@ var _gloom_emit_t := 0.0
 var _wounds_emit := 0.0
 var _wounds_emit_t := 0.0
 var _stuck_from := Vector3.INF
-const SLIDE_PERFECT_T := 0.12
 var _grace_amount := 0.0              ## the wound the HURT_GRACE window is already holding
 
 
@@ -76,8 +75,9 @@ func on_evaded(attacker: Node) -> void:
 		_surge(&"parry")
 		return
 	var perfect_roll: bool = player._dodge_roll and player._roll_t >= 0.0 and player._roll_t <= Player.PERFECT_T
-	var perfect_slide: bool = player._sliding and player.locomotion._slide_t <= SLIDE_PERFECT_T    # the slide's first moments are a dodge too
-	if player._evade_roll and (perfect_roll or perfect_slide) and now >= player._riposte_cd:
+	# (14 Dec: audit 9) the slide keeps its i-frames (SLIDE_EVADE) but is no perfect dodge: a sprint-slide was a free
+	# +18 Breath and slow motion that cost nothing, where a roll spends Breath for the same read
+	if player._evade_roll and perfect_roll and now >= player._riposte_cd:
 		_perfect_dodge(attacker)                # r31: rolled the instant it landed
 		_surge(&"dodge")
 		return
@@ -121,6 +121,8 @@ func consume_riposte() -> bool:
 func _on_enemy_killed(e: Node) -> void:
 	if player._hollowing or not (e is Node3D) or not player.is_inside_tree():
 		return
+	if e.has_meta(&"summoned_by"):
+		return                                       # (14 Dec: audit 11) a summoned add mends nothing: a brood was a free heal
 	var at := (e as Node3D).global_position + Vector3.UP * 1.0
 	if at.distance_to(player.global_position) > 28.0:
 		return
@@ -166,6 +168,8 @@ func _update_gloom(delta: float) -> void:
 	else:
 		var sprinting := (player._sprint_held and player._run_blend > 0.6 and player._grounded) or player._sliding   # a slide is as loud (WAN-16)
 		rate = Player.place_gather(rate, _in_fight, sprinting) * night_gather()
+		if player.input_locked:
+			rate = 0.0                           # (14 Dec: audit 13) a scene holds him: the dark does not gather meanwhile
 	var prev := player.gloom
 	player.gloom = clampf(player.gloom + rate * delta, 0.0, player.gloom_max)
 	if not is_equal_approx(prev, player.gloom):
@@ -297,8 +301,14 @@ func take_wound(amount: float, from_pos := Vector3.INF) -> void:
 			away.y = 0.0
 			if away.length_squared() > 0.01:
 				player.velocity += away.normalized() * clampf(1.5 + amount / 20.0, 1.5, 4.0)
-	if not EnemyAudio.player("hurt", player.global_position + Vector3.UP, -1.0):
-		Sfx.play(Player.SFX_HURT, player.global_position + Vector3.UP, -3.0)
+		# (14 Dec: audit 15) a heavy blow breaks the staff's swing, heavy or draw: he flinches instead of trading through
+		# it. Only the finisher (phase 2) carries hyper-armour, the chain's paid-for close
+		if player._arts != null and player._arts.busy() and player._arts.phase() != 2:
+			player._arts.cancel()
+	# 14 Dec: the take's level follows the blow (a plain strike, ~25, at the old -1 dB; a nibble 3 dB under, a great one's slam 3 over)
+	var hurt_db := clampf(-4.0 + amount * 0.12, -4.0, 2.0)
+	if not EnemyAudio.player("hurt", player.global_position + Vector3.UP, hurt_db):
+		Sfx.play(Player.SFX_HURT, player.global_position + Vector3.UP, hurt_db - 2.0)
 	Events.player_hurt.emit(amount, from_pos)
 	var react := amount
 	if player._arts != null and player._arts.just_broken():
@@ -399,7 +409,7 @@ func _drop_ash() -> void:
 	var host := player.get_tree().current_scene if player.is_inside_tree() else null
 	if host == null:
 		return
-	Travel.items["grave_ash"] = player._ash_banked
+	Travel.take("grave_ash", carried, false)       # (14 Dec: Travel.take: down to the banked ash, told; saved below)
 	var at := player.global_position if player._grounded or player._safe_ground == Vector3.INF else player._safe_ground
 	_make_mound(host, at, carried)
 	var rec := Travel.system_state("ash_mound")      # the save that fires here includes the heap

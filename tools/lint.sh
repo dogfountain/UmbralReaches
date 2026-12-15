@@ -54,6 +54,20 @@ ticks() {
 				if ((v in dec) && FNR - dec[v] <= 6) tst[v] = FNR
 				next
 			}
+			# The early-out form (14 Dec, code audit): `t -= dt` / `if t > 0.0: return` / `t = P`. The test is the guard
+			# plus its return (same line, or the next line), so a `> 0` test that does work in its body is not one.
+			if (line ~ /^[ \t]*if[ \t]+(self\.)?[A-Za-z_][A-Za-z0-9_]*[ \t]*>[ \t]*0(\.0)?[ \t]*:[ \t]*(return[ \t]*)?$/) {
+				v = line; sub(/^[ \t]*if[ \t]+(self\.)?/, "", v); sub(/[ \t]*>.*$/, "", v)
+				if ((v in dec) && FNR - dec[v] <= 6) {
+					if (line ~ /return[ \t]*$/) tst[v] = FNR
+					else { gv = v; gl = FNR }
+				}
+				next
+			}
+			if (gl > 0 && FNR == gl + 1) {
+				if (line ~ /^[ \t]*return[ \t]*$/) { tst[gv] = FNR; gl = 0; next }
+				gl = 0
+			}
 			if (line ~ /^[ \t]*(self\.)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*[^= \t]/) {
 				v = line; sub(/^[ \t]*(self\.)?/, "", v); sub(/[ \t]*=.*$/, "", v)
 				if ((v in tst) && FNR - tst[v] <= 4) {

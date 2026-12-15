@@ -278,7 +278,7 @@ func _input_ok() -> bool:
 
 func _read_input(delta: float) -> void:
 	# guard: its own key (pad LB since 30 Nov; it was B held while locked on with the stick idle, which is the dodge now)
-	var g := _held(&"guard")
+	var g := _guard_wanted()
 	if g and _guard_t < 0.0 and _phase < 0 and not _drawing and _broken <= 0.0 and player.is_grounded():
 		_start_guard()
 	elif not g and _guard_t >= 0.0:
@@ -314,6 +314,21 @@ func _read_input(delta: float) -> void:
 	if book and book.slots.size() > 0 and book.slots[0] != null and book.slots[0].id == &"bolt" \
 			and Input.is_action_pressed(book.slots[0].action) and claims_primary():
 		request_strike(false)
+
+
+## Guard: held, or with Settings > Interface > Guard on Toggle a press raises it and the next lowers it (a break lowers it too).
+var _guard_latch := false
+
+
+func _guard_wanted() -> bool:
+	if not Settings.guard_toggle:
+		_guard_latch = false
+		return _held(&"guard")
+	if _just(&"guard"):
+		_guard_latch = not _guard_latch
+	if _broken > 0.0:
+		_guard_latch = false
+	return _guard_latch
 
 
 func _held(action: StringName) -> bool:
@@ -624,17 +639,24 @@ func parry(attacker: Node) -> void:
 	ImpactFeel.clash(player, 0.6, from_dir)
 
 
+## Does the raised staff face a blow from `from_pos` (within GUARD_COS of the front, or on top of him)? The block and,
+## since 14 Dec (audit 5), the parry read the same test.
+func covers(from_pos: Vector3) -> bool:
+	if from_pos == Vector3.INF:
+		return true
+	var to := from_pos - player.global_position
+	to.y = 0.0
+	var fwd := -(player.get("_visual") as Node3D).global_basis.z
+	fwd.y = 0.0
+	return not (to.length() > 0.3 and fwd.length() > 0.01 and to.normalized().dot(fwd.normalized()) < GUARD_COS)
+
+
 ## Player.take_wound while guarding: how much of `amount` gets through.
 func absorb(amount: float, from_pos: Vector3) -> float:
 	if _guard_t < 0.0 or amount <= 0.0:
 		return amount
-	if from_pos != Vector3.INF:
-		var to := from_pos - player.global_position
-		to.y = 0.0
-		var fwd := -(player.get("_visual") as Node3D).global_basis.z
-		fwd.y = 0.0
-		if to.length() > 0.3 and fwd.length() > 0.01 and to.normalized().dot(fwd.normalized()) < GUARD_COS:
-			return amount                         # from the side or behind: the guard does not cover it
+	if not covers(from_pos):
+		return amount                             # from the side or behind: the guard does not cover it
 	var st := player.stamina()
 	var turned := amount * (1.0 - BLOCK_KEEP)
 	if st:

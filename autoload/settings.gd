@@ -10,6 +10,8 @@ extends Node
 ##   talk_camera      bool, on: a conversation frames the speaker (core/cine/talk_frame.gd camera_on()).
 ##   staff_up_close   bool, on: the primary trigger strikes with the staff when a foe is close (core/player/staff_arts.gd
 ##                    claims_primary() reads Settings.get("staff_up_close"); the wanderer fixer's WAN-2).
+##   sprint_toggle    bool, off: Sprint is held; on: a press starts it and the next (or standing still) ends it (Player).
+##   guard_toggle     bool, off: Guard is held; on: a press raises it and the next lowers it (core/player/staff_arts.gd).
 ##   rumble           0..1: pad vibration (core/player/impact_feel.gd). impact_scale 0..1.5: hit-feel kicks and the eased hit-stop.
 ##   brightness       0.7..1.5, 1 = as authored: the night's gamma (apply_picture: a curve on the tonemap's colour correction).
 ##   Reduce Camera Shake is not here: it is HudPrefs.reduce_shake (hud.cfg), read through ui/access.gd shake() (0 or 1), which
@@ -71,6 +73,8 @@ var cinematics := true              ## story scenes play (core/cine/cine.gd read
 var talk_camera := true             ## a conversation frames the speaker (core/cine/talk_frame.gd reads it)
 var pause_unfocused := true         ## the night pauses (the pause menu opens) when the window loses focus or the pad is unplugged
 var staff_up_close := true          ## the primary trigger strikes with the staff when a foe is close (core/player/staff_arts.gd reads it; WAN-2)
+var sprint_toggle := false          ## Sprint: false hold, true toggle (Settings > Interface > Comfort; 14 Dec)
+var guard_toggle := false           ## Guard: false hold, true toggle
 var quality_preset := 1             # 0 Performance, 1 Balanced, 2 Cinematic
 var detail := 1                     ## world detail 0 low .. 2 high: mesh LOD distance, undergrowth density
                                     ## and range, shadow casters, internal height (set by the presets)
@@ -165,6 +169,8 @@ func load_settings() -> void:
 	cinematics = _v(cfg, "camera", "cinematics", cinematics)
 	talk_camera = _v(cfg, "camera", "talk_camera", talk_camera)
 	staff_up_close = _v(cfg, "input", "staff_up_close", staff_up_close)
+	sprint_toggle = _v(cfg, "input", "sprint_toggle", sprint_toggle)
+	guard_toggle = _v(cfg, "input", "guard_toggle", guard_toggle)
 	fov = clampf(_v(cfg, "camera", "fov", fov), 50.0, 90.0)
 	mouse_sensitivity = clampf(_v(cfg, "camera", "mouse_sensitivity", mouse_sensitivity), 0.0005, 0.01)
 	stick_sensitivity = clampf(_v(cfg, "camera", "stick_sensitivity", stick_sensitivity), 1.0, 5.0)
@@ -255,6 +261,8 @@ func save_settings() -> void:
 	cfg.set_value("camera", "cinematics", cinematics)
 	cfg.set_value("camera", "talk_camera", talk_camera)
 	cfg.set_value("input", "staff_up_close", staff_up_close)
+	cfg.set_value("input", "sprint_toggle", sprint_toggle)
+	cfg.set_value("input", "guard_toggle", guard_toggle)
 	cfg.set_value("camera", "fov", fov)
 	cfg.set_value("camera", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("camera", "stick_sensitivity", stick_sensitivity)
@@ -365,6 +373,8 @@ func reset_defaults() -> void:
 	cinematics = true
 	talk_camera = true
 	staff_up_close = true
+	sprint_toggle = false
+	guard_toggle = false
 	master_volume = 0.9
 	sfx_volume = 0.85
 	ambience_volume = 0.7

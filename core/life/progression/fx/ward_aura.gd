@@ -13,6 +13,7 @@ const RADIUS := 7.0                 ## LanternWard.RADIUS
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 const PULSE := 2.0
 const PULSE_BAND := 3.0             ## foes this far inside the edge (and 1 m out) are thrown
 
@@ -128,20 +129,10 @@ func _return_fire(from: Vector3) -> void:
 
 
 func _root(e: Enemy) -> void:
-	if not e.has_meta(&"briar_base"):
-		e.set_meta(&"briar_base", e.walk_speed)
-	var base: float = e.get_meta(&"briar_base")
-	e.walk_speed = base * 0.45
-	var until := Time.get_ticks_msec() + 900
-	e.set_meta(&"briar_until", until)
+	Afflict.hold(e, &"briar", 900)              # (14 Dec: audit 7, 14) the Briar's hold: a slow multiplier on game time
 	var id := e.get_instance_id()
 	if not _rooted.has(id):
 		_rooted[id] = true
 		e.add_mark(1)
 		Vfx.ring(e.global_position + Vector3.UP * 0.06, 0.9, Color(2.0, 0.3, 0.25), 0.5, 0.06, Vector3.UP, 1.0)
 		Vfx.burst(e.global_position + Vector3.UP * 0.3, Color(0.5, 0.08, 0.06), {"count": 12, "life": 0.6, "speed": Vector2(0.5, 1.6), "size": 0.06, "gravity": 2.0, "additive": false})
-	var eid := e.get_instance_id()
-	e.get_tree().create_timer(0.95, false, true).timeout.connect(func() -> void:
-		var e2 := instance_from_id(eid) as Enemy
-		if e2 != null and int(e2.get_meta(&"briar_until", 0)) <= Time.get_ticks_msec():
-			e2.walk_speed = float(e2.get_meta(&"briar_base", e2.walk_speed)))

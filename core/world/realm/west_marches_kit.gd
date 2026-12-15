@@ -97,8 +97,18 @@ static func _baked_prop_mat(set_name: String, key: String) -> StandardMaterial3D
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = OPEN_CULL
 	m.resource_name = set_name
+	if set_name in SCAN_WOOD:
+		_sky_fill(m, "timber", 0.07)
 	_mats[key] = m
 	return m
+
+
+## Baked sets that stand where a timber prop stood (the 14 Dec Poly Haven scans: barrel, buckets, chest, stool, cupboard, spinning
+## wheel, kindling). They take timber's sky-bounce fill: without it a scan graded to r37_timber's own value drew at a fifth of the
+## timber it replaced in an unlit room (the deep halls' cupboards) and well under the crate beside it. They do NOT take SiteProps'
+## x1.6 lift in the open: that lift answers the old models' dark baked vertex tone, a scan's vertex colours are white, and with it
+## the barrels and buckets glowed pale beside the crates (tried and seen, 15 Dec).
+const SCAN_WOOD := ["easybarrel", "easybucket", "easytub", "easychest", "easystool", "easycupboard", "easywheel", "easybranches"]
 
 
 ## A modelled prop dressed at building density (Hearthward's gate, forge, shrine, market: PropModels.big): the building set
@@ -168,8 +178,9 @@ static func place(parent: Node3D, file: String, xf: Transform3D, opts := {}) -> 
 		var parts := nm.split("__")
 		if parts.size() >= 2:
 			var set_name := parts[parts.size() - 1].get_slice(".", 0).get_slice("_", 0)
-			if set_name in ["stone", "ashlar", "hewn", "timber", "iron", "wax", "cloth", "thatch", "daub", "slate"]:
-				mi.material_override = mat(set_name)
+			var easy := set_name.begins_with("easy")      # a baked prop set (14 Dec: the camp's fire ring is a scan, camp_firepit.glb)
+			if easy or set_name in ["stone", "ashlar", "hewn", "timber", "iron", "wax", "cloth", "thatch", "daub", "slate"]:
+				mi.material_override = prop_mat(set_name) if easy else mat(set_name)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(opts.get("shadow", true)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				meshes.append(mi)
 	if Shelter.roofed(file):

@@ -9,6 +9,13 @@ extends RefCounted
 ##   aces       AgX -> ACES at the same exposure (how much the tonemap itself greys)
 ##   moonwhite  the moon's colour white   noamb   the ambient off
 ##   optA/optB/optC  the three candidates (see apply)
+##   hide+<name glob>                 the Node3Ds of that name hidden (which layer draws a thing: hide+MistBanks)
+##   sp+<shader file part>+<param>+<float>   that shader parameter on every drawn material of the shader (sp+flora_leaf+spec+0)
+##                                    (it prints LOOK_SP with the count: 0 materials is a look that changed nothing, as the flora's were on
+##                                    a warm flora cache on 15 Dec; after a flora rebuild the same look reached 24-32)
+##   env                              prints the fog the still was taken in and the Gloom's level (LOOK_ENV: the summit's blue air, 15 Dec)
+##   call+<name glob>+<method>+<text>  that method of those nodes with that text, left as it is (call+HengeRaid+set_mood+fight: the raid room's fight light)
+##   kids+<name glob>                 prints those nodes' children (LOOK_KIDS: what there is to hide; hide+RiftPlume found the moor's dark mass)
 ## No class_name: preload by path.
 
 const Atmosphere := preload("res://core/world/atmosphere.gd")
@@ -178,5 +185,50 @@ static func apply(n: Node, look: String, on: bool) -> void:
 			_put(env, "ambient_light_energy", 0.0)
 		"optA", "optB", "optC":
 			_tint = TINTS[look]
+		"env":                                                  # prints the air this still was taken in (LOOK_ENV: whose fog is it?)
+			var gw := n.get_tree().root.find_child("GloomWorld", true, false)
+			print("LOOK_ENV fog light %s x %.2f, depth %.0f..%.0f curve %.2f density %.4f, sky affect %.2f, aerial %.2f; volumetric %s density %.4f albedo %s emission %s x %.2f; gloom %s" % [
+				env.fog_light_color, env.fog_light_energy, env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, env.fog_density, env.fog_sky_affect,
+				env.fog_aerial_perspective, env.volumetric_fog_enabled, env.volumetric_fog_density, env.volumetric_fog_albedo, env.volumetric_fog_emission,
+				env.volumetric_fog_emission_energy, ("level %.2f severity %.2f" % [gw.get("level"), gw.get("severity")]) if gw != null else "(no GloomWorld node)"])
 		_:
-			pass
+			var bits := look.split("+")
+			if bits[0] == "hide" and bits.size() >= 2:           # hide+<node name glob>: those nodes hidden (which layer draws a thing)
+				for h in n.get_tree().root.find_children(bits[1], "Node3D", true, false):
+					_put(h, "visible", false)
+			elif bits[0] == "sp" and bits.size() >= 4:           # sp+<shader file part>+<param>+<float>: on every drawn material of that shader
+				var sms := _shader_mats(n, bits[1])
+				print("LOOK_SP %s: %d materials" % [look, sms.size()])
+				for m: ShaderMaterial in sms:
+					_param(m, bits[2], float(bits[3]))
+			elif bits[0] == "call" and bits.size() >= 4:         # call+<node name glob>+<method>+<text>: that method of those nodes, with that text (it stays)
+				for h in n.get_tree().root.find_children(bits[1], "", true, false):
+					if h.has_method(bits[2]):
+						print("LOOK_CALL %s.%s(%s)" % [h.get_path(), bits[2], bits[3]])
+						h.call(bits[2], bits[3])
+			elif bits[0] == "kids" and bits.size() >= 2:           # kids+<node name glob>: those nodes' children by name (what there is to hide)
+				for h in n.get_tree().root.find_children(bits[1], "Node3D", true, false):
+					var names := PackedStringArray()
+					for c in h.get_children():
+						names.append("%s(%d)" % [c.name, c.get_child_count()])
+					print("LOOK_KIDS %s: %s" % [h.get_path(), ", ".join(names)])
+
+
+## Every ShaderMaterial drawn in the tree whose shader's file name holds `part` (overrides, mesh and MultiMesh surfaces).
+static func _shader_mats(n: Node, part: String) -> Array:
+	var out := {}
+	for g in n.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var mats: Array = [(g as GeometryInstance3D).material_override]
+		var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else null
+		if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+			mesh = (g as MultiMeshInstance3D).multimesh.mesh
+		if g is MeshInstance3D:
+			for i in (g as MeshInstance3D).get_surface_override_material_count():
+				mats.append((g as MeshInstance3D).get_surface_override_material(i))
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				mats.append(mesh.surface_get_material(i))
+		for m: Variant in mats:
+			if m is ShaderMaterial and (m as ShaderMaterial).shader != null and part in (m as ShaderMaterial).shader.resource_path.get_file():
+				out[m] = true
+	return out.keys()

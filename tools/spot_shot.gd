@@ -392,6 +392,11 @@ func _next() -> void:
 		get_tree().quit()
 		return
 	var job: Variant = jobs.pop_front()
+	# (15 Dec: a forced front lasts 150 s and a 40-spot tour lasts 280: the second half of every long tour was shot in whatever came
+	# next, a mist as often as not.) Each spot forces --wx again, unless a w: look has moved the weather on
+	var wn := _weather()
+	if wx != "" and wn != null and _wx_now == "clear":
+		wn.call("force", wx, true)
 	if job is Dictionary and (job as Dictionary).has("post"):
 		var pt: Node3D = job.post
 		job = [pt.global_transform * Vector3(1.7, 2.3, 1.3), pt.global_transform * Vector3(0.62, 1.95, 0.0)]

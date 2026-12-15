@@ -197,7 +197,7 @@ func _on_hurt(_amount: float, _from: Vector3) -> void:
 
 ## The three lines, at their moments.
 func _lines() -> void:
-	var story := get_tree().get_first_node_in_group("story") as StoryScript
+	var story := get_tree().get_first_node_in_group(Groups.STORY) as StoryScript
 	var ui: CanvasLayer = story.ui if story else null
 	if ui == null or not is_instance_valid(ui):
 		return

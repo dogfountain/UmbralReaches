@@ -98,7 +98,7 @@ func _build() -> void:
 			var sk := BossKit.AAA_SOCKETS.duplicate()
 			sk["muzzle"] = "Prop_anchor"
 			sk["lantern"] = "Cloth_lantern_0"
-			ClipRig.fit(self, model, &"anchoress", sk, BossKit.aaa_opts(&"r37_anchoress", {"walk_stride": 1.3}))
+			ClipRig.fit(self, model, &"anchoress", sk, BossKit.aaa_opts(&"r37_anchoress", {"walk_stride": 1.34}))
 			# (10 Dec critic: her clips key an open hand, and the lantern's bail and the chain ran through the flat of the palm)
 			# the fingers close on the bail and on the chain, and the bones carrying them move to the fist's hollow
 			AaaGrip.fit(_rig, "Left", "Prop_lantern", GRIP)

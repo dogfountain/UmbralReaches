@@ -39,6 +39,9 @@ var _buttons: Array[Button] = []
 var _done := false
 var _music: AudioStreamPlayer     ## the title's music (_ready), null when its stem is not on disk or a harness runs this
 var _music_tw: Tween
+## 14 Dec: the rest stem is mastered at -39.3 LUFS (the score's quietest state, under the night's beds); alone on the title it was
+## near inaudible. +10 dB brings it to about -29, the explore bed's level (-30.9), with nothing else playing.
+const MUSIC_DB := 10.0
 
 
 ## Should this launch open on the title screen?
@@ -146,9 +149,9 @@ func _ready() -> void:
 	keys.offset_right = 400
 	add_child(keys)
 	_show_main()
-	if Travel.title_page == "continue":           # the pause menu's Load Game: straight to the slots
+	if Travel.title_page == "continue":           # the pause menu's Load Game: straight to the slots, always as a list
 		Travel.title_page = ""
-		_open_slots("continue")
+		_open_slots("continue", true)
 	Travel.title_page = ""
 	MenuZoom.fit(_center)                        # Settings > Interface > Text Scale reaches the title's menu too (UI-5)
 	get_viewport().size_changed.connect(func() -> void: MenuZoom.fit(_center))
@@ -169,7 +172,7 @@ func _ready() -> void:
 		add_child(_music)
 		_music.play()
 		_music_tw = create_tween()
-		_music_tw.tween_property(_music, "volume_db", 0.0, 2.5)
+		_music_tw.tween_property(_music, "volume_db", MUSIC_DB, 2.5)
 	_veil()
 
 
@@ -439,10 +442,11 @@ func _summary(n: int) -> Dictionary:
 	return _sums[n]
 
 
-func _open_slots(mode: String) -> void:
+## `list`: always the list, even for one save (the pause menu's Load Game: a player who went to load wants to see it).
+func _open_slots(mode: String, list := false) -> void:
 	_mode = mode
 	_armed = -1
-	if mode == "continue":
+	if mode == "continue" and not list:
 		var occupied: Array[int] = []
 		for n in range(1, Travel.SLOTS + 1):
 			if bool(_summary(n).exists):
@@ -455,8 +459,10 @@ func _open_slots(mode: String) -> void:
 	_rebuild_slots()
 
 
-## `keep` is the slot whose button keeps the focus (the armed one, so the second press lands on it, not on slot 1).
-func _rebuild_slots(keep := 0) -> void:
+## `keep` is the slot whose button keeps the focus (the armed one, so the second press lands on it, not on slot 1);
+## `on_delete`: its Delete button keeps it (14 Dec: the first Delete moved the focus to the slot, and the second press,
+## meant for Delete, loaded or wiped the slot instead).
+func _rebuild_slots(keep := 0, on_delete := false) -> void:
 	_clear(_slots)
 	_note.text = "Choose a slot to continue." if _mode == "continue" else "Choose a slot for a new game."
 	var first: Button = null
@@ -484,9 +490,11 @@ func _rebuild_slots(keep := 0) -> void:
 			del.tooltip_text = "Removes slot %d's save and its Journal for good" % n
 			if _del_armed == n:
 				b.text = "Slot %d   ·   delete it for good?  Press Delete again." % n
+			if on_delete and n == keep:
+				kept = del
 		if first == null and not b.disabled:
 			first = b
-		if n == keep and not b.disabled:
+		if n == keep and not b.disabled and kept == null:
 			kept = b
 	_button(_slots, "Back", _show_main, 22)
 	if kept:
@@ -499,11 +507,11 @@ func _rebuild_slots(keep := 0) -> void:
 func _delete_pressed(n: int) -> void:
 	if _del_armed != n:
 		_del_armed = n
-		_rebuild_slots(n)
+		_rebuild_slots(n, true)
 		get_tree().create_timer(4.0, true).timeout.connect(func() -> void:
 			if _del_armed == n and is_inside_tree() and not _done:
 				_del_armed = -1
-				_rebuild_slots(n))
+				_rebuild_slots(n, true))
 		return
 	_del_armed = -1
 	for f: String in ["savegame.cfg", "savegame.cfg.bak", "savegame.cfg.tmp", "codex.cfg"]:

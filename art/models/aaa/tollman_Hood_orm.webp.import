@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ciwcdms4bb0mm"
-path="res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.ctex"
+path.s3tc="res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.s3tc.ctex"
+path.etc2="res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "191f8aaeca71113c0aad80962ea4aa4c"
+"md5": "eea21772b78d42bd10aedce97f4f6f25"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/tollman_Hood_orm.webp"
-dest_files=["res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.ctex"]
+dest_files=["res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.s3tc.ctex", "res://.godot/imported/tollman_Hood_orm.webp-c34a6366d39106779169b3585ad08052.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

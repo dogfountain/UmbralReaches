@@ -17,6 +17,7 @@ const MIN_CELLS := 16                 ## every group shows at least this many so
 const GROUPS := [["relic", "Relics"], ["trophy", "Trophies"], ["core", "Staff Cores"], ["charm", "Charms"], ["material", "Materials"]]
 const _PROG := preload("res://core/life/progression/icons.gd")   # progression: charm icons, worn notes
 const Med := preload("res://ui/medieval_style.gd")
+const StickStep := preload("res://ui/stick_step.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
 const Card := preload("res://ui/item_card.gd")
 const PageGrid := preload("res://ui/page_grid.gd")
@@ -127,6 +128,7 @@ class Slot extends Control:
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	_build()
 	_root.visible = false
@@ -346,6 +348,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not _root.visible:
+		return
+	if StickStep.swallows(event):
+		get_viewport().set_input_as_handled()       # the left stick steps through StickStep (ui/stick_step.gd), once a push
 		return
 	if event.is_action_pressed("toggle_settings"):
 		close_menu()

@@ -19,6 +19,7 @@ const UIType := preload("res://ui/type.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const QuestMarks := preload("res://ui/quest_marks.gd")
 const Med := preload("res://ui/medieval_style.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 ## The offer is a sheet of vellum: ink-brown type, oxblood heads, the pay and the gear on leather.
 const LANTERN := Med.INK_RED
 const QUIET := Med.INK_DIM
@@ -29,6 +30,8 @@ var mode := ""                     ## "offer" / "turnin" / "" (closed)
 var quest := ""
 var choice := -1
 var _panel: PanelContainer
+## The full-screen root the sheet stands in: MenuZoom.fit scales it by Settings > Text Scale (14 Dec: it never did here).
+var _root: Control
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _title: Label
@@ -92,7 +95,11 @@ func _build() -> void:
 	sb.content_margin_bottom = 30
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.visible = false
-	add_child(_panel)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_root.add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_panel.add_child(col)
@@ -366,6 +373,7 @@ func _show() -> void:
 	UiSound.play(self, "tab")
 	var reopen := _panel.visible                # shown again while already up: the first open owns the pause
 	_panel.visible = true
+	MenuZoom.fit(_root)
 	_keys_text()
 	_fit.call_deferred()
 	if not reopen:
@@ -383,7 +391,7 @@ func _fit() -> void:
 	await get_tree().process_frame
 	if not _panel.visible:
 		return
-	var room := maxf(220.0, get_viewport().get_visible_rect().size.y - 330.0)
+	var room := maxf(220.0, _root.size.y - 330.0)               # (the zoomed root's rows, MenuZoom)
 	_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y + 6.0, 200.0, room)
 	_panel.offset_top = 0.0
 	_panel.offset_bottom = 0.0

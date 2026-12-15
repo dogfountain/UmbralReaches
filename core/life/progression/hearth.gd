@@ -71,12 +71,11 @@ func _ready() -> void:
 	Events.zone_entered.connect(_on_zone)
 	# r33 merge: the Realm's discovery (realm_discovery.gd) fires region_discovered once per place
 	# per save; zone titles alone no longer name every place. Same "seen" ledger, keyed by id.
-	if Events.has_signal("region_discovered"):
-		Events.region_discovered.connect(func(id: String, kind: String) -> void: _on_zone("place:" + id, "", kind == "region"))
-	if Events.has_signal("world_event"):
-		Events.world_event.connect(func(_id: String, phase: String, _at: Vector3) -> void:
-			if phase == "won":
-				give_memory(LevelDB.xp_for("elite"), "world event"))
+	# (14 Dec: typed, no has_signal guards)
+	Events.region_discovered.connect(func(id: String, kind: String) -> void: _on_zone("place:" + id, "", kind == "region"))
+	Events.world_event.connect(func(_id: String, phase: String, _at: Vector3) -> void:
+		if phase == "won":
+			give_memory(LevelDB.xp_for("elite"), "world event"))
 
 
 func hs() -> Dictionary:
@@ -618,10 +617,7 @@ func _spend_mats(mats: Dictionary) -> void:
 		var n := int(mats[id])
 		if n <= 0:
 			continue
-		Travel.items[id] = maxi(0, Travel.count(id) - n)
-		if Travel.count(id) <= 0:
-			Travel.items.erase(id)
-		Events.item_gained.emit(id, -n, Travel.count(id))
+		Travel.take(id, n)                          # (14 Dec: Travel.take clamps, erases at 0, tells and saves)
 
 
 func smelt() -> String:
@@ -709,7 +705,7 @@ func _on_zone(title: String, _sub: String, country := true) -> void:
 
 
 func _spend(n: int) -> void:
-	Travel.items["grave_ash"] = maxi(0, Travel.count("grave_ash") - n)
+	Travel.take("grave_ash", n)                     # (14 Dec: Travel.take: the Satchel is told too)
 
 
 

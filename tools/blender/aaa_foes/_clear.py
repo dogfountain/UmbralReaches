@@ -110,6 +110,103 @@ def shortfall(body, cloth, heads, tails, mats, margin, sel, reach=0.12):
     return need, at, way, pc, over, dd
 
 
+def through(body, cloth, over, heads, tails, mats, sel):
+    """How far each vertex of `body` in `sel` stands out of the cloth at one moment (m; 0: it does not): no cloth beyond it
+    on the way out from its leg's axis (`over`: the cloth's triangles that carry any), and cloth under it on the way in
+    (`cloth`: its triangles to look for there), by the depth of the nearest. A leg that has stepped out under a hem has
+    none under it, and a robe's lining inside a thigh that its outside covers is nothing the eye sees."""
+    bco, bjb, bjw, _bt = body
+    cco, cjb, cjw, ctri = cloth
+    B, T = mats
+    pc = [Vector(x) for x in pose(cco, cjb, cjw, mats)]
+    tree = BVHTree.FromPolygons(pc, [tuple(int(i) for i in t) for t in ctri])
+    roof = BVHTree.FromPolygons(pc, [tuple(int(i) for i in t) for t in over[3]])
+    pb = pose(bco, bjb, bjw, mats)
+    top = bjb[np.arange(len(bco)), np.argmax(bjw, 1)]
+    ph = np.einsum("bij,bj->bi", B, heads) + T
+    pt = np.einsum("bij,bj->bi", B, tails) + T
+    out = np.zeros(len(bco))
+    for i in np.nonzero(sel)[0]:
+        a, b = ph[top[i]], pt[top[i]]
+        ab = b - a
+        d = a + ab * np.clip(np.dot(pb[i] - a, ab) / max(np.dot(ab, ab), 1e-9), 0.0, 1.0) - pb[i]
+        n = np.linalg.norm(d)
+        if n > 1e-4:
+            p, d = Vector(pb[i]), Vector(d / n)
+            hit = tree.ray_cast(p, d, n)
+            if hit[0] is not None and roof.ray_cast(p - d * 0.002, -d, 1.0)[0] is None:
+                out[i] = hit[3]
+    return out
+
+
+def draw_in(kind, arm, body, cloth, z0, z1, drawn, full, margin=0.004, rounds=4, most=0.045, deaths=False, say=print):
+    """The legs themselves, where they still stand through `cloth` at one of the game's moments. relieve() fits the cloth to
+    a thinned copy of the body (a few dozen leg vertices, the shape it was tuned on: a shin of three sides, 2 cm inside
+    MakeHuman's); the body that is drawn keeps every vertex of the skin that is seen and the two rings next to it, so its
+    shins stood up to 33 mm through the Pilgrim's habit above its hem at a stride, a pale wedge in the dark cloth (14 Dec).
+    Only skin with cloth over it at rest moves (`drawn`: which of the cloth's triangles carry any, aaa_foe.solid(part=True);
+    nothing the eye sees standing changes), and only for cloth that hides it (`full`: the triangles that are cloth all
+    over; through a hem's tatters a shin is seen anyway): where that cloth lies between a vertex and its leg's axis at one
+    of the standing moments, the vertex goes in toward the axis by that depth and `margin`, at the worst of them (never
+    over `most` or 0.95 of its own distance from the axis); the covered skin next to it follows by half, twice over (a
+    slope, not a pit). The deaths pull only when asked (`deaths`: a habit or breeches, closed all round; an apron covers
+    a thigh from the front alone, and a leg drawn in for the moment it lies out of one would be seen thin from the side
+    at every step). The depth is the deeper of two readings of the leg's axis (the bone's own, and joint to joint).
+    `rounds` times, measured again. Returns the deepest left at a moment that pulls (m)."""
+    bones, poses = load(kind)
+    idx = {b: k for k, b in enumerate(bones)}
+    heads, tails = np.zeros((len(bones), 3)), np.zeros((len(bones), 3))
+    mwa = np.array(arm.matrix_world)
+    for b in arm.data.bones:
+        if b.name in idx:
+            heads[idx[b.name]] = mwa[:3, :3] @ np.array(b.head_local) + mwa[:3, 3]
+            tails[idx[b.name]] = mwa[:3, :3] @ np.array(b.tail_local) + mwa[:3, 3]
+    joint = tails.copy()
+    for s in ("Left", "Right"):
+        joint[idx[s + "UpperLeg"]], joint[idx[s + "LowerLeg"]] = heads[idx[s + "LowerLeg"]], heads[idx[s + "Foot"]]
+    cl = arrays(cloth, bones)
+    part, full = cl[:3] + (cl[3][drawn],), cl[:3] + (cl[3][full],)
+    me = body.data
+    nv = len(me.vertices)
+    ea, eb = (np.array([e.vertices[k] for e in me.edges], np.int64) for k in (0, 1))
+    mwi = np.linalg.inv(np.array(body.matrix_world))[:3, :3]
+    bd = arrays(body, bones)
+    top = bd[1][np.arange(nv), np.argmax(bd[2], 1)]
+    a, ab = heads[top], tails[top] - heads[top]
+    way = bd[0] - (a + ab * np.clip(((bd[0] - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0.0, 1.0)[:, None])
+    rad = np.linalg.norm(way, axis=1)
+    way /= np.maximum(rad, 1e-9)[:, None]
+    sel = np.isin(top, [idx[n] for n in LEG]) & (bd[0][:, 2] > z0) & (bd[0][:, 2] < z1) & (way[:, 0] * np.where(heads[top][:, 0] > 0.0, 1.0, -1.0) > -0.3)
+    sel &= shortfall(bd, part, heads, tails, (np.tile(np.eye(3), (len(bones), 1, 1)), np.zeros((len(bones), 3))), 0.0, sel)[4]
+    room = np.minimum(most, 0.95 * rad)
+    moved, live = np.zeros(nv), 0.0
+    for r in range(rounds + 1):
+        need, said, live = np.zeros(nv), [], 0.0
+        for s, mats in poses.items():
+            n = np.maximum(through(bd, full, part, heads, tails, mats, sel), through(bd, full, part, heads, joint, mats, sel))
+            if n.max() > 0.002:
+                said.append("%s %d/%.0f" % (s, (n > 0.002).sum(), n.max() * 1000.0))
+            if deaths or not s.startswith("death"):
+                live = max(live, float(n.max()))
+                need = np.maximum(need, np.minimum(np.where(n > 0.0, n + margin, 0.0), room - moved))
+        say("FOE drawn legs %s under %s, round %d: %d vertices with cloth over them; through it (vertices over 2 mm/deepest mm) %s; drawn in so far: %d, at most %.0f mm"
+            % (kind, cloth.name, r, sel.sum(), " ".join(said) or "none", (moved > 0.0005).sum(), moved.max() * 1000.0))
+        if r == rounds or need.max() <= 0.0:
+            break
+        step = need
+        for _ in range(2):
+            near = np.zeros(nv)
+            np.maximum.at(near, ea, step[eb])
+            np.maximum.at(near, eb, step[ea])
+            step = np.where(sel, np.maximum(step, np.minimum(0.5 * near, room - moved)), step)
+        for i in np.nonzero(step > 0.0)[0]:
+            me.vertices[i].co -= Vector(mwi @ (way[i] * step[i]))
+        me.update()
+        moved += step
+        bd = (bd[0] - way * step[:, None],) + bd[1:]
+    return live
+
+
 PAIRS = (("LeftUpperLeg", "LeftLowerLeg"), ("RightUpperLeg", "RightLowerLeg"))
 
 

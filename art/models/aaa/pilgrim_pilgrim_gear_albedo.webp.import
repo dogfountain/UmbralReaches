@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crqj3hmttocla"
-path="res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.ctex"
+path.s3tc="res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.s3tc.ctex"
+path.etc2="res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c870b073b55b3891275c98d21d11fc9a"
+"md5": "13c6003390172651b2c8679ef9721517"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/pilgrim_pilgrim_gear_albedo.webp"
-dest_files=["res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.ctex"]
+dest_files=["res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.s3tc.ctex", "res://.godot/imported/pilgrim_pilgrim_gear_albedo.webp-31ed35814b25c304920d850dfab75a96.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

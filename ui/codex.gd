@@ -29,6 +29,7 @@ const Foot := preload("res://ui/foot_hint.gd")
 ## looted "series_<id>"): grave ash, and the Ninth Company's offering shows itself (site_company).
 const SERIES_REWARD := {"grave_ash": 20}
 const Med := preload("res://ui/medieval_style.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const INK := Med.BONE
 const PAPER := Med.BONE
 const QUIET := Med.BONE_DIM
@@ -283,15 +284,15 @@ func _build_reader() -> void:
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
-	_r_meta = _label(head, "", 15, Med.INK_DIM, _title_font)
+	_r_meta = _label(head, "", TextDirector.px(16), Med.INK_DIM, _title_font)
 	_r_meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_r_new = _label(head, "", 15, Med.INK_RED, _title_font, HORIZONTAL_ALIGNMENT_RIGHT)
+	_r_new = _label(head, "", TextDirector.px(16), Med.INK_RED, _title_font, HORIZONTAL_ALIGNMENT_RIGHT)
 	_r_title = _label(col, "", 30, Med.INK, _title_font)
 	for ink_l: Label in [_r_meta, _r_new, _r_title]:
 		_ink(ink_l, ink_l.get_theme_color("font_color"))
 	col.add_child(Med.rule(Color(Med.INK_RED, 0.7)))
 	_r_body = _body_rich(col, 25, 820.0, 6)
-	_r_foot = _label(col, "", 15, Med.INK_DIM, _body_font)
+	_r_foot = _label(col, "", TextDirector.px(16), Med.INK_DIM, _body_font)
 	_ink(_r_foot, Med.INK_DIM)
 	_reader.visible = false
 
@@ -379,7 +380,7 @@ func _build_book() -> void:
 	page.add_theme_constant_override("separation", 10)
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet.add_child(page)
-	_p_meta = _label(page, "", 15, Med.INK_DIM, _title_font)
+	_p_meta = _label(page, "", TextDirector.px(16), Med.INK_DIM, _title_font)
 	_p_title = _label(page, "", 32, Med.INK, _title_font)
 	_p_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ink(_p_meta, Med.INK_DIM)

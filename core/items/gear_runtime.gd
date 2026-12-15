@@ -87,6 +87,8 @@ static func source_of(e: Node) -> String:
 func _on_killed(e: Node) -> void:
 	if not is_instance_valid(e) or not (e is Node3D):
 		return
+	if e.has_meta(&"summoned_by"):
+		return                                     # (14 Dec: audit 11) a summoned add rolls no loot (a hatching brood was a loot fountain)
 	var src := source_of(e)
 	if src == "boss":
 		return                                     # the arena's boss_slain drops its piece
@@ -538,10 +540,7 @@ func salvage(uid: int) -> String:
 func _spend(id: String, n: int) -> void:
 	if n <= 0:
 		return
-	Travel.items[id] = maxi(0, Travel.count(id) - n)
-	if Travel.count(id) <= 0:
-		Travel.items.erase(id)
-	Events.item_gained.emit(id, -n, Travel.count(id))
+	Travel.take(id, n, false)                       # (14 Dec: Travel.take; _changed saves)
 
 
 # --- the look -----------------------------------------------------------------------------------

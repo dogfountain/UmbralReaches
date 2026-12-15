@@ -16,6 +16,7 @@ const DialogueUI := preload("res://ui/dialogue.gd")
 const Vows := preload("res://core/life/progression/vows.gd")
 const Tally := preload("res://core/story/tally.gd")
 const Days := preload("res://core/story/days.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const NEAR := 14.0
 const GAP_MS := 18000
@@ -41,7 +42,7 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 2.0
+	_t = TickPhase.next(_t, 2.0)
 	_tick()
 
 

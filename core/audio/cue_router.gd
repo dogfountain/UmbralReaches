@@ -123,16 +123,19 @@ func _on_damage(_target: Node, amount: float, crit: bool, school: StringName, at
 		return
 	if crit and _gate("crit", 0.12):
 		CueBank.play_at("crit_shimmer", at, 0.0)
+	# 14 Dec: the level by the blow's tier, the hitstop's and the impact's (enemy.gd: under 1.5, under 3.0, heavier). It assumed a
+	# blow of ~12, but a real one is 1-8: every school cue sat at the -6 dB floor and the umbral one (8 and up) never played.
+	var tier := 0 if amount < 1.5 else (1 if amount < 3.0 else 2)
 	var cue := ""
 	match school:
 		&"ember":
 			cue = "school_ember"
 		&"umbral":
-			cue = "school_umbral" if amount >= 8.0 else ""
+			cue = "school_umbral" if tier == 2 else ""        # the void's weight is for the heavy blows only
 		&"light":
 			cue = "school_light"
 	if cue != "" and _gate("school_" + cue, 0.16):
-		CueBank.play_at(cue, at, clampf(linear_to_db(maxf(amount, 1.0) / 12.0), -6.0, 3.0))
+		CueBank.play_at(cue, at, [-5.0, -2.0, 1.0][tier])
 
 
 ## Lines the world seat's places say through the toast are heard as well: a Wardens' beacon catching rings its horn, the last one lights the Line.
@@ -178,8 +181,10 @@ func _on_killed(enemy: Node) -> void:
 
 func _on_hurt(amount: float, _from: Vector3) -> void:
 	if _gate("hurt", 0.3):
-		var cue := "hurt_light" if amount < 6.0 else ("hurt_body" if amount < 18.0 else "hurt_heavy")
-		CueBank.play(self, cue, clampf(-10.0 + amount * 0.15, -10.0, -2.0))       # under the wanderer's own hurt take: it adds weight, it does not repeat it
+		# 14 Dec: a plain strike takes ~25 (6 and 18 put every blow in "heavy"): light under 20, the body's under 40, heavy past it,
+		# and the level climbs over the whole span to 70 (a great one's slam)
+		var cue := "hurt_light" if amount < 20.0 else ("hurt_body" if amount < 40.0 else "hurt_heavy")
+		CueBank.play(self, cue, -10.0 + 8.0 * clampf(amount / 70.0, 0.0, 1.0))       # under the wanderer's own hurt take: it adds weight, it does not repeat it
 
 
 func _on_cast(enemy: Node, _cast: String, _time: float, interruptible: bool) -> void:

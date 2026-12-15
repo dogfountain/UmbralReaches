@@ -10,8 +10,17 @@ const RATE := 22050
 const DIR := "res://art/audio/life/"
 const KINDS := ["owl", "owl2", "crow", "frogs", "crickets", "wind", "rain", "thunder", "heron", "squeak", "plop", "flap", "snort"]
 const LOOPS := ["frogs", "crickets", "wind", "rain"]
+## 14 Dec: the files' own loudness spreads 16 LU (owl -9.2, owl2 -9.1, squeak -7.9, snort -11.8 LUFS against flap -24.2,
+## crow -18.0, heron -17.2), so a level set by ear for one call was wrong for the next. A trim per kind (dB, toward
+## ~-18 LUFS) is added where a call is played (Ambience.play_spot, LifeGroup.voice); the wav files stay as made.
+const TRIM := {"owl": -9.0, "owl2": -9.0, "squeak": -10.0, "snort": -6.0, "flap": 6.0, "heron": -1.0}
 
 static var _cache := {}
+
+
+## The kind's loudness trim in dB (0 for anything not measured loud or soft; "life:" prefix allowed).
+static func trim(kind: String) -> float:
+	return float(TRIM.get(kind.trim_prefix("life:"), 0.0))
 
 
 static func stream(kind: String) -> AudioStreamWAV:

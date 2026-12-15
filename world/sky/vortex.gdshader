@@ -209,7 +209,8 @@ void sky() {
         float above = smoothstep(0.02, 0.3, EYEDIR.y) * HALF_RES_COLOR.a;
         vec3 stars = sky_star_layer(EYEDIR, 150.0, 0.012, sky_time);
         stars += sky_star_layer(EYEDIR, 420.0, 0.035 + 0.06 * mw, sky_time) * 0.34;
-        col += stars * above * 0.8;
+        // (14 Dec, the visual audit 9: under a rain deck the gaps showed the stars at full: a heavy cover veils what shows through it)
+        col += stars * above * 0.8 * (1.0 - 0.8 * smoothstep(0.5, 0.9, cloud_cover));
         vec3 md = normalize(moon_now());
         float mu = max(dot(EYEDIR, md), 0.0);
         if (mu > 0.5) {   // the moon's disc, halo, streaks and ghost fall to nothing (pow 10 at 0.5 is 0.001) away from it: the sky's other pixels skip them

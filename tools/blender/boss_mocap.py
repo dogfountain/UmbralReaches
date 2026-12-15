@@ -28,11 +28,18 @@ FPS = 30
 C = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
 
 # per boss: the glb, and {clip: (library, [actions], options)} (options as aaa_foe_mocap.SPEC's: loop, mirror).
-# Empty on purpose. The 14 Dec trial (idle, walk and death from UAL1/2 on the Abbot, Anchoress, Crown and Warden) was
-# rejected: the robes and props are authored round the keyed motion. The Abbot held his crozier flat like a spear, sitting
-# deaths splayed the robes into flat discs, and the knockback was too short for a colossus. Boss clips want heavier,
-# robe-aware motion (Mixamo) before this runs again, e.g. "bone_abbot": ("vb_bone_abbot.glb", {"death": ("UAL1", ["Death01"], {})}).
-BOSSES = {}
+# 14 Dec: idle and walk only. The first trial (idle, walk and death on all four) was rejected: the Abbot held his crozier
+# flat like a spear, sitting deaths splayed the robes into flat discs, the knockback was too short for a colossus. Now the
+# Abbot keeps his own upper body (keep_upper: the stoop and the crozier) over the mocap legs; the Warden is left out (he
+# glides over his lit pillar, and a man's stride tore his hem open); deaths and blows stay keyed until heavier,
+# robe-aware motion (Mixamo, Luke's sign-in). Run per boss, then set its script's walk_stride to the stride printed:
+#   tools/blender/run.sh boss_mocap.py -- --ual <dir with UAL1/UAL2 _Standard and _Standard_RM glbs> --boss bone_abbot
+BOSSES = {
+    b: (g, {"idle": ("UAL1", ["Idle_Loop"], {"loop": True, "keep_upper": up}),
+            "walk": ("UAL1", ["Walk_Loop"], {"loop": True, "speed": True, "keep_upper": up})})
+    for b, g, up in (("bone_abbot", "vb_bone_abbot.glb", True), ("anchoress", "vb_anchoress.glb", False),
+                     ("hierarch", "vb_speaking_crown.glb", False))
+}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -162,6 +169,51 @@ def clip_channels(js, bin_, G, par, joints, frames, name):
     return {"name": name, "channels": chans, "samplers": samps}
 
 
+def read_acc(js, bin_, a):
+    """An accessor's floats (tightly packed, as Blender and this file write them)."""
+    acc = js["accessors"][a]
+    bv = js["bufferViews"][acc["bufferView"]]
+    w = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[acc["type"]]
+    off = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    return list(struct.unpack_from("<%df" % (acc["count"] * w), bin_, off)), w
+
+
+def keep_upper(js, bin_, old, new, par):
+    """The boss's own keyed upper body over the mocap legs: every joint from the Spine up (and what it carries) takes the
+    old clip's rotations, its times scaled onto the new loop. The design lives in the arms and the lean (the Warden's
+    open arms, the Abbot's stoop): the free walks are a man's, and gave both a stranger's bearing (14 Dec)."""
+    N = js["nodes"]
+    def upper(i):
+        while i is not None:
+            if N[i]["name"] == "Spine":
+                return True
+            i = par.get(i)
+        return False
+    olds = {}
+    for c in old["channels"]:
+        if c["target"]["path"] == "rotation" and upper(c["target"]["node"]):
+            olds[c["target"]["node"]] = old["samplers"][c["sampler"]]
+    t_new = max(read_acc(js, bin_, new["samplers"][0]["input"])[0])
+    t_old = max(max(read_acc(js, bin_, smp["input"])[0]) for smp in olds.values()) if olds else 1.0
+    k = t_new / t_old
+    kept = 0
+    for c in new["channels"]:
+        i = c["target"]["node"]
+        if c["target"]["path"] != "rotation" or not upper(i):
+            continue
+        if i in olds:
+            o = olds[i]
+            ts, _ = read_acc(js, bin_, o["input"])
+            new["samplers"][c["sampler"]] = {"input": add_accessor(js, bin_, [t * k for t in ts], "SCALAR", len(ts)),
+                                             "output": o["output"], "interpolation": o.get("interpolation", "LINEAR")}
+        else:                                               # not keyed in the old clip: held at the node's own rest turn
+            q = N[i].get("rotation", [0.0, 0.0, 0.0, 1.0])
+            new["samplers"][c["sampler"]] = {"input": add_accessor(js, bin_, [0.0], "SCALAR", 1),
+                                             "output": add_accessor(js, bin_, list(q), "VEC4", 1), "interpolation": "LINEAR"}
+        kept += 1
+    return kept
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     ual = argv[argv.index("--ual") + 1]
@@ -184,7 +236,9 @@ def main():
     if err > 1e-3:
         raise SystemExit("BOSS_MOCAP %s: the armature does not sit on the glb's node tree (%.4f m)" % (boss, err))
     libs = {k: M.load_lib(os.path.join(ual, k + "_Standard.glb")) for k in ("UAL1", "UAL2")}
+    rms = {k: M.load_lib(os.path.join(ual, k + "_Standard_RM.glb")) for k in ("UAL1", "UAL2")}
     refs = {k: F.reference(v[0], arm) for k, v in libs.items()}
+    k_hips = (arm.matrix_world @ arm.data.bones["Hips"].head_local).z / libs["UAL1"][0].data.bones["pelvis"].head_local.z
     new = []
     for clip, (lib, acts, o) in spec.items():
         src, A = libs[lib]
@@ -195,14 +249,22 @@ def main():
         if o.get("mirror"):
             fr = M.mirror(src, fr)
         d = deltas(arm, src, refs[lib], fr)
-        new.append(clip_channels(js, bin_, G, par, joints, d, clip))
-        print("BOSS_MOCAP %s %-8s %3d frames (%.2f s)" % (boss, clip, len(fr), (len(fr) - 1) / float(FPS)))
+        a = clip_channels(js, bin_, G, par, joints, d, clip)
+        if o.get("keep_upper"):
+            old = next(x for x in js["animations"] if x["name"] == clip)
+            print("BOSS_MOCAP %s %-8s keeps its own upper body (%d joints)" % (boss, clip, keep_upper(js, bin_, old, a, par)))
+        new.append(a)
+        stride = ""
+        if o.get("speed"):                             # metres a loop covers on this boss: its script's walk_stride must say the same
+            stride = ", stride %.3f m" % (M.ground_speed(rms[lib], acts[0]) * k_hips * (len(fr) - 1) / float(FPS))
+        print("BOSS_MOCAP %s %-8s %3d frames (%.2f s)%s" % (boss, clip, len(fr), (len(fr) - 1) / float(FPS), stride))
     names = {a["name"] for a in new}
     js["animations"] = [a for a in js["animations"] if a["name"] not in names] + new
     if "--dry" in argv:
         return
-    write_glb(path, js, bin_)
-    print("BOSS_MOCAP wrote", os.path.relpath(path, ROOT))
+    out = argv[argv.index("--out") + 1] if "--out" in argv else path
+    write_glb(out, js, bin_)
+    print("BOSS_MOCAP wrote", out)
 
 
 if __name__ == "__main__":

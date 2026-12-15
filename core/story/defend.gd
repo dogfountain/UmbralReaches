@@ -47,6 +47,8 @@ var _frame: Dictionary = {}
 var _light: OmniLight3D
 var _player: Node3D
 var _vigil := false            ## a vigil: no ward to hurt, the wanderer is what the foes want
+var _gloom_acc := 0.0          ## a vigil's Gloom not yet laid on (GLOOM_S)
+const GLOOM_S := 0.25
 
 
 func setup(qid: String, stp: Dictionary) -> void:
@@ -132,7 +134,12 @@ func tick(delta: float) -> void:
 		time_left = maxf(float(step.get("time", 60.0)) - elapsed, 0.0)
 		_waves()
 		if _vigil and pl is Player and float(step.get("gloom", 0.0)) > 0.0:
-			(pl as Player).add_gloom(float(step.gloom) * delta)       # the dark leans on whoever keeps the place
+			# the dark leans on whoever keeps the place. (14 Dec: code audit) gathered and laid on GLOOM_S apart: add_gloom
+			# every frame was a gloom_changed emit (and every HUD listener's redraw) every frame of a vigil
+			_gloom_acc += float(step.gloom) * delta
+			if _gloom_acc >= float(step.gloom) * GLOOM_S:
+				(pl as Player).add_gloom(_gloom_acc)
+				_gloom_acc = 0.0
 	hurt_t += delta
 	_scan_t -= delta
 	if _scan_t <= 0.0:

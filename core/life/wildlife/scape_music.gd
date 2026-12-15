@@ -68,12 +68,10 @@ func _ready() -> void:
 	_pulse = _player(ScapeSynth.stream("pulse"), "Pulse")
 	for i in 4:
 		_voices.append(_player(null, "Voice%d" % i))
-	if Events.has_signal("boss_engaged"):
-		Events.boss_engaged.connect(func(b: Node, _t2: String) -> void:
-			_boss = b)
-	if Events.has_signal("boss_slain"):
-		Events.boss_slain.connect(func(_id: String) -> void:
-			_boss = null)
+	Events.boss_engaged.connect(func(b: Node, _t2: String) -> void:      # (14 Dec: typed; the has_signal guards hid a rename)
+		_boss = b)
+	Events.boss_slain.connect(func(_id: String) -> void:
+		_boss = null)
 	Events.hollowed.connect(_on_hollowed)
 
 

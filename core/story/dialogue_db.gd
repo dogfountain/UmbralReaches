@@ -364,7 +364,7 @@ const _CONV := {
 				["seal:oss_gallery", "You've been. Then you've seen him counting. Finish it."],
 				["", "South, down the Waiting Field's road and along the brow, past the tomb. A stone bridge crosses the quarry to the gate hall; the gallery beyond it is sealed, and the dead in it want counting."],
 			], "next": "hub"},
-			"after": {"say": "The Abbot's down? Then nobody's counting them anymore. Good. Let them lose count. Let Father lose count.", "do": "flag:harrow_after", "next": "hub"},
+			"after": {"say": "The Abbot's down? Then nobody's counting them any more. Good. Let them lose count. Let Father lose count.", "do": "flag:harrow_after", "next": "hub"},
 		},
 	},
 	"brannoc": {

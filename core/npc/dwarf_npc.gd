@@ -153,7 +153,7 @@ func interact_reach() -> float:
 
 
 func interact(by: Node) -> void:
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	if story and story.has_method("talk"):
 		story.talk(talk_id, self, by)
 

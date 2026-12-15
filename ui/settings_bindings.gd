@@ -16,6 +16,8 @@ var btns := {}                         ## "action|slot" -> Button
 var msg: Label
 var listen := ""                       ## the "action|slot" waiting for a key
 var listen_ms := 0
+const RESET_TEXT := "Reset Keys to Defaults"
+const RESET_ASK := "Reset every key?  Press again."
 
 
 ## the bindings are editable. Click a button, press the new key / mouse button (or controller button for the
@@ -54,10 +56,19 @@ func build(p: VBoxContainer) -> void:
 			row.add_child(b)
 			btns["%s|%s" % [action, slot]] = b
 	var reset := Button.new()
-	reset.text = "Reset Keys to Defaults"
+	reset.text = RESET_TEXT
 	host._style_small(reset, 17)
 	Med.style_button(reset, 17, 16, 5)
+	# twice, as the title's Delete and the pause menu's Quit (14 Dec: one stray press threw away every binding)
 	reset.pressed.connect(func() -> void:
+		if reset.text != RESET_ASK:
+			reset.text = RESET_ASK
+			msg.text = "Press it again to put every key and button back."
+			reset.get_tree().create_timer(4.0, true).timeout.connect(func() -> void:
+				if is_instance_valid(reset) and reset.text == RESET_ASK:
+					reset.text = RESET_TEXT)
+			return
+		reset.text = RESET_TEXT
 		InputSetup.reset_bindings()
 		listen = ""
 		refresh()
@@ -148,7 +159,7 @@ func input(event: InputEvent) -> void:
 		listen = ""
 		UiSound.play(host, "confirm")
 	else:
-		msg.text = why + " Press another, or Esc."
+		msg.text = why + " Press another, or %s." % ("Esc" if slot == "key" else KeyCap.pad_word(JOY_BUTTON_START))
 		UiSound.play(host, "back")
 	refresh()
 

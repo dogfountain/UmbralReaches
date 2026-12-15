@@ -6,7 +6,9 @@ extends Node
 ##          Nova (shatter(), the SHATTER combo) and thaws.
 ## Enemies carry no extra script: one manager node per scene ("Afflictions", made on first use)
 ## keeps a record per afflicted enemy and ticks them at 10 Hz. Speed changes share the Briar
-## metas (`briar_base`, `briar_until`) so the Thorn Heart's roots and the rime never fight.
+## metas (`briar_until`, `anchor_until`) so the Thorn Heart's roots and the rime never fight.
+## (14 Dec: audit 7, 14) a slow is the foe's `slow_mult` (Enemy: read at move time), never a rewrite of walk_speed
+## from a base cached forever; the clocks are game seconds (now(): slowed and paused with the world), not the wall's.
 ## Load by path (no class_name): const Afflict := preload("res://core/skills/afflict.gd")
 
 const DB := preload("res://core/life/progression/upgrade_db.gd")
@@ -61,10 +63,7 @@ static func _rec_of(e: Node) -> Dictionary:
 	var recs: Dictionary = m.get("_rec")
 	var id := e.get_instance_id()
 	if not recs.has(id):
-		var base := float(e.get_meta(&"briar_base", e.get("walk_speed")))
-		if not e.has_meta(&"briar_base"):
-			e.set_meta(&"briar_base", base)
-		recs[id] = {"e": e, "base": base, "burn": 0.0, "burn_dmg": BURN_DMG, "burn_tick": TICK, "burn_n": 0,
+		recs[id] = {"e": e, "burn": 0.0, "burn_dmg": BURN_DMG, "burn_tick": TICK, "burn_n": 0,
 			"chill": 0.0, "stacks": 0, "frozen": 0.0, "fx_burn": null, "fx_chill": null, "ice": null,
 			"slow": 0.0, "slow_f": 1.0, "mist": 0.0}
 		m.set_physics_process(true)
@@ -136,15 +135,14 @@ static func _freeze(r: Dictionary) -> void:
 	Hints.once(&"frozen_shatter", "Frozen: the Lance, the Nova and a well's Event Horizon shatter the ice for double. The staff does not.")
 
 
-## Briar and Anchor each keep their own clock (`briar_until`, `anchor_until`, in ms) on one shared
-## base speed (`briar_base`). `kind` is &"briar" or &"anchor"; the foe is held until the later of the
-## two ends and then walks at its own speed once.
+## Briar and Anchor each keep their own clock (`briar_until`, `anchor_until`, in game seconds: now()). `kind` is
+## &"briar" or &"anchor"; the foe is held until the later of the two ends and then walks at its own speed once.
+## (The Step's brambles and the ward's roots call this too: one place sets the slow.)
 static func hold(e: Node, kind: StringName, ms: int) -> void:
 	if not _alive(e):
 		return
-	if not e.has_meta(&"briar_base"):
-		e.set_meta(&"briar_base", e.get("walk_speed"))
-	e.set_meta(StringName("%s_until" % kind), Time.get_ticks_msec() + ms)
+	var key := StringName("%s_until" % kind)
+	e.set_meta(key, maxf(float(e.get_meta(key, 0.0)), now() + float(ms) / 1000.0))
 	_settle(e)
 	var eid := e.get_instance_id()
 	e.get_tree().create_timer(float(ms) / 1000.0 + 0.05, false, true).timeout.connect(func() -> void:
@@ -160,14 +158,27 @@ static func _settle(e: Node) -> void:
 		if recs.has(e.get_instance_id()):
 			_inst._apply_speed(recs[e.get_instance_id()])
 			return
-	var now := Time.get_ticks_msec()
-	var base := float(e.get_meta(&"briar_base", e.get("walk_speed")))
-	var f := 1.0
-	if int(e.get_meta(&"anchor_until", 0)) > now:
-		f = 0.0
-	elif int(e.get_meta(&"briar_until", 0)) > now:
-		f = 0.45
-	e.set("walk_speed", base * f)
+	e.set("slow_mult", held(e))
+
+
+## Game seconds (Player.now(): slowed and paused with the world, WAN-19), for the Briar and Anchor clocks. Before 14 Dec
+## (audit 14) they ran on the wall clock: a root ran out during a pause or a slow-motion beat.
+static func now() -> float:
+	var ml := Engine.get_main_loop() as SceneTree
+	var p := ml.get_first_node_in_group(Groups.PLAYER) as Player if ml != null else null
+	if p != null:
+		return p.now()
+	return float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
+
+
+## What the Briar and the Anchor leave of the foe's walk now (1: neither holds it).
+static func held(e: Node) -> float:
+	var t := now()
+	if float(e.get_meta(&"anchor_until", 0.0)) > t:
+		return 0.0
+	if float(e.get_meta(&"briar_until", 0.0)) > t:
+		return 0.45
+	return 1.0
 
 
 static func is_frozen(e: Node) -> bool:
@@ -327,12 +338,7 @@ func _apply_speed(r: Dictionary) -> void:
 		f = CHILL_SLOW
 	if float(r.slow) > 0.0:
 		f = minf(f, float(r.slow_f))
-	var now := Time.get_ticks_msec()
-	if int(e.get_meta(&"anchor_until", 0)) > now:
-		f = 0.0
-	elif int(e.get_meta(&"briar_until", 0)) > now:
-		f = minf(f, 0.45)
-	e.set("walk_speed", float(r.base) * f)
+	e.set("slow_mult", minf(f, held(e)))
 
 
 func _thaw(r: Dictionary) -> void:
@@ -361,7 +367,5 @@ func _drop(id: int, r: Dictionary, restore: bool) -> void:
 		(r.ice as Node).queue_free()
 	if restore and is_instance_valid(r.get("e")):
 		var e := r.get("e") as Node
-		var now := Time.get_ticks_msec()
-		var held := 0.0 if int(e.get_meta(&"anchor_until", 0)) > now else (0.45 if int(e.get_meta(&"briar_until", 0)) > now else 1.0)
-		e.set("walk_speed", float(r.base) * held)
+		e.set("slow_mult", held(e))
 	_rec.erase(id)

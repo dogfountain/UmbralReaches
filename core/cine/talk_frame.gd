@@ -33,6 +33,7 @@ extends Node
 
 const DialogueUI := preload("res://ui/dialogue.gd")
 const Access := preload("res://ui/access.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const OMEGA := 7.0                   ## the lens's spring inside a shot (it follows a figure that sways; every change of shot is a cut)
 const PUSH := 15.0                   ## seconds a shot takes to push in
@@ -521,7 +522,7 @@ func _rays(delta: float) -> void:
 	_ray_t -= delta
 	if _ray_t > 0.0:
 		return
-	_ray_t = RAY_EVERY
+	_ray_t = TickPhase.next(_ray_t, RAY_EVERY)
 	_geo()
 	for si in 2:
 		var s := 1.0 if si == 0 else -1.0

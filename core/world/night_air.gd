@@ -62,6 +62,8 @@ var _mask_cell := Vector2i(1 << 30, 0)  ## the corner cell the mask was last fil
 var _mask_any := false                  ## a cell of the mask holds trees
 var _land_img: Image                    ## the land's height round the camera (canopy_haze.gdshader `land`)
 var _land_tex: ImageTexture
+var _land_tmp: Image                    ## the heights before a one-cell step, slid into _land_img (_fill_mask)
+var _mask_stale := false                ## the haze was off and the mask not kept: filled before it is drawn again
 var _land_age := 0                      ## mask fills since the heights were read (the land streams in after load: reread now and then)
 var _drift := Vector3.ZERO
 var _cloud: MeshInstance3D
@@ -293,11 +295,20 @@ func _find_moon() -> void:
 ## the camera's own tree count, which hung a wood's full haze over the open land beyond the tree line too.
 func _canopy(at: Vector3, dt: float, ticked: bool) -> void:
 	var corner := Vector2i(floori(at.x / CELL), floori(at.z / CELL)) - Vector2i(MASK_N, MASK_N) / 2
-	if ticked or corner != _mask_cell:
-		_fill_mask(corner)
 	# (the camera's eased tree count scales the air as it always did: a full wood full, a village's or a copse's thin; 10 Dec it was
 	# made full a quarter of the way in, which thickened every village and thin wood to a full wood's air: V7)
 	var d := LightingQuality.canopy_haze() * _forest * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
+	# (14 Dec: code audit) the haze off (a preset without it, no fog, no wood round the camera): no mask to fill. It was filled
+	# twice a second and at every cell crossed regardless (64 cell reads, and 1024 land heights at a crossing). Marked stale, it is
+	# filled first thing when the haze can be on again, so what the haze draws is the same as before.
+	if not Settings.fog_enabled or (d <= 0.0005 and _warm <= 0.0):
+		_mask_stale = true
+		if _haze.visible:
+			_haze.visible = false
+		return
+	if ticked or corner != _mask_cell or _mask_stale:
+		_mask_stale = false
+		_fill_mask(corner)
 	var on := d > 0.0005 and _mask_any and Settings.fog_enabled
 	if _warm > 0.0:
 		_warm -= dt
@@ -330,12 +341,29 @@ func _fill_mask(corner: Vector2i) -> void:
 		_mask_tex.update(_mask_img)
 	_land_age += 1
 	if moved or _land_age >= 20:            # (each new square, and every ten seconds: the land's heights are read once it has settled)
-		_land_age = 0
 		var o := Vector2(corner) * CELL
 		var step := MASK_N * CELL / LAND_N
-		for z in LAND_N:
-			for x in LAND_N:
-				_land_img.set_pixel(x, z, Color(RealmLandH.height_at(o.x + (x + 0.5) * step, o.y + (z + 0.5) * step), 0.0, 0.0))
+		var sh := corner - _mask_cell
+		if _land_age < 20 and absi(sh.x) <= 1 and absi(sh.y) <= 1:
+			# (14 Dec: code audit) a step to the next cell: the heights already read slide over (LAND_N / MASK_N texels a cell) and
+			# only the newly exposed row and column are read: 256 or 448 samples where it read all 1024 at every crossing
+			var per := LAND_N / MASK_N
+			var dx := sh.x * per
+			var dz := sh.y * per
+			if _land_tmp == null:
+				_land_tmp = Image.create(LAND_N, LAND_N, false, Image.FORMAT_RF)
+			_land_tmp.copy_from(_land_img)
+			_land_img.blit_rect(_land_tmp, Rect2i(maxi(0, dx), maxi(0, dz), LAND_N - absi(dx), LAND_N - absi(dz)), Vector2i(maxi(0, -dx), maxi(0, -dz)))
+			for z in LAND_N:
+				var z_new := z + dz < 0 or z + dz >= LAND_N
+				for x in LAND_N:
+					if z_new or x + dx < 0 or x + dx >= LAND_N:
+						_land_img.set_pixel(x, z, Color(RealmLandH.height_at(o.x + (x + 0.5) * step, o.y + (z + 0.5) * step), 0.0, 0.0))
+		else:
+			_land_age = 0
+			for z in LAND_N:
+				for x in LAND_N:
+					_land_img.set_pixel(x, z, Color(RealmLandH.height_at(o.x + (x + 0.5) * step, o.y + (z + 0.5) * step), 0.0, 0.0))
 		_land_tex.update(_land_img)
 	if moved:
 		_mask_cell = corner

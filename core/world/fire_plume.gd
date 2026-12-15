@@ -13,7 +13,7 @@ const NEAR_CUT := 34.0
 const SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec3 warm : source_color = vec3(1.0, 0.52, 0.10);
-uniform vec3 smoke : source_color = vec3(0.34, 0.27, 0.27);
+uniform vec3 smoke : source_color = vec3(0.24, 0.26, 0.32);
 uniform float strength = 0.30;
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -34,32 +34,38 @@ float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.1 + 3.7) * 0.3 + vnoi
 void fragment() {
 	float h = 1.0 - UV.y;                                   // 0 at the fire, 1 at the top
 	// the column widens as it rises and leans away down the wind, its curl slow
-	float wid = mix(0.10, 0.34, pow(h, 0.65));
+	float wid = mix(0.07, 0.30, pow(h, 0.8));
 	float lean = (0.10 * h + 0.07 * sin(h * 4.2 + TIME * 0.11)) * 1.0;
 	float x = (UV.x - 0.5 - lean) / wid;                    // -1 .. 1 across the column
-	// past |x| 2.006 the density is 0 whatever the noise does (the core <= -0.705 and the noise adds at most 0.825): the card's
-	// pixels out there add nothing and skip both noise stacks (perf regression, 21 Nov: the same picture, ~a third of the card free)
-	if (abs(x) > 2.01) {
+	// past |x| 2.3 the bell below is under 0.001 whatever the noise does: the card's pixels out there add nothing and skip both
+	// noise stacks (perf regression, 21 Nov: ~a third of the card free)
+	if (abs(x) > 2.3) {
 		ALBEDO = vec3(0.0);
 	} else {
 	// billows: noise that climbs with time, stretched along the column, drifting sideways as it rises
 	vec2 np = vec2(x * 1.7 + sin(h * 3.0 - TIME * 0.2) * 0.5, h * 2.4 - TIME * 0.16);
 	float n = fbm(np);
 	float n2 = fbm(np * 1.9 + vec2(4.0, -TIME * 0.11));
-	float core = 1.0 - abs(x) * 0.85;
-	float d = clamp(core + (n - 0.5) * 1.15 + (n2 - 0.5) * 0.5, 0.0, 1.0);
-	d = smoothstep(0.12, 0.85, d);
-	d *= smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.42, 1.0, h));
-	// and to nothing at the card's sides: past mid-height the leaning, widening column is wider than the card (|x| at its edge 1.5,
-	// smoke to 2.0), so the card cut it in straight vertical edges: hard glowing columns in the sky (30 Nov tour, 152)
+	// (14 Dec, the visual audit 4: the column was a plateau of full density between two thresholded sides, a flat-lit curtain with
+	// straight edges from the side and a strip from above.) A round column has no side: a bell across it, its middle pushed about
+	// by the billows so the bell wanders and breaks, the billows thinning it from inside. Nothing is thresholded: no edge.
+	float xb = x + (n - 0.5) * 1.1;
+	float d = exp(-xb * xb * 1.3) * clamp(0.25 + 1.5 * n2 * n, 0.0, 1.0);
+	// thick at the fire, thinning all the way up (smoke spreads as it widens): gone well under the card's top
+	d *= smoothstep(0.0, 0.07, h) * pow(1.0 - smoothstep(0.05, 0.9, h), 1.6);
+	// and to nothing at the card's sides (30 Nov tour, 152: past mid-height the leaning, widening column is wider than the card)
 	d *= smoothstep(0.0, 0.22, UV.x) * smoothstep(0.0, 0.22, 1.0 - UV.x);
-	// lit from below by the fire: strong warm only in the lowest third, then an ember-grey smoke
-	float lit = 1.0 - smoothstep(0.02, 0.30, h);
-	vec3 col = mix(smoke, warm, lit);
-	float glow = mix(0.5, 1.35, lit);
-	float dist = length(CAMERA_POSITION_WORLD - NODE_POSITION_WORLD);
+	// lit from below by the fire: warm only near it, then smoke the moon lights (a cool grey: the old warm grey added pink to the night)
+	float lit = 1.0 - smoothstep(0.02, 0.24, h);
+	vec3 col = mix(smoke, warm, lit * lit);
+	float glow = mix(0.55, 1.35, lit);
+	vec3 to_cam = CAMERA_POSITION_WORLD - NODE_POSITION_WORLD;
+	float dist = length(to_cam);
 	float near = smoothstep(35.0, 90.0, dist) * (1.0 - smoothstep(420.0, 560.0, dist));
-	ALBEDO = col * d * glow * strength * near * (0.92 + 0.08 * sin(TIME * 2.1 + n * 6.0));
+	// seen from above the upright card is a strip lying on the roofs: it goes as the eye climbs over the fire (whole to ~22 degrees,
+	// gone by ~40)
+	float over = 1.0 - smoothstep(0.37, 0.64, to_cam.y / max(dist, 1.0));
+	ALBEDO = col * d * glow * strength * near * over * (0.92 + 0.08 * sin(TIME * 2.1 + n * 6.0));
 	}
 }"""
 

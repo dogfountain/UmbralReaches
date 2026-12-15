@@ -34,6 +34,7 @@ const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
 const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (bay_box(): the modular coursed masonry, tools/blender/ossuary_kit.py)
 const OssHall := preload("res://world/areas/ossuary/oss_hall.gd")   ## r34 crypt
 const OssAbbey := preload("res://world/areas/ossuary/oss_abbey.gd")   ## the church on the south bank (the skyline)
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const COUNT_DOOR_X := 29.2                      ## r34 crypt: the Counting Door's face (the stair shaft's west wall)
 const BRIDGE_X0 := -4.0                         ## the Pilgrims' Bridge: from the landing (x -4) to the gate hall's west wall (x 18)
 
@@ -124,7 +125,7 @@ func _physics_process(d: float) -> void:
 	_card_t -= d
 	if _card_t > 0.0:
 		return
-	_card_t = 0.2                                       # five looks a second: the card is a quarter-second late at most
+	_card_t = TickPhase.next(_card_t, 0.2)                                       # five looks a second: the card is a quarter-second late at most
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	announce_if_inside(p, BOUNDS)
 	announce_if_inside(p, OssHall.BOX)                  # the pit hall is the Ossuary's second box (local)

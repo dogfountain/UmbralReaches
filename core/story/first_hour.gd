@@ -9,6 +9,7 @@ extends Node
 const Hints := preload("res://ui/hints.gd")
 const FireRoad := preload("res://core/world/fire_road.gd")
 const Tally := preload("res://core/story/tally.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 var _t := 4.0
 var _gloom_seen := false
@@ -35,7 +36,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = 3.0
+	_t = TickPhase.next(_t, 3.0)
 	var scene := get_tree().current_scene
 	if scene == null or scene.get_node_or_null("OpeningCam") != null or scene.get_node_or_null("CampCam") != null:
 		return

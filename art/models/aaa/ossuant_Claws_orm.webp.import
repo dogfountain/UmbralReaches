@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b66w1n44e161"
-path="res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.ctex"
+path.s3tc="res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.s3tc.ctex"
+path.etc2="res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "9b90ff774f1d1a337f3a743952a3e087"
+"md5": "b414ee337741c6ceec0031272f551abb"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/ossuant_Claws_orm.webp"
-dest_files=["res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.ctex"]
+dest_files=["res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.s3tc.ctex", "res://.godot/imported/ossuant_Claws_orm.webp-988f3cc64b8cc67d36084c79b1824fb2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

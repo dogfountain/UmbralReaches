@@ -33,6 +33,9 @@ uniform vec3 vortex_dir = vec3(0.0, 1.2, -1.0);       // = the sky material's vo
 global uniform float sky_moon_glow;
 global uniform float sky_cloud_cover;
 uniform float sky_strength = 0.5;
+uniform float mirror_dye = 0.4;      // how far the mirrored sky and scene are dyed to the water's own hue (0.55 until 14 Dec)
+uniform float clear_a = 0.42;        // the body's alpha over a hand of water (the bed shows through the shallows)
+uniform float clear_depth = 1.5;     // m of water looked through at which the body has closed (0.9)
 uniform float vortex_path = 1.4;     // the vortex's glint path broken up by the ripples
 uniform float ripple = 0.16;
 uniform float fade_depth = 0.35;
@@ -226,8 +229,11 @@ vec3 night_sky(vec3 r) {
 	float v = max(dot(r, normalize(vortex_dir)), 0.0);
 	float v4 = v * v * v * v;
 	float v16 = v4 * v4;
-	col += vortex_tint * (v4 * 0.15 + v16 * v16 * vortex_path);
-	return col;
+	// the mirrored sky is the sky that is there (14 Dec, the visual audit 1: rain fell on royal-blue water under a grey deck): under
+	// cloud the vortex's glow goes and the blue greys out, as sky_cloud_cover does to the sky itself (vortex.gdshader cloud_layer)
+	col += vortex_tint * (v4 * 0.15 + v16 * v16 * vortex_path) * (1.0 - 0.85 * sky_cloud_cover);
+	float sl = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	return mix(col, vec3(sl) * vec3(0.82, 0.92, 1.12), sky_cloud_cover * 0.8);
 }
 
 #ifdef WATER_SSR
@@ -426,10 +432,18 @@ void fragment() {
 	float shore = smoothstep(0.0, shore_soft, thick);
 	// (the mirrored sky dims with the moon's light: an eclipse takes it to 0.4, a full overcast to 0.64. LL-42)
 	float sky_lit = mix(0.4, 1.0, sky_moon_glow * (1.0 - 0.6 * sky_cloud_cover));
-	EMISSION = sky_lit * night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, 0.55) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
+	// (14 Dec, the visual audit 1: the water read as opaque blue plastic. Its colour is kept (Luke, 29 Nov: "really vibrant water"); what
+	// went is what no water has: the mirror was dyed over half way to the pure hue whatever the sky (0.55 -> mirror_dye, less under
+	// cloud), the body glowed by itself whatever the moon (now x sky_lit), and it was 82 % opaque from 25 cm of water on, so no bed
+	// ever showed (see body_a below))
+	float dye = mirror_dye * (1.0 - 0.6 * sky_cloud_cover);
+	EMISSION = sky_lit * night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, dye) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
 		+ sky_lit * sky_horizon * far_sky * 0.3 * far_k
 		+ vec3(0.05, 0.07, 0.1) * clamp(abs(wade.z) * 18.0, 0.0, 1.0) * shore;     // a ring's crest catches a little sky
-	ALPHA = mix(0.0, mix(0.82, 0.97, fres), shore);
+	// the body closes with the water the eye looks through (clear over a shallow bed: the stones and the mud show near the shore,
+	// the deeps are dark); the mirror at a grazing look is whole whatever the depth
+	float body_a = mix(clear_a, 0.9, smoothstep(0.05, clear_depth, thick));
+	ALPHA = mix(0.0, mix(body_a, 0.97, fres), shore);
 #ifdef WATER_SSR
 	// (looking steeply down, fresnel leaves the reflection a tenth of the pixel at most: the march is skipped there, the sky stays)
 	if (water_q >= 1 && rk > 0.0 && ndv < 0.55) {
@@ -443,7 +457,7 @@ void fragment() {
 			float w = hit.z * rk * shore;
 			// the scene in the water: what the sky term stood for there, at the water's own fresnel, and in the water's own
 			// colour as the sky is (Luke: "really vibrant water": untinted, the mirrored trees greyed the lake where they fell)
-			vec3 tint = mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, 0.55);
+			vec3 tint = mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, dye);
 			EMISSION = mix(EMISSION, scene * tint * ssr_strength * mix(ssr_floor, 1.0, fres), w);
 		}
 	}
@@ -471,11 +485,11 @@ void fragment() {
 	foam = clamp(max(foam, max(flow_foam * 0.9, ch.z)), 0.0, 1.0) * (1.0 - far_k * 0.6);
 	vec3 fcol = mix(foam_col, hue * 0.8, 0.25);
 	ALBEDO = mix(ALBEDO, fcol * 0.5, foam);
-	EMISSION += sat * 0.02 * k * (1.0 - foam);                 // sapphire / teal body: the deeps are coloured, not black
-	EMISSION += sat * shallow * 0.03 * (1.0 - foam);           // clear shallows falling off to the dark (24 Nov review: 0.085 glowed cartoon cyan at night)
+	EMISSION += sat * 0.02 * k * (1.0 - foam) * sky_lit;       // sapphire / teal body: the deeps are coloured, not black (the moon's light in them: x sky_lit)
+	EMISSION += sat * shallow * 0.03 * (1.0 - foam) * sky_lit; // clear shallows falling off to the dark (24 Nov review: 0.085 glowed cartoon cyan at night)
 	// the river carries its teal and shows its flow from a distance: a body glow on the current and a sheen along the moving
 	// crests (29 Nov, the water review: past a few metres the Sorrow read as a dark strip, its flow and foam only up close)
-	EMISSION += sat * rv * (0.04 + 0.08 * smoothstep(0.05, 0.35, streak)) * (1.0 - foam);   // (0.016 + 0.035 first: no visible change)
+	EMISSION += sat * rv * (0.028 + 0.08 * smoothstep(0.05, 0.35, streak)) * (1.0 - foam) * sky_lit;   // (0.016 + 0.035 first: no visible change)
 	if (rk > 0.0 && shallow > 0.01) {
 		float cs = caustic(p, t) * caustic_gain * shallow;
 		EMISSION += mix(caustic_col, sat, 0.4) * cs * 0.07 * (1.0 - foam);   // (review: 0.30 drew bright cyan nets over every pool)

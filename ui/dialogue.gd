@@ -28,6 +28,7 @@ const FolkPortrait := preload("res://core/life/village/folk_portrait.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 const FaceBus := preload("res://core/face/face_bus.gd")
 const UiSound := preload("res://ui/ui_sound.gd")   ## quiet menu sounds (F)
+const StickStep := preload("res://ui/stick_step.gd")
 const VOICE_DB := -6.0                     ## the speaker's babble under the typing (SFX bus)
 
 var _font: Font
@@ -48,6 +49,7 @@ var _sub_queue: Array[String] = []
 var _sub_t := 0.0
 var _sub_tw: Tween
 var _open := false
+const BOX_HALF := 720.0                 ## the box's half width at most (_fit narrows it for a narrow window)
 var _paused_it := false
 var _was_captured := false
 var _shown := 0.0                          ## characters revealed (float, for the typewriter)
@@ -74,6 +76,7 @@ func _ready() -> void:
 			_refresh_hint())
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)                    # the choices on the left stick, once a push (14 Dec: the stick did nothing)
 	add_to_group(&"dialogue")                 # the text director asks whether a box is up
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	_root = Control.new()
@@ -85,13 +88,28 @@ func _ready() -> void:
 	_voice_p = Voice.speaker2d(self)        # plays while the box pauses the world (we are ALWAYS)
 	_root.visible = true
 	_panel.visible = false
+	Settings.changed.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+
+## The box's words follow Settings > Text Scale as it moves, and the box keeps 40 px clear of each side of a narrow window.
+## (14 Dec: the sizes were read once, at boot, and the box was 1440 wide whatever the window.)
+func _fit() -> void:
+	TextDirector.rescale(_root)                 # the mood line and the subtitle (TextDirector's ts_base)
+	_text.add_theme_font_size_override("normal_font_size", TextDirector.px(26))
+	if _open:
+		Foot.style(_hint)
+	var half := minf(BOX_HALF, (get_viewport().get_visible_rect().size.x - 80.0) * 0.5)
+	_panel.offset_left = -half
+	_panel.offset_right = half
 
 
 func _build_box() -> void:
 	_panel = PanelContainer.new()
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_panel.offset_left = -720
-	_panel.offset_right = 720
+	_panel.offset_left = -BOX_HALF
+	_panel.offset_right = BOX_HALF
 	_panel.offset_top = -330
 	_panel.offset_bottom = -40
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN      # long menus grow up, never off the screen
@@ -144,7 +162,8 @@ func _build_box() -> void:
 	name_row.add_child(banner)
 	_mood = Label.new()
 	_mood.add_theme_font_override("font", UIType.body())
-	_mood.add_theme_font_size_override("font_size", 18)
+	_mood.set_meta(&"ts_base", 18)
+	_mood.add_theme_font_size_override("font_size", TextDirector.px(18))
 	_mood.add_theme_color_override("font_color", Color(QUIET, 0.85))
 	_mood.size_flags_vertical = Control.SIZE_SHRINK_END
 	_mood.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -166,7 +185,7 @@ func _build_box() -> void:
 	col.add_child(_choices)
 	_hint = Label.new()
 	_hint.add_theme_font_override("font", UIType.body())
-	_hint.add_theme_font_size_override("font_size", 16)
+	Foot.style(_hint)
 	_hint.add_theme_color_override("font_color", Color(QUIET, 0.9))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -437,13 +456,14 @@ func choice_count() -> int:
 func _refresh_hint() -> void:
 	var k := InputSetup.live_label("interact", false, "E")
 	var esc := InputSetup.live_label("toggle_settings", false, "Esc")      # (the box closes on it)
+	var x := Foot.pad_key("interact", "X")
 	Foot.style(_hint)
 	if typing():
-		_hint.text = Foot.pick("[%s]  skip" % k, "[X]  skip")
+		_hint.text = Foot.pick("[%s]  skip" % k, "[%s]  skip" % x)
 	elif _buttons.is_empty():
-		_hint.text = Foot.pick("[%s]  continue      [%s]  leave" % [k, esc], "[X]  continue      [B]  leave")
+		_hint.text = Foot.pick("[%s]  continue      [%s]  leave" % [k, esc], "[%s]  continue      [B]  leave" % x)
 	else:
-		_hint.text = Foot.pick("[1-%d] or [%s]  choose      [%s]  leave" % [mini(_buttons.size(), 9), k, esc], "[D-pad]  move      [X]  choose      [B]  leave")
+		_hint.text = Foot.pick("[1-%d] or [%s]  choose      [%s]  leave" % [mini(_buttons.size(), 9), k, esc], "[D-pad]  move      [%s]  choose      [B]  leave" % x)
 
 
 func _mark() -> void:
@@ -495,6 +515,13 @@ func _input(event: InputEvent) -> void:
 		UiSound.play(self, "back")
 		close()
 		closed.emit()
+	elif StickStep.swallows(event):
+		pass                                   # the left stick steps the choices through StickStep (below)
+	elif event is InputEventAction and (event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up")):
+		if not _buttons.is_empty() and not typing():
+			_sel = (_sel + (1 if event.is_action_pressed("ui_down") else _buttons.size() - 1)) % _buttons.size()
+			UiSound.play(self, "move")
+			_mark()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
 		press()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:

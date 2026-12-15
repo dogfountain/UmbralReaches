@@ -704,7 +704,8 @@ func _mode_now() -> String:
 		return "danger"
 	if _weather == null or not is_instance_valid(_weather):
 		var w := get_parent().get_node_or_null("Wildlife") if get_parent() else null
-		_weather = w.get_meta("weather") if w and w.has_meta("weather") else null
+		var wm: Variant = w.get_meta("weather") if w and w.has_meta("weather") else null
+		_weather = wm if is_instance_valid(wm) else null        # (the meta can outlive its weather at a night's end)
 	var rain := Reg.rain
 	if _weather:
 		var st: Variant = _weather.get("state")

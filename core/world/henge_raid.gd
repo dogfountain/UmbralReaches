@@ -19,7 +19,7 @@ extends Node3D
 ## it; the inner henge (ThornHenge's hedge at 12.2, its menhirs and altar) stays, so the ring between it and the wall
 ## doubles (maze radii r' = 12.2 + (r - 12.2) * 2.0)
 const _RockKit := preload("res://core/world/realm/rock_kit.gd")
-const _Glow := preload("res://core/world/realm/unkindled_glow.gd")
+const Check := preload("res://core/debug/check.gd")
 const _Self := preload("res://core/world/henge_raid.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const _Kit := preload("res://core/world/realm/south_marches_kit.gd")
@@ -76,6 +76,8 @@ var _briar_tick := 0.0
 var _heart: OmniLight3D
 var _moon: SpotLight3D
 var _bowls: Array[OmniLight3D] = []
+var _bowl_fires: Array[Node3D] = []      ## each bowl's flame (DressedProps.fire_cards), shown while the room fights
+var _bowl_coal: StandardMaterial3D       ## the four coal beds' one material (dark at rest)
 var _briar_band: MeshInstance3D
 var _pulse := 0.0
 
@@ -302,7 +304,9 @@ func _build() -> void:
 ## The bramble meshes are pure GDScript (a thousand noisy tubes): built once, then read from the
 ## Realm's mesh cache (GenCache; keyed by the room's shape, rebuilt when this file changes).
 func _cached(key: String, make: Callable) -> ArrayMesh:
-	var full := "henge_raid_%s_%d" % [key, hash(Vector4(C.x, C.z, gate_a, WALL_R))]
+	# (14 Dec) the key carries the floor, the stone ring and the maze too: a room reshaped by any of them
+	# kept the old canes when only the centre, the door and the wall were keyed
+	var full := "henge_raid_%s_%d" % [key, hash([C.x, C.z, gate_a, WALL_R, FLOOR_R, STONES, STONE_R, MAZE, OPENINGS])]
 	var m := GenCache.load_mesh(full, SELF_PATH)
 	if m == null:
 		m = make.call()
@@ -626,44 +630,60 @@ func _bowls_and_lights() -> void:
 	_moon.global_position = C + Vector3(8.0, 44.0, 12.0)
 	_moon.look_at(C, Vector3.UP)
 	LightPolicy.apply_fade(_moon)
-	# fire bowls beside the inner hedge's mouths
-	var k := OssKit.new()
-	k.keep_lanes = false
+	# fire bowls beside the inner hedge's mouths: the braziers' own model (a carved pedestal, a hammered bowl on forged legs, a heap
+	# of coal: brazier.glb) in the kit's stone and iron, under the braziers' own flame. (14 Dec, the visual audit 8: three kit boxes
+	# under one additive card, burning whether or not anyone had come to fight.) Cold until the fight begins: set_mood lights them.
 	var spots: Array[Vector3] = []
 	for deg: float in OPENINGS:
 		var side := _dir(deg).cross(Vector3.UP).normalized()
 		spots.append(at_polar(deg, 14.2) + side * 3.6)
-	for p in spots:
-		k.box("stone", p + Vector3.UP * 0.5, Vector3(0.8, 1.0, 0.8), Basis.IDENTITY, true, 0.88)
-		k.box("stone", p + Vector3.UP * 1.08, Vector3(1.15, 0.16, 1.15), Basis.IDENTITY, true, 0.8)
-		k.box("iron", p + Vector3.UP * 1.22, Vector3(1.0, 0.14, 1.0), Basis.IDENTITY, false)
 	var host := Node3D.new()
 	host.name = "RaidBowls"
 	add_child(host)
-	k.commit(host, "BowlBody")
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fm.albedo_texture = _Glow.tongue()
-	fm.albedo_color = Color(1.3, 0.55, 0.2, 1.0)
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.85, 1.4)
-	qm.center_offset = Vector3(0, 0.65, 0)
+	_bowl_coal = StandardMaterial3D.new()
+	Brazier.kit_coals(_bowl_coal)
+	_bowl_coal.emission_energy_multiplier = 0.0
 	for p in spots:
-		var flame := MeshInstance3D.new()
-		flame.mesh = qm
-		flame.material_override = fm
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		host.add_child(flame)
-		flame.global_position = p + Vector3.UP * 1.27
+		var bowl := Node3D.new()
+		bowl.name = "RaidBowl"
+		host.add_child(bowl)
+		bowl.global_position = p
+		var model := Check.attach_glb(bowl, DressedProps.BRAZIER, "Model")
+		if model != null:
+			for n in model.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # (no light in the room throws one: the budget)
+				if String(mi.name).begins_with("Plinth"):
+					mi.material_override = OssKit.mat("stone")
+				elif String(mi.name).begins_with("Bowl"):
+					mi.material_override = OssKit.mat("iron")
+				elif String(mi.name).begins_with("EmberCoals"):
+					mi.material_override = _bowl_coal
+					mi.layers = Brazier.COAL_LAYER
+			var body := StaticBody3D.new()
+			body.name = "BowlBody"
+			body.collision_layer = Layers.PROPS
+			body.collision_mask = 0
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.55
+			cyl.height = 1.4
+			cs.shape = cyl
+			cs.position = Vector3(0.0, 0.7, 0.0)
+			body.add_child(cs)
+			bowl.add_child(body)
+		var fire := DressedProps.fire_cards()
+		if fire != null:
+			fire.position = Vector3(0.0, 1.62, 0.0)
+			fire.visible = false
+			bowl.add_child(fire)
+			_bowl_fires.append(fire)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.55, 0.25)
-		l.light_energy = 2.0
+		l.light_energy = 0.0
 		l.omni_range = 3.5
 		l.shadow_enabled = false
+		l.light_cull_mask &= ~Brazier.COAL_LAYER
 		l.set_meta(&"light_class", "fill")
 		host.add_child(l)
 		l.global_position = p + Vector3.UP * 2.1
@@ -741,11 +761,17 @@ func set_mood(m: String) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_heart, "light_color", col, 1.2)
 	tw.tween_property(_heart, "light_energy", e, 1.2)
-	var bowl_e: float = {"rooted": 1.2, "bloom": 2.6}.get(m, 2.0)
+	# the bowls burn while the room fights: cold at rest, their coals left glowing when it is won
+	var burning := m in ["fight", "rooted", "bloom"]
+	var bowl_e: float = float({"rooted": 1.2, "bloom": 2.6}.get(m, 2.0)) if burning else 0.0
 	var bowl_c: Color = Color(1.0, 0.3, 0.15) if m == "bloom" else Color(1.0, 0.55, 0.25)
 	for l in _bowls:
 		tw.tween_property(l, "light_energy", bowl_e, 1.2)
 		tw.tween_property(l, "light_color", bowl_c, 1.2)
+	for f in _bowl_fires:
+		f.visible = burning
+	if _bowl_coal != null:
+		tw.tween_property(_bowl_coal, "emission_energy_multiplier", Brazier.COAL_GLOW if burning else (Brazier.COAL_GLOW * 0.3 if m == "won" else 0.0), 1.2)
 	tw.tween_property(_moon, "light_energy", 0.9 if m == "bloom" else 1.6, 1.2)
 
 

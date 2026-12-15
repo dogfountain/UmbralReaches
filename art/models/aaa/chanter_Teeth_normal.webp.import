@@ -3,28 +3,30 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw2fcux7ityqo"
-path="res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.ctex"
+path.s3tc="res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.s3tc.ctex"
+path.etc2="res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "38419cb52b10d542cae54f8a3cdb656e"
+"md5": "249e7ed0442de48bae0cf4ae38728af5"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/chanter_Teeth_normal.webp"
-dest_files=["res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.ctex"]
+dest_files=["res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.s3tc.ctex", "res://.godot/imported/chanter_Teeth_normal.webp-3fc1556a0da16431745e1750dae85765.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

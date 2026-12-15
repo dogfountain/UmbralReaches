@@ -40,13 +40,14 @@ enum { IDLE, CHASE, WINDUP, STRIKE, RECOVER, DEAD, LEAP_PREP, AIRBORNE, FEINT, S
 ## ALARM_R neighbourhood awake). They leash like WoW mobs: drag one past its leash (hunt_leash, or
 ## HARD_LEASH x it for kinds with their own rules) or outrun its chase and it EVADES -- it walks home
 ## and drops its Marks and tells; its packmates reset with it. It keeps its damage (no heal at
-## home) and a blow on the way turns it back into the fight. A Tollman's bell (Enemy.toll) and a tide's hunters are exempt while they hunt.
+## home) and a blow on the way turns it back into the fight. A Tollman's bell (EnemyPack.toll) and a tide's hunters are exempt while they hunt.
 
 const StepUp := preload("res://core/enemy/step_up.gd")
 const Hints := preload("res://ui/hints.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const EnemyRest := preload("res://core/enemy/enemy_rest.gd")
 const EnemyWeak := preload("res://core/enemy/enemy_weak.gd")
+const EnemyPack := preload("res://core/enemy/enemy_pack.gd")
 const HP_BAR_SHADER := "res://core/enemy/health_bar.gdshader"
 const HP_BAR_SIZE := Vector2(0.86, 0.1)   ## metres; same value as `size` in the shader
 const HP_BAR_TRAIL_HOLD := 0.28           ## seconds the pale "just lost" strip waits before draining
@@ -64,6 +65,7 @@ const HIT_BIG := Color(1.0, 0.55, 0.3)
 
 @export var max_hp := 3
 @export var walk_speed := 3.4
+var slow_mult := 1.0                    ## (14 Dec: audit 7) slows (Afflict) multiply walk_speed at move time; they rewrote it (a rage's undone)
 @export var chase_range := 11.0
 @export var strike_range := 1.35
 @export var strike_gloom := 25.0         ## WOUNDS a landed blow deals (an old name, kept for its many readers: Gloom is never a foe's damage)
@@ -143,6 +145,8 @@ var _flesh: Array[MeshInstance3D] = []
 var _hit_fx := 0.0
 var _glint := 0.0
 var _tell_pip := false      ## the second eye-flare of a windup has fired
+var _since_knock := 1.0      ## seconds since a light blow last pushed it, at most 1 (audit 4)
+var _perch_t := 0.0          ## seconds the wanderer has stood above its reach, right over it (audit 6)
 var _dissolve := 0.0
 var _flank := 0.0            ## per-enemy approach angle so packs surround instead of queue
 var _sep := Vector3.ZERO     ## separation from packmates, refreshed at think rate
@@ -224,6 +228,10 @@ const WAIT_RING := 2.15
 const POISE_WINDOW := 2.5
 const STAGGER_CD := 3.0
 const STAGGER_TIME := 1.1
+const STRIKE_DY := 1.8         ## (14 Dec: audit 6) a blow's height reach; a wanderer above it this long ...
+const PERCH_GIVE_UP := 3.0     ## ... on a rock over it: it leashes and resets (it whiffed at his feet for ever)
+const KNOCK_SHARE := 0.15     ## (14 Dec: audit 4) of its walk, the most light blows push it a second (a held bolt pinned it)
+const WINDUP_TRACK := 0.65     ## (14 Dec: audit 8) a windup turns with the wanderer this share, then commits (before _tell_pip)
 const HunchRig := preload("res://core/enemy/hunch_rig.gd")
 const ClipRigScript := preload("res://core/enemy/clip_rig.gd")      ## (the bosses' own scripts hold the name ClipRig)
 const Synth := preload("res://core/vfx/synth.gd")
@@ -422,7 +430,10 @@ func take_hit(dmg: float, from: Node = null) -> void:
 			away = _face.global_basis.z                 # on top of the source: thrown backwards
 			away.y = 0.0
 		if away.length() > 0.05:
-			_knock = away.normalized() * knockback(dmg) / maxf(mass, 0.2)
+			var kv := knockback(dmg) / maxf(mass, 0.2)
+			if not boss and dmg < 2.0:              # (audit 4: a push at v slides v^2/28 m against the 14 m/s^2 decay)
+				kv = minf(kv, sqrt(28.0 * KNOCK_SHARE * walk_speed * _since_knock)); _since_knock = 0.0
+			_knock = away.normalized() * kv
 			if _face:
 				var loc := (_face.global_basis.inverse() * away.normalized()).normalized()
 				side = clampf(loc.x, -1.0, 1.0)
@@ -439,7 +450,8 @@ func take_hit(dmg: float, from: Node = null) -> void:
 	if casting() and cast_interruptible and _interrupts(dmg, from, weak):
 		interrupt(from)
 	_poise_dmg += dmg
-	var winding := _state == WINDUP or _state == LEAP_PREP or _state == FEINT or (_state == SPECIAL and _special_breakable())
+	# (14 Dec: audit 1) a heavy blow on a tell breaks a lesser foe only (a boss reeled 1.1 s of every 3 s): weak point, riposte, poise
+	var winding := not boss and (_state == WINDUP or _state == LEAP_PREP or _state == FEINT or (_state == SPECIAL and _special_breakable()))
 	if _stagger_cd <= 0.0 and (_poise_dmg >= poise or (dmg >= 2.0 and winding)):
 		stagger()
 	elif can_flee and not boss and not _fled and _allies >= 1 and _hp_ratio() < 0.34 and not has_meta(&"enc_hunter"):
@@ -511,6 +523,8 @@ func knockback(dmg: float) -> float:
 func stagger(extra_time := 0.0) -> void:
 	if _state == DEAD:
 		return
+	if boss:
+		_cancel_state_moves(_state)
 	_poise_dmg = 0.0
 	_stagger_cd = STAGGER_CD
 	# a boss is broken only by its weak point (its own handlers open the window), not by poise
@@ -555,7 +569,15 @@ func cancel_moves() -> void:
 	_moves.clear()
 
 
+## (14 Dec: audit 2) a boss's stagger takes back the zone its broken tell laid (the Thornwarden's pounce disc landed).
+func _cancel_state_moves(st: int) -> void:
+	for m in _moves:
+		if st in [WINDUP, LEAP_PREP, FEINT] and is_instance_valid(m) and int(m.get_meta(&"made_in", -1)) == st:
+			m.queue_free()
+
+
 func track_move(mi: MeshInstance3D) -> void:
+	mi.set_meta(&"made_in", _state)
 	var keep: Array[MeshInstance3D] = []
 	for m in _moves:
 		if is_instance_valid(m):
@@ -872,6 +894,7 @@ func _physics_process(delta: float) -> void:
 		_vb.tick(self, voice_family(), delta, _dist, boss, _state == IDLE or _state == CHASE or _state == RECOVER, _voice_pitch())
 	_poise_dmg = maxf(0.0, _poise_dmg - delta * poise / POISE_WINDOW)
 	_stagger_cd = maxf(0.0, _stagger_cd - delta)
+	_since_knock = minf(_since_knock + delta, 1.0)
 	_atk_cd = maxf(0.0, _atk_cd - delta)
 	_flee_t = maxf(0.0, _flee_t - delta)
 	_shaken_t = maxf(0.0, _shaken_t - delta)
@@ -985,6 +1008,25 @@ func _threat_node() -> Node3D:
 	return null
 
 
+## (14 Dec: code audit) what _to / _dist point at this frame: the ward or watchman while on it, else the wanderer.
+func _goal_node() -> Node3D:
+	return _threat_node() if _on_threat else _p
+
+
+## Its "front" for the circling slots: the wanderer's view, or the ward's own facing.
+func _goal_fwd(n: Node3D) -> Vector3:
+	if n == _p:
+		return Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
+	var f := -n.global_basis.z
+	f.y = 0.0
+	return f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
+
+
+## Is it going for its ward or watchman this frame rather than the wanderer (ui/threat_cues.gd reads it)?
+func on_threat() -> bool:
+	return _on_threat
+
+
 ## r36: the watchman this one fights (core/world/watch/watch.gd), while the wanderer is further than
 ## FOCUS_DROP. Its blows are counted by the watch, not by the strike (which only hurts the wanderer).
 var focus: Node3D = null
@@ -1051,15 +1093,17 @@ func _update_separation() -> void:
 ## stalled, and wiggled and hopped (the stuck nudge, still the last resort when boxed in).
 func _update_detour() -> void:
 	_detour = Vector3.ZERO
-	if _state != CHASE or _p == null or crawler or _dist < 3.0 or _dist == INF or not is_on_floor():
+	var goal := _goal_node()
+	if _state != CHASE or goal == null or crawler or _dist < 3.0 or _dist == INF or not is_on_floor():
 		_detour_side = 0.0
 		if _nav != null:
 			_nav.reset()
 		return
 	var space := get_world_3d().direct_space_state
 	# the baked mesh when the straight line is walled or progress has stopped (NavAssist); else the
-	# local wall-following below
-	var corner := _nav_point(false, _p.global_position, not _waiting)
+	# local wall-following below. (14 Dec: code audit) the goal is what _to points at: a ward-foe pathed to
+	# the wanderer while it walked at the ward, so its corners and its balked leash read the wrong line.
+	var corner := _nav_point(false, goal.global_position, not _waiting)
 	if corner != Vector3.INF:
 		var cd := corner - global_position
 		cd.y = 0.0
@@ -1108,7 +1152,7 @@ func _nav_point(home_leg: bool, goal: Vector3, moving: bool) -> Vector3:
 		else:
 			_nav = nav
 	var dt := 1.0 / think_hz
-	nav.watch(global_position, dt, walk_speed, moving)
+	nav.watch(global_position, dt, walk_speed * slow_mult, moving)
 	var up := Vector3.UP * 1.2
 	var blocked := NavAssist.line_blocked(get_world_3d().direct_space_state, global_position + up, goal + up, get_rid())
 	var corner := nav.next_point(global_position, goal, blocked, dt)
@@ -1234,8 +1278,8 @@ func _think() -> void:
 				# a planted ward is a siege, not a sanctuary: they wait at its edge for it to fade (and at a fire's, struck from it)
 				_waiting = true
 				_circle(dist)
-			elif dist > chase_range * (4.0 if _hunt_t > 0.0 else (2.0 if _ward_engaged() or _rally_t > 0.0 else 1.2)) \
-					or from_home > hunt_leash * (3.0 if _hunt_t > 0.0 else (1.5 if _rally_t > 0.0 else 1.0)) or _lit_t > 2.5 or (_nav != null and _nav.balked()):
+			elif dist > _chase_reach() \
+					or from_home > _leash_now() or _lit_t > 2.5 or (_nav != null and _nav.balked()):
 				# out of range, leashed, or the player is sheltering in light: walk home and stay calm
 				# a while, instead of re-aggroing next tick and milling at the light's edge
 				_calm_t = 3.5 if _lit_t > 2.5 else (5.0 if _nav != null and _nav.spend_balk() else 0.8)
@@ -1250,6 +1294,11 @@ func _think() -> void:
 				_circle(dist)
 				if boss:
 					_wish = Vector3.ZERO             # a great one stands its breath where it struck (it looped blow on blow: audit EN-13)
+			elif _perched(dist):                    # (14 Dec: audit 6) out of its reach: it circles, then leashes and resets
+				_waiting = true
+				_circle(dist)
+				if _perch_t >= PERCH_GIVE_UP:
+					_perch_t = 0.0; _begin_evade()
 			elif dist <= strike_range and _take_token():
 				_waiting = false
 				_face_dir = to / maxf(dist, 0.001)
@@ -1277,7 +1326,8 @@ func _think() -> void:
 			pass
 		WINDUP:
 			_wish = Vector3.ZERO
-			_face_dir = to / maxf(dist, 0.001)
+			if _state_t < _cur_windup * WINDUP_TRACK:
+				_face_dir = to / maxf(dist, 0.001)   # (14 Dec: audit 8) it tracks, then commits its last 35%
 			if dist > strike_range + 2.0:
 				_set_state(CHASE)
 			elif _state_t >= _cur_windup:
@@ -1298,7 +1348,7 @@ func _think() -> void:
 			_feinted = false
 			if _state_t >= recover_time:
 				_atk_cd = attack_gap * randf_range(0.8, 1.3)
-				_set_state(CHASE if dist <= chase_range and from_home <= hunt_leash else IDLE)
+				_set_state(CHASE if dist <= _chase_reach() and from_home <= _leash_now() else IDLE)
 
 
 func _move(delta: float) -> void:
@@ -1308,7 +1358,7 @@ func _move(delta: float) -> void:
 	if _ballistic:
 		_move_ballistic(delta)
 		return
-	var pace := walk_speed * (1.15 if _rally_t > 0.0 else 1.0) * (1.1 if _flee_t > 0.0 else 1.0) * (EVADE_PACE if _evading else 1.0)
+	var pace := walk_speed * slow_mult * (1.15 if _rally_t > 0.0 else 1.0) * (1.1 if _flee_t > 0.0 else 1.0) * (EVADE_PACE if _evading else 1.0)
 	var steer := _wish * pace
 	if _state == SPECIAL:
 		velocity.x = _drive.x + _knock.x
@@ -1339,7 +1389,7 @@ func _move(delta: float) -> void:
 				var side := Vector3(-_wish.z, 0.0, _wish.x)
 				if int(_stuck_t * 3.0) % 2 == 1:
 					side = -side
-				steer = (_wish * 0.4 + side).normalized() * walk_speed
+				steer = (_wish * 0.4 + side).normalized() * walk_speed * slow_mult
 				if is_on_floor() and _stuck_t < 0.9:
 					velocity.y = 2.2                 # a hop or two, then it only sidesteps until NavAssist lets the chase go (it hopped 3 a second: EN-14)
 		else:
@@ -1347,7 +1397,7 @@ func _move(delta: float) -> void:
 	else:
 		_stuck_t = 0.0
 	if steer.length_squared() > 0.01:
-		steer += _sep * walk_speed
+		steer += _sep * walk_speed * slow_mult
 	if steer.length_squared() > 0.01 and not boss and not _evading and StepUp.ledge(self, steer):
 		steer = Vector3.ZERO                         # a lip it won't walk off after you (EN-14); going home it does (30 Nov)
 	velocity.x = steer.x + _knock.x
@@ -1416,7 +1466,7 @@ func _move_ballistic(delta: float) -> void:
 		var reach := _p.global_position - global_position
 		if reach.length_squared() < 1.7 * 1.7 and _strike_clear(_p):
 			_pounced = true
-			if _p.is_evading():
+			if _p.is_evading(global_position):     # (14 Dec: audit 5) a melee blow: a parry from the front turns it
 				_p.on_evaded(self)
 			else:
 				_p.take_wound(strike_gloom * dmg_mult, global_position)
@@ -1721,8 +1771,8 @@ func _resolve_strike() -> void:
 	var d := to.length()
 	var fwd := Vector3(-_face.global_basis.z.x, 0.0, -_face.global_basis.z.z) if _face else (to / maxf(d, 0.001))
 	var in_cone := d < 0.6 or fwd.normalized().dot(to / maxf(d, 0.001)) >= cos(deg_to_rad(strike_arc))
-	if d <= strike_range + 0.45 and in_cone and absf(dy) < 1.8 and _strike_clear(_p):
-		if _p.is_evading():
+	if d <= strike_range + 0.45 and in_cone and absf(dy) < STRIKE_DY and _strike_clear(_p):
+		if _p.is_evading(global_position):         # (14 Dec: audit 5) a melee blow: a parry from the front turns it
 			_p.on_evaded(self)
 		else:
 			_p.take_wound(strike_gloom * dmg_mult, global_position)
@@ -1782,7 +1832,8 @@ func _release_token() -> void:
 ## Waiting for an opening: circle the player at WAIT_RING, drifting round (and switching
 ## direction now and then), so the pack surrounds you instead of queueing behind the attacker.
 func _circle(dist: float) -> void:
-	if _p == null or dist < 0.05:
+	var goal := _goal_node()                     # (14 Dec: code audit) the ward when on it: it circled the wanderer's spot
+	if goal == null or dist < 0.05:
 		_wish = Vector3.ZERO
 		return
 	var dir := _to / dist
@@ -1791,25 +1842,25 @@ func _circle(dist: float) -> void:
 	if role == &"flanker":
 		# work round to your side (not behind: the camera could not show it), where the screen
 		# edge and the growl still tell you it is there
-		var fwd := Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
+		var fwd := _goal_fwd(goal)
 		var bearing := -dir
 		var side := signf(fwd.cross(bearing).y)
 		if side == 0.0:
 			side = 1.0
 		var want := fwd.rotated(Vector3.UP, side * deg_to_rad(80.0))
-		var tgt := _p.global_position + want * ring
+		var tgt := goal.global_position + want * ring
 		var tangent0 := Vector3(-dir.z, 0.0, dir.x)
 		_orbit = 1.0 if tangent0.dot(tgt - global_position) >= 0.0 else -1.0
 		drift = 0.15 if bearing.dot(want) > 0.93 else 0.9
-	elif role != &"swarm" and _p != null:
+	elif role != &"swarm":
 		# flank slots: five bearings on a 250 degree fan (front and flanks, none behind), drifting slowly; steer to yours, hold it
-		var fwd2 := Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
+		var fwd2 := _goal_fwd(goal)
 		var slot := float(get_instance_id() % 5) / 4.0 - 0.5
 		var want_a := slot * deg_to_rad(250.0) + sin(Time.get_ticks_msec() * 0.00035 +float(get_instance_id() % 7)) * deg_to_rad(18.0)
 		var want2 := fwd2.rotated(Vector3.UP, want_a)
 		var bearing2 := -dir
 		var tangent2 := Vector3(-dir.z, 0.0, dir.x)
-		_orbit = move_toward(_orbit, 1.0 if tangent2.dot(_p.global_position + want2 * ring - global_position) >= 0.0 else -1.0, 0.3)     # turns round over ~0.7 s, never flips
+		_orbit = move_toward(_orbit, 1.0 if tangent2.dot(goal.global_position + want2 * ring - global_position) >= 0.0 else -1.0, 0.3)     # turns round over ~0.7 s, never flips
 		drift = lerpf(0.8, 0.12, smoothstep(0.85, 0.97, bearing2.dot(want2)))
 	elif randf() < 0.02:
 		_orbit = -_orbit
@@ -2021,6 +2072,22 @@ func _hold_post(from_home: float) -> void:
 	_wish = _home_dir()
 
 
+## (14 Dec: audit 3) the one leash and chase reach of CHASE and RECOVER's end (RECOVER's bare hunt_leash dropped a hunt).
+func _leash_now() -> float:
+	return hunt_leash * (3.0 if _hunt_t > 0.0 else (1.5 if _rally_t > 0.0 else 1.0))
+
+
+func _chase_reach() -> float:
+	return chase_range * (4.0 if _hunt_t > 0.0 else (2.0 if _ward_engaged() or _rally_t > 0.0 else 1.2))
+
+
+## The wanderer right over (or under) it past STRIKE_DY: counts _perch_t up. Bosses keep their own answers.
+func _perched(dist: float) -> bool:
+	var up := not boss and not _on_threat and _p != null and dist <= strike_range + 1.5 and absf(_p.global_position.y - global_position.y) >= STRIKE_DY
+	_perch_t = _perch_t + 1.0 / think_hz if up else 0.0
+	return up
+
+
 func _home_planar() -> float:
 	if home == Vector3.ZERO:
 		return 0.0
@@ -2108,45 +2175,16 @@ func _tick_bar_poise() -> void:
 
 ## A packmate fell within 14 m: the survivors take note.
 func _tell_fallen() -> void:
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var en := node as Enemy
-		if en != null and en != self and en.is_alive() and not en.boss and en.global_position.distance_squared_to(global_position) < 196.0:
-			en._ally_fell()
+	EnemyPack.tell_fallen(self)
 
 
-## Two falls in a few seconds (each counts 1, draining at 0.12/s) and it pulls back to the pack's
-## middle, on the far side from you, faces you there for REGROUP seconds, then comes again rallied.
-## Not the hunters of a tide, the named, the guardians, a swarm or one already hurt into fleeing.
+## Two falls in a few seconds and it pulls back to the pack's middle for REGROUP seconds (EnemyPack.ally_fell).
 const REGROUP := 2.4
 
 
 func _ally_fell() -> void:
-	_fallen += 1.0
-	if _fallen < 1.9 or _regrouped or _state != CHASE or _flee_t > 0.0 or role == &"swarm" or _p == null or _dist > 14.0 \
-			or has_meta(&"enc_hunter") or has_meta(&"elite_id") or has_meta(&"guardian_id"):
+	if not EnemyPack.ally_fell(self):
 		return
-	var c := Vector3.ZERO
-	var n := 0
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var en := node as Enemy
-		if en != null and en.is_alive() and not en.boss and en.global_position.distance_squared_to(global_position) < 196.0:
-			c += en.global_position
-			n += 1
-	if n < 2:
-		return                                    # nobody to regroup with: it fights on
-	c /= float(n)
-	var away := c - _p.global_position
-	away.y = 0.0
-	_regroup_at = c + (away.normalized() * 3.5 if away.length() > 0.1 else Vector3.ZERO)
-	_regrouped = true
-	_regroup_t = REGROUP
-	_combo_left = 0
-	_release_token()
-	var now := Time.get_ticks_msec()
-	for a: Array in _alarms:
-		if now - int(a[1]) < 3000 and (a[0] as Vector3).distance_to(global_position) < ALARM_R:
-			return
-	_push_alarm(global_position, now)             # one of them howls the regroup
 	if _rig and _rig.has_method("howl"):
 		_rig.call("howl", 0.7)
 	say("alert", global_position + Vector3.UP * 1.4, -1.0, _voice_pitch() * 0.9)
@@ -2167,24 +2205,6 @@ func is_regrouping() -> bool:
 	return _regroup_t > 0.0
 
 
-## A Tollman's bell (or anything else that raises the dark): every one of ours within `r` of `at`
-## wakes, comes for the wanderer and hunts past its leash for a while. Returns how many answered.
-static func toll(tree: SceneTree, at: Vector3, r: float, by: Node = null) -> int:
-	var n := 0
-	for node in tree.get_nodes_in_group(Groups.ENEMY):
-		var en := node as Enemy
-		if en == null or en == by or not en.is_alive() or en.boss or en._evading or en.global_position.distance_to(at) > r:
-			continue
-		en.wake()
-		en._calm_t = 0.0
-		en._hunt_t = maxf(en._hunt_t, 14.0)
-		en._rally_t = maxf(en._rally_t, 6.0)
-		if en._state == IDLE:
-			en._set_state(CHASE)
-		n += 1
-	return n
-
-
 # --- r33: casts, interrupts, leash/evade, pulls, patrols and what the HUD reads --------------------
 
 ## Start a cast the HUD can show. `bound` (default): it lives in the current state and ends with it
@@ -2203,8 +2223,7 @@ func begin_cast(n: String, time: float, interruptible := true, bound := true, do
 	_cast_bound = _state if bound else -1
 	_cast_done = done
 	_cast_cut = false
-	if Events.has_signal(&"enemy_cast_started"):
-		Events.emit_signal(&"enemy_cast_started", self, n, cast_time, interruptible)
+	Events.enemy_cast_started.emit(self, n, cast_time, interruptible)      # (14 Dec: typed emit)
 
 
 func casting() -> bool:
@@ -2235,8 +2254,7 @@ func _finish_cast(interrupted: bool, hooks := true) -> void:
 	cast_name = ""
 	_cast_done = Callable()
 	_cast_bound = -1
-	if Events.has_signal(&"enemy_cast_ended"):
-		Events.emit_signal(&"enemy_cast_ended", self, n, interrupted)
+	Events.enemy_cast_ended.emit(self, n, interrupted)
 	if not hooks:
 		return
 	if interrupted:
@@ -2315,20 +2333,7 @@ func _begin_evade() -> void:
 		_danger.queue_free()
 	if _hp_ratio() < 0.999 or _home_planar() > 3.0:
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.4), "evade", EVADE_COL)
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var en := node as Enemy
-		if en == null or en == self or en.boss or en._evading or not en.is_alive() or en.home == Vector3.ZERO:
-			continue
-		# packmates out of the fight with it reset too (one still at your throat fights on)
-		if en._state == IDLE or en.home.distance_squared_to(home) >= PACK_LINK * PACK_LINK or not en._leashed() \
-				or en._hunt_t > 0.0:
-			continue
-		# r35: its own _dist is refreshed at think rate (10 Hz), so a leader evading between two of a
-		# mate's thinks saw the mate still "near" a wanderer who had long gone, and the mate hunted on
-		# alone (zz/enemies_r33 "its packmate resets with it"). Measure now.
-		en._cache_player()
-		if en._dist > en.chase_range:
-			en._set_state(IDLE)                  # its _set_state starts its own evade
+	EnemyPack.reset_with(self)                   # its pack resets with it (enemy_pack.gd)
 
 
 func _tick_evade() -> void:
@@ -2374,15 +2379,8 @@ func _leash_check() -> void:
 
 ## A pull is the whole camp: packmates whose home is within PACK_LINK of ours come too.
 func _pull_pack() -> void:
-	if not _leashed():
-		return
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var en := node as Enemy
-		if en == null or en == self or en.boss or en._evading or en._state != IDLE or en.home == Vector3.ZERO:
-			continue
-		if en.home.distance_squared_to(home) < PACK_LINK * PACK_LINK and en.process_mode != Node.PROCESS_MODE_DISABLED:
-			en._hunt_t = maxf(en._hunt_t, _hunt_t)     # shot from afar: the whole camp hunts the shooter
-			en.alerted(self)
+	if _leashed():
+		EnemyPack.pull(self)
 
 
 ## Bound to a home at all? Not bosses, a tide's hunters, or a boss's adds (meta "no_leash").

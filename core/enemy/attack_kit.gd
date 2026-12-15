@@ -28,6 +28,7 @@ static var _glob_tints := {}                    ## r34: colour (html) -> SphereM
 static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) -> MeshInstance3D:
 	if e == null or not e.is_inside_tree():
 		return null
+	gloom *= e.dmg_mult                          # (14 Dec: audit 17) the maker's ramp (an act's, a new game's), as BossKit.zone and every strike
 	var col: Color = opts.get("color", RED)
 	var o := opts.duplicate()
 	o["color"] = col

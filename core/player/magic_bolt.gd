@@ -376,8 +376,17 @@ func _blast(at: Vector3, radius: float) -> void:
 	q.collide_with_areas = true
 	q.collide_with_bodies = true
 	_splash = true
+	# (14 Dec: audit 16) the blast does not reach through a wall: a ray on WORLD from just off the struck face (so the
+	# face itself does not count) to each body. A bolt into one side of a wall hit the pack behind it
+	var from := at + _hit_normal * 0.15
 	for hit in space.intersect_shape(q, 16):
-		_apply_hit(hit.get("collider"))
+		var c := hit.get("collider") as Node3D
+		if c == null:
+			continue
+		var rq := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3.UP * 0.8, Layers.WORLD)
+		if not space.intersect_ray(rq).is_empty():
+			continue
+		_apply_hit(c)
 	_splash = false
 
 

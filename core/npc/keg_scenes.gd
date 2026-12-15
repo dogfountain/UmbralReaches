@@ -228,7 +228,7 @@ func _bark(s: String, who: Node3D) -> void:
 	var p := _player()
 	if p == null or not is_instance_valid(who) or p.global_position.distance_to(who.global_position) > 7.5:
 		return
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var ui: Variant = story.get("ui") if story else null
 	if ui and is_instance_valid(ui) and not bool((ui as Object).call("is_open")) and not bool((ui as Object).call("narrating")):
 		(ui as Object).call("narrate", [s])

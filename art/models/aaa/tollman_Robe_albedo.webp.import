@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b16fcpkq1avng"
-path="res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.ctex"
+path.s3tc="res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.s3tc.ctex"
+path.etc2="res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c2651d538f7859b6bd04f5ab9e731a6c"
+"md5": "d828e95324712f155919975a3c9d9ba8"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/tollman_Robe_albedo.webp"
-dest_files=["res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.ctex"]
+dest_files=["res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.s3tc.ctex", "res://.godot/imported/tollman_Robe_albedo.webp-1e7d16ad76bb4993260e017ae59a80f8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

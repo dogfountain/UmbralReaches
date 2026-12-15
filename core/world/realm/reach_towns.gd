@@ -299,6 +299,11 @@ static func _add_near(merge: Dictionary, m: Mesh, xf: Transform3D, part := "near
 		var mat := m.surface_get_material(i)
 		var st: SurfaceTool = near.get(mat)
 		if st == null:
+			if mat != null and mat.resource_name == "RT_Plaster":
+				# (15 Dec, the visual audit of 14 Dec, item 22: the half-timber's infill is a 512 px map of black speckle and brown stains, and
+				# under the moon every panel was dark blots.) Half its contrast, and a grain near the eye (cover_master.gdshader).
+				mat.set_meta(&"cover_calm", 0.5)
+				mat.set_meta(&"cover_micro", 1.0)
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st.set_material(mat)

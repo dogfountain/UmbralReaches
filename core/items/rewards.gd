@@ -21,7 +21,9 @@ func _on_boss_slain(id: String) -> void:
 
 
 func _on_enemy_killed(e: Node) -> void:
-	if not e.has_meta(&"boss_id"):
+	# (14 Dec: audit 11) a summoned add (a brood's mites, a boss's wave: BossKit `summoned_by`) pays no ash: a Brood
+	# Mother left to hatch was an ash farm
+	if not e.has_meta(&"boss_id") and not e.has_meta(&"summoned_by"):
 		Travel.give("grave_ash", ItemDB.ASH_PER_ELITE if e.has_meta(&"elite_id") or e.has_meta(&"guardian_id") else ItemDB.ASH_PER_KILL, false, false)
 		Travel.save_lazy()
 

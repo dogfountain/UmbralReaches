@@ -23,6 +23,18 @@ static func leave(own_action := "", own_key := "") -> String:
 	return "[Esc] leave"
 
 
+## An action's pad button as the Xbox word pick() then turns into the pad in hand's ("X" for Kindle / Talk / Use, or what it
+## is rebound to). Not live_label(action, true): that is already in the pad's words, and pick() would turn a Nintendo "Y"
+## into an "X" a second time. `xbox` when nothing plain is bound. (14 Dec: the feet wrote [X] whatever the binding.)
+static func pad_key(action: String, xbox: String) -> String:
+	var ev := InputSetup.first_event(action, "pad")
+	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device != InputSetup.LAYER_DEVICE:
+		return String(InputSetup.PAD_NAMES.get((ev as InputEventJoypadButton).button_index, xbox))
+	if ev is InputEventJoypadMotion:
+		return "LT" if (ev as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_LEFT else "RT"
+	return xbox
+
+
 ## "[Q] [E] page" or "[LB] [RB] page".
 static func page() -> String:
 	return KeyCap.pad_text("[LB] [RB] page") if Settings.using_pad else "[Q] [E] page"

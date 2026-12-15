@@ -18,6 +18,9 @@ extends Node
 ## The menu layer's bindings are pad buttons on this device id: no pad reports it, so the InputMap only matches them when
 ## InputSetup re-sends a press made while the hold is down (_layer_input).
 const LAYER_DEVICE := 60
+## A plain pad binding matches every pad (InputMap's all-devices id). (14 Dec: they were device 0, the default, so a pad
+## the OS numbered 1, or a second one after an unplug, moved the wanderer by stick and pressed nothing at all.)
+const ANY_DEVICE := -1
 ## The actions whose pad binding is a chord with the hold (the menus a pad used to reach on the d-pad, and the ones it
 ## could not reach at all).
 const LAYER_ACTIONS := ["inventory", "codex", "quest_log", "kindling", "world_map", "mount", "tally", "photo", "gear"]
@@ -25,6 +28,13 @@ const LAYER_ACTIONS := ["inventory", "codex", "quest_log", "kindling", "world_ma
 const LAYER_HOLD := "show_objective"
 
 var _layer_on := false
+## The presses a menu closes on (A / Space ends a talk, B backs out of a page, a click on Close) are the menu's: a menu closes
+## and unpauses inside the press, and the wanderer's next tick read it again as a hop, a roll or a bolt (the probe of 14 Dec
+## showed the hop and the roll). On the first physics tick after any pause these let go if they were pressed just then; this
+## autoload ticks before the night's nodes, so nothing reads them.
+const UNPAUSE_SWALLOW := ["jump", "dodge", "slide", "staff_strike", "interact", "lock_on", "target_next", "mount", "guard",
+	"skill_bolt", "skill_lance", "skill_nova", "skill_ward", "skill_step"]
+var _was_paused := false
 var _layer_stripped: Array = []                     ## [action, event] taken out of the InputMap while the hold is down
 
 
@@ -52,11 +62,15 @@ func _ready() -> void:
 	_button("skill_step", JOY_BUTTON_Y)
 	_keys("slide", [KEY_CTRL])
 	_button("slide", JOY_BUTTON_B)                   # B is the dodge too: at a run the press slides, else it rolls (Player)
-	_keys("toggle_grade", [KEY_F1])
+	_keys("toggle_grade", [KEY_F1])                  # a dev key: hides the grade for the run (Zone.dev_keys; not saved)
 	_keys("toggle_debug", [KEY_F3])
 	_keys("fullscreen", [KEY_F11])
 	_keys("render_scale", [KEY_F4])
 	_keys("toggle_settings", [KEY_F2, KEY_ESCAPE])
+	# the menus' cursor on W / S as their feet say (14 Dec: only the arrows moved it; the world is paused under a menu, so W /
+	# S never reach both). Fullscreen's Mac chord, Ctrl + Cmd + F, is read by the Zone (an F binding would cast the Ward).
+	_keys("ui_up", [KEY_W])
+	_keys("ui_down", [KEY_S])
 	_keys("benchmark", [KEY_F8])
 	# (30 Nov, UI-26: the empty "release_mouse" action is gone; nothing tests it. Esc frees the mouse through the pause menu.)
 	_mouse("lock_on", MOUSE_BUTTON_MIDDLE)          # agent C: target lock (pad: right stick click)
@@ -110,7 +124,10 @@ func _ready() -> void:
 	_keys("codex", [KEY_J])
 	_keys("tally", [KEY_P])                         # the Count: what the night has cost (ui/tally_panel.gd); P (B is the rebind test's free key)
 	_layer("tally", JOY_BUTTON_B)
-	_keys("photo", [KEY_F12])                       # photo mode (core/story/photo_mode.gd); F12, the screenshot key (P is the Count)
+	# photo mode (core/story/photo_mode.gd); F12, the screenshot key (P is the Count). An Apple keyboard's F12 is the volume
+	# (fn + F12 reaches it), so the full stop takes it too, first on a Mac so the prompts name it (14 Dec: every letter is
+	# taken but B and Z, which the rebind test keeps free).
+	_keys("photo", [KEY_PERIOD, KEY_F12] if OS.get_name() == "macOS" else [KEY_F12, KEY_PERIOD])
 	_layer("photo", JOY_BUTTON_A)
 	_layer("codex", JOY_BUTTON_DPAD_DOWN)
 	_keys("show_objective", [KEY_Y])                 # hold to see the objective (it shows for 6 s when it changes, then hides)
@@ -124,7 +141,7 @@ func _ready() -> void:
 
 
 ## The actions the Controls page lets the player rebind: [label, action]. The pause menu (Esc / F2 / Menu) and the
-## developer keys (F4, F8) are fixed.
+## developer keys (F1, F4, F8: a -- --dev run's, Zone.dev_keys) are fixed.
 const REBINDABLE := [
 	["Move Forward", "move_forward"], ["Move Back", "move_back"], ["Move Left", "move_left"], ["Move Right", "move_right"],
 	["Sprint", "sprint"], ["Jump", "jump"], ["Slide", "slide"], ["Dodge Roll", "dodge"],
@@ -133,7 +150,7 @@ const REBINDABLE := [
 	["Skill 1 (Bolt)", "skill_bolt"], ["Skill 2 (Lance)", "skill_lance"], ["Skill 3 (Nova)", "skill_nova"],
 	["Skill 4 (Ward)", "skill_ward"], ["Skill 5 (Step)", "skill_step"],
 	["Show Objective (Hold)", "show_objective"], ["Character", "inventory"], ["Gear", "gear"], ["Kindling", "kindling"], ["Journal", "codex"], ["The Count", "tally"], ["Photo Mode", "photo"], ["Tasks", "quest_log"], ["World Map", "world_map"], ["Minimap", "minimap"],
-	["Fullscreen", "fullscreen"], ["Colour Grade", "toggle_grade"], ["Stats Overlay", "toggle_debug"],
+	["Fullscreen", "fullscreen"], ["Stats Overlay", "toggle_debug"],
 ]
 ## Keys the menus read themselves (pages Q / E, the character screen's tabs 1-5, the cursor on W / S and the arrows, the
 ## Gear page's U Y R X F V): refused for an action that does not already have them by default, so a rebind cannot make a
@@ -144,9 +161,9 @@ const MENU_KEYS := [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_W, KEY_
 ## The pad's menu buttons (LB and RB page, the d-pad moves the cursor): refused for an action that does not ship with them, as the
 ## keyboard's menu keys are (Menu is fixed already: it opens Settings).
 const MENU_PAD := [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
-## Keys that cannot be bound: Esc and F2 open the pause menu (Esc cancels the rebind itself); F4 and F8 are the developer
-## keys (render scale, benchmark). (30 Nov: F9 was reserved for nothing; F4 added for UI-19.)
-const RESERVED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_F4, KEY_F8]
+## Keys that cannot be bound: Esc and F2 open the pause menu (Esc cancels the rebind itself); F1, F4 and F8 are the
+## developer keys (grade, render scale, benchmark). (30 Nov: F9 was reserved for nothing; F4 added for UI-19. 14 Dec: F1.)
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_F1, KEY_F2, KEY_F4, KEY_F8]
 
 var _defaults: Dictionary = {}                      ## action -> its events as InputSetup defined them
 
@@ -185,8 +202,7 @@ static func event_from(d: Variant) -> InputEvent:
 				return null
 			var b := InputEventJoypadButton.new()
 			b.button_index = code as JoyButton
-			if int(dd.get("l", 0)) == 1:
-				b.device = LAYER_DEVICE                  # a menu-layer chord (the hold + this button)
+			b.device = LAYER_DEVICE if int(dd.get("l", 0)) == 1 else ANY_DEVICE     # a menu-layer chord (the hold + this button)
 			return b
 		"axis":                                        # a trigger (the sticks stay the move and the look)
 			if code != JOY_AXIS_TRIGGER_LEFT and code != JOY_AXIS_TRIGGER_RIGHT:
@@ -194,6 +210,7 @@ static func event_from(d: Variant) -> InputEvent:
 			var a := InputEventJoypadMotion.new()
 			a.axis = code as JoyAxis
 			a.axis_value = 1.0
+			a.device = ANY_DEVICE
 			return a
 	return null
 
@@ -307,6 +324,9 @@ func rebind(action: String, slot: String, ev: InputEvent) -> String:
 			return "%s is the hold for the menus." % event_name(jb)
 		jb.device = LAYER_DEVICE
 		ev = jb
+	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+		ev = ev.duplicate() as InputEvent
+		ev.device = ANY_DEVICE                         # the pad pressed on the Controls page is not the only pad it binds
 	var why := refusal(action, ev)
 	if why != "":
 		return why
@@ -520,6 +540,15 @@ func _input(event: InputEvent) -> void:
 	Input.parse_input_event.call_deferred(chord)     # (deferred: not sent from inside this event's own dispatch)
 
 
+func _physics_process(_dt: float) -> void:
+	var paused := get_tree().paused
+	if _was_paused and not paused:
+		for a: String in UNPAUSE_SWALLOW:
+			if InputMap.has_action(a) and Input.is_action_just_pressed(a):
+				Input.action_release(a)
+	_was_paused = paused
+
+
 func _layer_set(on: bool) -> void:
 	if on == _layer_on:
 		return
@@ -574,6 +603,7 @@ func _button(action: String, button: JoyButton) -> void:
 	_ensure(action)
 	var e := InputEventJoypadButton.new()
 	e.button_index = button
+	e.device = ANY_DEVICE
 	if not InputMap.action_has_event(action, e):
 		InputMap.action_add_event(action, e)
 
@@ -591,5 +621,6 @@ func _axis(action: String, axis: JoyAxis, direction: float) -> void:
 	var e := InputEventJoypadMotion.new()
 	e.axis = axis
 	e.axis_value = direction
+	e.device = ANY_DEVICE
 	if not InputMap.action_has_event(action, e):
 		InputMap.action_add_event(action, e)

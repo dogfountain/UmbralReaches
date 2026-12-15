@@ -329,12 +329,13 @@ static func _base(x: float, z: float, bw: PackedFloat32Array, river := true) -> 
 	var gully := _n_gully.get_noise_2d(x, z)            # ridged: sharp spurs between gullies
 	var h := preload("res://core/world/realm/realm_landscape.gd").relief(x, z, m, bw)      # the open country's swells and dales
 	h = preload("res://core/world/realm/realm_landscape.gd").micro(x, z, h, bw) if calm > 0.99 else h      # the plain's mounds and dips
-	h += roll * amp_roll * calm
-	h += (ridge + 0.25) * (hill * 3.6 + mountain * lerpf(9.0, 4.5, smoothstep(14.0, 60.0, out)))      # the range beyond the edge: massive, not spiked
-	h += (gully + 0.3) * (hill * 1.3 + mountain * 2.5 + 0.35 * bw[1] + 0.15 * bw[4])
+	var chalk := preload("res://core/world/realm/realm_landscape.gd").chalk(x, z)      # 1 on the Southern Downs: rolling chalk (15 Dec: a quarter of the crests, half the gullies, no ledges)
+	h += roll * amp_roll * calm + preload("res://core/world/realm/realm_landscape.gd").range_rise(x, z, out)      # (and the range beyond the edge stands in massifs)
+	h += (ridge + 0.25) * (hill * 3.6 * (1.0 - 0.75 * chalk) + mountain * lerpf(9.0, 4.5, smoothstep(14.0, 60.0, out)))      # the range beyond the edge: massive, not spiked
+	h += (gully + 0.3) * (hill * 1.3 * (1.0 - 0.5 * chalk) + mountain * 2.5 + 0.35 * bw[1] + 0.15 * bw[4])
 	h += fine * (0.09 + 0.12 * bw[2] + 0.1 * bw[1]) * calm
 	# strata: hills break into soft ledges (bench + riser) so rock shows on the risers
-	var strat := clampf(hill + mountain, 0.0, 1.0) * (1.0 - bw[2])
+	var strat := clampf(hill + mountain, 0.0, 1.0) * (1.0 - bw[2]) * (1.0 - chalk)
 	if strat > 0.0:
 		var stp := lerpf(2.2, 4.0, _n_step.get_noise_2d(x, z) * 0.5 + 0.5)
 		var t := h / stp + _n_step.get_noise_2d(z * 1.7, x * 1.7) * 0.35

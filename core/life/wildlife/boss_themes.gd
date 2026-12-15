@@ -24,6 +24,10 @@ const VERSION := 1
 const IDS := ["thornwarden", "bone_abbot", "ascended_warden", "r37_anchoress", "r37_hierarch"]
 const LAST_PHASE := {"thornwarden": 3, "bone_abbot": 4, "ascended_warden": 3, "r37_anchoress": 3, "r37_hierarch": 3}
 const DB := -7.0                    ## the theme under the fight (on the Score bus: its slider and the Music slider sit on top)
+## 14 Dec, checked against the composed stems (art/audio/music/boss_*): `base` is mastered at -17 LUFS where basis.md asks -23 for a
+## boss, so -6 dB here would put it on that target as written, and it plays on the same bus and gain as the suites (STEM_DB 0, the
+## explore bed at -30.9 LUFS): base -17 - 7 = -24, the bed's -30.9 + 7 LU; `high` (-19 to -25) adds ~1.3 LU at the last phase (-22.7).
+## The 7 LU lift over the bed is the basis's suite -30 / boss -23 spread, so -7 stays (-13 would sit the fight at the bed's level).
 const FADE_IN := 2.5
 const FADE_OUT := 3.5
 const REACH := 70.0                 ## the theme holds while the boss stands this near
@@ -47,11 +51,9 @@ func _ready() -> void:
 	add_to_group(&"boss_themes")
 	_base = _player("ThemeBase")
 	_high = _player("ThemeHigh")
-	if Events.has_signal("boss_engaged"):
-		Events.boss_engaged.connect(_on_engaged)
+	Events.boss_engaged.connect(_on_engaged)                  # (14 Dec: typed, no has_signal guards)
 	Events.hollowed.connect(func() -> void: _want = 0.0)       # fall in the fight and the theme fades now, not after the teleport
-	if Events.has_signal("boss_slain"):
-		Events.boss_slain.connect(func(_id: String) -> void: _want = 0.0)
+	Events.boss_slain.connect(func(_id: String) -> void: _want = 0.0)
 
 
 func _player(nm: String) -> AudioStreamPlayer:

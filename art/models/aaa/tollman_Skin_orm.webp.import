@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bna8384fowg6k"
-path="res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.ctex"
+path.s3tc="res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.s3tc.ctex"
+path.etc2="res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "aa5bf12d7ffd4899074bd07a99eb48af"
+"md5": "71d8f6cea01ee7e60a74d4625ce0cde9"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/tollman_Skin_orm.webp"
-dest_files=["res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.ctex"]
+dest_files=["res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.s3tc.ctex", "res://.godot/imported/tollman_Skin_orm.webp-eece348acb3d7fb4aa09389e515035cc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

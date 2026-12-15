@@ -38,6 +38,6 @@ func interact_feel() -> StringName:
 
 
 func interact(_by: Node) -> void:
-	var st: Variant = get_tree().get_first_node_in_group(&"story")       # (core/story/story.gd: not preloaded, it reaches far)
+	var st: Variant = get_tree().get_first_node_in_group(Groups.STORY)       # (core/story/story.gd: not preloaded, it reaches far)
 	if st != null:
 		st.open_shop(who, npc)

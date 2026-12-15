@@ -19,6 +19,7 @@ const GearStats := preload("res://core/items/gear_stats.gd")
 const LootDB := preload("res://core/items/loot_db.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const Card := preload("res://ui/item_card.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
@@ -104,11 +105,11 @@ static func piece(p: Dictionary, cur: Dictionary = {}, st: Dictionary = {}, opts
 		if a is Array:
 			var mark := "+ "                         # (the line chosen for reforging is told by its gold, not a glyph)
 			var al := mark + GearDB.affix_line(p, a)
-			lines.append(_stat(al, QUIET if verb_led else (GOLD if i == ri and aff.size() > 1 else STAT), pips(GearDB.affix_tier(a)), 15 if verb_led else (20 if pg else 0)))
+			lines.append(_stat(al, QUIET if verb_led else (GOLD if i == ri and aff.size() > 1 else STAT), pips(GearDB.affix_tier(a)), TextDirector.px(16) if verb_led else (20 if pg else 0)))
 	if ri >= 0 and ri < aff.size():
 		var pool := GearDB.reforge_pool(p, ri)
 		if not pool.is_empty():
-			lines.append("[font_size=15]%s[/font_size]" % _c(QUIET, "Line %d can become: %s" % [ri + 1, ", ".join(pool)]))
+			lines.append("[font_size=%d]%s[/font_size]" % [TextDirector.px(16), _c(QUIET, "Line %d can become: %s" % [ri + 1, ", ".join(pool)])])
 	var lg := String(p.get("legend", ""))
 	if GearDB.LEGENDS.has(lg):
 		lines.append(_hr())
@@ -124,7 +125,7 @@ static func piece(p: Dictionary, cur: Dictionary = {}, st: Dictionary = {}, opts
 	if (Slice.full() or lv > 0) and not (pg and lv == 0):          # (the page's Raise button already says what is left to raise)
 		lines.append(_hr())
 		if pg:
-			lines.append("[font_size=15]%s[/font_size]" % _c(QUIET, "Raised %d / %d" % [lv, GearDB.max_level(p)]))
+			lines.append("[font_size=%d]%s[/font_size]" % [TextDirector.px(16), _c(QUIET, "Raised %d / %d" % [lv, GearDB.max_level(p)])])
 		else:
 			lines.append(_c(QUIET, "Raised %d of %d" % [lv, GearDB.max_level(p)]) + "  " + BbArt.row("disc", lv, 14, GOLD) + BbArt.row("ring", GearDB.max_level(p) - lv, 14, Color(GREY, 0.55)))
 	var fl := GearDB.flavour(p)

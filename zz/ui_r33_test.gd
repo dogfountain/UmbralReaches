@@ -205,7 +205,7 @@ func _ready() -> void:
 	for b: Dictionary in buffs:
 		names.append(String(b.name))
 	print("  buffs: ", ", ".join(names))
-	ok(names.has("Kindled Blood") and names.has("Lantern Ward") and names.has("Riposte Ready") and names.has("Winded") and not names.has("Hollowing"), "reported and derived buffs and debuffs all listed (r35: no Hollowing count)")
+	ok(not names.has("Kindled Blood") and names.has("Lantern Ward") and names.has("Riposte Ready") and names.has("Winded") and not names.has("Hollowing"), "derived buffs and debuffs all listed; a stray buffs() is not read (14 Dec: the Player has none) (r35: no Hollowing count)")
 	ok(not bool(buffs[0].get("debuff", false)) and bool(buffs[buffs.size() - 1].get("debuff", false)), "buffs before debuffs")
 	ok(xb.visible and (xb.get("_info") as Dictionary).get("next", 0.0) == 900.0, "XP found on the player: the strip shows")
 	ok((uf.get("_portrait_pops") as Array).size() >= 1 or int(draws.get("uf", 0)) > 0, "portrait numbers popped")

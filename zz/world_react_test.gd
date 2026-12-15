@@ -37,9 +37,14 @@ func check(ok: bool, msg: String) -> void:
 		print("WORLD ok  ", msg)
 
 
+## (14 Dec) 10 s inside the runner's TEST_TIMEOUT (tools/run_tests.sh exports it; 300 s alone): at 560 s the runner killed the
+## test first and the log never said which step was stuck
+var _watchdog_ms := (maxi(int(OS.get_environment("TEST_TIMEOUT")), 60) if OS.get_environment("TEST_TIMEOUT") != "" else 300) * 1000 - 10000
+
+
 func _physics_process(d: float) -> void:
 	t += d
-	if Time.get_ticks_msec() > 560000:             # WATCHDOG (real time): never outlive a stuck step
+	if Time.get_ticks_msec() > _watchdog_ms:          # WATCHDOG (real time): never outlive a stuck step
 		print("WORLD TIMEOUT after %.0f s" % (Time.get_ticks_msec() / 1000.0))
 		Engine.time_scale = 1.0
 		get_tree().quit(1)

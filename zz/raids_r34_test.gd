@@ -62,6 +62,8 @@ func _frames(n: int) -> void:
 		await get_tree().physics_frame
 		if not keep_gloom and p:
 			p.gloom = 0.0; p.wounds = 0.0
+			# (14 Dec) the HURT_GRACE window too: a boss melee held in it (38) ate the storm's 48 down to 10
+			p.vitals._grace_amount = 0.0; p._hurt_grace_until = 0.0
 
 
 func _secs(s: float) -> void:
@@ -252,9 +254,16 @@ func _henge() -> void:
 	_tp(stone.global_position + out.normalized() * 2.4)
 	await _frames(3)
 	check("henge: behind a great stone you are sheltered", bool(room.call("shelter", b.global_position + Vector3.UP, p.global_position)))
+	await _frames(1)   # (14 Dec) outside any grace window, so the spare is the stone's and not the window's
 	g0 = p.wounds
 	b.call("_storm_lands")
 	check("henge: ...and the storm spares you", p.wounds <= g0 + 0.01, "%.1f -> %.1f" % [g0, p.wounds])
+	# (14 Dec) and a step out of its lee the same storm lands again: the stone shelters, nothing else does
+	_tp(stone.global_position - out.normalized() * 3.0)   # on the boss's side of the same stone
+	await _frames(3)
+	g0 = p.wounds
+	b.call("_storm_lands")
+	check("henge: ...but out of its lee it hits again", p.wounds > g0 + want, "%.1f -> %.1f (want +%.1f)" % [g0, p.wounds, want])
 	b._finish_cast(true, false)
 	# the intermission
 	_tp(C + gout * 14.0)

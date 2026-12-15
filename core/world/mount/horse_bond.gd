@@ -103,7 +103,7 @@ static func why_not_tack(breed: String, id: String) -> String:
 
 static func pay_tack(breed: String, id: String) -> void:
 	for item: String in TACK[id].cost:
-		Travel.items[item] = Travel.count(item) - int(TACK[id].cost[item])
+		Travel.take(item, int(TACK[id].cost[item]), false)   # (14 Dec: code audit) clamped and told: it wrote the count by hand
 	buy_tack(breed, id)
 	Travel.save_soon()
 
@@ -151,7 +151,7 @@ static func move_item(breed: String, item: String, n: int) -> int:
 		n = mini(n, mini(Travel.count(item), bag_capacity(breed) - bag_total(breed)))
 		if n <= 0:
 			return 0
-		Travel.items[item] = Travel.count(item) - n
+		Travel.take(item, n, false)              # (14 Dec: Travel.take; the panel saves)
 		b[item] = int(b.get(item, 0)) + n
 		return n
 	var out := mini(-n, int(b.get(item, 0)))
@@ -160,7 +160,10 @@ static func move_item(breed: String, item: String, n: int) -> int:
 	b[item] = int(b.get(item, 0)) - out
 	if int(b[item]) <= 0:
 		b.erase(item)
+	# (14 Dec: code audit) back in the Satchel, and the Satchel told (amount 0: a refresh, not a pickup, so no pickup
+	# chime and no Gatherer's-Hand double for a horse-bag shuffle); the panel saves
 	Travel.items[item] = Travel.count(item) + out
+	Events.item_gained.emit(item, 0, Travel.count(item))
 	return -out
 
 

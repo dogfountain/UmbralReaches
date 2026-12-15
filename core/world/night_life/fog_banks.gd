@@ -3,14 +3,61 @@ extends Node3D
 ## round the wanderer on a slow wind (the wind turns now and then), wrapping at 70 m so the mist is always about him
 ## and never pops. They are pale and blue in the open; where a bank passes a fire or a lit window the light stains it
 ## warm, a glow in the fog; a mystery stains it cold. So the dark between landmarks is not empty: it moves, and every
-## light has a halo of weather. Flat soft quads (a generated cloud texture), unshaded, alpha-blended, a proximity fade
-## where they meet the ground so there is no hard line. One MultiMesh, eight instances (N), updated by formula.
+## light has a halo of weather. Each bank is a SLAB of air THICK metres deep (a box, its far faces drawn; the shader below walks
+## the view ray through it: a generated cloud texture across, thin at its top and bottom, cut where the land or a wall stands
+## in it), unshaded, alpha-blended. One MultiMesh, eight instances (N), updated by formula.
+## (Until 14 Dec each was a flat quad at 0.5-1.7 m over the ground. At the eye's own height such a sheet is seen edge-on: every
+## pixel it covers lands in one or two rows at the horizon, a hard level line of light across the land that walked with the
+## wanderer (Luke: "a horizontal line of light difference in front of me when I walk"; PROBLEMS V7, the visual audit 3). A slab has
+## no edge-on: from inside it is a soft band of mist, from above a thin veil.)
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 
-const N := 8                              ## banks (each a large alpha quad: overdraw is the cost, so few); none on the low detail setting
+const N := 8                              ## banks (each a large alpha box: overdraw is the cost, so few); none on the low detail setting
+const THICK := 1.8                        ## m: a bank's depth of air, half above and half below its drifting height
+## The slab: the ray from the eye to the box's far face, in the box's own space (-0.5 .. 0.5), clipped to the box and to what
+## stands in the view (the depth texture); four taps of the cloud along what is left, each thinned toward the slab's top and
+## bottom and inside 2-14 m of the eye (a bank is never a wall at arm's length). The alpha tends to the bank's own (the
+## instance colour's) over a long path and to nothing over a short one: never more veil than the old card's, and no edge.
+const SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled;
+uniform sampler2D cloud : filter_linear, repeat_disable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+uniform float ref_path = 3.5;
+varying vec3 l_pos;
+varying vec3 l_cam;
+varying vec3 w_pos;
+void vertex() {
+	l_pos = VERTEX;
+	l_cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 d = l_pos - l_cam;
+	vec3 dd = d + step(abs(d), vec3(1e-6)) * 2e-6;
+	vec3 t0 = (vec3(-0.5) - l_cam) / dd;
+	vec3 t1 = (vec3(0.5) - l_cam) / dd;
+	vec3 tn = min(t0, t1);
+	vec3 tf = max(t0, t1);
+	float t_in = max(max(tn.x, tn.y), max(tn.z, 0.0));
+	float t_out = min(min(tf.x, tf.y), min(tf.z, 1.0));
+	float len = max(length(w_pos - CAMERA_POSITION_WORLD), 0.001);
+	float depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	t_out = min(t_out, length(vp.xyz / vp.w) / len);
+	float acc = 0.0;
+	if (t_out > t_in) {
+		for (int i = 0; i < 4; i++) {
+			float t = mix(t_in, t_out, (float(i) + 0.5) * 0.25);
+			vec3 q = l_cam + d * t;
+			acc += textureLod(cloud, q.xz + 0.5, 0.0).a * max(1.0 - 4.0 * q.y * q.y, 0.0) * smoothstep(2.0, 14.0, t * len);
+		}
+	}
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * (1.0 - exp(-acc * 0.25 * max(t_out - t_in, 0.0) * len / ref_path));
+}"""
 const HALF := 70.0
 const OPEN := Color(0.36, 0.46, 0.66)
 ## the air's own colour by place (Luke, 24 Nov: coloured air, deep not bright): the bank's alpha is unchanged, only its hue
@@ -39,6 +86,7 @@ var _t := 0.0
 var _gy := 0.0
 var _tick := 0.0
 static var _tex: ImageTexture
+static var _shader: Shader
 
 
 func _ready() -> void:
@@ -52,14 +100,13 @@ func _ready() -> void:
 		_off.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
 		_size.append(rng.randf_range(30.0, 50.0))
 		_lift.append(rng.randf_range(0.5, 1.7))
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	quad.orientation = PlaneMesh.FACE_Y
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
 	var mat := material()
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
-	_mm.mesh = quad
+	_mm.mesh = box
 	_mm.instance_count = N
 	_mm.visible_instance_count = 0
 	_mi = MultiMeshInstance3D.new()
@@ -74,20 +121,14 @@ func _ready() -> void:
 	add_child(_mi)
 
 
-## The mist banks' material: unshaded alpha, depth fade where it meets the ground (NightWarm draws one behind the loading cover).
-static func material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _cloud()
-	m.proximity_fade_enabled = true
-	m.proximity_fade_distance = 6.0            # (map audit, 18 Nov: 2.5 m drew the bank's contour on every slope as a hard line)
-	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # gone within 2 m of the eye, whole by 14: a bank at
-	m.distance_fade_min_distance = 2.0                                    # eye height seen edge-on was a white wall
-	m.distance_fade_max_distance = 14.0
+## The mist banks' material: the slab shader over the cloud texture (NightWarm draws one behind the loading cover).
+static func material() -> ShaderMaterial:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _shader
+	m.set_shader_parameter(&"cloud", _cloud())
 	return m
 
 
@@ -167,7 +208,7 @@ func _process(delta: float) -> void:
 		var a := (0.085 + 0.1 * maxf(warm, cold)) * edge * (0.85 + 0.15 * sin(_t * 0.11 + float(i) * 2.0)) * (1.0 - Reg.indoor) * (1.0 + 1.5 * float(Reg.fx.fogbound))
 		var s := _size[i]
 		var yaw := float(i) * 0.9 + _t * 0.004
-		_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, 1.0, s)), w))
+		_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, THICK, s)), w))
 		_mm.set_instance_color(n, Color(tint.r, tint.g, tint.b, a))
 		n += 1
 	_mm.visible_instance_count = n

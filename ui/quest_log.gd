@@ -22,6 +22,7 @@ const TextDirector := preload("res://ui/text_director.gd")
 const Guide := preload("res://core/story/guide.gd")
 const ACTION := "quest_log"
 const Med := preload("res://ui/medieval_style.gd")
+const StickStep := preload("res://ui/stick_step.gd")
 const LANTERN := Med.GILT
 const QUIET := Med.BONE_DIM
 const INK := Med.BONE
@@ -55,6 +56,7 @@ var _bq: Array = []              ## banners waiting for the text director's bann
 func _ready() -> void:
 	layer = 59
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	StickStep.attach(self)                       # (14 Dec: the stick did not move the cursor here at all)
 	add_to_group("quest_log")
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	_build_banner()
@@ -225,17 +227,11 @@ func _on_changed(id: String, s: int, done: bool) -> void:
 	if (int(was[0]) < 0 or bool(was[1])) and s >= 0 and not done:
 		banner("NEW TASK", String(qd.name), String(qd.where))
 	elif done and not bool(was[1]):
-		var xp := task_xp(id)
-		banner("TASK DONE  ·  +%d XP" % xp if xp > 0 else "TASK DONE", String(qd.name), outcome(id))
+		banner("TASK DONE", String(qd.name), outcome(id))     # (14 Dec: no "+40 XP" tail; the strip shows the XP, the banner the deed)
 	elif not done and Book.ready(id) and int(was[0]) != s:
 		progress("%s: return to %s" % [String(qd.name), String(Chains.GIVER_NAMES.get(String(Chains.step(id, s).get("who", "")), "the giver"))], true)
 	if is_open():
 		_fill()
-
-
-## The XP a task just paid (Book.xp: LevelDB.quest_xp, the amount the Hearth gives).
-static func task_xp(id: String) -> int:
-	return Book.xp(id)
 
 
 ## The banner never draws over a menu or a conversation (both pause the tree), its own ledger included.
@@ -658,7 +654,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey or event is InputEventJoypadButton:
+	elif StickStep.swallows(event):
+		get_viewport().set_input_as_handled()      # the left stick steps through StickStep, once a push
+	elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
 		if event.is_pressed() and not event.is_echo():
 			if event.is_action_pressed("ui_down") or event.is_action_pressed("move_back") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_DPAD_DOWN):
 				_step_sel(1)

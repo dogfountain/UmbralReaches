@@ -19,11 +19,15 @@ extends RefCounted
 ##     higher (score = act priority + boss bonus - distance): a wind-up or a boss always wins, a far murmur never does
 ##   - 3D voices on the Voices bus (no compressor of their own, then SFX's, so the room reverb is theirs too), a
 ##     distance low-pass so the far ones are muffled, panning that reads in headphones, no doppler
+##   - 14 Dec: voices and footfalls are occluded (a hill or a wall between: Occlusion.db, quieter and duller) and faded toward their
+##     reach (Sfx.edge_db) as the shared pool's one-shots are; a voice carries REACH (Sfx's own for the creature takes, 55 m), not 40 m
+##     with a dead stop there
 ## Nothing runs per frame; nothing is built at runtime but the players; streams load on first use.
 
 const Bank := preload("res://core/vfx/enemy_bank.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
-const Land := preload("res://core/world/realm/realm_land.gd")
+const Foley := preload("res://core/vfx/foley.gd")
+const Occlusion := preload("res://core/audio/occlusion.gd")
 
 const POOL := 14
 const STEP_POOL := 8
@@ -37,12 +41,21 @@ const SET_GAP := {"idle": 0.5, "alert": 0.35, "windup": 0.08, "attack": 0.06, "h
 ## a voice this far from the listener (idle only) is not worth a voice
 const IDLE_RANGE := 26.0
 const STEP_RANGE := 20.0
+const REACH := 55.0                        ## m: a creature's voice (Sfx.REACH for res://art/audio/enemy/: its blows and its cries carry alike)
+const BOSS_REACH := 70.0
+## 14 Dec: the step takes' own levels by body (RMS: heavy -19.8 dBFS, bare -27.9, shuffling -28.0, bony -31.0, chitin -33.7,
+## skittering -35.8): a bulwark's tread drowned the fight and a crawler's skitter was lost under it. Heavy down 6 dB, the chitin
+## and the skittering up 6, the bony matched to the bare.
+const STEP_TRIM := {"heavy": -6.0, "chitin": 6.0, "skittering": 6.0, "bony": 3.0}
 ## how a body of each voice set walks (enemy.gd step_body() overrides per kind)
 const BODY := {"hollow": "bare", "gaunt": "shuffling", "husk": "heavy", "bulwark": "heavy", "gurgle": "bare", "leaper": "bare",
 	"chanter": "shuffling", "tollman": "heavy", "quiller": "bony", "ossuant": "bony", "crawler": "skittering", "burrower": "chitin",
 	"shade": "", "cinder": "shuffling", "thorn": "heavy", "abbot": "bony", "warden": "heavy", "brood": "chitin",
 	"reliquary": "bony", "anchoress": "shuffling", "hierarch": "heavy"}
-const SURF_MAP := {&"grass": "grass", &"fen": "water", &"water": "water", &"ash": "grass", &"stone": "stone", &"wood": "wood", &"salt": "stone"}
+## the ground (Foley.surface_at's vocabulary, the wanderer's and the horse's: 14 Dec, the dry fen splashed as water and bare crag was
+## turf) -> the step takes there are (grass, stone, wood, water)
+const SURF_MAP := {&"grass": "grass", &"leaves": "grass", &"mud": "grass", &"fen": "grass", &"ash": "grass", &"snow": "grass", &"road": "grass",
+	&"water": "water", &"stone": "stone", &"salt": "stone", &"ice": "stone", &"wood": "wood"}
 
 static var _streams := {}                  ## path -> AudioStream
 static var _last := {}                     ## "set/act" -> index of the take played last
@@ -106,7 +119,7 @@ static func say(voice_set: String, act: String, at: Vector3, owner_id: int, db :
 		return false
 	var cam := _cam_pos(tree)
 	var dist := cam.distance_to(at) if cam.is_finite() else 0.0
-	var reach := 70.0 if boss else 40.0
+	var reach := BOSS_REACH if boss else REACH
 	if dist > reach or (act == "idle" and dist > IDLE_RANGE):
 		return false
 	var score := float(PRIORITY.get(act, 1)) * 10.0 + (30.0 if boss else 0.0) - dist * 0.5
@@ -125,12 +138,15 @@ static func say(voice_set: String, act: String, at: Vector3, owner_id: int, db :
 	p.stream = s
 	p.pitch_scale = maxf(pitch * randf_range(0.9, 1.1), 0.2)
 	p.unit_size = 10.0 if boss else 5.5
-	p.max_distance = reach
-	p.attenuation_filter_cutoff_hz = 6800.0 if boss else 4800.0
+	p.max_distance = reach + 4.0                # the engine's cut just past the reach: the edge fade has taken it by then
+	var occ := _occ(tree, at)
+	p.attenuation_filter_cutoff_hz = (6800.0 if boss else 4800.0) if occ <= 0.0 else 1600.0
 	p.global_position = at
 	_meta[slot] = [now, score, act]
-	_rise(p, db + TRIM_DB + randf_range(-1.2, 0.6))
+	var lvl := db + TRIM_DB + randf_range(-1.2, 0.6) - occ + Sfx.edge_db(dist, reach)
+	_rise(p, lvl)
 	p.play()
+	_late(tree, p, at, lvl)
 	voices_played += 1
 	CueBank.family(voice_set, act, at, db)          # the family's own character under the library take (cue bank, off-thread)
 	return true
@@ -187,8 +203,8 @@ static func _forget(host: Node) -> void:
 	_step_started.clear()
 
 
-## A footfall. `body`: bare / bony / chitin / heavy / shuffling / skittering. `surface` is the Player's
-## ground vocabulary (grass, fen, water, ash, stone, wood, salt).
+## A footfall. `body`: bare / bony / chitin / heavy / shuffling / skittering. `surface` is the ground's vocabulary (SURF_MAP:
+## Foley.surface_at's, and the Player's fen). Its level is trimmed per body (STEP_TRIM).
 static func step(body: String, surface: StringName, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if body == "" or not at.is_finite():
 		return
@@ -196,7 +212,8 @@ static func step(body: String, surface: StringName, at: Vector3, db := 0.0, pitc
 	if tree == null or tree.current_scene == null or not tree.current_scene.is_inside_tree():
 		return
 	var cam := _cam_pos(tree)
-	if cam.is_finite() and cam.distance_squared_to(at) > STEP_RANGE * STEP_RANGE:
+	var dist := cam.distance_to(at) if cam.is_finite() else 0.0
+	if dist > STEP_RANGE:
 		return
 	var surf := String(SURF_MAP.get(surface, "grass"))
 	var takes: Dictionary = Bank.STEPS.get(body, {})
@@ -209,7 +226,7 @@ static func step(body: String, surface: StringName, at: Vector3, db := 0.0, pitc
 		p.name = "EnemyStep%d" % _steps.size()
 		p.bus = VOICES_BUS if AudioServer.get_bus_index(VOICES_BUS) >= 0 else &"SFX"
 		p.unit_size = 3.2
-		p.max_distance = STEP_RANGE
+		p.max_distance = STEP_RANGE + 2.0
 		p.max_db = 3.0
 		p.panning_strength = 1.2
 		p.attenuation_filter_cutoff_hz = 3600.0
@@ -240,8 +257,25 @@ static func step(body: String, surface: StringName, at: Vector3, db := 0.0, pitc
 	pl.pitch_scale = pitch * randf_range(0.9, 1.1)
 	pl.global_position = at
 	_step_started[slot] = now
-	_rise(pl, db + randf_range(-1.2, 0.6))
+	var occ := _occ(tree, at)
+	pl.attenuation_filter_cutoff_hz = 3600.0 if occ <= 0.0 else 1600.0
+	var lvl := db + float(STEP_TRIM.get(body, 0.0)) + randf_range(-1.2, 0.6) - occ + Sfx.edge_db(dist, STEP_RANGE)
+	_rise(pl, lvl)
 	pl.play()
+	_late(tree, pl, at, lvl)
+
+
+## dB a sound at `at` loses to a hill or a wall between it and the camera (0 off the physics tick: _late asks on the next one).
+static func _occ(tree: SceneTree, at: Vector3) -> float:
+	return Occlusion.db(tree.root.get_camera_3d(), at) if Phys.open() else 0.0
+
+
+## Started off the physics tick (physics on its own thread): Sfx's late look on the next tick turns it down there if it is occluded.
+static func _late(tree: SceneTree, p: AudioStreamPlayer3D, at: Vector3, db: float) -> void:
+	p.set_meta(&"sfx_late", 0)                  # (a voice reused: an earlier sound's late look must not touch this one)
+	var cam := tree.root.get_camera_3d()
+	if not Phys.open() and cam != null:
+		Sfx.occlude_late(p, cam, at, db)
 
 
 ## Footfalls for a CharacterBody3D that walks: call every physics frame with the metres walked so far; returns the new
@@ -261,7 +295,7 @@ static func walk(e: CharacterBody3D, voice_set: String, stride: float, delta: fl
 	return fmod(stride, len_m)
 
 
-## What the ground under a creature is (the Player's vocabulary), cached 0.5 s per creature.
+## What the ground under a creature is (Foley.surface_at's vocabulary), cached 0.5 s per creature.
 static func surface_at(node: Node3D) -> StringName:
 	var now := Time.get_ticks_msec()
 	var id := node.get_instance_id()
@@ -269,24 +303,11 @@ static func surface_at(node: Node3D) -> StringName:
 	if c != null and now - int((c as Array)[0]) < 500:
 		return (c as Array)[1]
 	var gp := node.global_position
-	var surf: StringName = &"grass"
 	var space := Phys.try_space(node) if node.is_inside_tree() else null
 	if space == null and c != null and node.is_inside_tree():
 		return (c as Array)[1]                   # off the physics tick (its own thread): the surface last read on one
-	var hit := {}
-	if space != null:
-		var from := gp + Vector3.UP * 0.4
-		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.2, Layers.WORLD | Layers.PROPS))
-	var on_terrain := hit.is_empty() or (hit.collider is Node and String((hit.collider as Node).name).begins_with("Terrain"))
-	if on_terrain:
-		if Land.in_water(gp.x, gp.z):
-			surf = &"water"
-		else:
-			var biome := RealmLayout.biome_at(gp.x, gp.z)
-			surf = &"fen" if biome == "fen" else (&"ash" if biome == "ash" else (&"salt" if biome == "salt" else &"grass"))
-	else:
-		var nm := String((hit.collider as Node).name).to_lower() if hit.collider is Node else ""
-		surf = &"wood" if (nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge")) else &"stone"
+	# 14 Dec: the same ground as the horse's and the wanderer's (Foley: the crag is stone, the fen's dry ground mud, a kit's boards wood)
+	var surf: StringName = Foley.surface_at(space, gp) if space != null else Foley.ground_at(gp)
 	if space == null and node.is_inside_tree():
 		return surf                              # (read without the ray: not kept)
 	if _surf_cache.size() > 256:

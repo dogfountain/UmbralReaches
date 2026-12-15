@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	if kind == "":
 		if _check > 0.0:
 			return
-		_check = 2.0
+		_check = TickPhase.next(_check, 2.0)
 		_wait -= 2.0
 		if _wait <= 0.0 and not Player.boss_fight_active(get_tree()):
 			var k := String(KINDS[_rng.randi_range(0, KINDS.size() - 1)])

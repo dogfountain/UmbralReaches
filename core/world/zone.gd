@@ -215,17 +215,41 @@ func _adapt_eye(delta: float) -> void:
 		_env.tonemap_exposure = _eye
 
 
+## F1 hides the grade for this run only (a dev key, as F4 and F8: not saved, not on the Controls page). (14 Dec: it was a
+## player key that flipped the saved Colour Grade, so one stray F1 took the night's tint and the Gloom's vignette for good.)
+var _dev_grade_off := false
+
+
+## The developer keys (F1, F4, F8) answer a `-- --dev` run only. (14 Dec: also OS.has_feature("editor"), which Luke's app
+## has too, since it runs the editor binary.)
+static func dev_keys() -> bool:
+	return OS.is_debug_build() and "--dev" in OS.get_cmdline_user_args()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_grade"):
-		Settings.grade_enabled = not Settings.grade_enabled
-		Settings.apply()
-	elif event.is_action_pressed("render_scale") and OS.is_debug_build() and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args()):      # F4: a dev key, as F8 (UI-19; world/main.gd _dev_keys)
+	if event.is_action_pressed("toggle_grade") and dev_keys():
+		_dev_grade_off = not _dev_grade_off
+		_grade.visible = Settings.grade_enabled and not _dev_grade_off
+		_apply_grade_path()
+	elif event.is_action_pressed("render_scale") and dev_keys():      # F4: a dev key, as F8 (UI-19; world/main.gd _dev_keys)
 		_quick_scale_step = (_quick_scale_step + 1) % QUICK_SCALES.size()
 		Settings.render_scale = QUICK_SCALES[_quick_scale_step]
 		Settings.apply()
-	elif event.is_action_pressed("fullscreen"):
+	elif event.is_action_pressed("fullscreen") or is_mac_fullscreen(event):
 		Settings.fullscreen = not Settings.fullscreen
 		Settings.apply()
+
+
+## Ctrl + Cmd + F, a Mac's own fullscreen chord (an Apple keyboard's F11 shows the desktop). Not an InputMap binding: the
+## Controls page names one key per action, and F alone is the Ward, so the press lets go of what the chord's F fired.
+static func is_mac_fullscreen(event: InputEvent) -> bool:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or k.physical_keycode != KEY_F or not k.ctrl_pressed or not k.meta_pressed:
+		return false
+	for a: StringName in InputMap.get_actions():
+		if a != &"fullscreen" and not String(a).begins_with("ui_") and k.is_action(a):
+			Input.action_release(a)
+	return true
 
 
 func _apply_settings() -> void:
@@ -246,7 +270,7 @@ func _apply_settings() -> void:
 	_apply_render_scale()
 	_apply_aa()
 	Atmosphere.apply_zone_settings(self, _env, _cam, _moon)
-	_grade.visible = Settings.grade_enabled
+	_grade.visible = Settings.grade_enabled and not _dev_grade_off
 	_apply_grade_path()
 	_cam.fov = Settings.fov
 	_player.mouse_sensitivity = Settings.mouse_sensitivity
@@ -268,7 +292,7 @@ var _grade_fx_t := 0.0
 
 
 func _apply_grade_path() -> void:
-	var want := Settings.grade_enabled and (bool(ProjectSettings.get_setting("umbral/rendering/grade_pre_tonemap", false)) \
+	var want := Settings.grade_enabled and not _dev_grade_off and (bool(ProjectSettings.get_setting("umbral/rendering/grade_pre_tonemap", false)) \
 		or "--grade-hdr" in OS.get_cmdline_user_args())
 	if want and _grade_fx == null:
 		var we := get_node_or_null(^"WorldEnvironment") as WorldEnvironment

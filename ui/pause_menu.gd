@@ -115,12 +115,15 @@ func _save() -> void:
 	Events.toast.emit("Saved to slot %d." % Travel.slot)
 
 
-## The night is saved and the title shown; `page` "continue" opens its slot list at once (Load Game).
+## The title shown; `page` "continue" opens its slot list at once (Load Game), always as a list. Return to Title saves
+## first; Load Game does not (14 Dec: it saved over the very slot a player went back to load). A busy night says so.
 func _to_title(page: String) -> void:
 	if Travel.busy():
+		Events.toast.emit("Not now: the night is busy. Try again in a moment.")
 		return
 	Settings.flush()
-	Travel.save_now()
+	if page != "continue":
+		Travel.save_now()
 	Travel.title_page = page
 	Travel.to_title()
 

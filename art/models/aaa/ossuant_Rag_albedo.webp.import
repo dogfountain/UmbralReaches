@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3wmh2oax517v"
-path="res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.ctex"
+path.s3tc="res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.s3tc.ctex"
+path.etc2="res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "96eb190cb2377385785f74a785113d83"
+"md5": "a98c55dff361bd08371b9d0d5aff7d76"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/ossuant_Rag_albedo.webp"
-dest_files=["res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.ctex"]
+dest_files=["res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.s3tc.ctex", "res://.godot/imported/ossuant_Rag_albedo.webp-b9c58c6f69ad0c26c21f3f90b1ffd8e8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

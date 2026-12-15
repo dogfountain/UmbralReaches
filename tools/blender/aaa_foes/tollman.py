@@ -15,7 +15,7 @@ ROBE = (0.25, 0.19, 0.125)
 MOUTH = 0.05         # the lips' line over the chin's underside, metres (R.face)
 SPEC = {
     "skin": "onlytheghosts_old_eurasian_male", "flesh": (0.36, 0.3, 0.25), "bruise": (0.3, 0.16, 0.12), "glow": (1.0, 0.72, 0.25),
-    "skirt_half": 0.2, "body": 1.0, "claws": 0.022, "props": ("Bell", "G_Bells", "G_Belt"), "prop_ref": "Hips", "clear": ("G_Robe",), "hood": (0.55, 0.7),
+    "skirt_half": 0.2, "body": 0.38, "claws": 0.022, "props": ("Bell", "G_Bells", "G_Belt"), "prop_ref": "Hips", "clear": ("G_Robe",), "hood": (0.55, 0.7),
     "pieces": [("Hood", "donitz_monk_robe_hood", 0.3, ROBE, "head", None),
                ("Robe", "donitz_monk_robe", 0.34, ROBE, "skirt hide", ("foot_l", 0.1))],
 }
@@ -48,6 +48,9 @@ def fit(name, o, P):
 def cut(h, P):
     R.bare(h, R.TRUNK, P["calf_l"].z + 0.1, P["neck_01"].z - 0.05)
     R.behind(h, P["lid_l"].y + 0.055, P["neck_01"].z - 0.02)
+
+
+def sparse(h):
     R.thin(h, [(R.FACE, 0.55), (R.HANDS, 0.33), (R.FEET, 0.25), (None, 0.38)])
 
 

@@ -254,7 +254,8 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 	var segs := 96
 	# a raid floor that reads from the air: a rose of inlaid slate bands and eight spokes
 	var rings: Array[float] = [0.0, 3.2, 3.6, 10.6, 11.0, 16.6, 17.0, 23.4, 23.8, 26.9, DAIS_R]
-	var ring_keys: Array[String] = ["floor", "slate", "floor", "slate", "floor", "slate", "floor", "slate", "floor", "stone"]
+	# (15 Dec, the visual audit of 14 Dec, item 14: one flagstone over the whole 86 m) every other broad ring is laid in great rough slabs
+	var ring_keys: Array[String] = ["floor", "slate", "floor", "slate", "ruin_big", "slate", "floor", "slate", "ruin_big", "stone"]
 	var c := Vector3(DAIS_C.x, 0, DAIS_C.y)
 	for s in segs:
 		var a0 := TAU * float(s) / float(segs)
@@ -266,9 +267,12 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			var r0: float = rings[ri]
 			var r1: float = rings[ri + 1]
 			var key := ring_keys[ri]
-			if spoke and key == "floor" and ri > 0:
+			if spoke and (key == "floor" or key == "ruin_big") and ri > 0:
 				key = "slate"
-			k.quad(key, c + d0 * r0 + Vector3.UP * top, c + d0 * r1 + Vector3.UP * top, c + d1 * r1 + Vector3.UP * top, c + d1 * r0 + Vector3.UP * top, Vector3.UP, true, 0.92 if s % 2 == 0 else 1.0)
+			# (15 Dec, the visual audit of 14 Dec, item 14: 86 m of one flagstone at one value) the deck's panels drift in tone a few paces at a time
+			var mid := c + (d0 + d1) * 0.25 * (r0 + r1)
+			var tone := 0.9 + 0.11 * sin(mid.x * 0.37 + 2.1 * sin(mid.z * 0.29)) * cos(mid.z * 0.33 + 1.7 * sin(mid.x * 0.21))
+			k.quad(key, c + d0 * r0 + Vector3.UP * top, c + d0 * r1 + Vector3.UP * top, c + d1 * r1 + Vector3.UP * top, c + d1 * r0 + Vector3.UP * top, Vector3.UP, true, tone * (0.95 if s % 2 == 0 else 1.0))
 		# rim face and soffit
 		var o0 := c + d0 * DAIS_R
 		var o1 := c + d1 * DAIS_R

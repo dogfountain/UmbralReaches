@@ -233,6 +233,10 @@ var _room_busy := true
 var _muffle_to := ""
 var _limiter: AudioEffectHardLimiter
 var _master_comp: AudioEffectCompressor
+## 14 Dec: true only when this node added the glue and the limiter itself (no layout); _exit_tree takes back only
+## what it made. Adopting the layout's HardLimiter and removing it on exit left the title bare and let the next
+## night stack a second compressor and limiter.
+var _made_master := false
 var hour_mul := {}                ## bed -> multiplier, set once a second by the Soundstage (the night's hours, the eclipse)
 var _music_v := -1.0
 var _drone: AudioStreamPlayer
@@ -347,18 +351,15 @@ func _exit_tree() -> void:
 			if AudioServer.get_bus_effect(bi, i) == _amps[bus]:
 				AudioServer.remove_bus_effect(bi, i)
 	_amps.clear()
-	if _limiter != null:
+	if _made_master:                              # (the layout's own glue and limiter stay for the title and the next night)
 		var mi := AudioServer.get_bus_index("Master")
 		for i in range(AudioServer.get_bus_effect_count(mi) - 1, -1, -1):
-			if AudioServer.get_bus_effect(mi, i) == _limiter:
+			var fx := AudioServer.get_bus_effect(mi, i)
+			if fx == _limiter or fx == _master_comp:
 				AudioServer.remove_bus_effect(mi, i)
-		_limiter = null
-	if _master_comp != null:
-		var ci := AudioServer.get_bus_index("Master")
-		for i in range(AudioServer.get_bus_effect_count(ci) - 1, -1, -1):
-			if AudioServer.get_bus_effect(ci, i) == _master_comp:
-				AudioServer.remove_bus_effect(ci, i)
-		_master_comp = null
+	_made_master = false
+	_limiter = null
+	_master_comp = null
 
 
 static func _bed_stream(src: String) -> AudioStreamWAV:
@@ -411,6 +412,7 @@ func _make_buses() -> void:
 			_master_comp.gain = 0.0
 			AudioServer.add_bus_effect(master, _master_comp)
 			AudioServer.add_bus_effect(master, _limiter)
+			_made_master = true
 	if AudioServer.get_bus_index(VOICES_BUS) < 0 and AudioServer.get_bus_index("SFX") >= 0:
 		AudioServer.add_bus()
 		var vi := AudioServer.bus_count - 1
@@ -785,6 +787,8 @@ func play_spot(snd: String, height: Variant, dmin: float, dmax: float) -> AudioS
 	a.global_position = at
 	a.pitch_scale = _rng.randf_range(0.88, 1.12) if BIRDS.has(snd) else _rng.randf_range(0.92, 1.08)      # a bird is a different bird
 	a.volume_db = _rng.randf_range(-9.0, -4.0) + (3.0 if snd in ["bittern", "howl", "bell_far", "bellow"] else 0.0)
+	if snd.begins_with("life:"):                 # 14 Dec: the owls' files are 9 LU hotter than the crow's (LifeSynth.TRIM)
+		a.volume_db += LifeSynth.trim(snd)
 	a.play()
 	spots_played += 1
 	last_spot = {"kind": snd, "pos": at, "dist": at.distance_to(lp)}

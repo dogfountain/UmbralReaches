@@ -186,7 +186,7 @@ const CONV_PIP := {"name": "Pip", "start": [["!met:pip", "meet"], ["", "hub"]], 
 
 const CONV_NELLA := {"name": "Nella Crake", "start": [["!met:nella", "meet"], ["", "hub"]], "nodes": {
 	"meet": {"say": "Boots off the white, if you please. Fresh crust breaks under a heel and you've ruined a week's work.", "next": "meet2"},
-	"meet2": {"say": "Nella. I rake. I stack. I sleep with salt in my hair and I don't mind it anymore.", "do": "met:nella", "next": "hub"},
+	"meet2": {"say": "Nella. I rake. I stack. I sleep with salt in my hair and I don't mind it any more.", "do": "met:nella", "next": "hub"},
 	"hub": {"say_if": [
 		["qd:salt_widow", "I used to leave a dish of brine at Corra's door. Don't now. There's nowhere for it to go."],
 		["qd:salt_sweep", "Quiet pans are a strange thing. You hear the wind again. I'd forgotten it had a voice."],

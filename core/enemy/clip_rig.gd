@@ -316,6 +316,10 @@ var _grip := PackedInt32Array()                   ## finger bones closed round a
 var _floor: SkeletonModifier3D                     ## keeps a corpse's legs above the ground (aaa_floor.gd), on from collapse()
 var _leg_fit := {}                                 ## the pelvis shifted by its Root bone's offset, so a body stands on the floor (aaa_stance.gd)
 var _thumbs := {}                                 ## thumb bone -> rotation: the thumb of a hand that carries nothing, folded in (aaa_hand.gd)
+## The upper arms turned this far (rad) out from the sides, over every clip: the mocap was made on a bare figure, and its
+## idle hung the Pilgrim's hand inside the skirt of its habit (15 Dec: the hand showed through the robe as through a slit).
+var arm_out := 0.0
+var _arms := PackedInt32Array()                   ## the bones arm_out turns
 
 
 func _spring_cloth() -> void:
@@ -675,7 +679,17 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 				_hold_forever = false
 			elif _state != &"windup_hold":
 				_locomote(vel, on_floor)
+	if arm_out != 0.0 and _arms.is_empty():
+		for b: String in ["LeftUpperArm", "RightUpperArm"]:
+			if _skeleton.find_bone(b) >= 0:
+				_arms.append(_skeleton.find_bone(b))
+	for i in _arms:                                   # (from their rest where a clip has no track for them: the turn below never adds up)
+		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	_anim.advance(delta * clip_rate)
+	for i in _arms:                                   # about the body's fore-aft axis at the shoulder, each arm away from the other
+		var up := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(i)).basis.get_rotation_quaternion()
+		var turn := Quaternion(Vector3.BACK, arm_out * signf(_skeleton.get_bone_global_rest(i).origin.x))
+		_skeleton.set_bone_pose_rotation(i, up.inverse() * turn * up * _skeleton.get_bone_pose_rotation(i))
 	for i in _grip:
 		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	for i: int in _thumbs:
@@ -734,7 +748,7 @@ func _process(_delta: float) -> void:
 	if _skeleton == null or not _bone_primed:
 		return
 	var live := is_physics_interpolated_and_enabled() and Engine.get_physics_frames() - _bone_frame < 2
-	var f := Engine.get_physics_interpolation_fraction() if live else 1.0
+	var f := Engine.get_physics_interpolation_fraction() if live and _blend_seen() else 1.0
 	if f == _drawn_f and _bone_gen == _drawn_gen and not _has_modifier():
 		return                                   # (the same blend of the same two ticks is already on the skeleton; a grip's modifier works from the redrawn pose)
 	_drawn_f = f
@@ -742,6 +756,25 @@ func _process(_delta: float) -> void:
 	for i in _bc_rot.size():
 		_skeleton.set_bone_pose_rotation(i, _bp_rot[i].slerp(_bc_rot[i], f))
 		_skeleton.set_bone_pose_position(i, _bp_pos[i].lerp(_bc_pos[i], f))
+
+
+# A foe out of view or past BLEND_FAR shows each tick's pose as it lands: the in-between blend is 58 bones of GDScript a
+# frame per foe (the 14 Dec perf audit: 0.5-1 ms in a ten-foe fight). Asked of the camera every 6th frame, not each one.
+const BLEND_FAR := 22.0
+var _seen_frame := -100
+var _seen := true
+
+
+func _blend_seen() -> bool:
+	var now := Engine.get_process_frames()
+	if now - _seen_frame < 6:
+		return _seen
+	_seen_frame = now
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var at := global_position
+	_seen = cam == null or (cam.global_position.distance_squared_to(at) < BLEND_FAR * BLEND_FAR
+			and cam.is_position_in_frustum(at + Vector3.UP))
+	return _seen
 
 
 func _place_sockets() -> void:

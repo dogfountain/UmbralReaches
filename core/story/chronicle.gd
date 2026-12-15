@@ -13,6 +13,7 @@ const Tally := preload("res://core/story/tally.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const KEEP := 240
 const SEALS := {"henge": "The thorn seal broke.", "oss_gallery": "The gallery seal broke.", "summit": "The summit ward answered."}
@@ -74,7 +75,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll > 0.0:
 		return
-	_poll = 2.0
+	_poll = TickPhase.next(_poll, 2.0)
 	var lv := Danger.player_level()
 	if _level >= 0 and lv > _level and lv % 5 == 0:
 		write("level:%d" % lv, "level", "Level %d: the Paths grew." % lv)

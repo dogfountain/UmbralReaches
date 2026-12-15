@@ -11,6 +11,7 @@ const BONE_PIECES := ["Femur", "Rib", "Vertebra"]                ## (kind 0, 1, 
 const T := "res://art/textures/"
 const FLAME := preload("res://world/areas/ossuary/candle_flame.gdshader")
 const CpuMesh := preload("res://core/util/cpu_mesh.gd")
+const Foley := preload("res://core/vfx/foley.gd")
 
 var _st: Dictionary = {}        # mat key -> SurfaceTool
 var col_faces := PackedVector3Array()   # collision triangles (solid pieces only)
@@ -855,6 +856,7 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 		shape.backface_collision = true
 		cs.shape = shape
 		body.add_child(cs)
+		Foley.mark_wood(body, solids)      # 14 Dec: its boards sound as wood under a footstep (one merged body: the name said stone)
 		parent.add_child(body)
 	var counter := [0]                      # lambdas capture locals by value: count through an array
 	# Props are bucketed into CHUNK-metre cells, one MultiMesh per (prop mesh, cell), so frustum

@@ -102,7 +102,7 @@ func _harness() -> Node:
 
 
 static func _dev_keys() -> bool:
-	return OS.is_debug_build() and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args())      # (a release build has no dev keys)
+	return Zone.dev_keys()      # -- --dev only (14 Dec: not the editor binary, which Luke's app is; a release build has none)
 
 
 func _spawn_glimmers() -> void:
@@ -131,3 +131,9 @@ func _move_endgame() -> void:
 		var n := get_node_or_null(path) as Node3D
 		if n != null:
 			n.position += Endgame.O
+	# (15 Dec, the visual audit of 14 Dec, item 14: the summit's haze is a 40 m ball of violet fog, 0.04 dense, and the plaza's floor
+	# ran through its middle: from the paving every tree and crag was a flat royal-blue cut-out.) It hangs under the rift, over the heads
+	var haze := get_node_or_null("Zone/Fog/RiftHaze") as FogVolume
+	if haze != null and haze.material is FogMaterial:
+		haze.position.y += 14.0
+		(haze.material as FogMaterial).density = 0.018

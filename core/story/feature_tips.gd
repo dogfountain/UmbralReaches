@@ -14,7 +14,8 @@ const Days := preload("res://core/story/days.gd")
 const GearStats := preload("res://core/items/gear_stats.gd")
 const Horse := preload("res://core/world/mount/horse.gd")
 
-const IDS := ["ft_road", "ft_map", "ft_stable", "ft_race", "ft_whistle", "ft_count", "ft_gear"]
+const IDS := ["ft_road", "ft_map", "ft_stable", "ft_race", "ft_whistle", "ft_count", "ft_gear", "ft_glide"]
+const PERCH_R := 3.0           ## standing this near a glide perch (realm_pois.gd GROUP_GLIDE) teaches the cloak-glide
 
 
 func _ready() -> void:
@@ -65,6 +66,17 @@ func _tick() -> void:
 		Hints.once(&"ft_count", "The Count (%s) keeps your night: who you put down, the Chronicle, the eight bells, and the Long Ledger once the door is shut." % _k("tally", "B"))
 	elif not Hints.seen(&"ft_gear") and _unworn_piece():
 		Hints.once(&"ft_gear", "A piece of gear lies unworn in your pack: the Gear page (%s) wears it. Raise and Reforge are at a lit fire." % _k("gear", "G"))
+	elif not Hints.seen(&"ft_glide") and _on_perch(p):
+		Hints.once(&"ft_glide", "A long drop. Leap from the edge, and once your jumps are spent press %s again in the air: the robe spreads and you glide." % _k("jump", "Space"))
+
+
+## (14 Dec: code audit) the glide perches every high place lays (realm_pois.gd _perch, wayside_build.gd) had no reader: the
+## lip the wanderer stands on is where the glide is worth teaching.
+func _on_perch(p: Node3D) -> bool:
+	for m in get_tree().get_nodes_in_group(&"glide_perch"):
+		if (m as Node3D).global_position.distance_squared_to(p.global_position) < PERCH_R * PERCH_R:
+			return true
+	return false
 
 
 func _lit() -> int:

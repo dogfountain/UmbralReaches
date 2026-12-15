@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5s7vmttmyyh6"
-path="res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.ctex"
+path.s3tc="res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.s3tc.ctex"
+path.etc2="res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "607500e0e8db6869afe58ab5002f8b54"
+"md5": "8f55a4afa339d7d32853b63cc09f0cc2"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/cinder_caster_Breeches_orm.webp"
-dest_files=["res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.ctex"]
+dest_files=["res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.s3tc.ctex", "res://.godot/imported/cinder_caster_Breeches_orm.webp-fda9b1b14b605140036ea84268a5c50e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

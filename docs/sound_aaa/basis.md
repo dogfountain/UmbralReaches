@@ -79,28 +79,32 @@ descriptions below are the v2 cinematic palette; v3 adds the chant, organ floor,
 
 | piece | key / mode | tempo | length | instruments |
 |---|---|---|---|---|
-| hearthward (act 1 suite) | D dorian | 72, 4/4 | 32 bars, 107 s | sub, basses, divisi cellos, tuba pedal, choir (oo), horns, violas, violin harmonics, brass swells (braams) cut by war drum and gong; the tune in solo cello and horn; bells, celesta, wine glass; tension: tremolo cluster, heartbeat, air; combat: taiko, war drum, bass/cello ostinato, trombone stabs, anvil, then horn motif, spiccato violins, choir, toms, cymbal risers; `rest` (village): harp, cello, viola |
-| peal (act 2 suite) | A aeolian | 80, 4/4 | 32 bars, 96 s | as above; the tune in tubular bells; a fifth drone in horns; bells rising from the bottom; E major (the wrong note) at the cadence |
-| aurel (act 3 suite) | D "wrong" (D E F G# A Bb C) | 66, 4/4 | 32 bars, 116 s | as above with a morphing choir, wine glass and violin; diminished and tritone chords; a clock tick counting under the tension |
-| ending (the door is shut) | D ionian | 72, 4/4 | 32 bars, 107 s | as above, the tune in major; the choir (ah) in most segments |
-| region_thornwood | E phrygian | 60, 3/4 | 44 bars, 132 s | sub, basses, cellos on a flat second, bass pizzicati, wood knocks (tom), far heartbeat, men's choir, horn and tuba swell with a hit, timpani roll, violin harmonics, breath |
-| region_fen | F# aeolian | 50, 4/4 | 28 bars, 134 s | sub, cellos, far women's choir (ah), violas, drowned tubular bells, wine glass, celesta tune, a deep rumble, far thunder |
-| region_moor | A dorian | 58, 4/4 | 30 bars, 124 s | wind (air), a lone horn tune, answer in cello, frame-drum heartbeat, empty fifths, a choir in the wind, distant brass |
-| region_downs | E aeolian | 66, 4/4 | 28 bars, 102 s | horns and violas in slow minor chords, timpani roll swells landing on the war drum, the tune in horn and cello, choir, bell |
-| region_rift | C locrian | 44, 4/4 | 24 bars, 131 s | tuba, trombones, horns in long swells cut by war drum and gong, choir cluster, anvil far down, rumble, cymbal swell, gong scrape |
-| region_ossuary | B phrygian | 50, 4/4 | 28 bars, 134 s | pipe organ, men's choir, tolled bell, bones (toms), gong, grave drum, the tune in cello and horn |
-| region_heights | Bb lydian | 62, 4/4 | 28 bars, 108 s | high strings, violin harmonics, horn calls, trombone and tuba swells, timpani thunder rolls, soprano choir, wine glass, celesta |
-| region_salt | F# dorian | 54, 4/4 | 26 bars, 116 s | breath (air), wine glass, deep sub, violin harmonic tune, choir (oo), a taiko hit once in a long while, bass pizzicati |
-| boss_thornwarden | E phrygian | 108, 3/4 (6/8 lurch) | 40 bars, 67 s | taiko, war drum, cello/bass ostinato on the flat second, trombones, tuba, men's choir, wood tune in horns; high: toms, violins, shouted choir, cymbal risers; a two-bar breakdown and a landing |
-| boss_bone_abbot | B phrygian dominant | 84, 4/4 | 32 bars, 91 s | pipe organ, basses, choir chanting the tune, tolling bells every second bar, slow war drum |
-| boss_ascended_warden | D "wrong" | 96, 4/4 | 32 bars, 80 s | cello/bass ostinato, trombones, horns, choir, snares; the Hearth motif inverted |
-| boss_r37_anchoress | A phrygian dominant | 88, 4/4 | 32 bars, 87 s | anvil pulse, cellos, soprano choir, bells (the peal gone sharp); high: shrieking tremolo violins, brake drum |
-| boss_r37_hierarch | C# locrian | 76, 4/4 | 32 bars, 101 s | tuba, sub, organ, full choir (morphing), gong and taiko, bells; high: choir top, rumble |
+| hearthward (act 1 suite) | D dorian | 66, 4/4 | 32 bars, 116 s | sub, basses, divisi cellos, tuba pedal, choir (oo), horns, violas, violin harmonics, brass swells (braams) cut by war drum and gong; the tune in solo cello and horn; bells, celesta, wine glass; tension: tremolo cluster, heartbeat, air; combat: taiko, war drum, bass/cello ostinato, trombone stabs, anvil, then horn motif, spiccato violins, choir, toms, cymbal risers; `rest` (village): harp, cello, viola |
+| peal (act 2 suite) | A aeolian | 88, 4/4 | 32 bars, 87 s | as above; the tune in tubular bells; a fifth drone in horns; bells rising from the bottom; E major (the wrong note) at the cadence |
+| aurel (act 3 suite) | D "wrong" (D E F G# A Bb C) | 58, 4/4 | 32 bars, 132 s | as above with a morphing choir, wine glass and violin; diminished and tritone chords; a clock tick counting under the tension |
+| ending (the door is shut) | D ionian | 54, 4/4 | 32 bars, 142 s | as above, the tune in major; the choir (ah) in most segments |
+| region_thornwood | E phrygian | 64, 3/4 | 44 bars, 124 s | sub, basses, cellos on a flat second, bass pizzicati, wood knocks (tom), far heartbeat, men's choir, horn and tuba swell with a hit, timpani roll, violin harmonics, breath |
+| region_fen | F# aeolian | 84, 6/4 | 28 bars, 120 s | sub, cellos, far women's choir (ah), violas, drowned tubular bells, wine glass, celesta tune, a deep rumble, far thunder |
+| region_moor | A dorian | 62, 5/4 | 30 bars, 145 s | wind (air), a lone horn tune, answer in cello, frame-drum heartbeat, empty fifths, a choir in the wind, distant brass |
+| region_downs | E aeolian | 92, 4/4 | 28 bars, 73 s | horns and violas in slow minor chords, timpani roll swells landing on the war drum, the tune in horn and cello, choir, bell |
+| region_rift | C locrian | 40, 4/4 | 24 bars, 144 s | tuba, trombones, horns in long swells cut by war drum and gong, choir cluster, anvil far down, rumble, cymbal swell, gong scrape |
+| region_ossuary | B phrygian | 46, 4/4 | 28 bars, 146 s | pipe organ, men's choir, tolled bell, bones (toms), gong, grave drum, the tune in cello and horn |
+| region_heights | Bb lydian | 58, 3/4 | 28 bars, 87 s | high strings, violin harmonics, horn calls, trombone and tuba swells, timpani thunder rolls, soprano choir, wine glass, celesta |
+| region_salt | F# dorian | 84, 7/4 | 26 bars, 130 s | breath (air), wine glass, deep sub, violin harmonic tune, choir (oo), a taiko hit once in a long while, bass pizzicati |
+| boss_thornwarden | E phrygian | 100, 3/4 (6/8 lurch) | 40 bars, 72 s | taiko, war drum, cello/bass ostinato on the flat second, trombones, tuba, men's choir, wood tune in horns; high: toms, violins, shouted choir, cymbal risers; a two-bar breakdown and a landing |
+| boss_bone_abbot | B phrygian dominant | 56, 4/4 | 24 bars, 103 s | pipe organ, basses, choir chanting the tune, tolling bells every second bar, slow war drum |
+| boss_ascended_warden | D "wrong" | 112, 4/4 | 40 bars, 86 s | cello/bass ostinato, trombones, horns, choir, snares; the Hearth motif inverted |
+| boss_r37_anchoress | A phrygian dominant | 132, 7/4 | 28 bars, 89 s | anvil pulse, cellos, soprano choir, bells (the peal gone sharp); high: shrieking tremolo violins, brake drum |
+| boss_r37_hierarch | C# locrian | 52, 4/4 | 24 bars, 111 s | tuba, sub, organ, full choir (morphing), gong and taiko, bells; high: choir top, rumble |
 | stinger_victory | D ionian | 72 | 6 bars, 20 s | war drum, gong, the Hearth motif in low horns over trombones, choir on D major, bells rising, celesta |
 | stinger_defeat | D aeolian | 60 | 5 bars, 20 s | war drum, gong, trombones and tuba sinking, cellos 5-4-3-2-1, men's choir dying, rumble |
 | stinger_act | A aeolian | 80 | 6 bars, 18 s | the peal in tubular bells, horn fifth, trombones, choir, timpani roll, hit and gong |
 | stinger_discovery | D lydian | 76 | 3 bars, 9.5 s | celesta, wine glass, choir (ah), violas, sub, a bell |
 | stinger_quest | D dorian | 84 | 2 bars, 5.7 s | celesta, solo cello, a horn swell, a soft war drum |
+
+14 Dec: the tempo, metre and length columns are the rendered pieces' (`core/audio/music_manifest.gd`: bpm, beats per bar, bars x
+bar_sec); they had kept the first plan's figures (Hearthward read 72 bpm, 107 s; it is 66 bpm, 116 s). A stinger's length is its bars:
+its file runs on for the ring-out (stinger_discovery's 3 bars are 9.5 s, its file 14.5 s).
 
 22 pieces, 52 stems. The notes are plain data (`tools/music/build.py dump DIR`); `build.py list` prints the table with note counts.
 "Composed" means the motifs, modes, progressions, instrumentation, entrances and silences are written by hand in `tools/music/compose/`;

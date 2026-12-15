@@ -206,7 +206,7 @@ func _care(d: Dictionary) -> Control:
 	_body.add_child(care)
 	var bloom := Travel.count("ash_bloom")
 	first = _button(care, "Feed  (an ash-bloom; you carry %d)" % bloom, bloom >= HorseBond.FEED_COST and HorseBond.spirit(_breed) < 99.0, func() -> void:
-		Travel.items["ash_bloom"] = Travel.count("ash_bloom") - HorseBond.FEED_COST
+		Travel.take("ash_bloom", HorseBond.FEED_COST, false)     # (14 Dec: Travel.take; saved below)
 		HorseBond.set_spirit(_breed, HorseBond.spirit(_breed) + 45.0)
 		Events.toast.emit("%s eats from your hand." % HorseBond.name_of(_breed))
 		UiSound.play(self, "confirm")

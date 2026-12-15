@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://df55dp8gvyyat"
-path="res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.ctex"
+path.s3tc="res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.s3tc.ctex"
+path.etc2="res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3365fe2af2980715a60ff6f518c202a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/gaunt_Claws_albedo.webp"
-dest_files=["res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.ctex"]
+dest_files=["res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.s3tc.ctex", "res://.godot/imported/gaunt_Claws_albedo.webp-18a8b59f432c9a317c92f70f33a005c7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

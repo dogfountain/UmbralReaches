@@ -23,6 +23,7 @@ const SKELETON_UNIQUE := "%GeneralSkeleton"
 const REFERENCE_HIPS := 0.95
 
 static var _clips := {}            # archetype -> {clip name -> Animation}
+static var _keyed := {}            # archetype -> {clip name -> Animation}: the keyed clips the mocap replaced (AaaGrip's `steady`)
 
 
 static func has(archetype: StringName) -> bool:
@@ -58,9 +59,16 @@ static func clips(archetype: StringName) -> Dictionary:
 	var out := {}
 	_read(String(Own.LIBRARY.get(archetype, Folk.LIBRARY.get(archetype, LIBRARY))), archetype, out)
 	if _has_mocap(archetype):
+		_keyed[archetype] = out.duplicate()
 		_read(Mocap.LIBRARY, archetype, out)
 	_clips[archetype] = out
 	return out
+
+
+## The archetype's keyed clip where the mocap replaced it, else the clip it plays (null when it has none).
+static func keyed(archetype: StringName, clip: StringName) -> Animation:
+	var set_ := clips(archetype)
+	return (_keyed.get(archetype, set_) as Dictionary).get(clip, set_.get(clip)) as Animation
 
 
 static func _has_mocap(archetype: StringName) -> bool:

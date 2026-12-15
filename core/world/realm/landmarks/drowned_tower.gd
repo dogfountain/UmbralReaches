@@ -64,7 +64,18 @@ func _run(root: Node) -> void:
 	host.set_meta("centre", xf * WINDOW - Vector3(0.0, 2.2, 0.0))
 	host.set_meta("radius", 30.0)
 	host.set_meta("no_surge", true)
-	LM.place(host, "drowned_tower", xf, 240.0)
+	var model := LM.place(host, "drowned_tower", xf, 240.0)
+	# (15 Dec, the visual audit of 14 Dec, item 21: the island's rock wore the masonry "stone" set on box UVs with a painted colour a
+	# face, a square of moss at every seam.) It is living rock: the rock kit's triplanar stone, mossed, as every outcrop round the
+	# lake wears. Its painted colours go (the kit reads a mesh's colours as cavity, moss and strata: it came out black).
+	var isle := model.find_child("DrownedIsle__stone*", true, false) as MeshInstance3D if model != null else null
+	if isle != null and isle.mesh != null:
+		var arr := isle.mesh.surface_get_arrays(0)
+		arr[Mesh.ARRAY_COLOR] = null
+		var bare := ArrayMesh.new()
+		bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		isle.mesh = bare
+		isle.material_override = LM.RockKit.material("mossy")
 	_causeway(host)
 	_light(host, xf)
 	if LM.has_model("drowned_tower.glb"):         # the stair page, the table and the chest stand in the tower: none until it is authored

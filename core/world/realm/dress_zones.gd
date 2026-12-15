@@ -180,12 +180,19 @@ static func wet_w(x: float, z: float) -> float:
 	return best
 
 
-## 0..1 packed earth round a fire pad.
+## 0..1 packed earth round a fire pad, and on the henge's raid floor (15 Dec, the visual audit of 14 Dec, item 20: a hundred metres of
+## turf with not one blade on it. No plant may stand in a raid's site (the flora's clash test, the placement audit), so the ground
+## itself is trodden there: bare earth where the fights turn, thin turf showing through between, whole turf only under the wall).
 static func fire_wear(x: float, z: float) -> float:
 	if off():
 		return 0.0
 	var p := Vector2(x, z)
 	var best := 0.0
+	var hg: Dictionary = RealmLayout.RAIDS[0]             # the henge
+	var hd := p.distance_to(hg.c)
+	if hd < float(hg.r):
+		var patch := 0.5 + 0.5 * sin(x * 0.19 + 1.9 * sin(z * 0.13)) * cos(z * 0.17 + 1.6 * sin(x * 0.11))
+		best = lerpf(0.5, 0.95, smoothstep(0.3, 0.7, patch)) * (1.0 - smoothstep(float(hg.r) - 9.0, float(hg.r) - 2.0, hd))
 	for pos: Vector2 in fire_points():
 		var d := p.distance_to(pos)
 		if d < 4.0:

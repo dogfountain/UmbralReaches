@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://byc2sftlfxpo3"
-path="res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.ctex"
+path.s3tc="res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "fddf8aac5d34ead17109216e5d91b8a3"
+"md5": "4a6b66594c50286681df20d83f1afc03"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_Claws_orm.webp"
-dest_files=["res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.ctex"]
+dest_files=["res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.s3tc.ctex", "res://.godot/imported/quiller_Claws_orm.webp-26084604c006f216e0737c70a4bbefa4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

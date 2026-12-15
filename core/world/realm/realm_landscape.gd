@@ -208,6 +208,26 @@ static func micro(x: float, z: float, h: float, bw: PackedFloat32Array) -> float
 	return h + m * k
 
 
+## (15 Dec, the visual audit of 14 Dec, item 6.) 1 on the Southern Downs (RealmLayout.REGIONS "downs", the world frame), easing to 0
+## over 40 m outside them. RealmLand._base takes the hills' ridged crests, gullies and rock ledges down by it: at the land's 2 m
+## grid they cut the chalk into knife ridges and 40-degree facets, the turf stretched down them and nothing growing there.
+const DOWNS := Rect2(-232.5, 246.0, 465.0, 97.5)
+static func chalk(x: float, z: float) -> float:
+	var d := Vector2(maxf(maxf(DOWNS.position.x - x, 0.0), x - DOWNS.end.x), maxf(maxf(DOWNS.position.y - z, 0.0), z - DOWNS.end.y)).length()
+	return 1.0 - smoothstep(0.0, 40.0, d)
+
+
+## (15 Dec, the visual audit of 14 Dec, item 18.) What the range beyond the Realm's edge rises by (`out`: metres outside
+## RealmLayout.BOUNDS, the horizon ring's ground): massifs and saddles some hundreds of metres long. Without them it stood at one
+## height all round and its skyline was a row of like teeth. Nothing inside the edge moves (0 within 12 m of it).
+static var _n_range := _noise(5110, 0.0032, 3)
+static var _n_peak := _noise(5111, 0.0015, 2)
+static func range_rise(x: float, z: float, out: float) -> float:
+	if out <= 12.0:
+		return 0.0
+	return smoothstep(12.0, 110.0, out) * (_n_range.get_noise_2d(x, z) * 26.0 + maxf(_n_peak.get_noise_2d(x, z), -0.15) * 52.0)
+
+
 ## The Southern Downs' rolling chalk (RealmLayout._marches): the same amplitude the old sine grid had, as warped noise.
 static func downs(x: float, z: float) -> float:
 	var q := Vector2(x, z) + Vector2(_n_warp.get_noise_2d(x, z), _n_warp.get_noise_2d(x + 311.0, z - 173.0)) * 30.0

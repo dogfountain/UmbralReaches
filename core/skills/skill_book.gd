@@ -19,6 +19,10 @@ const Hints := preload("res://ui/hints.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const OVERCHARGE := 0.9          ## seconds past full charge before a held Lance fires itself
 const CHARGE_MOVE := 0.55        ## walk speed multiplier while charging
+## (14 Dec: audit 4) walk speed while the held repeat (the Rift Bolt) is down and firing, not on the staff's chain: a
+## backpedal at the full 4.05 with the trigger held outran every melee kind. Sprint is off while firing (player.gd).
+const FIRE_MOVE := 0.55          ## (as CHARGE_MOVE: 2.2 m/s, under a crawler, a pilgrim or a husk less its knock)
+const HEAT_VENT := 0.25          ## (14 Dec: audit 12) a release this long starts the heat cooling
 const SLOT_ACTIONS: Array[StringName] = [&"skill_bolt", &"skill_lance", &"skill_nova", &"skill_ward", &"skill_step"]
 const BOOST := 1.3               ## Lantern Ward II: other spells recover this much faster in its light
 ## (30 Nov, WAN-17) a press refused this close to its slot being free is held and goes off when it is: a Nova then a
@@ -86,6 +90,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_firing = false
 	_lock = maxf(0.0, _lock - delta)
 	var boosted := boost_until > (player.now() if player != null else Time.get_ticks_msec() * 0.001)      # the game clock (Player.now(): slowed and paused with the world; WAN-19), as ward_aura.gd writes it
 	for i in slots.size():
@@ -138,6 +143,7 @@ const HEAT_SLOW := 1.5
 var _heat_hold := 0.0
 var _heat_cool := 0.0
 var _heat_sent := -1.0
+var _firing := false              ## the held repeat is down and firing this tick (FIRE_MOVE, firing())
 
 
 func is_hot() -> bool:
@@ -155,13 +161,22 @@ func _heat_tick(delta: float) -> void:
 		if s.trigger == Skill.Trigger.HOLD_REPEAT and InputMap.has_action(s.action) and Input.is_action_pressed(s.action):
 			held = true
 			break
+	# (14 Dec: audit 12) the staff's chain claims the trigger in a foe's face: that is rhythm, not a held bolt, so it
+	# does not heat (it heated the orb and slowed the next bolts for swinging the staff)
+	if held and player.melee_claims_primary():
+		held = false
+	_firing = held and _charging < 0 and _casting < 0
 	if held and _charging < 0:
-		_heat_hold += delta
+		_heat_hold = minf(_heat_hold + delta, HEAT_AFTER)     # (14 Dec: audit 12) capped: a let-go cools what is there
 		_heat_cool = 0.0
 	else:
 		_heat_cool += delta
 		if _heat_cool >= HEAT_COOL:
 			_heat_hold = 0.0
+		elif _heat_cool >= HEAT_VENT:
+			# (14 Dec: audit 12) a real let-go (HEAT_VENT) cools as it lasts, gone at HEAT_COOL: a 0.9 s breath
+			# between bursts was worth nothing before, the next tap found the orb as hot as it was left
+			_heat_hold = maxf(0.0, _heat_hold - delta * HEAT_AFTER / (HEAT_COOL - HEAT_VENT))
 
 
 func _tick_charge(i: int, s: Skill, delta: float) -> void:
@@ -593,7 +608,14 @@ func denied(i: int) -> float:
 func move_scale() -> float:
 	if _casting >= 0:
 		return CAST_MOVE if slots[_casting].cast_moving else CAST_ROOT
-	return CHARGE_MOVE if _charging >= 0 else 1.0
+	if _charging >= 0:
+		return CHARGE_MOVE
+	return FIRE_MOVE if _firing else 1.0
+
+
+## (14 Dec: audit 4) the held repeat is down and firing (not on the staff's chain): the walk slows, no sprint.
+func firing() -> bool:
+	return _firing
 
 
 ## The hotbar asks for these every frame; resolving through InputMap + DisplayServer each time is

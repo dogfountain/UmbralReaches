@@ -134,9 +134,13 @@ func setup(r: Node) -> void:
 		add_child(phenomena)
 		phenomena.setup(self, weather, BUILD_SEED + 5)
 		set_meta("phenomena", phenomena)
-	for e in [["skill_cast", _on_skill], ["enemy_killed", _on_kill], ["player_hurt", _on_hurt], ["boss_engaged", _on_boss], ["brazier_kindled", _on_kindled], ["gloom_tide", _on_tide]]:
-		if Events.has_signal(e[0]):
-			Events.connect(e[0], e[1])
+	# (14 Dec: code audit) typed connects: by string name a renamed signal was skipped in silence
+	Events.skill_cast.connect(_on_skill)
+	Events.enemy_killed.connect(_on_kill)
+	Events.player_hurt.connect(_on_hurt)
+	Events.boss_engaged.connect(_on_boss)
+	Events.brazier_kindled.connect(_on_kindled)
+	Events.gloom_tide.connect(_on_tide)
 	print("LIFE placed in %d ms: %s" % [Time.get_ticks_msec() - t_setup, counts])
 
 

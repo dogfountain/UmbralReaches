@@ -62,6 +62,7 @@ varying vec4 cv_a;
 varying vec4 cv_b;
 varying vec4 cv_c;
 varying vec4 cv_d;
+varying float v_wl;                // the water's face where this plant stands in it (world y; far below where it stands dry)
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -97,6 +98,11 @@ void vertex() {
 	float vsheen = 0.0;
 	float vhue = 0.0;
 	vc0 = CUSTOM0.rba;
+	// (14 Dec, the visual audit 10: a reed's cards ran on down through the water to the bed, and the water drew its contact line
+	// round every card's straight foot.) A reed or a cattail rooted under drawn water carries the water's depth over its root in
+	// its instance colour's alpha (1 + metres: flora_tables.gd root_depth); nothing of it is drawn under that face (fragment), so
+	// the blades come up out of the water one by one and the water finds no card to draw a line round.
+	v_wl = COLOR.a > 1.001 ? org.y + (COLOR.a - 1.0) + min(cover_water_rise(org), 0.2) : -1.0e5;
 	cv_a = vec4(0.0);
 	cv_b = vec4(0.0);
 	cv_c = vec4(0.0);
@@ -173,8 +179,17 @@ void fragment() {
 	if (a0 < alpha_cut) {
 		discard;                            // (the scissor's own test, taken here: a tuft card is 70 % empty texels, and they now skip everything below)
 	}
+	float hw = wpos.y - v_wl;                // metres over the water's face (v_wl: the vertex stage's note; huge on a dry plant)
+	if (hw < 0.34) {
+		// nothing under the water; and the foot of the clump thins to its stems, each ending at its own height (cut level, the
+		// card's solid base was a straight hem lying on the water: the 14 Dec after-still)
+		float stem = fract(sin(floor(UV.x * 380.0) * 12.9898) * 43758.5453);
+		if (hw < 0.015 + stem * 0.07 || stem > mix(0.42, 1.0, smoothstep(0.02, 0.34, hw))) {
+			discard;
+		}
+	}
 	vec3 tr = textureGrad(trans_tex, UV, uv_dx, uv_dy).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
+	vec3 c = t.rgb * tint * COLOR.rgb * vmul * mix(0.55, 1.0, smoothstep(0.0, 0.25, wpos.y - v_wl));   // (wet and dark at the water line)
 	// IN THE GROUND'S TONE (28 Nov; Luke: "should the flora and grass be so saturated if the ground isn't?"). The undergrowth is
 	// lit as the ground is (its normals bent up), so what set it apart was its own colour: lime textures under region multipliers
 	// up to 1.9 (the fen's flowers), an albedo past 1 in places. At Hearthward by night the ground plants came out three times

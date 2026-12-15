@@ -227,7 +227,7 @@ const ANCHOR_SECS := 2.5
 const HAUL_R := 2.5
 
 
-## r36 Anchor: pinned where it stands for ANCHOR_SECS (the Briar's walk_speed metas, so slows never
+## r36 Anchor: pinned where it stands for ANCHOR_SECS (the Briar's hold metas and slow_mult, so slows never
 ## fight), and a second Mark.
 func _anchor(e: Node3D) -> void:
 	var en := e as Enemy

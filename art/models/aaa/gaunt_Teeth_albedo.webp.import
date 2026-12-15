@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdso33hv5risr"
-path="res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.ctex"
+path.s3tc="res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.s3tc.ctex"
+path.etc2="res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "c1856da980b3399ed684bf18ef2693b8"
+"md5": "ba79cb0a1e625a27a1884be13edf74fc"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/gaunt_Teeth_albedo.webp"
-dest_files=["res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.ctex"]
+dest_files=["res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.s3tc.ctex", "res://.godot/imported/gaunt_Teeth_albedo.webp-981289f8f58764093fda85fcb4e5b69e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

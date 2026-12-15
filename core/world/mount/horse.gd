@@ -160,7 +160,7 @@ func interact(by: Node) -> void:
 		if Travel.count("grave_ash") < int(_d.cost):
 			Events.toast.emit("%s  It wants %d grave ash; you carry %d." % [String(_d.line), int(_d.cost), Travel.count("grave_ash")])
 			return
-		Travel.items["grave_ash"] = Travel.count("grave_ash") - int(_d.cost)
+		Travel.take("grave_ash", int(_d.cost), false)       # (14 Dec: Travel.take; saved just below)
 		var st := state()
 		(st.owned as Array).append(breed)
 		st["ride"] = breed

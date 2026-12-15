@@ -39,6 +39,8 @@ uniform float uv1_blend_sharpness = 1.0;
 uniform float alpha_scissor = 0.5;
 uniform int cover_mode = 0;               // 0 a prop or building, 1 a character (skinned), 2 no cover
 uniform float cover_pool = 0.35;          // how much standing water a flat top of it gathers (0..1)
+uniform float micro = 0.0;                // close-up grain, 0 none (cover_materials.gd: a material's "cover_micro" meta): sand and clots where its map runs out of texels
+uniform float calm = 0.0;                 // 0..1 of the albedo map's contrast taken out, toward its own mean ("cover_calm"): a stained plaster whose blots pattern a facade
 
 varying vec3 cv_wp;
 varying vec3 cv_wn;
@@ -52,6 +54,12 @@ vec4 cv_tex(sampler2D s, vec2 uv, vec3 tp, vec3 tw) {
 #else
 	return texture(s, uv);
 #endif
+}
+
+// sand and clots for a surface a pace from the eye (micro): value noise on the three world planes, weighted by the facing
+float cv_grain(vec3 wp, vec3 wn, float f) {
+	vec3 w = wn * wn;
+	return cv_noise(wp.zy * f) * w.x + cv_noise(wp.xz * f) * w.y + cv_noise(wp.xy * f) * w.z;
 }
 
 void vertex() {
@@ -81,6 +89,9 @@ void vertex() {
 
 void fragment() {
 	vec4 a = albedo * cv_tex(texture_albedo, UV, cv_tp, cv_tw);
+	if (calm > 0.0) {
+		a.rgb = mix(a.rgb, albedo.rgb * textureLod(texture_albedo, vec2(0.5), 12.0).rgb, calm);       // (its smallest mip is its mean)
+	}
 	vec3 alb = a.rgb;
 #ifdef COVER_VCOL
 	alb *= COLOR.rgb;
@@ -91,6 +102,19 @@ void fragment() {
 #endif
 	float rough = roughness * dot(cv_tex(texture_roughness, UV, cv_tp, cv_tw), rough_ch);
 	float met = metallic * dot(cv_tex(texture_metallic, UV, cv_tp, cv_tw), metallic_ch);
+	if (micro > 0.0) {
+		// (15 Dec, the visual audit of 14 Dec, item 22: a daubed wall a pace from the eye was a smear of magnified texels, its stains
+		// soft blots.) Sand to 3.5 m and clots to 9 m, in the albedo and the roughness; nothing past that, where they would shimmer.
+		float md = length(VERTEX);
+		if (md < 9.0) {
+			vec3 mn = normalize(cv_wn);
+			float fine = cv_grain(cv_wp, mn, 140.0) - 0.5;
+			float clot = cv_grain(cv_wp + vec3(3.7), mn, 31.0) - 0.5;
+			float mk = micro * ((1.0 - smoothstep(1.2, 3.5, md)) * fine * 0.5 + (1.0 - smoothstep(3.0, 9.0, md)) * clot * 0.34);
+			alb *= 1.0 + mk;
+			rough = clamp(rough - mk * 0.5, 0.0, 1.0);
+		}
+	}
 	vec3 emis = vec3(0.0);
 	if (use_emission) {
 		vec3 et = cv_tex(texture_emission, UV, cv_tp, cv_tw).rgb;

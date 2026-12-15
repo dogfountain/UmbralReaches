@@ -225,8 +225,9 @@ func _spawn() -> void:
 		var grip: Variant = load("res://core/enemy/aaa_grip.gd")
 		if kind == &"pilgrim":
 			grip.fit(rig, "Right", "Prop_staff", {"curl": 0.0})      # as pilgrim.gd closes it
+			rig.set(&"arm_out", (load("res://core/enemy/pilgrim.gd") as GDScript).get_script_constant_map()["ARM_OUT"])      # and holds its arms
 		elif kind == &"bulwark":
-			grip.fit(rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
+			grip.fit(rig, "Left", "Prop_shield", (load("res://core/enemy/bulwark.gd") as GDScript).get_script_constant_map()["SHIELD_GRIP"])      # as bulwark.gd closes it
 	elif not (rig is ClipRig):
 		var path := model if model != "" else MANNEQUIN
 		foe._rig.queue_free()

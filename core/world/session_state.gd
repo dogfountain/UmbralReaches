@@ -35,6 +35,7 @@ const LitGlass := preload("res://core/world/lit_glass.gd")
 const FogBanks := preload("res://core/world/night_life/fog_banks.gd")
 const VfxLibrary := preload("res://core/world/night_life/vfx_library.gd")
 const MergeShader := preload("res://core/util/merge_shader.gd")
+const NightReg := preload("res://core/world/night_life/night_registry.gd")
 
 ## "file: var" for every static that holds a Node or a Callable. tools/run_tests.sh fails when a
 ## Node- or Callable-typed static appears that is not in this list.
@@ -84,9 +85,14 @@ static func reset_night() -> void:
 	Footing._cache.clear()
 	LitGlass._mats.clear()
 	FogBanks._tex = null
+	FogBanks._shader = null
 	VfxLibrary._col_tex = null
 	MergeShader._flat_cache.clear()  # every shader the merges read, kept for the process
 	StaticDraws.forget()             # its shader answers are keyed by instance id, which a later night's shader may reuse
+	# (14 Dec: code audit) the rooms and the folk list were kept past the night: Travel's scene change cleared the rooms,
+	# a Deeper Night rebuild in place did not; the folk list held the freed folk until a new stage replaced it
+	Interiors.clear()
+	NightReg.breathers = []
 
 
 ## Names of NODE_REFS statics that still hold something live (for tests: empty after reset_night).

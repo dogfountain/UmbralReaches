@@ -46,7 +46,7 @@ const SKIN_C := Color(0.6, 0.43, 0.32)
 
 var ctx := {"player": Vector3.INF, "eclipse": 0.0, "regard": 0.0, "alarm": false, "folk": [], "moon_yaw": 0.0}
 var _defs: Array[Dictionary] = []
-var _folk: Array = []
+var _folk: Array[Node3D] = []
 var _kids: Array = []
 var _game := {}
 var _built := 0

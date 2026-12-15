@@ -103,7 +103,7 @@ func _spray() -> void:
 	var n := 5 if enraged else 3
 	for k in n:
 		var ang := deg_to_rad(-12.0 * float(n - 1) * 0.5 + 12.0 * float(k))
-		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), spit_gloom * 0.8)
+		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), spit_gloom * 0.8 * dmg_mult)     # (14 Dec: audit 17) its ramp
 	Sfx.play_stream(EnemyAudio.kit("spit"), from, 0.0, 0.6)
 	_set_state(RECOVER)
 

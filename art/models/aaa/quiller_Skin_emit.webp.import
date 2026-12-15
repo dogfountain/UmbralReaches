@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deyf5bao76h17"
-path="res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.ctex"
+path.s3tc="res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.s3tc.ctex"
+path.etc2="res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "2c5714d19eec6d687e8a74d6c9fbdaca"
+"md5": "d7abfb28a269441ae356929212245169"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/quiller_Skin_emit.webp"
-dest_files=["res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.ctex"]
+dest_files=["res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.s3tc.ctex", "res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c20l6tav88m5m"
-path="res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.ctex"
+path.s3tc="res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.s3tc.ctex"
+path.etc2="res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "a010b7dc99cf6c01de44c3a0740ea024"
+"md5": "8d22cd72d806946339b95de12bf13fb0"
 }
 
 [deps]
 
 source_file="res://art/models/aaa/spitter_Loin_albedo.webp"
-dest_files=["res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.ctex"]
+dest_files=["res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.s3tc.ctex", "res://.godot/imported/spitter_Loin_albedo.webp-356e0215546a86b75fd29909f86202da.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

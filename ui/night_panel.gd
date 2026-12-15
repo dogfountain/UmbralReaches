@@ -111,7 +111,7 @@ func _gap(h: float) -> void:
 
 func _go_on_text() -> String:
 	var k := InputSetup.live_label("interact", false, "E")
-	return Foot.pick("[%s] or [Esc] go on" % k, "[X] or [B] go on")
+	return Foot.pick("[%s] or [Esc] go on" % k, "[%s] or [B] go on" % Foot.pad_key("interact", "X"))
 
 
 func _begin(credits: bool) -> bool:
@@ -221,7 +221,7 @@ func show_credits() -> void:
 	_gap(60)
 	_line("Hearthward keeps its fire.", 26, GILT, true)
 	_gap(400)
-	_foot.text = Foot.pick("Wheel or W / S to scroll     [%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "Either stick to scroll     [X] or [B] leave")
+	_foot.text = Foot.pick("Wheel or W / S to scroll     [%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "Either stick to scroll     [%s] or [B] leave" % Foot.pad_key("interact", "X"))
 	Foot.style(_foot)
 	_root.visible = true
 	MenuZoom.fit(_root)

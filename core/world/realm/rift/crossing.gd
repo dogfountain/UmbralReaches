@@ -197,10 +197,11 @@ func _splash(host: Node3D, foot: Vector3) -> void:
 static func coal_mat() -> StandardMaterial3D:
 	if _coal == null:
 		_coal = StandardMaterial3D.new()
-		_coal.albedo_color = Color(0.2, 0.06, 0.03)
-		_coal.emission_enabled = true
+		Brazier.kit_coals(_coal)                        # (15 Dec: a bed of coals, dark between the embers; it was one flat glowing block in every basket)
 		_coal.emission = Color(1.0, 0.24, 0.035)        # the one lava look's LAVA_HOT (world/zones/lava_look.gdshaderinc), 22 Nov
-		_coal.emission_energy_multiplier = 2.2
+		_coal.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY     # the ember in the seams alone (ADD lit the whole block: the rectangle)
+		_coal.emission_energy_multiplier = 4.0
+		_coal.uv1_scale = Vector3.ONE * 1.1             # lumps a hand across: the kit's 4 cm cells ran together into one lit face at five paces
 	return _coal
 
 
@@ -253,12 +254,14 @@ func _commit_fires(host: Node3D) -> void:
 	for f: Dictionary in fires:
 		var p := _v3(f["p"])
 		var big := bool(f.get("big", false))
-		var flame := Vfx.emitter(Color(1.9, 0.75, 0.22), {"count": 56 if big else 30, "life": 0.95 if big else 0.8, "speed": Vector2(0.4, 1.2) if big else Vector2(0.3, 0.9), "size": 0.38 if big else 0.24, "gravity": 2.4, "radius": 0.24 if big else 0.16, "spread": 14.0, "grow": 1.0})
+		# (15 Dec, the visual audit of 14 Dec, item 17: the flame was 30 to 56 of Vfx's additive squares stacked in the basket, a
+		# glowing rectangle between the bars.) The brazier's own flame (cards, sparks, smoke), sized to the basket and seated on its coals.
+		var flame := DressedProps.fire_cards()
 		if flame:
 			flame.name = "Flame"
 			host.add_child(flame)
-			flame.global_position = p
-			flame.emitting = true
+			flame.scale = Vector3.ONE * (0.95 if big else 0.72)
+			flame.global_position = p + Vector3.UP * 0.08
 		if bool(f.get("lit", false)):
 			var l := OmniLight3D.new()
 			l.name = "FireLight"

@@ -287,7 +287,7 @@ func _reveal(qid: String, i: int) -> void:
 func _narrate(s: String) -> void:
 	if s == "":
 		return
-	var story := get_tree().get_first_node_in_group("story")
+	var story := get_tree().get_first_node_in_group(Groups.STORY)
 	var ui: Variant = story.get("ui") if story else null
 	if ui is Object and is_instance_valid(ui as Object):
 		Callable(ui as Object, "narrate").call([s])

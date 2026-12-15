@@ -160,7 +160,7 @@ func _build() -> void:
 		weak_offset = Vector3(0.0, -0.05, -0.2)        # the reliquary in the torn breast, a hand before the chest joint
 	elif model != "" and ResourceLoader.exists(model):
 		rig = ClipRig.fit(self, model, &"bone_abbot", BossKit.AAA_SOCKETS.merged({"crozier": "Prop_crozier"}),
-				BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.2}))
+				BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.43}))
 		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
 		preload("res://core/enemy/aaa_grip.gd").fit(rig, "Right", "Prop_crozier", {"upright": 0.0, "absolute": true, "curl": 1.2, "seat": "fist", "drop": true})    # the crozier in the fist, set down at death
 	else:
@@ -670,7 +670,7 @@ func _bone_rain() -> void:
 			if not is_instance_valid(self) or not is_alive():
 				return
 			Vfx.burst(land + Vector3.UP * 0.4, Color(0.85, 0.8, 0.7), {"count": 50, "life": 0.9, "speed": Vector2(2.0, 6.5), "size": 0.08, "gravity": -9.0, "radius": RAIN_R * 0.7, "additive": false})
-			AttackKit.linger(land, RAIN_R - 0.6, 5.0, 4.0, 0.5, DUST))
+			AttackKit.linger(land, RAIN_R - 0.6, 5.0, 4.0 * dmg_mult, 0.5, DUST))     # (14 Dec: audit 17) its ramp
 
 
 # --- the Reckoning -----------------------------------------------------------------------------------
@@ -880,7 +880,7 @@ func _requiem() -> void:
 			if not is_instance_valid(self) or not is_alive():
 				return
 			Vfx.burst(land + Vector3.UP * 0.3, GRAVE_FIRE, {"count": 24, "life": 0.6, "speed": Vector2(1.0, 3.0), "size": 0.06, "gravity": 2.0})
-			AttackKit.linger(land, 1.8, 4.0, 4.0, 0.5, GRAVE_FIRE))
+			AttackKit.linger(land, 1.8, 4.0, 4.0 * dmg_mult, 0.5, GRAVE_FIRE))     # (14 Dec: audit 17) its ramp
 
 
 ## The tithe: a line of discs walks out from it toward where you stand (and a step past).
