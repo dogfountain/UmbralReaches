@@ -54,7 +54,10 @@ func setup(b: Node, seed_v: int) -> void:
 		var f := AudioStreamPlayer3D.new()
 		f.name = "Fire%d" % i
 		f.bus = &"Ambience"
-		f.unit_size = 9.0
+		f.unit_size = 5.0                       # (A-FIRE, 14 Dec: 9 m and -6 dB put a burning tree over the steps and the fight)
+		f.max_db = -10.0
+		f.attenuation_filter_cutoff_hz = 3500.0
+		f.attenuation_filter_db = -8.0
 		f.max_distance = FIRE_R + 5.0
 		f.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		f.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
@@ -207,7 +210,7 @@ func _fires(cp: Vector3) -> void:
 		if i < near.size() and s != null and float(near[i][2]) > 0.02:
 			var e: Array = near[i]
 			v.global_position = e[1]
-			var db := -6.0 + linear_to_db(float(e[2]))
+			var db := -17.0 + linear_to_db(float(e[2]))
 			if not v.playing:
 				v.stream = s
 				v.pitch_scale = float(e[3]) * rng.randf_range(0.94, 1.06)

@@ -8,7 +8,8 @@ WX-3   bed_<id>.ogg for the intense kinds (art/audio/weather/): 40 s loops at 32
        quake, tornado.
 WX-2   thunder_close_5..11.ogg: new close takes: the crack of one take (or a designed crack) over another take's roll, a new sub sweep.
 WX-11  art/audio/life/crickets.wav: 24 s, four crickets whose chirp periods divide 24 s (no stutter at the seam), and
-       art/audio/brazier_loop.wav: 24 s of fire granulated from the old 1.02 s loop with designed pops and a roar under it.
+       art/audio/brazier_loop.wav: 24 s of fire granulated from the old 1.02 s loop with designed pops and a roar under it
+       (A-FIRE, 14 Dec: remade soft: a low roar, flutter, the old loop low-passed, woody snaps; -24 LUFS, peaks under -6 dBFS).
 
 Run (any python with numpy and scipy, ffmpeg with libvorbis on the PATH):
     python3 tools/audio/weather_beds2.py .           # from the repo root; writes the files in place; then `godot --headless --path . --import --quit`
@@ -26,6 +27,7 @@ LEN = 40.0
 SEAM = 2.0
 TARGET_LUFS = -20.0
 ## the brazier's original 1.02 s loop (kept beside this script: the build replaces art/audio/brazier_loop.wav with the 24 s one)
+BRAZIER_LUFS = -24.0          # the brazier's loop (A-FIRE): a fire sits under the steps and the score; its players set the rest
 BRAZIER_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'brazier_loop_orig.wav')
 
 
@@ -254,15 +256,15 @@ def bed(id, src, rng):
         return wind + roar + grit
     if id in ('fire', 'fire_near'):
         near = id == 'fire_near'
-        crackle = looped(hp(src['brazier'], 200), n, rng) * (0.8 if near else 0.45)     # the brazier's own recording, granulated
+        # (A-FIRE, 14 Dec: the recording's spit low-passed off, soft snaps, no hiss layer: a burning tree roars, it does not hiss)
+        crackle = looped(lp(hp(src['brazier'], 200), 2000, SR, 4), n, rng) * (0.8 if near else 0.45)     # the brazier's own recording, granulated
         roar = bp(rng.uniform(-1, 1, n), 90, 700) * (0.55 + 0.45 * smooth_noise(rng, n, 0.4)) * (0.35 if near else 0.7)
         out = crackle + roar
         for i in range(int((14 if near else 6) * (LEN + SEAM))):
             at = rng.random() * (LEN + SEAM)
             size = rng.random() ** 2.2
-            add_fast(out, at, pop(rng, size), rng.uniform(0.1, 0.5) * (0.4 + size))
-        out += bp(rng.uniform(-1, 1, n), 2500, 7000) * 0.03                              # the hiss of the burning
-        return out
+            add_fast(out, at, soft_pop(rng, size, SR), rng.uniform(0.3, 1.0) * (0.4 + size))
+        return lp(out, 5000, SR, 4)
     if id == 'rumble':
         return rolls(rng, src, n, (0.78, 0.98), (1.8, 4.5), 700.0) + rolls(rng, src, n, (0.6, 0.75), (3.0, 7.0), 220.0) * 0.5
     if id == 'aurora':
@@ -374,7 +376,7 @@ def tt_(n):
 
 
 BEDS = ['hail', 'blizzard', 'ash', 'fire', 'fire_near', 'rumble', 'aurora', 'void', 'ghost', 'wisps', 'locust', 'blood', 'blood_beat', 'dust', 'quake', 'tornado']
-LEVEL = {'fire_near': -18.0, 'blood_beat': -20.0, 'aurora': -22.0, 'wisps': -22.0}       # loudness per bed (default TARGET_LUFS)
+LEVEL = {'fire_near': -21.0, 'blood_beat': -20.0, 'aurora': -22.0, 'wisps': -22.0}       # loudness per bed (default TARGET_LUFS)
 
 
 # --- new close thunder ---------------------------------------------------------------------------------------------
@@ -454,31 +456,61 @@ def crickets(rng, sr=22050, ln=24.0):
     return out / np.max(np.abs(out)) * 0.85
 
 
+def soft_pop(rng, size, sr):
+    """A fire's snap, soft (PROBLEMS A-FIRE, 14 Dec): a short burst of noise low in the mids (500-2200 Hz, bigger is lower and
+    longer), the big ones with a little woody body under them; nothing above ~4 kHz, so it ticks rather than spits."""
+    ln = 0.006 + 0.045 * size
+    n = max(16, int(ln * sr))
+    t = np.arange(n) / sr
+    f = 2200.0 - 1600.0 * size
+    x = bp(rng.uniform(-1, 1, n), f * 0.5, min(f * 1.6, 3800.0), sr) * np.exp(-t / (0.0025 + 0.012 * size))
+    if size > 0.35:                                                             # a log splitting: a dull knock under the snap
+        x += np.sin(2 * np.pi * rng.uniform(140, 260) * t) * np.exp(-t / 0.018) * 0.5 * size
+    x[:min(n, 12)] *= np.linspace(0.0, 1.0, min(n, 12))                         # no step onset: a click is what reads as harsh
+    return x
+
+
 def brazier(src, rng, sr=22050, ln=24.0):
+    """The brazier's loop (A-FIRE, 14 Dec: the 30 Nov loop was the old 1.02 s recording granulated with bright pops, 78 % of
+    its energy over 1 kHz and peak-normalised, never levelled: a hiss and a spit, and with the player's default 10 m unit size
+    as loud as a bolt's impact). Now a fire heard from a few steps: the low roar of the draught through the coals, the flames'
+    soft flutter, the old recording low-passed under them for grain, and sparse woody snaps in little runs; all of it low-passed
+    at 4.5 kHz, levelled to -24 LUFS with its peaks under -6 dBFS."""
     n = int((ln + 1.0) * sr)
-    b = load(BRAZIER_SRC, sr)
     out = np.zeros(n)
+    breath = smooth_noise(rng, n, 0.35, sr)                                    # the fire draws and settles
+    out += lp(bp(rng.uniform(-1, 1, n), 45, 420, sr), 300, sr) * (0.45 + 0.55 * breath) * 1.1     # the roar
+    lick = smooth_noise(rng, n, 1.8, sr)
+    out += bp(rng.uniform(-1, 1, n), 260, 1100, sr) * (0.15 + 0.85 * lick * breath) ** 2 * 0.35   # the flames' flutter
+    b = lp(load(BRAZIER_SRC, sr), 1800, sr, 4)                                 # the old recording, its spit filtered off
+    g = np.zeros(n)
     pos = 0
-    while pos < n:                                                              # grains of the old loop, 120-400 ms, laid with overlap
-        g = int(rng.uniform(0.12, 0.4) * sr)
-        s = rng.integers(0, max(1, len(b) - g))
-        seg = b[s:s + g] * np.hanning(g)
-        end = min(n, pos + g)
-        out[pos:end] += seg[:end - pos] * rng.uniform(0.6, 1.0)
-        pos += g // 2
-    for i in range(int(5 * ln)):
-        at = rng.random() * ln
-        size = rng.random() ** 2.5
-        ev = pop(rng, size, sr)
-        i0 = int(at * sr)
-        out[i0:i0 + len(ev)] += ev[:max(0, min(len(ev), n - i0))] * rng.uniform(0.2, 0.6)
-    out += bp(rng.uniform(-1, 1, n), 80, 500, sr) * 0.08 * (0.6 + 0.4 * smooth_noise(rng, n, 0.6, sr))
+    while pos < n:
+        gl = int(rng.uniform(0.12, 0.4) * sr)
+        s = rng.integers(0, max(1, len(b) - gl))
+        end = min(n, pos + gl)
+        g[pos:end] += (b[s:s + gl] * np.hanning(gl))[:end - pos] * rng.uniform(0.6, 1.0)
+        pos += gl // 2
+    out += g * 0.25
+    at = 0.0
+    while at < ln:                                                              # snaps, mostly small, often in little runs
+        at += rng.exponential(0.32)
+        size = rng.random() ** 2.6
+        run = 1 if rng.random() < 0.6 else int(rng.integers(2, 6))
+        t = at
+        for k in range(run):
+            ev = soft_pop(rng, size if k == 0 else size * rng.uniform(0.2, 0.6), sr)
+            i0 = int(t * sr)
+            m = max(0, min(len(ev), n - i0))
+            out[i0:i0 + m] += ev[:m] * rng.uniform(0.6, 1.4) * (0.55 + 0.45 * breath[min(i0, n - 1)])
+            t += rng.uniform(0.006, 0.05)
+    out = lp(hp(out, 40, sr), 4500, sr, 4)
     f = int(1.0 * sr)
     m = n - f
     o = out[:m].copy()
     k = (np.arange(f) + 0.5) / f
     o[:f] = out[:f] * np.sin(k * np.pi / 2) + out[m:m + f] * np.cos(k * np.pi / 2)
-    return o / np.max(np.abs(o)) * 0.8
+    return level(o, BRAZIER_LUFS, sr, ceiling=0.5)
 
 
 def main():

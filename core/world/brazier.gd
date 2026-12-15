@@ -128,7 +128,7 @@ func _ready() -> void:
 	var loop := (BRAZIER_LOOP as AudioStreamWAV).duplicate()
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_crackle.stream = loop
-	_crackle.max_distance = 22.0
+	Brazier.fire_voice(_crackle)
 	add_child(_crackle)
 	if lit:
 		_crackle.play(_loop_start())
@@ -250,6 +250,28 @@ func set_reach(r: float) -> void:
 			LightPolicy.apply_illumination(_light)
 
 
+## A fire's voice (A-FIRE, 14 Dec, Luke: "why does fire sound horrible and so loud"): it was 0 dB with the default 10 m unit
+## size and +3 dB cap, so inside 10 m every fire played its whole bright loop over the steps, as loud as a bolt's impact. Now
+## a fire is heard at a few steps, under the steps and the score: full level inside CRACKLE_UNIT, -6 dB a doubling past it,
+## dulled with distance, gone by CRACKLE_REACH (-20 dB there already, so no edge). Each fire on its own pitch, so two side by
+## side do not snap the same snaps. Measured on the real buses (PROBLEMS A-FIRE): from the camera 4 m off a fire is -48 LUFS
+## against walking steps -44, the score -31 and a bolt's hits -29 (it was -24, over all of them).
+const CRACKLE_DB := -18.0
+const CRACKLE_UNIT := 3.0
+const CRACKLE_REACH := 30.0
+
+
+static func fire_voice(p: AudioStreamPlayer3D, db := CRACKLE_DB) -> void:
+	p.volume_db = db
+	p.unit_size = CRACKLE_UNIT
+	p.max_db = db + 4.0                                  # standing in it is no louder than 4 dB over its unit-size level
+	p.max_distance = CRACKLE_REACH
+	p.attenuation_filter_cutoff_hz = 3500.0              # farther is a little duller (mild: Godot drives this filter by the
+	p.attenuation_filter_db = -8.0                       # attenuation after volume_db, so at -24 a quiet voice lost its snaps)
+	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	p.pitch_scale = randf_range(0.9, 1.08)
+
+
 ## Where in the crackle's loop a fire starts (WX-11, 30 Nov: every fire started at 0, so fires side by side crackled in step).
 func _loop_start() -> float:
 	var len_s := _crackle.stream.get_length() if _crackle != null and _crackle.stream != null else 0.0
@@ -281,10 +303,13 @@ func _hiss_tick() -> void:
 		_hiss.bus = &"Ambience"
 		_hiss.stream = HISS
 		_hiss.pitch_scale = 1.7
+		_hiss.unit_size = CRACKLE_UNIT                  # (A-FIRE: the default 10 m held the hiss at full level all round the fire)
+		_hiss.attenuation_filter_cutoff_hz = 3000.0
+		_hiss.attenuation_filter_db = -8.0
 		_hiss.max_distance = 12.0
 		_hiss.position = Vector3.UP * 0.8
 		add_child(_hiss)
-	_hiss.volume_db = linear_to_db(want) - 10.0
+	_hiss.volume_db = linear_to_db(want) + CRACKLE_DB - 6.0
 	if not _hiss.playing:
 		_hiss.play(randf() * HISS.get_length())
 
@@ -368,13 +393,13 @@ func _set_lit(on: bool, animate: bool) -> void:
 		_coal_mat.emission_energy_multiplier = COAL_GLOW if on else 0.0
 	if _crackle:
 		if on:
-			_crackle.volume_db = -30.0 if animate else 0.0
+			_crackle.volume_db = CRACKLE_DB - 30.0 if animate else CRACKLE_DB
 			_crackle.play(_loop_start())
 			if animate:
 				# kindled in front of you (not a fire already burning when the night loads): the fire catches with a
 				# whoosh (the staff's fire roar, pitched down, prewarmed) and the crackle swells in over ~0.8 s
 				StaffSfx.play("lance_fire", global_position + Vector3.UP * 0.6, -9.0, 0.6, 0.03)
-				create_tween().tween_property(_crackle, "volume_db", 0.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				create_tween().tween_property(_crackle, "volume_db", CRACKLE_DB, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		else:
 			_crackle.stop()
 
