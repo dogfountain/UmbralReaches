@@ -304,6 +304,100 @@ def seal_t():
     return finish_mark(img, "#b080e0")
 
 
+@T("clues")
+def clues():
+    """Signs read in a place: a torn page with an ink eye on it."""
+    img = _gold(860)
+    page = poly([(-0.4, -0.56), (0.3, -0.6), (0.42, -0.4), (0.38, 0.5), (0.2, 0.44), (0.06, 0.58), (-0.12, 0.46), (-0.28, 0.58), (-0.42, 0.46)])
+    img = o(img, page, "#a89060", "#f4e8c8", "#ffffff", 0.1, outline=0.055, texture=0.2, seed=861)
+    lid = np.maximum(circle(0.0, 0.12, 0.42), circle(0.0, -0.4, 0.42))
+    img = over(img, C("#3a2408"), smooth(np.abs(lid) - 0.03))
+    img = o(img, circle(0.0, -0.14, 0.1), "#3a2408", "#9a4a18", outline=0.02)
+    img = _lines(img, 2, -0.24, 0.24, 0.2, 0.13)
+    return finish_mark(img, "#e8b040")
+
+
+@T("tracks")
+def tracks():
+    """A trail followed: two boot prints, the left one ahead."""
+    img = _gold(862)
+    for sx, sy in ((-0.22, -0.18), (0.22, 0.18)):
+        qx, qy = xf(x, y, 0, 0, 0.12 if sx < 0 else -0.02, sx, sy)
+        sole = ellipse(sx, sy - 0.12, 0.15, 0.25, qx, qy)
+        heel = ellipse(sx, sy + 0.27, 0.115, 0.115, qx, qy)
+        for sd in (sole, heel):
+            img = o(img, sd, "#1a0c04", "#5a3616", "#a87038", 0.06, outline=0.045, texture=0.3, seed=863)
+    return finish_mark(img, "#e8b040")
+
+
+@T("lantern_walk")
+def lantern_walk():
+    """A lit lamp carried somewhere: the lantern in hand, the way it goes under it."""
+    img = _gold(864)
+    img = o(img, np.abs(ellipse(0, -0.44, 0.17, 0.17)) - 0.03, "#3a2408", "#c89850", outline=0.04)
+    img = o(img, poly([(-0.26, -0.24), (0.26, -0.24), (0.12, -0.42), (-0.12, -0.42)]), "#2a1a0a", "#8a6030", "#e0b070", 0.05, outline=0.05)
+    img = o(img, box(0, 0.0, 0.24, 0.24), "#2a1a0a", "#8a6030", "#e0b070", 0.07, outline=0.05, halo="#ffb040", halo_amt=0.6)
+    img = over(img, mix(C("#fff0b0"), C("#ff9a30"), ss(-0.22, 0.2, y)), smooth(box(0, 0.0, 0.17, 0.18)))
+    img = fire(img, 0.0, 0.14, 0.32, 0.11, 865)
+    img = over(img, C("#2a1a0a"), smooth(segment(0, -0.2, 0, 0.2) - 0.012) * 0.5)
+    arrow = poly([(-0.42, 0.42), (0.16, 0.42), (0.16, 0.34), (0.46, 0.49), (0.16, 0.64), (0.16, 0.56), (-0.42, 0.56)])
+    img = o(img, arrow, "#7a1810", "#ff6a50", "#ffd0c0", 0.05, outline=0.04)
+    return finish_mark(img, "#e8b040")
+
+
+@T("vigil")
+def vigil():
+    """A watch kept until it is over: a candle in its dish."""
+    img = _gold(866)
+    img = o(img, ellipse(0, 0.5, 0.46, 0.12), "#3a2408", "#b88848", "#ffe0a0", 0.08, outline=0.05)
+    img = o(img, np.abs(circle(0.48, 0.42, 0.1)) - 0.03, "#3a2408", "#b88848", outline=0.035)
+    img = o(img, box(0, 0.16, 0.13, 0.32), "#a89060", "#fff4d8", "#ffffff", 0.1, outline=0.05)
+    img = o(img, poly([(-0.13, -0.14), (0.13, -0.14), (0.13, 0.02), (0.07, 0.1), (0.02, 0.0), (-0.05, 0.06), (-0.13, -0.02)]), "#c8b080", "#fffaf0", outline=0.01)
+    img = over(img, C(INK), smooth(flame_sd(0.0, -0.16, 0.52, 0.17) - 0.05) * 0.9)
+    img = fire(img, 0.0, -0.16, 0.52, 0.17, 867)
+    return finish_mark(img, "#e8b040")
+
+
+@T("cond")
+def cond():
+    """A thing that has to come to pass first: an hourglass."""
+    img = _gold(868)
+    glass = np.minimum(poly([(-0.32, -0.46), (0.32, -0.46), (0.05, 0.0), (-0.05, 0.0)]), poly([(-0.05, 0.0), (0.05, 0.0), (0.32, 0.46), (-0.32, 0.46)])) - 0.03
+    img = o(img, glass, "#5a7480", "#d8ecf0", "#ffffff", 0.08, outline=0.055)
+    img = over(img, C("#c85a18"), smooth(poly([(-0.2, -0.24), (0.2, -0.24), (0.02, 0.0), (-0.02, 0.0)])))
+    img = over(img, C("#c85a18"), smooth(np.minimum(poly([(-0.25, 0.44), (0.25, 0.44), (0.0, 0.18)]), box(0, 0.1, 0.012, 0.14))))
+    for yy in (-0.54, 0.54):
+        img = o(img, box(0, yy, 0.4, 0.05) - 0.02, "#3a2008", "#a07040", "#ffd8a0", 0.05, outline=0.045)
+    return finish_mark(img, "#e8b040")
+
+
+@T("order")
+def order():
+    """Things touched in the order a line gives: three stones on one cord, cut one, two and three."""
+    img = _gold(869)
+    at = ((-0.38, 0.32), (0.0, -0.3), (0.38, 0.32))
+    img = over(img, C("#2a1204"), smooth(polyline(at) - 0.05))
+    img = over(img, C("#d06a30"), smooth(polyline(at) - 0.022))
+    for k, (cx, cy) in enumerate(at):
+        img = o(img, circle(cx, cy, 0.235), "#4a4640", "#c8c0b0", "#ffffff", 0.12, outline=0.05, texture=0.25, seed=870 + k)
+        for j in range(k + 1):
+            img = over(img, C("#2a1204"), smooth(box(cx + (j - k * 0.5) * 0.095, cy, 0.02, 0.11)))
+    return finish_mark(img, "#e8b040")
+
+
+@T("defend")
+def defend():
+    """A place or a body held against what comes: a round-shouldered shield, its boss lit."""
+    img = _gold(874)
+    sh = poly([(-0.44, -0.48), (0.0, -0.56), (0.44, -0.48), (0.42, 0.06), (0.26, 0.4), (0.0, 0.64), (-0.26, 0.4), (-0.42, 0.06)])
+    img = o(img, sh, "#5a1410", "#c84a34", "#ffc0a8", 0.12, outline=0.06, texture=0.2, seed=875)
+    img = over(img, C("#e8c878"), smooth(np.abs(sh + 0.07) - 0.022))
+    for sd in (box(0, 0.0, 0.035, 0.5), box(0, -0.12, 0.38, 0.035)):
+        img = over(img, C("#d8b060"), smooth(np.maximum(sd, sh + 0.08)))
+    img = o(img, circle(0, -0.12, 0.15), "#6a4a10", "#ffe080", "#ffffff", 0.12, outline=0.04)
+    return finish_mark(img, "#e8b040")
+
+
 # --- rewards --------------------------------------------------------------------------------------
 
 @R("ash")

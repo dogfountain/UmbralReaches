@@ -23,6 +23,8 @@ const Guide := preload("res://core/story/guide.gd")
 const ACTION := "quest_log"
 const Med := preload("res://ui/medieval_style.gd")
 const StickStep := preload("res://ui/stick_step.gd")
+const Foot := preload("res://ui/foot_hint.gd")
+const CharScreen := preload("res://ui/character_screen.gd")
 const LANTERN := Med.GILT
 const QUIET := Med.BONE_DIM
 const INK := Med.BONE
@@ -49,6 +51,7 @@ var _last_state := {}            ## id -> [step, done] (only real changes raise 
 var _rows: Array = []            ## [[quest id, Button], ...] in list order
 var sel := ""                    ## the task shown on the right
 var _abandon_armed := ""
+var _boxes := {}                 ## a row's looks (normal, chosen, under the pointer), made once and shared by every row
 var _recent := PackedStringArray()   ## the last three count lines posted, newest first
 var _bq: Array = []              ## banners waiting for the text director's banner lane
 
@@ -65,6 +68,9 @@ func _ready() -> void:
 	for id: String in Chains.ORDER:
 		_last_state[id] = [Book.step(id), Book.done(id)]
 	Events.quest_changed.connect(_on_changed)
+	Settings.input_device_changed.connect(func(_pad: bool) -> void:
+		if is_open():
+			_hint.text = _hint_text())
 
 
 func _lbl(size: int, col: Color, font := true) -> Label:
@@ -128,12 +134,18 @@ func _frame(bg: Color, border: Color, top := 3) -> StyleBoxFlat:
 
 
 func _build_ledger() -> void:
+	# a full-screen root under the panel, as every page has: Text Scale (ui/menu_zoom.gd) lays a menu's root over the whole screen,
+	# and the panel itself, taken for one, lost its margins and slid up under the tab band
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
 	_panel = PanelContainer.new()
 	PageGrid.place(_panel)                      # the character screen's one grid cell: the ledger fills it
 	_panel.theme = Med.theme()
 	_panel.add_theme_stylebox_override("panel", Med.panel("leather", 36))
 	_panel.visible = false
-	add_child(_panel)
+	root.add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_panel.add_child(col)
@@ -150,7 +162,7 @@ func _build_ledger() -> void:
 	col.add_child(Med.rule())
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.custom_minimum_size = Vector2(0, 520)
+	row.custom_minimum_size = Vector2(0, 360)     # (it takes what the cell leaves: 520 pushed the foot off a 900-row screen at a larger Text Scale)
 	row.add_theme_constant_override("separation", 24)
 	col.add_child(row)
 	_body = row
@@ -389,7 +401,7 @@ func _fill() -> void:
 			zone = z
 			var h := _lbl(18, Med.GILT_DEEP)
 			h.text = "FINISHED" if done else ("THE STORY" if id == Book.MAIN else Chains.zone_name(z).to_upper())
-			if _list.get_child_count() > 0:
+			if not _rows.is_empty():
 				var gap := Control.new()
 				gap.custom_minimum_size = Vector2(0, 8)
 				_list.add_child(gap)
@@ -398,26 +410,26 @@ func _fill() -> void:
 		b.pressed.connect(func() -> void: select(id))
 		_list.add_child(b)
 		_rows.append([id, b])
-	_mark_rows()
+	for r: Array in _rows:
+		_mark_row(r)
 	_fill_detail()
 	_body.visible = not ids.is_empty()
 	_empty.visible = ids.is_empty()
 	if not hosted:
 		_panel.offset_bottom = _panel.offset_top + (_tall if not ids.is_empty() else 0.0)    # shrinks to its content
-	_hint.text = _hint_text(Book.active(sel), sel == Book.MAIN, not ids.is_empty())
+	_hint.text = _hint_text()
 
 
-## The foot: what the keys (or the pad's buttons) do here, named as they are bound now.
-func _hint_text(active: bool, is_main: bool, any: bool) -> String:
-	var pad := Settings.using_pad
+## The foot: what the keys (or the buttons of the pad in hand) do here, named as they are bound now.
+func _hint_text() -> String:
 	var parts := PackedStringArray()
-	if any:
-		parts.append("[%s] choose" % ("D-pad" if pad else "Up / Down"))
-	if active or is_main:
-		parts.append("[%s] track" % ("Y" if pad else "T"))
-	if active:
-		parts.append("[%s] abandon" % "X")
-	parts.append("[%s] close" % ("B" if pad else InputSetup.live_label(ACTION, false, "L")))
+	if not _rows.is_empty():
+		parts.append(Foot.pick("[Up / Down] choose", "[D-pad] choose"))
+	if Book.active(sel) or sel == Book.MAIN:
+		parts.append(Foot.pick("[T] track", "[Y] track"))
+	if Book.active(sel):
+		parts.append(Foot.pick("[X] abandon", "[X] abandon"))
+	parts.append(Foot.pick("[%s] close" % InputSetup.live_label(ACTION, false, "L"), "[B] close"))
 	return "      ".join(parts)
 
 
@@ -466,26 +478,31 @@ func _entry(id: String, done: bool) -> Button:
 	return b
 
 
-func _mark_rows() -> void:
-	for r: Array in _rows:
-		var b: Button = r[1]
-		var on := String(r[0]) == sel
-		var done := Book.done(String(r[0]))
-		var empty := StyleBoxEmpty.new()
-		var frame := Med.slot(Color(1.1, 0.92, 0.6))
-		b.add_theme_stylebox_override("normal", frame if on else empty)
-		b.add_theme_stylebox_override("pressed", frame)
-		b.add_theme_stylebox_override("hover", frame if on else Med.slot(Color(0.8, 0.74, 0.62)))
-		b.add_theme_stylebox_override("focus", empty)
-		(b.get_meta("name_label") as Label).add_theme_color_override("font_color", LANTERN if on else (Color(0.7, 0.66, 0.6) if done else INK))
+func _mark_row(r: Array) -> void:
+	if _boxes.is_empty():
+		_boxes = {"empty": StyleBoxEmpty.new(), "frame": Med.slot(Color(1.1, 0.92, 0.6)), "hover": Med.slot(Color(0.8, 0.74, 0.62))}
+	var b: Button = r[1]
+	var on := String(r[0]) == sel
+	b.add_theme_stylebox_override("normal", _boxes.frame if on else _boxes.empty)
+	b.add_theme_stylebox_override("pressed", _boxes.frame)
+	b.add_theme_stylebox_override("hover", _boxes.frame if on else _boxes.hover)
+	b.add_theme_stylebox_override("focus", _boxes.empty)
+	(b.get_meta("name_label") as Label).add_theme_color_override("font_color", LANTERN if on else (Color(0.7, 0.66, 0.6) if Book.done(String(r[0])) else INK))
 
 
+## The cursor on `id`: the row it left and the row it takes are marked again and the right side is written; the list stands (it was
+## rebuilt whole on every step, a thousand nodes late in the game).
 func select(id: String) -> void:
-	if sel != id:
-		_abandon_armed = ""
+	var was := sel
 	sel = id
+	if was != id:
+		_abandon_armed = ""
 	UiSound.play(self, "move")
-	_fill()
+	for r: Array in _rows:
+		if r[0] == was or r[0] == id:
+			_mark_row(r)
+	_fill_detail()
+	_hint.text = _hint_text()
 
 
 ## The story's step now, as the ledger's row names it.
@@ -559,17 +576,17 @@ func _fill_detail() -> void:
 			var stp := Chains.step(sel, si)
 			var st := _lbl(19, INK if si == cur else Color(0.62, 0.6, 0.56), false)
 			var ico := QuestMarks.lore_art("done") if si < cur else QuestMarks.task_art(String(stp.kind))
-			var lead := ""                            # (every step has painted art; no glyph stands in for it)
-			st.text = lead + Chains.step_text(sel, si, Book.q(sel) if si == cur else {})
-			if si < cur and String(stp.kind) in Chains.COUNTED:
-				st.text = lead + String(stp.text).replace(" ({n}/{of})", "")
+			st.text = Chains.step_text(sel, si, Book.q(sel) if si == cur else {})
+			var n_at := String(stp.text).find(" ({n}/")
+			if si < cur and n_at >= 0:                # a finished step has no count left to show ("(0/2 read)" stood on the clues')
+				st.text = String(stp.text).erase(n_at, String(stp.text).find(")", n_at) + 1 - n_at)
 			st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			QuestMarks.row(_detail, st, ico, 24.0, si < cur)
 		var ph := _lbl(18, Med.GILT_DEEP)
 		ph.text = "WHAT IT PAYS"
 		_detail.add_child(ph)
 		var pay := _lbl(19, INK, false)
-		pay.text = Offer.pay_line(Book.reward(sel))
+		pay.text = Offer.pay_text(sel)
 		pay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var pieces := Book.offered_gear(sel)
 		QuestMarks.row(_detail, pay, QuestMarks.reward_art(qd.get("reward", {}), not pieces.is_empty() and qd.get("reward", {}).is_empty()), 24.0)
@@ -621,7 +638,7 @@ func abandon() -> void:
 	if _abandon_armed != sel:
 		_abandon_armed = sel
 		UiSound.play(self, "move")
-		_fill()
+		_fill_detail()
 		return
 	_abandon_armed = ""
 	Book.drop(sel)
@@ -637,8 +654,7 @@ func _step_sel(d: int) -> void:
 		if String(_rows[j][0]) == sel:
 			i = j
 	var to: Array = _rows[clampi(i + d, 0, _rows.size() - 1)]
-	# the list follows the keys (it never scrolled: the mark walked off its foot). Asked of the row as it stands, laid out: _fill
-	# builds the rows again in the same places and the scroll keeps its offset
+	# the list follows the keys (it never scrolled: the mark walked off its foot)
 	(_list.get_parent() as ScrollContainer).ensure_control_visible(to[1] as Control)
 	select(String(to[0]))
 
@@ -646,11 +662,8 @@ func _step_sel(d: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not _panel.visible:
 		return
-	if hosted and (event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory") \
-			or event is InputEventJoypadMotion \
-			or (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_J, KEY_K, KEY_O]) \
-			or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])):
-		return                                   # the character screen's keys (it is a page of it; 30 Nov: 5, the Count's tab, passes too)
+	if hosted and _screens(event):
+		return                                   # the character screen's keys (it is a page of it)
 	if event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()
@@ -667,6 +680,19 @@ func _input(event: InputEvent) -> void:
 			elif event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_X or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_X):
 				abandon()
 		get_viewport().set_input_as_handled()      # nothing reaches the world while the ledger is open
+
+
+## A press that is the character screen's while this is its page: the tabs, the pages, the close, and the key each other page is
+## opened with, as bound now (this page sees every press first; a list of letters here left the Count's P dead, and any rebound key).
+func _screens(event: InputEvent) -> bool:
+	if event is InputEventJoypadMotion or event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory"):
+		return true
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
+	if not event is InputEventKey or (event as InputEventKey).physical_keycode in [KEY_T, KEY_X]:      # (track and abandon stay ours)
+		return false
+	return (event as InputEventKey).physical_keycode in [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] \
+			or CharScreen.JUMPS.any(func(j: Array) -> bool: return InputMap.has_action(j[0]) and event.is_action(j[0]))
 
 
 func _unhandled_input(event: InputEvent) -> void:
