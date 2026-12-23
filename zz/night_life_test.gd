@@ -6,6 +6,8 @@ extends Node
 ## Ends: NIGHTLIFE PASS / NIGHTLIFE FAIL n
 
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const Signatures := preload("res://core/world/night_life/light_signatures.gd")
+const Course := preload("res://core/world/night_life/moon_course.gd")
 const Windows := preload("res://core/world/night_life/living_windows.gd")
 const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const SkyLife := preload("res://core/world/night_life/sky_life.gd")
@@ -36,6 +38,7 @@ func _ready() -> void:
 	_folk()
 	_folk_talk()
 	_arena()
+	_landmarks()
 	_tools()
 	_warm()
 	_world_warm()
@@ -188,6 +191,19 @@ func _arena() -> void:
 		var pal := Arena.palette_for(t)
 		ok(pal.size() == 3, "%s has three phase palettes" % t)
 	ok(Arena.palette_for("The Bone Abbot") != Arena.palette_for("The Thornwarden"), "and the palettes differ")
+
+
+## What a landmark's name says of its light, and a moon that comes round without a jump.
+func _landmarks() -> void:
+	for id: String in ["town_fallowmere", "town_reedholm", "saltmarket", "mere_chapel"]:
+		ok(Signatures._classify(id) == Reg.Kind.WINDOW, "%s shows a window's light" % id)
+	for id: String in ["cave_3", "hidden_find_2", "climb_stair_1", "siege_trebs", "quarry_winch"]:
+		ok(Signatures._classify(id) < 0, "%s claims no light of its own" % id)
+	ok(Signatures._classify("foundry_pits") == Reg.Kind.FIRE and Signatures._classify("kings_barrow") == Reg.Kind.MYSTERY, "the pits burn, the barrow is cold")
+	var step := 0.0
+	for k in 1500:
+		step = maxf(step, absf(wrapf(Course.bearing_at(fposmod(float(k + 1) / 1500.0, 1.0)) - Course.bearing_at(float(k) / 1500.0), -180.0, 180.0)))
+	ok(step < 0.2, "the moon turns at most %.2f degrees a second, the night coming round too" % step)
 
 
 func _tools() -> void:

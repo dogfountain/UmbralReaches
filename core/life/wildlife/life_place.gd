@@ -4,6 +4,7 @@ extends RefCounted
 ## build, after every Realm module before it. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
+const LifeKit := preload("res://core/life/wildlife/life_kit.gd")
 const Zones := preload("res://core/world/realm/dress_zones.gd")
 
 ## lights whose name says they are indoors, cold or not a flame
@@ -32,6 +33,39 @@ static func floor_below(space: PhysicsDirectSpaceState3D, x: float, y_from: floa
 	return (hit.position as Vector3).y
 
 
+## Whether a ball of radius r stands clear of everything solid at p (its middle `r` + a hand over it); the land itself does
+## not count. In the physics window.
+static func clear_at(space: PhysicsDirectSpaceState3D, p: Vector3, r: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = r
+	q.shape = ball
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0.0, r + 0.15, 0.0))
+	for h: Dictionary in space.intersect_shape(q, 8):
+		if not String((h.collider as Node).name).begins_with("Terrain"):
+			return false
+	return true
+
+
+## p, or when a trunk, a rock, a wall or a prop stands on it the nearest clear open ground within 4 m (p if there is none).
+## No random draw: the placements after it stay where they are.
+static func clear_spot(space: PhysicsDirectSpaceState3D, p: Vector3, r: float) -> Vector3:
+	if clear_at(space, p, r):
+		return p
+	for ring in 4:
+		for k in 8:
+			var a := TAU * (float(k) + 0.5 * float(ring % 2)) / 8.0
+			var x := p.x + cos(a) * float(ring + 1)
+			var z := p.z + sin(a) * float(ring + 1)
+			if not open_ground(x, z):
+				continue
+			var q := Vector3(x, ground(space, x, z), z)
+			if clear_at(space, q, r):
+				return q
+	return p
+
+
 ## Warm flame lights outdoors (braziers, lanterns, the forge, shrine candles): moth swarms.
 static func moth_lights(root: Node) -> Array[OmniLight3D]:
 	var out: Array[OmniLight3D] = []
@@ -52,8 +86,8 @@ static func eligible_light(root: Node, l: OmniLight3D) -> bool:
 	var path := str(root.get_path_to(l)).to_lower()
 	if path.begins_with("player") or path.contains("lava") or path.contains("wildlife") or path.begins_with("area_"):
 		return false
-	if path.begins_with("wayfarers"):
-		return false                           # a traveller's lantern moves on: a swarm would be left hanging where it stood
+	if path.begins_with("wayfarers") or String(l.name).begins_with("LanternLight"):
+		return false                           # a traveller's or a villager's lantern moves on: a swarm would be left hanging where it stood
 	var nm := String(l.name).to_lower()
 	for k: String in LIGHT_SKIP:
 		if nm.contains(k):
@@ -64,6 +98,93 @@ static func eligible_light(root: Node, l: OmniLight3D) -> bool:
 	if path.contains("hollowlantern") or Interiors.at(p) > 0.0:
 		return false
 	return RealmLayout.BOUNDS.grow(4.0).has_point(Vector2(p.x, p.z))
+
+
+## A firefly cluster of n round `at` (spread: how far apart their seats lie): each keeps over its own ground, or over the water
+## where that stands higher, and drifts less far the steeper the ground is. Not yet in the tree; `rng` gives two draws for
+## each seat, then four for its flight.
+static func fireflies(at: Vector2, n: int, spread: float, rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+	var mmi := LifeKit.group("firefly", n)
+	var y0 := _top_y(at.x, at.y)
+	var lo := 0.0
+	var hi := 0.0
+	for k in n:
+		var q := Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
+		var c := Color(rng.randf_range(2.0, 4.5), rng.randf_range(0.12, 0.3), rng.randf_range(0.5, 1.7), rng.randf_range(0.0, TAU))
+		var y := _top_y(at.x + q.x, at.y + q.y)
+		var rise := 0.0
+		for d: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+			rise = maxf(rise, _top_y(at.x + q.x + d.x, at.y + q.y + d.y) - y)
+		c.r = minf(c.r, 0.8 / maxf(rise * 0.5, 0.01))          # (at most 0.8 m of climb across its drift)
+		y += rise * 0.5 * c.r * 0.6
+		lo = minf(lo, y - y0)
+		hi = maxf(hi, y - y0)
+		mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(q.x, y - y0, q.y)))
+		mmi.multimesh.set_instance_custom_data(k, c)
+	mmi.multimesh.custom_aabb = AABB(Vector3(-7, lo - 0.5, -7), Vector3(14, hi - lo + 4.0, 14))
+	mmi.position = Vector3(at.x, y0, at.y)
+	return mmi
+
+
+## The ground at (x, z), or the water over it.
+static func _top_y(x: float, z: float) -> float:
+	var g := RL.height_at(x, z)
+	return maxf(g, RL.water_y_at(x, z)) if RL.in_water(x, z) else g
+
+
+## Frogs on a pool's banks: up to `want` spots off `edge` (shuffled by the caller) in up to `most` choruses, each round one
+## 18 m stretch of bank, the stretches 50 m apart. On a big water each chorus is its own group, so its frogs and rings are
+## drawn (and call) where you stand, not measured from the middle of the lake.
+static func frog_banks(space: PhysicsDirectSpaceState3D, edge: Array, want: int, most: int) -> Array:
+	var banks: Array = []
+	for e: Vector2 in edge:
+		var into: Array[Vector3] = []
+		var fits := banks.size() < most
+		for b: Array[Vector3] in banks:
+			var d := Vector2(b[0].x, b[0].z).distance_to(e)
+			if d < 18.0:
+				into = b
+				fits = b.size() < ceili(float(want) / float(most))
+				break
+			if d < 50.0:
+				fits = false
+		for s in into:
+			if Vector2(s.x, s.z).distance_to(e) < 1.3:
+				fits = false
+		if not fits:
+			continue
+		var gy := ground(space, e.x, e.y)
+		var wy := RL.water_y_at(e.x, e.y)                 # the river's reaches stand at their own levels
+		if gy > wy + 1.2 or gy < wy - 0.05:
+			continue
+		if into.is_empty():
+			banks.append(into)
+		into.append(Vector3(e.x, gy, e.y))
+	return banks
+
+
+## Stands for a heron along a pool's bank from the one at `home`: up to three more, 5 m apart and within 45 m, so it has
+## somewhere to stalk and somewhere to fly to on the same water. Each [Vector3, yaw toward the water].
+static func heron_stands(space: PhysicsDirectSpaceState3D, pool: Dictionary, home: Array) -> Array:
+	var out: Array = [home]
+	for e: Vector2 in pool.edge:
+		if out.size() >= 4:
+			break
+		var hp: Vector3 = home[0]
+		if Vector2(hp.x, hp.z).distance_to(e) > 45.0 or RealmLayout.path_dist(e) < 1.5:
+			continue
+		var gy := ground(space, e.x, e.y)
+		if gy > RL.water_y_at(e.x, e.y) + 0.9:
+			continue
+		var spaced := true
+		for o: Array in out:
+			if Vector2((o[0] as Vector3).x, (o[0] as Vector3).z).distance_to(e) < (5.0 if out.size() < 3 else 26.0):
+				spaced = false
+				break
+		if spaced:
+			var w := nearest_water(pool, e)
+			out.append([Vector3(e.x, gy, e.y), atan2(-(w.x - e.x), -(w.y - e.y))])
+	return out
 
 
 ## The fen pools: grid cells under water flood-filled into pools, biggest first.

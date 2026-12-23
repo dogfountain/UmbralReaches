@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 	var key: int = keys[_slot]
 	var rec: Dictionary = _carriers[key]
 	var o: Variant = rec.n
-	if not is_instance_valid(o) or not (o as Node).is_inside_tree():
+	if not is_instance_valid(o) or not (o as Node).is_inside_tree() or (o is Enemy and not (o as Enemy).is_alive()):      # (nothing burns or bleeds on over a body)
 		_carriers.erase(key)
 		_wounded.erase(key)
 		return
@@ -189,7 +189,8 @@ func _status_burst(n: Node3D, id: StringName, stacks: int) -> void:
 	var at := feet + Vector3(0.0, 1.0, 0.0)
 	match id:
 		&"ember_scar":                     # a lick of fire up the body, taller with the stacks
-			AfflictFx.lick(at, 0.45 + 0.1 * float(stacks))
+			var h := float(n.get("hp_bar_y")) if "hp_bar_y" in n else 1.9
+			AfflictFx.lick(feet + Vector3.UP * h * 0.5, 0.45 + 0.1 * float(stacks), n)
 		&"sundered":                       # a pale violet blot where the guard broke
 			RealFx.card(at + Vector3(0.0, 0.25, 0.0), &"umbral", &"splat", 0.3, 0.5, {"to": 0.75, "tin": 0.0, "tout": 0.7, "grow": 3.0, "distort": 0.07,
 				"edge": 0.2, "soft": 0.06, "energy": 0.7})

@@ -11,7 +11,8 @@ uniform float detail_scale = 4.0;
 uniform float detail = 0.6;
 uniform vec3 wing_hinge = vec3(0.004, 0.0, 0.0);
 uniform float wing_amp = 1.0;
-uniform float flap_hz = 22.0;
+uniform float flap_hz = 8.0;             // wingbeats a second
+uniform float soar = 0.0;                // 1: wings held out, two or three beats every ten seconds or so (the raven kettles)
 uniform float jink = 0.12;               // erratic sideways darts (moths high, bats medium)
 uniform float ellipse = 0.75;
 uniform float bank = 0.45;
@@ -52,7 +53,9 @@ void vertex() {
 	vec3 n = NORMAL;
 	if (part == 2 || part == 3) {
 		float side = part == 2 ? 1.0 : -1.0;
-		float beat = sin(TIME * flap_hz * (0.85 + 0.3 * seed) + seed * 40.0);
+		float beat = sin(TIME * flap_hz * TAU * (0.85 + 0.3 * seed) + seed * 40.0);
+		float m = fract(TIME * 0.1 + seed * 5.0);
+		beat *= mix(1.0, smoothstep(0.0, 0.03, m) * (1.0 - smoothstep(0.1, 0.14, m)), soar);
 		float ang = side * (beat * wing_amp + 0.1);
 		vec3 h = vec3(side * wing_hinge.x, wing_hinge.y, wing_hinge.z);
 		p = h + rot_z(ang) * (p - h);

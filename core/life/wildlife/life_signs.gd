@@ -23,6 +23,7 @@ const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const HorseRig := preload("res://core/world/mount/horse_rig.gd")
 const HorseDB := preload("res://core/world/mount/horse_db.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const MARSH_SH := preload("res://core/life/wildlife/marsh_light.gdshader")
 const EYES_SH := preload("res://core/life/wildlife/eyeshine.gdshader")
@@ -44,8 +45,8 @@ const CARRION := [
 const KETTLES := [
 	[RealmReaches.CRATER_C, 20.0],                          # the fallen bell
 	[Vector2(-517.5, 211.5), 16.0],                         # the King's Barrow, its door open
-	[Vector2(-477.0, -178.5), 26.0],                        # the Broken Keep
-	[Vector2(490.5, 469.5), 26.0],                          # the Cairn Tower
+	[Vector2(-477.0, -178.5), 38.0],                        # the Broken Keep (its donjon stands 29 m over this ground)
+	[Vector2(490.5, 469.5), 30.0],                          # the Cairn Tower
 ]
 
 ## Lights: [region, kind, how many fields]. marsh: over the region's water; barrow: round its place slots; wood:
@@ -141,40 +142,56 @@ func _carrion(root: Node, space: PhysicsDirectSpaceState3D, add: Callable) -> vo
 				break
 		if spot == Vector2.INF:
 			continue
-		var gy := LifePlace.ground(space, spot.x, spot.y)
-		# the body lies along the way, on its side, its legs out stiff toward it
+		# the body lies along the way, on its side, its legs out stiff
 		var tang := _path_dir(spot)
 		var yaw := atan2(-tang.x, -tang.y) + _rng.randf_range(-0.5, 0.5)
+		var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+		var side := Vector3(cos(yaw), 0, -sin(yaw))        # the way its back lies
+		var breed := String(e[2])
+		var bd: Dictionary = HorseDB.BREEDS.get(breed, HorseDB.BREEDS["garron"])
+		var sz := float(bd.get("size", 1.0))
+		# on the slope of the ground under it, its barrel's middle over the spot
 		var holder := Node3D.new()
 		holder.name = "Carrion_%s" % rid
 		add_child(holder)
-		holder.global_position = Vector3(spot.x, gy, spot.y)
+		var y := func(q: Vector3) -> float: return LifePlace.ground(space, spot.x + q.x, spot.y + q.z)
+		var a0: float = y.call(fwd * 1.1)
+		var a1: float = y.call(-fwd * 1.1)
+		var b0: float = y.call(side * 0.8)
+		var b1: float = y.call(-side * 0.8)
+		var up := (side * 1.6 + Vector3.UP * (b0 - b1)).cross(fwd * 2.2 + Vector3.UP * (a0 - a1)).normalized()
+		if up.y < 0.0:
+			up = -up
+		holder.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), Vector3(spot.x, (a0 + a1 + b0 + b1) * 0.25, spot.y))
 		var body := HorseRig.new()
-		var breed := String(e[2])
-		body.setup(breed, HorseDB.BREEDS.get(breed, HorseDB.BREEDS["garron"]))
+		body.setup(breed, bd)
 		holder.add_child(body)
 		body.pose(0.0, 0.0, 1.0, 0.016)
 		if body.skel != null:
 			var li := body.skel.find_bone("lantern")
 			if li >= 0:
 				body.skel.set_bone_pose_scale(li, Vector3.ONE * 0.001)      # nobody's lantern burns on a dead horse
-		var roll := Basis(Vector3.FORWARD, deg_to_rad(84.0 + _rng.randf_range(-6.0, 6.0)))
-		body.basis = Basis(Vector3.UP, yaw) * roll
-		# on its side, the barrel's half width up: 0.34 m is the palfrey's; the breed's own size (the fen pony 0.865 of it, the draught
-		# 1.14) so the pony's carcass does not float and the draught's does not sink (30 Nov, B5)
-		body.position = Vector3(0, 0.34 * float((HorseDB.BREEDS.get(breed, HorseDB.BREEDS["garron"]) as Dictionary).get("size", 1.0)), 0)
-		if body.mesh_inst != null:
-			body.mesh_inst.visibility_range_end = 90.0
-			body.mesh_inst.visibility_range_end_margin = 8.0
+		var over := deg_to_rad(84.0 + _rng.randf_range(-6.0, 6.0))
+		body.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, over)
+		# the rig's origin is between its hooves, so rolled over the barrel lies its own height (bc) off to one side. Its half
+		# width up: 0.34 m is the palfrey's; the breed's own size (the fen pony 0.865 of it, the draught 1.14) so the pony's
+		# carcass does not float and the draught's does not sink (30 Nov, B5)
+		body.position = Vector3(0, 0.34 * sz, 0) - side * sin(over) * float(bd.bc)
+		body.draw_to(90.0)
+		var top := (0.34 + 0.05) * sz + cos(over) * float(bd.bc) + float(bd.bw)
+		_carcass_body(holder, Basis(Vector3.UP, yaw), Vector3(1.0 * sz, top, 1.9 * sz))
 		# ravens on the flank and round it, facing in
 		var perches: Array = []
-		var flank := holder.global_position + Vector3(0, 0.62, 0)
 		for k in 2:
-			var along := Vector3(-tang.x, 0, -tang.y).rotated(Vector3.UP, _rng.randf_range(-0.3, 0.3)) * (0.2 + 0.35 * float(k)) * (1.0 if k == 0 else -1.0)
-			perches.append([flank + along, _rng.randf_range(-PI, PI)])
+			var along := fwd.rotated(Vector3.UP, _rng.randf_range(-0.3, 0.3)) * (0.3 if k == 0 else -0.35) * sz
+			perches.append([holder.global_transform * (along + Vector3.UP * top), _rng.randf_range(-PI, PI)])
 		for k in 7:
 			var a := TAU * float(k) / 7.0 + _rng.randf_range(-0.3, 0.3)
-			var q2 := spot + Vector2(cos(a), sin(a)) * _rng.randf_range(1.3, 3.2)
+			var d3 := Vector3(cos(a), 0, sin(a))
+			var r := _rng.randf_range(1.3, 3.2)
+			if absf(d3.dot(fwd)) * r < 1.7 * sz and absf(d3.dot(side)) * r < 1.3 * sz:      # (off its neck and its legs)
+				r = minf(1.7 * sz / maxf(absf(d3.dot(fwd)), 0.01), 1.3 * sz / maxf(absf(d3.dot(side)), 0.01)) + 0.15
+			var q2 := spot + Vector2(d3.x, d3.z) * r
 			if RL.in_water(q2.x, q2.y):
 				continue
 			var y2 := LifePlace.ground(space, q2.x, q2.y)
@@ -184,12 +201,12 @@ func _carrion(root: Node, space: PhysicsDirectSpaceState3D, add: Callable) -> vo
 		g.name = "CrowsCarrion_%s" % rid
 		g.setup("crow", perches, mini(5, perches.size() - 2), SEED + 131 * i)
 		add.call(g)
-		# a fox at it, nosing at the carcass between the ravens (it bolts when you come, like any fox, and comes back)
-		var fq := spot + Vector2(cos(yaw), -sin(yaw)) * 1.9
+		# a fox at it, nosing at its back between the ravens (it bolts when you come, like any fox, and comes back)
+		var fq := spot + Vector2(side.x, side.z) * (1.15 * sz + 0.15)
 		if LifePlace.open_ground(fq.x, fq.y) and not RL.in_water(fq.x, fq.y):
 			var fox := Beasts.new()
 			fox.name = "FoxCarrion_%s" % rid
-			fox.setup("fox", [Vector3(fq.x, LifePlace.ground(space, fq.x, fq.y), fq.y)] as Array[Vector3], SEED + 977 * i)
+			fox.setup("fox", [Vector3(fq.x, LifePlace.ground(space, fq.x, fq.y), fq.y)] as Array[Vector3], SEED + 977 * i, Birds.yaw_to(-side))
 			add.call(fox)
 		var tr: Variant = director.get("tracks")
 		if tr != null:
@@ -200,6 +217,20 @@ func _carrion(root: Node, space: PhysicsDirectSpaceState3D, add: Callable) -> vo
 		kit.clear_flora(null, [Vector3(spot.x, spot.y, 3.6)])
 		carrion.append({"at": holder.global_position, "region": rid, "birds": g})
 		i += 1
+
+
+## A dead horse is in the way: a box at its barrel, as tall as it lies (props: the camera passes it).
+static func _carcass_body(holder: Node3D, turn: Basis, size: Vector3) -> void:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = Layers.PROPS
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	sb.add_child(cs)
+	sb.transform = Transform3D(turn, Vector3(0, size.y * 0.5, 0))
+	holder.add_child(sb)
 
 
 ## Ground a carcass can lie on: in bounds, dry, off every site and raid floor (a fell's crag and a wood's floor are
@@ -253,7 +284,8 @@ func _kettle_material() -> ShaderMaterial:
 	m.set_shader_parameter("detail", 0.35)
 	var rig: Dictionary = LifeKit.RIG["crow"]
 	m.set_shader_parameter("wing_hinge", rig.wing_hinge)
-	m.set_shader_parameter("flap_hz", 1.9)
+	m.set_shader_parameter("flap_hz", 2.2)
+	m.set_shader_parameter("soar", 1.0)
 	m.set_shader_parameter("wing_amp", 0.32)
 	m.set_shader_parameter("jink", 0.015)
 	m.set_shader_parameter("ellipse", 0.82)
@@ -272,9 +304,12 @@ func _kettles(_space: PhysicsDirectSpaceState3D) -> void:
 	var at: Array = []
 	for c: Dictionary in carrion:
 		var p: Vector3 = c.at
-		at.append([Vector2(p.x, p.z), 15.0, 3])
+		at.append([Vector2(p.x, p.z), 15.0, 3, true])
 	for e: Array in KETTLES:
-		at.append([e[0], float(e[1]), 3])
+		at.append([e[0], float(e[1]), 3, true])
+	var manned := {}                         # the camps the spawner plants (four in ten were cut)
+	for c1: Dictionary in EnemySpawner.thinned(EnemySpawner.REALM_CAMPS.duplicate(true)):
+		manned[c1.at] = true
 	for c2: Dictionary in EnemySpawner.REALM_CAMPS:
 		var cp: Vector3 = c2.at
 		var q := Vector2(cp.x, cp.z)
@@ -284,8 +319,11 @@ func _kettles(_space: PhysicsDirectSpaceState3D) -> void:
 		for o: Array in at:
 			if (o[0] as Vector2).distance_to(q) < 40.0:
 				near = true
+				if manned.has(cp) and not bool(o[3]):       # (the empty camp's ravens hang over this one)
+					o[0] = q
+					o[3] = true
 		if not near:
-			at.append([q, 18.0, 2])
+			at.append([q, 18.0, 2, manned.has(cp)])
 	for e: Array in at:
 		var c: Vector2 = e[0]
 		var n: int = int(e[2]) + _rng.randi_range(0, 1)
@@ -301,6 +339,9 @@ func _kettles(_space: PhysicsDirectSpaceState3D) -> void:
 		mmi.visibility_range_end = 230.0
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if not bool(e[3]):                       # no ravens over an empty camp (drawn first: what is placed after stays put)
+			mmi.free()
+			continue
 		add_child(mmi)
 		mmi.global_position = Vector3(c.x, RL.height_at(c.x, c.y) + float(e[1]), c.y)
 		kettles.append(mmi)
@@ -322,7 +363,10 @@ func _light_material(kind: String) -> ShaderMaterial:
 
 
 func _lights() -> void:
-	var pools: Array[Dictionary] = Reaches.new_pools if not Reaches.new_pools.is_empty() else LifePlace.pools(true)
+	var pools: Array[Dictionary] = []
+	pools.append_array(Reaches.new_pools if not Reaches.new_pools.is_empty() else LifePlace.pools(true))
+	pools.append_array(LifePlace.pools())                # (Corvin's Mere lies in the old Realm)
+	var camps := Reaches.keep_camps()
 	for e: Array in LIGHTS:
 		var rid := String(e[0])
 		var kind := String(e[1])
@@ -349,20 +393,51 @@ func _lights() -> void:
 					var q := Vector2(_rng.randf_range(bb.position.x, bb.end.x), _rng.randf_range(bb.position.y, bb.end.y))
 					if Flora.cover_at(q.x, q.y) > 0.45 and RealmLayout.path_dist(q) > 8.0 and String(RealmLayout.region_at(q.x, q.y).get("id", "")) == rid:
 						centres.append(q)
-		var made := 0
+		# the mere's and the fields moved off a camp draw from a stream of their own: the rest stay where they were
+		var main := _rng
+		var own := RandomNumberGenerator.new()
+		own.seed = SEED + absi(hash(rid)) % 100000
+		if rid == "mere":
+			_rng = own
 		var placed: Array[Vector2] = []
+		var short := 0                           # fields whose place is by a camp: its foes would keep them out for good
 		for c in centres:
-			if made >= want:
+			if placed.size() >= want:
 				break
-			var spaced := true
-			for o in placed:
-				if o.distance_to(c) < 30.0:
-					spaced = false
-			if not spaced:
+			if not _apart(placed, c, 30.0):
 				continue
-			_light_field(c, kind)
 			placed.append(c)
-			made += 1
+			_light_field(c, kind)
+			if not _apart(camps, c, FIELD_CAMP):
+				fields.pop_back().free()
+				short += 1
+		if short > 0:
+			_rng = own
+			var bb := Reaches._bbox(reg)
+			for k in 200:
+				if short <= 0:
+					break
+				var q := Vector2(own.randf_range(bb.position.x, bb.end.x), own.randf_range(bb.position.y, bb.end.y))
+				var wet := RL.in_water(q.x, q.y)
+				if wet != (kind == "marsh") or String(RealmLayout.region_at(q.x, q.y).get("id", "")) != rid or RealmLayout.path_dist(q) < 8.0 \
+						or not _apart(placed, q, 30.0) or not _apart(camps, q, FIELD_CAMP if k < 120 else 21.0) or not WorldLanes.site_at(q, 4.0).is_empty():
+					continue
+				placed.append(q)
+				_light_field(q, kind)
+				short -= 1
+		_rng = main
+		if placed.is_empty() or short > 0:
+			push_warning("life signs: %s has fewer light fields than the %d asked for" % [rid, want])
+
+
+const FIELD_CAMP := 30.0         ## m: a light field keeps this far off a camp (_danger puts it out for a foe within 18)
+
+
+static func _apart(from: Array[Vector2], p: Vector2, r: float) -> bool:
+	for o in from:
+		if o.distance_to(p) < r:
+			return false
+	return true
 
 
 func _light_field(c: Vector2, kind: String) -> void:
@@ -460,34 +535,60 @@ func _process(dt: float) -> void:
 	if _t <= 0.0:
 		_t = TickPhase.next(_t, 0.5)
 		_danger()
+	if not _fading.is_empty():
+		_fade_step(dt)
 	_howl_step(dt)
 
 
 ## A hollowed thing within 18 m of a pair of eyes or a field of lights puts it out (the eyes within 90 m of the camera are
-## looked at, the light fields within 200 m: they are seen from afar; the director keeps the near enemies' positions).
+## looked at, the light fields within 200 m: they are seen from afar, so their foes are asked for as far).
 func _danger() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
 	var cp := cam.global_position
-	var foes: Array[Vector3] = director.near_enemies() if director != null else []
-	for set_i in 2:
-		var arr: Array = eyes if set_i == 0 else fields
-		var param := &"pair_on" if set_i == 0 else &"field_on"
-		for m: MultiMeshInstance3D in arr:
-			var mp := m.global_position
-			if mp.distance_squared_to(cp) > 8100.0 and set_i == 0:
-				continue
-			if mp.distance_squared_to(cp) > 40000.0:
-				continue
-			var on := 1.0
-			for f: Vector3 in foes:
-				if f.distance_squared_to(mp) < 324.0:
-					on = 0.0
-					break
-			if float(m.get_meta(&"on", 1.0)) != on:
-				m.set_meta(&"on", on)
-				m.set_instance_shader_parameter(param, on)
+	for m in eyes:
+		if m.global_position.distance_squared_to(cp) < 8100.0:
+			_set_on(m, director.near_enemies() if director != null else [] as Array[Vector3])
+	var foes: Array[Vector3] = []
+	var asked := false
+	for m in fields:
+		if m.global_position.distance_squared_to(cp) > 40000.0:
+			continue
+		if not asked:
+			asked = true
+			for f: Node3D in FoeIndex.around(get_tree(), cp, 220.0):
+				if f.is_inside_tree():
+					foes.append(f.global_position)
+		_set_on(m, foes)
+
+
+func _set_on(m: MultiMeshInstance3D, foes: Array[Vector3]) -> void:
+	var mp := m.global_position
+	var on := 1.0
+	for f in foes:
+		if f.distance_squared_to(mp) < 324.0:
+			on = 0.0
+			break
+	if float(m.get_meta(&"on", 1.0)) != on:
+		m.set_meta(&"on", on)
+		if not _fading.has(m):
+			_fading.append(m)
+
+
+## Eyes and lights go out and come back over a second and a half.
+var _fading: Array[MultiMeshInstance3D] = []
+
+
+func _fade_step(dt: float) -> void:
+	for i in range(_fading.size() - 1, -1, -1):
+		var m := _fading[i]
+		var on := float(m.get_meta(&"on", 1.0))
+		var k := move_toward(float(m.get_meta(&"k", 1.0)), on, dt / 1.5)
+		m.set_meta(&"k", k)
+		m.set_instance_shader_parameter(&"pair_on" if m.material_override == _eye_mat else &"field_on", k)
+		if k == on:
+			_fading.remove_at(i)
 
 
 func _on_tide(active: bool) -> void:

@@ -9,8 +9,9 @@ extends Node3D
 ##                   swell rises from the chasm, the ground light lifts a little (Weather.pulse), the
 ##                   bats over the rift boil up and out, crows go up and the herds look toward it
 ##   will-o'-wisps   in the fen, the Thornwood, the barrows and round the chapel, when the wanderer is
-##                   alone: a pale light appears ahead and leads, waiting when you fall behind, to
-##                   something not yet found (a secret, an unlit brazier); it circles there and goes out
+##                   alone: a pale light appears ahead and leads by a way he can walk (the nav map's),
+##                   keeping ahead of him at whatever pace he takes and waiting when he does not follow,
+##                   to something not yet found (a secret, an unlit brazier); it circles there and goes out
 ##   the white hart  very rarely, at the edge of the wood or the glade: a pale stag that watches you
 ##                   from 40 m, then turns and walks into the trees, leaving glowing hoofprints
 ## Timers are deterministic per session seed; `trigger()` starts any of them now (tests, debug).
@@ -25,6 +26,7 @@ const METEOR_SH := preload("res://core/life/wildlife/meteor.gdshader")
 const SURGE_SH := preload("res://core/life/wildlife/surge_sky.gdshader")
 const WISP_SH := preload("res://world/wisp.gdshader")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SKY_R := 60.0
 const RIFT_C := Vector3(0.0, -12.0, -62.0) + Endgame.O          # the chasm (the far north-east: Endgame)
 const WISP_BIOMES := ["fen", "oldforest", "glade", "ruin"]
@@ -169,10 +171,10 @@ func _meteors_step(dt: float) -> void:
 	if _shower_left > 0.0:
 		_shower_left -= dt
 		var was := _shower_left + dt
-		if _shower_bolide_at > 0.0 and was >= _shower_bolide_at and _shower_left < _shower_bolide_at:
+		if clear and _shower_bolide_at > 0.0 and was >= _shower_bolide_at and _shower_left < _shower_bolide_at:
 			fire_bolide()
 		var want := 1.0 if _shower_left > 6.0 else 0.0
-		shower = move_toward(shower, want * (1.0 if clear else 0.3), dt / 6.0)
+		shower = move_toward(shower, want if clear else 0.0, dt / 6.0)      # (nothing falls in front of a rain deck)
 	else:
 		shower = move_toward(shower, 0.0, dt / 4.0)
 		_shower_t -= dt
@@ -366,8 +368,7 @@ func wisp_targets(from: Vector3) -> Array[Vector3]:
 			out.append((b as Node3D).global_position)
 	var keep: Array[Vector3] = []
 	for p in out:
-		var key := "%d,%d" % [roundi(p.x), roundi(p.z)]
-		if _wisp_visited.has(key):
+		if _wisp_visited.has(_wisp_key(p)):
 			continue
 		var d := Vector2(p.x - from.x, p.z - from.z).length()
 		if d >= 25.0 and d <= 150.0 and absf(p.y - from.y) < 20.0:
@@ -376,7 +377,55 @@ func wisp_targets(from: Vector3) -> Array[Vector3]:
 	return keep
 
 
-## Start a wisp now, leading the wanderer to `to` (or the nearest target). True if one appeared.
+## Look for something to lead him to and a way there: the search runs on a worker (NavAssist's), and the wisp comes when
+## it has found one (_wisp_step). What cannot be walked to is not tried again.
+func _seek_wisp() -> void:
+	var pl := _player()
+	if _ask >= 0 or pl == null or not NavAssist.ready():
+		return
+	var ts := wisp_targets(pl.global_position)
+	if ts.is_empty():
+		return
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = NavAssist.map
+	q.start_position = pl.global_position
+	q.target_position = ts[0]
+	q.path_search_max_polygons = maxi(4096, int(pl.global_position.distance_to(ts[0]) * float(NavAssist.POLYS_PER_M)))
+	_ask_r = NavigationPathQueryResult3D.new()
+	_ask_to = ts[0]
+	_ask = TaskLedger.add(NavAssist._search.bind(q, _ask_r, [0]), "wisp's way")
+
+
+var _ask := -1                   ## the worker's search for a way (-1: none), what it is for and where it leads
+var _ask_r: NavigationPathQueryResult3D
+var _ask_to := Vector3.INF
+
+
+func _way_found() -> void:
+	TaskLedger.wait(_ask)
+	_ask = -1
+	var way := _ask_r.path
+	_ask_r = null
+	var pl := _player()
+	if pl == null or quiet:
+		return
+	if way.size() < 2 or Vector2(way[-1].x - _ask_to.x, way[-1].z - _ask_to.z).length() > 4.0:
+		_wisp_visited[_wisp_key(_ask_to)] = true
+	elif Vector2(way[0].x - pl.global_position.x, way[0].z - pl.global_position.z).length() < 8.0:
+		_lead_on(way, _ask_to)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _ask >= 0:
+		TaskLedger.wait(_ask)
+
+
+static func _wisp_key(p: Vector3) -> String:
+	return "%d,%d" % [roundi(p.x), roundi(p.z)]
+
+
+## Start a wisp now, leading the wanderer to `to` (or the nearest target): by the nav map's way, straight there without a
+## map (tests, debug: the night's own come through _seek_wisp). True if one appeared.
 func start_wisp(to := Vector3.INF) -> bool:
 	var pl := _player()
 	if pl == null:
@@ -387,11 +436,34 @@ func start_wisp(to := Vector3.INF) -> bool:
 		if ts.is_empty():
 			return false
 		to = ts[0]
+	var way := NavAssist.path(p, to) if NavAssist.ready() else PackedVector3Array()
+	if way.size() < 2:
+		way = PackedVector3Array([p, to])
+	_lead_on(way, to)
+	return true
+
+
+## The wisp comes up on the way, WISP_AHEAD in front of him.
+const WISP_AHEAD := 8.5
+const WISP_PACE := 8.0           ## m/s at most (he sprints at 6.75)
+var _way := PackedVector3Array()
+var _way_s := 0.0                ## metres along the way: where the wisp hangs, and how far he has come
+var _way_him := 0.0
+var _way_len := 0.0
+var _late: PhysLate
+
+
+func _lead_on(way: PackedVector3Array, to: Vector3) -> void:
 	wisps += 1
 	wisp_target = to
-	var dir := Vector3(to.x - p.x, 0, to.z - p.z).normalized()
-	var at := p + dir * 7.0 + Vector3(-dir.z, 0, dir.x) * _rng.randf_range(-2.0, 2.0)
-	at.y = RL.height_at(at.x, at.z) + 1.3
+	_way = way
+	_way_len = 0.0
+	for i in way.size() - 1:
+		_way_len += Vector2(way[i + 1].x - way[i].x, way[i + 1].z - way[i].z).length()
+	_way_him = 0.0
+	_way_s = minf(WISP_AHEAD - 1.5, _way_len)
+	var at := _way_at(_way_s)
+	at.y = _wisp_ground(at) + 1.3
 	_wisp.global_position = at
 	_wisp.visible = true
 	_wisp_motes.emitting = true
@@ -400,44 +472,96 @@ func start_wisp(to := Vector3.INF) -> bool:
 	_wisp_idle = 0.0
 	_wisp_t = 0.0
 	wisp_state = "lead"
+	_ring(at, 1.0)
+
+
+## The point `d` metres along the way.
+func _way_at(d: float) -> Vector3:
+	for i in _way.size() - 1:
+		var ln := Vector2(_way[i + 1].x - _way[i].x, _way[i + 1].z - _way[i].z).length()
+		if d <= ln and ln > 0.001:
+			return _way[i].lerp(_way[i + 1], d / ln)
+		d -= ln
+	return _way[-1]
+
+
+## How far along the way p has come: the nearest point of it, looked for from a little behind his last place to just past
+## the wisp (a way that doubles back does not carry him on to its far limb).
+func _way_near(p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	var best := _way_him
+	var bd := INF
+	var s0 := 0.0
+	for i in _way.size() - 1:
+		var a := Vector2(_way[i].x, _way[i].z)
+		var ab := Vector2(_way[i + 1].x, _way[i + 1].z) - a
+		var ln := ab.length()
+		if ln > 0.001 and s0 + ln > _way_him - 4.0 and s0 < _way_s + 6.0:
+			var t := clampf((q - a).dot(ab) / (ln * ln), 0.0, 1.0)
+			var d := q.distance_to(a + ab * t)
+			if d < bd:
+				bd = d
+				best = s0 + ln * t
+		s0 += ln
+	return best
+
+
+## What the wisp hangs over: the floor under it (a bridge, a stair), the ground, or the water where that stands higher.
+func _wisp_ground(w: Vector3) -> float:
+	var gy := RL.height_at(w.x, w.z)
+	if _late == null:
+		_late = PhysLate.new(self)
+	var fy: float = _late.fn(1, _floor_at, [w], NAN)
+	if not is_nan(fy) and absf(fy - gy) < 6.0:
+		gy = fy
+	if RL.in_water(w.x, w.z):
+		gy = maxf(gy, RL.water_y_at(w.x, w.z))
+	return gy
+
+
+func _floor_at(w: Vector3) -> float:
+	var sp := Phys.space(self)
+	return LifePlace.floor_below(sp, w.x, w.y + 0.6, w.z, 8.0) if sp != null else NAN
+
+
+func _ring(at: Vector3, pitch: float) -> void:
 	_chime.global_position = at
+	_chime.pitch_scale = pitch
 	_chime.play()
-	return true
 
 
 func _wisp_step(dt: float, pp: Vector3) -> void:
 	if wisp_state == "idle":
+		if _ask >= 0 and TaskLedger.done(_ask):
+			_way_found()
 		return
 	var w := _wisp.global_position
 	var dp := Vector2(pp.x - w.x, pp.z - w.z).length()
-	var to := Vector3(wisp_target.x - w.x, 0, wisp_target.z - w.z)
-	var dt_target := to.length()
 	_wisp_t += dt
 	match wisp_state:
 		"lead", "wait":
 			_wisp_k = minf(1.0, _wisp_k + dt / 1.5)
-			# keep 6-12 m ahead: hurry when you are close, wait (and pulse) when you fall behind
-			var sp := 0.0
-			if dp < 6.0:
-				sp = 2.4
-			elif dp < 11.0:
-				sp = 1.3
-			wisp_state = "lead" if sp > 0.0 else "wait"
+			# ahead of him by WISP_AHEAD along the way, at his own pace; when he does not come on it hangs there and pulses
+			_way_him = _way_near(pp)
+			var left := minf(_way_him + WISP_AHEAD, _way_len) - _way_s
+			wisp_state = "lead" if left > 0.3 else "wait"
+			if left > 0.0:
+				_way_s += minf(left, minf(left * 4.0, WISP_PACE) * dt)
 			if dp > 18.0:
 				_wisp_idle += dt
 			else:
 				_wisp_idle = maxf(0.0, _wisp_idle - dt * 2.0)
 			if dp > 45.0 or _wisp_idle > 25.0 or _wisp_t > 240.0:
 				wisp_state = "fade"
-			elif dt_target < 2.5:
+			elif _way_s > _way_len - 1.0:
 				wisp_state = "arrive"
 				wisp_arrivals += 1
 				_wisp_t = 0.0
-				_chime.global_position = w
-				_chime.play()
+				_ring(w, 1.0)
 			else:
-				var step := to / maxf(dt_target, 0.001) * sp * dt
-				w += step
+				var at := _way_at(_way_s)
+				w.x = at.x
+				w.z = at.z
 		"arrive":
 			# circle the place, brighter, until you come or a while passes
 			var a := _wisp_t * 1.6
@@ -446,7 +570,7 @@ func _wisp_step(dt: float, pp: Vector3) -> void:
 			_wisp_k = 1.0 + 0.4 * sin(_wisp_t * 4.0)
 			if Vector2(pp.x - wisp_target.x, pp.z - wisp_target.z).length() < 5.0 or _wisp_t > 30.0:
 				wisp_state = "fade"
-				_wisp_visited["%d,%d" % [roundi(wisp_target.x), roundi(wisp_target.z)]] = true
+				_wisp_visited[_wisp_key(wisp_target)] = true
 		"fade":
 			_wisp_k = move_toward(_wisp_k, 0.0, dt / 2.0)
 			w.y += dt * 0.6
@@ -457,10 +581,8 @@ func _wisp_step(dt: float, pp: Vector3) -> void:
 				_wisp_hum.stop()
 				_wisp_next = _rng.randf_range(150.0, 320.0)
 	if wisp_state != "fade" and wisp_state != "idle":
-		var gy := RL.height_at(w.x, w.z)
-		if RL.in_water(w.x, w.z):
-			gy = RL.WATER_Y
-		w.y = lerpf(w.y, gy + 1.25 + sin(_wisp_t * 1.3) * 0.22, clampf(dt * 2.0, 0.0, 1.0))
+		var gy := _wisp_ground(w)
+		w.y = lerpf(w.y, gy + 1.25 + sin(_wisp_t * 1.3) * 0.22, clampf(dt * (2.0 if w.y > gy + 0.7 else 12.0), 0.0, 1.0))
 	_wisp.global_position = w
 	_wisp_mesh.scale = Vector3.ONE * maxf(0.001, _wisp_k * (1.0 + (0.25 * sin(_wisp_t * 6.0) if wisp_state == "wait" else 0.0)))
 	_wisp_hum.volume_db = -14.0 + linear_to_db(maxf(0.001, minf(_wisp_k, 1.0)))
@@ -486,11 +608,11 @@ func start_hart(dist := 40.0) -> bool:
 	var f := -cam.global_basis.z
 	f.y = 0.0
 	f = f.normalized() if f.length() > 0.01 else Vector3.FORWARD
-	for k in 40:
+	for k in 90:
 		# the first tries at the asked range; then nearer and farther, so a dense wood ahead still
 		# finds a clearing in view
 		var a := _rng.randf_range(-0.9, 0.9)
-		var span := 0.15 if k < 16 else 0.5
+		var span := 0.15 if k < 30 else 0.5
 		var q := p + f.rotated(Vector3.UP, a) * dist * _rng.randf_range(1.0 - span, 1.0 + span * 0.7)
 		if not RealmLayout.BOUNDS.has_point(Vector2(q.x, q.z)) or RL.in_water(q.x, q.z):
 			continue
@@ -500,6 +622,8 @@ func start_hart(dist := 40.0) -> bool:
 		# the windows like a placeholder): the wild ground only, well clear of Hearthward
 		if Vector2(q.x, q.z).distance_to(HEARTH_C) < HEARTH_CLEAR:
 			continue
+		if not _in_the_open(cam.global_position, q):
+			continue
 		harts += 1
 		_hart_pos = Vector3(q.x, RL.height_at(q.x, q.z), q.z)
 		_hart_yaw = LifeGroup.yaw_to(p - _hart_pos)
@@ -508,12 +632,23 @@ func start_hart(dist := 40.0) -> bool:
 		_hart_t = 0.0
 		hart_state = "watch"
 		_hart.visible = true
-		_chime.global_position = _hart_pos + Vector3(0, 1.5, 0)
-		_chime.pitch_scale = 0.5
-		_chime.play()
+		_ring(_hart_pos + Vector3(0, 1.5, 0), 0.5)
 		_hart_write()
 		return true
 	return false
+
+
+## The hart would be seen at q: no crown over it, and no hill, thick wood or building between it and the eye.
+static func _in_the_open(eye: Vector3, q: Vector3) -> bool:
+	if LifePlace.Flora.cover_at(q.x, q.z) > 0.15:
+		return false
+	var chest := Vector3(q.x, RL.height_at(q.x, q.z) + 1.2, q.z)
+	var n := maxi(2, int(eye.distance_to(chest) / 2.5))
+	for i in range(1, n):
+		var p := eye.lerp(chest, float(i) / float(n))
+		if RL.height_at(p.x, p.z) > p.y or LifePlace.Flora.cover_at(p.x, p.z) > 0.45 or (i > 2 and not WorldLanes.site_at(Vector2(p.x, p.z)).is_empty()):
+			return false
+	return true
 
 
 func _hart_step(dt: float, pp: Vector3) -> void:
@@ -593,7 +728,7 @@ func step(dt: float, pp: Vector3, enemies: Array) -> void:
 	_wisp_next -= 4.0
 	if wisp_state == "idle" and _wisp_next <= 0.0 and calm and biome in WISP_BIOMES:
 		if _rng.randf() < 0.35:
-			start_wisp()
+			_seek_wisp()
 		_wisp_next = maxf(_wisp_next, 8.0)
 	_hart_next -= 4.0
 	if hart_state == "idle" and _hart_next <= 0.0 and calm and biome in ["oldforest", "glade", "heath", "meadow"]:

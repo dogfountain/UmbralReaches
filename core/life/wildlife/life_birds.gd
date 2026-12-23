@@ -5,7 +5,7 @@ extends "res://core/life/wildlife/life_group.gd"
 ##   FLEE    takes off away from the threat (wings beat: custom.x -> 1)
 ##   CIRCLE  crows wheel above the roost until it is quiet, then RETURN to their own perch
 ##   MOVE    owls and herons fly to another perch (another tree / another pool) and land there
-##   AWAY    flown off out of sight; comes back once the player has gone
+##   AWAY    flown off out of sight; comes back the way it went once the player has gone
 ##   HUNT    owls: a field mouse in the grass below has its attention (head follows it, low)...
 ##   DIVE    ...a silent glide down onto it...
 ##   MANTLE  ...wings spread over the catch on the ground (or the mouse got away), then back up
@@ -14,6 +14,7 @@ extends "res://core/life/wildlife/life_group.gd"
 ## again later. Owls also leave pellets and the odd feather under their trees (tracks.gd).
 ## Sounds: crows caw, owls hoot (and answer each other), herons croak as they take off.
 
+const LifePlace := preload("res://core/life/wildlife/life_place.gd")
 const NightReg := preload("res://core/world/night_life/night_registry.gd")
 
 enum { PERCH, FLEE, CIRCLE, RETURN, MOVE, AWAY, HUNT, DIVE, MANTLE }
@@ -37,12 +38,6 @@ var _hunt_t := 0.0
 var _squeak: AudioStreamPlayer3D
 var _mice_live := true          ## the mice are simulated (near enough to be seen, or being hunted)
 var _still := false             ## the birds have nothing to redraw between ticks (see _is_still)
-var _gp := PackedVector3Array()   ## glide copies, per bird: origin (relative to center), velocity,
-var _gv := PackedVector3Array()   ## and 8 floats: head, head_to, pitch, pitch_to, -, fly, hop, fold
-var _gf := PackedFloat32Array()
-var _gm := PackedInt32Array()     ## birds that move between ticks
-var _wheel := false               ## every crow circling: the glide turns the roost instead
-var _gs := PackedInt32Array()     ## birds that do not
 var _mp := PackedVector3Array()   ## mice: origin, velocity, stride
 var _mv := PackedVector3Array()
 var _mg := PackedFloat32Array()
@@ -93,7 +88,8 @@ func setup(k: String, perch_list: Array, count: int, seed_v: int, branch_xfs: Ar
 		var p: Array = perches[i]
 		birds.append({"perch": i, "pos": p[0], "yaw": float(p[1]), "state": PERCH, "t": rng.randf_range(0.5, 3.0),
 			"head": 0.0, "head_to": 0.0, "pitch": 0.0, "pitch_to": 0.0, "fly": 0.0, "vel": Vector3.ZERO,
-			"target": p[0], "ang": rng.randf_range(0.0, TAU), "circle_t": 0.0, "gait": 0.0, "hop": 0.0, "walk": false, "delay": 0.0, "prey": 0})
+			"target": p[0], "ang": rng.randf_range(0.0, TAU), "circle_t": 0.0, "gait": 0.0, "hop": 0.0, "walk": false, "delay": 0.0, "prey": 0,
+			"look": 0.0, "ahead": Vector3.ZERO, "turn": Vector3.UP, "turn_t": 0.0})
 	if not branch_xfs.is_empty():
 		stubs = LifeKit.group("branch", branch_xfs.size())
 		stubs.name = "OwlBranches"
@@ -126,6 +122,34 @@ func setup(k: String, perch_list: Array, count: int, seed_v: int, branch_xfs: Ar
 		_squeak = voice("scape:squeak_soft", -18.0, 4.0, 30.0)
 		_hunt_t = rng.randf_range(20.0, 45.0)
 	_write()
+
+
+## Every perch on the top of what stands there now (a barrel set down since, a ground levelled since); one that something was
+## built over is given up while enough are left. An owl's stay: its branch is its own and has no collider.
+func reseat(sp: PhysicsDirectSpaceState3D) -> void:
+	if kind == "owl":
+		return
+	var good: Array = []
+	var shut: Array = []
+	for e: Array in perches:
+		var p := stand_on(sp, e[0], 1.8)
+		(good if LifePlace.clear_at(sp, p, 0.1) else shut).append([p, e[1]])
+	while good.size() < birds.size() and not shut.is_empty():
+		good.append(shut.pop_front())
+	perches = good
+	for i in birds.size():
+		var b: Dictionary = birds[i]
+		b.perch = i
+		b.pos = (perches[i] as Array)[0]
+		b.yaw = float((perches[i] as Array)[1])
+		b.target = b.pos
+		b.state = PERCH
+		b.vel = Vector3.ZERO
+		b.fly = 0.0
+		b.walk = false
+		b.delay = 0.0
+	_write()
+	_still = false
 
 
 func positions() -> Array[Vector3]:
@@ -191,7 +215,7 @@ func alarm(at: Vector3, strength: float) -> void:
 	for b in birds:
 		if int(b.state) == HUNT:
 			b.state = PERCH
-		if int(b.state) != PERCH:
+		if int(b.state) != PERCH and not bool(b.walk):
 			continue
 		var reach := 22.0 + 30.0 * strength
 		if (b.pos as Vector3).distance_to(at) > reach:
@@ -212,13 +236,15 @@ func tick(dt: float, ctx: Dictionary) -> void:
 	var pitch_rate := dt * _pitch_rs
 	for b in birds:
 		var st := int(b.state)
-		if st == PERCH or st == HUNT:
+		if st == PERCH or st == HUNT or bool(b.walk):       # (a heron stalking on foot minds you as a standing one does)
 			if (b.pos as Vector3).distance_to(pl) < fr:
 				b.state = PERCH
 				_take_off(b, pl)
 				startled = true
 			elif st == HUNT:
 				_watch_prey(b, dt, ctx)
+			elif st == MOVE:
+				_walk(b, dt)
 			else:
 				_perched(b, dt, ctx)
 		elif st == DIVE or st == MANTLE:
@@ -226,9 +252,10 @@ func tick(dt: float, ctx: Dictionary) -> void:
 		elif st == AWAY:
 			b.t = float(b.t) - dt
 			var home: Vector3 = (perches[int(b.perch)] as Array)[0]
-			if float(b.t) <= 0.0 and home.distance_to(ctx.player) > 35.0:
-				b.pos = home + Vector3(0, 12, 0)
-				b.state = RETURN
+			if float(b.t) <= 0.0:
+				b.t = 2.0
+				if home.distance_to(ctx.player) > 35.0 and not seen(b.pos, 1.5):    # from where it went, while nobody looks there
+					b.state = RETURN
 		else:
 			_fly(b, dt, ctx)
 		var hd := float(b.head)
@@ -283,7 +310,7 @@ func tick(dt: float, ctx: Dictionary) -> void:
 	var wb := not (was_b and _still) or not _lrows.is_empty()   # one more write lands the settling span
 	var wm := (_mice_stepped and not (was_m and _mice_still)) or _mice_dirty
 	if wb or wm:
-		_write(0.0, wb, wm, false)
+		_write(wb, wm, false)
 	_mice_lag = 0.0 if wm else _mice_lag + dt
 	_mice_dirty = false
 
@@ -462,7 +489,7 @@ func _mouse_move(m: Dictionary, dt: float, sp: float) -> bool:
 	m.rem = d - stp
 	m.yaw = turn(float(m.yaw), yaw_to(to), dt * 10.0)
 	p += to / d * stp
-	p.y = (m.target as Vector3).y
+	p.y = lerpf(p.y, (m.target as Vector3).y, stp / d)
 	m.pos = p
 	m.gait = fmod(float(m.gait) + stp * 60.0, TAU * 64.0)
 	m.pitch = -0.2
@@ -519,14 +546,20 @@ func _perched(b: Dictionary, dt: float, ctx: Dictionary) -> void:
 					b.pitch_to = -1.15                      # strike
 					b.t = 0.5
 				elif r < 0.55:
-					# stalk to a nearby perch of the same pool (a free one)
+					# stalk to a nearby perch of the same pool (a free one), or a few steps along the margin, never through deep water
 					var j := _free_perch(b.pos, 1.0, 6.0)
-					if j >= 0:
+					if j >= 0 and _wades(b.pos, (perches[j] as Array)[0]):
 						b.perch = j
-						b.target = (perches[j] as Array)[0]
-						b.state = MOVE
-						b.fly = 0.0
-						b.walk = true
+						_stalk_to(b, (perches[j] as Array)[0])
+					else:
+						var home: Vector3 = (perches[int(b.perch)] as Array)[0]
+						for k in 5:
+							var a := rng.randf_range(-PI, PI)
+							var q := home + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(0.8, 3.0)
+							q.y = _wade_y(q)
+							if absf(q.y - home.y) < 0.9 and _wades(b.pos, q):
+								_stalk_to(b, q)
+								break
 					b.t = rng.randf_range(4.0, 9.0)
 				else:
 					b.head_to = rng.randf_range(-0.9, 0.9)
@@ -534,6 +567,53 @@ func _perched(b: Dictionary, dt: float, ctx: Dictionary) -> void:
 					b.t = rng.randf_range(2.5, 7.0)
 			elif float(b.pitch_to) < -1.0 and float(b.t) < 0.25:
 				b.pitch_to = -0.1
+
+
+func _stalk_to(b: Dictionary, at: Vector3) -> void:
+	b.target = at
+	b.state = MOVE
+	b.fly = 0.0
+	b.walk = true
+
+
+## Where a heron's feet are at p: on the ground, or on the bottom of water up to WADE deep.
+const WADE := 0.3
+func _wade_y(p: Vector3) -> float:
+	var g := RL.height_at(p.x, p.z)
+	return maxf(g, RL.water_y_at(p.x, p.z) - WADE) if RL.in_water(p.x, p.z) else g
+
+
+## The straight way from a to b on foot is dry, or no deeper than a heron wades (looked at every half metre).
+static func _wades(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(a.distance_to(b) / 0.5)
+	for i in range(1, n + 1):
+		var q := a.lerp(b, float(i) / float(n))
+		if RL.in_water(q.x, q.z) and RL.water_y_at(q.x, q.z) - RL.height_at(q.x, q.z) > WADE:
+			return false
+	return true
+
+
+func _walk(b: Dictionary, dt: float) -> void:
+	var p: Vector3 = b.pos
+	var tgt: Vector3 = b.target
+	var to := Vector3(tgt.x - p.x, 0.0, tgt.z - p.z)
+	var dist := to.length()
+	b.pitch_to = -0.25
+	if dist < 0.05:
+		b.walk = false
+		b.state = PERCH
+		b.gait = 0.0
+		var home: Array = perches[int(b.perch)]
+		if (home[0] as Vector3).distance_to(tgt) < 0.1:
+			b.yaw = float(home[1])
+		return
+	var stp := minf(dist, dt * 0.35)
+	b.yaw = turn(float(b.yaw), yaw_to(to), dt * 2.0)
+	p += to / dist * stp
+	# along the bank's own height and into the margin's water; the last steps onto the stand's (it was found by ray)
+	p.y = lerpf(p.y, tgt.y, stp / dist) if dist < 0.7 else move_toward(p.y, _wade_y(p), dt * 0.6)
+	b.gait = float(b.gait) + stp * 9.0
+	b.pos = p
 
 
 func _take_off(b: Dictionary, from: Vector3, delay := 0.0) -> void:
@@ -599,7 +679,6 @@ func _fly(b: Dictionary, dt: float, ctx: Dictionary) -> void:
 			say(_wings, b.pos, "", rng.randf_range(0.9, 1.15))
 		return
 	var st := int(b.state)
-	var walk := bool(b.get("walk", false))
 	var p: Vector3 = b.pos
 	var tgt: Vector3 = b.target
 	if st == CIRCLE:
@@ -615,33 +694,26 @@ func _fly(b: Dictionary, dt: float, ctx: Dictionary) -> void:
 		if tgt.distance_to(ctx.player) < flee_r * 1.5:
 			b.state = CIRCLE if kind == "crow" else FLEE
 			b.circle_t = rng.randf_range(6.0, 12.0)
+	var landing := st == RETURN or st == MOVE
+	var perch := tgt
 	var to := tgt - p
 	var dist := to.length()
-	var landing := st == RETURN or st == MOVE
-	if walk:
-		# herons stalk on foot
-		var stp := minf(dist, dt * 0.35)
-		if dist > 0.01:
-			b.yaw = turn(float(b.yaw), yaw_to(to), dt * 2.0)
-			p += to / dist * stp
-			p.y = lerpf(p.y, tgt.y, stp / dist)          # the target perch's height, no lookup per tick
-			b.gait = float(b.gait) + stp * 9.0
-		b.pos = p
-		b.pitch_to = -0.25
-		if dist < 0.05:
-			b.walk = false
-			b.state = PERCH
-			b.gait = 0.0
-			b.yaw = float((perches[int(b.perch)] as Array)[1])
-		return
-	# flight: aim high on long hops, settle near the end
-	if landing and dist > 6.0:
-		tgt += Vector3(0, minf(dist * 0.3, 10.0), 0)
+	var flat := Vector2(to.x, to.z).length()
+	# flight: aim high on long hops, come down onto the perch from a little above it at the end
+	if landing:
+		tgt.y += minf(dist * 0.3, 10.0) if dist > 6.0 else flat * 0.3
 		to = tgt - p
-	var sp := speed * (clampf(dist / 3.0, 0.25, 1.0) if landing else 1.0)
+	var sp := speed * (clampf(dist / 4.0, 0.2, 1.0) if landing else 1.0)
 	var want := to.normalized() * sp if dist > 0.001 else Vector3.ZERO
-	b.vel = (b.vel as Vector3).lerp(want, clampf(dt * 2.2, 0.0, 1.0))
+	# (over the last metres it holds its line: a loose chase swung under the perch and rose through the roof or the turf)
+	b.vel = (b.vel as Vector3).lerp(want, clampf(dt * (2.2 if not landing or dist > 6.0 else 5.0), 0.0, 1.0))
+	if dist > 3.0:
+		b.vel = _clear_air(b, dt, dist)
+	var over := p.y >= perch.y
 	p += (b.vel as Vector3) * dt
+	if landing and over and flat < 4.0 and p.y < perch.y:
+		p.y = perch.y
+		b.vel = Vector3((b.vel as Vector3).x, 0.0, (b.vel as Vector3).z)
 	b.pos = p
 	var v: Vector3 = b.vel
 	if Vector2(v.x, v.z).length() > 0.3:
@@ -650,15 +722,50 @@ func _fly(b: Dictionary, dt: float, ctx: Dictionary) -> void:
 	if st == FLEE and dist < 2.0:
 		if kind == "crow":
 			b.state = CIRCLE
+		elif seen(p, 1.5):                       # still in sight: on it goes, further out
+			var on := Vector3(v.x, 0.0, v.z)
+			b.target = p + (on.normalized() if on.length() > 0.1 else Vector3.FORWARD) * 40.0 + Vector3(0, 4, 0)
 		else:
 			b.state = AWAY
 			b.t = rng.randf_range(35.0, 70.0)
-	if landing and (b.pos as Vector3).distance_to((perches[int(b.perch)] as Array)[0]) < 0.25:
-		b.pos = (perches[int(b.perch)] as Array)[0]
+	if landing and p.distance_to(perch) < 0.25:
+		b.pos = perch
 		b.vel = Vector3.ZERO
 		b.yaw = float((perches[int(b.perch)] as Array)[1])
 		b.state = PERCH
 		b.t = rng.randf_range(1.0, 3.0)
+
+
+## Its velocity, turned up and aside while a trunk, a wall, a roof or a standing stone lies in the next second and a half of
+## its line (looked at three times a second, in the physics window: _look_ahead).
+func _clear_air(b: Dictionary, dt: float, dist: float) -> Vector3:
+	var v: Vector3 = b.vel
+	b.look = float(b.look) - dt
+	if float(b.look) <= 0.0 and v.length() > 1.0:
+		b.look = 0.33
+		b.ahead = v.normalized() * minf(v.length() * 1.5, dist - 1.0)
+		_lookers.append(b)
+		Phys.at_tick(_look_ahead)
+	if float(b.turn_t) <= 0.0:
+		return v
+	b.turn_t = float(b.turn_t) - dt
+	return v.lerp((v.normalized() * 0.5 + (b.turn as Vector3)).normalized() * maxf(v.length(), speed * 0.6), clampf(dt * 5.0, 0.0, 1.0))
+
+
+var _lookers: Array[Dictionary] = []
+
+
+func _look_ahead() -> void:
+	var sp := Phys.space(self)
+	for b in _lookers:
+		var p: Vector3 = b.pos
+		var hit := {} if sp == null else sp.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + (b.ahead as Vector3), Layers.WORLD | Layers.PROPS))
+		if hit.is_empty():
+			continue
+		var side := (b.ahead as Vector3).cross(Vector3.UP).normalized()
+		b.turn = (side * (1.0 if side.dot(hit.normal) >= 0.0 else -1.0) + Vector3.UP * 0.9).normalized()
+		b.turn_t = 0.7
+	_lookers.clear()
 
 
 func _calls(dt: float, ctx: Dictionary) -> void:
@@ -689,26 +796,18 @@ var _buf := PackedFloat32Array()
 var _mbuf := PackedFloat32Array()
 
 
-## Between logic ticks a moving group is redrawn where its velocity takes it (no 30 Hz stepping on
-## a 144 Hz screen); the next tick corrects any drift.
-## Between ticks only what moves is touched in the buffer the tick wrote: a moving bird's origin
-## (along its velocity), its head and pitch while they are still turning, a mouse's origin and
-## stride. Read from packed copies the tick made (dictionary reads were most of the cost).
+## Between logic ticks the birds are drawn part way between their last two ticks (life_group.lerp_draw), wheeling or not:
+## a turn and a climb are never guessed, and height and radius come over with the angle. The mice run on along their
+## velocity: only a mouse's origin and stride are touched, from packed copies the tick made.
 ## (life_group.gd glide: the prep here on the main thread, the rows on the worker pool, the buffers sent after.)
-var _g_wheel := false
 var _g_birds := false
 var _g_mice := false
 
 
 func glide_prep() -> bool:
-	# a whole roost wheeling: they all circle the roost at the same rate, so the glide turns the
-	# drawn roost about its centre instead of redrawing every bird (one transform, not 6 rows)
-	_g_wheel = _wheel
-	# r30: drawn between the last two ticks (life_group.lerp_draw), not guessed ahead along the
-	# velocity: the guess kept turn and climb for the next tick, so every course change kinked
-	_g_birds = not _wheel and not _lrows.is_empty()
+	_g_birds = not _lrows.is_empty()
 	_g_mice = not _mice_still and mice_mmi != null and _mice_live
-	return _g_wheel or _g_birds or _g_mice
+	return _g_birds or _g_mice
 
 
 func glide_calc() -> void:
@@ -731,41 +830,26 @@ func glide_calc() -> void:
 
 
 func glide_put() -> void:
-	if _g_wheel:
-		mmi.rotation.y = -0.55 * _g_ahead
-	elif _g_birds:
+	if _g_birds:
 		send(mmi.multimesh, _ld)
 	if _g_mice:
 		send(mice_mmi.multimesh, _mbuf)
 
 
 ## `snap` (setup, rest): no older tick to draw from; a tick passes false.
-func _write(_ahead := 0.0, do_birds := true, do_mice := true, snap := true) -> void:
+func _write(do_birds := true, do_mice := true, snap := true) -> void:
 	# the box is ours, from the positions we know: the automatic one follows the instance buffer,
 	# which Metal can hand back stale, and then culls birds that are plainly in view
 	if do_birds:
-		_write_birds(0.0, snap)
+		_write_birds(snap)
 	if mice_mmi != null and _mice_live and do_mice:
-		_write_mice(0.0)
+		_write_mice()
 
 
-func _write_birds(ahead: float, snap := true) -> void:
+func _write_birds(snap := true) -> void:
 	var n := birds.size()
-	_wheel = kind == "crow" and n > 0
-	for b in birds:
-		if int(b.state) != CIRCLE or float(b.delay) > 0.0:
-			_wheel = false
-			break
-	if mmi.rotation.y != 0.0:
-		mmi.rotation.y = 0.0
 	if _buf.size() != n * 16:
 		_buf.resize(n * 16)
-	if _gp.size() != n:
-		_gp.resize(n)
-		_gv.resize(n)
-		_gf.resize(n * 8)
-	_gm.clear()
-	_gs.clear()
 	var vmax := 0.0
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
@@ -776,55 +860,29 @@ func _write_birds(ahead: float, snap := true) -> void:
 		var p: Vector3 = b.pos
 		var fly := float(b.fly)
 		var hop := float(b.hop)
-		var head := float(b.head)
-		var pitch := float(b.pitch)
-		var bst := int(b.state)
-		if ahead > 0.0:
-			# where the next tick will have it: along its velocity, the head and pitch eased on
-			if float(b.delay) <= 0.0:
-				p += (b.vel as Vector3) * ahead
-			head = turn(head, float(b.head_to), _head_rs * ahead)
-			pitch = move_toward(pitch, float(b.pitch_to), _pitch_rs * ahead)
-			hop = maxf(0.0, hop - ahead)
-			if bst == PERCH or bst == HUNT:
-				fly = move_toward(fly, 0.0, 3.0 * ahead)
-		lo = lo.min(p)
-		hi = hi.max(p)
+		var away := int(b.state) == AWAY
+		if not away:                         # (one that is not drawn would draw the box, and the range measured to its middle, out to it)
+			lo = lo.min(p)
+			hi = hi.max(p)
+		if float(b.delay) <= 0.0 and not away:
+			vmax = maxf(vmax, (b.vel as Vector3).length())
 		var lift := sin(clampf(hop / 0.25, 0.0, 1.0) * PI) * 0.06 if hop > 0.0 else 0.0
-		var cd := Color(fly, head, float(b.gait), pitch)
-		var away := bst == AWAY
-		# packed copies for the glide (origin relative to the group, velocity, head/pitch and goals)
-		var v0: Vector3 = b.vel if float(b.delay) <= 0.0 and not away else Vector3.ZERO
-		vmax = maxf(vmax, v0.length())
-		_gp[i] = p - center
-		_gv[i] = v0
-		var q := i * 8
-		_gf[q] = head
-		_gf[q + 1] = float(b.head_to)
-		_gf[q + 2] = pitch
-		_gf[q + 3] = float(b.pitch_to)
-		_gf[q + 4] = 0.0
-		_gf[q + 5] = fly
-		_gf[q + 6] = hop
-		_gf[q + 7] = 1.0 if (bst == PERCH or bst == HUNT) and fly > 0.0 else 0.0
-		if v0 != Vector3.ZERO or hop > 0.0 or _gf[q + 7] > 0.5 or head != _gf[q + 1] or pitch != _gf[q + 3]:
-			_gm.append(i)
-		else:
-			_gs.append(i)
+		var cd := Color(fly, float(b.head), float(b.gait), float(b.pitch))
 		if fly > 0.3 and not away:
 			var v: Vector3 = b.vel
 			var basis := Basis(up, float(b.yaw)).scaled(sc) * Basis(Vector3.RIGHT, clampf(v.y * 0.12, -0.5, 0.6))
 			put(_buf, i, basis, p - center + Vector3(0, lift, 0), cd)
 		else:
 			put_yaw(_buf, i, float(b.yaw), size * (0.001 if away else 1.0), p - center + Vector3(0, lift, 0), cd)
-	# padded for where the older tick had a bird (<= 0.25 s back along its velocity)
+	if lo.x > hi.x:
+		lo = center
+		hi = center
+	# padded for where the older tick had a bird (<= 0.25 s back along its velocity); drawn one tick behind (see glide)
 	var pad := Vector3(1.2, 0.6, 1.2) + Vector3.ONE * vmax * 0.25
-	# drawn one tick behind (see glide); a wheeling roost is drawn at the newer tick and turned
-	var draw := lerp_shift(_buf, snap)
-	commit(mmi.multimesh, _buf if _wheel else draw, AABB(lo - center - pad, hi - lo + pad * 2.0 + Vector3(0, 0.8, 0)))
+	commit(mmi.multimesh, lerp_shift(_buf, snap), AABB(lo - center - pad, hi - lo + pad * 2.0 + Vector3(0, 0.8, 0)))
 
 
-func _write_mice(ahead: float) -> void:
+func _write_mice() -> void:
 	var m_n := mice.size()
 	if _mbuf.size() != m_n * 16:
 		_mbuf.resize(m_n * 16)
