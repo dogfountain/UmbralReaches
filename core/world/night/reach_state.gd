@@ -19,7 +19,6 @@ extends Node
 const Chains := preload("res://core/story/quest_chains.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Acts := preload("res://core/story/acts.gd")
-const QuestWorld := preload("res://core/story/quest_world.gd")
 
 const FACTIONS := {
 	"rooted": {"name": "the Rooted", "zones": ["holds", "thornwood"], "bells": ["bell_holds"],
@@ -213,7 +212,8 @@ func _light_bell(b: String) -> void:
 	var keys := Chains.gather_keys(b, 1)
 	if keys.is_empty():
 		return
-	var at: Vector3 = QuestWorld.spots.get(keys[0], Vector3.INF)
+	var world: Variant = load("res://core/story/quest_world.gd")       # (by path when asked: the spawner reads this file, and the tasks read the spawner)
+	var at: Vector3 = (world.spots as Dictionary).get(keys[0], Vector3.INF)
 	if at == Vector3.INF:
 		return
 	var n := Node3D.new()
