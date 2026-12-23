@@ -27,6 +27,8 @@ extends RefCounted
 
 const Synth := preload("res://core/vfx/synth.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
+const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
+const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const THORN := Color(2.6, 0.5, 0.1)          ## r29: was (2.6, 0.32, 0.18), which the grade turned blue
 const BONE := Color(2.2, 1.9, 1.4)
 ## Gold, not white-gold: the Warden's red on the summit's pale deck was a white sheet you could not tell from moonlit stone,
@@ -128,11 +130,7 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 	for kind in ["bone", "thorn"]:
 		if stage >= 0 and stage != 3:
 			continue
-		_spike_assets(kind)
-		var sp := MeshInstance3D.new()
-		sp.mesh = _spike_meshes[kind]
-		sp.material_override = _spike_mats[kind]
-		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sp := _spike_batch(kind, [Transform3D.IDENTITY] as Array[Transform3D])
 		host.add_child(sp)
 		sp.global_position = at
 		sp.scale = Vector3.ONE * 0.01
@@ -203,6 +201,19 @@ static func warm_rig(host: Node, script: GDScript) -> void:
 	host.get_tree().create_timer(0.65, false, true).timeout.connect(e.queue_free)
 
 
+## The floor under the wanderer: where a blow aimed at him is laid. He is in the air when he hops as it is called, and red
+## laid there hung at head height and landed on nobody. Over a drop: where he is.
+static func at_feet(p: Node3D) -> Vector3:
+	return on_floor(p, p.global_position)
+
+
+## `at` brought down to the floor (from a step above it to 8 m under), or as it is with none.
+static func on_floor(host: Node3D, at: Vector3) -> Vector3:
+	var hit := host.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 8.0, Layers.WORLD))
+	return (hit.position as Vector3) if not hit.is_empty() else at
+
+
 ## One dominant telegraph at a time: the zone landing soonest draws at full strength, ones landing
 ## 0.4 s or more after it are dimmed to an outline (the shader's `soft`), so the safe floor stays readable.
 static func _rank() -> void:
@@ -223,7 +234,8 @@ static func _rank() -> void:
 ## A telegraphed area that hurts the player if they are in it when the fill completes.
 ## shape opts are SpellFx.danger's ("radius", "half_angle", "rect", "yaw"), plus "holes" (safe
 ## pools: [[centre, radius], ...]), "spikes"
-## ("bone" | "thorn" | "" for a plain blast), "h" (how far above the zone still counts) and "by"
+## ("bone" | "thorn" | "" for a plain blast), "quiet" (its landing is shown by ring_land, with its neighbours'), "h" (how
+## far above the zone still counts) and "by"
 ## (the Enemy that made it: its cancel_moves() -- a phase change, its death, an arena reset --
 ## takes the zone back, the red fades and nothing lands).
 static func zone(host: Node, at: Vector3, delay: float, gloom: float, opts := {}) -> void:
@@ -253,7 +265,8 @@ static func zone(host: Node, at: Vector3, delay: float, gloom: float, opts := {}
 		_rank()
 		if bound and instance_from_id(mid) == null:
 			return                               # taken back by its maker
-		_land(h, at, opts, col)
+		if not opts.has("quiet"):
+			_land(h, at, opts, col)
 		var mk := instance_from_id(by_id) as Enemy if by_id != 0 else null
 		var g := gloom * (mk.dmg_mult if mk != null else 1.0)    # any ramp a boss sets (r35: no soft enrage)
 		var p := h.get_tree().get_first_node_in_group(Groups.PLAYER) as Player
@@ -320,6 +333,37 @@ static func _land(host: Node, at: Vector3, opts: Dictionary, col: Color) -> void
 	Vfx.burst(centre + Vector3.UP * 0.2, Color(0.08, 0.06, 0.06, 0.8), {"count": 16, "life": 1.0, "speed": Vector2(0.5, 2.0), "size": 0.45, "gravity": 0.6, "radius": span * 0.5, "additive": false, "turbulence": true})
 
 
+## Discs of radius `r` that land together in a ring round `c` (the Requiem's), shown as one landing after `delay`: a batch of
+## spikes, a burst, a sound and a light for the ring (a set for each disc was 60 spikes, each its own node, ray and tween,
+## and 36 particle bursts in a frame). Each disc is still told and tested on its own: lay it with zone's "quiet".
+static func ring_land(by: Enemy, c: Vector3, pts: Array[Vector3], ring_r: float, r: float, delay: float, kind: String, col: Color) -> void:
+	var id := by.get_instance_id()
+	var serial := by.move_serial
+	by.get_tree().create_timer(delay, false, true).timeout.connect(func() -> void:
+		var e := instance_from_id(id) as Enemy
+		if e == null or not e.is_alive() or e.move_serial != serial:
+			return
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(c.snapped(Vector3.ONE * 0.1)) + int(ring_r * 10.0)
+		var spots: Array[Vector3] = []
+		for at in pts:
+			for k in 4:
+				var a := TAU * (float(k) + rng.randf()) / 4.0
+				spots.append(at + Vector3(cos(a), 0.0, sin(a)) * r * rng.randf_range(0.2, 0.85))
+		_erupt(spots, kind, rng)
+		var p := e.get_tree().get_first_node_in_group(Groups.PLAYER) as Player
+		var near := c
+		if p != null:
+			var out := p.global_position - c
+			out.y = 0.0
+			near = c + out.normalized() * ring_r
+			p.kick(0.3 * clampf(1.0 - p.global_position.distance_to(near) / (r + 9.0), 0.0, 1.0))
+		Sfx.play_stream(Synth.get_stream("spike"), near + Vector3.UP, 0.0, 1.0 if kind == "bone" else 0.8)
+		Vfx.ring(c + Vector3.UP * 0.1, ring_r + r, col, 0.35, 0.1, Vector3.UP, 1.2)
+		Vfx.burst(c + Vector3.UP * 0.3, col, {"count": 90, "life": 0.6, "speed": Vector2(2.0, 6.0), "size": 0.06, "gravity": -6.0, "ring": ring_r})
+		Vfx.light(near + Vector3.UP, col, 3.0, r + 4.0, 0.3, 2))
+
+
 static func _spike_assets(kind: String) -> void:
 	if not _spike_meshes.has(kind):
 		_spike_meshes[kind] = _build_thorn() if kind == "thorn" else _build_bone_spike()
@@ -359,29 +403,57 @@ static func spikes(host: Node, at: Vector3, opts: Dictionary, kind: String) -> v
 			var rr := sqrt(rng.randf()) * r * 0.92
 			pts.append(at + Vector3(cos(a) * rr, 0.0, sin(a) * rr))
 	var space := (host as Node3D).get_world_3d().direct_space_state if host is Node3D else null
-	for pt in pts:
-		var g := pt
-		if space:
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 1.5, pt + Vector3.DOWN * 2.5, Layers.WORLD))
+	if space:
+		for i in pts.size():
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pts[i] + Vector3.UP * 1.5, pts[i] + Vector3.DOWN * 2.5, Layers.WORLD))
 			if not hit.is_empty():
-				g = hit.position
-		var mi := MeshInstance3D.new()
-		mi.mesh = _spike_meshes[kind]
-		mi.material_override = _spike_mats[kind]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		h.add_child(mi)
-		var tall := rng.randf_range(0.7, 1.35) * (1.2 if kind == "thorn" else 1.0)
-		var tilt := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.05, 0.35))
-		mi.global_transform = Transform3D(tilt.rotated(Vector3.UP, rng.randf() * TAU), g + Vector3.DOWN * 0.1)
-		mi.scale = Vector3(1.0, 0.02, 1.0)
-		var tw := mi.create_tween()
-		tw.tween_property(mi, "scale", Vector3(1.0, tall, 1.0), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(0.55 + rng.randf() * 0.2)
-		tw.tween_property(mi, "scale", Vector3(0.6, 0.02, 0.6), 0.35).set_ease(Tween.EASE_IN)
-		tw.tween_callback(mi.queue_free)
+				pts[i] = hit.position
+	_erupt(pts, kind, rng)
 	var col := Color(0.85, 0.78, 0.66) if kind == "bone" else Color(0.2, 0.1, 0.08)
 	var c := at + (b * Vector3(0, 0, -rect.y) if rect != Vector2.ZERO else Vector3.ZERO)
 	Vfx.burst(c + Vector3.UP * 0.3, col, {"count": 30, "life": 0.7, "speed": Vector2(2.0, 5.0), "size": 0.06, "gravity": -10.0, "additive": false, "radius": maxf(rect.length(), float(opts.get("radius", 1.0))) * 0.6})
+
+
+## Spikes up out of the ground at `pts`, held, and sunk again: one batch and one tween, whatever their number. It grows and
+## sinks about its lowest foot, so none of them is drawn down out of the air on a slope.
+static func _erupt(pts: Array[Vector3], kind: String, rng: RandomNumberGenerator) -> void:
+	var h := Vfx.host()
+	if h == null or pts.is_empty():
+		return
+	var foot := pts[0]
+	for at in pts:
+		foot.y = minf(foot.y, at.y)
+	foot.y -= 0.1
+	var xfs: Array[Transform3D] = []
+	for at in pts:
+		var tall := rng.randf_range(0.7, 1.35) * (1.2 if kind == "thorn" else 1.0)
+		var tilt := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.05, 0.35))
+		xfs.append(Transform3D(tilt.rotated(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(1.0, tall, 1.0)), at + Vector3.DOWN * 0.1 - foot))
+	var mi := _spike_batch(kind, xfs)
+	h.add_child(mi)
+	mi.global_position = foot
+	mi.scale = Vector3(1.0, 0.02, 1.0)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.65)
+	tw.tween_property(mi, "scale", Vector3(1.0, 0.02, 1.0), 0.35).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+
+
+static func _spike_batch(kind: String, xfs: Array[Transform3D]) -> MultiMeshInstance3D:
+	_spike_assets(kind)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _spike_meshes[kind]
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.multimesh = mm
+	mi.material_override = _spike_mats[kind]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 ## Bone eruption: a cluster of 4 curved, ribbed shards (a femur, ribs, a broken tusk) of different
@@ -471,11 +543,16 @@ static func summon_spread(host: Node, script: GDScript, at: Vector3, n: int, rin
 static func _summon_one(host: Node, script: GDScript, at: Vector3, a: float, ring: float, owner_id: String) -> Enemy:
 	var space := (host as Node3D).get_world_3d().direct_space_state if host is Node3D else null
 	var p := at + Vector3(cos(a) * ring, 0, sin(a) * ring)
-	if space:
+	if space and RealmLayout.in_ossuary(at):         # (the open country's rules know nothing of its halls)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.5, p + Vector3.DOWN * 6.0, Layers.WORLD))
-		if hit.is_empty():
-			return null
-		p = hit.position
+		p = hit.position if not hit.is_empty() else at
+	elif space:
+		var side := p - at
+		p = SpawnRules.beside(space, at, side, 3.0)
+		if p == Vector3.INF:                         # a wall, a tomb, water or a drop there: the other side, or where the caller stands
+			p = SpawnRules.beside(space, at, -side, 3.0)
+		if p == Vector3.INF:
+			p = at
 	var e := script.new() as Enemy
 	e.set_meta(&"summoned_by", owner_id)
 	e.set_meta(&"no_leash", true)            # a boss's adds fight to the end, they never reset home
@@ -527,7 +604,13 @@ static func keep_out(e: Enemy, delta: float) -> void:
 	if not e.has_meta(&"foot_r"):
 		e.set_meta(&"foot_r", _footprint(e))
 	var r := float(e.get_meta(&"foot_r"))
-	var d := Vector2(p.global_position.x - e.global_position.x, p.global_position.z - e.global_position.z)
+	var c := e.global_position
+	if e.has_meta(&"spine") and e._face != null:
+		# a long beast is solid along its whole back, not in a circle at its middle: the meta is how far that runs ahead and behind
+		var s: Vector2 = e.get_meta(&"spine")
+		var fwd := Vector3(-e._face.global_basis.z.x, 0.0, -e._face.global_basis.z.z).normalized()
+		c += fwd * clampf((p.global_position - c).dot(fwd), -s.y, s.x)
+	var d := Vector2(p.global_position.x - c.x, p.global_position.z - c.z)
 	var dy := p.global_position.y - e.global_position.y
 	if d.length_squared() >= r * r or dy > e.hp_bar_y or dy < -2.0:
 		return
@@ -692,6 +775,53 @@ static func phase_floor(e: Enemy, phase: int, marks: Array[float], sig: int) -> 
 	return f
 
 
+## A great one acts a rite where it stands: `secs` on planted feet from now (RECOVER), whatever it was about. The clip owns the
+## body for that long, and left to chase it slid at the wanderer in the pose.
+static func plant(e: Enemy, secs: float) -> void:
+	if e._state == Enemy.DEAD or e._state == Enemy.AIRBORNE:
+		return
+	if e._state != Enemy.RECOVER:
+		e._set_state(Enemy.RECOVER)
+	e._state_t = minf(e._state_t, e.recover_time - secs)
+
+
+## A told move with no clip of its own: it rears on planted feet for `secs` and strikes as the red lands. (A tell is held until
+## a strike or a stagger ends it, and with neither it walked about with its arms up.)
+static func tell(e: Enemy, secs: float) -> void:
+	plant(e, secs + 0.25)
+	var body := e._rig as ClipRig
+	if body == null:
+		return
+	body.telegraph(secs)
+	var id := e.get_instance_id()
+	var serial := e.move_serial
+	e.get_tree().create_timer(maxf(secs - 0.22, 0.1), false, true).timeout.connect(func() -> void:     # (the strike clips land 0.22-0.26 s in)
+		var e2 := instance_from_id(id) as Enemy
+		var rig := e2._rig as ClipRig if e2 != null and e2.is_alive() and e2.move_serial == serial else null
+		if rig != null and rig._state in [&"windup", &"windup_hold"]:     # (not when it was broken out of it)
+			rig.strike())
+
+
+## The fight is held or lost (BossArena): what the great one had in hand is taken back, the red, the bar and the wind-up
+## behind them, and it comes to itself with a breath before the next move. `on_held` clears a boss's own clocks.
+static func hold(e: Enemy) -> void:
+	e.cancel_moves()                             # (it landed on a wanderer outside the fight)
+	e._finish_cast(false, false)                 # ended, not broken
+	if e._state == Enemy.DEAD:
+		return
+	e._combo_left = 0
+	e._ballistic = false
+	e.velocity = Vector3.ZERO
+	e._set_state(Enemy.RECOVER)
+	e._state_t = e.recover_time - 1.2
+	var rig := e._rig as ClipRig
+	if rig != null and not is_warded(e):         # (an intermission's held pose goes on)
+		rig._hold = &""
+		rig._lock_t = 0.0
+	if e.has_method("on_held"):
+		e.call("on_held")
+
+
 ## Between phases: the boss reels (its tells in flight are cancelled, its windup broken), a pale
 ## shell closes round it and blows are mostly turned ("warded") for `dur` seconds, then it roars.
 ## The pause is the player's breath; the roar is the cue that the next phase has begun.
@@ -704,8 +834,8 @@ static func transition(e: Enemy, line: String, col: Color, dur := 1.4) -> void:
 	if e._state != Enemy.AIRBORNE and e._state != Enemy.DEAD:
 		e._set_state(Enemy.RECOVER)
 		e._state_t = -(dur - e.recover_time)
-	if e._rig and e._rig.has_method("stagger"):
-		e._rig.call("stagger")
+	if e._rig is ClipRig:
+		(e._rig as ClipRig).stagger()
 	var at := e.global_position + Vector3.UP * e.hp_bar_y * 0.5
 	SpellFx.shell(at, e.hp_bar_y * 0.3, e.hp_bar_y * 0.75, Color(col.r * 0.4, col.g * 0.4, col.b * 0.4), dur)
 	Vfx.burst(at, Color(0.05, 0.03, 0.06, 0.85), {"count": 30, "life": 1.2, "speed": Vector2(0.4, 1.6), "size": 0.4, "gravity": 0.8, "radius": 0.8, "additive": false, "turbulence": true})
