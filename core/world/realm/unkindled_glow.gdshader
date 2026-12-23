@@ -2,6 +2,7 @@ shader_type spatial;
 // The cold coal glint over an unlit brazier (unkindled_glow.gd): its slow flicker on the GPU. It was a script call per glint
 // per frame (34 of them). A fixed-y billboard as StandardMaterial3D drew it (without keep-scale: the node's scale never showed).
 render_mode unshaded, blend_add, cull_disabled, fog_disabled, depth_draw_opaque;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/world/realm/far_fog.gdshaderinc"     // half the depth fog by hand (LL-57)
 
 uniform sampler2D tongue : source_color, filter_linear_mipmap, repeat_enable;
@@ -23,4 +24,5 @@ void fragment() {
 	vec4 tx = texture(tongue, UV);
 	ALBEDO = albedo.rgb * tx.rgb;
 	ALPHA = v_alpha * tx.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

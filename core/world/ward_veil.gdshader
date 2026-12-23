@@ -2,6 +2,7 @@ shader_type spatial;
 // A seal's light veil (ward_seal.gd look "light"): threads of light pouring down the opening, three bands of broken runes
 // across it, every edge soft. Additive, unshaded.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/vfx/additive_fog.gdshaderinc"
 uniform vec3 tint : source_color = vec3(0.5, 0.3, 1.0);
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -32,4 +33,5 @@ void fragment() {
 	vec4 o = add_rgba(tint * (0.06 + 0.32 * threads + 0.3 * runes) * edge * pulse);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }
