@@ -8,6 +8,7 @@ extends RefCounted
 const SeatProps := preload("res://core/world/seat_props.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
+const Phys := preload("res://core/util/phys.gd")
 const MAX_MOVE := 1.3
 const FLOAT_OVER := 0.07
 const BURIED := 0.45
@@ -16,15 +17,24 @@ static var last := ""
 
 
 static func settle(root: Node) -> int:
+	var list: Array[MultiMeshInstance3D] = []
+	var asks: Array = []                           # the batches whose placer kept no copy of its buffer: read in one call on the render thread
+	for n in root.get_tree().get_nodes_in_group(&"final_seat"):
+		var c := n as MultiMeshInstance3D
+		if c == null or c.multimesh == null or not root.is_ancestor_of(c) or c.multimesh.transform_format != MultiMesh.TRANSFORM_3D:
+			continue
+		list.append(c)
+		asks.append(RID() if c.multimesh.has_meta("cpu_buffer") else c.multimesh.get_rid())
+	var got: Variant = await RenderRead.run(root.get_tree(), func() -> Array:
+		return asks.map(func(r: RID) -> PackedFloat32Array: return RenderingServer.multimesh_get_buffer(r) if r.is_valid() else PackedFloat32Array()))
+	await Phys.window(root.get_tree())
 	var space := (root as Node3D).get_world_3d().direct_space_state
 	var moved := 0
 	var seen := 0
-	for n in root.get_tree().get_nodes_in_group(&"final_seat"):
-		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.multimesh == null or not root.is_ancestor_of(mmi) or mmi.multimesh.transform_format != MultiMesh.TRANSFORM_3D:
-			continue
-		var mm := SeatProps._clone_mm(mmi.multimesh)
-		var buf := mm.buffer
+	for k in list.size():
+		var mmi := list[k]
+		var mm := mmi.multimesh
+		var buf: PackedFloat32Array = (mm.get_meta("cpu_buffer") as PackedFloat32Array).duplicate() if mm.has_meta("cpu_buffer") else (got as Array)[k]
 		var stride := SeatProps._stride(mm)
 		if buf.size() != mm.instance_count * stride:
 			mmi.remove_meta(&"solids")
@@ -68,6 +78,7 @@ static func settle(root: Node) -> int:
 				changed += 1
 		mmi.remove_meta(&"solids")                     # (read only here: a meta left on would keep the batch out of the merges)
 		if changed > 0:
+			mm = SeatProps._clone_mm(mm, false)
 			SeatProps._commit(mm, buf)
 			mmi.multimesh = mm
 			moved += changed
@@ -100,11 +111,19 @@ static func flora(root: Node) -> int:
 	if cells.is_empty() or host == null:
 		return 0
 	var moved := 0
+	var list: Array[MultiMeshInstance3D] = []
+	var rids: Array = []
 	for n in host.find_children("*", "MultiMeshInstance3D", true, false):
-		var mmi := n as MultiMeshInstance3D
-		if mmi.multimesh == null or mmi.multimesh.transform_format != MultiMesh.TRANSFORM_3D or mmi.multimesh.instance_count == 0:
+		var c := n as MultiMeshInstance3D
+		if c.multimesh == null or c.multimesh.transform_format != MultiMesh.TRANSFORM_3D or c.multimesh.instance_count == 0:
 			continue
-		var wb := mmi.global_transform * mmi.get_aabb()
+		list.append(c)
+		rids.append(c.multimesh.get_rid())
+	# (every batch's box in one call: asked one by one, each of the 46,000 waited for the renderer)
+	var boxes: Variant = await RenderRead.run(root.get_tree(), func() -> Array: return rids.map(RenderingServer.multimesh_get_aabb))
+	for k in list.size():
+		var mmi := list[k]
+		var wb := mmi.global_transform * ((boxes as Array)[k] as AABB)
 		var hit := false
 		for cx in range(floori(wb.position.x / FOLLOW_CELL), floori(wb.end.x / FOLLOW_CELL) + 1):
 			for cz in range(floori(wb.position.z / FOLLOW_CELL), floori(wb.end.z / FOLLOW_CELL) + 1):
@@ -112,9 +131,8 @@ static func flora(root: Node) -> int:
 					hit = true
 		if not hit:
 			continue
-		var src := mmi.multimesh
-		var mm := SeatProps._clone_mm(src)
-		var buf: PackedFloat32Array = src.get_meta("cpu_buffer") if src.has_meta("cpu_buffer") else src.buffer
+		var mm := mmi.multimesh
+		var buf: PackedFloat32Array = (mm.get_meta("cpu_buffer") as PackedFloat32Array).duplicate() if mm.has_meta("cpu_buffer") else mm.buffer
 		var stride := SeatProps._stride(mm)
 		if buf.size() != mm.instance_count * stride:
 			continue
@@ -132,6 +150,7 @@ static func flora(root: Node) -> int:
 			SeatProps._put_xf(buf, o, inv * Transform3D(xf.basis, xf.origin + Vector3(0.0, dy, 0.0)))
 			changed += 1
 		if changed > 0:
+			mm = SeatProps._clone_mm(mm, false)
 			SeatProps._commit(mm, buf)
 			mmi.multimesh = mm
 			moved += changed

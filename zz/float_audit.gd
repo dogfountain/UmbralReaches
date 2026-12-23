@@ -92,7 +92,7 @@ func _sys_of(n: Node) -> String:
 
 func _skip(n: Node) -> bool:
 	var nm := String(n.name).to_lower()
-	if n.has_meta(&"live_pool"):
+	if n.has_meta(&"live_pool") and not n.is_in_group(&"final_seat"):      # (a square's crates are written in play too, but stand)
 		return true
 	for k: String in SKIP_NAMES:
 		if nm.contains(k):

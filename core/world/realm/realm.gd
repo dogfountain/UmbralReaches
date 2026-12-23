@@ -238,8 +238,9 @@ static func build(root: Node) -> void:
 	await TerrainStamp.settle(root)              # the ground yields to the floors as built (after every building and its dress, before the nav)
 	await Phys.window(root.get_tree())
 	w = Time.get_ticks_usec()
-	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
-	FinalSeat.flora(root)                        # and the flora's ground cover (W105)
+	await FinalSeat.settle(root)                 # props that stood on the ground before the settle moved it
+	await FinalSeat.flora(root)                  # and the flora's ground cover (W105)
+	await Phys.window(root.get_tree())
 	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
 	if not ("--no-merge" in OS.get_cmdline_user_args()):          # (zz/collide_audit: each prop keeps its own batch)
 		print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
