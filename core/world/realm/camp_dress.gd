@@ -14,6 +14,7 @@ extends RefCounted
 ## props baked into one mesh a material: _merge_props, solid to the wanderer and his bolts: _solids), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
 ## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
@@ -175,7 +176,23 @@ func _solids(host: Node3D, props: Array) -> void:
 		if file == "camp_spit":
 			PropSolids.add(host, AABB(Vector3(-0.95, 0.0, -0.12), Vector3(1.9, 1.95, 0.24)), by_file[file], "Solid_" + file)
 		else:
-			PropSolids.add_file(host, file, Props.parts(file), by_file[file], "Solid_" + file)
+			var sb := PropSolids.add_file(host, file, Props.parts(file), by_file[file], "Solid_" + file)
+			if sb != null and Breakables.KINDS.has(file):
+				_draw_apart(host, file, by_file[file], sb)
+
+
+## What a blow can break (breakables.gd) is drawn by its own batches: a piece of the baked copy cannot be taken away.
+func _draw_apart(host: Node3D, file: String, xfs: Array, sb: StaticBody3D) -> void:
+	for pd: Dictionary in Props.parts(file):
+		var mmi := OssKit.multimesh(pd.mesh, xfs, pd.mat, true)
+		mmi.name = "Break_" + file
+		mmi.visibility_range_end = 70.0
+		mmi.visibility_range_end_margin = 8.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.set_meta(&"site_owned", true)
+		host.add_child(mmi)
+		Breakables.draws(sb, file, mmi)
+		_prop_draws += 1
 
 
 ## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
@@ -187,6 +204,8 @@ func _merge_props(host: Node3D, props: Array) -> void:
 	var by_mat := {}                              # material id | format -> [material, [[Mesh, Transform3D], ...]]
 	var by_mesh := {}                             # the rest: Mesh -> [material, [Transform3D, ...]]
 	for pr: Array in props:
+		if Breakables.KINDS.has(String(pr[0])) and not PropSolids.off():
+			continue                                  # (_draw_apart)
 		for pd: Dictionary in Props.parts(String(pr[0])):
 			var mesh := pd.mesh as Mesh
 			var mat: Material = pd.mat if pd.mat != null else mesh.surface_get_material(0)
