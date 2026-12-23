@@ -326,7 +326,7 @@ func _process(delta: float) -> void:
 			var lw := get_tree().get_first_node_in_group(&"lava_works") as LavaWorks
 			# (the townsfolk are stood up one a tick from the build's end, a body each: on a slow machine the rest came up in play)
 			var folk: Variant = get_tree().get_first_node_in_group(&"folk_stage")
-			var busy := (lw != null and lw.mapping > 0) or ((not zone.has_meta("post_done") or (_pw != null and not _pw.done) or (folk != null and not folk.all_up())) and _phase_t < 25.0)
+			var busy: bool = (lw != null and lw.mapping > 0) or ((not zone.has_meta("post_done") or (_pw != null and not _pw.done) or (folk != null and not folk.all_up())) and _phase_t < 25.0)
 			# the far wayside is built here, behind the cover, once the post-build pass is done (W24, 30 Nov: pumped from the
 			# lift it was the first 13 s of play at 60-140 ms frames); held to STREAM_CAP_S, what is left goes on in play
 			var rs := RealmStream.of(zone)

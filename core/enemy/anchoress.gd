@@ -102,7 +102,8 @@ func _build() -> void:
 			# (10 Dec critic: her clips key an open hand, and the lantern's bail and the chain ran through the flat of the palm)
 			# the fingers close on the bail and on the chain, and the bones carrying them move to the fist's hollow
 			AaaGrip.fit(_rig, "Left", "Prop_lantern", GRIP)
-			AaaGrip.fit(_rig, "Right", "Prop_chain_0", GRIP)
+			# her idle, walk and run key the chain 28 degrees off plumb, into her skirt: there it hangs straight down
+			AaaGrip.fit(_rig, "Right", "Prop_chain_0", GRIP.merged({"upright": 1.0, "upright_in": [&"idle", &"walk", &"run"]}, true))
 			weak_socket = "lantern"                    # the caged lantern under her left fist
 			weak_offset = Vector3(-0.05, -0.07, 0.01)   # measured from the export
 		else:

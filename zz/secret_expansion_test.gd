@@ -12,6 +12,7 @@ extends Node
 ## Travel._busy is held for the whole run: the real save is never written.
 ## Prints "CHECK ok|FAIL ..." and "SECRET EXPANSION TEST PASS" / "... FAIL n".
 
+const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const Pages := preload("res://core/life/secrets/pages.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")

@@ -248,7 +248,7 @@ func _journal() -> void:
 	c.save(p)
 	CodexStore.use_path(p)
 	CodexStore.record_read("third")
-	_ok(CodexStore.read_in_order() == ["first", "second", "third"] as Array[String] and int(CodexStore.read["third"]) == 7, "a Journal with junk in it keeps the rest, and the next page comes last (%s)" % [CodexStore.read])
+	_ok(CodexStore.read_in_order() == (["first", "second", "third"] as Array[String]) and int(CodexStore.read["third"]) == 7, "a Journal with junk in it keeps the rest, and the next page comes last (%s)" % [CodexStore.read])
 	CodexStore.reset(true)
 	_rm(p + ".damaged")
 	CodexStore.use_path(SaveDir.path("codex.cfg"))

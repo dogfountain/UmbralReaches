@@ -777,7 +777,8 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	_lore(host, "r37w_inn", l_inn, l_inn)
 	var nq := Pilot.xz(Vector2(sq.x - 5.5, sq.z - 5.0))
 	var tof := (Pilot.xz(Vector2(-291.0, 91.5)) - nq).normalized()                 # its papers to the square's fire
-	EastKit.notice(host, "r37w_notice", Vector3(nq.x, sq.y if not Pilot.on() else _g(space, nq.x, nq.y), nq.y), atan2(tof.x, tof.y))
+	var nb0 := EastKit.notice(host, Vector3(nq.x, sq.y if not Pilot.on() else _g(space, nq.x, nq.y), nq.y), atan2(tof.x, tof.y))
+	_lore(host, "r37w_notice", nb0[0], nb0[1])
 	var l_sm := sm + Basis(Vector3.UP, float(sd.yaw)) * Vector3(-3.4 * ss, 1.1, 3.4 * ss)       # by the forge's open front
 	_lore(host, "r37w_smith", l_sm, l_sm)
 	host.set_meta("route", [inn + Vector3(0.0, 0.0, 5.0 * si + (1.2 if Pilot.on() else 0.0))])
@@ -882,7 +883,8 @@ static func _siege_line(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		Kit.place(line, "r37_palisade.glb", Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, y - 0.05, at.y)), {"pick": v, "shift": Vector3(float(shifts[v]), 0.0, 0.0), "range_end": 260.0})
 	# the order of the day on a board beside the gate, and the stakes before it, off the ways, the board and where Captain Varr stands
 	var board := gate_at + Vector2(-5.2, -1.7)
-	EastKit.notice(host, "r37w_siege_line", Vector3(board.x, _g(space, board.x, board.y), board.y), 2.7)
+	var nb1 := EastKit.notice(host, Vector3(board.x, _g(space, board.x, board.y), board.y), 2.7)
+	_lore(host, "r37w_siege_line", nb1[0], nb1[1])
 	var k := _kit()
 	for j in 14:
 		var p := Vector2.INF
@@ -907,7 +909,8 @@ static func _trebs(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			FarDetail.register(tr, FarDetail.hull(AABB(Vector3(-12.0, 0.0, -4.0), Vector3(19.0, 12.0, 8.0)), 0.3, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0)
 	# the engine-master's tally on a board between the first two, by the way in from the gate
 	var lp: Vector2 = TREBS[0] + Vector2(9.5, -7.5)
-	EastKit.notice(host, "r37w_trebs", Vector3(lp.x, _g(space, lp.x, lp.y), lp.y), PI * 0.5)
+	var nb2 := EastKit.notice(host, Vector3(lp.x, _g(space, lp.x, lp.y), lp.y), PI * 0.5)
+	_lore(host, "r37w_trebs", nb2[0], nb2[1])
 
 
 static func _tower(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
