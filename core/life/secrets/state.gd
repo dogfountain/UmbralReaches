@@ -142,7 +142,7 @@ static func cache(parent: Node, id: String, at: Vector3, what: String, opened: C
 			if not quiet:
 				toast(String((Pages.VERB_GATE[id] as Array)[1]))
 			return
-		take(id, at)
+		take(id, t.global_position)          # (not `at`: the rim is built in one place and moved to another)
 		if opened.is_valid():
 			opened.call(true))
 	return t
@@ -178,9 +178,10 @@ static func take(id: String, at: Vector3) -> bool:
 	return true
 
 
+## How many of the secrets (Pages.SECRETS) this save has found, whichever of them are built yet.
 static func found_count() -> int:
 	var n := 0
-	for s in sites:
-		if has("found", s.id):
+	for id: String in Pages.SECRETS:
+		if has("found", id):
 			n += 1
 	return n

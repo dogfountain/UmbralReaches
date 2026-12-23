@@ -103,7 +103,7 @@ func _label(parent: Node, size: int, c: Color, font: Font) -> Label:
 
 
 func show_page(id: String, src: Node3D, fresh: bool) -> void:
-	if _id == id and _reader.visible and not fresh:
+	if _id == id and not fresh:
 		close()
 		return
 	var e := Pages.entry(id)
@@ -124,9 +124,10 @@ func show_page(id: String, src: Node3D, fresh: bool) -> void:
 
 
 func close() -> void:
-	if not _reader.visible:
+	if _id == "":
 		return
 	_id = ""
+	_src = null                     # (the walk-off test in _process called this again every frame: the fade never ended)
 	if _tw:
 		_tw.kill()
 	_tw = create_tween()
@@ -135,7 +136,7 @@ func close() -> void:
 
 
 func reading_id() -> String:
-	return _id if _reader.visible else ""
+	return _id
 
 
 ## A secret-place banner: a discovery-class line in the text director's banner lane (priority 2, one per
@@ -183,7 +184,7 @@ func _show_banner(top: String, name_text: String) -> void:
 func _process(_d: float) -> void:
 	if not _bq.is_empty():
 		_pump_banners()
-	if not _reader.visible or _src == null:
+	if _id == "":
 		return
 	if not is_instance_valid(_src):
 		close()
