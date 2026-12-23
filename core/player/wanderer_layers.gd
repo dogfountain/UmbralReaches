@@ -299,7 +299,7 @@ static func staff_room(wc: Variant, on_floor: bool, dt: float) -> void:
 	var climb: float = wc._mv_t / wc._mv_len if wc._state == wc.S_MOVE and wc._mv == wc.clips.get(Spec.MOVES[&"climb"]) else -1.0
 	var ledge: bool = wc.rig.hang > 0.5 or (climb >= 0.0 and climb < 0.6)
 	if ledge:
-		r.clear = Player.WALL_GAP / Player.BODY_SCALE
+		r.clear = wc.rig.hang_gap
 	else:
 		if wc._state == wc.S_MOVE or wc._ov[5] > 0.01 or wc.rig.slide > 0.1:
 			r.ahead = FAR
@@ -342,7 +342,10 @@ static func _stone(wc: Variant) -> float:
 	wc._ray.from = xf * Vector3(0.2, 1.25, 0.0)
 	wc._ray.to = xf * Vector3(0.2, 1.25, -FAR)
 	var hit := space.intersect_ray(wc._ray)
-	return FAR if hit.is_empty() or hit.collider is Enemy else ((hit.position as Vector3) - (wc._ray.from as Vector3)).length() / wc.rig.scale.y
+	if hit.is_empty():
+		return FAR
+	var body := hit.collider as Node
+	return FAR if body != null and body.is_in_group(Groups.ENEMY) else ((hit.position as Vector3) - (wc._ray.from as Vector3)).length() / wc.rig.scale.y
 
 
 const FACE_AT := Vector3(0.0, 0.05, 0.04)       ## the void face in the Head bone's space (the cowl's opening), and its size: a

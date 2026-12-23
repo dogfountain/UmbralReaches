@@ -1626,6 +1626,7 @@ var mount := -1.0
 var mount_off := Vector3.ZERO
 var hang := 0.0                     ## hanging from a ledge by the hands
 var hang_shimmy := 0.0              ## -1..1 moving sideways along the ledge
+var hang_gap := 0.38                ## (the rig's metres) from his middle to the wall he hangs on
 var steep := 0.0                    ## sliding down a slope too steep to stand on
 var beam := 0.0                     ## balancing on something narrow
 var twist := 0.0                    ## rad, + left: the upper body turned toward the aim
