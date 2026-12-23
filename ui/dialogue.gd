@@ -26,7 +26,6 @@ const CPS := 52.0                          ## typed characters per second
 const DwarfRigScript := preload("res://core/npc/dwarf_rig.gd")
 const FolkPortrait := preload("res://core/life/village/folk_portrait.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
-const FaceBus := preload("res://core/face/face_bus.gd")
 const UiSound := preload("res://ui/ui_sound.gd")   ## quiet menu sounds (F)
 const StickStep := preload("res://ui/stick_step.gd")
 const VOICE_DB := -6.0                     ## the speaker's babble under the typing (SFX bus)
@@ -372,7 +371,6 @@ func close() -> void:
 	_open = false
 	remove_from_group(&"dialogue_open")
 	_voice_stop()
-	FaceBus.clear_talker()                   # the speaker's face goes back to the world
 	_panel.visible = false
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _paused_it:
