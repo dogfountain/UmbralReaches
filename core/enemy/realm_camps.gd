@@ -4,7 +4,7 @@ extends RefCounted
 ## r: the ring they stand in; seal: whose guards they are; strict: a built deck, never moved; patrol: the xz stops of a round.
 ## Load by path (no class_name).
 
-## Camps of the redesigned zone (docs/REALM_PLAN.md, RealmLayout). r28: five camps that the sites
+## Camps of the redesigned zone (docs/REALM_PLAN.md, RealmLayout). Five camps that the sites
 ## had swallowed (skipped at plant: "inside site barrow_92_-65", "fen_graves_55_22", "barrow_89_-50",
 ## "rd_wall_-62_70", "rd_wall_54_74") moved 5-11 m onto clear ground off the paths.
 ## Ground camps are given at y 60 with "probe" 0: the ground under them is found once the Realm is built (see `_plant`). Every one stands
@@ -18,31 +18,31 @@ const CAMPS: Array[Dictionary] = [
 	{"at": Vector3(-78.0, 60.0, -43.5), "kinds": ["leaper", "crawler"], "probe": 0.0, "seal": "henge"},      # at the raid floor's rim south of the stair's head, 13 m+ from HengeFire on its landing
 	# guardians of the summit ward (it also needs the Thornwarden and the Bone Abbot): they hold the
 	# Crossing itself, the Cinder Isle in the middle of the causeway (parapeted) and its head in front of the ward
-	# (r32: the first pack stood 12-16 m east of the Crossing's foot, off the way, beside a roaming pack; r39: the Cinder Way)
+	# (The first pack stood 12-16 m east of the Crossing's foot, off the way, beside a roaming pack.)
 	{"at": Vector3(10.1, -9.0, -37.4) + Endgame.O, "kinds": ["husk", "wretch"], "probe": 6.0, "r": 0.6, "strict": true, "seal": "summit"},
 	{"at": Vector3(0.0, 28.0, -66.5) + Endgame.O, "kinds": ["spitter", "wretch"], "probe": 18.0, "r": 1.4, "strict": true, "seal": "summit"},
 	# roaming packs (they come back)
-	# r28 war bands: a guard (Bulwark) before a caster (Chanter), flankers on the sides
-	# r31: a Tollman rides with it (kill it before it rings, or the Thornwood comes) and a Gaunt darts
+	# War bands: a guard (Bulwark) before a caster (Chanter), flankers on the sides
+	# a Tollman rides with it (kill it before it rings, or the Thornwood comes) and a Gaunt darts
 	{"at": Vector3(-228.0, 60.0, -73.5), "kinds": ["bulwark", "chanter", "gaunt", "wretch", "tollman"], "probe": 0.0, "r": 3.0},   # Thornwood deep, between west_track and the henge (18 Nov: -126,-32 was on the 1.6x raid floor; -176,-36 stood on the West March Wall once it bent out past the Holds)
 	{"at": Vector3(-147.0, 60.0, -0.5), "kinds": ["leaper", "husk"], "probe": 0.0},                 # Thornwood west (18 Nov: -84,22 was on the 1.6x raid floor; -90,46 by the woodcutter's walk, -80,56 on the road, -74,32 and -70,40 crowd the -66,24 camp and the west yard)
 	{"at": Vector3(-143.5, 60.0, -167.5), "kinds": ["mite", "mite", "mite", "mite", "mite"], "probe": 0.0, "r": 1.6},   # Thornwood under the Crowns: a swarm nest (18 Nov: off the 1.6x raid floor)
 	{"at": Vector3(-109.0, 60.0, -4.5), "kinds": ["wretch", "spitter"], "probe": 0.0},              # Thornwood's village edge, back in the trees (47 m from the green and 5 m off west_way, it held the walk out of the village)
 	{"at": Vector3(141.0, 60.0, -31.5), "kinds": ["ossuant", "wretch"], "probe": 0.0},              # Hollow Fen east
-	{"at": Vector3(129.0, 60.0, -129.0), "kinds": ["burrower", "spitter", "burrower"], "probe": 0.0},    # Hollow Fen north: the soft ground (r30: 10 m+ inside the bounds, off the barrows)
+	{"at": Vector3(129.0, 60.0, -129.0), "kinds": ["burrower", "spitter", "burrower"], "probe": 0.0},    # Hollow Fen north: the soft ground (10 m+ inside the bounds, off the barrows)
 	{"at": Vector3(94.5, 60.0, 10.5), "kinds": ["wretch", "leaper"], "probe": 0.0},                # Hollow Fen south
 	{"at": Vector3(105.0, 60.0, -13.5), "kinds": ["husk"], "probe": 0.0},                             # a drowned husk off east_way
-	# r29: east_way had no camp within 18 m of it in 83 m (zz critA density: 3.6 foes / 100 m against
+	# east_way had no camp within 18 m of it in 83 m (zz critA density: 3.6 foes / 100 m against
 	# 19 on west_way); a small pack on its first stretch, 9 m off the path
 	{"at": Vector3(64.5, 60.0, -25.5), "kinds": ["wretch", "crawler", "spitter", "tollman"], "probe": 0.0},     # east_way, past the rift's shoulder
-	{"at": Vector3(142.0, 60.0, -71.5), "kinds": ["ossuant", "ossuant", "quiller"], "probe": 0.0},              # Barrow Field (r29: was at -50, inside secrets_barrow: skipped; r30: 10 m+ inside the bounds)
+	{"at": Vector3(142.0, 60.0, -71.5), "kinds": ["ossuant", "ossuant", "quiller"], "probe": 0.0},              # Barrow Field (at -50 it was inside secrets_barrow: skipped; 10 m+ inside the bounds)
 	{"at": Vector3(103.0, 60.0, -112.0), "kinds": ["bulwark", "quiller", "wretch"], "probe": 0.0},   # above fen_descent
 	{"at": Vector3(-90.0, 60.0, 100.5), "kinds": ["husk", "gaunt"], "probe": 0.0},                 # Pilgrims' Road west, 10 m+ off the road
 	{"at": Vector3(-126.0, 60.0, 115.5), "kinds": ["burrower", "wretch"], "probe": 0.0},             # south of the road beyond the chapel, at the orchard's edge (it lay 47 m from the green, on the road out of the village)
 	{"at": Vector3(120.0, 60.0, 57.0), "kinds": ["chanter", "husk", "crawler"], "probe": 0.0},      # Pilgrims' Road east, back from the road (it stood 4.7 m off it)
-	{"at": Vector3(-35.0, 60.0, -18.0) + Endgame.O, "kinds": ["quiller", "leaper"], "probe": 0.0},             # rift rim west (r31 merge: off the secret bridge's landing at -23.5,-5.3, where a pounce threw you into the rift; r34 enemies: was -38,6, 7 m from the Shrine fire: in its light)
+	{"at": Vector3(-35.0, 60.0, -18.0) + Endgame.O, "kinds": ["quiller", "leaper"], "probe": 0.0},             # rift rim west (off the secret bridge's landing at -23.5,-5.3, where a pounce threw you into the rift; at -38,6 it was 7 m from the Shrine fire: in its light)
 	{"at": Vector3(46.0, 60.0, -10.0) + Endgame.O, "kinds": ["wretch", "crawler"], "probe": 0.0},              # rift rim east, on the flat past its east berm (the rim went east with the rift: Endgame; its old ledge is a slope there)
-	# --- r34 enemies: the new ground at the old density (docs/r34/layout.md: ~4 camps per 10,000 m²,
+	# --- the new ground at the old density (the doubled Realm's layout: ~4 camps per 10,000 m²,
 	# ~1 foe per 1,000 m²), each region its own roster and a reason. Every camp: 10 m+ inside BOUNDS,
 	# 13 m+ from every fire (the braziers and the new regions' fire slots), 4 m+ off the ways, off the
 	# sites and the raid floors (checked by zz/enemies_r34_test on the built Realm). Husks, Bulwarks and

@@ -578,8 +578,7 @@ func stagger(extra_time := 0.0) -> void:
 	_hitstop = maxi(_hitstop, 5)              # the reel lands with a longer crunch than a plain hit
 	_set_state(RECOVER)
 	_state_t = -(STAGGER_TIME - recover_time + extra_time)    # extra_time: the Toll's second stagger, as a longer reel
-	if _rig and _rig.has_method("stagger"):
-		_rig.call("stagger", STAGGER_TIME + extra_time)      # (it reels for as long as it is open)
+	_reel(STAGGER_TIME + extra_time)
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.6), "broken", Color(1.0, 0.8, 0.5))
 	Sfx.play_stream(Synth.get_stream("stagger"), global_position + Vector3.UP, -3.0, 1.0 if not boss else 0.85)
 	say("stagger", global_position + Vector3.UP * hp_bar_y * 0.6, -2.0, _voice_pitch())
@@ -714,6 +713,7 @@ func rest_at_home() -> void:
 		_set_state(IDLE)
 		_end_evade()
 		_hunt_t = 0.0
+		_ballistic = false
 		station(home)
 		velocity = Vector3.ZERO
 		reset_physics_interpolation()
@@ -985,8 +985,8 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_danger) and _face:
 		_danger.rotation.y = _face.rotation.y
 	_off_floor = 0.0 if is_on_floor() else _off_floor + delta
-	# out of the world, or down in the lava: back to its post. (One that ran downhill after you walks home by its leash.)
-	if home != Vector3.ZERO and global_position.y < home.y - 8.0 and (_off_floor > 1.0 or EnemyWay.in_lava(global_position)):
+	# out of the world, or down in the lava: back to its post. (One that ran or leapt downhill after you walks home by its leash.)
+	if home != Vector3.ZERO and global_position.y < home.y - 8.0 and ((_off_floor > 1.0 and not _ballistic) or EnemyWay.in_lava(global_position)):
 		global_position = home + Vector3(0.0, 0.1, 0.0)
 		velocity = Vector3.ZERO
 		_ballistic = false
@@ -1628,14 +1628,19 @@ func _special_think() -> void:
 	_set_state(RECOVER)
 
 
+## The rig reels for as long as it is open.
+func _reel(dur: float) -> void:
+	if _rig and _rig.has_method("stagger"):
+		_rig.call("stagger", dur)
+
+
 ## Its run came to a lip, lava or deep water (a charge, a dart, a tunnel): it digs in and reels, as at a wall.
 func _pull_up() -> void:
 	_drive = Vector3.ZERO
 	cancel_moves()
 	_set_state(RECOVER)
 	_state_t = -1.1
-	if _rig and _rig.has_method("stagger"):
-		_rig.call("stagger", 1.1 + recover_time)
+	_reel(1.1 + recover_time)
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.4), "dazed", Color(1.0, 0.8, 0.5))
 	Sfx.play_stream(Synth.get_stream("stagger"), global_position + Vector3.UP, 0.0, 0.8)
 
@@ -2103,8 +2108,7 @@ func riposted() -> void:
 	if not boss:
 		_broken_t = STAGGER_TIME + 0.5           # r31: a riposte opens the broken window too
 	_knock = Vector3.ZERO
-	if _rig and _rig.has_method("stagger"):
-		_rig.call("stagger", 0.9 + recover_time)
+	_reel(0.9 + recover_time)
 
 
 # --- r31: weak points, the poise meter, pack morale, the bell ---------------------------------------

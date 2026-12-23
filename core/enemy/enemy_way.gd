@@ -20,8 +20,7 @@ const FELT := [false, Vector3.ZERO, -1000]
 
 ## Chasing with a wall, fence or rock across the straight line: follow its face round, one way (the
 ## way the player leans, kept until the line is clear: no dithering at a post).
-## Think rate only (10 Hz): a handful of rays per chasing enemy. Before r30 they ran into the wall,
-## stalled, and wiggled and hopped (the stuck nudge, still the last resort when boxed in).
+## Think rate only (10 Hz): a handful of rays per chasing enemy. The stuck nudge is the last resort when boxed in.
 ## Sets `_detour` (the way round, zero: straight on) and `_walled` (it stands at a wall with you just behind it: no blow
 ## through the stone, it goes round).
 static func detour(e: Enemy) -> void:
