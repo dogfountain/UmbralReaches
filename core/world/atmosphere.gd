@@ -343,11 +343,19 @@ static func _flora_detail(root: Node) -> void:
 		(load("res://core/world/realm/realm_flora.gd") as GDScript).call("apply_detail", flora, clampi(Settings.detail, 0, 2))
 
 
+const FIRE_RANGE := 240.0          ## a whole fire's one visibility range
+
+
 static func _cull_geometry(root: Node, far_m: float) -> void:
 	for gi in root.find_children("*", "GeometryInstance3D", true, false):
 		if _under_player(gi) or _under_enemy(gi):
 			continue
 		var n := String(gi.name).to_lower()
+		# a fire keeps bowl, legs and flame as far as its light carries: cut at 45 m its glow hung in the air
+		if _under_brazier(gi):
+			if gi.visibility_range_end <= 0.01 and not gi is GPUParticles3D:
+				gi.visibility_range_end = FIRE_RANGE
+			continue
 		# Visibility range is distance to the *node origin*, not the mesh. The
 		# stair is one ArrayMesh at (0,0,0) that runs 75 m to the summit — a
 		# 57 m fade hid the treads underfoot, then one step toward origin
@@ -915,6 +923,15 @@ static func _under_player(n: Node) -> bool:
 	var p := n
 	while p:
 		if p.is_in_group(Groups.PLAYER) or p.has_method("hollow"):
+			return true
+		p = p.get_parent()
+	return false
+
+
+static func _under_brazier(n: Node) -> bool:
+	var p := n
+	while p:
+		if p is Brazier:
 			return true
 		p = p.get_parent()
 	return false
