@@ -66,7 +66,7 @@ func _build(opts: Dictionary) -> void:
 		scale = Vector3.ONE * SCALE
 		model = FolkModel.new()
 		model.build(self, body)
-		model.shadow = FolkShadow.attach(model)      # its opaque pieces' shadow from one merged lower-LOD stand-in (folk_shadow.gd)
+		model.shadow = FolkShadow.attach(model, body)      # its opaque pieces' shadow from one merged lower-LOD stand-in (folk_shadow.gd)
 		_glow_part()
 		model.carry_glow(glow, _glow_side, Transform3D(_glow_basis, _glow_at))
 		return
