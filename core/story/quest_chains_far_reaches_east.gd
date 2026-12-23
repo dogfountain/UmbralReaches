@@ -54,7 +54,7 @@ const QUESTS := {
 		"steps": [
 			{"kind": "visit", "at": Vector2(444.0, 151.5), "r": 10.0, "label": "The Nave's north-shore fire", "text": "Go down nave_track to the fire on the Nave's north shore and sit down by the man who is waiting at it"},
 			{"kind": "escort", "at": Vector2(505.25, 68.25), "label": "Tobin", "hp": 24.0,
-				"path": [Vector2(444.0, 153.5), Vector2(454.25, 113.25), Vector2(451.25, 101.25), Vector2(453.25, 89.25), Vector2(458.05, 80.85), Vector2(465.25, 79.45), Vector2(491.25, 76.05), Vector2(505.25, 68.25)],
+				"path": [Vector2(444.0, 153.5), Vector2(447.0, 124.5), Vector2(441.5, 107.0), Vector2(436.5, 91.0), Vector2(445.0, 82.2), Vector2(458.05, 80.85), Vector2(465.25, 79.45), Vector2(491.25, 76.05), Vector2(505.25, 68.25)],
 				"ambush": {2: {"kinds": ["wretch"], "n": 2}, 3: {"kinds": ["wretch", "husk"], "n": 2}},
 				"rig": {"seed": 7915, "sex": "m", "age": "adult", "garment": "robe", "hood": true, "hair": "short", "beard": "short", "l": "lantern"},
 				"text": "Walk Tobin up nave_track to Lastlight's road gate and on to the shrine; keep off him what rises on the road"},
@@ -82,8 +82,8 @@ const QUESTS := {
 		"where": "Mother Vell, at the Last Lamp in Lastlight",
 		"text": "Every pilgrim who stopped at the Last Lamp owed Vell's family a night, chalked on the slate behind the bar, and none of them came back to pay it. Three hundred years of names stand on the slate and Vell has never rubbed one out. The pilgrims who turned back on the Thousand Cairns turned back in debt, and the ones who rise there still hold their tokens, the pewter discs the inn gave for a bed, in their fists. Something among them keeps count of every stone. Vell wants the tokens back on her counter, and each one read before the slate is touched: she has never looked whose they are.",
 		"steps": [
-			{"kind": "collect", "of": 5, "chance": 0.7, "kinds": ["pilgrim"], "region": "cairns", "label": "The Last Lamp's tokens", "at": Vector2(519.0, 388.5),
-				"text": "Take the Last Lamp's pewter tokens off the turned-back who rise on the north cairns ({n}/{of})"},
+			{"kind": "collect", "of": 4, "region": "cairns", "label": "The Last Lamp's tokens", "at": Vector2(453.0, 535.5),
+				"text": "Take the Last Lamp's pewter tokens off the turned-back who rise among the Thousand Cairns ({n}/{of})"},
 			{"kind": "slay", "of": 1, "rares": ["cairn_counter"], "at": Vector2(477.0, 361.5), "label": "The One Who Counted",
 				"text": "Put down the One Who Counted, who has added every turned-back pilgrim to his stones and never been paid"},
 			{"kind": "clues", "at": Vector2(485.75, 62.75), "r": 7.0, "need": 2, "label": "The tokens' debtors",

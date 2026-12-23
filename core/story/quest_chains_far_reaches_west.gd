@@ -123,11 +123,11 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wr_satchel": {"quest": "wr_stand_down", "step": 0, "near": Vector2(-489.0, 480.5), "kind": "page", "name": "the courier's satchel", "verb": "Take",
+	"wr_satchel": {"quest": "wr_stand_down", "step": 0, "near": Vector2(-497.0, 520.0), "kind": "page", "name": "the courier's satchel", "verb": "Take",
 		"say": "A satchel of the Order's black leather, the strap eaten through and the flap sealed with wax the water never reached. COURIER. WEST. BY HAND. Inside, folded small, the order, and a slip in another hand with the route on it: BY THE LANTERN RING, NOT THE WOOD'S EDGE. THE EDGE IS HUNTED."},
 	"wr_shrine": {"quest": "wr_stand_down", "step": 3, "near": Vector2(-420.5, -196.0), "kind": "place", "name": "the fell shrine", "verb": "Set the order at", "conv": "wr_order",
 		"say": "The fell shrine."},
-	"wr_king_lamp": {"quest": "wr_kings_lamp", "step": 0, "near": Vector2(-480.5, 439.0), "kind": "lantern_lit", "name": "the king's lamp", "verb": "Take",
+	"wr_king_lamp": {"quest": "wr_kings_lamp", "step": 0, "near": Vector2(-484.4, 446.9), "kind": "lantern_lit", "name": "the king's lamp", "verb": "Take",
 		"say": "A hooded boat-lamp of the old pattern, a heron cut in the tin of the hood and a nick in the foot where it was set down on the same threshold for three hundred years. The wick is new. Siany trimmed it this morning, and does not say why."},
 	"wr_king_door": {"quest": "wr_kings_lamp", "step": 2, "near": Vector2(-517.5, 225.5), "kind": "place", "name": "the open door", "verb": "Set the lamp on",
 		"say": "You set the lamp on the threshold, hood to the road, where three hundred years of lamps stood. The flame leans in, once, and then stands straight. The door has no latch and no hinge, and the stone that shut it lies rolled to one side with its marks on the inside face. The lamp shows the first ten feet of the passage. After that, the dark is listening."},

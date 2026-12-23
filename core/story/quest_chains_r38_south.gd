@@ -54,7 +54,7 @@ const QUESTS := {
 				"lost": "The tags have gone cold and dull in the box. Bryn will warm them again.",
 				"text": "Carry the tags to the war-band's grave in the Siege Lines while the iron rings ({t} s)"},
 			{"kind": "place", "text": "Set the tags on the war-band's grave"},
-			{"kind": "cond", "cond": "elite:siege_captain", "at": Vector2(-303.0, 185.5), "label": "Captain Varr", "past": "Captain Varr is already at rest.",
+			{"kind": "cond", "cond": "elite:siege_captain", "at": Vector2(-313.0, 157.0), "by": "haunt:siege_captain", "label": "Captain Varr", "past": "Captain Varr is already at rest.",
 				"text": "Put down Captain Varr, who still gives the order to go in"},
 			{"kind": "turnin", "who": "bryn", "text": "Tell Bryn the Hundred and Two are named"},
 		],
