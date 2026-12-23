@@ -9,6 +9,7 @@ const HudPrefs := preload("res://ui/hud_prefs.gd")
 const Access := preload("res://ui/access.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const Med := preload("res://ui/medieval_style.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 const HOLD_TOGGLE := ["Hold", "Toggle"]
 
 var host: Variant                      ## the settings menu
@@ -20,7 +21,7 @@ var _sliders := {}                     ## field -> [HSlider, Label, "hud"|"setti
 func build(p: VBoxContainer) -> void:
 	HudPrefs.ensure()
 	host._head(p, "HEADS-UP DISPLAY")
-	_hud_check(p, "Unit Frames", "Your frame, your target's and a boss's. Off: the plain Gloom bar (a boss's own bar still shows in its fight)", "unit_frames")
+	_hud_check(p, "Unit Frames", "Your frame, your target's and a boss's. Off: plain Wounds and Gloom bars (a boss's own bar still shows in its fight)", "unit_frames")
 	_hud_check(p, "Combat Text", "The wounds a blow opens and a kill closes, at your shoulder", "combat_text")
 	_hud_check(p, "Enemy Health Bars & Plates", "Off: only the foe you are locked on to shows its bar and frame. On: a health bar over every foe, and the target frame for any foe you strike.", "enemy_plates")
 	_option(p, "Compass Detail", ["Minimal", "Standard", "Full"], "Minimal: your objective and danger only. Standard: also the nearest fire when you need one, near places and landmarks as faint ticks. Full: more of each, further out.", "compass")
@@ -128,6 +129,12 @@ func _slider(p: VBoxContainer, label: String, hint: String, field: String, lo: f
 	var row: HBoxContainer = host._row(p, label, hint)
 	var sl: HSlider = host._slider(row, lo, hi, step)
 	var lab: Label = host._value_label(row)
+	if field == "text_scale":
+		# the menu is refitted when the drag ends: growing under the pointer, it would carry the slider away from it
+		sl.drag_started.connect(func() -> void: _dragging = true)
+		sl.drag_ended.connect(func(_moved: bool) -> void:
+			_dragging = false
+			_refit())
 	sl.value_changed.connect(func(v: float) -> void:
 		lab.text = "%d%%" % roundi(v * 100.0)
 		if host._refreshing:
@@ -142,8 +149,21 @@ func _slider(p: VBoxContainer, label: String, hint: String, field: String, lo: f
 			# (9 Dec) at 1280 x 720 the fit already draws the interface as large as the menus allow, so above 100% the slider
 			# moved and nothing did, with no word why: a step that changes nothing says so on the hint line
 			if field == "ui_scale" and is_equal_approx(was, Settings.ui_factor()):
-				host._hint_line.text = "The interface is already as large as this window fits. A larger window gives the scale more room.")
+				host._hint_line.text = "The interface is already as large as this window fits. A larger window gives the scale more room."
+			if field == "text_scale" and not _dragging:
+				_refit())
 	_sliders[field] = [sl, lab, owner]
+
+
+var _dragging := false                 ## the Text Scale slider is held by the pointer
+
+
+## Text Scale moved: this menu takes its new size at once, and says so when the window lets it grow no further.
+func _refit() -> void:
+	host._fit()
+	var rows: float = host.get_viewport().get_visible_rect().size.y
+	if Settings.text_scale > MenuZoom.zoom(rows) + 0.001:
+		host._hint_line.text = "The menus are already as large as this window fits. The words in the night still grow."
 
 
 ## A slider's drag writes hud.cfg once it rests (14 Dec: every value_changed wrote the file, dozens a second while dragged);

@@ -32,6 +32,7 @@ var _was_captured := false
 var _was_paused := false
 var _tick_ms := 0
 var _refreshing := false
+var _card: Control                    ## the brightness card while it is up (it stands in a layer of its own under _root)
 
 var _fullscreen_btn: CheckButton
 var _res_option: OptionButton
@@ -227,8 +228,8 @@ func _build_display(p: VBoxContainer) -> void:
 	Med.style_button(cal, 17, 16, 5)
 	cal.pressed.connect(func() -> void:
 		UiSound.play(self, "confirm")
-		var card := Calibrate.show_on(_root)
-		card.done.connect(func() -> void:
+		_card = Calibrate.show_on(_root)
+		_card.done.connect(func() -> void:
 			_refresh()
 			_focus_first(_pages[_tab])))
 	brow.add_child(cal)
@@ -428,6 +429,7 @@ func _footer() -> HBoxContainer:
 			_b.listen = ""
 			_refresh()                          # (the Interface page too: Subtitles and Colour Palette kept the old choice, UI-15)
 			_b.refresh()
+			_fit()                              # Text Scale went back to 100% with the rest
 			Events.toast.emit("Settings reset to defaults")
 		else:
 			reset.text = RESET_ASK
@@ -745,7 +747,7 @@ func _input(event: InputEvent) -> void:
 	if _b.listen != "" and _root.visible:
 		_b.input(event)
 		return
-	if _root.visible and _root.get_child(_root.get_child_count() - 1) is Calibrate:
+	if _root.visible and is_instance_valid(_card):
 		return                                   # the brightness card has the keys (it closes on Esc / B itself)
 	if event.is_action_pressed("toggle_settings"):
 		if not _root.visible and get_tree().paused:
