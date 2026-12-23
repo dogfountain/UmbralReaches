@@ -18,6 +18,7 @@ const PlacementCacheRef := preload("res://core/world/realm/placement_cache.gd")
 const FloraRef := preload("res://core/world/realm/realm_flora.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
 
 const LANE_MARGIN := 0.9               ## clear of a walk lane's centreline by this plus the prop's radius
 const KEEP_OFF := 1.7                  ## from an interactable, a fire, a lamp, a stall
@@ -78,6 +79,8 @@ static func build(root: Node) -> void:
 			continue
 		_zone(host, "fire_%d" % i, fires[i], _fire_pad.bind(fires[i]))
 	for rd: Dictionary in RealmLayout.RAIDS:
+		if String(rd.id) == "summit":
+			continue                                     # its floor is a deck over the chasm: the ring's "ground" is the cliff far below
 		_zone(host, "raid_" + String(rd.id), rd.c, _raid.bind(rd))
 	var bi := 0
 	for b: Array in Zones.breaches():
@@ -202,6 +205,12 @@ static func _gather(root: Node) -> void:
 				still.append(Vector2(gp.x, gp.z).snapped(Vector2.ONE * 0.25))
 	still.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	_avoid.append_array(still)
+	# what a task will ask for or leave standing here later (a pickup, a left lantern, the peal's bell at the Keg) is not in the tree
+	# yet: its floor is kept (both filled by the village, built before the dress)
+	for path: String in ["res://core/story/quest_world.gd", "res://core/story/verb_world.gd"]:
+		for sp: Variant in ((load(path) as GDScript).get("spots") as Dictionary).values():
+			if sp is Vector3 and sp != Vector3.INF:
+				_avoid.append(Vector2((sp as Vector3).x, (sp as Vector3).z).snapped(Vector2.ONE * 0.25))
 	for p: Dictionary in WorldLanes.portals:
 		var at: Vector3 = p.at
 		_avoid.append(Vector2(at.x, at.z))
@@ -243,8 +252,9 @@ static func _begin(id: String) -> void:
 
 
 ## Put one prop at xz if the spot is bare terrain, clear of lanes, interactables, colliders and the other
-## props. `lift` stands it on something (a second crate). Returns whether it was placed.
-static func _put(kind: String, p: Vector2, yaw: float, scale := 1.0, lift := 0.0, tint := 0.1) -> bool:
+## props. `lift` stands it on something (a second crate); `v_fix` 0 or more takes that variant of its model, not the next in turn.
+## Returns whether it was placed.
+static func _put(kind: String, p: Vector2, yaw: float, scale := 1.0, lift := 0.0, tint := 0.1, v_fix := -1) -> bool:
 	var pk := lerpf(1.0, ScalePilot.PROP, ScalePilot.flora_w(p.x, p.y))      # the Realm's scale: a yard's props are bigger (and what stands on them higher); each still passes every test below
 	scale *= pk
 	lift *= pk
@@ -266,10 +276,10 @@ static func _put(kind: String, p: Vector2, yaw: float, scale := 1.0, lift := 0.0
 		return false
 	var nrm: Vector3 = hit.normal
 	var y: float = hit.y
-	if kind not in FLAT and nrm.y < 0.9:
+	if nrm.y < (0.8 if kind in FLAT else 0.9):
+		return false                                   # (a slab on a cliff's face stands on edge)
+	if Land.in_water(p.x, p.y):
 		return false
-	if y < -0.7:
-		return false                                   # the fen's water line
 	if lift == 0.0 and kind not in FLAT and _blocked(Vector3(p.x, y, p.y), rad, kind.begins_with("stall")):
 		return false
 	# the ground under the whole footprint, not the one ray at its middle: it sits on its lowest corner (the high side buried), and
@@ -305,7 +315,7 @@ static func _put(kind: String, p: Vector2, yaw: float, scale := 1.0, lift := 0.0
 		col = Color(v * _rng.randf_range(0.9, 1.1), v, v * 0.9, 1.0)
 	if not _out.has(kind):
 		_out[kind] = []
-	(_out[kind] as Array).append([Transform3D(bas.scaled(Vector3.ONE * scale), Vector3(p.x, y + drop + sink + lift, p.y)), col])
+	(_out[kind] as Array).append([Transform3D(bas.scaled(Vector3.ONE * scale), Vector3(p.x, y + drop + sink + lift, p.y)), col, v_fix])
 	if lift == 0.0:
 		_made.append([p, rad])
 	return true
@@ -452,10 +462,13 @@ static func _stores(p: Vector2, yaw: float, yard: bool) -> bool:
 	if _put("barrel", p + Vector2(0.72, 0.1).rotated(yaw), yaw + 1.1, 0.95):
 		ok = true
 	var crate_at := p + Vector2(0.1, 0.95).rotated(yaw)
-	if _put("crate", crate_at, yaw + 0.2, _rng.randf_range(0.9, 1.15)):
+	var low := _rng.randf_range(0.9, 1.15)
+	# a stack is two of the plain crate (some variants are a heap or carry a sack), the upper one on the lower's lid
+	var stacked := _put("crate", crate_at, yaw + 0.2, low, 0.0, 0.1, 0)
+	if stacked:
 		ok = true
 		if _rng.randf() < 0.45:
-			_put("crate", crate_at, yaw + 0.7, 0.8, 0.6)
+			_put("crate", crate_at, yaw + 0.7, 0.8, 0.675 * low, 0.1, 0)
 	if _put("sack", p + Vector2(-0.7, 0.5).rotated(yaw), yaw + 2.0):
 		ok = true
 	if yard and _rng.randf() < 0.6:
@@ -499,7 +512,8 @@ static func _raid(rd: Dictionary) -> void:
 	var c: Vector2 = rd.c
 	var r: float = rd.r
 	var gate: Vector2 = rd.gate
-	var gate_ang := (gate - c).angle()
+	var wide := float(rd.get("rx", r)) / r            # an oval floor is this much wider east to west (RealmLayout.raid_d)
+	var gate_ang := Vector2((gate.x - c.x) / wide, gate.y - c.y).angle()
 	var n := int(r * 2.4)
 	var placed := 0
 	for i in n * 4:
@@ -509,6 +523,7 @@ static func _raid(rd: Dictionary) -> void:
 		if absf(angle_difference(ang, gate_ang)) < 0.42:
 			continue                                     # the way in stays clear
 		var p := _ring(c, r - _rng.randf_range(1.2, 5.0), ang)
+		p.x = c.x + (p.x - c.x) * wide
 		var pick := _rng.randf()
 		var ok := false
 		if pick < 0.34:
@@ -549,8 +564,8 @@ static func _breach(b: Vector2) -> void:
 
 const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
 
-## Washing lines and banners stirring in the wind (Sway), chimney smoke over Weirford's lived-in houses,
-## embers off the forges' hearths. Every one placed where nobody walks, like the clutter.
+## Washing lines and banners stirring in the wind (Sway), embers off the forges' hearths. Every one placed where nobody walks, like
+## the clutter. (The chimneys' smoke is the builders' own.)
 static func _settle_life(host: Node3D) -> void:
 	var life := Node3D.new()
 	life.name = "SettleLife"
@@ -564,37 +579,19 @@ static func _settle_life(host: Node3D) -> void:
 			n_line += 1
 		if String(sq.id) != "hearthward" and _banner(life, sq.c, sq.r):
 			n_banner += 1
-	# Weirford's chimneys: the inn, the smithy, the two cottages (the shape of realm_pois_west_marches.gd _house)
-	var west: Dictionary = (load(WEST) as GDScript).get_script_constant_map()
-	var blds: Dictionary = west.get("BLD", {})
-	var n_smoke := 0
-	for id: String in ["inn", "smithy", "cot_a", "cot_b"]:
-		if not blds.has(id):
-			continue
-		var d: Dictionary = ScalePilot.bld(id, blds[id])
-		var ps := float(d.get("s", 1.0))
-		var floor_y := NAN
-		for st: Dictionary in WorldLanes.sites:
-			if st.name == "r37w_" + id:
-				floor_y = float(st.floor_y)
-		if is_nan(floor_y):
-			continue
-		var size: Vector2 = d.size
-		var h: float = d.h
-		var rise := (size.y * 0.5 + 0.7) * tan(deg_to_rad(38.0))
-		var b := Basis(Vector3.UP, float(d.yaw))
-		var at: Vector2 = d.at
-		var top := Vector3(at.x, floor_y, at.y) + b * (Vector3(size.x * 0.3, h + rise * 1.35 + 1.5, -size.y * 0.18 if bool(d.get("open", false)) or ps < 1.01 else -size.y * 0.5 + 0.69) * ps)
-		_emitter(life, "Smoke_" + id, top, Color(0.34, 0.33, 0.34, 0.5), {"count": 7, "life": 4.2, "speed": Vector2(0.2, 0.45), "size": 0.8, "gravity": 0.12, "radius": 0.2, "additive": false, "damping": 0.2})
-		n_smoke += 1
-	# embers rising from the forges' hearths (Hearthward's, Weirford's smithy)
+	# embers rising from the forges' hearths: Hearthward's, and Weirford's under the smithy's stack (realm_pois_west_marches.gd puts
+	# the hearth there from the same chimney())
 	var n_ember := 0
-	for hp0: Vector2 in [Vector2(9.6, 61.3), Vector2(-274.2, 93.1)]:
-		var hp := ScalePilot.xz(hp0)
-		var gy := RealmLayout.ground(_space, hp.x, hp.y) + (1.2 if hp != hp0 else 0.0)        # the pilot's forge stands on the smithy's floor
+	var west := load(WEST) as GDScript
+	var smithy: Dictionary = ScalePilot.bld("smithy", (west.get_script_constant_map().BLD as Dictionary).smithy)
+	var cz: Vector3 = west.call("chimney", smithy)
+	var under := Basis(Vector3.UP, float(smithy.yaw)) * Vector3(cz.x, 0.0, cz.z) * float(smithy.get("s", 1.0))
+	var forge := (smithy.at as Vector2) + Vector2(under.x, under.z)
+	for hp: Vector2 in [ScalePilot.xz(Vector2(9.6, 61.3)), forge]:
+		var gy := RealmLayout.ground(_space, hp.x, hp.y) + (1.2 if hp == forge and ScalePilot.on() else 0.0)        # the pilot's forge stands on the smithy's floor
 		_emitter(life, "Embers", Vector3(hp.x, gy + 1.0, hp.y), Color(1.0, 0.5, 0.16), {"count": 6, "life": 1.8, "speed": Vector2(0.3, 0.8), "size": 0.035, "gravity": -0.5, "radius": 0.18, "additive": true, "spread": 35.0})
 		n_ember += 1
-	stats["settle_life"] = {"washing_line": n_line, "banner": n_banner, "chimney_smoke": n_smoke, "forge_embers": n_ember}
+	stats["settle_life"] = {"washing_line": n_line, "banner": n_banner, "forge_embers": n_ember}
 	_feet.clear()
 	_made.clear()
 
@@ -622,7 +619,7 @@ static func _free(p: Vector2, rad: float) -> float:
 		if p.distance_squared_to(m[0] as Vector2) < lim * lim:
 			return NAN
 	var hit := _ground(p)
-	if hit.is_empty() or float(hit.y) < -0.7 or (hit.normal as Vector3).y < 0.9:
+	if hit.is_empty() or Land.in_water(p.x, p.y) or (hit.normal as Vector3).y < 0.9:
 		return NAN
 	if _blocked(Vector3(p.x, float(hit.y), p.y), rad):
 		return NAN
@@ -644,7 +641,7 @@ static func _line(life: Node3D, c: Vector2, r: float) -> bool:
 				ok = false
 				break
 			ys.append(y)
-		if not ok:
+		if not ok or absf(ys[4] - ys[0]) > 0.4:
 			continue
 		var k := OssKit.new()
 		k.keep_lanes = false
@@ -653,7 +650,8 @@ static func _line(life: Node3D, c: Vector2, r: float) -> bool:
 			var q := p + dir * 3.2 * float(e) * 0.25
 			k.box("wood", Vector3(q.x, ys[e] + rope_y * 0.5, q.y), Vector3(0.1, rope_y + 0.1, 0.1), Basis.IDENTITY, false, 0.9)
 		var mid := p + dir * 1.6
-		k.box("iron", Vector3(mid.x, (ys[0] + ys[4]) * 0.5 + rope_y, mid.y), Vector3(0.02, 0.02, 3.2), Basis(Vector3.UP, yaw + PI * 0.5), false, 0.7)
+		var fall := ys[4] - ys[0]                        # the rope runs from post top to post top
+		k.box("iron", Vector3(mid.x, (ys[0] + ys[4]) * 0.5 + rope_y, mid.y), Vector3(0.02, 0.02, Vector2(3.2, fall).length()), Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.RIGHT, -atan2(fall, 3.2)), false, 0.7)
 		k.commit(life, "LineBody")
 		for f: float in [0.12, 0.42, 0.7]:
 			var q2 := p + dir * 3.2 * f
@@ -705,6 +703,8 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 			var by_v := {}
 			for i in list.size():
 				var v := (off + Props.variant(kind, i, win)) % vs.size()
+				if int(list[i][2]) >= 0:
+					v = int(list[i][2])
 				if not by_v.has(v):
 					by_v[v] = []
 				(by_v[v] as Array).append(i)
@@ -755,7 +755,8 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 					xfs.append(Transform3D(sx.basis, sx.origin - zone.position))
 				# a stall: its counter, back and awning, not one box round the whole (it sealed the space under the cloth, 1 Dec)
 				var sb := (Shelter.stall_bodies(zone, xfs, true, "Solid_" + kind) if not PropSolids.off() else null) if kind.begins_with("stall") \
-					else PropSolids.add(zone, g.solid, xfs, "Solid_" + kind)
+					else (PropSolids.add_file(zone, "market_cross", (d.variants as Array)[0], xfs, "Solid_" + kind) if kind == "cross" \
+					else PropSolids.add(zone, g.solid, xfs, "Solid_" + kind))      # (the cross by its own steps and shaft, not one drum)
 				if sb != null:
 					mmi.set_meta(&"solids", sb)
 		stats[id][kind] = list.size()
