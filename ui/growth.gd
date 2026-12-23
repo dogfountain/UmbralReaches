@@ -52,7 +52,7 @@ const Peal := preload("res://core/skills/skill_peal.gd")
 const WardSkill := preload("res://core/life/progression/skills/ward.gd")
 ## The combos the kit can make (Loadout page): [name, what makes it, spells it needs].
 const COMBOS := [
-	["KINDLED RIFT", "Ember Lance bursts on a Marked foe: each Mark flares for 0.5 and the foe burns.", ["lance"]],
+	["KINDLED RIFT", "Ember Lance, half charged or more, bursts on a Marked foe: each Mark flares for 0.5 and the foe burns.", ["lance"]],
 	["DETONATION", "Three or more Marks detonated at once: Umbral Nova, an Event Horizon, a Last Breath.", ["nova"]],
 	["MAELSTROM", "Ember Lance bursts over an open Umbral Well: the well burns all it holds.", ["lance", "well"]],
 	["SHATTER", "Ember Lance or Umbral Nova on a foe frozen by the Rime Core: twice the damage.", ["core_rime"]],
