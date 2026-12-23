@@ -281,6 +281,7 @@ SH_TOP = 5.0 * math.pi + 0.6              # the top flat's end, walled across (p
 DOOR_H = 4.6
 ## The windows (angle round the shaft): low to the door's west and east, and high over it; every one a lit fire in its embrasure.
 WINDOWS = [2.0 * math.pi - 0.55, 2.0 * math.pi + 0.55, 4.0 * math.pi]
+NEWEL = 3.4                               # half the width of the Summit stair's foot, newels and all (summit_dress.gd)
 WARD = (-4.0, -64.6, 9.6, -71.15)         # the ward landing (x0, z0 south, x1, z1 north): the stair's top flat meets its south edge
 ## Kept clear of the crag's rough foot: the west Watcher's plinth (rift/threshold.gd WATCHERS) and the Pilgrims' Chapel (rift/chapel.gd).
 WATCHERS_AVOID = [(-2.0, -43.2, 6.8), (-17.0, -38.0, 4.5)]
@@ -731,6 +732,10 @@ def sec_crag(objs):
     for k in range(4):
         M.block("stone", (x1 - 0.3, WARD_Y - 1.4, z0 - 0.9 - k * 1.65), (0.6, 1.6, 1.6), 0.0, shade=RND.uniform(0.72, 0.86))
     wall_run(M, (x1 + PW * 0.5, z0 - 0.4), (x1 + PW * 0.5, z1 + 0.6), WARD_Y)
+    # and back along the north edge to the last stair's newels, either side of it (NEWEL: their outer faces from the middle): between the
+    # flags and the Summit platform's rim there is a crack, 10 m to a ledge and 40 to the lava
+    wall_run(M, (x1 + PW, z1 - PW * 0.5), (NEWEL, z1 - PW * 0.5), WARD_Y)
+    wall_run(M, (-NEWEL, z1 - PW * 0.5), (x0 - 1.4, z1 - PW * 0.5), WARD_Y)
     fire(M, "ward_w", (x0 + 0.9, WARD_Y, z0 - 1.2), lit=False, tag="the ward landing")
     fire(M, "ward_beacon", (x1 - 1.0, WARD_Y, z0 - 1.6), big=True, tag="the ward beacon")
     site("rift_ward_landing", WARD, WARD_Y, hard=True)
@@ -755,6 +760,7 @@ def sec_crag(objs):
     rock.append(((-14.5, (20.5 + BED) * 0.5, -62.3), (9.6, (20.5 - BED) * 0.5, 11.6), 0.0))                            # x -24..-5, z -50.7..-73.9
     rock.append(((-9.3, (26.6 + BED) * 0.5, -68.7), (4.7, (26.6 - BED) * 0.5, 3.3), 0.0))                              # the crest
     rock.append(((18.3, (23.0 + BED) * 0.5, -69.4), (3.3, (23.0 - BED) * 0.5, 4.8), 0.0))                              # behind the vent
+    rock.append(((4.6, (23.6 + BED) * 0.5, -73.4), (9.4, (23.6 - BED) * 0.5, 2.4), 0.0))                               # under the crack behind the landing
     rock.append(((-25.0, (8.0 + BED) * 0.5, -60.0), (2.4, (8.0 - BED) * 0.5, 12.0), 0.0))                              # the west shoulder
     # the skyline: broken teeth along the keep's south rim (clear of the windows' and the door's line, over the high window's top) and
     # knuckles on the west body, so the crag never reads as a cut block
