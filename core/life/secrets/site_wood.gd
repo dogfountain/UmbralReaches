@@ -300,9 +300,9 @@ static func _pell(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 		cm.blob(Vector3(0.12, 0.05, 0.05), Vector3(0.1, 0.08, 0.09), Basis.IDENTITY, Color.WHITE, 0.0, 0.3, 0.0, 6, 10)
 		return cm.commit())
 	Kit.mi(node, hood, Kit.mat("cloth_red"), Transform3D(Basis.IDENTITY, c + Vector3(0.0, 0.07, -0.1)), 30.0)
-	Kit.mi(node, _box(Vector3(0.32, 0.24, 0.02)), OssKit.mat("slate"), Transform3D(Basis(Vector3.RIGHT, -0.3), c + Vector3(0.3, 0.13, 0.2)), 30.0)
+	Kit.mi(node, _box(Vector3(0.32, 0.24, 0.02)), OssKit.mat("slate"), Transform3D(Basis(Vector3.RIGHT, -0.3), c + Vector3(0.3, 0.13, -0.32)), 30.0)
 	Kit.glint(node, c + Vector3(0, 0.5, -0.1), Color(1.0, 0.4, 0.35), 0.22, 18.0)
-	State.reading(node, "sc_pell", c + Vector3(0.3, 0.3, 0.2), "Read")
+	State.reading(node, "sc_pell", c + Vector3(0.3, 0.3, -0.32), "Read")          # (by the mouth: further in, the roof is between it and the reader)
 	State.cache(node, "pell", c + Vector3(0.0, 0.3, -0.1), "the bundle under the hood", func(_a: bool) -> void: pass)
 	State.register({"id": "pell", "name": "Pell's Den", "at": c, "r": 4.0, "node": node,
 		"route": {"from": Vector3(-4.0, 0.0, 14.0), "pts": _v3([Vector2(p.x + 3.0, p.y + 2.5), Vector2(p.x + 2.0, p.y - 1.3), Vector2(p.x + 0.4, p.y - 1.4)])},   # (round the east boulder's box, not through it: the wider wanderer caught on it, 1 Dec)
