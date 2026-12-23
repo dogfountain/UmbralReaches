@@ -10,6 +10,7 @@ const Wayside := preload("res://core/world/realm/lore/wayside_texts.gd")     ## 
 const StoryTexts := preload("res://core/world/realm/lore/story_texts.gd")    ## the story seat's readables (story_readables.gd places them)
 
 static var _texts: Dictionary = {}
+static var _titles: Dictionary = {}          ## title -> how many texts bear it
 static var _series: Dictionary = {}
 
 
@@ -20,6 +21,16 @@ static func texts() -> Dictionary:
 		_texts.merge(Wayside.TEXTS)
 		_texts.merge(StoryTexts.TEXTS)
 	return _texts
+
+
+## How many texts bear `title` (the many "Waystone"s): counted once, not over every text for every row of the Journal.
+static func titled(title: String) -> int:
+	if _titles.is_empty():
+		var t := texts()
+		for id: String in t:
+			var nm := String(t[id].title)
+			_titles[nm] = int(_titles.get(nm, 0)) + 1
+	return int(_titles.get(title, 0))
 
 
 static func series() -> Dictionary:

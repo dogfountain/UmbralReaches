@@ -249,6 +249,9 @@ func _satchel_open() -> bool:
 
 
 var _filled := false                 ## the page was just filled: its rows are laid out by the next _process
+const ROWS_NOW := 40                 ## rows of the Writings made as the page opens (more than it shows); the rest follow, ROWS_FRAME a frame:
+const ROWS_FRAME := 12               ## late in the night there are some 380, and all of them at once held the page back
+var _page_n := 0                     ## counts the pages shown: one still filling stops when another is
 
 
 ## The reading panel closes when you walk away from the stone.
@@ -408,6 +411,7 @@ func _build_book() -> void:
 
 func _show_tab(i: int) -> void:
 	_tab = i
+	_page_n += 1
 	_tab_hint.text = "   " + Foot.page()
 	for j in _tab_buttons.size():
 		_tab_buttons[j].button_pressed = j == i
@@ -462,6 +466,8 @@ func _fill_series(s: String, header: bool) -> void:
 
 
 func _fill_writings() -> void:
+	var page_n := _page_n
+	var made := 0
 	for region: String in LoreDB.REGION_ORDER:
 		var all := LoreIndex.ids_in(region)
 		var got: Array[String] = []
@@ -478,6 +484,11 @@ func _fill_writings() -> void:
 		got.sort_custom(func(a: String, b: String) -> bool: return int(CodexStore.read[a]) < int(CodexStore.read[b]))
 		for id in got:
 			_entry(_label_for(id), func() -> void: _show_lore(id), false, IconArt.art("lore", String(LoreIndex.entry(id).get("kind", ""))))
+			made += 1
+			if made >= ROWS_NOW and (made - ROWS_NOW) % ROWS_FRAME == 0:
+				await get_tree().process_frame
+				if page_n != _page_n or not _book.visible or not is_inside_tree():
+					return
 
 
 func _fill_places() -> void:
@@ -582,11 +593,7 @@ func _entry(t: String, on_pick: Callable, missing := false, icon: Texture2D = nu
 func _label_for(id: String) -> String:
 	var e := LoreIndex.entry(id)
 	var title := String(e.title)
-	var same := 0
-	for other: String in LoreIndex.texts():
-		if String(LoreIndex.texts()[other].title) == title:
-			same += 1
-	if same < 2:
+	if LoreIndex.titled(title) < 2:
 		return title
 	var words := String(e.text).split(" ", false)
 	var lead := " ".join(words.slice(0, mini(5, words.size()))).trim_suffix(".").trim_suffix(",")
