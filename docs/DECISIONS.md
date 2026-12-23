@@ -209,3 +209,5 @@ worst during an old bake, 0.15 ms during a new one (quiet pool 0.11); the bake i
   `perf_tour --bosses --gallop` rides into each of the five arenas at 14 m/s from 70 m out and every pull was staged
   (BOSSPULL 1.9-3.0 ms), pull worst 10.1-11.3 ms, approach worst 10.6-11.5 ms (the Abbot's 20.1 ms: a camp's brood
   mother spawned on the way). Widening the ring was tried and reverted (not needed). The Crown has no arena in `--bosses`.
+
+- **The dormant face and hand rigs are removed (23 Dec), for Luke to keep or reverse.** `core/face/` and its three hooks (dialogue, voice, village talk) were fitted to nobody: the folk bodies have no eye bones or face shapes, and speaking faces were already left out of v1 (9 Dec). The design stays in git history if face models ever land.

@@ -18,7 +18,6 @@ const DB := preload("res://core/life/village/village_talk_db.gd")
 const VState := preload("res://core/life/village/village_state.gd")
 const Cast := preload("res://core/life/village/village_cast.gd")
 const Dialogue := preload("res://ui/dialogue.gd")
-const FaceBus := preload("res://core/face/face_bus.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Life := preload("res://core/npc/npc_life.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
@@ -77,7 +76,6 @@ func start(v: Node3D, by: Node) -> bool:
 	ui.call("open", String(DB.CONV[cid].name), {})
 	ui.call("set_voice", Voice.for_node(v), String(DB.CONV[cid].name))   # her own voice (family by age/sex)
 	ui.call("set_mood", QuestBook.att(cid))
-	FaceBus.set_talker(v, player)            # a face-rigged villager looks at the wanderer and talks with the voice (dormant otherwise)
 	if player != null:                       # the two framed in shot / reverse-shot (core/cine/talk_frame.gd); the follow camera in a tight spot
 		var stood: Variant = v.get_meta(&"cine_eye") if v.has_meta(&"cine_eye") else null
 		if stood != null and v.has_method("eye_now"):

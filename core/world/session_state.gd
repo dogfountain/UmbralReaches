@@ -51,7 +51,6 @@ const NODE_REFS := [
 	"core/world/realm/realm_pois_east_marches.gd: lamp_node",
 	# root-parented services that outlive a night on purpose (valid after it; each re-checks is_instance_valid)
 	"core/util/time_slow.gd: _ticker",
-	"core/face/face_director.gd: _inst",
 	# the pooled Shade model hangs under the night: dropped below. CoverSim.live clears itself in _exit_tree
 	"core/enemy/shade.gd: _spare",
 	"core/weather/cover_sim.gd: live",
