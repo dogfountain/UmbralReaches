@@ -29,6 +29,10 @@ const KINDS := ["bolt", "lash", "bolt_hit", "lance_fire", "lance_hit", "nova", "
 ## Rarer sounds need fewer variants (each costs synthesis time on a cold cache).
 const FEW := {"lance_charge": 1, "combo": 2, "perfect": 2, "familiar": 2, "well_open": 2, "well_collapse": 2,
 	"maelstrom": 2, "shatter": 2, "echo": 2, "ward_pulse": 2, "rune_pull": 2, "step_shock": 3, "tether": 3, "tether_hit": 3}
+## How far a landed blow carries (m; the rest are the wanderer's own small sounds, Sfx.MAX_D): a full Lance flies 78 m and its blast was
+## faded to nothing past 28, a bolt's hit the same.
+const REACH := {"lance_hit": 80.0, "nova": 60.0, "well_collapse": 60.0, "maelstrom": 60.0, "bolt_hit": 45.0, "lash": 45.0,
+	"burn_hit": 45.0, "chill_hit": 45.0, "shatter": 45.0, "ricochet": 45.0, "tether_hit": 45.0}
 
 static var _bank := {}       # kind -> Array[AudioStreamWAV]
 static var _last := {}       # kind -> last variant index
@@ -48,7 +52,7 @@ static func play(kind: String, at: Vector3, volume_db := 0.0, pitch := 1.0, scat
 	if v.size() > 1 and i == int(_last.get(kind, -1)):
 		i = (i + 1) % v.size()
 	_last[kind] = i
-	Sfx.play_stream(v[i], at, volume_db, pitch, scatter)
+	Sfx.play_stream(v[i], at, volume_db, pitch, scatter, float(REACH.get(kind, 0.0)))
 
 
 static func stream(kind: String) -> AudioStreamWAV:
@@ -82,6 +86,8 @@ static func variants(kind: String) -> Array:
 			raw.append(bytes)
 			out.append(_wav(bytes, kind == "lance_charge"))
 		GenCache.save_var("staff_sfx_v2_" + kind, SELF, raw)
+	for s: AudioStreamWAV in out:
+		s.set_meta(&"cue", "staff:" + kind)        # Sfx's repeat limiter counts every take as one sound: a pack hit in one frame is one crack, not five
 	_bank[kind] = out
 	return out
 

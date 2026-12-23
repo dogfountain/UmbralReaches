@@ -59,8 +59,8 @@ func _init() -> void:
 	outline_size = 14
 	outline_modulate = Color(0.02, 0.01, 0.05, 0.9)
 	pixel_size = 0.0042
-	render_priority = 10
-	outline_render_priority = 9
+	render_priority = 14                  # over the spells' own layers (12: cover_materials.gd OVER_AIR): a number is read through the blast that dealt it
+	outline_render_priority = 13
 	visible = false
 
 
@@ -69,6 +69,7 @@ func _show(at: Vector3, txt: String, col: Color, big: bool) -> void:
 	_born = Time.get_ticks_msec()
 	text = txt
 	modulate = col
+	transparency = 0.0
 	var s := 1.45 if big else 1.0
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:
@@ -87,7 +88,7 @@ func _show(at: Vector3, txt: String, col: Color, big: bool) -> void:
 	_tw = tw
 	tw.tween_property(self, "scale", Vector3.ONE * s, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "global_position:y", at.y + 0.8, LIFE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "modulate:a", 0.0, LIFE * 0.45).set_delay(LIFE * 0.55)
+	tw.tween_property(self, "transparency", 1.0, LIFE * 0.45).set_delay(LIFE * 0.55)      # (face and rim together: `modulate` is the face alone, and rebuilt the glyphs every frame)
 	tw.chain().tween_callback(_done)
 
 

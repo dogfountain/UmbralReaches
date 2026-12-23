@@ -192,7 +192,7 @@ static func collider_surface(col: Object, at: Vector3) -> StringName:
 			if _within(d, w[i + 1]) and _within(d, w[i + 2]) and _within(d, w[i + 3]):
 				return &"wood"
 	var nm := String((col as Node).name).to_lower() if col is Node else ""
-	if nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge") or nm.contains("plank"):
+	if nm.contains("board") or nm.contains("deck") or nm.contains("dock") or nm.contains("plank"):      # (not "bridge" or "floor": those are stone as often, and a kit's boards are marked)
 		return &"wood"
 	return &"stone"
 
