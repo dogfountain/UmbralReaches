@@ -45,7 +45,7 @@ const KEEP_FIRE := 12.0
 const KEEP_OUTPOST := 11.0
 const KEEP_SLOT := {"poi": 19.0, "poi_wet": 17.0, "camp": 14.0, "fire": 12.0}
 const KEEP_WALK := 3.5       ## a place keeps this far off a patrol round or a walked path (the tests walk them)
-const SAME_NEAR := 110.0     ## the same kind twice inside this reads as copied
+const SAME_NEAR := 110.0     ## the same kind twice inside this reads as copied (Themes.KINDS "apart": never two of it inside that)
 const CELL := 32.0
 
 static var plan: Array[Dictionary] = []      ## the planned places (tests and flora_layers read it)
@@ -219,7 +219,9 @@ static func _interests(root: Node) -> void:
 			_keep_line(line as Array, KEEP_WALK)
 	var pt: Vector2 = fen.get("POSTERN_TOP", Vector2.ZERO)             # the lay brothers' stair itself, from its crest down to the fen (the walk up to the postern: a stone stood in it)
 	if pt != Vector2.ZERO: _keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
-	var cairn: Vector2 = (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map().get("CAIRN", Vector2.ZERO)
+	var wood := (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map()
+	_keep.append_array(Names.reserved(wood, fen))
+	var cairn: Vector2 = wood.get("CAIRN", Vector2.ZERO)
 	if cairn != Vector2.ZERO: _keep_line([cairn, cairn + Vector2(0.0, 14.0)], KEEP_WALK)        # Hobb's cairn stair (secrets build after this plan: a piece stood in it)
 	var rt := (load("res://core/life/village/village_reach_towns.gd") as GDScript).get_script_constant_map()   # the reach towns' villagers' walks to their fields (2 Dec: a lying slab cut Fallowmere's field gap)
 	for ed: Array in rt.get("EDGES", []): _keep_line([rt.NODES[ed[0]], rt.NODES[ed[1]]], KEEP_WALK)
@@ -300,7 +302,7 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 		if q.distance_to(t[0]) < float(t[1]) + r:
 			return _no("town")
 	for kp: Array in _kgrid.get(Vector2i(floori(q.x / CELL), floori(q.y / CELL)), []):
-		if q.distance_to(kp[0]) < _keep_d(float(kp[1]), r, kp.size() > 2):
+		if q.distance_to(kp[0]) < (float(kp[1]) + r * (0.5 if _loose else 1.0) if kp.size() > 3 else _keep_d(float(kp[1]), r, kp.size() > 2)):
 			return _no("keep-out")
 	# the nav tiles' seams, RealmNav's own cuts (30 Nov: were the old frame's x +-262, z 86 / 246; the z cuts cross the middle tiles only)
 	if absf(absf(q.x) - RealmNav.REACH_X) < r + 1.0: return _no("nav seam")
@@ -342,8 +344,10 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 		return _no("lava")
 	var wy := Land.water_y_at(q.x, q.y)      # (30 Nov, the tour's probe: the water's own level; on a flat -0.9, 4 Reedmere shore places sat 0.23-0.29 m under its -0.5)
 	if bool(d.get("sunk", false)):
-		# a ruin sunk in a mere: its middle in open water, a wading depth or more
-		return gy if Land.in_water(q.x, q.y) and gy < wy - 0.4 and gy > wy - 3.0 else _no("not sunk")
+		# a ruin sunk in a mere: its middle in open water, a wading depth or more, and nothing standing there (a dock's deck ran through one)
+		if not Land.in_water(q.x, q.y) or gy >= wy - 0.4 or gy <= wy - 3.0:
+			return _no("not sunk")
+		return gy if _empty(q, gy, Vector3(r * 2.2, 7.0, r * 2.2), Vector2.ZERO, 0.0) else _no("standing")
 	var lo := gy
 	var hi := gy
 	var wet := bool(d.get("wet", false))
@@ -361,27 +365,37 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 		if gy < wy + 0.05 or gy > wy + 0.9:
 			return _no("no shore")
 		var front := Vector2(-sin(yaw), -cos(yaw))
-		for k: float in [4.5, 6.5]:
+		for k: float in [2.8, 4.5, 6.5]:                   # (from 2.8 m: most of the boards lay over dry land)
 			var w := q + front * k
 			if not Land.in_water(w.x, w.y) or float(_ground(w)[0]) > Land.water_y_at(w.x, w.y) - 0.15:
 				return _no("no water ahead")
-		return gy
+		# nothing standing where the deck runs, nor where the boat is drawn up beside it (local: wayside_kit.gd _l_jetty)
+		var deck := Rect2(q, Vector2.ZERO).expand(q + front * 6.5).grow(1.2)
+		if not _clear(deck, 0.3) or not _empty(q, wy, Vector3(2.6, 4.0, 9.0), Vector2(0.0, -2.5), yaw) or not _empty(q, wy, Vector3(4.6, 4.0, 3.4), Vector2(3.4, 1.9), yaw):
+			return _no("standing")
+		return _no("shore stone") if Names.stone_in(q, yaw, Rect2(1.2, 0.2, 4.4, 3.4)) else gy
 	if (lo < wy + 0.3 and Tables.wet(q.x, q.y)) or Land.in_water(q.x, q.y):
 		return _no("water")
 	# nothing standing there already (a rock, a wall, a wonder) above knee height, nor overhead (a gate's vault, an arch)
+	return gy if _empty(q, gy + 0.7, Vector3(r * 1.6, 6.3, r * 1.6), Vector2.ZERO, 0.0) else _no("standing")
+
+
+## Is the box `size` standing on `y0`, its middle `off` from q in the frame turned by `yaw`, clear of everything but the land?
+static func _empty(q: Vector2, y0: float, size: Vector3, off: Vector2, yaw: float) -> bool:
 	var sq := PhysicsShapeQueryParameters3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(r * 1.6, 6.3, r * 1.6)
+	bx.size = size
 	sq.shape = bx
-	sq.transform = Transform3D(Basis.IDENTITY, Vector3(q.x, gy + 3.85, q.y))
+	var b := Basis(Vector3.UP, yaw)
+	sq.transform = Transform3D(b, Vector3(q.x, y0 + size.y * 0.5, q.y) + b * Vector3(off.x, 0.0, off.y))
 	sq.collision_mask = Layers.WORLD | Layers.PROPS
 	# room for every overlap: with 8, the terrain's own faces could fill the list before a rock beside them, and which
 	# came first is Jolt's order, which shifts with the build's timing (the plan, the wood's fingerprint and the
 	# necropolis' grass came out one of two ways between runs)
 	for h: Dictionary in _space.intersect_shape(sq, 64):
 		if not String((h.collider as Node).name).begins_with("Terrain"):
-			return _no("standing")
-	return gy
+			return false
+	return true
 
 
 ## How far a place's middle keeps from a round of radius `kr` (a camp, fire or slot). The last-resort pass for the named
@@ -500,8 +514,11 @@ static func _segs_near(r: Rect2) -> Array:
 	return seen.keys()
 
 
-## The kind for a place at q (`ctx` way / open / wood) by its region's weights, kept from repeating nearby.
+## The kind for a place at q (`ctx` way / open / wood) by its region's weights, kept from repeating nearby. Drawn from the spot's own
+## seed, not the plan's one stream: a place more or fewer somewhere changes its neighbours, not every place planned after it.
 static func _kinds_for(region: String, q: Vector2, ctx: String) -> Array[String]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([region, ctx, roundi(q.x * 4.0), roundi(q.y * 4.0)])
 	var biome := RealmLayout.biome_at(q.x, q.y)
 	var w: Dictionary = Themes.weights(region, biome, ctx)
 	var cand := {}
@@ -512,19 +529,23 @@ static func _kinds_for(region: String, q: Vector2, ctx: String) -> Array[String]
 		if kd.is_empty() or not (ctx in (kd.ctx as Array) or (ctx == "wood" and "open" in (kd.ctx as Array))):
 			continue
 		var f := float(w[kind])
+		var apart := float(kd.get("apart", 0.0))
 		for at: Vector2 in _by_kind.get(kind, []):
 			var dd := q.distance_to(at)
-			if dd < SAME_NEAR:
+			if dd < apart:
+				f = 0.0
+			elif dd < SAME_NEAR:
 				f *= 0.12
 			elif dd < SAME_NEAR * 2.0:
 				f *= 0.6
-		cand[kind] = f
+		if f > 0.0:
+			cand[kind] = f
 	var out: Array[String] = []
 	while not cand.is_empty() and out.size() < 4:
 		var tot := 0.0
 		for kind: String in cand:
 			tot += float(cand[kind])
-		var pick := _rng.randf() * tot
+		var pick := rng.randf() * tot
 		var chosen := ""
 		for kind: String in cand:
 			pick -= float(cand[kind])
@@ -826,6 +847,7 @@ static func _assign() -> void:
 			best["name"] = String(e.name)
 			best["line"] = String(e.line)
 			best["poi"] = "way_" + String(e.id)
+			Names.make_so(best, e.get("so", {}) as Dictionary)
 			Names.give_lore(best, String(e.lore))
 			if bool(e.get("box", false)):
 				Names.give_box(best, "way_" + String(e.id), boxes)
@@ -836,7 +858,7 @@ static func _assign() -> void:
 			if int(boxes.get(region, 0)) >= want:
 				break
 			if v.region == region and String(v.get("box", "")) == "" and bool(Themes.KINDS[v.kind].get("cache", false)):
-				Names.give_box(v, "way_%s_%s" % [region, v.id], boxes)
+				Names.give_box(v, Names.box_id(v), boxes)
 	for region: String in Themes.LORE:
 		for e: Array in Themes.LORE[region]:
 			var done := false
@@ -863,7 +885,7 @@ static func _force(region: String, kinds: Array, stage := 0) -> Dictionary:
 		return {}
 	var ck := "%s/%d" % [region, stage]
 	if not _force_qs.has(ck):
-		_force_qs[ck] = _force_spots(rd, stage)
+		_force_qs[ck] = Names.force_spots(rd, stage, _way_d)
 	var qs: Array = _force_qs[ck]
 	_loose = stage >= 2
 	var found := {}
@@ -876,49 +898,6 @@ static func _force(region: String, kinds: Array, stage := 0) -> Dictionary:
 	if not found.is_empty():
 		return found
 	return {} if stage >= 3 else _force(region, kinds, stage + 1)
-
-
-## The spots `_force` tries in a region at a stage: by its ways, then the rest nearest them (cached per region).
-static func _force_spots(rd: Dictionary, stage: int) -> Array:
-	var area: Rect2 = rd.rect if rd.has("rect") else Rect2((rd.c as Vector2) - Vector2(rd.r, rd.r), Vector2(rd.r, rd.r) * 2.0)
-	var w_min := 0.8 if stage == 0 else (0.25 if stage < 3 else -1.0)   # (place_weight falls to 0 over 18 m past a rect: 0.25 is ~13 m out)
-	if stage > 0:
-		area = area.grow(14.0 if stage < 3 else 34.0)
-	var qs: Array = []
-	for p: Dictionary in RealmLayout.PATHS:
-		var pts: Array = p.pts
-		for i in pts.size() - 1:
-			var a: Vector2 = pts[i]
-			var b: Vector2 = pts[i + 1]
-			var seg := a.distance_to(b)
-			var t := 3.0
-			while t < seg:
-				var q := a.lerp(b, t / seg)
-				t += 9.0
-				if not area.has_point(q) or RealmLayout.place_weight(rd, q.x, q.y) < w_min:
-					continue
-				var dirv := (b - a) / seg
-				var nrm := Vector2(-dirv.y, dirv.x)
-				for off: float in [3.0, 8.0, 14.0, 20.0]:
-					for sg: float in [1.0, -1.0]:
-						qs.append(q + nrm * sg * (float(p.w) + off))
-	# then the rest of the region, nearest its ways first
-	var more: Array = []
-	var z := area.position.y + 4.0
-	while z < area.end.y - 4.0:
-		var x := area.position.x + 4.0
-		while x < area.end.x - 4.0:
-			var q2 := Vector2(x, z)
-			if RealmLayout.place_weight(rd, x, z) > w_min:
-				more.append([_way_d(q2), q2])
-			x += 7.0
-		z += 7.0
-	more.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-	for m: Array in more:
-		qs.append(m[1])
-	# (a region with no room for the kind gives up soon; the last stage looks deeper in, past the ways' busy
-	# verges: 19 Nov, the downs' 150 nearest spots all had a place on them and the Lost Fold went unbuilt)
-	return qs.slice(0, 150 if stage < 3 else 450)
 
 
 # --- build ------------------------------------------------------------------------------------------
@@ -934,6 +913,7 @@ static func build(holder: Node3D) -> void:
 	built = 0
 	if plan.is_empty():
 		return
+	Names.carry_old_boxes(plan)
 	var root := Node3D.new()
 	root.name = "Wayside"
 	root.set_meta("site", "wayside")

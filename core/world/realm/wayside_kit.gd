@@ -6,7 +6,7 @@ extends RefCounted
 ## (art/models/props) and the site props' clutter. Nothing here lights itself: a camp's fire is cold, a lamp unlit.
 ## Load by path: const Kit := preload("res://core/world/realm/wayside_kit.gd")
 
-const PropModels := preload("res://core/world/realm/prop_models.gd")
+const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 
 
 # --- layout -------------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ static func _v(x: float, z: float) -> Vector2:
 ## a box or a writing is moved to the nearest clear ground round where it was meant.)
 const _SOLID := ["glb", "saint", "slab", "altar", "bigcairn", "block", "drum", "chimney", "cart", "leanto", "tower", "mound", "door",
 	"clamp", "rick", "fallen", "lying", "headstone", "firering", "bedroll", "sawhorse", "shard", "rib", "bigskull", "scarecrow",
-	"plough", "boat", "boulder", "cairn"]
+	"boat", "boulder", "cairn", "stake", "banner", "wheel", "trap"]
 
 
 ## True when a piece `r` round at q keeps off every solid piece already in `out`.
@@ -75,8 +75,8 @@ static func _clear(out: Array, q: Vector2, r: float) -> bool:
 
 
 ## The line pieces a box or a writing keeps off, with their half-thickness: a fence's posts (0.11 m boxes that lean,
-## lore_models.gd fence) and a dry-stone wall's courses (0.55 m deep). (30 Nov: the graves' writing settled on its fence.)
-const _LINES := {"fence": 0.15, "wall": 0.32}
+## lore_models.gd fence), a dry-stone wall's courses (0.55 m deep) and a jetty's deck. (30 Nov: the graves' writing settled on its fence.)
+const _LINES := {"fence": 0.15, "wall": 0.32, "jetty": 0.9}
 
 
 ## True when a piece `r` round at q keeps off every fence and wall in `out` (their whole length, not a centre).
@@ -91,6 +91,12 @@ static func _off_lines(out: Array, q: Vector2, r: float) -> bool:
 		if q.distance_to(a + ab * k) < ext + r:
 			return false
 	return true
+
+
+## Which one of the alternatives a model file holds on one origin (ruin_marker.glb's two steles, works_quarry.glb's three blocks: the
+## whole file drew them inside each other), picked by the piece's own turn, so no draw is added to the place's stream.
+static func _one_of(names: Array, yaw: float) -> String:
+	return String(names[absi(hash(roundi(yaw * 1000.0))) % names.size()])
 
 
 ## A scattered point: `pick` re-rolled up to six times until `r` round it is clear; INF when it never is.
@@ -118,7 +124,7 @@ static func _free_at(out: Array, q: Vector2, r: float) -> Vector2:
 ## The place's box and writing set clear of its pieces (run once the kind's layout is whole).
 static func _settle(out: Array) -> Array:
 	for e: Dictionary in out:
-		if String(e.t) == "spot" or (String(e.t) == "lore" and String(e.c) != "waystone"):
+		if (String(e.t) == "spot" and not e.has("deck")) or (String(e.t) == "lore" and String(e.c) != "waystone"):
 			e.p = _free_at(out, e.p as Vector2, 0.55)
 	return out
 
@@ -206,7 +212,8 @@ static func _l_shrine(rng: RandomNumberGenerator) -> Array:
 	var style := rng.randi() % 3
 	match style:
 		0:
-			out.append({"t": "glb", "f": "ruin_marker.glb", "p": _v(0.0, 0.6), "yaw": PI, "s": rng.randf_range(1.0, 1.25), "col": true})
+			var ms := rng.randf_range(1.0, 1.25)
+			out.append({"t": "glb", "f": "ruin_marker.glb", "part": _one_of(["SteleA", "SteleB"], ms), "p": _v(0.0, 0.6), "yaw": PI, "s": ms, "col": true})
 		1:
 			out.append({"t": "glb", "f": "market_cross.glb", "p": _v(0.0, 0.6), "yaw": rng.randf() * 0.4, "s": rng.randf_range(0.5, 0.6), "col": true})
 		2:
@@ -219,6 +226,14 @@ static func _l_shrine(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "cairn", "p": _v(rng.randf_range(-1.1, -0.7), rng.randf_range(-0.2, 0.4)), "h": rng.randf_range(0.25, 0.4)})
 	if rng.randf() < 0.35:
 		out.append({"t": "glb", "f": "bench.glb", "p": _v(0.0, -1.8), "yaw": 0.0, "s": 1.0, "col": true})
+	if style == 1:
+		# the market cross stands on a stepped foot 2 m square: what lies round it lies off the steps, not in them
+		var foot := box_of("market_cross.glb").size.x * 0.5 * float(out[0].s)
+		for e: Dictionary in out:
+			if e.t == "cairn":
+				e.p.x = signf(e.p.x) * (foot + 0.3 + absf(e.p.x) * 0.2)
+			elif e.t == "clutter" and e.p.y > 0.2 - foot:
+				e.p.y = 0.15 - foot
 	out.append({"t": "lore", "c": "rune", "p": _v(-1.9, -1.1)})
 	return out
 
@@ -344,6 +359,14 @@ static func _l_graves(rng: RandomNumberGenerator) -> Array:
 	if rng.randf() < 0.55:
 		out.append({"t": "fence", "a": _v(-3.6, -2.8), "b": _v(3.6, -2.8), "gaps": 0.4})
 	out.append({"t": "lore", "c": "grave", "p": _v(rng.randf_range(-2.0, 2.0), -1.6)})
+	# a kerb and its mound run 2.1 m out before their stone (local -z, as every stone here faces): none where the next stone stands in it
+	for e: Dictionary in out:
+		if e.t == "headstone" and bool(e.mound):
+			for o: Dictionary in out:
+				if o != e and (o.t == "headstone" or o.t == "lore"):
+					var d: Vector2 = (e.p as Vector2) - (o.p as Vector2)
+					if absf(d.x) < 1.0 and d.y > 0.0 and d.y < 2.5:
+						e.mound = false
 	return out
 
 
@@ -351,8 +374,9 @@ static func _l_woodpile(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in rng.randi_range(2, 3):
 		out.append({"t": "glb", "f": "firewood.glb", "p": _v(-1.6 + float(i) * 1.25, 1.0 + rng.randf_range(-0.2, 0.2)), "yaw": rng.randf_range(-0.2, 0.2), "s": rng.randf_range(0.95, 1.2), "col": true})
-	out.append({"t": "block", "p": _v(rng.randf_range(-0.6, 0.6), -0.8), "s": Vector3(0.6, 0.45, 0.6), "k": "lore_beam", "yaw": rng.randf() * TAU})
-	out.append({"t": "axe", "p": _v(0.0, -0.8)})
+	var bp := _v(rng.randf_range(-0.6, 0.6), -0.8)
+	out.append({"t": "block", "p": bp, "s": Vector3(0.6, 0.45, 0.6), "k": "lore_beam", "yaw": rng.randf() * TAU})
+	out.append({"t": "axe", "p": bp})                    # (stuck in the block, wherever that stands)
 	for i in rng.randi_range(2, 4):
 		out.append({"t": "clutter", "k": "log", "p": _v(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.4, -1.6)), "yaw": rng.randf_range(-0.4, 0.4), "s": 1.0})
 	out.append({"t": "clutter", "k": "kindling", "p": _v(rng.randf_range(-0.8, 0.8), -1.4), "yaw": rng.randf() * TAU, "s": 1.0})
@@ -367,7 +391,8 @@ static func _l_statue(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "saint", "p": _v(0.0, 0.4), "yaw": 0.0, "v": rng.randi_range(1, 3), "plinth": rng.randf_range(0.6, 0.95), "s": rng.randf_range(0.95, 1.25)})
 	else:
 		out.append({"t": "block", "p": _v(0.9, 0.6), "s": Vector3(1.0, 0.6, 0.9), "k": "lore_tstone", "yaw": rng.randf_range(-0.3, 0.3)})
-		out.append({"t": "fallen", "p": _v(-0.6, -0.2), "yaw": rng.randf() * TAU, "v": rng.randi_range(0, 3)})
+		# it lies 1.8 m out from there the way it fell: away from its block (local (0.9, 0.6)), a right angle either side at most
+		out.append({"t": "fallen", "p": _v(-0.6, -0.2), "yaw": atan2(-1.5, -0.8) + (rng.randf() - 0.5) * PI, "v": rng.randi_range(0, 3)})
 	out.append({"t": "rubble", "p": _v(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.4, 1.0)), "r": 1.4, "n": 6})
 	out.append({"t": "lore", "c": "tablet", "p": _v(1.8, -0.6)})
 	return out
@@ -389,7 +414,8 @@ static func _l_blocks(rng: RandomNumberGenerator) -> Array:
 			out.append({"t": "drum", "p": dq, "r": rng.randf_range(0.45, 0.6), "h": rng.randf_range(0.5, 0.8), "lie": rng.randf() < 0.5, "yaw": rng.randf() * TAU})
 	var wq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-2.0, 2.0), rng.randf_range(2.6, 3.2)), 0.8)
 	if wq != Vector2.INF:
-		out.append({"t": "glb", "f": "works_quarry.glb", "p": wq, "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
+		var wy := rng.randf() * TAU
+		out.append({"t": "glb", "f": "works_quarry.glb", "part": _one_of(["BlockA", "BlockB", "BlockC"], wy), "p": wq, "yaw": wy, "s": 1.0, "col": true})
 	out.append({"t": "spot", "p": _v(rng.randf_range(-1.0, 1.0), -2.9)})
 	return out
 
@@ -463,7 +489,8 @@ static func _l_debris(rng: RandomNumberGenerator) -> Array:
 static func _l_barrow(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	var r := rng.randf_range(3.0, 3.9)
-	out.append({"t": "mound", "p": _v(0.0, 0.2), "s": Vector3(r, rng.randf_range(1.1, 1.7), r * rng.randf_range(0.85, 1.05))})
+	var mound := {"t": "mound", "p": _v(0.0, 0.2), "s": Vector3(r, rng.randf_range(1.1, 1.7), r * rng.randf_range(0.85, 1.05))}
+	out.append(mound)
 	var n := 12
 	for i in n:
 		if rng.randf() < 0.25 or i == 9:
@@ -471,13 +498,20 @@ static func _l_barrow(rng: RandomNumberGenerator) -> Array:
 		var a := TAU * float(i) / float(n)
 		out.append({"t": "boulder", "p": _v(cos(a) * (r + 0.4), 0.2 + sin(a) * (r + 0.4)), "s": Vector3(0.5, 0.42, 0.45) * rng.randf_range(0.8, 1.2), "style": "mossy"})
 	if rng.randf() < 0.55:
-		# its door: two jambs and a lintel at the front, a dark mouth behind
-		out.append({"t": "door", "p": _v(0.0, -r + 0.3)})
+		_give_door(out, mound)
 	else:
 		out.append({"t": "slab", "p": _v(0.0, -r - 0.6), "h": rng.randf_range(1.4, 2.0), "w": 0.8, "yaw": 0.0, "lean": Vector2(rng.randf_range(-0.1, 0.1), 0.0)})
 	out.append({"t": "spot", "p": _v(1.6, -r - 0.8)})
 	out.append({"t": "lore", "c": "rune", "p": _v(-1.4, -r - 0.9)})
 	return out
+
+
+## A barrow's door: two jambs and a lintel at the front (local -z), a dark mouth in the earth heaped behind them (wayside_build.gd
+## "door"). The frame stands 1.6 m high: the mound it leads into is raised over it (under 1.3 m it was a doorway in the open).
+static func _give_door(out: Array, mound: Dictionary) -> void:
+	var ms: Vector3 = mound.s
+	mound.s = Vector3(ms.x, 1.95 + (ms.y - 1.1) * 0.5, ms.z)
+	out.append({"t": "door", "p": _v(0.0, -ms.x + 0.3)})
 
 
 static func _l_charcoal(rng: RandomNumberGenerator) -> Array:
@@ -513,7 +547,8 @@ static func _l_farm(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "glb", "f": "barrel.glb", "p": _v(w - 0.7, -1.9), "yaw": 0.0, "s": 1.0, "col": true})
 	var pq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.6, -2.4), rng.randf_range(-1.4, 0.0)), 1.0)
 	if pq != Vector2.INF:
-		out.append({"t": "plough", "p": pq, "yaw": rng.randf() * TAU})
+		# (along the furrows, clear of the fence before it: 3.1 m from share to stilts)
+		out.append({"t": "glb", "f": "sig_plough.glb", "p": pq, "yaw": PI * 0.5 + (rng.randf() - 0.5) * 0.8, "s": 1.0, "col": true})
 	return out
 
 
@@ -529,11 +564,12 @@ static func _l_jetty(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	# the jetty runs out from the shore (local +z is the land, -z the water)
 	var length := rng.randf_range(5.5, 8.0)
-	out.append({"t": "jetty", "p": _v(0.0, 1.5), "len": length, "w": rng.randf_range(1.3, 1.7)})
+	out.append({"t": "jetty", "p": _v(0.0, 1.5), "len": length, "w": rng.randf_range(1.3, 1.7), "a": _v(0.0, 1.5), "b": _v(0.0, 1.5 - length)})
 	out.append({"t": "trap", "p": _v(rng.randf_range(1.2, 1.8), 1.5 - length * 0.7), "yaw": rng.randf() * TAU})
 	if rng.randf() < 0.6:
 		out.append({"t": "trap", "p": _v(rng.randf_range(-1.8, -1.2), 1.5 - length * 0.45), "yaw": rng.randf() * TAU})
-	out.append({"t": "boat", "p": _v(rng.randf_range(1.8, 2.6), rng.randf_range(1.4, 2.4)), "yaw": rng.randf_range(-0.6, 0.6) + PI * 0.5})
+	# drawn up beside the deck, its near end 0.4 m off the boards (it is 3.4 m long and lies across: any nearer it ran through them)
+	out.append({"t": "boat", "p": _v(rng.randf_range(3.0, 3.6), rng.randf_range(1.4, 2.4)), "yaw": rng.randf_range(-0.6, 0.6) + PI * 0.5})
 	out.append({"t": "glb", "f": "crate.glb", "p": _v(-0.9, 2.4), "yaw": rng.randf() * TAU, "s": 0.9, "col": true})
 	out.append({"t": "spot", "p": _v(0.0, 1.5 - length + 0.8), "deck": 1.5})      # on the boards (wayside_build), not the bed under them
 	return out
@@ -554,29 +590,33 @@ static func _l_bones(rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-## Modelled field wall (wall_low.glb) in a broken line: three or four lengths, some leaning, one tumbled.
+## Modelled field wall (wall_low.glb) in a broken line: three or four lengths, each from where the last ends (they stood every 3 m
+## whatever their size, a slit of daylight at every joint), some leaning, one tumbled to a heap.
 static func _l_lowwall(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	var n := rng.randi_range(3, 4)
-	var x := -float(n - 1) * 1.5
-	var z := 0.0
-	for i in n:
-		if rng.randf() < 0.15 and i > 0:
-			x += 3.0
-			continue                                     # a length gone
-		out.append({"t": "glb", "f": "wall_low.glb", "p": _v(x, z), "yaw": rng.randf_range(-0.15, 0.15), "s": rng.randf_range(0.75, 1.0), "col": true, "tilt": rng.randf_range(-0.16, 0.16) if rng.randf() < 0.5 else 0.0})
-		x += 3.0
-		z += rng.randf_range(-0.5, 0.5)
+	var long := box_of("wall_low.glb").size.x
+	var at := _v(-float(n) * long * 0.45, 0.0)
 	if rng.randf() < 0.6:
-		out.append({"t": "glb", "f": "wall_pier.glb", "p": _v(-float(n - 1) * 1.5 - 1.8, 0.0), "yaw": 0.0, "s": rng.randf_range(0.8, 1.0), "col": true, "tilt": rng.randf_range(-0.08, 0.08)})
-	out.append({"t": "rubble", "p": _v(x - 1.5, z + 0.8), "r": 1.3, "n": 6})
+		out.append({"t": "glb", "f": "wall_pier.glb", "p": at + _v(-0.3, 0.0), "yaw": 0.0, "s": rng.randf_range(0.8, 0.9), "col": true, "tilt": rng.randf_range(-0.05, 0.05)})
+	for i in n:
+		var yaw := rng.randf_range(-0.2, 0.2)
+		var s := rng.randf_range(0.82, 0.96)
+		var run := _v(cos(yaw), -sin(yaw)) * long * s      # (the model's +x turned by yaw)
+		if rng.randf() < 0.15 and i > 0:
+			out.append({"t": "rubble", "p": at + run * 0.5, "r": 1.1, "n": 9, "key": "lore_moss"})      # a length gone
+		else:
+			out.append({"t": "glb", "f": "wall_low.glb", "p": at + run * 0.5, "yaw": yaw, "s": s, "col": true, "tilt": rng.randf_range(-0.1, 0.1) if rng.randf() < 0.4 else 0.0})
+		at += run - run.normalized() * 0.14                  # (its end runs a hand into the next)
+	out.append({"t": "rubble", "p": at + _v(0.5, 0.4), "r": 1.3, "n": 6})
 	return out
 
 
 ## A boundary marker fallen over beside a lone grave.
 static func _l_marker(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
-	out.append({"t": "glb", "f": "ruin_marker.glb", "p": _v(0.0, 0.0), "yaw": rng.randf() * TAU, "s": 1.0, "col": true, "tilt": rng.randf_range(-0.12, 0.12)})
+	var yaw := rng.randf() * TAU
+	out.append({"t": "glb", "f": "ruin_marker.glb", "part": _one_of(["SteleA", "SteleB"], yaw), "p": _v(0.0, 0.0), "yaw": yaw, "s": 1.0, "col": true, "tilt": rng.randf_range(-0.12, 0.12)})
 	out.append({"t": "glb", "f": "lore_headstone_broken.glb", "p": _v(1.8, 1.2), "yaw": rng.randf_range(-0.6, 0.6), "s": 1.0, "col": false, "tilt": rng.randf_range(-0.09, 0.09)})
 	if rng.randf() < 0.5:
 		out.append({"t": "cairn", "p": _v(-1.0, 0.9), "h": rng.randf_range(0.3, 0.5)})
@@ -626,12 +666,26 @@ static func _drowned(rng: RandomNumberGenerator) -> Dictionary:
 		"parts": parts, "cols": cols}
 
 
-## A roofless wayside shrine of the Order (ruin_shrine.glb), rubble round its feet and a carving by its door.
+## A roofless wayside shrine of the Order: three broken walls and a doorway to the way, its saint still at the back, a carving by
+## the door. (It was the moor's Lanternless Shrine, ruin_shrine.glb, a kit whose spare stones all stood in the obelisk's foot, inside a
+## 3 m box of solid air.)
 static func _l_ruinshrine(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
-	out.append({"t": "glb", "f": "ruin_shrine.glb", "p": _v(0.0, 0.4), "yaw": rng.randf_range(-0.2, 0.2), "s": 1.0, "col": true})
-	out.append({"t": "rubble", "p": _v(rng.randf_range(-2.6, 2.6), rng.randf_range(1.0, 2.4)), "r": 1.4, "n": 7})
-	out.append({"t": "lore", "c": "rune", "p": _v(-2.6, -1.6)})
+	var w := rng.randf_range(1.9, 2.3)
+	var d := rng.randf_range(1.8, 2.2)
+	var h := rng.randf_range(1.9, 2.5)
+	out.append({"t": "wall", "a": _v(-w, d), "b": _v(w, d), "h": h, "ruin": rng.randf_range(0.15, 0.35), "key": "lore_ashlar"})
+	for sx: float in [-1.0, 1.0]:
+		out.append({"t": "wall", "a": _v(sx * w, d), "b": _v(sx * w, 0.0), "h": h * rng.randf_range(0.7, 0.9), "ruin": 0.4, "key": "lore_ashlar"})
+		out.append({"t": "wall", "a": _v(sx * w, 0.0), "b": _v(sx * w, -d), "h": h * rng.randf_range(0.3, 0.55), "ruin": 0.7, "key": "lore_ashlar"})
+		out.append({"t": "wall", "a": _v(sx * w, -d), "b": _v(sx * 0.75, -d), "h": h * rng.randf_range(0.35, 0.8), "ruin": 0.55, "key": "lore_ashlar"})
+	out.append({"t": "saint", "p": _v(0.0, d - 0.95), "yaw": 0.0, "v": rng.randi_range(1, 3), "plinth": 0.5, "s": 0.85})
+	for i in 3:
+		out.append({"t": "clutter", "k": "flag" if i % 2 == 0 else "flag2", "p": _v(rng.randf_range(-0.5, 0.5), -d + 0.4 + float(i) * 0.8), "yaw": rng.randf_range(-0.3, 0.3), "s": 1.0})
+	out.append({"t": "rubble", "p": _v(rng.randf_range(-1.0, 1.0), -0.2), "r": 1.2, "n": 6})
+	out.append({"t": "rubble", "p": _v(signf(rng.randf() - 0.5) * (w + 0.8), rng.randf_range(-1.0, 1.0)), "r": 1.1, "n": 6})
+	out.append({"t": "spot", "p": _v(1.0, 0.1)})
+	out.append({"t": "lore", "c": "rune", "p": _v(-1.5, -d - 1.1)})
 	return out
 
 
@@ -650,13 +704,19 @@ static func footprints(geo: Array, xf: Transform3D) -> Array[Rect2]:
 				for i in n:
 					var c := a.lerp(b, (float(i) + 0.5) / float(n))
 					out.append(Rect2(c - Vector2(0.65, 0.65), Vector2(1.3, 1.3)))
-			"glb", "saint", "slab", "altar", "bigcairn", "block", "drum", "chimney", "cart", "leanto", "tower", "mound", "door", "clamp", "rick", "jetty", "fallen", "lying", \
-					"headstone", "lore", "firering", "bedroll", "sawhorse", "shard", "rib", "bigskull", "scarecrow", "plough", "boat", "stake":
+			"glb", "saint", "slab", "altar", "bigcairn", "block", "drum", "chimney", "cart", "leanto", "tower", "mound", "door", "clamp", "rick", "fallen", "lying", \
+					"headstone", "lore", "firering", "bedroll", "sawhorse", "shard", "rib", "bigskull", "scarecrow", "boat", "stake":
 				if e.t == "lore" and e.c != "waystone":
 					continue                     # a writing's carrier claims its ground when one is given (realm_wayside.gd _give_lore)
 				var c2 := _w(xf, e.p)
 				var r := _foot_r(e)
 				out.append(Rect2(c2 - Vector2(r, r), Vector2(r, r) * 2.0))
+			"jetty":                                 # the whole deck, so nothing later stands through it and no reed grows through its boards
+				var ja := _w(xf, e.a)
+				var jb := _w(xf, e.b)
+				var jn := ceili(ja.distance_to(jb) / 1.6)
+				for i in jn:
+					out.append(Rect2(ja.lerp(jb, (float(i) + 0.5) / float(jn)) - Vector2(1.1, 1.1), Vector2(2.2, 2.2)))
 			"kit":
 				var ck := _w(xf, e.p)
 				var rk := float(e.half) * float(e.s)
@@ -671,7 +731,7 @@ static func footprints(geo: Array, xf: Transform3D) -> Array[Rect2]:
 static func _foot_r(e: Dictionary) -> float:
 	match String(e.t):
 		"glb":
-			var sz := PropModels.size_of(String(e.f)) * float(e.s)
+			var sz := box_of(String(e.f), String(e.get("part", ""))).size * float(e.s)
 			return maxf(sz.x, sz.z) * 0.5 + 0.2
 		"saint": return 0.75 * float(e.s)
 		"slab": return float(e.w) * 0.6
@@ -687,7 +747,6 @@ static func _foot_r(e: Dictionary) -> float:
 		"door": return 1.1
 		"clamp": return float(e.r) + 0.3
 		"rick": return 1.2 * float(e.s)
-		"jetty": return 1.2
 		"fallen": return 1.1
 		"lying": return float(e.len) * 0.5
 		"headstone": return 0.45
@@ -699,10 +758,21 @@ static func _foot_r(e: Dictionary) -> float:
 		"rib": return 0.45
 		"bigskull": return 0.8
 		"scarecrow": return 0.45
-		"plough": return 1.0
-		"boat": return 1.0
+		"boat": return 1.4
 		"stake": return 0.3
 	return 0.6
+
+
+## The drawn box of a model, or of one of its parts, in its own frame.
+static func box_of(file: String, part := "") -> AABB:
+	var box := AABB()
+	var first := true
+	for p: Dictionary in (StoneProps.info(file).parts as Array):
+		if part == "" or String(p.name) == part:
+			var a := (p.mesh as Mesh).get_aabb()
+			box = a if first else box.merge(a)
+			first = false
+	return box
 
 
 static func _w(xf: Transform3D, q: Vector2) -> Vector2:
