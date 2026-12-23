@@ -477,6 +477,7 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 		if vis and "mount" in vis:
 			var d := at - seat
 			vis.set("mount", m if m < 1.0 else -1.0)
+			vis.set("mount_mirror", near != left)
 			vis.set("mount_off", Vector3(d.dot(-left), d.y, -d.dot(fwd)))
 		seat = at
 	elif vis and "mount" in vis and float(vis.get("mount")) >= 0.0:
