@@ -72,6 +72,7 @@ func _on_engaged(b: Node, _title: String) -> void:
 	_boss = b as Node3D
 	_boss_id = id
 	_want = 1.0
+	set_process(true)
 	if _ready_for(id):
 		_start(id)
 	else:
@@ -101,6 +102,8 @@ func _process(dt: float) -> void:
 			_base.stop()
 			_high.stop()
 			playing_id = ""
+	if _want <= 0.0 and playing_id == "" and theme_k <= 0.0 and _pending.is_empty():
+		set_process(false)                       # no fight, no theme, nothing building: asleep until the next (_on_engaged, _build_async)
 
 
 func _start(id: String) -> void:
@@ -146,6 +149,7 @@ func _build_async(id: String) -> void:
 	var m := Mutex.new()
 	var task := TaskLedger.add(_build_job.bind(id, box, m), "boss theme " + id)
 	_pending[id] = [task, box, m]
+	set_process(true)
 
 
 static func _build_job(id: String, box: Dictionary, m: Mutex) -> void:

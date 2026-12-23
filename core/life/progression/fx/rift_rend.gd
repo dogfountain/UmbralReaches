@@ -3,6 +3,7 @@ extends Node3D
 ## bursts: damage x spell power and a Mark to every enemy within RADIUS.
 
 const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const DELAY := 0.4
 const RADIUS := 3.0
 const DMG := 1.5
@@ -35,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	_done = true
 	var at := global_position + Vector3.UP * 0.9
 	var by := get_tree().get_first_node_in_group(Groups.PLAYER)     # (30 Nov: from the wanderer: the foe turns on her)
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, RADIUS):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue

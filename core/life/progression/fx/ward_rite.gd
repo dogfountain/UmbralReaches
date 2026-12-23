@@ -4,10 +4,11 @@ extends Node
 ##           burns HEARTH_SHORT s shorter: ward.gd)
 ##   cinder  the light's edge burns: a foe that crosses it, in or out, takes CINDER_DMG and a Mark,
 ##           at most once a CINDER_EVERY s each
-## Ticks five times a second over the enemy group, only while the ward stands.
+## Ticks five times a second over the awake foes and the resting ones near, only while the ward stands.
 
 const CombatState := preload("res://core/skills/combat_state.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const HEARTH_MEND := 2.0
 const HEARTH_SHORT := 2.0
 const CINDER_DMG := 0.6
@@ -40,7 +41,7 @@ func _physics_process(delta: float) -> void:
 					player.mend(HEARTH_MEND * TICK)
 		&"cinder":
 			var now := Time.get_ticks_msec() * 0.001
-			for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+			for node in FoeIndex.around(get_tree(), c, r):
 				var e := node as Enemy
 				if e == null or not e.is_alive():
 					continue

@@ -5,6 +5,7 @@ extends Node3D
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const SLOW := 0.5
 
 var radius := 3.0
@@ -37,10 +38,7 @@ func _physics_process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = TickPhase.next(_tick, 0.25)
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var e := node as Node3D
-		if e == null:
-			continue
+	for e in FoeIndex.around(get_tree(), global_position, radius):
 		var d := e.global_position - global_position
 		if Vector2(d.x, d.z).length() <= radius and absf(d.y) < 2.5:
 			Afflict.slow(e, SLOW, 0.4)
