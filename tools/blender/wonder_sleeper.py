@@ -27,9 +27,9 @@ flanges), the palm at 9 (x 34..46.4, z 14..30) with the fingers curled up round 
 nine steps up to the face at 14.2 (x +-4.8, z 39.2..48.8), the crown's spikes and the horns; the flue on the chest (x 5, z 13.5)
 to its mouth at 24.2 where the game's fire burns.
 
-Frame: Blender (x, y, z) = the game's (x, -z, y). Everything below 8 m under the datum is cut flat (the ground under the body
-lies 0.4 .. ~4 m below the datum) and the faces under -6.5 are dropped; below 1.5 m every form flares out (0.32 m a metre) into
-the land, as a body sunk in its own scree.
+Frame: Blender (x, y, z) = the game's (x, -z, y). Below 1 m every form goes straight down from its outline there, flaring out
+(0.32 m a metre below 1.5 m), as a body sunk in its own scree: the land under it (the_sleeper.gd SITE) lies 2.5 m over to 5.5 m
+under the datum, and a rounded underside stood in the air wherever it fell away. Cut flat at -9, the faces under -7.6 dropped.
 """
 import math
 import os
@@ -44,8 +44,9 @@ import r37_west as W
 import reach_west_lib as L
 
 VOX = 0.3                         # the sculpt's voxel (m)
-BOT = -8.0                        # the cut under the datum
-DROP = -6.5                       # faces wholly under this are dropped
+BOT = -9.0                        # the cut under the datum
+DROP = -7.6                       # faces wholly under this are dropped
+SKIRT_Y = 1.0                     # below this a form keeps the outline it has here
 FLARE_Y = 1.5                     # below this every form flares out into the land...
 FLARE = 0.32                      # ...by this much a metre
 HEART = np.array([3.5, 8.0, 17.0], dtype=np.float32)
@@ -67,18 +68,21 @@ class Body(Q.Field):
 
     def _sel(self, lo, hi, pad):
         out = []
+        up = np.array([-1e9, SKIRT_Y, -1e9], dtype=np.float32)
         for o in self.ops:
-            p = pad + (self.PAD if o.kind == "add" else 0.0)
-            if np.all(o.prim.hi + o.k * 0.5 + p >= lo) and np.all(o.prim.lo - o.k * 0.5 - p <= hi):
+            add = o.kind == "add"
+            p = pad + (self.PAD if add else 0.0)
+            if np.all(o.prim.hi + o.k * 0.5 + p >= (np.maximum(lo, up) if add else lo)) and np.all(o.prim.lo - o.k * 0.5 - p <= (np.maximum(hi, up) if add else hi)):
                 out.append(o)
         return out
 
     def eval(self, P, ops=None):
         ops = self.ops if ops is None else ops
         d = np.full(len(P), 1e3, dtype=np.float32)
+        Ps = np.stack([P[:, 0], np.maximum(P[:, 1], SKIRT_Y), P[:, 2]], 1)
         for o in ops:
             if o.kind == "add":
-                d = Q.smin(d, o.prim(P), o.k)
+                d = Q.smin(d, o.prim(Ps), o.k)
         d = d - np.clip(FLARE_Y - P[:, 1], 0.0, None) * FLARE
         for o in ops:
             if o.kind == "sub":
@@ -227,6 +231,7 @@ def carves(F):
                  ((11.5, 1.4, 11.4), (1.2, 1.4, 0.9)), ((10.6, 5.0, 8.8), (1.0, 0.8, 1.1))):
         F.sub(Q.Ell(c, r), 0.3)
     F.sub(Q.Box((16.0, 2.6, 8.5), (4.0, 3.0, 1.8), 0.3), 0.4)
+    F.sub(Q.Box((18.0, -3.0, 8.5), (5.2, 3.4, 1.8), 0.3), 0.3)                          # and under it, as it goes down from x 12.8
     # the lit slits through the flanks, y 5.4 .. 8 (the game's lit panes, 5.2 .. 8.2, stand in them)
     for wz in (3.0, 9.5, 16.0, 22.5):
         F.sub(Q.Box((-10.6, 6.7, wz), (2.4, 1.3, 0.45), 0.1), 0.1)

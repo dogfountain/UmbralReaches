@@ -7,7 +7,9 @@ extends RefCounted
 ## round a furnace on a dais (a chest beside it); two flights climb inside the chest to a hole in the roof; the roof
 ## is a deck with oculi; the neck leads up steps to the head, the right arm lies out across the heather as a 34 m
 ## bridge to the open hand (a bonfire in a basin, a second chest, the fingers curled round it).
-## It lies at a fixed spot (SITE, in the Southwood: WK.place_first picks the yaw and reads the relief): nothing else is moved.
+## It lies at a fixed spot (SITE, YAW, in the Southwood) on land with 4 m of relief under it, clear of every other place and way; the
+## sculpt's skirt reaches 7.6 m under the datum, into the ground everywhere. (It lay at (225, 490), across a ridge 10 m high, over the
+## Burners' Ruin: its legs, chest and head hung 3 to 8 m in the air.)
 ## Its BODY is one sculpt (art/models/wonder_sleeper.glb, tools/blender/wonder_sleeper.py; Luke, 22 Nov: "The sleeper looks so
 ## ugly and if the orange is suppose to be lava it's terrible"): a signed-distance colossus with the hollow hall, the wound, the
 ## slits, the decks, the elbow's and the chin's steps, the flue and the crown carved in it; its collision is its own decimated
@@ -21,11 +23,11 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const BODY_SHADER := preload("res://core/world/realm/wonders/r39/sleeper_body.gdshader")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
-const SITE := Vector2(225.0, 490.5)
+const SITE := Vector2(178.0, 540.0)             ## the body frame's origin (the waist), world xz
+const YAW := 1.81                               ## the body frame's turn: the head lies east, the feet west, the open hand north
 const SELF := "res://core/world/realm/wonders/r39/the_sleeper.gd"
-const HALF := Vector2(37.0, 49.0)               ## the footprint's half extents in the body's frame (x across with the arm, z along)
-const CEN := Vector2(18.0, 5.0)                 ## where that footprint's middle lies in the body's frame
-const W := 11.0                                 ## the torso's half width
+## The ground it lies on: [x, z, radius] in the body's frame, the legs, the trunk with its left arm, the head, the right arm and the hand.
+const LIES := [[0.0, -39.0, 13.0], [0.0, -25.0, 13.0], [-3.0, -8.0, 18.0], [-2.0, 10.0, 20.0], [-2.0, 24.0, 20.0], [0.0, 42.0, 16.0], [23.0, 22.0, 10.0], [42.0, 21.0, 14.0]]
 
 var k: WK
 var o := Vector2.ZERO                           ## the body frame's origin (world xz)
@@ -73,20 +75,25 @@ func _flight(key: String, a: Vector3, b: Vector3, width: float, base: float) -> 
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([SITE], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: its yaws and relief are only read
-	var fy := float(f.yaw)
-	yaw = -fy                                      # the footprint's x axis is (cos, sin) in (x, z): a turn about +y by -yaw
+	o = SITE
+	yaw = YAW
 	rot = Basis(Vector3.UP, yaw)
-	var mid: Vector2 = f.pos
-	var q := rot * Vector3(CEN.x, 0.0, CEN.y)
-	o = mid - Vector2(q.x, q.z)
-	y0 = float(f.hi) + 0.4
+	# the datum: a hand over the highest ground in the heart-hall, so its floor (0.3 over the datum) covers the land
+	var hi := -INF
+	for i in 11:
+		for j in 15:
+			var q := _p(-9.5 + 1.9 * float(i), 0.0, -1.0 + 1.93 * float(j))
+			hi = maxf(hi, WK.h(q.x, q.z))
+	y0 = hi + 0.3
 	k = WK.new()
 	k.setup(root, "TheSleeper", 3901)
-	var reg := WK.region_at(mid)
+	var reg := WK.region_at(o)
 	k.poi("sleeper", "The Sleeper", "it lay down to sleep, and its heart never went out", reg if reg != "" else "kingsbarrows")
-	WK.reserve("wonder_sleeper", mid, HALF, fy, float(f.lo), float(f.hi) + 16.0)
-	if not k.cached(WK.fp(SELF, [mid, fy, y0, WK.tsig(mid, 60.0)])):
+	for i in LIES.size():
+		var e: Array = LIES[i]
+		var at := _p(float(e[0]), 0.0, float(e[1]))
+		WorldLanes.register_zone("wonder_sleeper_%d" % i, Vector2(at.x, at.z), float(e[2]), y0, y0 + 60.0)       # kept clear, never cut
+	if not k.cached(WK.fp(SELF, [o, yaw, y0, WK.tsig(o, 60.0)])):
 		_torso()
 		_arms()
 		_head()
@@ -97,7 +104,7 @@ func _run(root: Node) -> void:
 	var hp: Array[Vector3] = [_p(-9.0, 0.0, 0.0), _p(9.0, 10.0, 0.0), _p(-9.0, 10.0, 26.0), _p(9.0, 0.0, 26.0)]
 	WK.acoustic(hp, "hall", "heart-hall")
 	k.beacon(_p(0.0, 14.0, 40.0), Color(1.0, 0.72, 0.42), 1.4, 14.0, 380.0)
-	print("WONDER the_sleeper at %s yaw %.2f datum %.1f: %d meshes, %d fires, %d lights, %d chests" % [mid, yaw, y0, n, k.fires, k.lights, k.chests])
+	print("WONDER the_sleeper at %s yaw %.2f datum %.1f: %d meshes, %d fires, %d lights, %d chests" % [o, yaw, y0, n, k.fires, k.lights, k.chests])
 
 
 # --- the heart-hall -------------------------------------------------------------------------------------
@@ -106,10 +113,15 @@ func _torso() -> void:
 	var fl := 0.3
 	_seg("floor", -9.0, 9.0, 0.0, 26.0, fl, 0.9)                          # the hall's floor
 	k.fire(_p(5.0, 24.25, 13.5), 2.0, 2.6)                             # (the flanks, the deck, its well and oculi and the flue are the sculpt's) the flue's mouth burns on its pool of lava: a flame above the body, seen from the road
-	# ribs under the roof, and a cross-beam with the hung lamps
+	# ribs under the roof, and a cross-beam with the hung lamps; the two that would cross the roof's well end at its edges (whole, they
+	# lay across the second flight at chest height, and nobody reached the roof)
 	for zi in 4:
 		var bz := 4.0 + 6.0 * float(zi)
-		_slab("wood_big", -9.6, 9.6, bz, bz + 0.7, 9.3, 10.0, 0.9)      # (into the flanks: the check found them standing 0.3 m short of the walls)
+		if zi < 2:
+			_slab("wood_big", -9.6, -6.9, bz, bz + 0.7, 9.3, 10.0, 0.9)
+			_slab("wood_big", -2.0, 9.6, bz, bz + 0.7, 9.3, 10.0, 0.9)
+		else:
+			_slab("wood_big", -9.6, 9.6, bz, bz + 0.7, 9.3, 10.0, 0.9)      # (into the flanks: the check found them standing 0.3 m short of the walls)
 	# the two flights: A runs up the west side to a landing, B comes back through the roof's well
 	var a0 := _p(-6.5, fl, 2.5)
 	var a1 := _p(-6.5, 5.6, 17.0)
@@ -151,7 +163,8 @@ func _torso() -> void:
 
 ## The furnace model at the dais top `at`, its mouth turned to the hall's west stair (the way in).
 func _furnace(at: Vector3) -> void:
-	var root := k.model("sleeper_hearths.glb", Transform3D(Basis(Vector3.UP, yaw + PI), at))
+	var b := Basis(Vector3.UP, yaw + PI)
+	var root := k.model("sleeper_hearths.glb", Transform3D(b, at - b.x * 5.0))      # (the file is a sheet of two: the furnace stands 5 m along x in it)
 	if root == null:
 		return
 	_glow(root)
