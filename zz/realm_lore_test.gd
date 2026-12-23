@@ -66,8 +66,16 @@ func _physics_process(d: float) -> void:
 		var gy := _terrain_y(space, p.x, p.z)
 		if p.y < gy - 0.3:
 			fail("%s buried (%.2f under ground %.2f) at %s" % [id, p.y, gy, p])
-		if p.y > gy + 3.0:
-			fail("%s floating %.1f m at %s (ground %.2f)" % [id, p.y - gy, p, gy])
+		# a writing over the ground must be carried by something: a wall, a stand, a stone
+		if p.y > gy + 0.1:
+			var near := PhysicsShapeQueryParameters3D.new()
+			var ball := SphereShape3D.new()
+			ball.radius = 0.6
+			near.shape = ball
+			near.transform = Transform3D(Basis.IDENTITY, p)
+			near.collision_mask = Layers.WORLD | Layers.PROPS
+			if space.intersect_shape(near, 1).is_empty():
+				fail("%s floating %.1f m at %s (ground %.2f)" % [id, p.y - gy, p, gy])
 	# every inscription reads: into the journal and the reading panel (or one toast without a
 	# codex), its toast form wrapped to the HUD's label; the sense point stands in open air
 	var codex := get_tree().get_first_node_in_group("codex")

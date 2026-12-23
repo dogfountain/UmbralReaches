@@ -500,6 +500,8 @@ func _void() -> void:
 			bad.append("%s over nothing at %s" % [n.name, p])
 		elif p.y < g - 1.5:
 			bad.append("%s %.1f m under the ground at %s" % [n.name, g - p.y, p])
+		elif p.y > g + 1.5 and get_viewport().find_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 1.5, Layers.WORLD | Layers.PROPS)).is_empty():
+			bad.append("%s %.1f m in the air at %s" % [n.name, p.y - g, p])     # (on a tower or a bridge there is stone under it)
 	for cp: Dictionary in EnemySpawner.REALM_CAMPS:
 		var at: Vector3 = cp.at
 		if not RealmLayout.BOUNDS.grow(-4.0).has_point(Vector2(at.x, at.z)):
