@@ -247,7 +247,8 @@ def farmhouse():
     for sz in (-1, 1):
         b.box((0.0, G - 0.12, sz * (hd + 0.08)), (Ln + 0.3, 0.26, 0.22), "beam", cuts=2, jit=0.01)
     # the door (left of middle) under its porch, windows with shutters; the end walls rise to gables of rubble
-    b.door(-2.2, hd, w=1.7, h=2.8, face=1, step=0.45, frame="stone", arch=True)
+    # (a square lintel: a relieving arch over it came out through the porch's slates)
+    b.door(-2.2, hd, w=1.7, h=2.6, face=1, step=0.45, frame="stone")
     for x in (-6.0, 2.0, 5.6):
         b.window(x, 2.0, hd, w=1.2, h=1.3, face=1, lit=x != 5.6, frame="stone")
     for x in (-4.0, 4.4):
@@ -261,14 +262,14 @@ def farmhouse():
         grouped(b, gw, sx * math.pi / 2, (sx * hl, 0.0, 0.0))
     def porch():
         for sx in (-1, 1):
-            b.log((sx * 1.3, -0.3, 2.0), (sx * 1.3, 2.9, 2.0), 0.13, 0.11, "beam", seed=40 + sx, crook=0.03)
-        b.beam((-1.6, 2.95, 2.0), (1.6, 2.95, 2.0), 0.2, 0.24, "beam")
-        b.beam((-1.6, 2.95, 0.1), (-1.6, 2.95, 2.1), 0.18, 0.2, "beam")
-        b.beam((1.6, 2.95, 0.1), (1.6, 2.95, 2.1), 0.18, 0.2, "beam")
+            b.log((sx * 1.3, -0.3, 2.0), (sx * 1.3, 3.2, 2.0), 0.13, 0.11, "beam", seed=40 + sx, crook=0.03)
+        b.beam((-1.6, 3.25, 2.0), (1.6, 3.25, 2.0), 0.2, 0.24, "beam")
+        b.beam((-1.6, 3.25, 0.1), (-1.6, 3.25, 2.1), 0.18, 0.2, "beam")
+        b.beam((1.6, 3.25, 0.1), (1.6, 3.25, 2.1), 0.18, 0.2, "beam")
         for sx in (-1, 1):
-            b.beam((sx * 1.3, 2.2, 2.0), (sx * 1.3 * 0.4, 2.95, 2.0), 0.12, 0.12, "beam")
+            b.beam((sx * 1.3, 2.5, 2.0), (sx * 1.3 * 0.4, 3.25, 2.0), 0.12, 0.12, "beam")
         def pr():
-            b.gable(-0.1, 2.5, 1.55, 3.0, 4.15, mat="slate", over=0.3, thick=0.2, sag=0.03, seed=41, barge=True)
+            b.gable(-0.1, 2.5, 1.55, 3.3, 4.45, mat="slate", over=0.3, thick=0.2, sag=0.03, seed=41, barge=True)
         grouped(b, pr, -math.pi / 2, (0.0, 0.0, 0.0))
         b.box((-1.3, -0.3, 1.6), (0.4, 1.6, 1.6), "plank", cuts=0, jit=0.0)            # a bench under it, its feet carried down into the ground
     grouped(b, porch, 0.0, (-2.2, 0.0, hd))
@@ -290,13 +291,10 @@ def farmhouse():
     OZ = -hd - 3.0
     b.rect_solid(-hl + 1.0, -hl + 7.0, OZ, -hd, 0.4, 2.6, mat="rubble", jit=0.03, seed=45)
     b.rect_solid(-hl + 0.8, -hl + 7.2, OZ - 0.3, -hd + 0.1, -1.2, 0.45, mat="stone", tint=TINT["damp"], jit=0.03, seed=46)
-    n0 = len(b.bm.verts)
-    b.box((0.0, 0.0, 0.0), (6.6, 0.18, 3.8), "slate", cuts=2, jit=0.02)
-    b.bm.verts.ensure_lookup_table()
-    from mathutils import Matrix
-    Rm = Matrix.Rotation(math.atan2(1.6, 3.4), 3, 'X')
-    for v in list(b.bm.verts)[n0:]:
-        v.co = Rm @ Vector(v.co) + Vector((-hl + 4.0, 3.45, OZ + 1.5))
+    # its pent roof falls away from the house (its high edge tucked in under the thatch's eave), the end walls carried up to it
+    PENT = math.atan(0.3)
+    b.prism_x([(OZ, 2.55), (-hd, 2.55 + 3.0 * math.tan(PENT)), (-hd, 2.55)], -hl + 1.0, -hl + 7.0, "rubble", uv=1.0, jit=0.0, seed=48, dens=1.2, xstep=0.7)
+    b.box((-hl + 4.0, 2.64 + 1.4 * math.tan(PENT), OZ + 1.35), (6.6, 0.18, 3.6), "slate", pitch=-PENT, cuts=2, jit=0.02)
     b.door(-hl + 5.4, OZ, w=1.2, h=2.0, face=-1, step=0.4, frame="beam", studs=False)
     # collision
     b.colbox((0.0, (G - 1.0) / 2, 0.0), (Ln + 0.5, G + 1.0, D + 0.6))
@@ -331,7 +329,7 @@ def cottage():
     # the woodshed lean-to on the east end: posts, a pent of planks, split logs stacked under it
     for z in (-hd + 0.4, hd - 0.4):
         b.log((hl + 2.1, -0.3, z), (hl + 2.1, 2.2, z), 0.1, 0.09, "beam", seed=int(z * 10), crook=0.04)
-    b.box((hl + 1.15, 2.55, 0.0), (2.6, 0.12, D + 0.4), "plank", roll=0.35, cuts=1, jit=0.0)
+    b.box((hl + 1.15, 2.61, 0.0), (2.6, 0.12, D + 0.4), "plank", roll=-0.35, cuts=1, jit=0.0)      # from the wall down onto the posts
     for i in range(5):
         for j in range(7):
             y = 0.25 + i * 0.27
@@ -411,6 +409,7 @@ def stook():
         b.tube((bx, 0.0, bz), (bx * 0.2, 1.5, bz * 0.2), 0.24, 0.18, "hay", sides=7, bark=0.8, jit=0.03, seed=i)
         b.frustum(bx * 0.12, bz * 0.12, 0.2, 0.32, 1.45, 1.85, "hay", round_n=7, levels=2, jit=0.04, seed=i + 5) if i % 2 == 0 else None
     b.tube((0.0, 1.2, 0.0), (0.0, 1.3, 0.0), 0.28, 0.28, "rope", sides=8, bark=1.0)
+    b.colbox((0.0, 0.8, 0.0), (0.9, 1.6, 0.9))
     return b.finish()
 
 
