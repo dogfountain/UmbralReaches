@@ -255,9 +255,12 @@ func _on_phys() -> void:
 	if not _backed:
 		_backed = true
 		if _step_back():
-			_phys_n = 0                      # the shot is chosen on answers asked from where he stands now
-			_ray_t = 0.0
+			_phys_n = 0                      # the shot is chosen on answers asked from where he stands now: here, where they answer at once
 			_miss.fill(0)
+			_ray_t = 0.0
+			if _lens_on:
+				_late.clear()
+				_rays(0.0)
 			return
 	_phys_n += 1
 

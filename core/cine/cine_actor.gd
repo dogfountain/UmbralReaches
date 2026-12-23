@@ -14,6 +14,9 @@ extends RefCounted
 ## Every cue is also announced as Cine.actor_cue(actor, kind, args) (and the group `cine_listeners` gets
 ## `cine_cue(actor, kind, args)` if it has the method), so a runtime that watches faces needs no change to any actor.
 const ACCEL := 1.6                 ## m/s^2 a walking figure picks up and loses speed at
+const NpcVoice := preload("res://core/npc/npc_voice.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
+const VOICE_DB := -6.0             ## a speaking figure's babble (the dialogue box's level)
 
 ## Pure functions of the call: the only state is the small task a move or a turn leaves in the director.
 
@@ -72,8 +75,12 @@ static func speak(c: Cine, actor: Node3D, text: String, secs: float) -> void:
 	if fn.is_valid():
 		fn.call(text, secs)
 	elif "speaking" in actor:
+		c.end_tasks(&"unspeak", actor)               # (the line before it: its end must not shut the mouth on this one)
 		actor.set("speaking", true)
-		c.add_task({"kind": &"unspeak", "node": actor, "secs": secs})
+		# its babble too, a word at a time across the line, in the figure's own voice (npc_voice.gd), as the dialogue box says it
+		var words := text.split(" ", false)
+		c.add_task({"kind": &"unspeak", "node": actor, "secs": secs, "words": words, "i": 0, "wait": 0.0,
+			"char": secs * 0.9 / float(maxi(text.length() + 1, 1)), "voice": NpcVoice.for_node(actor), "out": c.voice() if not words.is_empty() else null})
 	c.announce(actor, &"speak", {"text": text, "secs": secs})
 
 
@@ -96,6 +103,20 @@ static func move(c: Cine, actor: Node3D, to: Vector3, speed: float) -> void:
 	var fn := _hook(actor, &"move")
 	if fn.is_valid():
 		fn.call(to, speed)
+	elif "path_i" in actor:                          # a villager: his own walk (his legs, his way round a body), straight over the ground
+		var from := actor.global_position
+		var n := maxi(1, ceili(Vector2(to.x - from.x, to.z - from.z).length() / 2.0))
+		var over := from.y - Land.height_at(from.x, from.z)
+		var way := PackedVector3Array()
+		for i in n + 1:
+			var q := from.lerp(to, float(i) / float(n))
+			way.append(Vector3(q.x, Land.height_at(q.x, q.z) + over, q.z))
+		actor.set("path", way)
+		actor.set("path_i", 1)
+		actor.set("goal", "")
+		actor.set("at_node", "")
+		actor.set("hurry", speed / maxf(float(actor.get("speed")), 0.1))
+		actor.set("state", "walk")
 	else:
 		c.add_task({"kind": &"walk", "node": actor, "to": to, "speed": maxf(speed, 0.2)})
 	c.announce(actor, &"move", {"to": to, "speed": speed})
@@ -116,6 +137,13 @@ static func step(t: Dictionary, delta: float) -> bool:
 			return float(t.secs) > 0.0
 		&"unspeak":
 			t.secs = float(t.secs) - delta
+			t.wait = float(t.wait) - delta
+			var words: PackedStringArray = t.words
+			if float(t.wait) <= 0.0 and int(t.i) < words.size():
+				var w := words[int(t.i)]
+				t.i = int(t.i) + 1
+				t.wait = float(t.char) * float(w.length() + 1)
+				NpcVoice.say(t.out as Node, t.voice as Dictionary, clampi(roundi(w.length() / 3.0), 1, 4), 0.4, w.ends_with("?"), VOICE_DB)
 			if float(t.secs) <= 0.0:
 				n.set("speaking", false)
 				return false
