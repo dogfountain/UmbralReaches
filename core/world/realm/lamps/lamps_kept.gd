@@ -8,6 +8,7 @@ extends RefCounted
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
+const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 
 const CLOTH := Color(0.2, 0.17, 0.13)
 const ROBE := Color(0.13, 0.1, 0.085)
@@ -66,6 +67,9 @@ static func _page(parent: Node3D, id: String, at: Vector3) -> void:
 static func _camp(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, place: Callable) -> void:
 	var want := Vector2(-144.0, 255.0)
 	var c: Vector2 = Kit.free_spot(space, want, 5.0)
+	if c == Vector2.INF:
+		PlacementLog.skip("lamps", "downs_camp_fire", Vector3(want.x, 0, want.y), "no free ground")
+		return
 	var y := RealmLayout.ground(space, c.x, c.y)
 	_clear(root, c, 5.5)
 	var yaw := 0.9
@@ -130,7 +134,11 @@ static func _ferry(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D,
 # --- the Thornwood: a hunter's hide -------------------------------------------------------------------------
 
 static func _hide(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, place: Callable) -> void:
-	var c: Vector2 = Kit.free_spot(space, Vector2(-187.0, -56.5), 4.0)
+	var want := Vector2(-187.0, -56.5)
+	var c: Vector2 = Kit.free_spot(space, want, 4.0)
+	if c == Vector2.INF:
+		PlacementLog.skip("lamps", "hunter_lantern", Vector3(want.x, 0, want.y), "no free ground")
+		return
 	var y := RealmLayout.ground(space, c.x, c.y)
 	_clear(root, c, 4.0)
 	var yaw := 2.2

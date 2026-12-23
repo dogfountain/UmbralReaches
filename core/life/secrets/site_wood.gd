@@ -15,12 +15,14 @@ const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 
-const OAK := Vector2(-203.5, -148.5)   # past the henge hill's skirt (18 Nov: (-124, -62) was on the 1.6x raid floor; r34: (-100, -42))
+const OAK := Vector2(-208.0, -78.0)    # level ground in the deep wood, west of the henge hill (at (-203.5, -148.5) it stood in the Saints' Quarry's ground on a bank that buried what it holds)
 const CIST := Vector2(-154.5, 72.75)          # (18 Nov: the cist and its stones moved (-6, +14) off the henge hill's 1.6x skirt)
 const KNEEL := [["XII", Vector2(-155.5, 81.25)], ["IX", Vector2(-160.0, 74.75)], ["VII", Vector2(-151.5, 64.25)], ["V", Vector2(-147.5, 57.75)], ["III", Vector2(-142.5, 56.75)]]
 const ANSEL := ["XII", "VII", "III"]
 const PELL := Vector2(-24.0, -12.75)
+const PELL_ROOF := 1.07                 ## its slab lies on the two boulders' tops
 const CAIRN := Vector2(-105.0, -199.5)
 
 static var _knelt: Array[String] = []
@@ -105,6 +107,7 @@ static func _oak(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> v
 	var thorn_body := Kit.box_body(node, mouth + Vector3.UP * 1.4, Vector3(0.8, 2.8, 2.0))
 	# inside: the Rooted's offering
 	var bowl := o + Vector3(-1.0, 0.0, 0.0)
+	bowl.y = Kit.gy(sp, bowl.x, bowl.z)
 	var bowl_rock := RockKit.boulder(7, Vector3(0.9, 0.5, 0.8), "mossy")
 	RockKit.spawn(node, bowl_rock, Transform3D(Basis.IDENTITY, bowl), false, 40.0)
 	Kit.box_body(node, bowl + Vector3.UP * 0.25, Vector3(0.8, 0.5, 0.7))
@@ -112,13 +115,14 @@ static func _oak(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> v
 	seeds.name = "SeedStone"
 	State.cache(node, "oak", bowl + Vector3(0.3, 0.6, 0), "the Rooted's offering", func(_a: bool) -> void: seeds.visible = false,
 		func() -> bool: return State.has("open", "oak"))
-	var carve := State.reading(node, "sc_oak", o + Vector3(-0.6, 1.5, 1.3))
+	var carve := State.reading(node, "sc_oak", Vector3(o.x - 0.6, Kit.gy(sp, o.x - 0.6, o.z + 1.3) + 1.3, o.z + 1.3))
 	var sync := func(animate: bool) -> void:
 		var open := Travel.bosses_slain.has("thornwarden") or State.has("open", "oak")   # once open, stays (NG+ too)
 		if open:
 			State.mark("open", "oak", false)
 		Kit.set_body(thorn_body, not open)
 		carve.set("enabled", open)
+		seeds.visible = not State.has("looted", "oak")
 		thorn_mi.material_override = Kit.mat("thorn_dead" if open else "thorn")
 		var to := Vector3(1.0, 0.18, 1.0) if open else Vector3.ONE
 		if animate and open:
@@ -132,42 +136,52 @@ static func _oak(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> v
 	State.elite({"id": "thorn_wild", "kind": "leaper", "title": "The Thorn-Wild", "at": o + Vector3(7.0, 0.3, 2.0),
 		"when": func() -> bool: return Travel.bosses_slain.has("thornwarden")})
 	State.register({"id": "oak", "name": "The Hollow Oak", "at": o + Vector3(3.0, 0, 0), "r": 7.0, "node": node, "sync": sync,
-		# r34 layout: the oak moved west of the henge's hill (its raid floor): walked in from west_track
-		"route": {"from": Vector3(-181.5, 0.0, -144.5), "pts": _v3([Vector2(-179.5, -135.5), Vector2(OAK.x + 5.0, OAK.y), Vector2(OAK.x + 2.6, OAK.y)])},
+		# walked in from west_track, south through the wood to the mouth, which looks east
+		"route": {"from": Vector3(-198.0, 0.0, -134.0), "pts": _v3([Vector2(-200.0, -128.0), Vector2(-203.0, -122.0), Vector2(-202.5, -114.0), Vector2(-202.0, -106.0), Vector2(-203.5, -98.0), Vector2(-204.0, -90.0), Vector2(OAK.x + 5.0, OAK.y - 5.0), Vector2(OAK.x + 5.0, OAK.y), Vector2(OAK.x + 2.6, OAK.y)])},
 		"goal": Vector3(OAK.x + 2.6, g, OAK.y), "inside": Vector3(OAK.x - 0.3, g, OAK.y), "door": thorn_body})
 
 
 # --- Ansel's cist and the kneeling stones -------------------------------------------------------------
 
 static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
-	var node := Node3D.new()
-	node.name = "Cist"
-	parent.add_child(node)
 	var cp := Kit.free_spot(sp, CIST, 2.2)
 	var discs: Array = [Vector3(cp.x, cp.y, 3.6)]
 	var spots := []
 	for kn: Array in KNEEL:
 		var p := Kit.free_spot(sp, kn[1], 1.4)
+		if p == Vector2.INF or cp == Vector2.INF:             # (the stones are knelt at in order: without one of them there is no puzzle)
+			PlacementLog.skip("secrets", "cist", Vector3(CIST.x, 0, CIST.y), "no free ground for the cist or its stone %s" % kn[0])
+			return
 		spots.append(p)
 		discs.append(Vector3(p.x, p.y, 1.8))
+	var node := Node3D.new()
+	node.name = "Cist"
+	parent.add_child(node)
 	Kit.clear_flora(root, discs)
-	var g := Kit.low(sp, cp, 1.3)
+	var g := Kit.low(sp, cp, 2.0)
 	Kit.site(root, "secrets_cist", Rect2(cp.x - 2.0, cp.y - 2.0, 4.0, 4.0), g)
 	var k := GroundedKit.make()
 	k.keep_lanes = false
 	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var c := Vector3(cp.x, g, cp.y)
-	# the cist: a stone box sunk in the ground, a rough cairn behind it, a marker slab
+	# the cist: a stone box sunk in the ground, a rough cairn behind it, a marker slab (its box and slab go down 0.45 m: the land falls
+	# away west of them)
 	for s: float in [-1.0, 1.0]:
-		k.box("stone", c + Vector3(s * 0.75, 0.2, 0), Vector3(0.16, 0.7, 1.0), Basis.IDENTITY, true, 0.8)
-		k.box("stone", c + Vector3(0, 0.2, s * 0.5), Vector3(1.6, 0.7, 0.14), Basis.IDENTITY, true, 0.8)
+		k.box("stone", c + Vector3(s * 0.75, 0.05, 0), Vector3(0.16, 1.0, 1.0), Basis.IDENTITY, true, 0.8)
+		k.box("stone", c + Vector3(0, 0.05, s * 0.5), Vector3(1.6, 1.0, 0.14), Basis.IDENTITY, true, 0.8)
 	k.box("dark", c + Vector3(0, 0.0, 0), Vector3(1.4, 0.1, 0.9), Basis.IDENTITY, false, 0.6)
+	# the cairn: five stones on the ground each at its own foot, three on those, one on top
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
+	var heap := Vector2(c.x - 1.55, c.z)
+	var hy := Kit.gy(sp, heap.x, heap.y)
 	for i in 9:
-		var a := rng.randf_range(-1.0, 1.0)
-		k.box("stone", c + Vector3(-1.5 + rng.randf_range(-0.3, 0.3), 0.2 + 0.25 * float(i % 3), a * 0.7), Vector3(0.5, 0.35, 0.45), Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)), i < 3, 0.75)
-	k.box("stone", c + Vector3(-1.1, 0.7, 1.1), Vector3(0.5, 1.4, 0.16), Basis(Vector3.UP, 0.5), true, 0.9)
+		var course := 0 if i < 5 else (1 if i < 8 else 2)
+		var a := TAU * float(i) / (5.0 if course == 0 else 3.0) + rng.randf_range(-0.2, 0.2)
+		var q := heap + Vector2(cos(a), sin(a)) * float([0.42, 0.21, 0.0][course])
+		var y := (Kit.gy(sp, q.x, q.y) if course == 0 else hy) + 0.12 + 0.27 * float(course)
+		k.box("stone", Vector3(q.x, y, q.y), Vector3(0.5, 0.35, 0.45), Basis.from_euler(Vector3(rng.randf_range(-0.14, 0.14), rng.randf() * TAU, 0)), i < 5, 0.75)
+	k.box("stone", c + Vector3(-1.1, 0.45, 1.1), Vector3(0.5, 1.9, 0.16), Basis(Vector3.UP, 0.5), true, 0.9)
 	k.box("dark", c + Vector3(-1.04, 1.0, 1.18), Vector3(0.12, 0.3, 0.04), Basis(Vector3.UP, 0.5), false)
 	k.box("dark", c + Vector3(-1.04, 1.08, 1.18), Vector3(0.24, 0.05, 0.04), Basis(Vector3.UP, 0.5), false)   # the chisel's cross
 	# the kneeling stones
@@ -202,6 +216,7 @@ static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	var sync := func(animate: bool) -> void:
 		var open := State.has("solved", "cist")
 		inner.set("enabled", open)
+		tin.visible = not State.has("looted", "cist")
 		lid_body.collision_layer = 0 if open else Layers.WORLD
 		var to := Transform3D(Basis(Vector3.FORWARD, 0.28), c + Vector3(0.95, 0.42, 0.25)) if open else Transform3D(Basis.IDENTITY, c + Vector3.UP * 0.63)
 		if animate and open:
@@ -273,9 +288,11 @@ static func _pell(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	# two leaning boulders and a slab roof: a child-sized hollow
 	RockKit.spawn(node, RockKit.boulder(3, Vector3(1.6, 1.1, 1.2), "granite"), Transform3D(Basis(Vector3.UP, 0.4).rotated(Vector3.FORWARD, 0.25), c + Vector3(-0.9, -0.1, 0)), false, 60.0)
 	RockKit.spawn(node, RockKit.boulder(5, Vector3(1.4, 1.0, 1.3), "granite"), Transform3D(Basis(Vector3.UP, 2.1).rotated(Vector3.FORWARD, -0.2), c + Vector3(0.9, -0.1, 0.1)), false, 60.0)
-	RockKit.spawn(node, RockKit.slab(8, Vector3(2.4, 0.3, 1.4), "mossy", 0.1), Transform3D(Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, 0.1), c + Vector3(0, 1.05, 0.65)), false, 60.0)
-	for s4: float in [-1.0, 1.0]:              # simple collision: the two boulders
+	var roof := Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.BACK, -0.055), c + Vector3(0, PELL_ROOF, 0.05))
+	RockKit.spawn(node, RockKit.slab(8, Vector3(2.4, 0.3, 1.4), "mossy", 0.1), roof, false, 60.0)
+	for s4: float in [-1.0, 1.0]:              # simple collision: the two boulders, and the slab they carry
 		Kit.box_body(node, c + Vector3(s4 * 1.0, 0.45, 0.0), Vector3(1.2, 0.95, 1.1))
+	Kit.box_body(node, roof.origin, Vector3(2.3, 0.26, 1.3), roof.basis)
 	# the hood: a fold of red cloth; the slate leaning by it
 	var hood := Kit.cached_mesh("pell_hood", func() -> ArrayMesh:
 		var cm := CreatureMesh.new(3)
@@ -348,13 +365,13 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	for j in 7:
 		var s := 0.8 - 0.09 * float(j)
 		k.box("stone", cc + Vector3(rng.randf_range(-0.05, 0.05), 0.15 + 0.26 * float(j), rng.randf_range(-0.05, 0.05)), Vector3(s, 0.28, s * 0.85), Basis(Vector3.UP, rng.randf() * TAU), j < 2, rng.randf_range(0.75, 0.95))
-	k.box("slate", cc + Vector3(0, 2.0, 0), Vector3(0.36, 0.06, 0.26), Basis(Vector3.UP, 0.3), false)
+	k.box("slate", cc + Vector3(0, 1.87, 0), Vector3(0.36, 0.06, 0.26), Basis(Vector3.UP, 0.3), false)
 	k.commit(node, "CairnBody")
 	for ch in node.get_children():
 		if ch is GeometryInstance3D and (ch as GeometryInstance3D).visibility_range_end == 0.0:
 			(ch as GeometryInstance3D).visibility_range_end = 120.0
 	Kit.site(root, "secrets_cairn", Rect2(top2.x - 2.0, top2.y - 2.0, 4.0, 4.0 + float(steps.size()) * 0.5), ty)
-	State.reading(node, "sc_hobb", cc + Vector3(0.5, 1.2, 0.6))
+	State.reading(node, "sc_hobb", cc + Vector3(-0.45, 0.95, 0.65))      # (to the left of the bundle: each is the nearer from its own side)
 	State.cache(node, "cairn", cc + Vector3(0.7, 0.4, 0.4), "the pilgrim's bundle under the cairn", func(_a: bool) -> void: pass)
 	var foot: Vector2 = steps[steps.size() - 1][0]
 	State.register({"id": "cairn", "name": "Hobb's Cairn", "at": Vector3(top2.x, ty, top2.y), "r": 4.0, "node": node,
