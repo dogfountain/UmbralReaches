@@ -59,7 +59,7 @@ static func thunderhead(at: Vector3, radius: float) -> void:
 	RealFx.card(at, EL, &"star", radius * 0.5, 0.28, {"to": radius * 1.6, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0, "energy": 0.4})    # (whole and flashed it was a white ball over the strokes; at 0.7, 9 Dec, still a solid white disc a metre wide at 0.15 s where the five strokes meet)
 	RealFx.light(at, EL, 11.0, radius * 3.0, 0.4, RealCurves.PULSE, {"pri": 3, "flicker": 0.5})
 	RealFx.light(at, EL, 2.2, radius * 2.0, 1.6, RealCurves.TAIL, {"pri": 1, "flicker": 0.6})
-	RealFx.dome(feet, EL, &"arc", radius * 0.25, radius, 0.42, {"tile": Vector2(4.0, 1.0), "scroll": Vector2(0.0, -1.6), "erode": Vector2(0.1, 0.5), "tin": 0.0,
+	RealFx.dome(feet, EL, &"arc", radius * 0.25, radius, 0.42, {"normal": RealFx.slope(feet, radius) if on_floor else Vector3.UP, "tile": Vector2(4.0, 1.0), "scroll": Vector2(0.0, -1.6), "erode": Vector2(0.1, 0.5), "tin": 0.0,
 		"tout": 0.6, "fresnel": 0.0, "depth": 0.5, "distort": 0.06})
 	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.4, "cone": PI, "speed": Vector2(3.0, 10.0), "life": 0.7, "ground": floor_y, "streak": 0.05,
 		"gravity": Vector3(0.0, -10.0, 0.0)})

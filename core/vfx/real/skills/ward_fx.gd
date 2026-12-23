@@ -44,7 +44,7 @@ static func _open(at: Vector3, radius: float, life: float, id: int) -> void:
 	RealFx.decal(at, Vector3.UP, &"sigil_lantern", radius * 1.03, life, EL, 1.0, {"cool": 0.0, "spin": 0.1, "follow": ward})
 	# (10 Dec: seen from inside the circle, low, the curtain by the lens stood as flat cream sheets taller than a man: now lower, a
 	# deep colour ramp keeps the wisps warm-edged, not cream-filled, and it is gone within 4 m of the lens)
-	RealFx.pillar(at, EL, &"wisp", 1.0, 1.0, 0.2, life, {"size": radius, "tile": Vector2(12.0, 0.5), "scroll": Vector2(0.01, -0.4), "body": 0.08,
+	RealFx.pillar(at, EL, &"wisp", 1.0, 1.0, 0.2, life, {"normal": RealFx.slope(at, radius), "size": radius, "tile": Vector2(12.0, 0.5), "scroll": Vector2(0.01, -0.4), "body": 0.08,
 		"erode": Vector2(0.18, 0.18), "taper": 0.35, "fade": Vector3(0.04, 0.8, 0.0), "tin": 0.4 / life, "tout": out, "energy": 0.4, "fresnel": 0.0, "soft": 0.35,
 		"distort": 0.05, "edge": 0.3, "depth": 1.3, "near": 4.0, "follow": ward})
 	RealFx.embers(at + Vector3.UP * 0.1, EL, {"count": 0.5, "ring": radius * 0.97, "life": 3.0, "lift": 0.8, "speed": Vector2(0.1, 0.4), "cone": 0.5})

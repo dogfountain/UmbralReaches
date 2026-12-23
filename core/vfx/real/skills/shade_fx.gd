@@ -60,8 +60,13 @@ static func jar(at: Vector3, radius: float) -> void:
 	_star(at, radius * 0.5, radius * 1.3, 0.22)
 
 
-## Last Breath: the dive ends. `radius` is the detonation's.
+## Last Breath: the dive ends. `radius` is the detonation's. On the physics tick: the shade's dive is a tween's, and off the tick no floor is found
+## under it (the ring, the crown, the slivers and the crack that show how far it reaches were never drawn).
 static func dive(at: Vector3, radius: float) -> void:
+	Phys.at_tick(func() -> void: _dive(at, radius))
+
+
+static func _dive(at: Vector3, radius: float) -> void:
 	var fy := RealFx.ground(at)
 	var low := absf(at.y - fy) < 1.8
 	var feet := Vector3(at.x, fy, at.z)
@@ -72,7 +77,7 @@ static func dive(at: Vector3, radius: float) -> void:
 	RealFx.shock(at, Vector3.UP if low else Vector3.ZERO, EL, radius * 1.05, 0.4, 0.05)
 	RealFx.sparks(at, Vector3.UP, EL, {"count": 0.35, "cone": PI, "speed": Vector2(4.0, 11.0), "life": 0.8, "ground": fy, "streak": 0.045})
 	if low:
-		RealFx.pillar(feet, EL, &"fire", 0.4, 1.0, 0.8, 0.5, {"size": radius * 0.3, "to": radius * 0.9, "body": 0.1, "energy": 0.6, "depth": 0.9, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
+		RealFx.pillar(feet, EL, &"fire", 0.4, 1.0, 0.8, 0.5, {"normal": RealFx.slope(feet, radius), "size": radius * 0.3, "to": radius * 0.9, "body": 0.1, "energy": 0.6, "depth": 0.9, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
 			"erode": Vector2(0.08, 0.5), "taper": 0.45, "fade": Vector3(0.04, 0.4, 0.0), "tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.16, "fresnel": 0.0})
 		RealFx.ring(feet, Vector3.UP, EL, &"wisp", radius * 0.2, radius * 1.03, 0.5, {"body": 0.16, "width": 0.55, "tile": Vector2(5.0, 0.6), "tin": 0.0, "tout": 0.6,
 			"distort": 0.1, "edge": 0.2})

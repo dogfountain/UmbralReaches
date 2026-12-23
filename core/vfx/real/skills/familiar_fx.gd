@@ -5,8 +5,8 @@ extends RefCounted
 ## of shadow the shade rises out of.
 ##   summon   the air is drawn in (NovaFx.implode, radius 2), then 0.32 s later, as the shade finishes forming: a starburst, the
 ##            column, a ring run out over the ground, the seal glowing where it was bound
-##   live     per shade: an ember stream riding it (the first two shades), a breathing core, a few motes it sheds
-##            (dress() hides the old additive aura; its dark body and eyes stay)
+##   live     per shade: a breathing core riding it, a few motes it sheds (dress() hides the old additive aura; its dark body and eyes
+##            stay; its ember stream is its own: ShadeFx.life_stream, which it stops itself)
 ##   despawn  the summon in reverse: a ring run out, a starburst drawn in, motes rising for 2 s
 ## Dart strikes and the dive's detonation are bound_shade.gd's (it uses NovaFx.mark_pop on a foe it Marks).
 
@@ -34,14 +34,12 @@ static func _pop(feet: Vector3, at: Vector3) -> void:
 	RealFx.embers(feet + Vector3.UP * 0.2, EL, {"count": 0.3, "ring": 0.8, "life": 2.4, "lift": 0.9, "speed": Vector2(0.1, 0.5), "cone": 0.5})
 
 
-## Dress a freshly added Bound Shade: hide its old additive aura (the sprite trail is gone from BoundShade), give it an ember stream (the first two) and start
-## its breathing loop. `n` is the shade's index in the cast.
+## Dress a freshly added Bound Shade: hide its old additive aura (the sprite trail is gone from BoundShade) and start its breathing loop.
+## `n` is the shade's index in the cast.
 static func dress(s: BoundShade, n: int) -> void:
 	var vis := s._vis
 	if vis != null and vis.get_child_count() > 1:
 		(vis.get_child(1) as Node3D).visible = false          # the soft additive aura quad
-	if n < 2:
-		RealFx.stream(s, EL, {"life": 0.7, "size": Vector2(0.015, 0.03), "speed": Vector2(0.05, 0.3), "lift": 0.3, "energy": 1.5})
 	var id := s.get_instance_id()             # (the id, not the node: a delayed lambda that captured a shade freed since was an error)
 	RealFx.later(0.1 + 0.11 * float(n), func() -> void: _tick(id, n, 0))
 
@@ -51,7 +49,7 @@ static func _tick(id: int, n: int, k: int) -> void:
 	if s == null or not s.is_inside_tree() or s._gone:
 		return
 	if n < 2:
-		RealFx.core(s.global_position, EL, 0.2, 0.34, RealCurves.SWELL, 1.5, 0.0)     # the heart breathing
+		RealFx.core(s.global_position, EL, 0.2, 0.34, RealCurves.SWELL, 1.5, 0.0, s)     # the heart breathing
 		if k % 3 == 1:
 			RealFx.embers(s.global_position, EL, {"count": 0.08, "life": 1.3, "radius": 0.1, "cone": PI, "speed": Vector2(0.03, 0.3), "lift": 0.35})
 	RealFx.later(TICK, func() -> void: _tick(id, n, k + 1))
