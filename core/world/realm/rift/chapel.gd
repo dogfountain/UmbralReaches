@@ -77,7 +77,7 @@ func _dress(host: Node3D) -> void:
 	var l := OmniLight3D.new()
 	l.name = "ChapelLight"
 	l.light_color = Color(1.0, 0.7, 0.4)
-	l.light_energy = 3.4
+	l.light_energy = 3.4 * LightPolicy.WARM_LIFT
 	l.omni_range = 8.5
 	l.omni_attenuation = 1.1
 	l.shadow_enabled = false

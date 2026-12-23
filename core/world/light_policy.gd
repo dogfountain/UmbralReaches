@@ -52,6 +52,8 @@ const ILLUM := {
 	# the table is the one place a light's brightness is scaled (Luke, 9 Nov: multipliers had stacked in builders)
 	&"kept_lamp": [0.7 * WARM_LIFT, 1.0, 1.0],  # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
 	&"village": [1.3 * WARM_LIFT, 1.1, 1.0],    # cottage, camp and window lights in the villages (village_props.gd)
+	&"realm": [WARM_LIFT, 1.0, 1.0],             # a warm light nobody classed, and the Crossing's fires (lift_warm: the only thing that puts
+	&"prop": [WARM_LIFT, 1.0, 1.0],              # one of these through the table; the row is what the flicker reads)
 }
 
 
@@ -214,6 +216,11 @@ static func apply_all(root: Node, moon: DirectionalLight3D) -> void:
 			if light.has_meta(&"realm_shadow"):
 				light.shadow_enabled = Settings.shadow_quality > 1 and Settings.detail >= 2
 			continue
+		if light.has_meta(&"ld_gov"):
+			# settled when it came into the night (light_director.gd): no setting moves its fade, haze or brightness, and what its
+			# builder tuned after the table (a hall's falloff, a landmark's reach) is not the class's to take back
+			apply_shadows(light)
+			continue
 		apply_fade(light)
 		apply_shadows(light)
 		apply_illumination(light)
@@ -368,7 +375,20 @@ static func _under(node: Node, type_name: String) -> bool:
 ## shadowed omni/spot (two to six extra scene renders a frame) keeps its shadow only within
 ## REALM_SHADOW_FADE m and only on high world detail. Returns [lights, faded, shadows kept, shadows off].
 const REALM_FADE_BEGIN := 46.0
+const REALM_FADE_LEN := 10.0
 const REALM_SHADOW_FADE := 18.0
+
+
+## The Realm's own warm lights (camp and hearth fires, lanterns, braziers its modules light) take WARM_LIFT as the table's fires do (the
+## ground's gain came down by it), once, and their haze is divided by it. The authored energy stays in `base`, so a flicker
+## (Interiors.Flicker) moves about the lifted one. False for a cold light, or one that has been through the table already.
+static func lift_warm(light: Light3D) -> bool:
+	if light.light_color.r <= light.light_color.b * 1.25 or light.has_meta(&"base"):
+		return false
+	_base(light)
+	light.light_energy *= WARM_LIFT
+	light.light_volumetric_fog_energy /= WARM_LIFT
+	return true
 
 
 static func realm_pass(root: Node) -> Array:
@@ -386,22 +406,16 @@ static func realm_pass(root: Node) -> Array:
 			if not light.distance_fade_enabled and light.get_meta(&"light_class") != &"moon":
 				light.distance_fade_enabled = true
 				light.distance_fade_begin = REALM_FADE_BEGIN
-				light.distance_fade_length = 10.0
+				light.distance_fade_length = REALM_FADE_LEN
 				light.distance_fade_shadow = REALM_SHADOW_FADE
 				faded += 1
 			continue
 		light.set_meta(&"light_class", &"realm")
-		# the Realm's warm lights (camp and hearth fires, lanterns, braziers its modules light) take WARM_LIFT as the table's fires do
-		# (the ground's gain came down by it); once, and their haze divided by it. A light a script re-drives from its own base
-		# goes back to that base, which only leaves its pool on the ground a fifth dimmer than before.
-		if light.light_color.r > light.light_color.b * 1.25 and not light.has_meta(&"warm_lift"):
-			light.set_meta(&"warm_lift", true)
-			light.light_energy *= WARM_LIFT
-			light.light_volumetric_fog_energy /= WARM_LIFT
+		lift_warm(light)
 		if not light.distance_fade_enabled:
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = REALM_FADE_BEGIN
-			light.distance_fade_length = 10.0
+			light.distance_fade_length = REALM_FADE_LEN
 			light.distance_fade_shadow = REALM_SHADOW_FADE
 			faded += 1
 		if light.shadow_enabled:
