@@ -35,18 +35,23 @@ func _ready() -> void:
 	ok(WorldLanes.sites.is_empty(), "WorldLanes.sites empty")
 	SessionState.reset_night()   # idempotent
 	ok(SessionState.dangling().is_empty(), "second reset is a no-op")
-	# a seeding starts its own seals again: the last build's kills (or another save's) must not count against guards planted anew
-	EnemySpawner._seal_kills["t_seal"] = {"a": true, "b": true}
-	EnemySpawner._seal_kills["t_other"] = {"a": true}
+	# a seal's fallen guards are the save's: a seeding counts them again, and only the ones its own table still names (a guard put down
+	# before a quit stood again after it while the task's count stayed; the kills of another save opened a seal with its guards standing)
+	EnemySpawner._seal_kills = {"t_seal": {"of another save": true}}
+	var dead_one := "%s#1" % str(Vector3(0, 0, 0))
+	Travel.system_state("seal_guards")["t_seal"] = {"a": true, "b": true, dead_one: true}
+	Travel.system_state("seal_guards")["t_other"] = {"a": true}
 	EnemySpawner._seal_camps["t_seal"] = {"old camp": 5}
 	var night := Node3D.new()
 	add_child(night)
 	EnemySpawner._seed(night, [{"at": Vector3(0, 0, 0), "kinds": ["wretch", "wretch"], "seal": "t_seal"}, {"at": Vector3(9, 0, 0), "kinds": ["wretch"], "seal": "t_seal"}])
-	ok(not EnemySpawner._seal_kills.has("t_seal"), "a seeded seal's kills start again")
+	ok((EnemySpawner._seal_kills.get("t_seal", {}) as Dictionary).keys() == [dead_one], "a seeded seal counts this save's kills of its own guards (%s)" % [EnemySpawner._seal_kills.get("t_seal")])
+	ok(is_same(EnemySpawner._seal_kills, Travel.system_state("seal_guards")), "the seals' kills are the save's own dictionary")
 	ok(EnemySpawner._seal_kills.has("t_other"), "a seal this seeding does not guard keeps its count")
 	ok(EnemySpawner.seal_total("t_seal") == 3, "a seeded seal counts this seeding's guards only (%d)" % EnemySpawner.seal_total("t_seal"))
 	night.free()
-	EnemySpawner._seal_kills.erase("t_other")
+	Travel.systems.erase("seal_guards")
+	EnemySpawner._seal_kills = {}
 	EnemySpawner._seal_camps.erase("t_seal")
 	# a foe put to sleep gives its attack token back (two are held at most: one asleep mid-tell kept its own for good)
 	var foe := Wretch.new()

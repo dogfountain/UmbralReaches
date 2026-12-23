@@ -175,8 +175,9 @@ func _rest() -> void:
 	check("rest: roaming dead wait for a rest", EnemySpawner.hold_for_rest and float(sp.call("_respawn_delay", target)) == EnemySpawner.REST_HOLD)
 	check("rest: still dead before resting", not (is_instance_valid(target.pawn) and (target.pawn as Enemy).is_alive()))
 	var n := int(d.call("rest", "test"))
-	for i in n + 4:                          # (19 Nov) the refill raises its pawns one a rendered frame (EnemySpawner._refill_step):
-		await get_tree().process_frame       # not physics frames, which a slow frame runs up to 8 of before its one _process
+	var t0 := Time.get_ticks_msec()          # the refill raises its pawns one at a time, on frames with room or every REFILL_WAIT s, out of sight
+	while not (is_instance_valid(target.pawn) and (target.pawn as Enemy).is_alive()) and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
 	await Phys.window(get_tree())
 	check("rest: the camp refills", n >= 1 and is_instance_valid(target.pawn) and (target.pawn as Enemy).is_alive(), "%d rose" % n)
 	var seal_dead := 0

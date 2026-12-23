@@ -3,23 +3,28 @@ extends RefCounted
 ## Luke, 22 Nov: "Remove 40% of the enemies in the world, you can't always run into them". Whole camps go (a smaller
 ## pack is met as often; a missing camp is a stretch of quiet road), picked down the table in its order (the table runs
 ## region by region) so each region keeps about KEEP of its foes: a camp is kept when keeping it brings the kept share
-## nearer KEEP than dropping it. A seal's guard camps always stand (the seal counts their kills). The table itself is
-## untouched: the dressing, the sites and the placement cache still read every camp, so a dropped camp stays as an
-## empty camp (its fire, its bedrolls) with no one at it.
+## nearer KEEP than dropping it. A seal's guard camps always stand (the seal counts their kills), and so do the packs that are
+## one kind en masse (_massed: a mite swarm, a field of buried pilgrims), whole: two mites are no swarm. What is built on the
+## ground reads the whole table, and a dropped camp stays as an empty camp (EnemySpawner dresses it) with no one at it.
 ## Each region keeps its roster: a kind only a dropped camp of its region fielded takes the place of a member a kept camp
 ## there has twice over (or the dropped camp stands after all). Then, while the whole is over KEEP, more camps go whose
 ## every kind another kept camp of the region fields, and last the biggest packs lose a member (never below two, never a
-## region's last of a kind). 22 Nov: 190 of 317 camp foes kept, 69 of 105 camps, every region's roster whole.
+## region's last of a kind). Foes are counted by weight: a mite dies to one blow, and four of them count as one body.
 const KEEP := 0.6
-static func thinned(camps: Array) -> Array:
+const MASSED := ["mite", "pilgrim"]        ## kinds that only read as many: never swapped singly into another pack
+const MITE := 0.25
+
+
+## [the camps that keep their foes, the ones no one stands at any more].
+static func split(camps: Array) -> Array:
 	var keep: Array[bool] = []
-	var seen := 0
-	var kept := 0
+	var seen := 0.0
+	var kept := 0.0
 	for c: Dictionary in camps:
-		var n := (c.kinds as Array).size()
+		var n := _weight(c)
 		seen += n
-		var want := KEEP * float(seen)
-		var on := String(c.get("seal", "")) != "" or absf(float(kept + n) - want) <= absf(float(kept) - want)
+		var want := KEEP * seen
+		var on := _fixed(c) or absf(kept + n - want) <= absf(kept - want)
 		keep.append(on)
 		if on:
 			kept += n
@@ -48,7 +53,7 @@ static func thinned(camps: Array) -> Array:
 				continue
 			var done := false
 			for j in camps.size():
-				if done or not keep[j] or rids[j] != rid or String(camps[j].get("seal", "")) != "":
+				if done or not keep[j] or rids[j] != rid or k in MASSED or _fixed(camps[j]):
 					continue
 				var ks: Array = camps[j].kinds
 				for m in ks.size():
@@ -68,23 +73,23 @@ static func thinned(camps: Array) -> Array:
 					count[rid][h] = int(count[rid][h]) + 1
 	# the camps that stood after all put the share over KEEP: drop more, each one whose every kind another kept camp of its
 	# region fields too, down the table where the running share is over (then anywhere, while the whole still is)
-	var total := 0
+	var total := 0.0
 	for i in camps.size():
 		if keep[i]:
-			total += (camps[i].kinds as Array).size()
-	var goal := roundi(KEEP * float(seen))
+			total += _weight(camps[i])
+	var goal := KEEP * seen
 	for spread: bool in [true, false]:
-		var run_seen := 0
-		var run_kept := 0
+		var run_seen := 0.0
+		var run_kept := 0.0
 		for i in camps.size():
-			var n := (camps[i].kinds as Array).size()
+			var n := _weight(camps[i])
 			run_seen += n
 			if not keep[i]:
 				continue
 			run_kept += n
-			if total <= goal or String(camps[i].get("seal", "")) != "":
+			if total <= goal or _fixed(camps[i]):
 				continue
-			if spread and float(run_kept) - KEEP * float(run_seen) < float(n) * 0.5:
+			if spread and run_kept - KEEP * run_seen < n * 0.5:
 				continue
 			var rid := rids[i]
 			var spare := true
@@ -106,13 +111,15 @@ static func thinned(camps: Array) -> Array:
 		var best := -1
 		var best_m := -1
 		for i in camps.size():
-			if not keep[i] or String(camps[i].get("seal", "")) != "":
+			if not keep[i] or _fixed(camps[i]):
 				continue
 			var ks: Array = camps[i].kinds
-			if ks.size() < 3 or (best >= 0 and ks.size() <= (camps[best].kinds as Array).size()):
+			if ks.size() < 3 or (best >= 0 and _weight(camps[i]) <= _weight(camps[best])):
 				continue
 			for m in range(ks.size() - 1, -1, -1):
 				var k := String(ks[m]).get_slice("@", 0)
+				if k in MASSED:
+					continue
 				var in_camp := 0
 				for o: Variant in ks:
 					if String(o).get_slice("@", 0) == k:
@@ -130,15 +137,35 @@ static func thinned(camps: Array) -> Array:
 			count[rids[best]][h] = int(count[rids[best]][h]) - 1
 		for h: String in _kinds_of(camps[best]):
 			count[rids[best]][h] = int(count[rids[best]][h]) + 1
-		total -= 1
-	var out: Array = []
-	kept = 0
+		total -= 1.0
+	var out: Array = [[], []]
+	var foes := 0
 	for i in camps.size():
-		if keep[i]:
-			out.append(camps[i])
-			kept += (camps[i].kinds as Array).size()
-	print("SPAWNER camps %d of %d, foes %d of %d (KEEP %.2f)" % [out.size(), camps.size(), kept, seen, KEEP])
+		(out[0 if keep[i] else 1] as Array).append(camps[i])
+		foes += (camps[i].kinds as Array).size() if keep[i] else 0
+	print("SPAWNER camps %d of %d, foes %d (weight %.1f of %.1f, KEEP %.2f)" % [(out[0] as Array).size(), camps.size(), foes, total, seen, KEEP])
 	return out
+
+
+## A camp no thinning touches: a seal's guards, or one kind en masse.
+static func _fixed(c: Dictionary) -> bool:
+	return String(c.get("seal", "")) != "" or _massed(c)
+
+
+## Three or more of one of MASSED, and at most one of anything else with them.
+static func _massed(c: Dictionary) -> bool:
+	for k: String in MASSED:
+		var n := (c.kinds as Array).filter(func(o: Variant) -> bool: return String(o).get_slice("@", 0) == k).size()
+		if n >= 3 and n >= (c.kinds as Array).size() - 1:
+			return true
+	return false
+
+
+static func _weight(c: Dictionary) -> float:
+	var w := 0.0
+	for k: Variant in c.kinds:
+		w += MITE if String(k).get_slice("@", 0) == "mite" else 1.0
+	return w
 
 
 ## A camp's kinds without their looks ("bulwark@stonebound" -> "bulwark"), each once.
@@ -149,4 +176,3 @@ static func _kinds_of(c: Dictionary) -> Array[String]:
 		if not out.has(s):
 			out.append(s)
 	return out
-
