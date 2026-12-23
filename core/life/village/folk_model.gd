@@ -54,6 +54,7 @@ const CHAIN := [
 ]
 const NECK := 4
 
+static var _bodies := {}               ## body -> its PackedScene: with nothing holding it, each person of a body read the file again
 static var _mats := {}                 ## "piece|pictures|...|tint|face" -> the piece's material in that colour (_sig)
 static var _maps := {}                 ## body -> {bone, pre, rest}: the chain on that body's skeleton
 static var _stride := {}               ## the walk: {anim, track (per CHAIN row), pos, ref, length, metres}
@@ -90,6 +91,7 @@ var _dr: Array[Vector3] = DIRS          ## the rig's rest directions (its own, w
 
 
 static func release() -> void:
+	_bodies.clear()
 	_mats.clear()
 	_maps.clear()
 	_tools.clear()
@@ -265,7 +267,9 @@ func build(rig: Variant, body: StringName) -> void:
 	var fit: Vector2 = rig.fit
 	transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * fit.x), Vector3(0, fit.y, 0))
 	_rig.add_child(self)
-	var inst := (load(DIR + "folk_%s.gltf" % body) as PackedScene).instantiate() as Node3D
+	if not _bodies.has(body):
+		_bodies[body] = load(DIR + "folk_%s.gltf" % body)
+	var inst := (_bodies[body] as PackedScene).instantiate() as Node3D
 	add_child(inst)
 	_sk = inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for hem: String in ["LeftHem", "RightHem", "LeftHemTop", "RightHemTop"]:          # a seated one's seat and hems lie flat on the bench (aaa_folk.py hem_bones())

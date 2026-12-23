@@ -154,6 +154,7 @@ const CONV := {
 			["qp:three_knocks:open,qd:three_knocks,!v:nan_knocks", "Maud's door's on the latch. I'm let in, now. There's a man on her floor by the fire with his coat over his face. She says he's no trouble. I drew a circle round the hearth anyway. He stepped over it. Not through.", "v:nan_knocks"],
 			["qp:three_knocks:answer,qd:three_knocks,!v:nan_knocks", "It said her name right, the third time. I heard it from my step. I drew a new circle round her door and it's stayed whole all week.", "v:nan_knocks"],
 			["qp:three_knocks:shut,qd:three_knocks,!v:nan_knocks", "She's still got the bar down. Knocks come at dusk and dawn. I chalk her step every evening and every morning it's rubbed out, and I do it again.", "v:nan_knocks"],
+			["qp:three_knocks:gone,qd:three_knocks,!v:nan_knocks", "Nobody knocks at Maud's now. I chalked the step and it stayed chalked. I don't like it as much as I thought I would.", "v:nan_knocks"],
 			["qp:keg_thief:told,qd:keg_thief,!v:nan_ale", "The keep puts a mug out by the fire himself now. He says it's for the rats. He winks when he says it, which is worse.", "v:nan_ale"],
 			["qp:keg_thief:covered,qd:keg_thief,!v:nan_ale", "I still put the mug out. You squared it. I drew you a circle on the Keg's step; you're inside it now.", "v:nan_ale"],
 			["qp:keg_thief:rats,qd:keg_thief,!v:nan_ale", "Rats! He set a trap behind the Keg, where I spilled it. It caught Fennick's boot. The trap's still there. Fennick says it's his now.", "v:nan_ale"],

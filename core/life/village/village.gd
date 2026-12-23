@@ -702,10 +702,11 @@ func _process(delta: float) -> void:
 ## the saved far time there too).
 const PARK_R := 55.0                  ## (his own far stepping begins here: villager.gd _process)
 const FAR16_R := 150.0                ## (and every sixteenth frame from here)
-## The villagers in the dict's order and each one's time saved up while parked (-1: not parked): packed, since this walk
-## runs over every villager of the Realm every frame (a dict walk and two dict lookups a villager were most of its cost).
+## The villagers in the dict's order and the clock (_park_t) at each one's last step while parked (-1: not parked): packed, since
+## this walk runs over a quarter of the Realm's villagers every frame (a dict walk and two dict lookups a villager were most of its cost).
 var _pv: Array[Object] = []
 var _pacc := PackedFloat64Array()
+var _park_t := 0.0
 
 
 func _park_step(delta: float) -> void:
@@ -716,36 +717,35 @@ func _park_step(delta: float) -> void:
 		_park_list()
 	var cp := cam.global_position
 	var f := Engine.get_process_frames()
-	for i in _pv.size():
+	_park_t += delta
+	# a quarter of them a frame, each on his own fourth: the look at one who is only waiting was most of what he cost
+	for i in range(f % 4, _pv.size(), 4):
 		var o: Object = _pv[i]
 		if o == null or not is_instance_valid(o):
 			continue
 		var v := o as Node3D
 		var d2 := cp.distance_squared_to(v.global_position)
 		var far := d2 > PARK_R * PARK_R
-		var acc := _pacc[i]
-		if acc < 0.0:
+		if _pacc[i] < 0.0:
 			if not (far and v.is_processing() and v.get(&"attend") == null):     # (talking, attend, is never this far)
 				continue
 			v.set_process(false)              # (he comes after the village in the frame: this frame is stepped from here)
-			acc = 0.0
+			_pacc[i] = _park_t - delta
 		elif v.is_processing():
-			_pacc[i] = -1.0                   # woken by another hand: his own frames from here, time kept
-			v._process(acc + delta)
+			_pacc[i] = -1.0                   # woken by another hand: his own frames from here
 			continue
-		acc += delta
 		if not far:
-			_pacc[i] = -1.0                   # near again: his own frames from here, this one's step his own (his code's way)
+			var since := _park_t - _pacc[i]
+			_pacc[i] = -1.0                   # near again: his own frames from here
 			v.set_process(true)
-			v._process(delta)
-			continue
-		if (f + v.get_instance_id()) % (16 if d2 > FAR16_R * FAR16_R else 4) == 0:
-			v._process(acc)
-			acc = 0.0
-		_pacc[i] = acc
+			v._process(since)
+		elif d2 <= FAR16_R * FAR16_R or (f / 4 + i / 4) % 4 == 0:
+			var since := _park_t - _pacc[i]
+			_pacc[i] = _park_t
+			v._process(since)
 
 
-## (Re)list the villagers for _park_step; one already parked keeps his saved time.
+## (Re)list the villagers for _park_step; one already parked keeps his clock.
 func _park_list() -> void:
 	var kept := {}
 	for i in _pv.size():
