@@ -52,3 +52,4 @@ folk_games
 cine_play
 real_fx
 town_ways
+worst_moments
