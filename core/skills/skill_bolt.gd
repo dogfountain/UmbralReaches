@@ -51,9 +51,8 @@ func primed(book: SkillBook) -> bool:
 
 func cast(book: SkillBook, _charge: float) -> bool:
 	var now := _clock(book)
-	_chain = _chain + 1 if now - _last <= CHAIN_WINDOW else 1
-	_last = now
-	var lash := book.player.consume_riposte() or _chain % 3 == 0
+	var n := _chain + 1 if now - _last <= CHAIN_WINDOW else 1
+	var lash := book.player._riposte_ready or n % 3 == 0
 	var cfg: Dictionary = (LASH if lash else SHOT).duplicate()
 	var power := spell_power()
 	cfg.dmg = float(cfg.dmg) * power
@@ -61,7 +60,11 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var thorn := String(Travel.relics.get("thorn", ""))
 	if thorn != "":
 		cfg["thorn"] = thorn
-	var b := book.player.fire_bolt(cfg)
-	if b != null and lash:
+	if book.player.fire_bolt(cfg) == null:
+		return false                              # no bolt to be had: the riposte and the chain wait for the next press
+	_chain = n
+	_last = now
+	book.player.consume_riposte()
+	if lash:
 		book.player.kick(0.25)
-	return b != null
+	return true

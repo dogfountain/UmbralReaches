@@ -7,6 +7,8 @@ const CAP := 12
 const BURST_CAP := 6
 const SHOCK_CAP := 6
 const LIVE_CAP := 24            ## no more bolts than this are ever made; past it take() answers null
+const HEAVY_KEEP := 2           ## of those, kept for the heavy throws: a plain shot leaves them (a charged Lance could find none and vanish)
+const SHARD_KEEP := 6           ## a Prism's shards leave this many, for the shots
 const FX_CAP := 12              ## bursts and shocks grow to this, then the oldest is reused
 
 var _free: Array[MagicBolt] = []
@@ -57,11 +59,12 @@ func _exit_tree() -> void:
 	SpellFx.release()
 
 
-func take() -> MagicBolt:
+## A bolt, or null when no more than `keep` of LIVE_CAP are left.
+func take(keep := 0) -> MagicBolt:
+	if _made - _free.size() >= LIVE_CAP - keep:
+		return null
 	var bolt: MagicBolt
 	if _free.is_empty():
-		if _made >= LIVE_CAP:
-			return null
 		bolt = BOLT.instantiate() as MagicBolt
 		add_child(bolt)
 		_made += 1
