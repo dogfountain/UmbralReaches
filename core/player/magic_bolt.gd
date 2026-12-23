@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const CoverMats := preload("res://core/weather/cover_materials.gd")
 const SPEED := 28.0
 const LIFE := 2.6
 const SHARD_LIFE := 1.0           ## a Prism's shards: 34 m, past the assist's reach (loosed at the sky they held the pool dry for 2.6 s)
@@ -88,7 +89,7 @@ var _heat: MeshInstance3D
 var _energy: MeshInstance3D          ## the shot's burning heart: shaped energy (CastFx, energy_fx.gdshader) round the core
 var _hit_normal := Vector3.UP
 
-static var _streak_mat: StandardMaterial3D
+static var _streak_mat: Material
 static var _heat_mesh: SphereMesh
 static var _heat_mat: ShaderMaterial
 static var _glow_pierce: StandardMaterial3D
@@ -701,6 +702,8 @@ static func _ensure_shared() -> void:
 		bm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if bm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		bm.distance_fade_min_distance = 0.5
 		bm.distance_fade_max_distance = 1.8
+	_shell = _over_air(_shell as StandardMaterial3D)
+	_shell_h = _over_air(_shell_h as StandardMaterial3D)
 	_trail_pm = _particle_mat(false)
 	_burst_pm = _particle_mat(true)
 	_trail_quad = QuadMesh.new()
@@ -718,16 +721,17 @@ static func _ensure_shared() -> void:
 	_shock_mat = ShaderMaterial.new()
 	_shock_mat.shader = SHELL_SHADER
 	_shock_mat.set_shader_parameter("color", Color(0.85, 0.45, 2.2))
-	_streak_mat = StandardMaterial3D.new()
-	_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_streak_mat.vertex_color_use_as_albedo = true
-	_streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_streak_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_streak_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # a ribbon passing the lens is a fat white bar
-	_streak_mat.distance_fade_min_distance = 0.5
-	_streak_mat.distance_fade_max_distance = 3.0
+	var ribbon := StandardMaterial3D.new()
+	ribbon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ribbon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ribbon.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ribbon.vertex_color_use_as_albedo = true
+	ribbon.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ribbon.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ribbon.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # a ribbon passing the lens is a fat white bar
+	ribbon.distance_fade_min_distance = 0.5
+	ribbon.distance_fade_max_distance = 3.0
+	_streak_mat = _over_air(ribbon)
 	_heat_mesh = SphereMesh.new()
 	_heat_mesh.radius = 0.3
 	_heat_mesh.height = 0.6
@@ -741,6 +745,13 @@ static func _ensure_shared() -> void:
 	fmat.shader = FLARE_SHADER
 	fmat.set_shader_parameter("color", Color(1.05, 0.62, 2.8))
 	_flare_mesh.material = fmat
+
+
+## A see-through glow over the storm's air, with its own share of the haze: under that pass it was hazed by the depth of the land behind,
+## and 5 m off in a fog bank the halo and the tail were all but gone.
+static func _over_air(m: StandardMaterial3D) -> Material:
+	var over := CoverMats.to_through(m)
+	return over if over != null else m
 
 
 static func make_particles(burst: bool) -> GPUParticles3D:
@@ -786,7 +797,7 @@ static func _core_mat(c: String) -> Array:
 	for fm: BaseMaterial3D in [glow, shell]:
 		fm.distance_fade_min_distance = 0.5
 		fm.distance_fade_max_distance = 1.8
-	_core_mats[c] = [glow, shell]
+	_core_mats[c] = [glow, _over_air(shell)]
 	return _core_mats[c]
 
 
