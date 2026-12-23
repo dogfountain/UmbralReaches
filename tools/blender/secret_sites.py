@@ -107,7 +107,7 @@ def barrow():
             hh = 1.9 - 0.32 * j
             slab(mk, (x0 + 0.1 + 0.3 * j, hh / 2, s * (1.6 + 0.85 * j)), (0.6, hh, 0.85), s * 0.25 * j, 1160 + j + int(s) * 7, "stone", 0.05)
     slab(mk, (x0 - 0.1, 2.45 + 0.0, 0), (0.7, 0.45, 3.0), 0.0, 1170, "hewn", 0.05)                                       # the trilithon's lintel
-    mound(mk, (1.1, -0.65, 0), (5.8, 4.4, 3.7), 5)
+    mound(mk, (2.2, -0.65, 0), (5.8, 4.4, 4.6), 5)   # over the whole stone roof
     return mk, 1.2
 
 
