@@ -358,12 +358,12 @@ def build_head(P):
         p = (1.0 + push + w - crack)
         v.co = Vector((u.x * rx * p, u.y * ry * p, u.z * rz * p))
     bm.normal_update()
-    # the inside surface, offset in along the normals; the rim joined between
+    # the inside surface, offset in toward the skull's middle (along the vertex normals it crossed itself under the nose and the
+    # chin and came out through the face); the rim joined between
     inner = {}
     for v in bm.verts:
         t = SHELL_T * (0.8 + 0.4 * (0.5 + 0.5 * fbm(v.co * 0.08, 2)))
-        n = v.normal
-        inner[v] = bm.verts.new(v.co - n * t + n * 0.0)
+        inner[v] = bm.verts.new(v.co - v.co.normalized() * t)
     faces = list(bm.faces)
     for f in faces:
         bm.faces.new([inner[v] for v in f.verts][::-1])
@@ -429,23 +429,36 @@ def build_tines(P, rng_seed=5):
 
 
 def build_beard(P):
-    """A long forked beard of stone locks lying from the chin down the chest."""
-    import random
-    rnd = random.Random(11)
+    """A long forked beard of stone locks: seven carved strands rooted in the jaw over the arena's mouth, falling past its far side to
+    the ground, their points bedded in it (they were chains of straight boxes that swung in the air). The way in stays clear: at the
+    mouth's middle the lowest lock passes 4 m up."""
+    from mathutils.bvhtree import BVHTree
+    skull = BVHTree.FromBMesh(P.of("stone"))
     side = FACE_DIR.cross(CROWN_DIR).normalized()
     crown = side.cross(FACE_DIR).normalized()
     cu = (FACE_DIR - crown * 0.62).normalized()
     chin = Vector((HEAD_R[0] * cu.x, HEAD_R[1] * cu.y, HEAD_R[2] * cu.z))
+
+    def jaw(up):                                                         # the skull's skin, `up` metres above the chin's line
+        d = (chin + side * up).normalized()
+        return skull.ray_cast(d * 60.0, -d)[0], d
+    rim = next(u * 0.25 for u in range(80) if jaw(u * 0.25)[0] is not None)      # the mouth's arch: the first stone over the opening
     for k in range(7):
         t = (k - 3) / 3.0
-        start = chin + side * (t * 5.0) + Vector((0, 0, 0.5))
-        pts = []
-        for i in range(8):
-            u = i / 7.0
-            pts.append(start + Vector((u * (14.0 + 4 * rnd.random()), t * 3.2 * u + 1.2 * math.sin(u * 5 + k), -u * 3.0 + 1.6 * math.sin(u * 3 + k))))
-        for i in range(7):
-            w = 2.2 * (1.0 - 0.7 * (i / 7.0))
-            beam(P, "stone", pts[i], pts[i + 1], w, w * 0.8)
+        hit, d = jaw(rim + 0.6 + 0.85 * k)
+        start = hit - d * 1.3
+        # the low locks end first, the high ones run on past them; every other one parts from the rest (the fork). The points stay
+        # 2.5 m inside the siege track, which passes the mouth
+        tip = Vector((start.x + 10.0 + 2.0 * (t + 1.0) + 0.7 * (k % 2), chin.y + 1.0 * t + (0.5 if k % 2 else -1.6), 0.05))
+        pts, radii = [], []
+        for i in range(15):
+            u = i / 14.0
+            p = start.lerp(tip, u)
+            p.z = tip.z + (start.z - tip.z) * (1.0 - u ** 1.7)           # it leaves the jaw level and falls to the ground past the mouth
+            p.y += 1.4 * math.sin(u * 5.2 + k * 0.9) * u * (1.0 - u)
+            pts.append(p)
+            radii.append(1.2 * (1.0 - u) ** 0.6 + 0.16)
+        sleeve(P, pts, radii, ring_n=24, squash=0.85)
 
 
 def build_torso(P):
@@ -522,7 +535,11 @@ def build_arm(P):
     sleeve(P, pts, radii)
     # the hand: palm up, fingers curled a little, thumb out
     H = Vector((38.0, -37.5, 1.2))                            # the palm's centre
-    box(P, "stone", H + Vector((0, 0, 0.6)), (6.6, 7.4, 3.0))                                  # the palm (its top about z 2.7)
+    # the palm: a block with its arrises worn round, its flat top at z 3.3, its foot 1 m under the lowest ground beneath it (it was a
+    # 3 m box that hung half a metre to 1.7 m over the grass)
+    res = bmesh.ops.create_cube(P.of("stone"), size=1.0, matrix=Matrix.Translation(H + Vector((0, 0, -0.65))) @ Matrix.Diagonal((6.6, 7.4, 5.5, 1.0)))
+    bmesh.ops.bevel(P.of("stone"), geom=list({e for v in res['verts'] for e in v.link_edges}), offset=0.42, offset_type='OFFSET', segments=3,
+                    profile=0.6, affect='EDGES')
     box(P, "stone", H + Vector((0.0, 3.0, 1.1)), (5.8, 1.6, 0.9), pitch=0.1)                  # the heel's pad
     for f in range(4):
         fx = -2.4 + 1.6 * f
@@ -560,10 +577,11 @@ def build_debris(P, seed=8):
             sz = (s * rnd.uniform(0.8, 1.6), s * rnd.uniform(0.7, 1.4), s * rnd.uniform(0.5, 1.0))
             rot = dict(yaw=rnd.random() * 6.28, pitch=rnd.uniform(-0.3, 0.3), roll=rnd.uniform(-0.3, 0.3))
             # (30 Nov tour, 110: the siege tower stands at about (-12.8, 37.3) in this frame and this heap went through its
-            # side; the draws are kept so the other heaps stay where they were)
-            if (x, y) == (-10, 38):
+            # side; the two either side of it lay through the palisade's logs. The draws are kept so the other heaps stay put)
+            if (x, y) in ((-10, 38), (8, 40), (-30, 36)):
                 continue
-            box(P, "stone", (x + ox, y + oy, -s * 0.12), sz, **rot)
+            sink = {(-18, -40): 1.6, (22, -48): 0.4}.get((x, y), 0.0)      # these two lie in the river's bed, lower than the lines
+            box(P, "stone", (x + ox, y + oy, -s * 0.12 - sink), sz, **rot)
 
 
 def asset_statue():
@@ -619,11 +637,12 @@ def asset_mill():
     # (the river across it, flow towards -Y), its crest at z 0.2, the wheel at x -8.2 on the mill's east wall
     # --- the mill: a dressed stone ground floor, a timbered upper floor, a steep plank roof
     box(P, "ashlar", (-14.5, 0, 1.2), (9.0, 7.2, 4.4))                  # the footing runs 1 m below the bank, so no slope shows a gap
-    for k in range(8):                                                   # quoins: the lower ones are footed too
-        if k < 4:
-            box(P, "ashlar", (-19.0 + (k % 2) * 9.0, -3.6 + (k // 2 % 2) * 7.2, -0.1), (0.7, 0.7, 1.6))
-        else:
-            box(P, "ashlar", (-19.0 + (k % 2) * 9.0, -3.6 + (k // 2 % 2) * 7.2, 1.9), (0.7, 0.7, 0.45))
+    # quoins: every corner stacked from the footing to the wall head, long and short by turns, 4 cm proud of both faces
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for k in range(8):
+                w, d = (1.05, 0.6) if k % 2 else (0.6, 1.05)
+                box(P, "ashlar", (-14.5 + sx * (4.54 - w * 0.5), sy * (3.64 - d * 0.5), -1.0 + 0.55 * (k + 0.5)), (w, d, 0.53))
     box(P, "timber", (-14.5, 0, 4.9), (9.6, 7.8, 3.0))
     for x in (-18.4, -14.5, -10.6):
         box(P, "timber", (x, 0, 4.9), (0.28, 8.0, 3.1))                  # the frame's studs
@@ -635,8 +654,9 @@ def asset_mill():
     for s in (-1, 1):
         box(P, "timber", (-14.5, s * 2.75, 7.4), (10.8, 5.6, 0.25), pitch=-s * pitch)      # the eaves cross the wall head
     box(P, "timber", (-14.5, 0, 9.1), (11.0, 1.5, 0.45))                                    # the ridge board, across both slabs
-    for x in (-19.15, -9.85):                                            # the gable boards stand on the wall's head
-        box(P, "timber", (x, 0, 7.3), (0.3, 7.5, 2.6))
+    for x in (-19.15, -9.85):                                            # the gable boards stand on the wall's head, cut to the roof's slope
+        ring_loft(P, "timber", [[Vector((x + s * 0.15, y, z)) for (y, z) in ((-3.75, 6.0), (3.75, 6.0), (3.75, 6.4), (0.0, 9.3), (-3.75, 6.4))]
+                                for s in (-1, 1)])
     # chimney of stone, from the wall head up through the roof
     box(P, "ashlar", (-17.5, -1.8, 8.2), (1.3, 1.3, 4.6))
     # doors and a hoist: a beam out of the north gable with a pulley
@@ -657,12 +677,12 @@ def asset_mill():
     WX = -8.75                                                            # the wheel's plane (axle along X); its faces -9.59 / -7.91
     WZ = 3.75                                                             # its axle: the rim's foot at 0.38, 0.27 in the water
     box(P, "ashlar", (-8.475, 0.0, -0.3), (3.05, 8.8, 1.0))               # the race floor, x -10 .. -6.95, y -4.4 .. 4.4
-    box(P, "ashlar", (-5.775, -4.7, -0.3), (2.35, 1.4, 1.0))              # the tail's floor, east to x -4.6
-    box(P, "ashlar", (-7.2, 1.95, 0.1), (0.5, 3.9, 1.8))                  # the outer wall (x -7.45 .. -6.95), y 0 .. 3.9; the weir's wing on
+    box(P, "ashlar", (-5.775, -3.3, -0.3), (2.35, 1.4, 1.0))              # the tail's floor, east to x -4.6 (the race ends at y -4.4, short of the bridge's parapet)
+    box(P, "ashlar", (-7.2, 0.85, 0.1), (0.5, 6.1, 1.8))                  # the outer wall (x -7.45 .. -6.95), y -2.2 .. 3.9
     box(P, "ashlar", (-8.475, 4.15, 0.1), (3.05, 0.5, 1.8))               # the head wall
-    box(P, "ashlar", (-10.25, -4.7, 0.1), (0.5, 2.2, 1.8))                # the tail's west wall, past the mill's corner
-    box(P, "ashlar", (-7.55, -5.6, 0.1), (6.4, 0.4, 1.8))                 # the tail's north wall, x -10.5 .. -4.35
-    box(P, "ashlar", (-5.46, -3.8, 0.1), (1.72, 0.4, 1.8))                # its south wall, from the wing's end east
+    box(P, "ashlar", (-10.25, -4.0, 0.1), (0.5, 0.8, 1.8))                # the tail's west wall, past the mill's corner
+    box(P, "ashlar", (-7.55, -4.2, 0.1), (6.4, 0.4, 1.8))                 # the tail's north wall, x -10.5 .. -4.35
+    box(P, "ashlar", (-5.46, -2.4, 0.1), (1.72, 0.4, 1.8))                # its south wall, from the outer wall's end east
     # the bearings: a block let into the wall (the axle goes on into the mill) and a post with its block on the outer wall
     box(P, "ashlar", (-9.79, 0.0, WZ), (0.3, 1.0, 1.0))                   # face at -9.64 (the spokes turn at -9.55)
     cyl(P, "iron", (-9.66, 0.0, WZ), (-9.63, 0.0, WZ), 0.42, seg=12)      # its iron cap round the axle
@@ -687,7 +707,7 @@ def asset_mill():
     box(WP, "ashlar", (0.0, -2.6, -1.5), (17.0, 2.4, 1.0))
     for k in range(9):
         beam(WP, "timber", (-8 + 2 * k, 1.9, -0.2), (-8 + 2 * k, 1.9, 1.6), 0.3)       # the stop-log posts
-    box(WP, "ashlar", (-8.0, 0, 0.6), (2.0, 5.0, 2.6))                   # (1 Dec: 1.4 east, clear of the mill's wheel)
+    box(WP, "ashlar", (-8.0, 1.35, 0.6), (2.0, 2.3, 2.6))                # (1 Dec: 1.4 east, clear of the mill's wheel; its north half was across the tail)
     box(WP, "ashlar", (9.4, 0, 0.6), (2.0, 5.0, 2.6))
     # wheel: rim rings, spokes, buckets (an overshot wheel, 6.4 m across, 1.5 m wide), axle along Y
     R = 3.2
@@ -1298,16 +1318,8 @@ def asset_plinth():
     # the feet and the robe
     build_foot(Pf, -1, rnd, 10.5)
     build_foot(Pf, 1, rnd, 8.2)
-    # fallen: cornice stones, robe-lumps and broken blocks round the foot of the plinth, mostly on the front
-    for k in range(16):
-        a = rnd.uniform(0.0, math.tau)
-        d = rnd.uniform(19.5, 30.0)
-        x, y = math.cos(a) * d * 1.1, math.sin(a) * d * 0.9
-        if abs(x) < 5.0 and y < -12.0 and y > -40.0:
-            continue                                                       # keep the ramp's line clear
-        s = rnd.uniform(1.4, 3.6)
-        box(Pf, "ashlar" if k % 2 else "stone", (x, y, s * 0.25), (s * rnd.uniform(0.9, 1.6), s * rnd.uniform(0.7, 1.3), s * rnd.uniform(0.5, 0.9)),
-            yaw=rnd.random() * 6.28, pitch=rnd.uniform(-0.25, 0.25), roll=rnd.uniform(-0.25, 0.25))
+    # (what fell round its foot is the game's: realm_pois_hierarch.gd plinth() sets each block on the ground under it. Baked here at one
+    # height they hung over the falls' pool and lay buried in the hill)
     build_chains(Pt, rnd, None)
     build_ramp(Pt, Pt, rnd)
     base = finish(Pa, "PlinthBase", smooth_keys=())
