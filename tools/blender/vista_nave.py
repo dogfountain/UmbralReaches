@@ -744,6 +744,7 @@ def tower_stump():
     fx = cx - hw - 1.5
     for dy in (-3.4, 0.0, 3.4):
         cyl(P, "timber", (fx, cy + dy, -1.0), (fx, cy + dy, 22.0), 0.11, 0.09, seg=6)
+        beam(Pc, "stone", (fx, cy + dy, -1.0), (fx, cy + dy, 4.0), 0.24)            # its foot is solid (the boards are out of reach)
     for z in (3.0, 8.0, 13.0, 18.0):
         beam(P, "timber", (fx, cy - 3.8, z), (fx, cy + 3.8, z), 0.15)
         for dy in (-2.8, 0.0, 2.8):
@@ -782,6 +783,8 @@ def twin_footings():
     # the crane: a mast, a jib, braces, a treadwheel's frame, the rope and the block
     mx, my = cx + 0.5, cy + 5.6
     cyl(P, "timber", (mx, my, 0.0), (mx, my, 13.0), 0.3, 0.22, seg=8)
+    beam(Pc, "stone", (mx, my, 0.0), (mx, my, 13.0), 0.6)
+    box(Pc, "stone", (mx + 2.0, my, 2.4), (0.3, 4.4, 4.4))                          # the treadwheel
     beam(P, "timber", (mx, my, 12.4), (mx - 7.0, my + 2.5, 11.2), 0.28)
     beam(P, "timber", (mx, my, 12.4), (mx + 3.5, my - 0.6, 10.8), 0.24)
     beam(P, "timber", (mx, my, 7.0), (mx - 4.0, my + 1.4, 11.7), 0.18)
@@ -866,8 +869,10 @@ def fallen():
         k = r.random()
         if k < 0.45:
             s = r.uniform(0.5, 1.2)
-            M.block((x, y, -0.2 + s * 0.2), (s * r.uniform(1.0, 1.8), s * r.uniform(0.7, 1.1), s * 0.6), yaw=r.uniform(0, 3),
-                    pitch=r.uniform(-0.25, 0.25), roll=r.uniform(-0.25, 0.25), bevel=0.06, warp=0.03, rnd=r)
+            c, size = (x, y, -0.2 + s * 0.2), (s * r.uniform(1.0, 1.8), s * r.uniform(0.7, 1.1), s * 0.6)
+            turn = dict(yaw=r.uniform(0, 3), pitch=r.uniform(-0.25, 0.25), roll=r.uniform(-0.25, 0.25))
+            M.block(c, size, bevel=0.06, warp=0.03, rnd=r, **turn)
+            box(Pc, "stone", c, size, **turn)
         elif k < 0.75:
             # a fallen drum on its side
             a = r.uniform(0, math.pi)
@@ -883,6 +888,7 @@ def fallen():
                 for j in range(len(sec)):
                     q = [ra[j], ra[(j + 1) % len(sec)], rb[(j + 1) % len(sec)], rb[j]]
                     M.face(M.stone, q, c + d * ((q[0] - c).dot(d)), [M.tone(p, Vector((0, 0, 1)), 0.82, (1.0, 1.0, 0.95)) for p in q])
+            cyl(Pc, "stone", c - d * (ln * 0.5), c + d * (ln * 0.5), max(px for (px, py) in sec), seg=8)
             for ring_ in (rings[0], rings[-1]):
                 M.face(M.stone, list(ring_), c, [M.tone(p, Vector((0, 0, 1)), 0.82, (1.0, 1.0, 0.95)) for p in ring_])
         else:
@@ -901,6 +907,9 @@ def scaffold():
             x = xs * (PX - 1.6)
             cyl(P, "timber", (x, y + 1.4, -1.0), (x, y + 1.4, 13.5), 0.1, 0.08, seg=6)
             cyl(P, "timber", (x, y - 1.4, -1.0), (x, y - 1.4, 13.0), 0.1, 0.08, seg=6)
+            for dy in (-1.4, 1.4):
+                beam(Pc, "stone", (x, y + dy, -1.0), (x, y + dy, 13.0), 0.22)
+            box(Pc, "stone", (x + xs * 0.7, y + 1.4, 6.0), (0.4, 0.14, 12.0))          # the ladder's board
             for z in (3.0, 7.5, 12.0):
                 beam(P, "timber", (x, y - 1.5, z), (x, y + 1.5, z), 0.15)
                 for b_ in range(3):
