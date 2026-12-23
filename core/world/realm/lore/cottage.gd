@@ -38,6 +38,17 @@ static func build(L: RefCounted, site_name: String, c: Vector2, w: float, d: flo
 	var fy := gr.y + 0.15
 	L.site(site_name, rect, fy, fy - 0.3)
 	var xf := Transform3D(bas, Vector3(c.x, fy, c.y))
+	# the way in: the steps and the ground they come down to, as far as it is nobody else's, so no stone is set before the door later (a
+	# pilgrims' waystone stood at the foot of the Wrights')
+	var step := xf * Vector3(w * (0.36 - 0.5) * sc, 0, -d * 0.5 * sc)
+	var reach := 3.1 * sc
+	while reach > 1.0:
+		var foot := step + bas * Vector3(0, 0, -reach)
+		var way_in := Rect2(step.x, step.z, 0, 0).expand(Vector2(foot.x, foot.z)).grow(0.8)
+		if LK.clear_of(way_in, 0.3, [site_name]):
+			L.site(site_name + "_door", way_in, minf(L.g(step.x, step.z), L.g(foot.x, foot.z)))
+			break
+		reach -= 0.5
 	var ruined := state == "ruin" or state == "burned"
 	var stone := "lore_rubble" if walls == "lore_rubble" else "lore_tstone"
 	if MODELLED.has(site_name):
@@ -228,7 +239,10 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 			var inward: Vector3 = wn[1]
 			var mouth: Vector3 = xf * (pc - inward * 0.2)
 			Interiors.shaft(L.holder, "CotTrail_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], mouth, bas * (-inward) + Vector3(0.0, -0.55, 0.0), Color(1.0, 0.58, 0.24), 0.85, 9.5, 20.0)
-			L.light("CotGlow_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], xf * (pc - inward * 0.6), Color(1.0, 0.58, 0.26), 0.42, 3.6)
+		# a glow a wall, not a window: the front has its own (MaudWindow, hearthward.gd), the back's two share one (four of them had
+		# spent the lore's lights before Corvin's lamp and the Waiting Field's were built)
+		L.light("CotGlow_back", xf * Vector3(0, 1.4, hd + 0.4), Color(1.0, 0.58, 0.26), 0.5, 4.6)
+		L.light("CotGlow_side", xf * Vector3(-hw - 0.4, 1.4, 0), Color(1.0, 0.58, 0.26), 0.42, 3.6)
 		var top := 2.6 + d * 0.5 * 0.95 + (1.55 if roof != "slate" else 1.05)
 		var smoke := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 10, "life": 4.5, "speed": Vector2(0.25, 0.5), "size": 0.55, "gravity": -0.12, "radius": 0.1, "additive": false, "spread": 12.0})
 		if smoke:
@@ -240,13 +254,9 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 		var wb := _butt_at(xf, hw, hd)
 		wb.y = L.g(wb.x, wb.z)
 		L.barrel(L.p, wb, 1.0 + 0.25 * (sc - 1.0) / 0.45, false, rng.randf() * TAU)
-		for row in 2:
-			for i in 5 - row:
-				var lq := xf * Vector3(-hw - 0.35, 0.12 + 0.2 * float(row), -hd + 0.9 + 0.22 * float(i) + 0.11 * float(row))
-				var cm := CreatureMesh.new(rng.randi())
-				cm.tube(PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0)]), PackedFloat32Array([0.1, 0.1]), 7, Color(0.75, 0.65, 0.55), 0.0, 0.12)
-				LK.organic(L.p, "lore_beam", cm.commit(), Transform3D(bas * Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, rng.randf() * TAU), lq))
-		LK.col_box(L.p, xf * Vector3(-hw - 0.35, 0.25, -hd + 1.4), Vector3(0.5, 0.5, 1.2), bas)
+		for _i in 9:                  # (the draws of the log pile that hung on the gable: each house has a modelled one, hearthward_square.gd)
+			rng.randi()
+			rng.randf()
 	_door_stair(L, xf, bas, w, hw, hd, fy, stone)
 	return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
 
@@ -312,12 +322,24 @@ static func _wall(L: RefCounted, xf: Transform3D, key: String, a: Vector3, b: Ve
 			var dip := clampf(0.5 + 0.5 * sin(u * 5.0 + phase) + rng.randf_range(-0.2, 0.2), 0.0, 1.0)
 			var edge := 1.0 - 0.6 * minf(u, 1.0 - u) * 2.0          # corners stand taller
 			heights.append(h * (1.0 - ruin * dip * (1.0 - edge * 0.45)) + rng.randf_range(-0.1, 0.1))
+	# an opening whose wall stands well over it all the way across still has its lintel; over any other the wall has come down (a
+	# strip of it was left, blocks in the air across the doorway)
+	var holds: Array[bool] = []
+	for o: Dictionary in openings:
+		var ok := true
+		for i in n:
+			var cx := length * (float(i) + 0.5) / float(n)
+			if absf(cx - float(o.at)) < float(o.w) * 0.5 + 0.3 and heights[i] < float(o.top) + 0.25:
+				ok = false
+		holds.append(ok)
+	var gone := OssKit.new()                    # (what stood over those, built and dropped: the landmark's random stream stays as it was)
 	for i in n:
 		var x0 := length * float(i) / float(n)
 		var x1 := length * float(i + 1) / float(n)
 		var top: float = heights[i]
 		var spans: Array = [[x0, x1, 0.0, top]]
-		for o: Dictionary in openings:
+		for oi in openings.size():
+			var o: Dictionary = openings[oi]
 			var ox0: float = float(o.at) - float(o.w) * 0.5
 			var ox1: float = float(o.at) + float(o.w) * 0.5
 			var out: Array = []
@@ -335,7 +357,7 @@ static func _wall(L: RefCounted, xf: Transform3D, key: String, a: Vector3, b: Ve
 				var m1 := minf(s1, ox1)
 				out.append([m0, m1, 0.0, minf(float(o.sill), top)])
 				if top > float(o.top) + 0.05:
-					out.append([m0, m1, float(o.top), top])
+					out.append([m0, m1, float(o.top), top, holds[oi]])
 			spans = out
 		for sp: Array in spans:
 			var s0: float = sp[0]
@@ -345,16 +367,14 @@ static func _wall(L: RefCounted, xf: Transform3D, key: String, a: Vector3, b: Ve
 			if s1 - s0 < 0.02 or y1 - y0 < 0.02:
 				continue
 			var cl := a + along * ((s0 + s1) * 0.5) + Vector3.UP * ((y0 + y1) * 0.5) + inward * (t * 0.5)
-			k.box(key, xf * cl, Vector3(s1 - s0 + 0.004, y1 - y0, t), wb, true, shade * rng.randf_range(0.92, 1.0))
+			var into: OssKit = k if sp.size() < 5 or sp[4] else gone
+			into.box(key, xf * cl, Vector3(s1 - s0 + 0.004, y1 - y0, t), wb, true, shade * rng.randf_range(0.92, 1.0))
 			if ruin > 0.0 and absf(y1 - top) < 0.001 and s1 - s0 > 0.3:
-				k.broken_crown(key, xf * (cl + Vector3.UP * ((y1 - y0) * 0.5)), wb, s1 - s0, t, rng, shade)
-	for o: Dictionary in openings:
+				into.broken_crown(key, xf * (cl + Vector3.UP * ((y1 - y0) * 0.5)), wb, s1 - s0, t, rng, shade)
+	for oi in openings.size():
+		var o: Dictionary = openings[oi]
 		var mid := a + along * float(o.at)
-		var top_ok := true
-		for i in n:
-			var cx := length * (float(i) + 0.5) / float(n)
-			if absf(cx - float(o.at)) < float(o.w) * 0.5 + 0.3 and heights[i] < float(o.top) + 0.25:
-				top_ok = false
+		var top_ok := holds[oi]
 		var beam := "lore_char" if state == "burned" else "lore_beam"
 		if top_ok:
 			k.box(beam, xf * (mid + Vector3.UP * (float(o.top) + 0.1) + inward * (t * 0.5)), Vector3(float(o.w) + 0.5, 0.2, t + 0.04), wb, false, 0.75)

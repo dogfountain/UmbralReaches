@@ -36,8 +36,8 @@ static func build(parent: Node) -> void:
 		k.box("lore_tstone", Vector3(kq.x, (fy + kb) * 0.5, kq.z), Vector3(0.95, fy - kb, 0.5), Basis(Vector3.UP, -a + PI * 0.5), true, rng.randf_range(0.78, 0.92))
 	var fl := CreatureMesh.new(71)
 	var deep := fy - gr.x + 0.5
-	fl.tube(PackedVector3Array([Vector3(0, -deep, 0), Vector3(0, 0.0, 0)]), PackedFloat32Array([2.4, 2.4]), 24, Color(0.85, 0.85, 0.85), 0.0, 0.0, 0.0, Vector2.ONE)
-	LK.organic(k, "lore_tstone", fl.commit(), Transform3D(Basis.IDENTITY, at + Vector3.DOWN * 0.04), true)
+	fl.tube(PackedVector3Array([Vector3(0, -deep, 0), Vector3(0, 0.0, 0)]), PackedFloat32Array([2.4, 2.4]), 24, Color(0.85, 0.85, 0.85), 0.0, 0.0, 0.0, Vector2.ONE, 0.0, true)
+	LK.organic(k, "lore_tstone", fl.commit(), Transform3D(Basis.IDENTITY, at + Vector3.DOWN * 0.01), true)      # (a finger under the kerb's top)
 	k.foundation("lore_tstone", Vector2(C.x - 1.8, C.y - 1.8), Vector2(C.x + 1.8, C.y + 1.8), fy - 0.06, gr.x)
 	# the lone doorframe: jambs, lintel, a sill; the door stands open on its hinges
 	var dc := at + b * Vector3(0, 0, 0.4)
@@ -59,14 +59,14 @@ static func build(parent: Node) -> void:
 		var a2 := yaw + PI * 0.5 + (float(i) - 2.0) * 0.55
 		k.candle_cluster(at + Vector3(sin(a2) * -1.7, 0.0, cos(a2) * -1.7), 3, 0.15, rng)
 	# offerings: cloth bundles, bowls, a small shoe, ribbons on stakes
+	var bowl := LK.vessel(PackedVector2Array([Vector2(0.06, 0.0), Vector2(0.11, 0.07), Vector2(0.12, 0.1), Vector2(0.1, 0.1), Vector2(0.07, 0.04), Vector2(0.0, 0.03)]), 10, Color(0.8, 0.7, 0.6))
 	for i in 7:
 		var a3 := rng.randf() * TAU
 		var q := at + Vector3(cos(a3) * rng.randf_range(0.9, 1.9), 0.06, sin(a3) * rng.randf_range(0.9, 1.9))
 		var cm := CreatureMesh.new(rng.randi())
 		var col := [Color(0.7, 0.25, 0.22), Color(0.55, 0.5, 0.42), Color(0.35, 0.4, 0.55), Color(0.75, 0.68, 0.5)][i % 4] as Color
 		if i % 3 == 0:
-			cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.07, 0), Vector3(0, 0.1, 0)]), PackedFloat32Array([0.06, 0.11, 0.12]), 10, Color(0.8, 0.7, 0.6), 0.0, 0.05)
-			LK.organic(p, "lore_tstone", cm.commit(), Transform3D(Basis.IDENTITY, q))
+			LK.organic(p, "lore_tstone", bowl, Transform3D(Basis.IDENTITY, q + Vector3.DOWN * 0.07))
 		elif i == 4:
 			cm.blob(Vector3.ZERO, Vector3(0.05, 0.045, 0.1), Basis.IDENTITY, Color(0.45, 0.3, 0.22), 0.0, 0.1, 0.0, 4, 8)
 			cm.blob(Vector3(0, 0.05, 0.05), Vector3(0.04, 0.04, 0.04), Basis.IDENTITY, Color(0.45, 0.3, 0.22), 0.0, 0.1, 0.0, 4, 6)
