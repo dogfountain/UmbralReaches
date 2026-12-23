@@ -21,7 +21,6 @@ const GradeHdr := preload("res://world/post/grade_hdr.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
 var _lights: Array[Light3D] = []
-var _applied_size_index := -1
 var _boot_t0 := 0
 
 
@@ -37,7 +36,7 @@ func _ready() -> void:
 	Events.player_hurt.connect(_on_player_hurt)
 	get_window().size_changed.connect(_on_window_resized)
 	Settings.changed.connect(_apply_settings)
-	if OS.has_feature("template"):
+	if _is_game():
 		_held_watch = Timer.new()
 		_held_watch.name = "HeldWatch"
 		_held_watch.wait_time = 0.25
@@ -74,7 +73,7 @@ func _log_first_frame() -> void:
 
 
 func _diag_later() -> void:
-	if not OS.is_debug_build() and "--diag" not in OS.get_cmdline_user_args():
+	if "--diag" not in OS.get_cmdline_user_args() and not dev_keys():      # (the packed app is a debug build: it ran at every launch)
 		return
 	var tree := get_tree()
 	if tree == null:
@@ -235,36 +234,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_quick_scale_step = (_quick_scale_step + 1) % QUICK_SCALES.size()
 		Settings.render_scale = QUICK_SCALES[_quick_scale_step]
 		Settings.apply()
-	elif event.is_action_pressed("fullscreen") or is_mac_fullscreen(event):
-		Settings.fullscreen = not Settings.fullscreen
-		Settings.apply()
-
-
-## Ctrl + Cmd + F, a Mac's own fullscreen chord (an Apple keyboard's F11 shows the desktop). Not an InputMap binding: the
-## Controls page names one key per action, and F alone is the Ward, so the press lets go of what the chord's F fired.
-static func is_mac_fullscreen(event: InputEvent) -> bool:
-	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo or k.physical_keycode != KEY_F or not k.ctrl_pressed or not k.meta_pressed:
-		return false
-	for a: StringName in InputMap.get_actions():
-		if a != &"fullscreen" and not String(a).begins_with("ui_") and k.is_action(a):
-			Input.action_release(a)
-	return true
 
 
 func _apply_settings() -> void:
-	var w := get_window()
-	if _moving_screen:
-		return                      # _move_to_screen re-applies everything once the window lands
-	if _wants_other_screen():
-		_move_to_screen(Settings.monitor)
+	if Settings.moving_screen:
+		return                      # the move re-applies everything once the window lands
+	if Settings.wants_other_screen():
+		await Settings.move_to_screen(Settings.monitor)
+		_apply_settings()
 		return
-	var want_mode := Window.MODE_FULLSCREEN if Settings.fullscreen else Window.MODE_WINDOWED
-	if w.mode != want_mode:
-		w.mode = want_mode
-	if not Settings.fullscreen and Settings.window_size_index != _applied_size_index:
-		w.size = Settings.WINDOW_SIZES[clampi(Settings.window_size_index, 0, Settings.WINDOW_SIZES.size() - 1)]
-	_applied_size_index = Settings.window_size_index
+	Settings.apply_window(get_window())
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Settings.vsync else DisplayServer.VSYNC_DISABLED)
 	_apply_output()
 	_apply_render_scale()
@@ -312,7 +291,8 @@ func _apply_grade_path() -> void:
 
 ## The frame cap: the player's own, or a low one while the game is not in front (behind other windows: BACK_FPS;
 ## minimized: HIDDEN_FPS). Unfocused it rendered at the full refresh rate and burned the CPU, the GPU and the battery
-## for nobody. The shipped game only (a template build): dev runs and the tests' windows are often unfocused.
+## for nobody. Not for a --dev run or the tests (their windows are often unfocused): Luke's app is the editor binary, so
+## "template" would leave him out (settings_menu.gd _may_auto_pause).
 const BACK_FPS := 30
 const HIDDEN_FPS := 10
 const HELD_FPS := 60                     ## paused (menus, the map, the character screen) or under the loading cover: the
@@ -330,9 +310,16 @@ func _watch_held() -> void:
 		Engine.max_fps = _fps_cap()
 
 
+func _is_game() -> bool:
+	if "--dev" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
+		return false
+	var scene := get_tree().current_scene
+	return scene == null or not scene.scene_file_path.begins_with("res://zz/")
+
+
 func _fps_cap() -> int:
 	var own := Settings.effective_max_fps()
-	if not OS.has_feature("template") or (_focused and not _held):
+	if not _is_game() or (_focused and not _held):
 		return own
 	var low := HELD_FPS
 	if not _focused:
@@ -372,40 +359,6 @@ func _on_window_resized() -> void:
 	_apply_output()
 	_apply_render_scale()
 	Engine.max_fps = _fps_cap()   # a new screen may have another refresh rate
-
-
-# --- monitors ------------------------------------------------------------------------------------
-
-var _moving_screen := false
-var _screen_tried := -1        # one move per choice: if the OS refuses, don't retry every apply
-
-
-func _wants_other_screen() -> bool:
-	if DisplayServer.get_name() == "headless":
-		return false
-	var m := Settings.monitor
-	if m != _screen_tried:
-		_screen_tried = -1
-	return m >= 0 and m != _screen_tried and m < DisplayServer.get_screen_count() and DisplayServer.window_get_current_screen() != m
-
-
-## macOS will not move a fullscreen window between displays: leave fullscreen, move (centred),
-## then go back, a couple of frames apart so each change lands before the next.
-func _move_to_screen(m: int) -> void:
-	_moving_screen = true
-	_screen_tried = m
-	var w := get_window()
-	if w.mode != Window.MODE_WINDOWED:
-		w.mode = Window.MODE_WINDOWED
-		for _i in 3:
-			await get_tree().process_frame
-	w.current_screen = m
-	var area := DisplayServer.screen_get_usable_rect(m)
-	w.position = area.position + (area.size - w.size) / 2
-	for _i in 2:
-		await get_tree().process_frame
-	_moving_screen = false
-	_apply_settings()
 
 
 # --- output resolution ----------------------------------------------------------------------------
