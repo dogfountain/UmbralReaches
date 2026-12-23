@@ -64,7 +64,7 @@ def titan(mirror, variant="spear", raid=""):
     L.mason_begin(81 if not mirror else 82)
     # the plinth (the kit's 6.4 m block to 1.7 and its 5.4 m slab to 2.05), coursed, with a moulded top
     for (a, b) in (((-2.6, -3.2), (-2.6, 3.2)), ((2.6, 3.2), (2.6, -3.2)), ((3.2, -2.6), (-3.2, -2.6)), ((-3.2, 2.6), (3.2, 2.6))):
-        L.wall_run(P, None, "ashlar", a, b, -1.2, 2.9, 1.2, lambda u, v: True, rnd, ch=0.62, col=False, blk=(1.0, 1.9), faces=(1,))
+        L.wall_run(P, None, "ashlar", a, b, -1.2, 2.82, 1.2, lambda u, v: True, rnd, ch=0.62, col=False, blk=(1.0, 1.9), faces=(1,))
     L.dbox(P, "ashlar", (0.0, 0.0, 1.85), (5.6, 5.6, 0.4), bevel=0.1)
     L.dbox(P, "ashlar", (0.0, 0.0, 1.62), (6.7, 6.7, 0.22), bevel=0.06)
     # sabatons under the hem, the surcoat skirt to the belt (the kit's body box 3.8 x 9 x 3.2 from 2 to 11)
@@ -145,14 +145,11 @@ def titan(mirror, variant="spear", raid=""):
             beam(P, "timber", hand + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 5.9)),
                  hand + Vector((math.cos(a) * 0.08, math.sin(a) * 0.08, 6.25 + 0.2 * (k % 3))), 0.07)       # the splinters
         cyl(P, "iron", hand + Vector((0, 0, 2.0)), hand + Vector((0, 0, 2.3)), 0.29, 0.27, seg=8)
-        # (1 Dec: it hung 7 m out past the plinth at shin height) the butt rests on the plinth's front edge, the head on the ground
-        # (2 Dec: the blade's point still stood 0.2-0.6 m over the ground: the slope now set so the point bites the ground at -0.05,
-        # the leaf blade laid flat to it)
-        lie_a = Vector((-sx * 1.4, -2.7, 2.05 + 0.23))
-        span = 7.47 + 2.4                                     # the shaft, then the blade, along one line
-        sin_t = (lie_a.z + 0.05) / span
-        d = Vector((sx * 0.55, -0.83, 0.0)).normalized() * math.sqrt(1.0 - sin_t * sin_t) + Vector((0, 0, -sin_t))
-        lie_b = lie_a + d * 7.47
+        # what is left of its head end lies on the plinth's front ledge (whole, it reached 10 m out: right on level ground only, and
+        # the gate's hill falls 3-4 m there)
+        lie_a = Vector((-sx * 2.4, -2.45, 2.05 + 0.23))
+        d = Vector((sx, 0.0, 0.0))
+        lie_b = lie_a + d * 2.5
         cyl(P, "timber", lie_a, lie_b, 0.23, 0.2, seg=8)
         blade = [section(0.0, 0.0, 0.0, 0.42 * math.sin(math.pi * (0.15 + 0.85 * t)) + 0.03, 0.1 * (1.0 - t) + 0.02, 8, 2.0) for t in (0.0, 0.25, 0.55, 0.85, 1.0)]
         R = Vector((0, 0, 1)).rotation_difference(d).to_matrix()

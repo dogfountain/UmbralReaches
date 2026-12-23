@@ -427,22 +427,35 @@ def climb_stair(P, rnd):
         zt = 6.0 + rise * (i + 1)
         c = p0 + d * (tread * (i + 0.5))
         L.dbox(P, "ashlar", (c.x + rnd.uniform(-0.02, 0.02), c.y, zt - 0.07), (1.86, tread * 1.04, 0.14), bevel=0.025)
+    # its underside closed, and carried: a soffit course under the whole mass, three stepped corbels out of the shaft's wall
+    y = 4.9
+    while y > -4.95:
+        w = min(rnd.uniform(0.9, 1.5), y + 5.0)
+        L.dbox(P, "ashlar", (4.6, y - w * 0.5, 5.55), (1.84, w * 0.98, 0.2), bevel=0.04)
+        y -= w
+    for cy in (2.0, 0.1, -1.8):
+        for k, reach in enumerate((2.1, 1.5, 0.9)):
+            L.dbox(P, "ashlar", (3.3 + reach * 0.5, cy, 5.25 - 0.4 * k), (reach, 0.72 - 0.06 * k, 0.39), bevel=0.05)
     # the deck: planks on two stone beams, the platform at the stair's head; a ring of hearth stones
     for yy in (-2.4, 2.4):
         L.dbox(P, "ashlar", (0.0, yy, 11.45), (5.2, 0.6, 0.5), bevel=0.06, warp=0.02)
-    for (cx, cy, sx, sy) in ((0.0, 0.0, 5.2, 4.4), (3.9, -2.4, 3.2, 5.2)):
+    # (the deck, the gangway beside the flight, wider past the deck, the landing past the stair's head: climbs.gd's boxes. Boards over the
+    # flight's upper third left 0.9 m of head room, and nobody reached the fire and the chest)
+    for (cx, cy, sx, sy) in ((0.0, 0.0, 5.2, 4.4), (3.1, -1.0, 1.0, 2.4), (2.75, -3.6, 1.7, 2.8), (3.7, -5.8, 3.6, 1.6)):
         n_pl = int(sx / 0.28)
         for j in range(n_pl):
             xx = cx - sx * 0.5 + (j + 0.5) * sx / n_pl
             if rnd.random() < 0.06:
                 continue                                    # a board gone
-            box(P, "timber", (xx, cy + rnd.uniform(-0.03, 0.03), 11.85 + rnd.uniform(-0.01, 0.01)), (sx / n_pl * 0.93, sy * rnd.uniform(0.96, 1.0), 0.12),
+            box(P, "timber", (xx, cy + rnd.uniform(-0.03, 0.03), 11.94 + rnd.uniform(-0.01, 0.01)), (sx / n_pl * 0.93, sy * rnd.uniform(0.96, 1.0), 0.12),
                 yaw=rnd.uniform(-0.01, 0.01))
         for yy in (cy - sy * 0.5 + 0.3, cy + sy * 0.5 - 0.3):
-            beam(P, "timber", (cx - sx * 0.5, yy, 11.73), (cx + sx * 0.5, yy, 11.73), 0.18, 0.14)
+            beam(P, "timber", (cx - sx * 0.5, yy, 11.81), (cx + sx * 0.5, yy, 11.81), 0.18, 0.14)
+    for (sx, y0, z0) in ((2.2, -3.4, 8.0), (3.2, -3.4, 7.6), (5.2, -5.0, 9.4)):       # struts under the landing
+        beam(P, "timber", (sx, y0, z0), (sx, -6.3, 11.74), 0.17, 0.15)
     for j in range(6):
         a = math.tau * j / 6.0
-        L.dbox(P, "ashlar", (math.cos(a) * 1.2, -(math.sin(a) * 1.2 + 0.2), 12.2), (0.5, 0.4, 0.35), yaw=-a, bevel=0.06, warp=0.02)
+        L.dbox(P, "ashlar", (math.cos(a) * 1.2, -(math.sin(a) * 1.2 + 0.2), 12.15), (0.5, 0.4, 0.35), yaw=-a, bevel=0.06, warp=0.02)
 
 
 def climb_far():
@@ -464,6 +477,7 @@ def climb_far():
         box(Pf, "stone", (px, py, 2.9), (0.8, 0.8, 5.8))
     box(Pf, "stone", (4.6, 0.0, 9.0), (1.9, 9.9, 6.0))                                   # the second flight's mass up the east face
     box(Pf, "stone", (0.0, 0.0, 11.75), (5.4, 4.6, 0.5))                                 # the deck
+    box(Pf, "stone", (3.7, -5.8, 11.8), (3.6, 1.6, 0.3))                                 # its landing past the stair's head
     objs = finish(Pf, "ClimbFar")
     for o in objs:
         o.name = "ClimbFar__far"

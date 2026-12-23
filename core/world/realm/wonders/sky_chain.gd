@@ -41,6 +41,7 @@ var geo: Dictionary = {}
 var frames: Array = []
 var report: Array[String] = []
 var _audit: Array[String] = []
+var _auditing := OS.get_cmdline_user_args().has("--wonder-audit")
 var _last_hit := ""
 var _temp: Array[Node] = []
 var _cols: Array[AABB] = []
@@ -67,7 +68,7 @@ func _build(root: Node) -> void:
 	host.name = "RealmSkyChain"
 	root.add_child(host)
 	_sites()
-	if OS.get_cmdline_user_args().has("--wonder-audit"):      # what the chain's masses touch: a printed line, and seconds of every load
+	if _auditing:                                             # what the chain's masses touch: a printed line, and seconds of every load
 		await _collect_instances(root)
 		_stand_ins(root)
 		await root.get_tree().physics_frame
@@ -203,7 +204,7 @@ func _clear(xf: Transform3D, size: Vector3, grow := 0.2) -> bool:
 
 
 func _check(label: String, lo: Vector3, hi: Vector3, grow := 0.2) -> void:
-	if not _clear(Transform3D(Basis.IDENTITY, (lo + hi) * 0.5), hi - lo, grow):
+	if _auditing and not _clear(Transform3D(Basis.IDENTITY, (lo + hi) * 0.5), hi - lo, grow):
 		_audit.append("%s touches %s" % [label, _last_hit])
 
 
@@ -476,7 +477,7 @@ func _chain() -> void:
 	iron.rim = 0.7
 	iron.rim_tint = 0.5
 	var groups: Dictionary = {}
-	var link_faces: Dictionary = {}
+	var link_faces := PackedVector3Array()
 	var coll_faces := PackedVector3Array()
 	for k in frames.size():
 		var f: Dictionary = frames[k]
@@ -496,12 +497,11 @@ func _chain() -> void:
 		if not groups.has(key):
 			groups[key] = []
 		(groups[key] as Array).append(xf)
-		if k < HI_LINKS and _meshes.has(key):
-			if not link_faces.has(key):                           # (W42: read from the renderer once a link mesh, not once a link)
-				link_faces[key] = (_meshes[key] as Mesh).get_faces()
-			var fc: PackedVector3Array = link_faces[key]
-			for i in fc.size():
-				coll_faces.append(xf * fc[i])
+		if k < HI_LINKS and _meshes.has("SkyChainLinkLo"):         # what is stood on is the plain link; the hammered one is only seen
+			if link_faces.is_empty():                             # (W42: read from the renderer once, not once a link)
+				link_faces = (_meshes["SkyChainLinkLo"] as Mesh).get_faces()
+			for fv: Vector3 in link_faces:
+				coll_faces.append(xf * fv)
 			_check("link %d" % k, xf.origin - Vector3.ONE * 2.2, xf.origin + Vector3.ONE * 2.2, 0.0)
 	var far := ShaderMaterial.new()
 	far.shader = FAR_SHADER
