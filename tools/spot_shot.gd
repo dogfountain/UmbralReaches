@@ -166,7 +166,7 @@ func _target(spec: String) -> Variant:
 		for n in get_tree().root.find_children("Flora_*_s", "MultiMeshInstance3D", true, false):
 			var mmi := n as MultiMeshInstance3D
 			var sm := mmi.material_override as ShaderMaterial
-			if sm == null or not mmi.has_meta(&"authored"):
+			if sm == null:
 				continue
 			var band: Vector4 = sm.get_shader_parameter(&"lod_band")
 			var buf: PackedFloat32Array = mmi.multimesh.get_meta("cpu_buffer", PackedFloat32Array())

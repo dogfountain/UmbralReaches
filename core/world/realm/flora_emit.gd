@@ -32,7 +32,7 @@ const STYLE := {
 	"roots": [80.0, false, 3.0, 1.5],
 	"stone": [80.0, false, 1.2, 1.0],                                  # stones in the turf (_place_stones)
 	"oak": [0.0, true, 3.5, 0.0], "birch": [0.0, true, 3.0, 0.0], "pine": [0.0, true, 3.0, 0.0],
-	"willow": [0.0, true, 3.0, 0.0], "snag": [0.0, true, 3.0, 0.0], "sapling": [140.0, false, 3.0, 1.5],
+	"willow": [0.0, true, 3.0, 0.0], "snag": [0.0, true, 3.0, 0.0], "sapling": [0.0, true, 3.0, 1.5],
 	"fruit": [0.0, true, 3.0, 0.0], "cypress": [0.0, true, 3.0, 0.0], "yew": [0.0, true, 3.5, 0.0], "windtree": [0.0, true, 3.0, 0.0],
 	"gorse": [110.0, false, 3.0, 1.2], "deadbush": [100.0, false, 3.0, 1.2], "ashdrift": [34.0, false, 2.0, 0.8],
 	"cinders": [30.0, false, 2.5, 0.8], "lily": [70.0, false, 1.0, 0.5], "scaffold": [90.0, false, 3.0, 2.0],
@@ -64,6 +64,9 @@ const DETAIL_DENSITY := [0.6, 1.0, 1.0]
 # (26 Nov, Luke: "flora distance can drop ... slightly": every level x0.8. At native 1440 Cinematic the undergrowth's
 # range was worth 0.60 ms at x0.65 (perf_tour --attrib, Fallowmere); the per-plant fade at the edge stays, so no line shows)
 const DETAIL_RANGE := [0.64, 0.8, 0.9]
+## Drawn whole at every level and in every fight: they are solid (_batch's bodies), and a hidden one was a wall of thin air. (The trees
+## and saplings are not undergrowth: never thinned.)
+const SOLID := ["stone", "log", "stump", "roots"]
 const FIGHT_DENSITY := 0.6             ## boss fights: share of the undergrowth drawn
 const FIGHT_RANGE := 0.5               ## boss fights: undergrowth draw range scale
 
@@ -217,7 +220,9 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, authored)
 			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
 			# saplings too (only the trunk's core cylinder below was solid: the roots and limbs round it walked through)
-			if TreeBody.is_tree(id) and not (d.get("col", []) as Array).is_empty():
+			# and a log's bent stem (FloraAssets._stem)
+			var wood := not (d.get("col", []) as Array).is_empty()
+			if wood and (TreeBody.is_tree(id) or (sp == "log" and not PropSolids.off())):
 				var tb := _body(ch, bodies, key)
 				for i in n:
 					var o := i * 16
@@ -239,24 +244,16 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					cs.shape = TreeBody.cylinder(minf(rb.size.x, rb.size.z) * sc * 0.3, top)
 					cs.position = Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + _basis_at(buf, o) * Vector3(rb.get_center().x, 0.0, rb.get_center().z) + Vector3.UP * top * 0.5
 					rbody.add_child(cs)
-			# collision: tall trunks, logs, stumps
+			# collision: tall trunks, stumps, a log with no stem of its own
 			var solid_r: float = d.r
-			if solid_r > 0.0 and ((tall and float(d.h) > 4.0) or sp == "log" or sp == "stump"):
+			if solid_r > 0.0 and ((tall and float(d.h) > 4.0) or (sp == "log" and (not wood or PropSolids.off())) or sp == "stump"):
 				var body := _body(ch, bodies, key)
 				for i in n:
 					var o := i * 16
 					var sc := Vector3(buf[o], buf[o + 4], buf[o + 8]).length()
 					var org := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
 					var cs := CollisionShape3D.new()
-					if sp == "log" and d.solid != null and not PropSolids.off():
-						# the drawn trunk's own box (1 Dec, the collide audit: the spread-sized box held about half of each log)
-						# (the trunk's thickness high, not the box's: a branch stub standing up is no wall)
-						var ab: AABB = (d.solid as Mesh).get_aabb()
-						var bas := _basis_at(buf, o)
-						var lh := minf(ab.size.y, solid_r * 1.8) * sc
-						cs.shape = TreeBody.box(Vector3(ab.size.x * sc, lh, ab.size.z * sc))
-						cs.transform = Transform3D(bas.orthonormalized(), org + bas * Vector3(ab.get_center().x, 0.0, ab.get_center().z) + bas.y.normalized() * lh * 0.5)
-					elif sp == "log":
+					if sp == "log":
 						cs.shape = TreeBody.box(Vector3(float(d.spread) * 2.0 * sc, solid_r * 1.6 * sc, solid_r * 1.6 * sc))     # shared by size (tree_body.gd)
 						var bas := _basis_at(buf, o)
 						cs.transform = Transform3D(bas.orthonormalized(), org + bas.y.normalized() * solid_r * 0.55 * sc)
@@ -392,8 +389,7 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 	mm.mesh = mesh
 	mm.instance_count = n
 	mm.buffer = buf
-	if tag != "stone":
-		mm.set_meta("cpu_buffer", buf)      # (the stones in the turf are not cleared by the editors)
+	mm.set_meta("cpu_buffer", buf)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = nm
 	# Static: nothing here ever moves. A MultiMesh entering the tree with the project's physics interpolation on makes the
@@ -402,8 +398,6 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mmi.multimesh = mm
 	mmi.set_meta("site_owned", true)        # placed clear of sites already: cull_scatter skips it
-	if authored:
-		mmi.set_meta(&"authored", true)      # a Blender kind: its LOD chain is its own (flora_fight.gd leaves its middle LODs' ranges)
 	var sp: String = info[0]
 	var tall: bool = info[2]
 	if tag == "stone":
@@ -440,7 +434,9 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		var b := rb * rk
 		var e := re * rk if re > 0.0 else far_end
 		var band := Vector4(maxf(b - LOD_BAND, 0.0), b, e - (LOD_BAND if re > 0.0 else 20.0), e)
-		mmi.material_override = FloraAssets.ranged_lod(mesh.surface_get_material(0), band)
+		var ab := mesh.get_aabb()
+		var crown := Vector2(ab.get_center().y, maxf(ab.size.x, ab.size.z) * 0.4) if tag == "c" else Vector2.ZERO      # (0.4: nine leaves in ten)
+		mmi.material_override = FloraAssets.ranged_lod(mesh.surface_get_material(0), band, crown)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi.visibility_range_begin = maxf(0.0, band.x - reach)
 		mmi.visibility_range_begin_margin = 0.0
@@ -570,7 +566,7 @@ static func detail_one(mmi: Object, d: int, dens: float, rng: float) -> void:
 	var tall: bool = f[2]
 	var re: float = f[3]
 	if not tall:
-		if f[0] != "stone" or PropSolids.off():         # (the stones are solid now: thinned, a hidden one was a wall of thin air)
+		if not f[0] in SOLID or PropSolids.off():
 			mmi.multimesh.visible_instance_count = -1 if dens >= 1.0 else mini(mmi.multimesh.instance_count, maxi(1, int(round(float(f[4]) * dens))))
 		if re > 0.0:
 			_set_range(mmi, String(f[1]), re * rng)

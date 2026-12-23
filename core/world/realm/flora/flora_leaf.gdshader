@@ -48,8 +48,11 @@ uniform bool impostor = false;
 // only once the moon's shadow has faded to nothing there. It was a fixed 40 / 8: a crown shrank to its root between 32 and 40 m
 // while the moon's shadow was still whole to 35 m (44 m reach, fading from 80 %), so a tree's shadow grew out of its trunk as the
 // wanderer came near instead of fading in (Luke, 27 Nov: "trees only did shadows for a short distance and didn't fade, but jumped").
+// (Measured to where the crown's shadow lies, not to the trunk: a big oak's crown is 25 m up and 25 m across, so it shades ground
+// 25 m down-moon of a root that was itself past the cut, and its shadow came out of nothing over the wanderer.)
 global uniform float flora_shadow_end;
 uniform float shadow_fall = 4.0;
+uniform vec2 crown = vec2(0.0);          // the crown's middle over the root and its radius, in the mesh's own metres (FloraAssets.ranged_lod); 0: from the root
 // undergrowth thinning (bushes: flora_emit.gd) and a crown's own dithered distance fade (0 = off)
 uniform float fade_end = 0.0;                  // (per material: FloraAssets.ranged; scaled by the eased global below)
 global uniform float flora_range_k;
@@ -84,7 +87,14 @@ void vertex() {
 	if (IN_SHADOW_PASS && !impostor && !collapsed) {
 		// 26 Nov (the 144 fps order): a card far from the camera stops casting into a shadow map (shrunk to its tree's root over the last
 		// shadow_fall metres: nothing is rasterised; the trunks still cast). Past the moon's reach, where its shadow is gone (see above).
-		float sk = 1.0 - smoothstep(flora_shadow_end - shadow_fall, flora_shadow_end, flora_lod_dist(org));
+		vec3 land = org;
+		float across = 0.0;
+		if (crown.y > 0.0) {
+			vec3 m = normalize(moon_dir_w);
+			land.xz -= m.xz * (crown.x * length(MODEL_MATRIX[1].xyz) / max(m.y, 0.3));
+			across = crown.y * length(MODEL_MATRIX[0].xyz);
+		}
+		float sk = 1.0 - smoothstep(flora_shadow_end - shadow_fall, flora_shadow_end, flora_lod_dist(land) - across);
 		if (sk <= 0.001) {
 			collapsed = true;
 			VERTEX = org;
