@@ -2,26 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c16ccbst6jhs7"
-path.bptc="res://.godot/imported/ossuant_ossuant_albedo.png-af5c401b8ef75d5093612b425abeee31.bptc.ctex"
-path.astc="res://.godot/imported/ossuant_ossuant_albedo.png-af5c401b8ef75d5093612b425abeee31.astc.ctex"
+uid="uid://blerkn27mf8js"
+path="res://.godot/imported/ossuant_Bones_albedo.webp-54efa95f8e210b9120e737776e305703.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "765feb77cb73cc5e7495117b0537bf4a"
+"md5": "6f490c0ae681c204d55cb8aa5ec7f62f"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/ossuant_ossuant_albedo.png"
-dest_files=["res://.godot/imported/ossuant_ossuant_albedo.png-af5c401b8ef75d5093612b425abeee31.bptc.ctex", "res://.godot/imported/ossuant_ossuant_albedo.png-af5c401b8ef75d5093612b425abeee31.astc.ctex"]
+source_file="res://art/models/aaa/ossuant_Bones_albedo.webp"
+dest_files=["res://.godot/imported/ossuant_Bones_albedo.webp-54efa95f8e210b9120e737776e305703.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
