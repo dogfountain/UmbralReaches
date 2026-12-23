@@ -180,7 +180,9 @@ func _breath(delta: float) -> void:
 	var cp := cam.global_position
 	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if player != null and randf() < 0.45:
-		NightFx.burst(player.global_position + Vector3(0.0, 1.55, 0.0) - player.global_basis.z * 0.25, Color(0.8, 0.85, 0.95, 0.35), "breath", -player.global_basis.z)
+		var body := player.get_node_or_null("Visual") as Node3D         # (the root never turns: the body does)
+		var ahead := -(body if body != null else player).global_basis.z.normalized()
+		NightFx.burst(player.global_position + Vector3(0.0, 1.55, 0.0) + ahead * 0.25, Color(0.8, 0.85, 0.95, 0.35), "breath", ahead)
 	for f: Variant in Reg.breathers:
 		if not is_instance_valid(f):
 			continue                    # (14 Dec: code audit) a folk freed with a village or the night
@@ -205,6 +207,7 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 		Reg.fx[fxn] = 0.0
 	if _sky != null:
 		RenderingServer.global_shader_parameter_set("sky_dawn", 0.0)
+		_dawn_sent = 0.0
 
 
 ## The end of the night: a pale grey band low in the east and the Weather asked for mist, once.
@@ -257,8 +260,6 @@ func _glints() -> void:
 					Phys.at_tick(_ys_fill)
 					continue
 				_ys[cell] = _ground(px, pz, cp.y)
-				if _ys.size() > 400:
-					_ys.clear()
 			var y: float = _ys[cell]
 			if y == INF:
 				continue
@@ -275,9 +276,6 @@ func _glints() -> void:
 					lit = _nearest_lit(px, pz)
 					_lit[cell] = lit
 					_lit_until[cell] = t + 2.0 + 2.0 * fposmod(h * 5.0, 1.0)
-					if _lit.size() > 400:
-						_lit.clear()
-						_lit_until.clear()
 				elif lit == null:
 					continue                         # its turn comes in a following tick (as the ground rays do)
 			var lv: Vector4 = lit
@@ -288,10 +286,17 @@ func _glints() -> void:
 			var yaw := atan2(cp.x - px, cp.z - pz)
 			var sx := size * (1.0 + 0.9 * streak)
 			var sz := size * (1.0 - 0.25 * streak)
-			mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sx, 1.0, sz)), pos))
+			mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sz, 1.0, sx)), pos))      # (its own z is the line to the camera)
 			mm.set_instance_color(n, Color(col.r, col.g, col.b, a))
 			n += 1
 	mm.visible_instance_count = n
+	if _ys.size() > 400 or _lit.size() > 400:
+		var mid := Vector2i(cx, cz)
+		for d: Dictionary in [_ys, _lit, _lit_until]:
+			for cell: Vector2i in d.keys():
+				var off := cell - mid
+				if maxi(absi(off.x), absi(off.y)) > reach_cells:           # (only those he has left behind: the ones round him stay as they lie)
+					d.erase(cell)
 
 
 var _wet_sent := -1.0                    ## the "wetness" and "frost" globals as last written
@@ -325,17 +330,27 @@ func _ys_fill() -> void:
 		var w: Vector3 = _ys_want[cell]
 		_ys[cell] = _ground(w.x, w.y, w.z)
 	_ys_want.clear()
-	if _ys.size() > 400:
-		_ys.clear()
 
 
+## The height a puddle would lie at, or INF where none would: water stands only on ground that is level for as far as the
+## glint reaches (a bank, a boulder's top, a low roof's edge: a pale sheet with one side in the air).
 func _ground(x: float, z: float, ref_y: float) -> float:
 	var world := get_world_3d()
 	if world == null:
 		return INF
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, ref_y + 4.0, z), Vector3(x, ref_y - 6.0, z), Layers.WORLD)
-	var hit := world.direct_space_state.intersect_ray(q)
-	return (hit.position as Vector3).y if not hit.is_empty() else INF
+	var space := world.direct_space_state
+	var y := INF
+	for o: Vector2 in [Vector2.ZERO, Vector2(1.4, 0.0), Vector2(-1.4, 0.0), Vector2(0.0, 1.4), Vector2(0.0, -1.4)]:
+		var q := PhysicsRayQueryParameters3D.create(Vector3(x + o.x, ref_y + 4.0, z + o.y), Vector3(x + o.x, ref_y - 6.0, z + o.y), Layers.WORLD)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.995:
+			return INF
+		var h := (hit.position as Vector3).y
+		if y == INF:
+			y = h
+		elif absf(h - y) > 0.08:
+			return INF
+	return y
 
 
 static func _hash(ix: int, iz: int) -> float:
