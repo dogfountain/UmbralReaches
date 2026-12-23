@@ -12,5 +12,5 @@ k=sys.argv[1]; R='/home/claude/umbralreaches/core/enemy/'; t=open(R+'grunt_model
 if not m: t=open(R+'boss_kit.gd').read(); a={'speaking_crown':'r37_hierarch','anchoress':'r37_anchoress'}.get(k,k); m=re.search(r'&"%s": (\{"rim_col".*?\})'%a,t,re.S)
 s=m[1] if m else '{}'; s=re.sub(r'Color\(([^)]*)\)',r'[\1]',s); json.dump(eval(s),open(sys.argv[2],'w')); print('look',k,s[:160])
 P
-cd $W; export HOME=$W/.home; mkdir -p $HOME; G=/tmp/work/gd/godot.real; timeout 600 $G --headless --path . --import --quit > import.log 2>&1; grep -E 'ERROR' import.log | head -3
-timeout 600 xvfb-run -a -s '-screen 0 1280x1100x24' $G --path . --rendering-driver vulkan --audio-driver Dummy --resolution 560x700 -- --params=params.json --out=$W/sheet.png "${A[@]}" > run.log 2>&1; grep -E 'STUDIO|SCRIPT ERROR|SHADER ERROR|Parse' run.log | head; cd $HERE; python3 -c "import cv2; i=cv2.imread('$W/sheet.png'); cv2.imwrite('$OUT',i,[1,90]); print('$OUT',i.shape)"
+cd $W; export HOME=$W/.home; mkdir -p $HOME; G=/tmp/work/gd/render.sh; timeout 1500 $G --headless --path . --import --quit > import.log 2>&1; grep -E 'ERROR' import.log | head -3
+timeout 2400 xvfb-run -a -s '-screen 0 1280x1100x24' $G --path . --rendering-driver vulkan --audio-driver Dummy --resolution 560x700 -- --params=params.json --out=$W/sheet.png "${A[@]}" > run.log 2>&1; grep -E 'STUDIO|SCRIPT ERROR|SHADER ERROR|Parse' run.log | head; cd $HERE; python3 -c "import cv2; i=cv2.imread('$W/sheet.png'); cv2.imwrite('$OUT',i,[1,90]); print('$OUT',i.shape)"

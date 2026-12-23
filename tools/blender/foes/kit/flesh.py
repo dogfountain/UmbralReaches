@@ -8,7 +8,7 @@ def relief(pc,p,w,DS=2.3,k=1.,veins=1.,crease=1.,rough=1.,linen=False):
     a=(lic(p,pc.vol,46*DS,3.1,.0070/DS,11)-.5)/.105; fib=(lic(p,pc.vol,120*DS,9.2,.0028/DS,9)-.5)/.105; lump=noise(p,24*DS,5.5,3)-.5; W1,_=worley(p,150*DS*k**.4,2.2); pore=1-ss(.05,.35,W1); c1,c2=worley(p,34*DS,7.7); cr=1-ss(.0,.09,c2-c1)
     ve=np.abs(noise(p,7*DS,8.8,3)-.5); ve=(1-ss(.004,.020,ve))*ss(.46,.58,noise(p,4*DS,3.9,2)); ck=np.abs(noise(p,10*DS,1.8,4)-.5); ck=1-ss(.002,.012,ck)
     hs=rough*.0010*lump+.00045*fib+.00055*a*ss(.45,.7,noise(p,3*DS,2.2,2))-.00028*pore-.0009*crease*cr*ss(.40,.62,noise(p,5*DS,4.4,3))+.0011*veins*ve; hr=.0009*fib+.0016*lump; hb=.0004*fib-.0009*ck+.0010*lump; m=dict(fib=fib,lump=lump,pore=pore,crease=cr,vein=ve,crack=ck); hd=hr
-    if linen: f1=noise(p,11*DS,2.7,2)-.5; f2=np.abs(noise(p,6.5*DS,6.6,2)-.5); m['fold']=1-ss(.0,.055,f2); hd=.0050*f1+.0034*m['fold']+.0005*np.sin(p[:,2]*2600)*np.sin((p[:,0]+p[:,1])*2600)
+    if linen: f1=noise(p,11*DS,2.7,2)-.5; big=(lic(p,pc.vol,20*DS,6.6,.0160/DS,13)-.5)/.105; m['fold']=ss(.35,1.7,big); hd=.0030*f1+.0011*np.clip(big,-2,2)+.0014*m['fold']+.00035*a+.00022*fib       # folds run the way the cloth hangs; the weave is far too fine to see at this map size
     return w[:,0]*hs+w[:,1]*hr+w[:,2]*hb+w[:,3]*.0018*lump+w[:,4]*hd,m
 def dead(p,m,w,av,pale=(.300,.272,.250),deep=(.120,.108,.104),bruise=(.120,.055,.060),mould=(.115,.120,.095),dirt=None,bone=((.42,.34,.235),(.66,.57,.42)),raw=((.055,.012,.012),(.200,.040,.034)),dark=((.020,.018,.018),(.060,.052,.048)),wet=0.,blot=.66,linen=None):
     """albedo (linear), roughness. dirt: 0..1 mask of earth or soot over skin and horn"""

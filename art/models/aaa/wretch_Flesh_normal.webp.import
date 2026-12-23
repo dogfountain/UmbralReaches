@@ -2,26 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2jcr4tqgufkk"
-path.bptc="res://.godot/imported/wretch_wretch_normal.png-5fc4366cbec0c034435a6ddf524f5972.bptc.ctex"
-path.astc="res://.godot/imported/wretch_wretch_normal.png-5fc4366cbec0c034435a6ddf524f5972.astc.ctex"
+uid="uid://btua35k4n5qfw"
+path="res://.godot/imported/wretch_Flesh_normal.webp-b126c5fbedd6b978f794504f750d3826.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "118cff3ca583b3b4fcd9925d96826ce1"
+"md5": "01cf392995351b3241ede0cf6c4af05c"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/wretch_wretch_normal.png"
-dest_files=["res://.godot/imported/wretch_wretch_normal.png-5fc4366cbec0c034435a6ddf524f5972.bptc.ctex", "res://.godot/imported/wretch_wretch_normal.png-5fc4366cbec0c034435a6ddf524f5972.astc.ctex"]
+source_file="res://art/models/aaa/wretch_Flesh_normal.webp"
+dest_files=["res://.godot/imported/wretch_Flesh_normal.webp-b126c5fbedd6b978f794504f750d3826.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
