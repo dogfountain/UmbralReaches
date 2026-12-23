@@ -319,7 +319,7 @@ static func _solidify_brazier(node: Node3D, model: Node) -> void:
 		return
 	var body := StaticBody3D.new()
 	body.name = "BrazierBody"
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()

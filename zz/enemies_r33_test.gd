@@ -145,7 +145,7 @@ func _leash() -> void:
 		var mh := mate.hp
 		mate.take_hit(1.0, null)
 		check("a blow on a foe walking home lands and turns it back", mate.hp < mh and not mate.is_evading(), "%.1f -> %.1f" % [mh, mate.hp])
-	for f in int(60 * (Enemy.EVADE_MAX + 1.5)):
+	for f in 60 * 30:                                   # (it walks as long as it gets nearer; EVADE_MAX is for one boxed in)
 		await get_tree().physics_frame
 		if not w.is_evading():
 			break

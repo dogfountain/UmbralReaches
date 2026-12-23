@@ -43,6 +43,8 @@ enum { IDLE, CHASE, WINDUP, STRIKE, RECOVER, DEAD, LEAP_PREP, AIRBORNE, FEINT, S
 ## home) and a blow on the way turns it back into the fight. A Tollman's bell (EnemyPack.toll) and a tide's hunters are exempt while they hunt.
 
 const StepUp := preload("res://core/enemy/step_up.gd")
+const EnemyWay := preload("res://core/enemy/enemy_way.gd")
+const EnemyFall := preload("res://core/enemy/enemy_fall.gd")
 const Hints := preload("res://ui/hints.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const EnemyRest := preload("res://core/enemy/enemy_rest.gd")
@@ -59,6 +61,8 @@ const MARK_MAX := 3
 const MARK_LIFE := 5.0            ## (the Nova's lesson in ui/hints.gd says "5 seconds": change both)
 const BAR_RANGE := 28.0          ## the plate and its beads end here (sleep is 46), fading over BAR_FADE
 const BAR_FADE := 4.0
+const LEAP_R := 1.7              ## m: a pounce's disc, and its blow
+const LEAP_LOCK := 0.15          ## s before the leap the disc stops following you
 const STRIKE_AT := 0.2           ## the rake's damage lands as the arm comes through (the pose peaks around it)
 const HIT_COL := Color(0.86, 0.8, 1.0)
 const HIT_BIG := Color(1.0, 0.55, 0.3)
@@ -115,6 +119,7 @@ var _state := IDLE
 var _think_cd := 0.0
 var _state_t := 0.0
 var _knock := Vector3.ZERO
+var _pushed := Vector3.ZERO  ## the part of its velocity a blow gave it: its legs walk the rest
 var _flash := 0.0
 var _wish := Vector3.ZERO
 var _face_dir := Vector3.ZERO
@@ -124,7 +129,9 @@ var _rig: CharacterRig          ## shared stride / cast; same class the Player d
 var _hp_bar: MeshInstance3D
 var _hp_trail := 1.0
 var _hp_trail_hold := 0.0
-var _stuck_t := 0.0
+var _stuck_t := 0.0          ## s pressed against something without covering ground (EnemyWay.unstick), from _stuck_at
+var _stuck_at := Vector3.ZERO
+var _at_lip := false         ## stopped this tick by a drop, lava or deep water ahead (EnemyWay.lip)
 var _p: Player
 var _to := Vector3.ZERO
 var _dist := INF
@@ -138,6 +145,8 @@ var _mark_t := 0.0
 var _pips: Array[MeshInstance3D] = []
 var _ballistic := false
 var _air_t := 0.0
+var _air_for := INF          ## a jump is over after this long whatever it stands on
+var _leap_at := Vector3.ZERO ## where its pounce comes down: the red disc
 var _pounced := false
 var _squash := 0.0
 
@@ -160,6 +169,7 @@ var _danger: MeshInstance3D  ## the telegraph cone while it fills
 var _orbit := 1.0            ## which way it circles while waiting for an opening
 var _dying := 0.0            ## seconds into the death collapse (rig keeps animating)
 var _fall_for := 1.4           ## how long the rig animates the fall (a ClipRig's death clip; set in _die)
+var _lie_up := Vector3.ZERO   ## up from the ground it fell on (EnemyFall)
 var _waiting := false        ## circling for an opening (no token)
 var move_serial := 0         ## bumped when its telegraphed moves are cancelled (AttackKit)
 var _moves: Array[MeshInstance3D] = []
@@ -173,7 +183,8 @@ var _shaken_t := 0.0         ## a Nova just went off near it: backing off
 var _wary_t := 0.0           ## ...and for a while it keeps a wider ring
 var _rally_t := 0.0          ## answering a call: a little faster
 var _detour := Vector3.ZERO  ## a way round what blocks the straight line to the player (zero: none)
-var _detour_side := 0.0      ## the side it last went round (kept, so it does not dither at a post)
+var _walled := false         ## you are close, on the other side of a wall: it goes round, it does not swing at the stone
+var _detour_side := 0.0      ## the side it last went round, + its left (kept, so it does not dither at a post)
 var _nav: NavAssist = null          ## the chase fallback (made on first need): path corners round walls
 var _nav_home: NavAssist = null     ## the same for the walk home (leash, evade)
 var _detour_mem := 0.0       ## seconds the side is still remembered after the way looked clear
@@ -217,6 +228,7 @@ var _regroup_t := 0.0
 var _regroup_at := Vector3.ZERO
 var _regrouped := false
 var _hunt_t := 0.0
+var _hunt_far := 0.0          ## how far off the shooter it hunts was, and a little: it does not let go short of that
 static var _alarms: Array = []   ## [Vector3, msec] of recent pack calls
 const ALARM_R := 18.0
 const AttackKit := preload("res://core/enemy/attack_kit.gd")
@@ -248,7 +260,7 @@ const INTERRUPT_COL := Color(0.75, 0.9, 1.6)
 const PACK_LINK := 9.0
 const HARD_LEASH := 2.2
 const EVADE_PACE := 1.0               ## r35: it walks home (it ran at 1.8, immune)
-const EVADE_MAX := 12.0
+const EVADE_MAX := 12.0               ## s walking home (or along a patrol) without getting a metre nearer: boxed in
 const EVADE_COL := Color(0.85, 0.85, 0.95)
 var cast_name := ""
 var cast_time := 0.0
@@ -259,7 +271,9 @@ var _cast_done := Callable()
 var _cast_cut := false
 var _silence_t := 0.0
 var _evading := false
-var _evade_t := 0.0
+var _evade_t := 0.0                   ## s since it last got nearer home (or its patrol's next stop)
+var _off_floor := 0.0                    ## s off the floor
+var _evade_near := INF                ## the nearest it has been to it
 ## A rare (or any foe) may walk a beat round its home instead of standing at it: points on the ground.
 var patrol: Array[Vector3] = []
 ## r34: a roaming pack or a rare on a long route: its home walks with it (the leash and the evade are
@@ -289,7 +303,7 @@ static var _hp_bar_mesh: QuadMesh
 func _ready() -> void:
 	add_to_group(Groups.ENEMY)
 	collision_layer = Layers.HURTBOX | Layers.PROPS
-	collision_mask = Layers.WORLD
+	collision_mask = Layers.WORLD | Layers.SOLID      # (crates, headstones, carts: a pack ran through what you had to go round)
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(46.0)
 	hp = float(max_hp)
@@ -308,6 +322,8 @@ func _ready() -> void:
 	_pin_visuals()
 	if _hp_bar == null:
 		_make_hp_bar()
+	if boss:
+		collision_mask = Layers.WORLD               # a great one is too big to be stopped by a barrel
 	call_deferred("_remember_home")
 
 
@@ -377,8 +393,10 @@ func take_hit(dmg: float, from: Node = null) -> void:
 		dmg *= WEAK_MULT
 	if _broken_t > 0.0:
 		dmg *= BROKEN_MULT_BOSS if boss else BROKEN_MULT
+	var full := dmg
 	dmg = _absorb(dmg, from)                     # after: a boss's phase floor still holds
 	if dmg <= 0.0:
+		_turned(full, from, weak)
 		return
 	if weak:
 		_poise_dmg += dmg                        # twice the poise: a weak point is how you break one
@@ -458,12 +476,32 @@ func take_hit(dmg: float, from: Node = null) -> void:
 		_start_flee()
 
 
+## A blow of `full` turned whole. On a shield it still wakes the bearer and its camp (a resting Bulwark's could be splintered bolt
+## by bolt). A great one held at its phase's floor takes no harm, but the cast its bar shows as breakable breaks all the same;
+## between phases and in an intermission nothing reaches it.
+func _turned(full: float, from: Node, weak: bool) -> void:
+	if not boss:
+		_provoke(from)
+		return
+	if BossKit.is_warded(self):
+		return
+	if weak:
+		_on_weak_hit(full)
+	if from is MagicBolt and not (from as MagicBolt).heavy and not (from as MagicBolt).empowered:
+		full *= BossKit.BOLT_CHIP
+	if casting() and cast_interruptible and _interrupts(full, from, weak):
+		interrupt(from)
+
+
 ## Hurt by something it had not noticed (a bolt from beyond its wake range): it turns on the shooter
 ## and hunts past its usual range a while, and the pack within earshot wakes with it. Before r30 an
 ## idle enemy took the hit and went on holding its post, and so did everything stood beside it.
 func _provoke(from: Node) -> void:
 	_rally_t = maxf(_rally_t, 6.0)
 	_hunt_t = maxf(_hunt_t, 5.0)                 # r33: it comes for the shooter, it does not just leash home
+	var shooter := _player()
+	if shooter != null:                          # (a bolt flies 88 m, a hunt reached 44: struck from past that it let go at the next think)
+		_hunt_far = shooter.global_position.distance_to(global_position) + 8.0
 	_calm_t = 0.0
 	# (30 Nov: audit EN-5) a blow from inside a light is a challenge, not shelter: the pack besieges it as a Lantern Ward
 	# (melee hold at its edge, casters keep casting into it) while the blows come; only a wanderer who shelters without
@@ -483,6 +521,9 @@ func _provoke(from: Node) -> void:
 				(node as Enemy)._siege_t = SIEGE_HOLD
 			if (node as Enemy)._state == IDLE:
 				(node as Enemy).wake()               # a camp at the edge of earshot stands up on the hit
+				if (node as Enemy).home.distance_to(home) < PACK_LINK:      # its own camp hunts the shooter with it
+					(node as Enemy)._hunt_t = maxf((node as Enemy)._hunt_t, _hunt_t)
+					(node as Enemy)._hunt_far = _hunt_far
 				(node as Enemy).alerted(from)
 
 
@@ -538,7 +579,7 @@ func stagger(extra_time := 0.0) -> void:
 	_set_state(RECOVER)
 	_state_t = -(STAGGER_TIME - recover_time + extra_time)    # extra_time: the Toll's second stagger, as a longer reel
 	if _rig and _rig.has_method("stagger"):
-		_rig.call("stagger")
+		_rig.call("stagger", STAGGER_TIME + extra_time)      # (it reels for as long as it is open)
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.6), "broken", Color(1.0, 0.8, 0.5))
 	Sfx.play_stream(Synth.get_stream("stagger"), global_position + Vector3.UP, -3.0, 1.0 if not boss else 0.85)
 	say("stagger", global_position + Vector3.UP * hp_bar_y * 0.6, -2.0, _voice_pitch())
@@ -596,7 +637,7 @@ func shroud(t: float) -> void:
 
 ## Woken by a packmate's call: come now, a little faster for a while.
 func alerted(_by: Node) -> void:
-	if _state == DEAD or boss or _evading:
+	if _state == DEAD or boss or _evading or chase_range <= 0.0:       # (one kept out of the fight beside it, its post held, is not called to it)
 		return
 	_calm_t = 0.0
 	_rally_t = 4.0
@@ -646,11 +687,37 @@ func sleep() -> void:
 	if _state == DEAD:
 		return                                   # a falling body burns away on its own clock: asleep, its tween stopped and the corpse stayed for good
 	if process_mode != Node.PROCESS_MODE_DISABLED:
+		if _state != IDLE and _state != CHASE:
+			_ballistic = false
+			_set_state(CHASE)                    # (its red with it: asleep mid-tell, a full cone glowed before a still foe)
+		if is_instance_valid(_danger):
+			_danger.queue_free()
 		cancel_moves()                           # a tell in the air dies with the body
 		_finish_cast(false, false)
 		_release_token()                         # and its turn to attack goes back: a foe left mid-tell (a fire's road, a waking at
 		                                         # the checkpoint) slept holding one of the two, and no other foe could wind up
 	EnemyRest.sleep(self, _hp_bar, _pips)       # processing off, drawn to REST_DRAW (enemy_rest.gd)
+
+
+## Awake for a reason the wanderer's distance does not end: hunting, or on its way home. The managers that put foes to
+## sleep by range (EnemySpawner, the rares, the director) let it finish while it can be seen: it froze in mid-stride.
+func unsettled() -> bool:
+	return _state != DEAD and (_state != IDLE or _evading)
+
+
+## Out of sight with its hunt or its walk home unfinished: asleep, back at its post, as hurt as it was.
+func rest_at_home() -> void:
+	if _state == DEAD:
+		return
+	if home != Vector3.ZERO and not boss:
+		_evading = true                          # (already going home: IDLE starts no walk of its own)
+		_set_state(IDLE)
+		_end_evade()
+		_hunt_t = 0.0
+		station(home)
+		velocity = Vector3.ZERO
+		reset_physics_interpolation()
+	sleep()
 
 
 func _remember_home() -> void:
@@ -791,7 +858,7 @@ func is_alive() -> bool:
 
 func shove(v: Vector3) -> void:
 	_knock = Vector3(v.x, 0.0, v.z) * (0.35 if boss else 1.0) / maxf(mass, 0.2)   # as knockback()
-	if is_on_floor() and not _ballistic:
+	if is_on_floor() and not _ballistic and not boss and mass < 2.0:      # (a great one hopped at every ring of a Nova)
 		velocity.y = 2.4
 
 
@@ -807,6 +874,7 @@ func launch_at(target: Vector3, apex: float) -> float:
 	velocity = Vector3(flat.x / t, vy, flat.z / t)
 	_ballistic = true
 	_air_t = 0.0
+	_air_for = t + 1.0
 	_pounced = false
 	_stuck_t = 0.0
 	return t
@@ -882,8 +950,8 @@ func _physics_process(delta: float) -> void:
 		if _state == WINDUP or _state == LEAP_PREP:
 			_state_t += delta                    # the tell's clock keeps time with its red fill
 		_shudder()
-		if _rig != null and _dist <= 46.0:
-			_rig.animate(Vector3.ZERO, is_on_floor(), delta * k)
+		if _rig != null and _dist <= POSE_FAR:
+			_rig.animate(velocity - _pushed, is_on_floor(), delta * k)      # (its own pace: at none, each hit began the walk again from its first frame)
 		return
 	if _hs_settle and _visual != null:
 		_visual.position = _visual.position.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
@@ -916,7 +984,9 @@ func _physics_process(delta: float) -> void:
 		_resolve_strike()
 	if is_instance_valid(_danger) and _face:
 		_danger.rotation.y = _face.rotation.y
-	if home != Vector3.ZERO and global_position.y < home.y - 8.0:
+	_off_floor = 0.0 if is_on_floor() else _off_floor + delta
+	# out of the world, or down in the lava: back to its post. (One that ran downhill after you walks home by its leash.)
+	if home != Vector3.ZERO and global_position.y < home.y - 8.0 and (_off_floor > 1.0 or EnemyWay.in_lava(global_position)):
 		global_position = home + Vector3(0.0, 0.1, 0.0)
 		velocity = Vector3.ZERO
 		_ballistic = false
@@ -928,21 +998,32 @@ func _physics_process(delta: float) -> void:
 	if _think_cd <= 0.0:
 		_think_cd = maxf(_think_cd + 1.0 / think_hz, 0.0)  # keep the remainder: 10 Hz, not 8.6 (30 Nov, Luke); no backlog after a hitch
 		if _evading:
-			_tick_evade()                        # r33: leashed: home, nothing else (no kind's own think)
+			EnemyWay.evade(self)                 # r33: leashed: home, nothing else (no kind's own think)
 		else:
 			_leash_check()
 			if not _evading:
 				_tick_lit()
-				_think()
+				if not _scene_holds():
+					_think()
+				elif _state == IDLE:
+					_hold_post(_home_planar())
+				else:
+					_waiting = true              # (it faces you; the chase steers nothing while it waits)
+					_wish = Vector3.ZERO
+					_face_dir = _to
 	if _state == WINDUP and _state_t >= _cur_windup and _exact_windup() and _dist <= strike_range + 2.0:
 		_set_state(STRIKE)                       # on the frame the red fills, not up to a think later
-	if _state == CHASE and _chases_directly() and not _waiting and _flee_t <= 0.0 and _shaken_t <= 0.0 and not _guarding and _regroup_t <= 0.0:
+	if _state == CHASE and not _evading and _chases_directly() and not _waiting and _flee_t <= 0.0 and _shaken_t <= 0.0 and not _guarding and _regroup_t <= 0.0:
 		_aim_at_player()
-	elif _state == LEAP_PREP and _to.length_squared() > 0.01:
-		_face_dir = _to.normalized()
-		if is_instance_valid(_danger) and _p != null and _state_t < leap_prep - 0.15:
-			var lt := _leap_target(_p as Player)                  # the disc leads you, then locks for the last 0.15 s
-			_danger.global_position = Vector3(lt.x, lt.y + 0.08, lt.z)
+	elif _state == LEAP_PREP and _p != null:
+		if _state_t < leap_prep - LEAP_LOCK:
+			_leap_at = _leap_target(_p)                           # the disc leads you, then locks: the jump comes down on it
+			if is_instance_valid(_danger):
+				_danger.global_position = _leap_at + Vector3.UP * 0.08
+		elif _state_t >= leap_prep:
+			_pounce(_p)                                           # on the frame, as a windup's blow
+		if _state == LEAP_PREP:
+			_face_dir = Vector3(_leap_at.x - global_position.x, 0.0, _leap_at.z - global_position.z)
 	elif _state == SPECIAL:
 		_special_frame(delta)
 	_leap_cd = maxf(0.0, _leap_cd - delta)
@@ -963,6 +1044,11 @@ func _physics_process(delta: float) -> void:
 			_tick_bar_poise()
 	if _weak:
 		_tick_weak()
+
+
+## A scene or a talk holds the wanderer, who can do nothing: it does not start on you, nor come nearer (what it had begun it ends).
+func _scene_holds() -> bool:
+	return _p != null and _p.input_locked and not boss and not _on_threat and (_state == CHASE or _state == IDLE)
 
 
 func _cache_player() -> void:
@@ -1045,7 +1131,8 @@ const WARD_LOSE := 14.0        ## ... and she is lost, and it goes back to the w
 ## pack fans out into a ring instead of arriving in a line (`_surround`).
 func _update_separation() -> void:
 	_sep = Vector3.ZERO
-	var near_p := _p != null and _dist < 7.0 and _dist > 0.05
+	var goal := _goal_node()                     # what _to and _dist point at: a pack at a ward fanned out round the wanderer's bearing
+	var near_p := goal != null and _dist < 7.0 and _dist > 0.05
 	var me := _to / _dist if near_p else Vector3.ZERO
 	_allies = 0
 	_ward_ally = null
@@ -1054,7 +1141,7 @@ func _update_separation() -> void:
 	var best_shield := 144.0
 	# only foes that can be within 14 m (10 m of us; 7 m of her, we within 7 m), in group order (foe_index.gd)
 	var gp := global_position
-	var pp := _p.global_position if near_p else Vector3.ZERO
+	var pp := goal.global_position if near_p else Vector3.ZERO
 	var fi := FoeIndex.of(get_tree()) as FoeIndex
 	for i in fi.near(get_tree(), gp, 14.0):
 		var node: Node = fi.node(i)
@@ -1087,118 +1174,9 @@ func _update_separation() -> void:
 					_sep -= tangent * signf(cross if absf(cross) > 0.01 else float(get_instance_id() % 2) - 0.5) * (dot - 0.57) * 2.4
 
 
-## Chasing with a wall, fence or rock across the straight line: follow its face round, one way (the
-## way the player leans, kept until the line is clear: no dithering at a post).
-## Think rate only (10 Hz): a handful of rays per chasing enemy. Before r30 they ran into the wall,
-## stalled, and wiggled and hopped (the stuck nudge, still the last resort when boxed in).
+## The way round what stands between it and its goal: `_detour` (core/enemy/enemy_way.gd). Think rate.
 func _update_detour() -> void:
-	_detour = Vector3.ZERO
-	var goal := _goal_node()
-	if _state != CHASE or goal == null or crawler or _dist < 3.0 or _dist == INF or not is_on_floor():
-		_detour_side = 0.0
-		if _nav != null:
-			_nav.reset()
-		return
-	var space := get_world_3d().direct_space_state
-	# the baked mesh when the straight line is walled or progress has stopped (NavAssist); else the
-	# local wall-following below. (14 Dec: code audit) the goal is what _to points at: a ward-foe pathed to
-	# the wanderer while it walked at the ward, so its corners and its balked leash read the wrong line.
-	var corner := _nav_point(false, goal.global_position, not _waiting)
-	if corner != Vector3.INF:
-		var cd := corner - global_position
-		cd.y = 0.0
-		if cd.length_squared() > 0.01:
-			_detour = cd.normalized()
-			_detour_side = 0.0
-			return
-	var to := _to / _dist
-	var from := global_position + Vector3.UP * 0.9
-	# while going round, the whole line to the player must be clear before it turns back in (a short
-	# look clears as soon as it steps off the face, and it turned back into the wall and dithered)
-	var hit := _probe(space, from, to, minf(_dist - 1.0, 8.0 if _detour_side != 0.0 else 2.8))
-	_detour_mem = maxf(0.0, _detour_mem - 1.0 / think_hz)
-	if hit.is_empty():
-		if _detour_mem <= 0.0:
-			_detour_side = 0.0
-		return
-	_detour_mem = 2.0
-	# follow the wall: along its face (a little off it), one way, kept until the line is clear
-	var n: Vector3 = hit.normal
-	n.y = 0.0
-	n = n.normalized() if n.length() > 0.01 else -to
-	var along := Vector3(n.z, 0.0, -n.x)
-	if _detour_side == 0.0:
-		var lean := along.dot(to)
-		_detour_side = signf(lean) if absf(lean) > 0.35 else (1.0 if (get_instance_id() & 1) == 0 else -1.0)
-	for sd: float in [_detour_side, -_detour_side]:
-		var d := (along * sd + n * 0.3).normalized()
-		if _probe(space, from, d, 1.6).is_empty():
-			_detour = d
-			_detour_side = sd
-			return
-	# boxed in (a corner): the stuck nudge and its hop take over
-
-
-## The next path corner to `goal` when flat steering is blocked or stalled, else Vector3.INF. `home_leg`
-## picks the walk-home state over the chase one. Think rate only.
-func _nav_point(home_leg: bool, goal: Vector3, moving: bool) -> Vector3:
-	if not NavAssist.ready():
-		return Vector3.INF
-	var nav := _nav_home if home_leg else _nav
-	if nav == null:
-		nav = NavAssist.new()
-		if home_leg:
-			_nav_home = nav
-		else:
-			_nav = nav
-	var dt := 1.0 / think_hz
-	nav.watch(global_position, dt, walk_speed * slow_mult, moving)
-	var up := Vector3.UP * 1.2
-	var blocked := NavAssist.line_blocked(get_world_3d().direct_space_state, global_position + up, goal + up, get_rid())
-	var corner := nav.next_point(global_position, goal, blocked, dt)
-	if corner != Vector3.INF:
-		# a corner that lies the way the goal does (the mesh's path is cut into short collinear steps) adds
-		# nothing to flat steering, and flat steering keeps the local wall-following's side memory. Only a
-		# real bend steers: that is where the straight line fails.
-		var to_goal := Vector2(goal.x - global_position.x, goal.z - global_position.z)
-		var to_corner := Vector2(corner.x - global_position.x, corner.z - global_position.z)
-		if to_goal.length_squared() < 0.01 or to_corner.length_squared() < 0.01 or to_goal.normalized().dot(to_corner.normalized()) > 0.94:
-			return Vector3.INF
-	if corner != Vector3.INF:
-		# an inner corner: the first 2 m towards it must be open too (a wall that grew since the bake lies
-		# across the mesh's path; stopping short of the corner, which hugs a static wall by the agent radius)
-		var d := corner - global_position
-		d.y = 0.0
-		var reach := minf(d.length() - 0.8, 2.0)
-		if reach > 0.3 and NavAssist.line_blocked(get_world_3d().direct_space_state, global_position + up, global_position + up + d.normalized() * reach, get_rid()):
-			return Vector3.INF
-	return corner
-
-
-## Walking home (leash, evade): the way back, round walls when the straight line is walled.
-func _home_dir() -> Vector3:
-	var back := home - global_position
-	back.y = 0.0
-	if back.length() > 3.0:
-		var corner := _nav_point(true, home, true)
-		if corner != Vector3.INF:
-			back = corner - global_position
-			back.y = 0.0
-	elif _nav_home != null:
-		_nav_home.reset()
-	return back.normalized() if back.length_squared() > 0.0001 else Vector3.ZERO
-
-
-## The first wall within `reach` along `dir` at hip height, or {} (a slope underfoot is not a wall).
-func _probe(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float) -> Dictionary:
-	if reach <= 0.2:
-		return {}
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach, Layers.WORLD | Layers.PROPS)
-	q.exclude = [get_rid()]
-	var hit := space.intersect_ray(q)
-	if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.6:
-		return {}
-	return hit
+	EnemyWay.detour(self)
 
 
 ## Spitters kite instead of closing in; they override this to keep their own _wish.
@@ -1212,10 +1190,10 @@ func _aim_at_player() -> void:
 		_wish = Vector3.ZERO
 		return
 	_wish = _to / _dist
-	if _dist > 2.5:
+	if _detour != Vector3.ZERO:
+		_wish = _detour                          # the straight line is walled: round the obstacle
+	elif _dist > 2.5:
 		_wish = _wish.rotated(Vector3.UP, _flank * clampf((_dist - 2.5) / 6.0, 0.0, 1.0))
-		if _detour != Vector3.ZERO:
-			_wish = _detour                      # the straight line is walled: round the obstacle
 	elif _dist < strike_range * 0.6:
 		_wish = -_wish * 0.6                     # too close (they don't collide with the player): give room
 	if light_averse and LightGrid.is_lit(global_position):
@@ -1285,8 +1263,8 @@ func _think() -> void:
 				_calm_t = 3.5 if _lit_t > 2.5 else (5.0 if _nav != null and _nav.spend_balk() else 0.8)
 				_set_state(IDLE)
 				_hold_post(from_home)
-			elif not boss and not _on_threat and _try_special(dist):
-				_waiting = false
+			elif not boss and not _on_threat and slow_mult >= 0.1 and _try_special(dist):
+				pass                                 # its own move: a start leaves CHASE, a stalk faces you (_waiting is the kind's)
 			elif role == &"guard" and _guard():
 				_guarding = true
 			elif _atk_cd > 0.0 and dist <= (strike_range + 1.5 if boss else _wait_ring() + 1.2):
@@ -1298,8 +1276,10 @@ func _think() -> void:
 				_waiting = true
 				_circle(dist)
 				if _perch_t >= PERCH_GIVE_UP:
-					_perch_t = 0.0; _begin_evade()
-			elif dist <= strike_range and _take_token():
+					_perch_t = 0.0
+					_calm_t = 3.5
+					_set_state(IDLE)                 # (leaves the chase, whose steering ran on over the walk home: it pressed at the rock's foot)
+			elif dist <= strike_range and not _walled and _take_token():
 				_waiting = false
 				_face_dir = to / maxf(dist, 0.001)
 				if feint_chance > 0.0 and not _feinted and randf() < feint_chance:
@@ -1307,10 +1287,10 @@ func _think() -> void:
 					_set_state(FEINT)
 				else:
 					_begin_windup(true)
-			elif not boss and dist <= _wait_ring() + 1.2 and not _has_token() and _pool_full():
+			elif not boss and not _walled and dist <= _wait_ring() + 1.2 and not _has_token() and _pool_full():
 				_waiting = true
 				_circle(dist)
-			elif leaper and not _on_threat and _leap_cd <= 0.0 and is_on_floor() and dist >= leap_min and dist <= leap_max and _lit_t <= 0.0 and _strike_clear(player) and _take_token():
+			elif leaper and (boss or slow_mult >= EnemyWay.HOP_SLOW) and not _on_threat and _leap_cd <= 0.0 and is_on_floor() and dist >= leap_min and dist <= leap_max and _lit_t <= 0.0 and _strike_clear(player) and _take_token():
 				_face_dir = to / maxf(dist, 0.001)
 				_set_state(LEAP_PREP)
 			else:
@@ -1318,10 +1298,8 @@ func _think() -> void:
 				_aim_at_player()
 		LEAP_PREP:
 			_wish = Vector3.ZERO
-			if dist > leap_max + 3.0:
-				_set_state(CHASE)
-			elif _state_t >= leap_prep:
-				_pounce(player)
+			if dist > leap_max + 3.0 or (slow_mult < 0.1 and not boss):
+				_set_state(CHASE)                    # out of its reach, or frozen or pinned in the crouch
 		AIRBORNE:
 			pass
 		WINDUP:
@@ -1360,9 +1338,12 @@ func _move(delta: float) -> void:
 		return
 	var pace := walk_speed * slow_mult * (1.15 if _rally_t > 0.0 else 1.0) * (1.1 if _flee_t > 0.0 else 1.0) * (EVADE_PACE if _evading else 1.0)
 	var steer := _wish * pace
+	if _state == SPECIAL and not boss and _drive.length_squared() > 4.0 and EnemyWay.lip(self, _drive):
+		_pull_up()
 	if _state == SPECIAL:
 		velocity.x = _drive.x + _knock.x
 		velocity.z = _drive.z + _knock.z
+		_pushed = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
 		_light_barrier(delta)
 		move_and_slide()
@@ -1373,35 +1354,21 @@ func _move(delta: float) -> void:
 	if _state == WINDUP or _state == STRIKE or _state == RECOVER or _state == FEINT or _state == CALL:
 		steer = Vector3.ZERO
 		_stuck_t = 0.0
-	elif _state == CHASE and is_on_floor() and _wish.length_squared() > 0.12:
-		var flat := Vector3(velocity.x, 0.0, velocity.z)
-		var dist := _dist
-		if crawler and _hop_cd <= 0.0 and dist > 1.6:
-			# Skittering hop that actually covers ground: ballistic, momentum kept in the air.
-			var hop := minf(dist - 0.9, hop_len)
-			launch_at(LightGrid.outside(global_position + _wish * hop, LIGHT_MARGIN, _wardproof()), 0.28 if mass < 0.6 else 0.55)
-			_hop_cd = 0.75
+	elif (_state == CHASE or _state == IDLE) and _wish.length_squared() > 0.1:
+		if crawler and _state == CHASE and EnemyWay.hop(self):
 			_move_ballistic(delta)
 			return
-		elif flat.length() < 0.28:
-			_stuck_t += delta
-			if _stuck_t > 0.22:
-				var side := Vector3(-_wish.z, 0.0, _wish.x)
-				if int(_stuck_t * 3.0) % 2 == 1:
-					side = -side
-				steer = (_wish * 0.4 + side).normalized() * walk_speed * slow_mult
-				if is_on_floor() and _stuck_t < 0.9:
-					velocity.y = 2.2                 # a hop or two, then it only sidesteps until NavAssist lets the chase go (it hopped 3 a second: EN-14)
-		else:
-			_stuck_t = 0.0
+		steer = EnemyWay.unstick(self, steer, delta)
 	else:
 		_stuck_t = 0.0
 	if steer.length_squared() > 0.01:
 		steer += _sep * walk_speed * slow_mult
-	if steer.length_squared() > 0.01 and not boss and not _evading and StepUp.ledge(self, steer):
+	_at_lip = not boss and not _evading and EnemyWay.lip(self, steer)
+	if _at_lip:
 		steer = Vector3.ZERO                         # a lip it won't walk off after you (EN-14); going home it does (30 Nov)
 	velocity.x = steer.x + _knock.x
 	velocity.z = steer.z + _knock.z
+	_pushed = _knock
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
 	_light_barrier(delta)
 	if _at_rest():
@@ -1416,7 +1383,10 @@ func _move(delta: float) -> void:
 		move_and_slide()
 		StepUp.try(self, want)                  # a stair's riser (move_and_slide climbs none): step_up.gd
 		_rest_pos = global_position
-	_turn_toward(_face_dir if _waiting or _wish.length_squared() <= 0.0025 else _wish, delta)
+	var face := _face_dir if _waiting or _wish.length_squared() <= 0.0025 else _wish
+	if _waiting and _rig is QuadRig and _wish.length_squared() > 0.1 and _wish.dot(_face_dir) > -0.4:
+		face = _face_dir.normalized() + _wish.normalized() * 1.7      # on four legs it circles side-on, as a hound does (its paws run one way)
+	_turn_toward(face, delta)
 	if _rig:
 		_animate_rig(is_on_floor(), delta)
 
@@ -1431,22 +1401,30 @@ func _at_rest() -> bool:
 		and get_real_velocity().length_squared() < 1e-8
 
 
-## The rig's pose, every physics tick out to the sleep range. Joints are Node3Ds under physics
-## interpolation, so the display draws the in-betweens. Past 46 m the body is asleep and unposed.
-const IDLE_POSE_R := 20.0               ## an idle foe at rest past this is posed one tick in three (GruntSkin.idle_lod)
+## The rig's pose, every physics tick near the wanderer. Joints are Node3Ds under physics interpolation, so the display draws
+## the in-betweens. One tick in three past IDLE_POSE_R when it idles at rest, and past WALK_POSE_R whatever it does (a rare on its
+## round, a pack walking the moor, one going home: they slid over the ground in one pose past 46 m); at rest out there it is still.
+const IDLE_POSE_R := 20.0               ## (a grunt skin glides over the span: GruntSkin.idle_lod)
+const WALK_POSE_R := 46.0
+const POSE_FAR := 120.0                 ## no body is drawn so far off
 var _anim_dt := 0.0
 var _skin: Variant = false              ## its grunt skin, looked for once (false: not yet; null: none)
 
 
-func _animate_rig(on_floor: bool, delta: float, _full := 46.0) -> void:
+func _animate_rig(on_floor: bool, delta: float) -> void:
 	_anim_dt = minf(_anim_dt + delta, 0.1)
-	if _dist > 46.0:
+	var far := _dist > WALK_POSE_R
+	if _dist > POSE_FAR or (far and _state == IDLE and _rest_frames > 30):
 		return
 	if _skin is bool:
 		_skin = _rig.find_child("GruntSkin", true, false)
-	if is_instance_valid(_skin) and _skin.idle_lod(_state == IDLE and _dist > IDLE_POSE_R and _rest_frames > 2, get_instance_id()):
+	var thin := (far and not boss) or (_state == IDLE and _dist > IDLE_POSE_R and _rest_frames > 2)
+	if is_instance_valid(_skin):
+		if _skin.idle_lod(thin, get_instance_id()):
+			return
+	elif thin and (Engine.get_physics_frames() + get_instance_id()) % 3 != 0:
 		return
-	_rig.animate(velocity, on_floor, _anim_dt)
+	_rig.animate(velocity - _pushed, on_floor, _anim_dt)
 	_anim_dt = 0.0
 
 
@@ -1454,6 +1432,7 @@ func _animate_rig(on_floor: bool, delta: float, _full := 46.0) -> void:
 ## which is why leaps went up instead of across). A pounce lands one strike in flight.
 func _move_ballistic(delta: float) -> void:
 	_air_t += delta
+	_pushed = Vector3.ZERO
 	velocity.x += _knock.x * delta * 4.0
 	velocity.z += _knock.z * delta * 4.0
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
@@ -1464,7 +1443,8 @@ func _move_ballistic(delta: float) -> void:
 		velocity.z *= 0.25
 	if _state == AIRBORNE and not _pounced and _p != null:
 		var reach := _p.global_position - global_position
-		if reach.length_squared() < 1.7 * 1.7 and _strike_clear(_p):
+		var off := Vector2(_p.global_position.x - _leap_at.x, _p.global_position.z - _leap_at.z).length()       # (out of the red, no blow)
+		if off <= LEAP_R + 0.3 and reach.length_squared() < LEAP_R * LEAP_R and _strike_clear(_p):
 			_pounced = true
 			if _p.is_evading(global_position):     # (14 Dec: audit 5) a melee blow: a parry from the front turns it
 				_p.on_evaded(self)
@@ -1473,8 +1453,8 @@ func _move_ballistic(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_turn_toward(flat if flat.length_squared() > 0.25 else _face_dir, delta)
 	if _rig:
-		_animate_rig(false, delta, 24.0)
-	if _air_t > 0.12 and is_on_floor():
+		_animate_rig(false, delta)
+	if (_air_t > 0.12 and is_on_floor()) or _air_t > _air_for:      # (wedged between two steep rocks there is no floor: it hung there for good)
 		_ballistic = false
 		velocity.x *= 0.2
 		velocity.z *= 0.2
@@ -1496,9 +1476,8 @@ func _leap_target(player: Player) -> Vector3:
 	return LightGrid.outside(Vector3(global_position.x + flat.x, player.global_position.y, global_position.z + flat.z), LIGHT_MARGIN, _wardproof())
 
 
-func _pounce(player: Player) -> void:
-	var target := _leap_target(player)
-	launch_at(target, leap_apex)
+func _pounce(_player: Player) -> void:
+	launch_at(_leap_at, leap_apex)
 	_leap_cd = leap_cooldown
 	_set_state(AIRBORNE)
 
@@ -1562,7 +1541,7 @@ func _set_state(next: int) -> void:
 		_waiting = false
 	if not (next == WINDUP or next == STRIKE or next == LEAP_PREP or next == AIRBORNE or next == FEINT or next == SPECIAL):
 		_release_token()
-	if was == WINDUP and next != STRIKE and is_instance_valid(_danger):
+	if ((was == WINDUP and next != STRIKE) or (was == LEAP_PREP and next != AIRBORNE)) and is_instance_valid(_danger):
 		_danger.queue_free()                    # cancelled (staggered, out of reach): no false tell
 	if next == WINDUP and was != STRIKE:
 		_cur_windup = windup_time               # only a chained blow (STRIKE -> WINDUP) is shorter
@@ -1601,7 +1580,8 @@ func _on_state(next: int) -> void:
 			_danger = SpellFx.danger(Vector3.ZERO, life + STRIKE_AT, {"radius": reach, "half_angle": deg_to_rad(strike_arc), "parent": self, "yaw": _face.rotation.y if _face else 0.0})
 		elif _p != null:
 			# a pounce: the red fills under YOU (where it will come down if you stay)
-			_danger = SpellFx.danger(_leap_target(_p as Player), life + flight_time(leap_apex, _p.global_position.y - global_position.y), {"radius": 1.7, "hold": 0.25})
+			_leap_at = _leap_target(_p)
+			_danger = SpellFx.danger(_leap_at, life + flight_time(leap_apex, _p.global_position.y - global_position.y), {"radius": LEAP_R, "hold": 0.25})
 	elif next == STRIKE:
 		if _rig and _rig.has_method("strike"):
 			_rig.call("strike")
@@ -1646,6 +1626,18 @@ func _try_special(_d: float) -> bool:
 ## Hook: drives a SPECIAL each think (subclasses).
 func _special_think() -> void:
 	_set_state(RECOVER)
+
+
+## Its run came to a lip, lava or deep water (a charge, a dart, a tunnel): it digs in and reels, as at a wall.
+func _pull_up() -> void:
+	_drive = Vector3.ZERO
+	cancel_moves()
+	_set_state(RECOVER)
+	_state_t = -1.1
+	if _rig and _rig.has_method("stagger"):
+		_rig.call("stagger", 1.1 + recover_time)
+	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.4), "dazed", Color(1.0, 0.8, 0.5))
+	Sfx.play_stream(Synth.get_stream("stagger"), global_position + Vector3.UP, 0.0, 0.8)
 
 
 ## Hook: per physics frame while in SPECIAL (contact checks for a charge, a spin).
@@ -1838,35 +1830,27 @@ func _circle(dist: float) -> void:
 		return
 	var dir := _to / dist
 	var ring := _wait_ring()
-	var drift := 0.75
+	var bearing := -dir
+	var want := Vector3.ZERO                     # the bearing of its place round you
 	if role == &"flanker":
 		# work round to your side (not behind: the camera could not show it), where the screen
 		# edge and the growl still tell you it is there
 		var fwd := _goal_fwd(goal)
-		var bearing := -dir
 		var side := signf(fwd.cross(bearing).y)
-		if side == 0.0:
-			side = 1.0
-		var want := fwd.rotated(Vector3.UP, side * deg_to_rad(80.0))
-		var tgt := goal.global_position + want * ring
-		var tangent0 := Vector3(-dir.z, 0.0, dir.x)
-		_orbit = 1.0 if tangent0.dot(tgt - global_position) >= 0.0 else -1.0
-		drift = 0.15 if bearing.dot(want) > 0.93 else 0.9
+		want = fwd.rotated(Vector3.UP, (side if side != 0.0 else 1.0) * deg_to_rad(80.0))
 	elif role != &"swarm":
 		# flank slots: five bearings on a 250 degree fan (front and flanks, none behind), drifting slowly; steer to yours, hold it
-		var fwd2 := _goal_fwd(goal)
 		var slot := float(get_instance_id() % 5) / 4.0 - 0.5
 		var want_a := slot * deg_to_rad(250.0) + sin(Time.get_ticks_msec() * 0.00035 +float(get_instance_id() % 7)) * deg_to_rad(18.0)
-		var want2 := fwd2.rotated(Vector3.UP, want_a)
-		var bearing2 := -dir
-		var tangent2 := Vector3(-dir.z, 0.0, dir.x)
-		_orbit = move_toward(_orbit, 1.0 if tangent2.dot(goal.global_position + want2 * ring - global_position) >= 0.0 else -1.0, 0.3)     # turns round over ~0.7 s, never flips
-		drift = lerpf(0.8, 0.12, smoothstep(0.85, 0.97, bearing2.dot(want2)))
-	elif randf() < 0.02:
-		_orbit = -_orbit
+		want = _goal_fwd(goal).rotated(Vector3.UP, want_a)
+	elif randf() < 0.02 or absf(_orbit) < 1.0:
+		_orbit = -1.0 if _orbit > 0.0 else 1.0
+	if want != Vector3.ZERO:
+		# as fast as it is far from it, and still once there (at one pace it paced to and fro across its place, 0.7 s a leg)
+		_orbit = move_toward(_orbit, clampf(bearing.signed_angle_to(want, Vector3.UP) * ring / 1.2, -1.0, 1.0), 0.3)
 	var tangent := Vector3(-dir.z, 0.0, dir.x) * _orbit
 	var radial := clampf((dist - ring) * 0.9, -1.0, 1.0)
-	_wish = (tangent * drift + dir * radial).normalized() * 0.9
+	_wish = (tangent * 0.85 + dir * radial).limit_length() * 0.9
 	_face_dir = dir
 
 
@@ -2018,6 +2002,7 @@ func _tick_dying(delta: float) -> void:
 	velocity.z = _knock.z
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 10.0)
 	move_and_slide()
+	EnemyFall.lie(self, delta)
 	if _rig and _dying < _fall_for:
 		_rig.animate(Vector3.ZERO, true, delta)
 
@@ -2027,7 +2012,7 @@ func _set_dissolve(v: float) -> void:
 	_flesh_param(&"dissolve", v)
 
 
-func _strike_clear(player: Player) -> bool:
+func _strike_clear(player: Node3D) -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return true
@@ -2064,12 +2049,12 @@ func _flash_visual(delta: float) -> void:
 
 func _hold_post(from_home: float) -> void:
 	if not patrol.is_empty() and not _evading and _state == IDLE:
-		_walk_patrol()
+		EnemyWay.patrol(self)
 		return
 	if home == Vector3.ZERO or from_home < 0.45:
 		_wish = Vector3.ZERO
 		return
-	_wish = _home_dir()
+	_wish = EnemyWay.toward(self, home)
 
 
 ## (14 Dec: audit 3) the one leash and chase reach of CHASE and RECOVER's end (RECOVER's bare hunt_leash dropped a hunt).
@@ -2078,7 +2063,9 @@ func _leash_now() -> float:
 
 
 func _chase_reach() -> float:
-	return chase_range * (4.0 if _hunt_t > 0.0 else (2.0 if _ward_engaged() or _rally_t > 0.0 else 1.2))
+	if _hunt_t > 0.0:
+		return maxf(chase_range * 4.0, _hunt_far)
+	return chase_range * (2.0 if _ward_engaged() or _rally_t > 0.0 else 1.2)
 
 
 ## The wanderer right over (or under) it past STRIKE_DY: counts _perch_t up. Bosses keep their own answers.
@@ -2106,7 +2093,7 @@ func _player() -> Player:
 func riposted() -> void:
 	if _state == DEAD:
 		return
-	if boss and not BossKit.riposte_ok(self): return
+	if boss and (BossKit.is_warded(self) or not BossKit.riposte_ok(self)): return     # (rooted, risen or in the mound it does not reel)
 	if not boss:
 		cancel_moves()
 	_combo_left = 0
@@ -2117,7 +2104,7 @@ func riposted() -> void:
 		_broken_t = STAGGER_TIME + 0.5           # r31: a riposte opens the broken window too
 	_knock = Vector3.ZERO
 	if _rig and _rig.has_method("stagger"):
-		_rig.call("stagger")
+		_rig.call("stagger", 0.9 + recover_time)
 
 
 # --- r31: weak points, the poise meter, pack morale, the bell ---------------------------------------
@@ -2314,6 +2301,7 @@ func _begin_evade() -> void:
 		return
 	_evading = true
 	_evade_t = 0.0
+	_evade_near = INF
 	_calm_t = maxf(_calm_t, 99.0)
 	_finish_cast(true, false)
 	cancel_moves()
@@ -2336,25 +2324,9 @@ func _begin_evade() -> void:
 	EnemyPack.reset_with(self)                   # its pack resets with it (enemy_pack.gd)
 
 
-func _tick_evade() -> void:
-	var back := home - global_position
-	back.y = 0.0
-	if back.length() < 0.9 or _evade_t > EVADE_MAX:
-		if back.length() >= 0.9:
-			# boxed in or kept out by a light: it slips home through the dark
-			SpellFx.rift_out(global_position)
-			global_position = home + Vector3.UP * 0.05
-			velocity = Vector3.ZERO
-			reset_physics_interpolation()
-			SpellFx.rift_in(home)
-		_end_evade()
-		return
-	_wish = _home_dir()
-	_face_dir = _wish
-
-
 func _end_evade() -> void:
 	_evading = false
+	_evade_near = INF
 	_wish = Vector3.ZERO
 	_calm_t = 1.0
 	_fled = false
@@ -2386,25 +2358,6 @@ func _pull_pack() -> void:
 ## Bound to a home at all? Not bosses, a tide's hunters, or a boss's adds (meta "no_leash").
 func _leashed() -> bool:
 	return not boss and home != Vector3.ZERO and not has_meta(&"enc_hunter") and not has_meta(&"no_leash")
-
-
-## A slow beat between its patrol points (rares), with a pause at each.
-func _walk_patrol() -> void:
-	var tgt := patrol[_patrol_i % patrol.size()]
-	var go := tgt - global_position
-	go.y = 0.0
-	if go.length() < 0.8:
-		_wish = Vector3.ZERO
-		_patrol_wait += 1.0 / think_hz
-		if _patrol_wait >= 2.5:
-			_patrol_wait = 0.0
-			_patrol_i = (_patrol_i + 1) % patrol.size()
-		return
-	var pace := 0.45 if patrol_speed <= 0.0 else clampf(patrol_speed / maxf(walk_speed, 0.1), 0.1, 1.0)
-	_wish = go.normalized() * pace
-	_face_dir = go.normalized()
-	if roam:
-		home = Vector3(global_position.x, global_position.y, global_position.z)
 
 
 # --- what the HUD reads ---------------------------------------------------------------------------
