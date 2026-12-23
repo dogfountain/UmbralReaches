@@ -6,6 +6,8 @@ extends RefCounted
 ## Double sided cloth in the project's own woven pictures (folk_tex/), tinted by the villager's palette in folk_model.gd _material.
 ## Load by path (no class_name): const Outfits := preload("res://core/life/village/folk_outfits.gd")
 
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://core/life/village/folk_outfits.gd"
 const TEX := "res://art/models/aaa/folk_tex/"
 const INFO := {
 	&"Hat_kerchief": {"cut": false, "tint": &"kerchief", "covers": [], "tex": "folk_linen_apron.webp"},
@@ -87,7 +89,7 @@ static func make(inst: Node3D, body: StringName, wear_: Array[StringName]) -> vo
 			continue                       # (a body with its own authored piece, the dwarves' Hat_cap, wears that one: a made dome over it showed through as cream patches)
 		var key := "%s|%s|%s" % [body, p, worn]
 		if not _made.has(key):
-			_made[key] = _build(inst, p, wear_)
+			_made[key] = _piece(inst, body, p, wear_, key)
 		if _made[key] == null:
 			continue
 		var mi := MeshInstance3D.new()
@@ -97,6 +99,26 @@ static func make(inst: Node3D, body: StringName, wear_: Array[StringName]) -> vo
 		mi.skeleton = donor.skeleton
 		mi.transform = donor.transform
 		donor.get_parent().add_child(mi)
+
+
+## The piece from the disk cache, or built and kept there: a hat's or a shawl's walk over the body's vertices was run again for every body at
+## every load, and in play for whoever came later in the night.
+static func _piece(inst: Node3D, body: StringName, p: StringName, wear_: Array[StringName], key: String) -> ArrayMesh:
+	var ck := "folk_outfit|%s|%d" % [key, source(body)]
+	var m := GenCache.load_mesh(ck, SELF)
+	if m == null:
+		m = _build(inst, p, wear_)
+		if m == null:
+			return null
+		GenCache.save_mesh(ck, SELF, m)
+	m.surface_set_material(0, (inst.find_child("G_Legs_wool", true, false) as MeshInstance3D).mesh.surface_get_material(0) if p == &"Legs_under"
+		else _material(String(INFO[p].tex)))                  # (made here each night: none goes into the cache)
+	return m
+
+
+## What the body's own model is now (its glTF's bytes): in the key of whatever is cut from its surfaces.
+static func source(body: StringName) -> int:
+	return GenCache.salt("res://art/models/aaa/folk_%s.gltf" % body)
 
 
 static func _build(inst: Node3D, piece: StringName, wear_: Array[StringName]) -> ArrayMesh:
@@ -117,11 +139,9 @@ static func _build(inst: Node3D, piece: StringName, wear_: Array[StringName]) ->
 	var refs := Ref.new()
 	var skin := _ref(inst, ["G_Skin_Head"])
 	var eyes := inst.find_child("G_Eyes", true, false) as MeshInstance3D
-	var mat: Material = null
 	match piece:
 		&"Legs_under":
 			refs = _ref(inst, ["G_Legs_wool"])
-			mat = (inst.find_child("G_Legs_wool", true, false) as MeshInstance3D).mesh.surface_get_material(0)
 			for i in refs.v.size():
 				buf.add(refs.v[i] - refs.n[i] * 0.014, refs.n[i], refs.uv[i], Color.WHITE)
 			buf.idx.append_array(refs.idx)
@@ -144,7 +164,7 @@ static func _build(inst: Node3D, piece: StringName, wear_: Array[StringName]) ->
 		buf.rigid(refs.bones[refs.top() * 4])        # (a hat is the head's alone: the nearest skin's weights took its brim's edge to the neck, and a tilted head tore it into steps)
 	else:
 		buf.weights(refs)
-	return buf.mesh(mat if mat != null else _material(String(INFO[piece].tex)))
+	return buf.mesh()
 
 
 static func _material(tex: String) -> StandardMaterial3D:
@@ -289,7 +309,7 @@ class Buf extends RefCounted:
 			_bones.append_array(PackedInt32Array([bone, 0, 0, 0]))
 			_wts.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
 
-	func mesh(m: Material) -> ArrayMesh:
+	func mesh() -> ArrayMesh:
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = v
@@ -301,7 +321,6 @@ class Buf extends RefCounted:
 		a[Mesh.ARRAY_WEIGHTS] = _wts
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		am.surface_set_material(0, m)
 		return am
 
 

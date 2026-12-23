@@ -4,13 +4,17 @@ extends RefCounted
 ## every shadow map; their opaque pieces now cast nothing and one shadow-only mesh on the same skeleton casts for them: each
 ## piece's first LOD with at most SHARE of its triangles, merged into one surface (the vertices those LODs use only), drawn
 ## double-sided (wanderer_shadow.gdshader: the cloth pieces are single sheets). Alpha-cut pieces (hair, fringes) keep casting
-## themselves (their scissored outline). Cached per set of meshes: the village's bodies share a few dozen.
+## themselves (their scissored outline). Cached per set of pieces, in memory and on disk (GenCache): the village's bodies share a few dozen, and
+## a merge reads every piece back from the renderer and walks its vertices in script.
 ## Load by path (no class_name): const FolkShadow := preload("res://core/life/village/folk_shadow.gd")
 
 const SHARE := 0.4
 const SHADER := "res://core/player/wanderer_shadow.gdshader"
+const SELF := "res://core/life/village/folk_shadow.gd"
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const Outfits := preload("res://core/life/village/folk_outfits.gd")
 
-static var _mem := {}                    ## mesh ids -> the merged ArrayMesh
+static var _mem := {}                    ## the body and its pieces' names -> the merged ArrayMesh
 static var _mat: ShaderMaterial
 
 
@@ -19,8 +23,8 @@ static func release() -> void:
 	_mat = null
 
 
-## The stand-in for `model`'s casting pieces (FolkModel.shown), or null when fewer than two can be merged.
-static func attach(model: Node) -> MeshInstance3D:
+## The stand-in for the casting pieces of `model` (FolkModel.shown) on `body`, or null when fewer than two can be merged.
+static func attach(model: Node, body: StringName) -> MeshInstance3D:
 	if "--no-folk-shadow" in OS.get_cmdline_user_args():          # (debug A/B: the pieces cast as before)
 		return null
 	var parts: Array[MeshInstance3D] = []
@@ -39,12 +43,18 @@ static func attach(model: Node) -> MeshInstance3D:
 		parts.append(mi)
 	if parts.size() < 2:
 		return null
-	var key := ""
+	# (the made pieces are cut to what is worn with them: the whole outfit is in the key. A headless run may have no LODs to merge: its own entry)
+	var key := "folk_shadow|%s|%d|%d|%s|" % [body, Outfits.source(body), GenCache.salt(Outfits.SELF), DisplayServer.get_name() == "headless"]
 	for mi in parts:
-		key += "%d," % mi.mesh.get_instance_id()
+		key += String(mi.name) + ","
+	for mi: MeshInstance3D in model.get("shown"):
+		key += "|" + String(mi.name)
 	var mesh: ArrayMesh = _mem.get(key)
 	if mesh == null:
-		mesh = _merged(parts)
+		mesh = GenCache.load_mesh(key, SELF)
+		if mesh == null:
+			mesh = _merged(parts)
+			GenCache.save_mesh(key, SELF, mesh)
 		_mem[key] = mesh
 	if _mat == null:
 		_mat = ShaderMaterial.new()
