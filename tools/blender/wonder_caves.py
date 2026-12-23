@@ -12,9 +12,9 @@ stair's head, replacing the two kit boulders.
                                      floor (y = 0 is the kit's floor top; the sculpt's floor is cut away: the kit keeps the floor slabs),
                                      z along the cave from the stair's foot. Rooms: front (u +-4.5, v 0..9, 4.4 high), middle (+-8, 9.8..25,
                                      5.6), deep (+-5.5, 25.8..36, 5.2); doorways 3.0 wide, 3.4 high at v 9.4 and 25.4 and (the stair's
-                                     arrival) at v -0.4. Symmetric in x (the game turns it by Basis(-side, up, fwd)).
+                                     arrival, open to the stair) at v -0.45. Symmetric in x (the game turns it by Basis(-side, up, fwd)).
   art/models/wonder_cave_mouth.glb   CaveMouth__rock + CaveMouth-colonly: the outcrop round the stair's head: x across, y up from the
-                                     surface at the stair's top, z along the stair (fwd); arch 4.6 wide, 3.8 high.
+                                     surface at the stair's top, z along the stair (fwd); arch 4.6 wide, 3.8 high; its base reaches y -4.2.
 """
 import math
 import os
@@ -28,6 +28,7 @@ import quad_sdf as Q
 import r37_west as W
 
 VOX = 0.25
+STAIR_V = -0.45                 # the cave's rock ends here: the kit's stair walls and lintel stand round the way in from there on
 ROOMS = [(-4.5, 4.5, 0.0, 9.0, 4.4), (-8.0, 8.0, 9.8, 25.0, 5.6), (-5.5, 5.5, 25.8, 36.0, 5.2)]
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY = args[args.index("--only") + 1].split(",") if "--only" in args else []
@@ -98,10 +99,14 @@ def mouth():
         F.add(Q.Box((s * 3.2, 3.0, -0.2), (1.9, 3.6, 2.3), 0.9), 0.8, "rock")
         F.add(Q.RoundCone(P3(s * 4.4, 4.8, -0.6), P3(s * 7.4, 3.6, 2.2), 1.5, 1.2), 0.9, "rock")        # a shoulder falling away
     F.add(Q.Box((0.0, 5.7, 0.2), (4.6, 1.3, 3.0), 0.9), 0.8, "rock")                                    # the brow over the opening
-    F.add(Q.Box((0.0, 0.0, 0.8), (9.0, 1.5, 4.2), 1.0), 1.0, "rock")                                    # the buried base
-    F.sub(Q.Box((0.0, 1.9, 0.4), (2.3, 2.0, 4.5), 0.7), 0.5)
+    # the buried base: to 4.5 m under the stair's head, for the hillside falls up to 3.2 m across the outcrop and the stair's cut
+    # sinks the land under its back feet (it was sawn off flat at the head's height and hung in the air on the low side)
+    F.add(Q.Box((0.0, -1.5, 0.8), (9.0, 3.0, 4.2), 1.0), 1.0, "rock")
+    # the opening, cut longer than the base at both ends (it stopped 0.1 short: a sliver of rock hung across the stair)
+    F.sub(Q.Box((0.0, 1.9, 0.4), (2.3, 2.0, 7.0), 0.7), 0.5)
     F.sub(Q.Ell((0.0, 3.5, 0.4), (2.3, 1.2, 4.5)), 0.5)
-    F.sub(Q.Box((0.0, -3.05, 0.0), (20.0, 3.0, 20.0), 0.0), 0.0)
+    # under it the stair goes down between its own walls and the forecourt lies in front: no rock between them
+    F.sub(Q.Box((0.0, -3.0, 0.4), (2.1, 4.0, 7.0), 0.0), 0.0)
     return F
 
 
@@ -130,6 +135,18 @@ def displace(P, N, amp, floor_y):
     wallish = np.where(P[:, 1] > floor_y + 0.1, smooth(floor_y + 0.1, floor_y + 0.7, P[:, 1]), 0.0)
     dn = amp * (0.9 * big + 0.25 * mid) + 0.34 * (led - 0.35) - 0.22 * runnel + 0.3 * block - 0.35 * brk
     return P + N * (dn * wallish)[:, None]
+
+
+def front(P, P2):
+    """The first chamber's front wall kept inside the room (v > 0.05): it wandered up to 1.2 m past it, and the kit's stair walls and
+    jambs that stand there came through as flat panels each side of the door. Squeezed, so the relief stays; the stair's own arrival
+    (|u| < 1.5, under the lintel) is left as it is."""
+    out = P2.copy()
+    z = P2[:, 2]
+    squeezed = 0.05 + 0.45 * np.exp((np.minimum(z, 0.5) - 0.5) / 0.45)
+    k = np.maximum(smooth(1.55, 1.95, np.abs(P[:, 0])), smooth(3.4, 3.8, P[:, 1]))
+    out[:, 2] = np.where(z < 0.5, z + (squeezed - z) * k, z)
+    return out
 
 
 def tones(P, N, ao, moss_k, wet_k):
@@ -266,9 +283,13 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
     P, quads = Q.surface_nets(D, origin, VOX, relax=4, log=lambda *a: None)
     _, gr = Q._trilinear(D, (P - origin) / VOX)
     N = gr / np.maximum(np.linalg.norm(gr, axis=1, keepdims=True), 1e-6)
-    if floor_cut is not None and not flip:                         # the mouth: drop what lies under the surface
+    if floor_cut is not None and not flip:                         # the mouth: drop the base's underside, deep in the ground
         keep = P[quads][:, :, 1].max(1) > floor_cut
         quads = quads[keep]
+    if flip:                                                       # a cave: the stair's arrival is open, not a closed box of air
+        # (its end face turned to the room like every other wall: drawn and solid from inside, so whoever came down could not leave)
+        mid = P[quads].mean(1)
+        quads = quads[(mid[:, 2] > STAIR_V) | (np.abs(mid[:, 0]) > 2.0)]
     # (a cave keeps its floor, 1 Dec, the model eye review: cut at the kit's floor it left a fringe of open slivers round every
     # room, holes to the void where a pocket ran past the kit's slabs, and the stalagmites and heaps standing on nothing; it is
     # pressed down under the slabs' top below, so the kit's floor still draws over it)
@@ -286,6 +307,8 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
         P2[low, 1] = np.minimum(P2[low, 1], -0.06)
         P = P.copy()
         P[low, 1] = np.minimum(P[low, 1], -0.06)
+    if flip:
+        P, P2 = front(P, P), front(P, P2)
     P2 = unfold(P, P2, quads)
     col = tones(P, N, ao, moss_k, wet_k)
     rgba = np.concatenate([col, np.ones((len(col), 1), dtype=np.float32)], 1)
@@ -302,7 +325,7 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
 def asset(key):
     W.reset()
     if key == "mouth":
-        objs = one("CaveMouth", mouth(), 1.1, -0.2, False, 5000, 1500, 0.4, 0.0)
+        objs = one("CaveMouth", mouth(), 1.1, -4.2, False, 6500, 2000, 0.4, 0.0)
         path = "wonder_cave_mouth.glb"
         views = [((9, 20, 6), (0, 0, 2.5), 36), ((0, 14, 2.5), (0, 0, 2.5), 40), ((40, 40, 16), (0, 0, 3), 40), ((-14, -12, 7), (0, 0, 2.5), 36)]
     else:

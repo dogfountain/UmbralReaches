@@ -11,9 +11,25 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 const FIRE_RINGS := ["wayside_fire_ring_a", "wayside_fire_ring_b", "wayside_fire_ring_c"]
 
 
-static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big") -> void:
+static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big", solid := false) -> void:
 	for pc: Array in rubble_pieces(k.rng, c, r, n):
-		k.kit.box(key, pc[0], pc[1], pc[2], false, pc[3])
+		k.kit.box(key, pc[0], pc[1], pc[2], solid, pc[3])
+
+
+## A heap of `n` bones and skulls on the level floor at `at`, `r` across: laid in courses, two thirds on the floor and the rest on those, so
+## every piece lies on something (scattered at random heights they hung in the air).
+static func bone_heap(k, at: Vector3, r: float, n: int) -> void:
+	var rng: RandomNumberGenerator = k.rng
+	for i in n:
+		var f := float(i) / float(n)
+		var course := 0 if f < 0.62 else (1 if f < 0.88 else 2)
+		var a := rng.randf() * TAU
+		var d: float = sqrt(rng.randf()) * r * float([1.0, 0.55, 0.22][course])
+		var p := at + Vector3(cos(a) * d, 0.12 * float(course), sin(a) * d)
+		if i % 3 == 0 or course == 2:
+			k.kit.skull(p + Vector3.UP * 0.05, rng.randf() * TAU, rng.randf_range(0.9, 1.15), rng.randi() % 2, rng.randf_range(-0.5, 0.5))
+		else:
+			k.kit.bone(p + Vector3.UP * 0.035, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)), rng.randi() % 3, false)
 
 
 ## A heap's pieces as [position, size, basis, shade]: scattered over radius r about c, big stones near the middle, each set on the lowest
@@ -152,7 +168,7 @@ static func crack(k, a: Vector3, b: Vector3, width := 0.12, n := Vector3.ZERO) -
 
 
 ## A dark streak along `pts` (points on a surface, `nrms` its outward normal at each), `width` wide, tapering at its ends, 1 cm proud.
-static func streak(k, pts: Array, nrms: Array, width := 0.12) -> void:
+static func streak(k, pts: Array, nrms: Array, width := 0.12, key := "dark", shade := 0.4) -> void:
 	for i in range(1, pts.size()):
 		var p0: Vector3 = pts[i - 1]
 		var p1: Vector3 = pts[i]
@@ -162,4 +178,4 @@ static func streak(k, pts: Array, nrms: Array, width := 0.12) -> void:
 		var w1 := width * (0.25 if i == pts.size() - 1 else 0.6)
 		var s0 := (p1 - p0).cross(n0).normalized()
 		var s1 := (p1 - p0).cross(n1).normalized()
-		k.kit.quad("dark", p0 - s0 * w0 + n0 * 0.01, p0 + s0 * w0 + n0 * 0.01, p1 + s1 * w1 + n1 * 0.01, p1 - s1 * w1 + n1 * 0.01, (n0 + n1).normalized(), false, 0.4)
+		k.kit.quad(key, p0 - s0 * w0 + n0 * 0.01, p0 + s0 * w0 + n0 * 0.01, p1 + s1 * w1 + n1 * 0.01, p1 - s1 * w1 + n1 * 0.01, (n0 + n1).normalized(), false, shade)
