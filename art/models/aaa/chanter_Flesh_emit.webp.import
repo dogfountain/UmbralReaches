@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doh2ltygunwd2"
-path.s3tc="res://.godot/imported/chanter_Skin_albedo.webp-98b6380ab14ce8088ab8e18ec677cd08.s3tc.ctex"
-path.etc2="res://.godot/imported/chanter_Skin_albedo.webp-98b6380ab14ce8088ab8e18ec677cd08.etc2.ctex"
+uid="uid://bgdbw2rwrmgwx"
+path="res://.godot/imported/chanter_Flesh_emit.webp-4e6b25ae143acb73124d27de27105422.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "e72f322bfcfacaad012e86ccb90e6233"
+"md5": "d930326f6b7db919679519f6133d3e8b"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/chanter_Skin_albedo.webp"
-dest_files=["res://.godot/imported/chanter_Skin_albedo.webp-98b6380ab14ce8088ab8e18ec677cd08.s3tc.ctex", "res://.godot/imported/chanter_Skin_albedo.webp-98b6380ab14ce8088ab8e18ec677cd08.etc2.ctex"]
+source_file="res://art/models/aaa/chanter_Flesh_emit.webp"
+dest_files=["res://.godot/imported/chanter_Flesh_emit.webp-4e6b25ae143acb73124d27de27105422.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
