@@ -129,7 +129,7 @@ const DROWNED_BELL := {"name": "The Drowned Bell", "giver": "brannoc", "where": 
 	"text": "My grandfather cast the bell in the fen tower. It rang for the sunk. When the water came up it rang by itself for a week. Then it stopped. He taught me how he rang them down, one slate at a time, in the order they went under: the ferryman, then the choir, then the child on the stair. Wrong, and the water remembers the wrong one. Go and ring them for him, and bring me the tongue. A bell that can't ring can't be made to.",
 	"steps": [
 		{"kind": "find", "text": "Light a lamp at the Landing's fire to see the belfry by"},
-		{"kind": "lantern_walk", "from": "belfry_flame", "to": Vector2(121.0, -57.5), "r": 8.0, "label": "The Drowned Belfry",
+		{"kind": "lantern_walk", "from": "belfry_flame", "to": Vector2(121.0, -55.5), "r": 2.5, "label": "The Drowned Belfry",
 			"relight": "Light another at the Landing's fire.",
 			"arrive": "The belfry stands up out of the black water ahead. By the lamp you see three slates set in its sill, and the water round them moving.",
 			"text": "Walk the lit lamp out to the Drowned Belfry in the Hollow Fen. A run, a roll, a blow or deep water puts it out: keep to the shallows"},
