@@ -503,7 +503,10 @@ const REGION_ORDER := ["hearth", "road", "chapel", "glade", "thornwood", "henge"
 	# --- west marches ---
 	"weirford", "sorrow", "plinth", "siege",
 	# --- the east marches ---
-	"stillwater", "anchorholds", "saltmarket", "saltpans"]
+	"stillwater", "anchorholds", "saltmarket", "saltpans",
+	# --- the Far Reaches, and the marches' places that had a page and no line here ---
+	"fallmtn", "drowned_tower", "moonbridge", "greyfell", "lanternwood", "kingsbarrows", "reedmere", "fallow", "arches", "southwood",
+	"bellfall", "lastlight", "nave", "cairns"]
 const PLACE_INFO := {
 	"hearth": {"name": "Hearthward", "line": "the last kindled village",
 		"text": "The last village of the west road, where the pilgrims slept one more night before the long road east to the Stair. Its fires were carried home from the chapel in pots and hands; the Kindled Keg keeps the last of them. Most cottages have gone quiet."},

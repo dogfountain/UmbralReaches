@@ -41,7 +41,7 @@ static func build(parent: Node) -> void:
 	_rune(L, "co_row", "r34_co_row", [Vector2(-182.0, 161.5), Vector2(-188.0, 167.5), Vector2(-172.0, 185.5)], 0.0)
 	_grave(L, "co_kindler", "r34_co_kindler", [Vector2(-145.5, 147.5), Vector2(-153.0, 193.5), Vector2(-135.0, 180.5)], true, 1)
 	_page_stone(L, "co_child", "r34_co_child", [Vector2(-123.0, 156.5), Vector2(-139.5, 145.5), Vector2(-117.0, 172.5)])
-	_gate(L, "co_gate", "r34_co_gate", "orchard_lane", 30.0)
+	_gate(L, "co_gate", "r34_co_gate", "orchard_lane", _enters("orchard_lane", "orchard"))
 	_row_stones(L, Rect2(-210.0, 143.5, 72, 52), 12)
 	# --- the Waiting Field -----------------------------------------------------------------------
 	_field_gate(L)
@@ -206,6 +206,23 @@ static func _way(L: RefCounted, id: String, site: String, path: String, arcs: Ar
 	L.scrap(id, fp, fp + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.25))
 
 
+## Arc length at which way `path` first comes into `region`'s own ground (its gate stands there; authored in metres, both gates
+## stayed 11 and 33 m short of their fields when the spread stretched the ways).
+static func _enters(path: String, region: String) -> float:
+	var pts := LK.path_pts(path)
+	var r := Rect2()
+	for d: Dictionary in RealmLayout.REGIONS:
+		if String(d.id) == region:
+			r = d.rect
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += (pts[i] as Vector2).distance_to(pts[i + 1])
+	var s := 0.0
+	while s < total and not r.has_point(LK.along(pts, s)[0]):
+		s += 0.5
+	return s
+
+
 ## The orchard gate: two posts beside the lane, no gate between them.
 static func _gate(L: RefCounted, id: String, site: String, path: String, s: float) -> void:
 	var k: OssKit = L.k
@@ -240,7 +257,7 @@ static func _gate(L: RefCounted, id: String, site: String, path: String, s: floa
 ## grave-lamp on the road side of each wall. Without them the paved apron read as an empty yard.
 static func _field_gate(L: RefCounted) -> void:
 	var k: OssKit = L.k
-	var a := LK.along(LK.path_pts("necropolis_way"), 44.0)
+	var a := LK.along(LK.path_pts("necropolis_way"), _enters("necropolis_way", "necropolis"))
 	var c: Vector2 = a[0]
 	var t: Vector2 = a[1]
 	var nrm := Vector2(-t.y, t.x)
@@ -283,8 +300,9 @@ static func _field_kerb(L: RefCounted) -> void:
 	var k: OssKit = L.k
 	var rng: RandomNumberGenerator = L.rng
 	var pts: Array = LK.path_pts("necropolis_way")
-	var s := 30.0
-	while s < 60.0:
+	var gate := _enters("necropolis_way", "necropolis")
+	var s := gate - 14.0
+	while s < gate + 16.0:
 		var a := LK.along(pts, s)
 		var c: Vector2 = a[0]
 		var t: Vector2 = a[1]

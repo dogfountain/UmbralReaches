@@ -89,17 +89,18 @@ static func build(parent: Node) -> void:
 		var yaw := atan2(-to_h.x, -to_h.y) + PI          # the carved face turns from the Ring
 		var fp: Vector3 = L.rune_stone(at, yaw, rng.randf_range(1.5, 1.9))
 		for j in 3:
-			L.stone(L.p, at + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.7, 1.1), 0, 0), Vector3(0.4, 0.3, 0.35) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
+			var so := at + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.7, 1.1), 0, 0)
+			L.stone(L.p, L.gv(so.x, so.z), Vector3(0.4, 0.3, 0.35) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
 		L.scrap(String(t[1]), fp, fp + Vector3.UP * 0.6)
 	# --- the fallen saint ----------------------------------------------------------------------
-	var fs := Vector2(-75.0, -142.5)           # (18 Nov: from (-88, 24), on the henge's 1.6x floor)
-	var fsv: Vector3 = L.gv(fs.x, fs.y)
-	if L.spot("tw_saint", fsv, 2.2, 0.5):
+	# (18 Nov: from (-88, 24), on the henge's 1.6x floor to (-75, -142.5): that is the Crowns' bank, 34 degrees, and swallowed his head)
+	var fsv: Vector3 = L.spot_any("tw_saint", [Vector2(-63.0, -150.5), Vector2(-61.0, -146.5), Vector2(-65.0, -154.5), Vector2(-83.0, -138.5)], 2.2, 0.5)
+	if fsv != Vector3.INF:
 		var pq: Vector3 = L.gv(fsv.x + 1.6, fsv.z + 0.3)
 		k.box("lore_tstone", pq + Vector3.UP * 0.1, Vector3(1.0, 0.9, 0.9), Basis(Vector3.UP, 0.3) * Basis(Vector3.BACK, 0.12), true, 0.75)   # its plinth
 		k.box("lore_tstone", pq + Vector3(0.15, 0.6, 0.0), Vector3(1.1, 0.12, 1.0), Basis(Vector3.UP, 0.3) * Basis(Vector3.BACK, 0.12), false, 0.85)
 		var sq: Vector3 = L.gv(fsv.x - 0.4, fsv.z - 0.2)
-		L.fallen_saint(sq + Vector3.DOWN * 0.08, -1.9, 0, true)
+		L.fallen_saint(sq + Vector3.DOWN * 0.08, -1.9, 0, true, true)
 		L.rubble(k, fsv + Vector3(1.9, 0, 1.0), 1.0, 7, "lore_tstone", false)
 		L.scrap("tw_saint", fsv + Vector3(0.6, 0.3, 1.6))
 	# --- outlying standing stones of the Rooted ------------------------------------------------
@@ -127,7 +128,8 @@ static func build(parent: Node) -> void:
 		var stump := hx * Vector3(1.0, 0, -3.4)
 		stump.y = L.g(stump.x, stump.z)
 		var cm2 := CreatureMesh.new(44)
-		cm2.tube(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0, 0.45, 0), Vector3(0, 0.55, 0)]), PackedFloat32Array([0.42, 0.36, 0.35]), 11, Color(0.75, 0.65, 0.55), 0.0, 0.18)
+		cm2.tube(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0, 0.45, 0), Vector3(0, 0.55, 0)]), PackedFloat32Array([0.42, 0.36, 0.35]), 11, Color(0.75, 0.65, 0.55), 0.0, 0.18, 0.0, Vector2.ONE, 0.0, true)
+		cm2.blob(Vector3(0, 0.55, 0), Vector3(0.28, 0.015, 0.28), Basis.IDENTITY, Color(1.2, 1.05, 0.8), 0.0, 0.0, 0.0, 2, 11)      # the pale sawn face inside the bark
 		LK.organic(k, "lore_beam", cm2.commit(), Transform3D(Basis.IDENTITY, stump), true)
 		k.box("iron", stump + Vector3(0.05, 0.62, 0), Vector3(0.05, 0.16, 0.24), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
 		k.box("lore_beam", stump + Vector3(0.05, 0.85, 0.12), Vector3(0.05, 0.6, 0.05), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
@@ -155,7 +157,8 @@ static func build(parent: Node) -> void:
 			# the Order's hand over the chiselled verse
 			L.panel(fp3 + Basis(Vector3.UP, yaw3) * Vector3(0, 0.55, 0.0), Basis(Vector3.UP, yaw3) * Vector3(0, 0, -1), 0.42, 0.24, LA.C_TEXT)
 		for j3 in 2:
-			L.stone(L.p, sa + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.8, 1.2), 0, 0), Vector3(0.35, 0.25, 0.3) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
+			var so3 := sa + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.8, 1.2), 0, 0)
+			L.stone(L.p, L.gv(so3.x, so3.z), Vector3(0.35, 0.25, 0.3) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
 		L.scrap(String(sv[0]), fp3, fp3 + Vector3.UP * 0.6)
 	# --- broken field walls deep in the wood ---------------------------------------------------
 	for wl: Array in [[Vector2(-147.0, -36.5), Vector2(-135.0, -26.5)], [Vector2(-133.0, -88.5), Vector2(-117.0, -92.5)], [Vector2(-97.0, -78.5), Vector2(-83.0, -86.5)], [Vector2(-120.0, 49.5), Vector2(-132.0, 53.5)]]:
@@ -203,28 +206,31 @@ static func _woodsmen(L: RefCounted) -> void:
 		var lb := Basis(Vector3.UP, yaw)
 		var trunk: ArrayMesh = LK.pooled("felled_oak%d" % i, func() -> ArrayMesh:
 			var cm := CreatureMesh.new(70 + i)
-			cm.tube(PackedVector3Array([Vector3(0, 0, -3.2), Vector3(0, 0.03, -1.0), Vector3(0, 0.0, 1.2), Vector3(0, -0.02, 3.0)]), PackedFloat32Array([0.5, 0.46, 0.42, 0.36]), 12, Color(0.7, 0.62, 0.55), 0.0, 0.12)
-			cm.blob(Vector3(0, 0, -3.21), Vector3(0.48, 0.48, 0.02), Basis.IDENTITY, Color(1.25, 1.1, 0.85), 0.0, 0.0, 0.0, 2, 12)   # the pale cut face
+			cm.tube(PackedVector3Array([Vector3(0, 0, -3.2), Vector3(0, 0.03, -1.0), Vector3(0, 0.0, 1.2), Vector3(0, -0.02, 3.0)]), PackedFloat32Array([0.5, 0.46, 0.42, 0.36]), 12, Color(0.7, 0.62, 0.55), 0.0, 0.12, 0.0, Vector2.ONE, 0.0, true)
+			var out := Basis(Vector3.RIGHT, PI * 0.5)
+			cm.blob(Vector3(0, 0, -3.2), Vector3(0.42, 0.015, 0.42), out, Color(1.25, 1.1, 0.85), 0.0, 0.0, 0.0, 2, 12)   # the pale cut faces, butt and top
+			cm.blob(Vector3(0, -0.02, 3.0), Vector3(0.29, 0.015, 0.29), out, Color(1.25, 1.1, 0.85), 0.0, 0.0, 0.0, 2, 12)
 			return cm.commit())
 		LK.organic(k, "lore_beam", trunk, Transform3D(lb, o + Vector3.UP * (0.42 + 0.12)), true)
 		for z in [-1.8, 1.8]:
 			k.box("lore_beam", o + lb * Vector3(0, 0.06, float(z)), Vector3(1.0, 0.14, 0.16), lb * Basis(Vector3.UP, PI * 0.5 + 0.0), false, 0.6)
-	# stumps, one with an axe left in it, chips about
+	# stumps, one with an axe left in it, chips about: each clear of the others' roots, the logs' butts, the fire and the notice
 	for j in 4:
-		var sq := Vector3(c.x + rng.randf_range(-3.6, 3.6), 0, c.y - 2.2 + rng.randf_range(-1.6, 1.0))
+		var so: Vector2 = [Vector2(-3.3, -2.8), Vector2(2.3, -2.4), Vector2(3.4, -0.5), Vector2(-1.4, -3.6)][j]
+		var sq := Vector3(c.x + so.x + rng.randf_range(-0.15, 0.15), 0, c.y + so.y + rng.randf_range(-0.15, 0.15))
 		sq.y = L.g(sq.x, sq.z)
 		var stump: ArrayMesh = LK.pooled("stump%d" % (j % 2), func() -> ArrayMesh:
 			var cm := CreatureMesh.new(60 + j % 2)
-			cm.tube(PackedVector3Array([Vector3(0, -0.15, 0), Vector3(0, 0.3, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.55, 0.46, 0.44]), 12, Color(0.72, 0.62, 0.52), 0.0, 0.18)
-			cm.blob(Vector3(0, 0.5, 0), Vector3(0.43, 0.02, 0.43), Basis.IDENTITY, Color(1.2, 1.05, 0.8), 0.0, 0.0, 0.0, 2, 12)
+			cm.tube(PackedVector3Array([Vector3(0, -0.15, 0), Vector3(0, 0.3, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.55, 0.46, 0.44]), 12, Color(0.72, 0.62, 0.52), 0.0, 0.18, 0.0, Vector2.ONE, 0.0, true)
+			cm.blob(Vector3(0, 0.5, 0), Vector3(0.35, 0.015, 0.35), Basis.IDENTITY, Color(1.2, 1.05, 0.8), 0.0, 0.0, 0.0, 2, 12)
 			for rt in 4:
 				var a := TAU * float(rt) / 4.0 + 0.4
 				cm.tube(PackedVector3Array([Vector3(cos(a) * 0.35, 0.15, sin(a) * 0.35), Vector3(cos(a) * 0.75, -0.05, sin(a) * 0.75), Vector3(cos(a) * 1.0, -0.15, sin(a) * 1.0)]), PackedFloat32Array([0.16, 0.09, 0.04]), 6, Color(0.7, 0.6, 0.5), 0.0, 0.2)
 			return cm.commit())
 		LK.organic(k, "lore_beam", stump, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), sq), true)
 		if j == 0:
-			k.box("iron", sq + Vector3(0.05, 0.6, 0), Vector3(0.05, 0.18, 0.26), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
-			k.box("lore_beam", sq + Vector3(0.05, 0.88, 0.14), Vector3(0.05, 0.65, 0.05), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
+			k.box("iron", sq + Vector3(0.05, 0.56, 0), Vector3(0.05, 0.18, 0.26), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
+			k.box("lore_beam", sq + Vector3(0.05, 0.84, 0.14), Vector3(0.05, 0.65, 0.05), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.4), false, 0.7)
 	# a two-man saw on a sawhorse, a cold fire ring
 	var sh := Vector3(c.x + 2.8, 0, c.y + 3.2)
 	sh.y = L.g(sh.x, sh.z)
@@ -237,7 +243,7 @@ static func _woodsmen(L: RefCounted) -> void:
 	fr.y = L.g(fr.x, fr.z)
 	for i2 in 8:
 		var a2 := TAU * float(i2) / 8.0
-		L.stone(p, fr + Vector3(cos(a2) * 0.6, 0.05, sin(a2) * 0.6), Vector3(0.24, 0.16, 0.2), "lore_rock", false, 0.3)
+		L.stone(p, L.gv(fr.x + cos(a2) * 0.6, fr.z + sin(a2) * 0.6) + Vector3.UP * 0.03, Vector3(0.24, 0.16, 0.2), "lore_rock", false, 0.3)
 	p.box("lore_char", fr + Vector3.UP * 0.03, Vector3(0.7, 0.05, 0.6), Basis(Vector3.UP, 0.4), false, 0.5)
 	# the foreman's notice on two posts
 	var nb := Vector3(c.x + 0.4, 0, c.y - 3.4)
