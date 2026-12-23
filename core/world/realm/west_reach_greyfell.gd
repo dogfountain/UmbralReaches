@@ -11,6 +11,7 @@ const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const KEEP_C := Vector2(-477.0, -178.5)           ## RealmReaches.KEEP_C
 const PAD_Y := 12.0                                ## the keep's terrace (the crag's top is ~15.8; the hill rises behind it)
 const PAD_R := 26.5
+const STAIR_Z := Vector2(26.5, 48.0)               ## the cut stair, metres south of the keep's middle: from the terrace's rim to fell_track's end
 const SHRINE_C := Vector2(-421.5, -199.5)
 const SHRINE_YAW := 0.5
 
@@ -20,6 +21,7 @@ const POIS := {
 }
 
 static var keep_top := Vector3.INF               ## the donjon's chest landing (world), once built
+static var _stair_foot := 0.0                    ## the land at the stair's foot before its cut (reserve)
 
 
 static func release() -> void:
@@ -28,10 +30,15 @@ static func release() -> void:
 
 static func reserve(space: PhysicsDirectSpaceState3D) -> void:
 	WorldLanes.register_terrace("poi_broken_keep", KEEP_C, PAD_R, PAD_Y)
-	# the approach: a cut stair from the gate (z = KEEP_C.y + 24) down toward fell_track's head
-	WorldLanes.register_site("poi_keep_stair", Rect2(KEEP_C.x - 4.0, KEEP_C.y + 22.0, 8.0, 24.0), PAD_Y - 6.0, PAD_Y - 12.0)
-	var g := RealmLayout.ground(space, SHRINE_C.x, SHRINE_C.y)
-	WorldLanes.register_site("poi_fell_shrine", Rect2(SHRINE_C - Vector2(7.5, 7.5), Vector2(15.0, 15.0)), g + 0.05, g)
+	# the approach: the ground cut to the stair's own fall. (A flat cut to PAD_Y - 12 ran into the terrace: a trench 12 m deep lay
+	# between the gate and the top step, and a crack as deep down either side of the flight.) It starts a hand past the rim, so the
+	# rim's own row stays level with the terrace
+	var foot := Vector2(KEEP_C.x, KEEP_C.y + STAIR_Z.y)
+	_stair_foot = RealmLayout.ground(space, foot.x, foot.y)
+	WorldLanes.register_flight("poi_keep_stair", Vector3(foot.x, PAD_Y, KEEP_C.y + STAIR_Z.x + 0.1), Vector3(foot.x, _stair_foot, foot.y), 2.9)
+	# the shrine stands on the fell's side (13 m on its east, 6.7 on its west): a terrace, filled out to the west as well as cut
+	var g := RealmLayout.ground(space, SHRINE_C.x, SHRINE_C.y) - 0.5
+	WorldLanes.register_terrace("poi_fell_shrine", SHRINE_C, 9.5, g)
 	var Flora: GDScript = load("res://core/world/realm/realm_flora.gd")
 	(Flora.get("tree_clear") as Array).append([KEEP_C, 40.0])
 	(Flora.get("tree_clear") as Array).append([SHRINE_C, 14.0])
@@ -49,7 +56,7 @@ static func _keep(h: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var at := Vector3(KEEP_C.x, PAD_Y, KEEP_C.y)
 	var root := K.model(h, space, "reach_w_keep.glb", KEEP_C, 0.0, PAD_Y, {"far_node": "KeepFar", "far_from": 150.0})
 	h.set_meta("centre", at + Vector3(0, 4.0, 0))
-	h.set_meta("approach", Vector3(KEEP_C.x, RealmLayout.ground(space, KEEP_C.x, KEEP_C.y + 44.0), KEEP_C.y + 44.0))
+	h.set_meta("approach", Vector3(KEEP_C.x, RealmLayout.ground(space, KEEP_C.x, KEEP_C.y + STAIR_Z.y + 2.0), KEEP_C.y + STAIR_Z.y + 2.0))
 	_stair(h, space)
 	if root:
 		root.name = "Keep"
@@ -70,49 +77,29 @@ static func _keep(h: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		K.anchor(h, p + Vector3(0.0, 0.9, 0.0), p + Vector3(0.0, 0.1, 0.0), 26.0)
 	if pts.size() > 0:
 		K.perch(h, (pts[0] as Vector3) + Vector3(0, 0.2, 0), Vector3(0.4, 0.0, 1.0), 70.0)
-	# an anchor on the gatehouse's second storey and one on the SE tower, to climb the wall without the stair
+	# an anchor on the gatehouse's second storey and one on the SE tower (its top 8 m up), to climb the wall without the stair
 	for q: Vector2 in [Vector2(0.0, 15.5), Vector2(17.0, 14.0)]:
-		var t := K.top(space, at.x + q.x, at.z - q.y + 0.0, PAD_Y + 40.0)
-		if t != Vector3.INF and t.y > PAD_Y + 8.0:
+		var t := K.top(space, at.x + q.x, at.z + q.y, PAD_Y + 40.0)
+		if t != Vector3.INF and t.y > PAD_Y + 7.0:
 			K.anchor(h, t + Vector3(0.0, 0.9, 0.0), t + Vector3(0.0, 0.1, 0.0), 24.0)
 
 
-## The cut stair from the gate to the fell: 0.28 m risers, each step buried to the ground under it.
+## The cut stair from the terrace's rim to fell_track's end: half-metre treads, each step buried to the ground under it.
 static func _stair(h: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var gate_z := KEEP_C.y + 24.5
 	var x := KEEP_C.x
 	var run := 0.5
-	var n := 0
-	var z := gate_z
-	var ys: Array[float] = []
-	# walk south until the natural ground comes up to the foot of a step (stairs stop where they meet the land)
-	while n < 60:
-		var gy := RealmLayout.ground(space, x, z + run * 0.5)
-		var top_y := PAD_Y - 0.28 * float(n + 1)
-		ys.append(top_y)
-		if top_y <= gy + 0.14:
-			break
-		n += 1
-		z += run
+	var n := roundi((STAIR_Z.y - STAIR_Z.x) / run)
+	var rise := (PAD_Y - _stair_foot) / float(n)
 	var k := OssKit.new()
 	k.keep_lanes = false
-	var zz := gate_z
-	for i in ys.size():
-		var gy := RealmLayout.ground(space, x, zz + run * 0.5)
-		var top_y := ys[i]
-		var bot := minf(gy, top_y - 0.5) - 0.6
-		k.box("stone", Vector3(x, (top_y + bot) * 0.5, zz + run * 0.5), Vector3(4.6, top_y - bot, run * 1.02), Basis.IDENTITY, true, 0.85)
-		zz += run
-	# cheek walls beside the flight: a block a step, from the ground under it to a hand over the tread (30 Nov sweep: one 0.9 m
-	# slab along the slope, which hung in the air wherever the fell fell away under the flight; two dead locals with it)
-	for sx: float in [-2.55, 2.55]:
-		var zc := gate_z
-		for i in ys.size():
-			var gy := RealmLayout.ground(space, x + sx, zc + run * 0.5)
-			var top_y := ys[i] + 0.55
-			var bot := minf(gy, top_y - 1.05) - 0.6
-			k.box("stone", Vector3(x + sx, (top_y + bot) * 0.5, zc + run * 0.5), Vector3(0.5, top_y - bot, run * 1.02), Basis.IDENTITY, false, 0.85)
-			zc += run
+	for i in n:
+		var z := KEEP_C.y + STAIR_Z.x + run * (float(i) + 0.5)
+		var top_y := PAD_Y - rise * float(i + 1)
+		# the tread, and a cheek wall either side of it to a hand over the tread, each from the ground under it
+		for bx: Array in [[0.0, 4.6, top_y, true], [-2.55, 0.5, top_y + 0.55, false], [2.55, 0.5, top_y + 0.55, false]]:
+			var top := float(bx[2])
+			var bot := minf(RealmLayout.ground(space, x + float(bx[0]), z), top - 1.05) - 0.6
+			k.box("stone", Vector3(x + float(bx[0]), (top + bot) * 0.5, z), Vector3(float(bx[1]), top - bot, run * 1.02), Basis.IDENTITY, bool(bx[3]), 0.85)
 	k.commit(h, "KeepStair")
 
 

@@ -9,11 +9,13 @@ const Data := preload("res://core/world/realm/south_marches_kit_data.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
 
-const STAIR_Z := 59.9          ## the west wall (Weirford's face): the bay whose middle is here is the stair bay (the one between the bend
-const STAIR_TOL := 3.0         ## at z 34 and the gate); the stair comes out from its landing into the town
-const SHED_Z := 104.3           ## and the first bay south of the gate has the lean-to at its foot
-const SHED_TOL := 4.0
+## Weirford's face of the west wall: the first bay south of the gate that is long enough has the stair out from its landing into
+## the town, the next one the lean-to at its foot. (They asked for bays at z 59.9 and 104.3, numbers that moved with the town at
+## the spread while the wall was stretched: no bay stood there, so neither was built.)
+const TOWN_REACH := 50.0       ## no further than this from the gate
 const STAIR_MIN_LEN := 8.6     ## a stair bay needs room for the landing
+const SHED_MIN_LEN := 8.0
+const TOWN_CLEAR := [[Vector2(-239.0, 113.7), 11.0], [Vector2(-234.0, 128.0), 8.0]]     ## the ground before them, clear of trees (reserve)
 const TOWER_HALF := 4.4        ## a tower takes this much of the line either side of its middle (its footing is 9.4 m)
 const GATE_HALF := 10.8        ## the gate takes this much of the line either side of its middle
 
@@ -26,9 +28,14 @@ static func reset() -> void:
 	shed_done = false
 
 
-## Is this bay (side, middle, length) the one that takes the stair, or the shed? Once each, on Weirford's face only.
+static func _town_bay(side: int, mid: Vector2) -> bool:
+	return side < 0 and Pilot.on() and mid.y > Pilot.GATE_Z and mid.y < Pilot.GATE_Z + TOWN_REACH
+
+
+## Is this bay (side, middle, length) the one that takes the stair, or the shed? Once each, on Weirford's face only; the bays are
+## asked in order, north to south.
 static func wants_stair(side: int, mid: Vector2, sl: float) -> bool:
-	if side >= 0 or not Pilot.on() or stair_done or sl < STAIR_MIN_LEN or absf(mid.y - STAIR_Z) > STAIR_TOL:
+	if stair_done or sl < STAIR_MIN_LEN or not _town_bay(side, mid):
 		return false
 	stair_done = true
 	print("R37S town stair: bay at %s, %.1f m" % [mid, sl])
@@ -36,21 +43,32 @@ static func wants_stair(side: int, mid: Vector2, sl: float) -> bool:
 
 
 static func wants_shed(side: int, mid: Vector2, sl: float) -> bool:
-	if side >= 0 or not Pilot.on() or shed_done or sl < 8.0 or absf(mid.y - SHED_Z) > SHED_TOL:
+	if side < 0 and Pilot.on() and mid.y > Pilot.GATE_Z + TOWN_REACH and not (stair_done and shed_done):
+		push_warning("R37S: Weirford's wall has no bay for its %s" % ("shed" if stair_done else "stair"))
+		stair_done = true
+		shed_done = true
+	if shed_done or sl < SHED_MIN_LEN or not _town_bay(side, mid):
 		return false
 	shed_done = true
 	print("R37S town shed: bay at %s, %.1f m" % [mid, sl])
 	return true
 
 
-## A bay's collision: the battered footing and the body (the walk's height; the parapet is for the eye).
-static func seg_shapes(mid: Vector2, by: float, yaw: float, sl: float, k: float) -> Array:
+## The broken bay (WallSeg_C): how far along it (of its length, -0.5..0.5) each height of its fallen crest stands, as the model has it.
+const BROKEN := [[-0.5, 0.045, 7.75], [0.045, 0.17, 5.95], [0.17, 0.295, 4.75], [0.295, 0.42, 3.75], [0.42, 0.5, 2.7]]
+
+
+## A bay's collision: the battered footing and the body (the walk's height; the parapet is for the eye). The broken bay's body steps
+## down with its crest: one box the bay's full height stood as an invisible wall over its low end.
+static func seg_shapes(mid: Vector2, by: float, yaw: float, sl: float, k: float, part := "") -> Array:
 	var b := Basis(Vector3.UP, yaw)
-	var top := float(Data.WALL_WALK) * k
 	var o := Vector3(mid.x, by, mid.y)
-	return [
-		[Kit.box(Vector3(sl + 0.3, top + 3.1, 3.05 * k)), Transform3D(b, o + Vector3(0.0, (top - 3.1) * 0.5, 0.0) + b * Vector3(0.0, 0.0, 0.075 * k))],
-		[Kit.box(Vector3(sl + 0.3, 2.0 * k + 3.1, 4.0 * k)), Transform3D(b, o + Vector3(0.0, (2.0 * k - 3.1) * 0.5, 0.0) + b * Vector3(0.0, 0.0, 0.15 * k))]]
+	var ln := sl + 0.3
+	var out: Array = [[Kit.box(Vector3(ln, 2.0 * k + 3.1, 4.0 * k)), Transform3D(b, o + Vector3(0.0, (2.0 * k - 3.1) * 0.5, 0.0) + b * Vector3(0.0, 0.0, 0.15 * k))]]
+	for st: Array in (BROKEN if part == "WallSeg_C" else [[-0.5, 0.5, float(Data.WALL_WALK)]]):
+		var top := float(st[2]) * k
+		out.append([Kit.box(Vector3((float(st[1]) - float(st[0])) * ln, top + 3.1, 3.05 * k)), Transform3D(b, o + Vector3(0.0, (top - 3.1) * 0.5, 0.0) + b * Vector3((float(st[0]) + float(st[1])) * 0.5 * ln, 0.0, 0.075 * k))])
+	return out
 
 
 ## The standing end of a breach (local x -3.2..3.2, the gap end +x): the full wall, then its steps down.
@@ -75,6 +93,9 @@ static func tower(wh: Node3D, shapes: Array, c: Vector2, yaw: float, by: float, 
 	var o := Vector3(c.x, by, c.y) + b * Vector3(0.0, 0.0, zc)
 	shapes.append([Kit.box(Vector3(9.4 * k, 2.8 * k + 3.1, 9.4 * k)), Transform3D(b, o + Vector3(0.0, (2.8 * k - 3.1) * 0.5, 0.0))])
 	shapes.append([Kit.box(Vector3(8.2 * k, top + 3.1, 8.2 * k)), Transform3D(b, o + Vector3(0.0, (top - 3.1) * 0.5, 0.0))])
+	for i in 4:                     # the door's steps on the inner face (r37_wall.py ground_door()), 0.72 m each
+		var st := (2.9 - 0.72 * float(i)) * k
+		shapes.append([Kit.box(Vector3(2.3 * k, st + 3.0 * k, 0.62 * k)), Transform3D(b, Vector3(c.x, by + (st - 3.0 * k) * 0.5, c.y) + b * Vector3(0.0, 0.0, (-3.79 - 0.62 * float(i)) * k))])
 
 
 ## The gatehouse's collision, in its own frame (x along the wall, the passage along z): a rear block and a drum a side, the
