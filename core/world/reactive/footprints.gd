@@ -7,6 +7,7 @@ extends Node3D
 ## Tiers: ReactiveQuality.PRINTS / PUFFS / PRINT_LIFE. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
+const Zones := preload("res://core/world/realm/dress_zones.gd")
 const PrintShader := preload("res://core/world/reactive/footprint.gdshader")
 const PuffShader := preload("res://core/world/reactive/puff.gdshader")
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -114,13 +115,16 @@ static func ground_at(x: float, z: float, frost: float) -> int:
 			return Ground.SALT
 		"crag", "ruin":
 			return Ground.STONE
-	return Ground.EARTH
+	# a town's cobbles, as the ground is painted (DressZones): laid stone takes no print
+	return Ground.STONE if Zones.pave_w(x, z, 0.0) > 0.5 else Ground.EARTH
 
 
 ## Lay a print at p (on the terrain), the walker heading `yaw` (Tracks' convention: forward = (-sin, 0, -cos)).
 ## Returns the ground it was pressed in (STONE: nothing was laid), so the caller can raise the right puff.
 func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 1.0, cover := -1) -> int:
 	var g := ground_at(p.x, p.z, frost) if cover < 0 else cover
+	if cover < 0 and p.y > RL.height_at(p.x, p.z) + 0.12:        # on something built over the land: a court's slabs, a deck, a stair
+		g = Ground.STONE
 	if g == Ground.STONE:
 		return g
 	var life := ReactiveQuality.print_life()
