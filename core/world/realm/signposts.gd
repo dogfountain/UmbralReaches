@@ -89,7 +89,7 @@ static func junctions() -> Array:
 
 static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	posts.clear()
-	var kits := {}                       # cell -> PropModels
+	var meshes: Array = []               # [post foot, glb, transform]: joined once the ground is settled (_commit)
 	var n := 0
 	var font := load(NAME_FONT) as Font
 	var named := 0
@@ -102,12 +102,13 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 			PlacementLog.skip("signposts", "junction_%d_%d" % [roundi(q.x), roundi(q.y)], Vector3(q.x, 0.0, q.y), "no clear spot")
 			continue
 		var names := _name_arms(q, ways)
-		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
-		if not kits.has(key):
-			kits[key] = PropModels.new()
-		var pm: PropModels = kits[key]
+		var post := Node3D.new()               # what stands by itself on this post: it goes down with the ground (TerrainStamp.FOLLOW)
+		post.name = "Post_%d" % n
+		post.position = at
+		holder.add_child(post)
+		post.add_to_group(TerrainStamp.FOLLOW)
 		var yaw := float(absi(hash(Vector2i(roundi(at.x), roundi(at.z)))) % 628) / 100.0
-		pm.add("fingerpost.glb", Transform3D(Basis(Vector3.UP, yaw), at))
+		meshes.append([at, "fingerpost.glb", Transform3D(Basis(Vector3.UP, yaw), at)])
 		var k := 0
 		var lines := PackedStringArray()
 		for di in dirs.size():
@@ -119,12 +120,12 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 				continue
 			aim = aim.normalized()
 			var arm := Transform3D(Basis(Vector3.UP, atan2(-aim.y, aim.x)), at + Vector3.UP * float(ARM_Y[k]))
-			pm.add("fingerpost_arm.glb", arm)
+			meshes.append([at, "fingerpost_arm.glb", arm])
 			k += 1
 			var dest: Array = names[di]
 			if dest.is_empty():
 				continue
-			_carve(holder, font, _short(String(dest[0])), arm)
+			_carve(post, font, _short(String(dest[0])), arm)
 			named += 1
 			# (a pace about three quarters of a metre, as the waystones count)
 			var line := "%s, %s, about %d paces" % [_short(String(dest[0])), _wind((dest[2] as Vector2) - q), int(snappedf(maxf(float(dest[1]) * 1.3, 10.0), 10.0))]
@@ -137,18 +138,32 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 			var rd: Node3D = Reader.new()
 			rd.name = "SignpostRead_%d" % n
 			rd.set("lines", lines)
-			holder.add_child(rd)
+			post.add_child(rd)
 			rd.global_position = at + Vector3.UP * 1.0
 		WorldLanes.register_site("signpost_%d" % n, Rect2(at.x - 0.6, at.z - 0.6, 1.2, 1.2), at.y, at.y)
 		posts.append(at)
 		n += 1
+	TerrainStamp.after_settle.append(_commit.bind(holder, meshes))
+	print("SIGNPOSTS %d posts, %d arms named" % [n, named])
+	return n
+
+
+## The posts' meshes, one per cell and set, each post lowered by what the ground under it was settled by.
+static func _commit(holder: Node3D, meshes: Array) -> void:
+	var kits := {}                       # cell -> PropModels
+	for m: Array in meshes:
+		var at: Vector3 = m[0]
+		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		if not kits.has(key):
+			kits[key] = PropModels.new()
+		var xf: Transform3D = m[2]
+		xf.origin.y += TerrainStamp.settle_delta_at(at.x, at.z)
+		(kits[key] as PropModels).add(String(m[1]), xf)
 	for key: Vector2i in kits:
 		for mi: MeshInstance3D in (kits[key] as PropModels).commit(holder, "Signposts_%d_%d" % [key.x, key.y], false):
 			mi.visibility_range_end = 150.0
 			mi.visibility_range_end_margin = 15.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	print("SIGNPOSTS %d posts, %d arms named" % [n, named])
-	return n
 
 
 ## What the way `id` (its points `pts`) comes to at its last point (`last`) or its first: WAY_ENDS' name, else the region there ("" in
