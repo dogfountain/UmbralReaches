@@ -1,16 +1,21 @@
 extends RefCounted
 ## A body thrown hard does not just stop. It breaks its back on the wall, the tree or the cart behind it and reels, and into another foe it
 ## carries the blow on, so a pack can be thrown at itself. The harder it flies the more it tells; light pushes never do. Great ones neither
-## fly nor pass it on. Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
+## fly nor pass it on. Thrown across a cooking fire or a lit brazier it takes light. Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
 
 const Breakables := preload("res://core/world/reactive/breakables.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
 const HARD_V := 6.2                   ## m/s at which it reels outright
 const BODY_V := 4.6                   ## m/s at which it takes another foe along
 const REACH := 0.95                   ## m between two bodies' middles that is a collision, times their size
+const FIRE_R := 1.0                   ## m from a fire's middle that is through its flames
+const FIRE_S := 3.0                   ## s it burns after
 const AGAIN := 0.45                   ## s between two of these for one body
+
+static var fires: Array[Vector3] = []          ## the camps' cooking fires (camp_dress.gd fills it as it lays them; the Realm's release empties it)
 
 
 ## After its move_and_slide, `_pushed` being the part of the move a blow gave it.
@@ -34,7 +39,31 @@ static func tick(e: Enemy) -> void:
 			_wall(e, c.get_position(), Vector3(n.x, 0.0, n.z).normalized(), into)
 			return
 	if speed >= BODY_V:
+		_fire(e, dir)
 		_body(e, dir, speed)
+
+
+## Through the flames: it burns, and the coals fly up behind it.
+static func _fire(e: Enemy, dir: Vector3) -> void:
+	if Afflict.is_burning(e):
+		return
+	var p := e.global_position
+	var at := Vector3.INF
+	for f: Vector3 in fires:
+		if absf(f.x - p.x) < FIRE_R and absf(f.z - p.z) < FIRE_R and absf(f.y - p.y) < 1.4:
+			at = f
+			break
+	if at == Vector3.INF:
+		for n in e.get_tree().get_nodes_in_group(Groups.BRAZIER):
+			var b := n as Brazier
+			if b != null and b.lit and Vector2(b.global_position.x - p.x, b.global_position.z - p.z).length() < FIRE_R + 0.3 and absf(b.global_position.y - p.y) < 1.6:
+				at = b.global_position + Vector3.UP * 0.8
+				break
+	if at == Vector3.INF:
+		return
+	Afflict.burn(e, FIRE_S)
+	Vfx.burst(at + Vector3.UP * 0.3, Color(1.0, 0.5, 0.16), {"count": 22, "life": 0.9, "speed": Vector2(2.0, 6.0), "size": 0.05, "gravity": -5.0, "dir": (dir + Vector3.UP).normalized()})
+	EnemyAudio.hit("wood", at, 4.0, 0.0)
 
 
 static func _wall(e: Enemy, at: Vector3, n: Vector3, into: float) -> void:
