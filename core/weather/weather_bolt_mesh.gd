@@ -102,19 +102,3 @@ static func ribbon(st: SurfaceTool, cp: Vector3, pts: PackedVector3Array, k: flo
 			st.set_color(col)
 			st.set_uv(uvs[idx])
 			st.add_vertex(va[idx])
-
-
-## A scorch: a dark ring with a soft heart (one 64 px texture shared by every mark).
-static func ring_tex() -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var r := Vector2(float(x) + 0.5 - n * 0.5, float(y) + 0.5 - n * 0.5).length() / (n * 0.5)
-			var core := clampf(1.0 - r, 0.0, 1.0)
-			var ring := exp(-pow((r - 0.62) * 5.0, 2.0))
-			var a := clampf(core * 0.6 + ring * 0.6, 0.0, 1.0) * smoothstep(1.0, 0.82, r)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
-
-

@@ -1,11 +1,11 @@
 extends Node3D
 ## WHAT THE WEATHER LEAVES LYING (docs/world_aaa/weather_world.md): the few aftermaths that are objects, not a cover on the ground.
 ##   ROCK      volcanic tremors: the stone that fell (weather_play.gd's telegraphed rock) stays where it landed, in its crater of cracks
-##             and dust (the cover map), with grit round it.
+##             and dust (the cover map), with what broke off it round it.
 ##   STONE     starfall: a fallen star leaves its stone in the crater, dark basalt with cracks glowing and cooling over a minute
 ##             (stone_glow.gdshader), the star rime round it cooling over the night (the cover's glow).
 ## In-house Blender models only (props/lore_rubble_*), loaded once behind the
-## loading cover. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
+## loading cover. Each is bedded in the ground under it and is solid. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
@@ -14,9 +14,10 @@ const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/p
 const MAX_ROCKS := 12
 const MAX_CRATERS := 6
 
-var _scenes := {}
+var _scenes := {}                     ## path -> [PackedScene, its hull's points (the model's frame, its longest side 1 m, centred), its box's centre, its longest side]
 var _rocks: Array[Node3D] = []
 var _craters: Array[Node3D] = []
+var _solid: Array[StaticBody3D] = []  ## fallen stones still to become solid: once the wanderer stands clear of them
 var _rng := RandomNumberGenerator.new()
 var placed := 0                       ## (tests)
 var _last_t := -100000
@@ -27,9 +28,36 @@ func _ready() -> void:
 	name = "WeatherLitter"
 	top_level = true
 	_rng.randomize()
+	set_physics_process(false)
 	for p: String in ROCKS + GRIT:
 		if ResourceLoader.exists(p):
-			_scenes[p] = load(p)
+			_scenes[p] = _model(load(p) as PackedScene)
+
+
+## What a stone is laid by: its shape's hull, once, behind the loading cover.
+static func _model(ps: PackedScene) -> Array:
+	var n := ps.instantiate() as Node3D
+	var pts := PackedVector3Array()
+	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh != null:
+			var xf := Transform3D.IDENTITY
+			var q: Node = m
+			while q != n and q is Node3D:
+				xf = (q as Node3D).transform * xf
+				q = q.get_parent()
+			var hull := m.mesh.create_convex_shape(true, true)
+			if hull != null:
+				pts.append_array(xf * hull.points)
+	n.free()
+	var box := AABB(pts[0], Vector3.ZERO) if not pts.is_empty() else AABB()
+	for v in pts:
+		box = box.expand(v)
+	var big := maxf(box.get_longest_axis_size(), 0.001)
+	var unit := PackedVector3Array()
+	for v in pts:
+		unit.append((v - box.get_center()) / big)
+	return [ps, unit, box.get_center(), big]
 
 
 ## The rubble GLBs are still untextured (docs/world_aaa/blender_conversion.md: on the rebuild list): until they are, the fallen stone
@@ -40,31 +68,62 @@ func _stone(n: Node3D) -> void:
 		(mi as MeshInstance3D).material_override = m
 
 
-func _make(path: String, size: float) -> Node3D:
-	var ps := _scenes.get(path) as PackedScene
-	if ps == null:
+## A stone of `size` m (its longest side) at (x, z), turned by `rot`, bedded in the ground: every point of its underside (its lowest
+## tenth) in the land under it, whatever the slope. The stone's own frame is centred, so it turns about its middle.
+func _lay(path: String, size: float, x: float, z: float, rot: Vector3, sink := 0.02) -> Node3D:
+	var md: Array = _scenes.get(path, [])
+	if md.is_empty() or (md[1] as PackedVector3Array).is_empty():
 		return null
-	var n := ps.instantiate() as Node3D
-	if n == null:
-		return null
+	var n := (md[0] as PackedScene).instantiate() as Node3D
 	add_child(n)
-	# fit its largest side to `size` metres
-	var box := AABB()
-	var first := true
-	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh == null:
-			continue
-		var b := (n.global_transform.affine_inverse() * m.global_transform) * m.mesh.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	var big := maxf(box.size.x, maxf(box.size.y, box.size.z))
-	if big > 0.001:
-		n.scale = Vector3.ONE * (size / big)
+	var b := Basis.from_euler(rot) * size
+	var pts: PackedVector3Array = md[1]
+	var lo := INF
+	for v in pts:
+		lo = minf(lo, (b * v).y)
+	var y := INF
+	for v in pts:
+		var w := b * v
+		if w.y < lo + 0.1 * size:
+			y = minf(y, RL.height_at(x + w.x, z + w.z) - w.y)
+	n.global_transform = Transform3D(b, Vector3(x, y - sink, z)) * Transform3D(Basis.from_scale(Vector3.ONE / float(md[3])), -(md[2] as Vector3) / float(md[3]))
+	_stone(n)
 	return n
 
 
-## Keep a pool at `cap`: the oldest one that is out of sight (or the oldest) goes.
+## A laid stone's body: its hull, solid once the wanderer is clear of it (it may have come down beside him).
+func _body(path: String, size: float, n: Node3D, rot: Vector3) -> StaticBody3D:
+	var md: Array = _scenes[path]
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = Transform3D(Basis.from_euler(rot) * size, Vector3.ZERO) * (md[1] as PackedVector3Array)
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	var body := StaticBody3D.new()
+	body.name = "FallenStone"
+	body.collision_layer = 0
+	body.collision_mask = 0
+	body.set_meta(&"r", size * 0.6)
+	body.add_child(cs)
+	add_child(body)
+	body.global_position = n.global_transform * (md[2] as Vector3)
+	_solid.append(body)
+	set_physics_process(true)
+	return body
+
+
+func _physics_process(_dt: float) -> void:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	for i in range(_solid.size() - 1, -1, -1):
+		var b := _solid[i]
+		if not is_instance_valid(b):
+			_solid.remove_at(i)
+		elif p == null or Vector2(p.global_position.x - b.global_position.x, p.global_position.z - b.global_position.z).length() > float(b.get_meta(&"r")) + 0.6:
+			b.collision_layer = Layers.PROPS
+			_solid.remove_at(i)
+	set_physics_process(not _solid.is_empty())
+
+
+## Keep a pool at `cap`: the oldest one that is out of sight (or the oldest) goes, with what lies round it.
 func _cull(pool: Array[Node3D], cap: int) -> void:
 	if pool.size() < cap:
 		return
@@ -75,9 +134,8 @@ func _cull(pool: Array[Node3D], cap: int) -> void:
 			if pool[i].global_position.distance_to(cam.global_position) > 70.0:
 				drop = i
 				break
-	var g: Variant = pool[drop].get_meta(&"grit") if pool[drop].has_meta(&"grit") else null
-	if g is Node and is_instance_valid(g):
-		(g as Node).queue_free()
+	for g: Node in pool[drop].get_meta(&"with", []):
+		g.queue_free()
 	pool[drop].queue_free()
 	pool.remove_at(drop)
 
@@ -92,23 +150,28 @@ func _again(at: Vector3) -> bool:
 	return false
 
 
-## The rock that fell in a tremor, left where it landed with grit round it.
+## The rock that fell in a tremor, left where it landed with what broke off it round it.
 func rock(at: Vector3) -> void:
 	if _again(at):
 		return
 	_cull(_rocks, MAX_ROCKS)
-	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(0.7, 1.3))
+	var path: String = ROCKS[_rng.randi() % ROCKS.size()]
+	var size := _rng.randf_range(0.7, 1.3)
+	var rot := Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4))
+	var n := _lay(path, size, at.x, at.z, rot)
 	if n == null:
 		return
-	_stone(n)
-	var y := RL.height_at(at.x, at.z)
-	n.global_transform = Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4))).scaled(n.scale), Vector3(at.x, y - 0.12, at.z))
 	_rocks.append(n)
-	var g := _make(GRIT[_rng.randi() % GRIT.size()], _rng.randf_range(1.2, 1.8))
-	if g != null:
-		_stone(g)
-		g.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(g.scale), Vector3(at.x + 0.6, RL.height_at(at.x + 0.6, at.z) - 0.05, at.z))
-		n.set_meta(&"grit", g)
+	var along: Array[Node] = [_body(path, size, n, rot)]
+	var a := _rng.randf() * TAU
+	for i in GRIT.size():
+		a += TAU / float(GRIT.size()) + _rng.randf_range(-0.5, 0.5)
+		var gs := _rng.randf_range(0.18, 0.42)
+		var d := (size + gs) * 0.5 + _rng.randf_range(0.05, 0.5)
+		var g := _lay(GRIT[i], gs, at.x + cos(a) * d, at.z + sin(a) * d, Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf() * TAU, _rng.randf_range(-0.6, 0.6)))
+		if g != null:
+			along.append(g)
+	n.set_meta(&"with", along)
 	placed += 1
 
 
@@ -121,10 +184,12 @@ func crater(at: Vector3) -> void:
 	if _again(at):
 		return
 	_cull(_craters, MAX_CRATERS)
-	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(1.3, 1.8))
+	var path: String = ROCKS[_rng.randi() % ROCKS.size()]
+	var size := _rng.randf_range(1.3, 1.8)
+	var rot := Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3))
+	var n := _lay(path, size, at.x, at.z, rot, 0.15)
 	if n == null:
 		return
-	_stone(n)
 	if _glow_mat == null:
 		_glow_mat = ShaderMaterial.new()
 		_glow_mat.shader = GLOW
@@ -135,7 +200,6 @@ func crater(at: Vector3) -> void:
 	n.create_tween().tween_method(func(v: float) -> void:
 		for mi in mis:
 			mi.set_instance_shader_parameter(&"heat", v), 1.0, 0.0, STONE_COOL)
-	var y := RL.height_at(at.x, at.z)
-	n.global_transform = Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3))).scaled(n.scale), Vector3(at.x, y - 0.25, at.z))
+	n.set_meta(&"with", [_body(path, size, n, rot)])
 	_craters.append(n)
 	placed += 1

@@ -56,6 +56,11 @@ func _index() -> void:
 	_tree_i = end
 
 
+## How many trees the grid holds so far.
+func count() -> int:
+	return _tree_i
+
+
 ## The tallest tree within r of p (an index into RealmFlora.trees), -1 when none.
 func near(p: Vector2, r: float) -> int:
 	var best := -1
@@ -103,7 +108,7 @@ func strike(i: int, col: Color) -> void:
 	if _burning.size() >= BURNING:
 		WxState.set_local(String(_burning[0].key), {})
 		_burning.remove_at(0)
-	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % (bolts.strikes % 4), "light": {}})
+	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % bolts.strikes, "light": {}})
 
 
 func _burn(dt: float) -> void:

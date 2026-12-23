@@ -66,9 +66,11 @@ void fragment() {
 		discard;
 	}
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float swirl = UV.x * 6.2832 * 3.0 + h * (skirt > 0.5 ? 3.0 : 14.0) - clock * spin;
-	float n = tn(vec2(swirl * 0.5, h * 6.0 - clock * 0.5), 0) * 0.55 + tn(vec2(swirl * 1.4, h * 19.0 - clock * 1.6), 1) * 0.3
-		+ tn(vec2(swirl * 3.7, h * 41.0 - clock * 2.6), 2) * 0.15;
+	// (in turns: the noise repeats every 16 cells, so each read goes round the cone a whole number of times 16 and meets itself where
+	// UV.x wraps: at 9.4, 26.4 and 69.7 cells a turn the bands broke along one straight line down its side. The heights keep the cells' shape)
+	float turn = UV.x + (h * (skirt > 0.5 ? 3.0 : 14.0) - clock * spin) / 18.85;
+	float n = tn(vec2(turn * 16.0, h * 9.0 - clock * 0.7), 0) * 0.55 + tn(vec2(turn * 32.0, h * 23.0 - clock * 1.9), 1) * 0.3
+		+ tn(vec2(turn * 64.0, h * 38.0 - clock * 2.4), 2) * 0.15;
 	float a;
 	if (skirt > 0.5) {
 		a = alpha * smoothstep(0.15, 0.75, n) * env_k * (0.35 + 0.65 * face);
@@ -89,7 +91,7 @@ void fragment() {
 		col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.6 + amb * 0.6);
 		col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
 		// lightning inside the funnel: cells of it flicker on their own (a storm cell has a heart of light), pale green-white, strongest in the wall cloud
-		float heart = pow(tn(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0), 0), 4.0) * (0.35 + 0.65 * h);
+		float heart = pow(tn(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + 1.2 * sin(UV.x * 6.2832)), 0), 4.0) * (0.35 + 0.65 * h);
 		col += vec3(0.5, 0.72, 0.68) * heart * (0.5 + n) * 1.9;
 		col += amb * 0.35 * pow(1.0 - face, 2.0);                  // the sky behind catches its edges: the silhouette reads
 	}
