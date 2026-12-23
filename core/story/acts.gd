@@ -62,12 +62,12 @@ const UNWINDOWED := ["keg_thief", "founders_peal", "crossing_ward", "the_latch",
 ## made of the fight's own numbers (Thornwarden 600, Bone Abbot 620, Anchoress 560, Crown 640, Warden 760). held: what the
 ## arena says while one of `after` still stands (else "Nothing answers yet. <name> falls first.").
 const BOSSES := {
-	"thornwarden": {"n": 1, "name": "The Thornwarden", "after": [], "level": 5, "ilvl": 6, "hp": 0.5, "dmg": 0.7},
-	"bone_abbot": {"n": 2, "name": "The Bone Abbot", "after": ["thornwarden"], "level": 9, "ilvl": 12, "hp": 0.75, "dmg": 0.85},
-	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["thornwarden", "bone_abbot"], "level": 13, "ilvl": 17, "hp": 0.95, "dmg": 0.95},
-	"r37_hierarch": {"n": 4, "name": "The Speaking Crown", "after": ["r37_anchoress"], "level": 15, "ilvl": 20, "hp": 1.0, "dmg": 1.0},
+	"thornwarden": {"n": 1, "name": "The Thornwarden", "after": [], "level": 5, "ilvl": 14, "hp": 0.5, "dmg": 0.7},
+	"bone_abbot": {"n": 2, "name": "The Bone Abbot", "after": ["thornwarden"], "level": 9, "ilvl": 22, "hp": 0.75, "dmg": 0.85},
+	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["thornwarden", "bone_abbot"], "level": 13, "ilvl": 26, "hp": 0.95, "dmg": 0.95},
+	"r37_hierarch": {"n": 4, "name": "The Speaking Crown", "after": ["r37_anchoress"], "level": 15, "ilvl": 29, "hp": 1.0, "dmg": 1.0},
 	"ascended_warden": {"n": 5, "name": "The Ascended Warden", "after": ["thornwarden", "bone_abbot", "r37_anchoress", "r37_hierarch"],
-		"level": 18, "ilvl": 23, "hp": 1.0, "dmg": 1.0,
+		"level": 17, "ilvl": 32, "hp": 1.0, "dmg": 1.0,
 		"held": {"r37_anchoress": "Nothing answers. On the Crowns' face, in the Anchorholds, someone is still praying the door open.",
 			"r37_hierarch": "Nothing answers. Out in the Siege Lines the Hierarch's voice still reads his edicts, and the door listens."}},
 }
