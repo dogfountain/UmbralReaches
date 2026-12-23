@@ -129,8 +129,7 @@ func _input(event: InputEvent) -> void:
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
-		if FileAccess.file_exists(PATH):
-			push_warning("Settings: %s is unreadable; using defaults (it is rewritten on the next change)" % PATH)
+		preload("res://core/util/save_dir.gd").set_aside(PATH)      # (one that is there: the defaults serve, and the player's bindings can still be got out of it)
 		return
 	# every value is type- and range-checked: a hand-edited or damaged file falls back per field
 	# instead of a script error (a String in a float field) or an out-of-range index into a table.

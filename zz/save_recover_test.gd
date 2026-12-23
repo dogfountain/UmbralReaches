@@ -76,6 +76,7 @@ func _missed() -> void:
 	_ok(not FileAccess.file_exists(main) and Travel._save_missed, "missed save: nothing written while busy, and it is remembered")
 	Travel._busy = false
 	Travel._flush_missed()
+	Travel._end_write()                        # (a worker writes it)
 	var c := ConfigFile.new()
 	var good := FileAccess.file_exists(main) and c.load(main) == OK
 	var held: Dictionary = c.get_value("progress", "items", {}) if good else {}
