@@ -325,7 +325,7 @@ def build():
     # behind the curtains), the high's fine relief baked to the cliff's own atlas over a 22k low (reduce_lib.KEEP); the game draws it
     # with rock_baked.gdshader in the library's mossy granite (RockKit.atlas_material), the stone of the outcrops round it
     skin = HR.hero_mass("Cliff", blocks, voxel=0.6, cuts=cuts, disp=1.0, freq=0.075, seed=41, keep=keep + M.keeps, calm=calm,
-                        strata=3.2, strata_amp=0.6, joints=0.45)
+                        strata=3.2, strata_amp=0.6, joints=0.45, reskin=0.45)
     low, far = HR.finish_hero(skin, "Cliff", "rock", 22000, 2048, os.path.join(OUT, "falling_mountain_rock"), far_tris=1600, seed=42,
                               calm=calm)
     HR.far_colour(far, base=(0.27, 0.29, 0.31), thread=((0.0, LIP_Y, -24.0), (0.0, 0.0, -12.2)), thread_r=4.0)
