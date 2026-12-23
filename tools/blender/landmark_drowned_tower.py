@@ -264,9 +264,11 @@ def build_tower(P, Pc, rnd, plan):
             continue
         wedge(P, "timber", 0.0, R_IN + 0.1, a0, a1, FLOOR - 0.12, FLOOR, seg=1)
         wedge(Pc, "stone", 0.0, R_IN + 0.1, a0, a1, FLOOR - 0.3, FLOOR, seg=1)
-    for k in range(5):
-        a = math.radians(-20.0 + k * 40.0)
-        beam(P, "timber", (math.cos(a) * -2.6, math.sin(a) * -2.6, FLOOR - 0.3), (math.cos(a) * 2.6, math.sin(a) * 2.6, FLOOR - 0.3), 0.22, 0.26)
+    for k in range(10):                             # the joists, none across the hatch (he climbs up through it)
+        a = math.radians(-20.0 + k * 40.0 if k < 5 else 160.0 + (k - 5) * 40.0)
+        if ang_d(a, (hatch0 + hatch1) * 0.5) < (hatch1 - hatch0) * 0.5 + math.radians(6.0):
+            continue
+        beam(P, "timber", (0.0, 0.0, FLOOR - 0.3), (math.cos(a) * 2.6, math.sin(a) * 2.6, FLOOR - 0.3), 0.22, 0.26)
     # the room: a table and a chair turned to the window, a cold hearth, the lamp's bracket, the chest's alcove step
     tx, ty = 1.2, 1.0                       # the game's (1.2, -1.0) -> Blender (1.2, 1.0)
     box(P, "timber", (tx, ty, FLOOR + 0.76), (1.3, 0.75, 0.06))
