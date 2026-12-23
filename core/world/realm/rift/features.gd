@@ -381,7 +381,11 @@ func _ash_fields(host: Node3D) -> void:
 		var kind := rng.randi_range(0, 4)
 		var s := rng.randf_range(0.35, 1.3) * (1.0 if kind < 3 else 0.7)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.6, 1.0), s))
-		(xfs[kind] as Array).append(Transform3D(b, Vector3(p.x, y - 0.12 * s, p.y)))
+		# on the slope it lies on; none on the banks (laid level, they stood out of the cliffs like shelves). Its draws are spent
+		var nrm := Vector3(_rise(p, y, Vector2(-0.5, 0.0)) - _rise(p, y, Vector2(0.5, 0.0)), 1.0, _rise(p, y, Vector2(0.0, -0.5)) - _rise(p, y, Vector2(0.0, 0.5))).normalized()
+		if nrm.y < 0.8:
+			continue
+		(xfs[kind] as Array).append(Transform3D(Basis(Quaternion(Vector3.UP, nrm)) * b, Vector3(p.x, y - 0.12 * s, p.y)))
 		n += 1
 	for k in meshes.size():
 		if (xfs[k] as Array).is_empty():
@@ -395,6 +399,7 @@ func _ash_fields(host: Node3D) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
 		mmi.name = "AshDrift%d" % k
+		mmi.add_to_group(&"final_seat")
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.visibility_range_end = 60.0
@@ -402,6 +407,12 @@ func _ash_fields(host: Node3D) -> void:
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		host.add_child(mmi)
 	report.append("ash fields: %d drifts and spalls" % n)
+
+
+## The ground `o` from p over `y`, the ground at p (y where there is none).
+func _rise(p: Vector2, y: float, o: Vector2) -> float:
+	var g := _ground(p.x + o.x, p.y + o.y)
+	return 0.0 if is_nan(g) else g - y
 
 
 # --- fissures and vents ------------------------------------------------------------------------------

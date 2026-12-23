@@ -24,6 +24,7 @@ const Pit := preload("res://core/world/realm/rift/pit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const TreeBody := preload("res://core/world/realm/tree_body.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 
 const SEED := 7307
 const CHAR := Color(0.24, 0.215, 0.2)          ## a burned trunk's tint over its bark
@@ -58,13 +59,15 @@ static func build(holder: Node) -> void:
 	var n_rock := _spatter(space, rng, rocks) + _bombs(space, rng, rocks) + _flow_rocks(space, rng, rocks)
 	var n_tor := _tors(host, space, rng)
 	_commit_rocks(host, rocks)
-	var n_log := _logs(host, space, rng)
+	var logs := _logs(space, rng)
+	# laid once the ground is final and the secrets stand (the Hermit's Perch finds its own spot on this rim after the rocks are down)
+	TerrainStamp.after_settle.append(_lay_logs.bind(host, logs))
 	var n_steam := _steam(host, space, rng)
 	var choir := _choir(host, space)
 	Plume.build(host)
 	WorldLanes.own(host)
 	print("RIFT_RIM the Ashen Rift's rim (north-east) dressed: %d rocks, %d tors, %d charred trunks, %d steam/smoke vents, the plume, the Choir House %s (%d ms)" % [
-		n_rock, n_tor, n_log, n_steam, "at %s" % choir if choir != Vector3.INF else "NOT PLACED", Time.get_ticks_msec() - t0])
+		n_rock, n_tor, logs.size(), n_steam, "at %s" % choir if choir != Vector3.INF else "NOT PLACED", Time.get_ticks_msec() - t0])
 
 
 # --- placement ------------------------------------------------------------------------------------
@@ -118,6 +121,8 @@ static func _rock_mesh(rocks: Dictionary, seed: int, size: Vector3, style: Strin
 
 
 static func _put(rocks: Dictionary, m: Mesh, at: Vector3, n: Vector3, yaw: float, s: Vector3, sink: float) -> void:
+	if Vector2(at.x, at.z).distance_to(Scorch.BELLS) < 4.5:
+		return                                       # (its draws are spent: the rest lie where they did)
 	var up := n.lerp(Vector3.UP, 0.4).normalized()
 	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
 	var side := up.cross(fwd).normalized()
@@ -238,9 +243,18 @@ static func _tors(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNum
 		if is_nan(y):
 			continue
 		var h := rng.randf_range(3.2, 5.0)
-		var mesh := RockKit.basalt_columns(rng.randi(), rng.randf_range(1.6, 2.4), h)
-		var mi := RockKit.spawn(host, mesh, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(p.x, y - 0.6, p.y)), true, 240.0)
+		var pick := rng.randi()
+		var r := rng.randf_range(1.6, 2.4)
+		# its foot on the lowest ground round its rim, and as much taller, so the crest stands as high over the slope
+		var lo := y
+		for k in 8:
+			var g := _ground(space, p.x + cos(k * TAU / 8.0) * r, p.y + sin(k * TAU / 8.0) * r)
+			if not is_nan(g):
+				lo = minf(lo, g)
+		var mesh := RockKit.basalt_columns(pick, r, h + y - lo)
+		var mi := RockKit.spawn(host, mesh, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(p.x, lo - 0.3, p.y)), true, 240.0)
 		mi.name = "BasaltTor%d" % n
+		mi.add_to_group(TerrainStamp.FOLLOW)
 		n += 1
 	return n
 
@@ -266,40 +280,49 @@ static func _commit_rocks(host: Node3D, rocks: Dictionary) -> void:
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		host.add_child(mmi)
-		# the knee-high ones stop the wanderer (one body each, its hull scaled into the shape: bodies take no scale;
-		# the small clots are walked over)
-		# (30 Nov sweep: one body per mesh with a shape per rock, not a StaticBody3D each: half the nodes, one broadphase owner)
+		# the knee-high ones stop the wanderer (their hull scaled into the shape: bodies take no scale; the small clots are walked over)
+		# one body a mesh, shape k rock k (a clot's is off): _drop_rocks
 		var hull := RockKit.collision_shape(m) as ConvexPolygonShape3D
-		var body: StaticBody3D = null
+		var body := StaticBody3D.new()
+		body.name = "ScorchRockBody%d" % i
+		body.collision_layer = Layers.WORLD
+		body.collision_mask = 0
+		host.add_child(body)
 		for xf: Transform3D in xfs:
-			if hull == null or xf.basis.get_scale().y * m.get_aabb().size.y < 0.5 or (PropSolids.off() and xf.basis.get_scale().x * m.get_aabb().size.x < 1.1):
-				continue                                  # (by height, 1 Dec: 0.9-1.7 m rocks under 1.1 m wide were walked through)
-			if body == null:
-				body = StaticBody3D.new()
-				body.name = "ScorchRockBody%d" % i
-				body.collision_layer = Layers.WORLD
-				body.collision_mask = 0
-				host.add_child(body)
-			var pts := PackedVector3Array()
-			for q: Vector3 in hull.points:
-				pts.append(xf.basis * q)
-			var shape := ConvexPolygonShape3D.new()
-			shape.points = pts
 			var cs := CollisionShape3D.new()
-			cs.shape = shape
+			if hull == null or xf.basis.get_scale().y * m.get_aabb().size.y < 0.5 or (PropSolids.off() and xf.basis.get_scale().x * m.get_aabb().size.x < 1.1):
+				cs.disabled = true                        # (by height, 1 Dec: 0.9-1.7 m rocks under 1.1 m wide were walked through)
+			else:
+				var pts := PackedVector3Array()
+				for q: Vector3 in hull.points:
+					pts.append(xf.basis * q)
+				var shape := ConvexPolygonShape3D.new()
+				shape.points = pts
+				cs.shape = shape
 			body.add_child(cs)
 			cs.global_position = xf.origin
+		TerrainStamp.after_settle.append(_drop_rocks.bind(mmi, body, xfs))
 		i += 1
+
+
+## The last settle lowers the land beside a floor (a metre by the Fallen Bells' tower): the rocks on it go down with it, and their solids.
+static func _drop_rocks(mmi: MultiMeshInstance3D, body: StaticBody3D, xfs: Array) -> void:
+	for k in xfs.size():
+		var xf: Transform3D = xfs[k]
+		var dy := TerrainStamp.settle_delta_at(xf.origin.x, xf.origin.z)
+		if absf(dy) > 0.02:
+			mmi.multimesh.set_instance_transform(k, xf.translated(Vector3(0.0, dy, 0.0)))
+			(body.get_child(k) as Node3D).position.y += dy
 
 
 # --- charred trunks ------------------------------------------------------------------------------------
 
-## Trunks the fire felled, lying in the burn and burned black (TreeGen logs; the bark tinted to char).
-static func _logs(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator) -> int:
-	var by_id := {}
-	var n := 0
+const LOG_LEN := 5.2                           ## between the two spots of ground a trunk rests on, about
+## Where the trunks the fire felled lie in the burn: [log id, yaw, scale, xz, its tint].
+static func _logs(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
 	var tries := 0
-	while n < 34 and tries < 900:
+	while out.size() < 34 and tries < 900:
 		tries += 1
 		var p := Vector2(rng.randf_range(Scorch.RECT.position.x, Scorch.RECT.end.x - 2.0), rng.randf_range(Scorch.RECT.position.y + 8.0, Scorch.RECT.end.y))
 		var b := Scorch.burn(p.x, p.y)
@@ -309,45 +332,55 @@ static func _logs(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNum
 		if is_nan(y) or y < -3.0:
 			continue
 		var yaw := rng.randf() * TAU
-		var dir := Vector2(sin(yaw), cos(yaw))
+		var half := Vector2(cos(yaw), -sin(yaw)) * LOG_LEN * 0.5        # (a log's length is its x)
 		var ok := true
-		for t: float in [-2.6, 2.6]:
-			var q := p + dir * t
+		for q: Vector2 in [p - half, p + half]:
 			var gq := _ground(space, q.x, q.y)
 			if is_nan(gq) or absf(gq - y) > 0.9 or _blocked(q, 0.5):
 				ok = false
-		if not ok:
-			continue
-		var id := "log_%d" % rng.randi_range(0, 1)
-		if not by_id.has(id):
-			by_id[id] = []
-		var s := rng.randf_range(0.9, 1.3)
-		(by_id[id] as Array).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(p.x, y - 0.05, p.y)))
-		n += 1
-	for id: String in by_id:
-		var d: Dictionary = TreeGen.kind(id)
-		var mesh: Mesh = d.get("solid")
+		for o: Array in out:                                # nor through one already down
+			var oh := Vector2(cos(float(o[1])), -sin(float(o[1]))) * LOG_LEN * 0.5
+			var near := Geometry2D.get_closest_points_between_segments(p - half, p + half, (o[3] as Vector2) - oh, (o[3] as Vector2) + oh)
+			if near[0].distance_to(near[1]) < 1.6:
+				ok = false
+		if ok:
+			out.append(["log_%d" % rng.randi_range(0, 1), yaw, rng.randf_range(0.9, 1.3), p, rng.randf_range(0.85, 1.1)])
+	return out
+
+
+## The trunks on the ground as it ended up (TreeGen logs; the bark tinted to char), each along its slope. One that a place built since
+## stands on is left out.
+static func _lay_logs(host: Node3D, logs: Array) -> void:
+	var ground := GroundSeat.fast_fn()
+	var by_id := {}
+	for l: Array in logs:
+		var id: String = l[0]
+		var at: Vector2 = l[3]
+		var mesh: Mesh = TreeGen.kind(id).get("solid")
 		if mesh == null:
 			continue
+		var xf := Transform3D(Basis(Vector3.UP, float(l[1])).scaled(Vector3.ONE * float(l[2])), Vector3(at.x, 0.0, at.y))
+		xf = Flora.lay_log(ground, mesh, xf)
+		if not xf.is_finite():
+			continue
+		var ax := Vector2(xf.basis.x.x, xf.basis.x.z) * mesh.get_aabb().size.x * 0.5
+		if [-1.0, -0.5, 0.0, 0.5, 1.0].any(func(t: float) -> bool: return not WorldLanes.site_at(at + ax * t, 0.7).is_empty()):
+			continue
+		if not by_id.has(id):
+			by_id[id] = []
+		(by_id[id] as Array).append([xf, CHAR * float(l[4])])
+	for id: String in by_id:
 		var tb := TreeBody.body(host, "CharredLogBody")       # (they had none: the wanderer walked through the logs)
-		for xf: Transform3D in by_id[id]:
-			if TreeBody.add(tb, d, xf) == 0 and not PropSolids.off():
-				# a log kind has no capsules ("col"): the drawn trunk's box, its thickness high (1 Dec, the collide audit)
-				var ab: AABB = mesh.get_aabb()
-				var lh := minf(ab.size.y, 1.0) * xf.basis.get_scale().y
-				var cs := CollisionShape3D.new()
-				cs.shape = TreeBody.box(Vector3(ab.size.x, 0.0, ab.size.z) * xf.basis.get_scale() + Vector3.UP * lh)
-				cs.transform = Transform3D(xf.basis.orthonormalized(), xf * Vector3(ab.get_center().x, 0.0, ab.get_center().z) + Vector3.UP * lh * 0.5)
-				tb.add_child(cs)
+		var list: Array = by_id[id]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = mesh
-		var xfs: Array = by_id[id]
-		mm.instance_count = xfs.size()
-		for k in xfs.size():
-			mm.set_instance_transform(k, xfs[k])
-			mm.set_instance_color(k, CHAR * rng.randf_range(0.85, 1.1))
+		mm.mesh = TreeGen.kind(id).solid
+		mm.instance_count = list.size()
+		for k in list.size():
+			TreeBody.add(tb, TreeGen.kind(id), list[k][0])
+			mm.set_instance_transform(k, list[k][0])
+			mm.set_instance_color(k, list[k][1])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
 		mmi.name = "CharredLogs_" + id
@@ -355,8 +388,8 @@ static func _logs(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNum
 		mmi.visibility_range_end = 110.0
 		mmi.visibility_range_end_margin = 15.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.set_meta(&"site_owned", true)
 		host.add_child(mmi)
-	return n
 
 
 # --- steam and smoke -------------------------------------------------------------------------------------
