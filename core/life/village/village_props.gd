@@ -472,7 +472,7 @@ static func block(parent: Node, space: PhysicsDirectSpaceState3D, at: Vector2, y
 	k.keep_lanes = false
 	var p := Vector3(at.x, ground(space, at.x, at.y) if is_nan(y) else y, at.y)
 	_glb(h, "chop_block.glb", Transform3D(Basis(Vector3.UP, 0.6), p))          # an elm round, a hatchet in it (1 Dec, modelled)
-	_low_solid(h, Transform3D(Basis.IDENTITY, p), Vector3(0.68, 0.5, 0.68))
+	_low_solid(h, Transform3D(Basis.IDENTITY, p), Vector3(0.68, 0.3, 0.68))      # (0.5 stood in the walk past the smokehouse)
 	for i in 6:
 		var a := float(i) * 1.1
 		var q := p + Vector3(cos(a) * (0.55 + 0.1 * float(i % 2)), 0.05, sin(a) * 0.5 + 0.35)
