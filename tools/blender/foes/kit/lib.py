@@ -18,8 +18,12 @@ class Prims:
     def cone(s,a,b,ra,rb,**k): s.add(0,a,b,ra,rb,**k)
     def ell(s,c,r,**k): s.add(1,c,r,**k)
     def tor(s,c,ax,R,r,**k): ax=np.asarray(ax,float); s.add(2,c,ax/np.linalg.norm(ax),R,r,**k)
+    def box(s,c,h,r=.004,roll=0.,**k): s.add(3,c,h,r,roll,**k)                     # half sizes h, edge radius r, turned by yaw (z), pitch (x), roll (y): local = Ry(-roll) Rx(-pitch) Rz(-yaw) (p-c)
+    def cyl(s,a,b,ra,rb,r=.003,**k): s.add(4,a,b,ra,rb,yaw=r,**{'dir':np.subtract(b,a),**k})      # flat ends
+    def rbox(s,c,h,ra=.012,rough=0.,roll=0.,sag=0.,**k): s.add(5,c,h,ra,rough,**k); s.p[-1][14]=roll; s.p[-1][15]=sag             # a stone, a turf: a rounded box with broken faces, turned by yaw, pitch, roll; sag bends its ends over what it lies on
+    def brim(s,c,reach,th=.007,wave=.01,side=.03,back=.03,front=.01,**k): s.add(6,c,reach,th,wave,**k); s.p[-1][14:17]=[side,back,front]                  # a hat's brim: reach front, side, back; side droops, back lifts, front droops (below 0: turned up)
     def chain(s,pts,rr,**k):
-        Prims.G+=1
+        Prims.G+=1; rr=np.broadcast_to(rr,(len(pts),))
         for i in range(len(pts)-1): s.cone(pts[i],pts[i+1],rr[i],rr[i+1],gid=Prims.G,**k)
     def arr(s): return np.array(s.p,F)
 class Field:
