@@ -340,10 +340,12 @@ def finish(p, name, col_box):
         objs.append(ob)
     cm = bpy.data.meshes.new(name + "-colonly")
     cb = bmesh.new()
-    for c, s in (col_box if isinstance(col_box, list) else [col_box]):
+    for item in (col_box if isinstance(col_box, list) else [col_box]):          # (centre, size) or (centre, size, turn)
+        c, s = item[0], item[1]
+        R = item[2] if len(item) > 2 else Matrix.Identity(3)
         vs = {}
         for ix, iy, iz in product((0, 1), (0, 1), (0, 1)):
-            vs[(ix, iy, iz)] = cb.verts.new(B(Vector(c) + Vector(((ix - 0.5) * s[0], (iy - 0.5) * s[1], (iz - 0.5) * s[2]))))
+            vs[(ix, iy, iz)] = cb.verts.new(B(Vector(c) + R @ Vector(((ix - 0.5) * s[0], (iy - 0.5) * s[1], (iz - 0.5) * s[2]))))
         for idx in CUBE.values():
             cb.faces.new([vs[i] for i in idx])
     cb.to_mesh(cm)

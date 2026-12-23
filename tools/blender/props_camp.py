@@ -51,6 +51,20 @@ def sheet(p, a, b, c, thick=0.018, col=None, kind=CLOTH):
     return box(p, a + u / 2 + v / 2, (u.length, thick, v.length), R, kind=kind, col=col or CANVAS[0])
 
 
+def strut(a, b, w):
+    """A collision box laid along a -> b, w thick (the collision is the wood itself, not one box round the whole prop)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    return ((a + b) / 2, (w, d.length, w), Vector((0, 1, 0)).rotation_difference(d.normalized()).to_matrix())
+
+
+def slope(a, b, width, thick=0.08):
+    """A collision slab, `width` across x, running from a to b in the y-z plane."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    return ((a + b) / 2, (width, d.length, thick), Vector((0, 1, 0)).rotation_difference(d.normalized()).to_matrix())
+
+
 def ring_x(cx, cy, cz, r, n=8, rz=None):
     return [V(cx, cy + r * math.cos(2 * math.pi * i / n), cz + (rz or r) * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
@@ -90,7 +104,8 @@ def build_tent():
     for x in (-1.2, -0.4, 0.4, 1.2):                     # lashed ties along the front edge
         lash(p, V(x, FY + 0.1, FZ), 0.05, 0.05)
     box(p, V(0, 0.015, 0.0), (2.7, 0.02, 1.7), kind=CLOTH, col=(0.4, 0.34, 0.26))                  # a ground cloth
-    return finish(p, "camp_tent", (V(0, 0.8, -0.1), (3.2, 1.6, 2.3)))
+    return finish(p, "camp_tent", [slope(V(0, FY + 0.12, FZ), V(0, 1.02, -0.1), 3.24), slope(V(0, 1.02, -0.1), V(0, 0.1, BZ), 3.24),
+        (V(1.56, 0.5, -0.1), (0.08, 1.0, 1.7)), strut(V(-1.5, 0.0, FZ), V(-1.5, FY, FZ), 0.12), strut(V(1.5, 0.0, FZ), V(1.5, FY, FZ), 0.12)])
 
 
 def build_bedroll():
@@ -135,7 +150,11 @@ def build_rack():
         loft(p, [[bc + V(0.07 * math.cos(a), 0.07 * math.sin(a), -0.01) for a in [2 * math.pi * i / 10 for i in range(10)]],
                  [bc + V(0.05 * math.cos(a), 0.05 * math.sin(a), 0.035) for a in [2 * math.pi * i / 10 for i in range(10)]]],
              (0.2, 0.2, 0.22), IRON, True, True, True)
-    return finish(p, "camp_rack", (V(0, 0.95, 0.0), (2.2, 1.9, 0.9)))
+    col = [strut(V(sx, 0.0, sz), V(sx, 1.5, sz * 0.06), 0.1) for sx in (-0.95, 0.95) for sz in (-0.34, 0.34)]
+    col += [strut(V(-1.1, 1.18, 0.0), V(1.1, 1.18, 0.0), 0.1), strut(V(-1.05, 0.5, 0.2), V(1.05, 0.5, 0.2), 0.1),
+            slope(V(0, 0.0, 0.42), V(0, 1.9, -0.08), 1.5, 0.06)]                                     # the spears, as one leaning slab
+    col += [(V(sx, 0.8, 0.29), (0.6, 0.6, 0.1)) for sx in (-0.78, 0.62)]                             # the shields
+    return finish(p, "camp_rack", col)
 
 
 def build_spit():
@@ -158,7 +177,9 @@ def build_spit():
     loft(p, rings, (0.45, 0.42, 0.4), IRON, True, True, True)
     box(p, V(0, 1.2, 0), (0.5, 0.02, 0.02), kind=IRON)                                              # the bail
     box(p, V(0.0, 1.33, 0), (0.02, 0.22, 0.02), kind=IRON)
-    return finish(p, "camp_spit", (V(0, 1.0, 0), (2.1, 2.0, 2.1)))
+    col = [strut(V(1.05 * math.cos(a), 0.0, 1.05 * math.sin(a)), top, 0.1) for a in (math.pi / 2 + 2 * math.pi * k / 3 for k in range(3))]
+    col.append((V(0, 1.14, 0), (0.6, 0.4, 0.6)))                                                     # the pot
+    return finish(p, "camp_spit", col)
 
 
 def build_watch():
@@ -223,7 +244,9 @@ def build_stakes():
             lash(p, V(x, y, 0.12), 0.09, 0.08)
     for sx in (-1.5, 1.5):                                # a brace behind the end stakes
         beam(p, V(sx, 0.0, 0.9), V(sx, 1.3, 0.1), 0.09, tone="dark")
-    return finish(p, "camp_stakes", (V(0, 1.0, 0.4), (3.3, 2.1, 1.1)))
+    col = [(V(0, 0.95, 0.04), (3.25, 1.9, 0.28))]
+    col += [strut(V(sx, 0.0, 0.9), V(sx, 1.3, 0.1), 0.12) for sx in (-1.5, 1.5)]
+    return finish(p, "camp_stakes", col)
 
 
 def build_hides():
@@ -265,7 +288,8 @@ def build_den():
         a = rng.uniform(0, 2 * math.pi)
         r = rng.uniform(0.1, 0.8)
         box(p, V(r * math.cos(a), 0.06, r * math.sin(a)), (0.32, 0.06, 0.07), rotm(rng.uniform(0, 3.14)), kind=CLAY, col=(0.82, 0.78, 0.68), jit=0.01)
-    return finish(p, "camp_den", (V(0, 0.55, 0), (2.8, 1.1, 2.8)))
+    col = [(V(0, y, 0), (w, h, w), rotm(a)) for y, w, h in ((0.22, 1.9, 0.45), (0.65, 1.15, 0.42)) for a in (0.0, math.pi / 4)]
+    return finish(p, "camp_den", col)                                                                # a low dome
 
 
 def build_log():
