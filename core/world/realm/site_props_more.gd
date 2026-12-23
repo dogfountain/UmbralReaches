@@ -35,7 +35,7 @@ const RECIPES := {
 		[["sack", Vector3(-0.25, 0.0, 0.0), 0.3, 1.0], ["sack_open", Vector3(0.28, 0.0, 0.05), -0.4, 1.0], ["sack", Vector3(0.0, 0.38, 0.02), 1.4, 0.9, 1.4]],
 	],
 	"firewood": [
-		[["site_log_a", Vector3(0.0, 0.0, 0.0), 0.0, Vector3(1.0, 1.0, 0.36), PI * 0.5], ["site_log_b", Vector3(0.45, 0.0, 0.25), 1.1, 0.35],
+		[["site_log_a", Vector3(0.0, 0.22, 0.0), 0.0, Vector3(1.0, 1.0, 0.36), PI * 0.5], ["site_log_b", Vector3(0.45, 0.0, 0.25), 1.1, 0.35],
 			["site_log_b", Vector3(0.35, 0.0, -0.3), 0.4, 0.3]],
 		[["sig_wood_stack", Vector3.ZERO, 0.0, 0.6]],
 	],
