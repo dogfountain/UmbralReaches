@@ -348,8 +348,10 @@ def build_hall(P, Pc, rnd):
 
     def mk(top, door=None, win=None):
         def f(u, v):
+            if door and v >= 0.0 and L.arch_hole(u, v, door[0], door[1], 0.0, door[2] + 0.5):   # v counts from the footing, 0.5 m down
+                return False
             if v < 1.5:
-                return not (door and L.arch_hole(u, v, door[0], door[1], 0.0, door[2])) or v < 0.0
+                return True
             if v > top(u):
                 return False
             if win and L.arch_hole(u, v, win[0], win[1], 2.0, 3.3):
