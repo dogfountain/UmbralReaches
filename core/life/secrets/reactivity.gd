@@ -4,20 +4,22 @@ extends RefCounted
 ##   thornwarden      the Thornwood's brambles wither (flora buffers scaled down and greyed, the
 ##                    henge's hedge goes dead and dark) and moonlight breaks through the canopy
 ##                    (soft shafts in the deep wood)
-##   bone_abbot       the fen pools clear (a calmer, clearer copy of the water material on the
-##                    FenWater node) and the drowned graves rest: candles burn on them
+##   bone_abbot       the fen's pools clear and still (realm_water's calm_rect: the FenWater sheet is all the
+##                    Realm's water, so only the fen's own rect of it) and the drowned graves rest: candles burn on them
 ##   (all three)      the vortex sky calms in stages: its spin, twist, intensity and rim are offset
 ##                    at runtime on the existing sky material from remembered base values (never
 ##                    saved; a reload starts from the shader's own values and re-applies)
 ##   seal marks       where a ward seal broke: a scorched ring and its debris (cut thorn, fallen bone
 ##                    bars, shattered light) stay on the ground
+## What a live beat shows is built and looked up under the loading cover (build) and shown when its boss falls: it plays three
+## seconds after the kill, inside the fall's own camera move, where one long frame is seen.
 
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 
-const THORNWOOD := Rect2(-193.0, -94.5, 120.0, 111.0)   # r34 layout: RealmLayout REGIONS "thornwood" (was -110, -70, 80, 115)
-const SHAFTS := [Vector2(-138.0, -58.5), Vector2(-123.0, -78.5), Vector2(-105.0, -68.5), Vector2(-133.0, -24.5), Vector2(-147.0, -40.5), Vector2(-127.0, -54.5), Vector2(-109.0, -0.5)]
-const GRAVES := [Rect2(75, 9, 10, 10), Rect2(130.5, -12, 10, 10), Rect2(97.5, -30, 10, 10), Rect2(84.75, -66.75, 7, 7)]
+const HENGE := Vector2(-129.0, -52.5)
+const SHAFT_N := 7
+const SHAFT_OFF := 66.0            ## the shafts stand this far from the henge at least: its raid floor (49.6 m) has no canopy to break
 const CALM := {"thornwarden": 0.2, "bone_abbot": 0.2, "ascended_warden": 0.6}
 const SKY_KEYS := ["spin_speed", "twist", "intensity", "col_hex"]
 
@@ -33,6 +35,18 @@ static func release() -> void:
 
 static func build(root: Node, host: Node3D) -> void:
 	_host = host
+	host.set_meta(&"hedge", root.find_child("Brambles", true, false))
+	host.set_meta(&"water", root.find_child("FenWater", true, false))
+	host.set_meta(&"sky", _find_sky(root))
+	for l in root.find_children("*", "DirectionalLight3D", true, false):
+		if not l.has_meta(&"no_shadow"):               # (that one is the night's fill (atmosphere.gd), not the moon)
+			host.set_meta(&"moon", l)
+			break
+	_shafts(root, host)
+	_candles(root, host)
+	var water := _water(host)
+	if water != null:                                  # (the material is one resource, kept from night to night: a new game starts with the fen unstilled)
+		water.set_shader_parameter("calm_k", 0.0)
 	for id: String in CALM:
 		if Travel.bosses_slain.has(id):
 			apply(root, host, id, false)
@@ -40,13 +54,20 @@ static func build(root: Node, host: Node3D) -> void:
 	seal_marks(root, host, false)
 
 
+## A node (or resource) build() looked up, null when it was not there or is gone.
+static func _kept(host: Node3D, key: StringName) -> Object:
+	var o: Variant = host.get_meta(key) if host.has_meta(key) else null
+	return o as Object if is_instance_valid(o) else null
+
+
 static func apply(root: Node, host: Node3D, id: String, animate: bool) -> void:
 	match id:
 		"thornwarden":
-			_wither(root, animate)
-			_moonlight(root, host, animate)
+			_wither(root, host, animate)
+			_reveal(host, "MoonShafts", animate)
 		"bone_abbot":
-			_fen(root, host, animate)
+			_still(host, animate)
+			_reveal(host, "FenCandles", animate)
 	_sky(root, animate)
 	if animate:
 		var line: String = {"thornwarden": "In the Thornwood the brambles let go, and the moon comes through.",
@@ -58,49 +79,41 @@ static func apply(root: Node, host: Node3D, id: String, animate: bool) -> void:
 
 # --- the Thornwood ------------------------------------------------------------------------------------
 
+static func _wood() -> Dictionary:
+	for r: Dictionary in RealmLayout.REGIONS:
+		if String(r.id) == "thornwood":
+			return r
+	return {}
+
+
 ## Brambles in the Thornwood shrink to dead stubs and grey (undergrowth buffers, edited from their
-## CPU copy), and the henge hedge goes dead. Idempotent: the original buffer is kept in meta.
-static func _wither(root: Node, animate: bool) -> void:
+## CPU copy), less and less over the wood's own ragged edge, and the henge hedge goes dead. Idempotent.
+static func _wither(root: Node, host: Node3D, animate: bool) -> void:
 	var flora := root.get_node_or_null("RealmFlora")
-	if flora:
+	var wood := _wood()
+	if flora and not wood.is_empty():
 		# the batches as nodes (a build still under way, the tests) and as the Draws that draw them once the night is
 		# built (core/world/static_draws.gd); each sits at its chunk's origin
 		var batches: Array = []                   # (untyped: nodes and Draws)
 		batches.append_array(flora.find_children("Flora_bramble*", "MultiMeshInstance3D", true, false))
 		batches.append_array(StaticDraws.draws_in(flora, "Flora_bramble*"))
+		var todo: Array = []
 		for mmi: Object in batches:
 			var mm: MultiMesh = mmi.multimesh
 			if mm == null or not mm.has_meta("cpu_buffer") or mm.has_meta("secrets_withered"):
 				continue
 			var c3: Vector3 = mmi.global_transform.origin - (flora as Node3D).global_position
-			if not THORNWOOD.grow(8.0).has_point(Vector2(c3.x, c3.z)):
-				continue
-			var buf: PackedFloat32Array = mm.get_meta("cpu_buffer")
-			mm.set_meta("secrets_orig", buf)
-			var out := buf.duplicate()
-			var stride := 16 if mm.use_colors else 12
-			for i in mm.instance_count:
-				var o := i * stride
-				if not THORNWOOD.has_point(Vector2(out[o + 3] + c3.x, out[o + 11] + c3.z)):
-					continue
-				for k: int in [0, 4, 8]:              # x column, slight
-					out[o + k] *= 0.8
-				for k: int in [1, 5, 9]:              # y column: down to stubs
-					out[o + k] *= 0.35
-				for k: int in [2, 6, 10]:
-					out[o + k] *= 0.8
-				if stride == 16:
-					var g := (out[o + 12] + out[o + 13] + out[o + 14]) / 3.0
-					out[o + 12] = g * 0.95
-					out[o + 13] = g * 0.82
-					out[o + 14] = g * 0.68
-			mm.set_meta("secrets_withered", true)
-			if animate:
-				_tween_buffer(mmi, buf, out, 3.5)
-			else:
-				mm.buffer = out
-			mm.set_meta("cpu_buffer", out)
-	var hedge := root.find_child("Brambles", true, false) as MeshInstance3D
+			if (wood.rect as Rect2).grow(40.0).has_point(Vector2(c3.x, c3.z)):
+				todo.append([mmi, c3])
+		if animate:
+			_wither_live(host, todo, wood)
+		else:
+			for it: Array in todo:
+				var mm: MultiMesh = (it[0] as Object).get("multimesh")
+				var out := _dead(mm, it[1], wood)
+				if not out.is_empty():
+					mm.buffer = out
+	var hedge := _kept(host, &"hedge") as MeshInstance3D
 	if hedge and not hedge.has_meta("secrets_withered"):
 		hedge.set_meta("secrets_withered", true)
 		var m := (hedge.material_override as StandardMaterial3D)
@@ -111,41 +124,128 @@ static func _wither(root: Node, animate: bool) -> void:
 			hedge.material_override = dead
 
 
-static func _tween_buffer(mmi: Object, a: PackedFloat32Array, b: PackedFloat32Array, time: float) -> void:
-	var owner: Node = mmi as Node if mmi is Node else (mmi.holder() as Node)     # (a StaticDraws.Draw: its holder runs the tween)
-	if owner == null:
-		return
-	var tw := owner.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		if not is_instance_valid(mmi) or mmi.multimesh == null:
-			return
-		var mix := PackedFloat32Array()
-		mix.resize(a.size())
-		for i in a.size():
-			mix[i] = lerpf(a[i], b[i], t)
-		mmi.multimesh.buffer = mix, 0.0, 1.0, time)
+## One batch's buffer withered ([] when none of it stands in the wood); kept as its CPU copy and marked done.
+static func _dead(mm: MultiMesh, c3: Vector3, wood: Dictionary) -> PackedFloat32Array:
+	var out := (mm.get_meta("cpu_buffer") as PackedFloat32Array).duplicate()
+	mm.set_meta("secrets_withered", true)
+	var stride := 16 if mm.use_colors else 12
+	var any := false
+	for i in mm.instance_count:
+		var o := i * stride
+		if out[o + 5] == 0.0:
+			continue                              # (one a clearing took)
+		var w := RealmLayout.region_weight(wood, out[o + 3] + c3.x, out[o + 11] + c3.z)
+		if w < 0.02:
+			continue
+		any = true
+		var thin := lerpf(1.0, 0.8, w)
+		var low := lerpf(1.0, 0.35, w)            # down to stubs
+		for k: int in [0, 4, 8, 2, 6, 10]:
+			out[o + k] *= thin
+		for k: int in [1, 5, 9]:
+			out[o + k] *= low
+		if stride == 16:
+			var g := (out[o + 12] + out[o + 13] + out[o + 14]) / 3.0
+			out[o + 12] = lerpf(out[o + 12], g * 0.95, w)
+			out[o + 13] = lerpf(out[o + 13], g * 0.82, w)
+			out[o + 14] = lerpf(out[o + 14], g * 0.68, w)
+	if not any:
+		return PackedFloat32Array()
+	mm.set_meta("cpu_buffer", out)
+	return out
+
+
+## The withering as it is seen, WITHER_US of a frame at most: every batch near the eye goes down over a few seconds in steps, the
+## rest (past the undergrowth's range, or still to come) in one write each.
+const WITHER_US := 700
+const WITHER_STEPS := 10
+static func _wither_live(host: Node3D, todo: Array, wood: Dictionary) -> void:
+	var tree := host.get_tree()
+	var cam := host.get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else Vector3.INF
+	var seen: Array = []                          # [draw, from, to]
+	var t0 := Time.get_ticks_usec()
+	for it: Array in todo:
+		if Time.get_ticks_usec() - t0 > WITHER_US:
+			await tree.process_frame
+			t0 = Time.get_ticks_usec()
+		if not is_instance_valid(it[0]):
+			continue
+		var mm: MultiMesh = (it[0] as Object).get("multimesh")
+		if mm == null:
+			continue
+		var from: PackedFloat32Array = mm.get_meta("cpu_buffer")
+		var out := _dead(mm, it[1], wood)
+		if out.is_empty():
+			continue
+		if eye.distance_to((it[1] as Vector3)) < 75.0:
+			seen.append([it[0], from, out])
+		else:
+			mm.buffer = out
+	for step in WITHER_STEPS:
+		var k := smoothstep(0.0, 1.0, float(step + 1) / float(WITHER_STEPS))
+		var next := Time.get_ticks_msec() + 350
+		for s: Array in seen:
+			if Time.get_ticks_usec() - t0 > WITHER_US:
+				await tree.process_frame
+				t0 = Time.get_ticks_usec()
+			if not is_instance_valid(s[0]) or (s[0] as Object).get("multimesh") == null:
+				continue
+			var a: PackedFloat32Array = s[1]
+			var b: PackedFloat32Array = s[2]
+			var mix := b
+			if step < WITHER_STEPS - 1:
+				mix = PackedFloat32Array()
+				mix.resize(a.size())
+				for i in a.size():
+					mix[i] = lerpf(a[i], b[i], k)
+			((s[0] as Object).get("multimesh") as MultiMesh).buffer = mix
+		while Time.get_ticks_msec() < next and not seen.is_empty():
+			await tree.process_frame
+			t0 = Time.get_ticks_usec()
+
+
+## Where the moonlight breaks through: the thickest stands of the deep wood, off the henge and off the ways, well apart.
+static func _shaft_spots() -> Array[Vector2]:
+	var cells := {}                               # 12 m cell -> [trees, sum of their feet]
+	var rect: Rect2 = (_wood().get("rect", Rect2()) as Rect2).grow(-10.0)
+	for t: Array in Kit.Flora.trees:
+		var b: Vector3 = t[0]
+		var p := Vector2(b.x, b.z)
+		if float(t[3]) < 6.0 or not rect.has_point(p) or p.distance_to(HENGE) < SHAFT_OFF:
+			continue
+		var c := Vector2i(floori(p.x / 12.0), floori(p.y / 12.0))
+		var e: Array = cells.get(c, [0, Vector2.ZERO])
+		cells[c] = [int(e[0]) + 1, (e[1] as Vector2) + p]
+	var keys := cells.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return int(cells[a][0]) > int(cells[b][0]) if int(cells[a][0]) != int(cells[b][0]) else (a.x < b.x or (a.x == b.x and a.y < b.y)))
+	var out: Array[Vector2] = []
+	for c: Vector2i in keys:
+		var p: Vector2 = (cells[c][1] as Vector2) / float(cells[c][0])
+		if RealmLayout.path_dist(p) < 5.0 or not WorldLanes.site_at(p, 2.0).is_empty() or out.any(func(q: Vector2) -> bool: return q.distance_to(p) < 26.0):
+			continue
+		out.append(p)
+		if out.size() >= SHAFT_N:
+			break
+	return out
 
 
 ## Moonlight through the opened canopy: soft shafts (one camera-facing card each, along the moon's direction),
-## with a slow drift of motes. Additive, faint, no lights.
-static func _moonlight(root: Node, host: Node3D, animate: bool) -> void:
-	if host.get_node_or_null("MoonShafts") != null:
-		return
+## with a slow drift of motes. Additive, faint, no lights. Hidden until the Thornwarden is down.
+static func _shafts(root: Node, host: Node3D) -> void:
 	var node := Node3D.new()
 	node.name = "MoonShafts"
+	node.visible = false
 	host.add_child(node)
 	var sp := Kit.space(root)
-	var moon_dir := Vector3(0.35, -0.85, 0.4).normalized()
-	for l in root.find_children("*", "DirectionalLight3D", true, false):
-		if l.has_meta(&"no_shadow"):
-			continue                                   # the night's fill (atmosphere.gd), not the moon
-		moon_dir = -(l as DirectionalLight3D).global_basis.z
-		break
+	var moon := _kept(host, &"moon") as DirectionalLight3D
+	var moon_dir := -moon.global_basis.z if moon != null else Vector3(0.35, -0.85, 0.4).normalized()
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(3.4, 16.0)
 	mesh.center_offset = Vector3(0, 8.0, 0)
 	var mat := Kit.shader_mat("shaft")
-	for p: Vector2 in SHAFTS:
+	for p in _shaft_spots():
 		var g := Kit.gy(sp, p.x, p.y)
 		var up := -moon_dir
 		if up.y < 0.3:
@@ -163,9 +263,6 @@ static func _moonlight(root: Node, host: Node3D, animate: bool) -> void:
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		node.add_child(mi)
 		mi.global_transform = Transform3D(Basis(side, up, fwd), Vector3(p.x, g - 0.5, p.y))
-		mi.set_instance_shader_parameter(&"strength", 0.0 if animate else 1.0)
-		if animate:
-			mi.create_tween().tween_method(func(v: float) -> void: mi.set_instance_shader_parameter(&"strength", v), 0.0, 1.0, 6.0)
 		var e := Vfx.emitter(Color(0.5, 0.65, 1.0, 0.6), {"count": 14, "life": 6.0, "speed": Vector2(0.02, 0.12), "size": 0.035, "gravity": 0.01, "radius": 1.4, "turbulence": true, "explosive": 0.0})
 		if e:
 			e.name = "Motes"
@@ -174,49 +271,66 @@ static func _moonlight(root: Node, host: Node3D, animate: bool) -> void:
 			e.visibility_range_end = 40.0
 
 
+## Show what build() laid out hidden, all at once or faded in: a shaft by its own strength, wax and flames by their transparency.
+static func _reveal(host: Node3D, nm: String, animate: bool) -> void:
+	var node := host.get_node_or_null(nm) as Node3D
+	if node == null or node.visible:
+		return
+	node.visible = true
+	if not animate:
+		return
+	for c in node.get_children():
+		if not (c is GeometryInstance3D) or String(c.name).begins_with("Motes"):
+			continue
+		var gi := c as GeometryInstance3D
+		if nm == "MoonShafts":
+			gi.set_instance_shader_parameter(&"strength", 0.0)
+			gi.create_tween().tween_method(func(v: float) -> void: gi.set_instance_shader_parameter(&"strength", v), 0.0, 1.0, 6.0)
+		else:
+			gi.transparency = 1.0
+			gi.create_tween().tween_property(gi, "transparency", 0.0, 5.0)
+
+
 # --- the fen ---------------------------------------------------------------------------------------------
 
-static func _fen(root: Node, host: Node3D, animate: bool) -> void:
-	var water := root.find_child("FenWater", true, false) as MeshInstance3D
-	if water and not water.has_meta("secrets_clear"):
-		water.set_meta("secrets_clear", true)
-		var base := water.material_override as ShaderMaterial
-		if base:
-			var m := base.duplicate() as ShaderMaterial
-			water.material_override = m
-			var to := {"shallow_color": Color(0.05, 0.075, 0.085), "deep_color": Color(0.012, 0.022, 0.03), "sky_strength": 0.3, "ripple": 0.08, "fade_depth": 0.6}
-			for key: String in to:
-				var from: Variant = m.get_shader_parameter(key)
-				if from == null:
-					from = RenderingServer.shader_get_parameter_default(m.shader.get_rid(), key)
-				if animate and from != null:
-					var k2 := key
-					var tw := water.create_tween()
-					tw.tween_method(func(t: float) -> void:
-						if from is Color:
-							m.set_shader_parameter(k2, (from as Color).lerp(to[k2], t))
-						elif from is Vector3:
-							var c: Color = to[k2]
-							m.set_shader_parameter(k2, (from as Vector3).lerp(Vector3(c.r, c.g, c.b), t))
-						else:
-							m.set_shader_parameter(k2, lerpf(float(from), float(to[k2]), t)), 0.0, 1.0, 8.0)
-				else:
-					var v: Variant = to[key]
-					if from is Vector3 and v is Color:
-						v = Vector3((v as Color).r, (v as Color).g, (v as Color).b)
-					m.set_shader_parameter(key, v)
-	if host.get_node_or_null("FenCandles") != null:
+static func _water(host: Node3D) -> ShaderMaterial:
+	var sheet := _kept(host, &"water") as MeshInstance3D
+	return sheet.material_override as ShaderMaterial if sheet != null else null
+
+
+## The fen's own rect of the water goes clear and still (realm_water.gdshaderinc calm_k).
+static func _still(host: Node3D, animate: bool) -> void:
+	var m := _water(host)
+	var sheet := _kept(host, &"water") as MeshInstance3D
+	if m == null or sheet.has_meta("secrets_clear"):
 		return
+	sheet.set_meta("secrets_clear", true)
+	for r: Dictionary in RealmLayout.REGIONS:
+		if String(r.id) == "fen":
+			var f: Rect2 = r.rect
+			m.set_shader_parameter("calm_rect", Vector4(f.position.x, f.position.y, f.size.x, f.size.y))
+	if animate:
+		sheet.create_tween().tween_method(func(t: float) -> void: m.set_shader_parameter("calm_k", t), 0.0, 1.0, 8.0)
+	else:
+		m.set_shader_parameter("calm_k", 1.0)
+
+
+## Candles on the drowned graves: on each grave ground the lore laid (barrows.gd, its WorldLanes site), wherever it stands now.
+## Hidden until the Bone Abbot is down.
+static func _candles(root: Node, host: Node3D) -> void:
 	var node := Node3D.new()
 	node.name = "FenCandles"
+	node.visible = false
 	host.add_child(node)
 	var sp := Kit.space(root)
 	var k := OssKit.new()
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1340
-	var lights := 0
-	for r: Rect2 in GRAVES:
+	for st: Dictionary in WorldLanes.sites:
+		if not String(st.name).begins_with("fen_graves_"):
+			continue
+		var r: Rect2 = st.rect
 		var placed := 0
 		for i in 40:
 			if placed >= 10:
@@ -227,18 +341,10 @@ static func _fen(root: Node, host: Node3D, animate: bool) -> void:
 				continue
 			k.candle_cluster(Vector3(p.x, g, p.y), rng.randi_range(3, 5), 0.2, rng)
 			placed += 1
-		if lights < 4:
+		if placed > 0:
 			var c := r.get_center()
 			Kit.omni(node, Vector3(c.x, Kit.gy(sp, c.x, c.y) + 1.2, c.y), Color(1.0, 0.6, 0.3), 1.1, 7.0)
-			lights += 1
 	k.commit(node, "CandleBody")
-	if animate:
-		node.scale = Vector3.ONE
-		for c2 in node.get_children():
-			if c2 is GeometryInstance3D:
-				var gi := c2 as GeometryInstance3D
-				gi.transparency = 1.0
-				gi.create_tween().tween_property(gi, "transparency", 0.0, 5.0)
 
 
 # --- the sky -------------------------------------------------------------------------------------------
@@ -252,6 +358,11 @@ static func target_calm() -> float:
 
 
 static func sky_material(root: Node) -> ShaderMaterial:
+	var kept: Object = _kept(_host, &"sky") if is_instance_valid(_host) else null
+	return kept as ShaderMaterial if kept != null else _find_sky(root)
+
+
+static func _find_sky(root: Node) -> ShaderMaterial:
 	for n in root.get_tree().root.find_children("*", "WorldEnvironment", true, false):
 		var env := (n as WorldEnvironment).environment
 		if env and env.sky and env.sky.sky_material is ShaderMaterial:
