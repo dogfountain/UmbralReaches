@@ -25,7 +25,7 @@ const QUARRY_SKY := 17.0           ## no tree within this (plus 0.6 of its sprea
 const FIRE_SKY := 3.0               ## no crown within this (plus 0.6 of its spread) of a campfire slot
 const SHAFT_SIZE := Vector2(4.2, 20.0)
 ## Lookouts: [xz, the way it looks (xz)]
-const LOOKOUTS := [[Vector2(18.0, 355.5), Vector2(0.0, 496.5)], [Vector2(168.0, 349.5), Vector2(234.5, 478.5)], [Vector2(-495.0, 292.5), Vector2(-458.0, 464.5)]]
+const LOOKOUTS := [[Vector2(18.0, 355.5), Vector2(0.0, 496.5)], [Vector2(168.0, 349.5), Vector2(200.0, 520.0)], [Vector2(-495.0, 292.5), Vector2(-458.0, 464.5)]]
 
 static var shafts_at: Array[Vector2] = []        ## last build (tests, stills)
 static var lookouts_at: Array[Vector3] = []
