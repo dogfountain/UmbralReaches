@@ -1,7 +1,8 @@
 extends Node
 ## THE MOON'S COURSE AND THE ECLIPSE. The night is one long hour (Reg.NIGHT_LEN, 25 minutes, then it comes round
 ## again): the moon sets its course slowly across the sky, so every shadow in the Realm creeps round the things that cast
-## it; it rides higher and whiter at midnight and lower and bluer at the ends; slow cloud veils pass over it (its light
+## it (out across the sky until the middle of the night and back after it, so it stands where it began when the night comes
+## round); it rides higher and whiter at midnight and lower and bluer at the ends; slow cloud veils pass over it (its light
 ## breathes a tenth, now and then a quarter). Landmarks are the point of the night, so the moon only ever shows the shape
 ## of the dark.
 ##
@@ -23,7 +24,7 @@ const RETURN := 20.0 / Reg.NIGHT_LEN
 const BEARING_SWING := 20.0               ## degrees either side of the old fixed bearing
 const COPPER := Color(0.95, 0.42, 0.24)
 
-static var eclipse_done := false
+static var eclipse_done := false          ## this run has had its eclipse (kept in the save with the clock: night_life.gd)
 
 var moon: DirectionalLight3D
 var env: Environment
@@ -61,9 +62,6 @@ func clock_text() -> String:
 func _ready() -> void:
 	add_to_group(Groups.NIGHT_CLOCK)
 	_tick = TickPhase.first(self, 0.1)
-	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
-	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)
-	Events.respawned.connect(func(_at: Vector3) -> void: _boss = false)
 
 
 func _process(delta: float) -> void:
@@ -82,6 +80,7 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = TickPhase.next(_tick, 0.1)
+	_boss = Player.boss_fight_active(get_tree())      # (asked, not kept from the events: a fight walked out of or rested off sends none, and the clock stood still)
 	_apply()
 
 
@@ -103,6 +102,11 @@ func _eclipse_amount(c: float) -> float:
 	return 1.0 - smoothstep(ECLIPSE_AT + TOTAL, z, c)
 
 
+## Degrees east of north the moon stands at, at hour `c`.
+static func bearing_at(c: float) -> float:
+	return Atmosphere.MOON_BEARING - BEARING_SWING * cos(TAU * c)
+
+
 func _apply() -> void:
 	if moon == null or not is_instance_valid(moon):
 		return
@@ -120,8 +124,9 @@ func _apply() -> void:
 	var e := _eclipse_amount(c) * (1.0 - _bk)
 	_toasts(c)
 	_eclipse = e
-	# the course: bearing swings across the night, the moon rides highest at midnight
-	var bearing := Atmosphere.MOON_BEARING - BEARING_SWING + 2.0 * BEARING_SWING * c
+	# the course: bearing swings out and back over the night (straight across, it jumped 40 degrees back in one tick when the
+	# night came round, and every shadow with it), the moon rides highest at midnight
+	var bearing := bearing_at(c)
 	var elev := Atmosphere.MOON_ELEVATION - 6.0 + 9.0 * sin(PI * c)
 	var el := deg_to_rad(elev)
 	var b := deg_to_rad(bearing)
