@@ -15,6 +15,7 @@ const Danger := preload("res://core/life/encounters/danger.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
+const LevelDB := preload("res://core/life/progression/level.gd")
 const UIType := preload("res://ui/type.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const QuestMarks := preload("res://ui/quest_marks.gd")
@@ -274,7 +275,7 @@ func _fill(giver_name: String) -> void:
 			l.text = Chains.step_text(quest, si, preview)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			QuestMarks.row(_obj, l, ico, 32.0)
-	_pay.text = pay_line(Book.reward(quest))         # (what it pays now: a daily handed in before pays half)
+	_pay.text = pay_text(quest)
 	var rec := Danger.task_hint(qd)
 	if rec != "":
 		_pay.text += "\n" + rec
@@ -296,8 +297,15 @@ func _fill(giver_name: String) -> void:
 	_mark()
 
 
-## The fixed part of a reward as one line: "+12 grave ash · Ember Shard ×2".
-static func pay_line(r: Dictionary) -> String:
+## What task `id` pays when it is next handed in (a daily handed in before pays half), its XP last: "+12 grave ash · +40 XP".
+## (Not Book.xp: that reads the count of hand-ins after this one is on it.)
+static func pay_text(id: String) -> String:
+	var ash := int(((Chains.QUESTS[id] as Dictionary).get("reward", {}) as Dictionary).get("ash", 0))
+	return pay_line(Book.reward(id), LevelDB.quest_xp(ash, int(Book.q(id).get("c", 0)) > 0))
+
+
+## The fixed part of a reward as one line: "+12 grave ash · Ember Shard ×2", and the XP after it when it is given.
+static func pay_line(r: Dictionary, xp := 0) -> String:
 	var parts: PackedStringArray = []
 	if int(r.get("ash", 0)) > 0:
 		parts.append("+%d grave ash" % ItemDB.scaled_ash(int(r.ash), "quest"))      # what QuestBook.grant pays: the task share of the table's ash (SYS-1)
@@ -308,6 +316,8 @@ static func pay_line(r: Dictionary) -> String:
 	var ch := String(r.get("charm", ""))
 	if ch != "":
 		parts.append(String(ItemDB.def(ch).get("name", "a charm")) if ItemDB.DEFS.has(ch) else "a keepsake")
+	if xp > 0:
+		parts.append("+%d XP" % xp)
 	return "   ·   ".join(parts) if not parts.is_empty() else "Nothing but thanks."
 
 

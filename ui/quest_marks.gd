@@ -7,8 +7,10 @@ extends RefCounted
 const ICON := 30.0
 
 
+## A step's mark; a kind with none painted yet takes the glass, so its line keeps its place under the others.
 static func task_art(kind: String) -> Texture2D:
-	return IconArt.art("task", kind)
+	var t := IconArt.art("task", kind)
+	return t if t != null else IconArt.art("task", "find")
 
 
 static func lore_art(kind: String) -> Texture2D:
