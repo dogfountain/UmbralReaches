@@ -25,7 +25,7 @@ const FAMILIES := {
 	"sleeveL": [0.6, 0.5, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "LeftUpperArm"]],
 	"sleeveR": [0.6, 0.5, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "RightUpperArm"]],
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],
-	"lantern": [0.15, 0.35, 6.0, 0.03, 1.0, 1.0, ["Hips", "LeftUpperLeg", "LeftLowerLeg"]],
+	"lantern": [0.15, 0.35, 6.0, 0.03, 1.0, 1.0, ["Hips", "LeftUpperLeg", "LeftLowerLeg", "ground"]],     # (the ground: down on a knee it is set on it, not through it)
 	# the Hollow One (core/enemy/shade.gd, a six-metre body: attach with size 3.3): its mantle, robe, hood tail and prayer strips
 	"mantle": [0.5, 0.5, 2.6, 0.035, 1.0, 0.25, ["Hips", "Spine", "Chest", "ground"]],
 	"shroud": [0.55, 0.55, 2.6, 0.03, 1.0, 0.3, ["Hips", "Spine", "ground"]],
