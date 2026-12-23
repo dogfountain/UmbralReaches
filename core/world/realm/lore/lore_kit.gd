@@ -15,10 +15,11 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const LoreModels := preload("res://core/world/realm/lore/lore_models.gd")
 const Barrels := preload("res://core/world/realm/lore/lore_barrels.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const MeshChunks := preload("res://core/world/mesh_chunks.gd")
 const T := "res://art/textures/"
 const UNIT_BOULDER := Vector3(1.0, 0.8, 0.9)     ## shared RockKit boulders, scaled per stone
 const UNIT_SLAB := Vector3(0.6, 1.2, 0.25)
-const MAX_LIGHTS := 12
+const MAX_LIGHTS := 14
 const PROP_RANGE := 70.0           ## small props fade out past this
 const PROP_CELL := 64.0            ## stone models are batched into one MultiMesh per (model, set) per cell this wide
 const TALL_RANGE := 120.0          ## waystones, steles, saints and walls read from far
@@ -56,6 +57,8 @@ var _uv_props: Dictionary = {}     ## material keys drawn as props (visibility-r
 var _props: Array = []             ## [glb file, Transform3D] stone models, drawn as MultiMeshes at finish
 var _barrels: Array[Transform3D] = []   ## upright barrels: the modelled one, in group final_seat (set on the ground as the terrain settle leaves it)
 var _plain: Array = []             ## [centre, normal, w, h, cell]: unlit carvings, unless letters() claims the face
+var seated := Transform3D.IDENTITY ## where the last prop() stands once set on the ground: what goes on it and what makes it solid start from here
+var _finished := false
 
 
 static func begin(parent: Node, node_name: String, seed_n: int) -> RefCounted:
@@ -267,6 +270,17 @@ static func clear_of(r: Rect2, margin := 1.0, ignore: Array = []) -> bool:
 			var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 			if q.distance_to(a + ab * t) - float(sg[2]) < margin:
 				return false
+	# the reserved walks (planks, causeways, a door's way): nothing of the lore stands across one. The March Wall's lanes are
+	# left out: the lore beside that wall stands there on purpose.
+	var mid := r.get_center()
+	for l: Array in WorldLanes.extra_lanes:
+		if String(l[0]).begins_with("r37s_wall_"):
+			continue
+		var lp := Array(l[1])
+		var reach := r.grow(float(l[2]) + margin * 0.5)
+		for i in lp.size() - 1:
+			if reach.has_point(Geometry2D.get_closest_point_to_segment(mid, lp[i], lp[i + 1])):
+				return false
 	for s in WorldLanes.sites:
 		if String(s.name) in ignore:
 			continue
@@ -409,6 +423,7 @@ func scrap(id: String, at: Vector3, mark := Vector3.INF) -> Node3D:
 
 func light(n: String, at: Vector3, col: Color, e: float, r: float) -> OmniLight3D:
 	if lights_used >= MAX_LIGHTS:
+		push_warning("RealmLore: light %s at %s refused, the lore's %d are spent" % [n, at.snapped(Vector3.ONE * 0.1), MAX_LIGHTS])
 		return null
 	lights_used += 1
 	var l := OmniLight3D.new()
@@ -431,6 +446,7 @@ func light(n: String, at: Vector3, col: Color, e: float, r: float) -> OmniLight3
 ## Commit both kits under the holder. Prop meshes fade out past PROP_RANGE; every MultiMesh is
 ## marked site-owned so WorldLanes.cull_scatter never thins this landmark's own candles.
 func finish() -> int:
+	_finished = true
 	for pl: Array in _plain:
 		panel(pl[0], pl[1], pl[2], pl[3], pl[4], false, Vector3.ZERO, true)
 	_plain.clear()
@@ -460,6 +476,11 @@ func finish() -> int:
 			gi.visibility_range_end = PROP_RANGE
 			gi.visibility_range_end_margin = 8.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		# a range is measured from the middle of a mesh's box: the pages, runes and carvings of a landmark strewn wider than the range
+		# (the Road's, the new ground's: 400 m) were drawn round that middle alone and nowhere they lie
+		var wide := c as MeshInstance3D
+		if wide != null and wide.mesh != null and maxf(wide.get_aabb().size.x, wide.get_aabb().size.z) > PROP_RANGE:
+			draws += MeshChunks.split(wide, false) - 1
 	for mmi in holder.find_children("*", "MultiMeshInstance3D", true, false):
 		mmi.set_meta("site_owned", true)
 	draws_total += draws
@@ -471,6 +492,8 @@ func finish() -> int:
 ## A model placed where it stands, with no footing search and no collider (a tuft, a rubble chunk, a wall segment on its own
 ## ground, a plinth): drawn with the stone models. `xf` is world, scale included.
 func scatter(file: String, xf: Transform3D) -> void:
+	if _finished:
+		push_error("RealmLore: %s put down in %s after finish(): it is never drawn" % [file, holder.name])
 	_props.append([file, xf])
 
 
@@ -481,7 +504,8 @@ func prop(file: String, xf: Transform3D, collide := true, sink := 0.0) -> Vector
 	var d := StoneProps.info(file)
 	xf = GroundSeat.seat_file(GroundSeat.fast_fn(), file, xf, 1.0)      # the model's footing on the ground, not one sample of it
 	xf.origin.y -= 0.05 + sink
-	_props.append([file, xf])
+	seated = xf
+	scatter(file, xf)
 	if collide and not (d.points as PackedVector3Array).is_empty():
 		# the hull's points about the shape's own origin (turned and scaled, not moved): Jolt's hull builder failed on
 		# lore_tablet_cracked's 47 points placed out at world coordinates (4 of 400 random seats; 0 of 400 local, 2 Dec)
@@ -523,6 +547,8 @@ func _commit_props() -> int:
 		var xf: Transform3D = it[1]
 		var cell := Vector2i(floori(xf.origin.x / PROP_CELL), floori(xf.origin.z / PROP_CELL))
 		for part: Dictionary in (StoneProps.info(file).parts as Array):
+			if it.size() > 2 and String(part.name) != String(it[2]):
+				continue                       # (a third entry names the one of the file's alternatives to stand)
 			var key := "%s|%s|%d|%d" % [file, part.set, cell.x, cell.y]
 			if not groups.has(key):
 				groups[key] = [part.mesh, part.set, FAR_MODELS.any(func(f: String) -> bool: return file.contains(f)), []]
@@ -665,6 +691,30 @@ static func organic(kit: OssKit, key: String, mesh: ArrayMesh, xf: Transform3D, 
 				kit.col_faces.append(xf * v[i])
 
 
+## An open round vessel (a fire bowl, a pot, an offering bowl), its wall turned from `profile` (x = radius, y = height): up the
+## outside from the foot, over the rim, down the inside to the middle of its floor, where what it holds lies.
+static func vessel(profile: PackedVector2Array, sides: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(col)
+	for i in profile.size() - 1:
+		var a := profile[i]
+		var b := profile[i + 1]
+		var n2 := Vector2(b.y - a.y, a.x - b.x).normalized()       # out of the wall, whichever way it runs
+		for s in sides:
+			var d0 := Vector2.from_angle(TAU * float(s) / float(sides))
+			var d1 := Vector2.from_angle(TAU * float(s + 1) / float(sides))
+			for c: Array in [[a, d0], [b, d1], [b, d0], [a, d0], [a, d1], [b, d1]]:
+				var p2: Vector2 = c[0]
+				var d: Vector2 = c[1]
+				st.set_normal(Vector3(d.x * n2.x, n2.y, d.y * n2.x))
+				st.set_uv(Vector2.ZERO)
+				st.set_uv2(Vector2.ZERO)
+				st.add_vertex(Vector3(d.x * p2.x, p2.y, d.y * p2.x))
+	st.index()
+	return st.commit()
+
+
 # --- small shapes ---------------------------------------------------------------------------
 
 ## A prism whose front/back faces are a half disc of radius r (n segments) sitting on local y0,
@@ -694,15 +744,16 @@ static func col_box(kit: OssKit, c: Vector3, size: Vector3, b: Basis) -> void:
 	kit._box_col(c, b.x.normalized() * size.x * 0.5, b.y.normalized() * size.y * 0.5, b.z.normalized() * size.z * 0.5)
 
 
-## A tumble of rough stones (rubble) around `at` over radius r (lore_rubble_*.glb: angular chunks, mossy for key lore_moss).
-func rubble(kit: OssKit, at: Vector3, r: float, n: int, key := "lore_tstone", solid := false) -> void:
+## A tumble of rough stones (rubble) around `at` over radius r (lore_rubble_*.glb: angular chunks, mossy for key lore_moss), on the
+## ground, or on the floor at `floor_y` (a floor stands over the land: a heap set on the land there is under it).
+func rubble(kit: OssKit, at: Vector3, r: float, n: int, key := "lore_tstone", solid := false, floor_y := NAN) -> void:
 	var tone := "m" if key == "lore_moss" else "p"
 	for i in n:
 		var a := rng.randf() * TAU
 		var d := sqrt(rng.randf()) * r
 		var s := rng.randf_range(0.18, 0.5) * (1.0 - d / r * 0.5)
 		var q := Vector3(at.x + cos(a) * d, 0.0, at.z + sin(a) * d)
-		q.y = g(q.x, q.z) + s * 0.25 + (r - d) * 0.12 * rng.randf()
+		q.y = (g(q.x, q.z) if is_nan(floor_y) else floor_y) + s * 0.25 + (r - d) * 0.12 * rng.randf()
 		var bas := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 		rng.randf_range(0.75, 1.0)
 		if solid and s > 0.3:
@@ -761,6 +812,9 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 	var t := 0.12 + h * 0.04
 	var face_pt := Vector3.INF
 	var out_n := lean * Vector3(0, 0, -1)
+	if style == 3 and g(at.x - sin(yaw) * 0.6, at.z - cos(yaw) * 0.6) < at.y - 0.1:
+		rng.randf_range(-0.4, 0.4)
+		style = 2                      # a broken stone's fallen head is modelled level with its foot: down a bank it hung in the air
 	match style:
 		0, 1, 2, 3:
 			var files := ["lore_headstone_round.glb", "lore_headstone_cross.glb", "lore_headstone_slab.glb", "lore_headstone_broken.glb"]
@@ -783,8 +837,7 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 		var yb := Basis(Vector3.UP, yaw)
 		var pc := at + yb * Vector3(0, 0, -1.1)
 		pc.y = g(pc.x, pc.z)
-		for gp: Vector3 in [Vector3(-0.45, 0, 0.9), Vector3(0.45, 0, 0.9), Vector3(-0.45, 0, -0.9), Vector3(0.45, 0, -0.9), Vector3(0, 0, -1.0)]:
-			pc.y = minf(pc.y, g((pc + yb * gp).x, (pc + yb * gp).z))                       # the plot on the lowest ground under it (a grave on a slope hung 0.2 m up on its downhill side)
+		yb = GroundSeat.lie(GroundSeat.fast_fn(), Vector2(pc.x, pc.z), yb)                  # the plot lies with the bank (set level, its head was a metre under the turf of the Kindlers' Yard)
 		var kerbs := 0                                                                      # bit 0 the left kerb stone-run, bit 1 the right (lore_grave_<bits>.glb: the kerb, the foot, the earth swell)
 		for si in 2:
 			if rng.randf() < 0.12:
@@ -861,6 +914,7 @@ func rune_stone(at: Vector3, yaw: float, h := 1.4) -> Vector3:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.05)) * Basis(Vector3.BACK, rng.randf_range(-0.08, 0.08))
 	rng.randi()                       # (the old slab's pick: the landmark's random stream stays as it was)
 	prop("lore_rune_stone.glb", Transform3D(b * Basis.from_scale(Vector3(1.0, h / 1.4, 1.0)), at), false)
+	at = seated.origin
 	col_box(k, at + b * Vector3(0, h * 0.5 - 0.08, 0), Vector3(0.85, h, 0.32) * Vector3(0.9, 1.0, 0.9), b)
 	# runes cut into the face, cold-glinting (a panel standing just proud of the slab's face)
 	var face := at + b * Vector3(0, h * 0.5, -0.165)
@@ -886,7 +940,8 @@ func barrel(kit: OssKit, at: Vector3, s := 1.0, lying := false, yaw := 0.0) -> v
 func crate(kit: OssKit, at: Vector3, s := 0.6, yaw := 0.0) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	prop("crate.glb", Transform3D(b.scaled(Vector3.ONE * (s / 0.66)), at), false)        # the modelled crate (props_square.py), 0.66 m
-	col_box(kit, at + Vector3.UP * (s * 0.5), Vector3(s, s, s), b)
+	b = seated.basis.orthonormalized()
+	col_box(kit, seated.origin + b.y * (s * 0.5), Vector3(s, s, s), b)
 
 
 ## Post-and-rail fence a -> b (ground points); `gaps` leaves missing/fallen rails (lore_fence_post*.glb, lore_fence_rail.glb).
@@ -901,8 +956,8 @@ func drystone(a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, key := "lore_moss",
 	return LoreModels.drystone(self, a, b, h, ruin, key, kit)
 
 
-## A stone-legged plank bench (lore_bench.glb).
-func bench(at: Vector3, yaw: float) -> void:
+## A stone-legged plank bench (lore_bench.glb), its seat 0.48 m up. Returns where it stands (what lies on it is placed from there).
+func bench(at: Vector3, yaw: float) -> Transform3D:
 	return LoreModels.bench(self, at, yaw)
 
 
@@ -922,8 +977,8 @@ func saint(at: Vector3, yaw: float, variant: int, plinth := 0.7, s := 1.0, _key 
 
 
 ## A statue lying where it fell (yaw = direction its head points).
-func fallen_saint(at: Vector3, yaw: float, variant: int, face_down := true) -> void:
-	return LoreModels.fallen_saint(self, at, yaw, variant, face_down)
+func fallen_saint(at: Vector3, yaw: float, variant: int, face_down := true, on_land := false) -> void:
+	return LoreModels.fallen_saint(self, at, yaw, variant, face_down, on_land)
 
 
 ## A cart (two spoked wheels, plank bed, shafts; art/models/props/lore_cart_*.glb). broken: a wheel off and lying, the bed
@@ -942,8 +997,8 @@ func scarecrow(at: Vector3, yaw: float) -> void:
 	return LoreModels.scarecrow(self, at, yaw)
 
 
-## Fenced garden plot: soil rows, dead greens, stakes, a gate gap on side `gate` (0 n,1 e,2 s,3 w).
-func garden(r: Rect2, gate := 2, scare := false) -> void:
+## Fenced garden plot: soil rows, dead greens, stakes, a gate gap on side `gate` (0 n,1 e,2 s,3 w). Nothing is dug inside `keep`.
+func garden(r: Rect2, gate := 2, scare := false, keep := Rect2()) -> void:
 	var y0 := g(r.get_center().x, r.get_center().y)
 	var c := [Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(r.position.x, r.end.y)]
 	for i in 4:
@@ -967,6 +1022,8 @@ func garden(r: Rect2, gate := 2, scare := false) -> void:
 			var sb := lerpf(x0, x1, float(si + 1) / float(nseg))
 			var smid := Vector3((sa + sb) * 0.5, minf(g(sa, z), minf(g(sb, z), g((sa + sb) * 0.5, z))), z)
 			var cm := CreatureMesh.new(rng.randi())
+			if keep.intersects(Rect2(sa, z - 0.24, sb - sa, 0.48)):
+				continue
 			cm.tube(PackedVector3Array([Vector3(sa - smid.x - 0.05, 0, 0), Vector3(sb - smid.x + 0.05, 0, 0)]), PackedFloat32Array([0.24, 0.24]), 6, Color(1, 1, 1), 0.0, 0.25, 0.0, Vector2(1.0, 0.45))
 			organic(p, "lore_soil", cm.commit(), Transform3D(Basis.IDENTITY, smid))
 		var x := x0 + 0.3
@@ -983,12 +1040,16 @@ func garden(r: Rect2, gate := 2, scare := false) -> void:
 						var a := TAU * float(lf) / 5.0 + float(pv)
 						pm.blob(Vector3(cos(a) * 0.08, 0.04, sin(a) * 0.08), Vector3(0.1, 0.03, 0.06), Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.5 if not dead else -0.3), col, 0.0, 0.2, 0.0, 3, 6)
 					return pm.commit())
-				organic(p, "lore_leaf", plant, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), q))
+				var turn := rng.randf() * TAU
+				if not keep.grow(0.1).has_point(Vector2(q.x, q.z)):
+					organic(p, "lore_leaf", plant, Transform3D(Basis(Vector3.UP, turn), q))
 			x += 0.45
 		if rng.randf() < 0.5:
 			var st := Vector3(x0 + rng.randf() * (x1 - x0), 0, z)
 			st.y = g(st.x, st.z)
-			p.box("lore_beam", st + Vector3.UP * 0.4, Vector3(0.04, 0.9, 0.04), Basis(Vector3.BACK, rng.randf_range(-0.2, 0.2)), false, 0.7)
+			var tip := rng.randf_range(-0.2, 0.2)
+			if not keep.has_point(Vector2(st.x, st.z)):
+				p.box("lore_beam", st + Vector3.UP * 0.4, Vector3(0.04, 0.9, 0.04), Basis(Vector3.BACK, tip), false, 0.7)
 	if scare:
 		var sq := Vector3(r.get_center().x + 0.3, 0, r.get_center().y + 0.2)
 		sq.y = g(sq.x, sq.z)

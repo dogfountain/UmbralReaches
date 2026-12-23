@@ -3,6 +3,8 @@ extends RefCounted
 ## fence, dry-stone wall, bench, lamp post, saints, cart, scarecrow. Each takes the LoreKit instance `lk` (its rng, ground sampler, kits and
 ## model placers). Models: tools/blender/lore_props.py -> art/models/props/lore_*.glb. Load by path (no class_name).
 
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
+
 
 ## Post-and-rail fence a -> b (ground points); `gaps` leaves missing/fallen rails (lore_fence_post*.glb, lore_fence_rail.glb).
 static func fence(lk: Object, a: Vector3, b: Vector3, gaps := 0.15) -> void:
@@ -36,6 +38,9 @@ static func fence(lk: Object, a: Vector3, b: Vector3, gaps := 0.15) -> void:
 			lk.scatter("lore_fence_rail.glb", Transform3D(bas * Basis(Vector3.BACK, ang) * Basis.from_scale(Vector3(dd.length() + 0.2, 1.0, 1.0)), (q0 + q1) * 0.5))
 
 
+const WALL_STEP := 0.3           ## the most one piece of a dry-stone wall stands over the next
+
+
 ## Dry-stone wall a -> b (ground points), `h` tall, broken in places (`ruin` 0..1): a segment per half-metre-ish stretch, a
 ## modelled body (lore_wall_*: courses of worn stones, mossy for key lore_moss, dressed for lore_ashlar, a stump where it is
 ## down to the footing) with a cope stone along the top, tumbled stones at the foot.
@@ -48,18 +53,39 @@ static func drystone(lk: Object, a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, 
 	var side := along.cross(Vector3.UP).normalized()
 	var tone := "m" if key == "lore_moss" else "p"
 	var x := 0.0
+	var run := []                         # [middle on the ground, width, height] of each piece
+	var phase := fposmod(a.x * 3.1 + a.z * 5.3, TAU)      # one slow sag and rise along the whole wall
 	while x < length:
 		var sw := rng.randf_range(0.5, 0.9)
 		var q := a + along * (x + sw * 0.5)
-		var gy: float = lk.g(q.x, q.z)
-		var top := h * (1.0 - ruin * clampf(0.5 + 0.8 * sin(x * 0.7 + float(rng.randi() % 7)), 0.0, 1.0))
-		if rng.randf() < ruin * 0.25:
-			top = 0.25
-		var y := gy - 0.2                 # (the courses' random draws, as the stone-by-stone wall drew them: the landmark's stream stays as it was)
-		while y < gy + top:
+		q.y = lk.g(q.x, q.z)
+		var drawn := h * (1.0 - ruin * clampf(0.5 + 0.8 * sin(x * 0.7 + float(rng.randi() % 7)), 0.0, 1.0))
+		var down := rng.randf() < ruin * 0.25
+		if down:
+			drawn = 0.25
+		var y := q.y - 0.2                # (the courses' random draws, as the stone-by-stone wall drew them: the landmark's stream stays as it was)
+		while y < q.y + drawn:
 			y += rng.randf_range(0.22, 0.34)
 			for _i in 5:
 				rng.randf()
+		run.append([q, sw, 0.25 if down else h * (1.0 - ruin * clampf(0.5 + 0.8 * sin(x * 0.7 + phase), 0.0, 1.0))])
+		if rng.randf() < ruin * 0.5:      # tumbled stones at the foot
+			var fq := q + side * (rng.randf_range(0.6, 1.3) * (1.0 if rng.randf() < 0.5 else -1.0))
+			fq.y = lk.g(fq.x, fq.z) + 0.1
+			var fb := Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
+			rng.randf()
+			lk.scatter("lore_rubble_%s_%s.glb" % ["abcd"[int(absf(q.x * 3.1 + q.z * 5.3)) % 3], tone], Transform3D(fb * Basis.from_scale(Vector3(0.45, 0.24, 0.32)), fq - fb * Vector3(0, 0.12, 0)))
+		x += sw
+	# a breach falls away on both sides, a course or so a piece: it was a slot cut to the footing between two standing stacks
+	for i in range(1, run.size()):
+		run[i][2] = minf(run[i][2], run[i - 1][2] + WALL_STEP)
+	for i in range(run.size() - 2, -1, -1):
+		run[i][2] = minf(run[i][2], run[i + 1][2] + WALL_STEP)
+	for pc: Array in run:
+		var q: Vector3 = pc[0]
+		var sw: float = pc[1]
+		var top: float = pc[2]
+		var gy := q.y
 		var wb := Basis(along * sw, Vector3.UP, side)
 		var vi := int(absf(q.x * 3.1 + q.z * 5.3)) % 3
 		var file := "lore_wall_%s_%s.glb" % ["abc"[vi], tone]
@@ -73,22 +99,16 @@ static func drystone(lk: Object, a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, 
 		lk.col_box(kk, Vector3(q.x, gy + top * 0.5 - 0.1, q.z), Vector3(sw, top + 0.2, 0.55), Basis(along, Vector3.UP, side))
 		if top > 0.6:                     # cope stones on edge
 			lk.scatter("lore_wall_cope.glb", Transform3D(Basis(along * sw * 0.92, Vector3.UP, side), Vector3(q.x, gy + top + 0.02, q.z)))
-		if rng.randf() < ruin * 0.5:      # tumbled stones at the foot
-			var fq := q + side * (rng.randf_range(0.6, 1.3) * (1.0 if rng.randf() < 0.5 else -1.0))
-			fq.y = lk.g(fq.x, fq.z) + 0.1
-			var fb := Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
-			rng.randf()
-			lk.scatter("lore_rubble_%s_%s.glb" % ["abcd"[vi], tone], Transform3D(fb * Basis.from_scale(Vector3(0.45, 0.24, 0.32)), fq - fb * Vector3(0, 0.12, 0)))
-		x += sw
 
 
-## A stone-legged plank bench (lore_bench.glb).
-static func bench(lk: Object, at: Vector3, yaw: float) -> void:
-	var b := Basis(Vector3.UP, yaw)
-	lk.prop("lore_bench.glb", Transform3D(b, at), false)
-	lk.col_box(lk.p, at + b * Vector3(0, 0.44, 0), Vector3(1.6, 0.08, 0.38), b)
+## A stone-legged plank bench (lore_bench.glb). Returns where it stands once set on the ground.
+static func bench(lk: Object, at: Vector3, yaw: float) -> Transform3D:
+	lk.prop("lore_bench.glb", Transform3D(Basis(Vector3.UP, yaw), at), false)
+	var xf: Transform3D = lk.seated
+	lk.col_box(lk.p, xf * Vector3(0, 0.44, 0), Vector3(1.6, 0.08, 0.38), xf.basis)
 	for sx: float in [-0.6, 0.6]:
-		lk.col_box(lk.p, at + b * Vector3(sx, 0.2, 0), Vector3(0.22, 0.42, 0.34), b)
+		lk.col_box(lk.p, xf * Vector3(sx, 0.2, 0), Vector3(0.22, 0.42, 0.34), xf.basis)
+	return xf
 
 
 ## A lantern on a post (iron cage, glass: lore_lamp_post_dark.glb, or lore_lamp_post_lit.glb whose lamp glass takes the kit's lit glass).
@@ -96,6 +116,7 @@ static func bench(lk: Object, at: Vector3, yaw: float) -> void:
 static func lamp_post(lk: Object, at: Vector3, yaw: float, lit := false) -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	lk.prop("lore_lamp_post_lit.glb" if lit else "lore_lamp_post_dark.glb", Transform3D(b, at), false)
+	at = lk.seated.origin
 	lk.col_box(lk.p, at + Vector3.UP * 0.06, Vector3(0.46, 0.12, 0.46), b)
 	lk.col_box(lk.p, at + Vector3.UP * 0.2, Vector3(0.32, 0.18, 0.32), b)
 	lk.col_box(lk.p, at + Vector3.UP * 1.3, Vector3(0.13, 2.3, 0.13), b)
@@ -119,10 +140,13 @@ static func saint(lk: Object, at: Vector3, yaw: float, variant: int, plinth := 0
 	return at + b * Vector3(0, plinth * 0.5, -0.44 * s)
 
 
-## A statue lying where it fell (yaw = direction its head points).
-static func fallen_saint(lk: Object, at: Vector3, yaw: float, variant: int, face_down := true) -> void:
+## A statue lying where it fell (yaw = direction its head points), level on a floor or, with `on_land`, along the slope of the ground.
+static func fallen_saint(lk: Object, at: Vector3, yaw: float, variant: int, face_down := true, on_land := false) -> void:
 	var rng: RandomNumberGenerator = lk.rng
-	var lie := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, (PI * 0.5 if face_down else -PI * 0.5)) * Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
+	var flat := Basis(Vector3.UP, yaw)
+	if on_land:
+		flat = GroundSeat.lie(GroundSeat.fast_fn(), Vector2(at.x + sin(yaw) * 0.9, at.z + cos(yaw) * 0.9), flat)
+	var lie := flat * Basis(Vector3.RIGHT, (PI * 0.5 if face_down else -PI * 0.5)) * Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
 	var xf := Transform3D(lie, at + Vector3.UP * 0.22)
 	lk.scatter("lore_saint_%d.glb" % variant, xf)
 	lk.col_box(lk.k, xf * Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.4), lie)
