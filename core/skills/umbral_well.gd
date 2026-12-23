@@ -1,12 +1,14 @@
 extends Node3D
 ## An open Umbral Well (r28): a black heart over a rift disc. For `life` seconds it drags every foe
-## within `radius` toward its heart and slows it, Marks it once a second, then collapses:
-## 1 damage + 0.5 per Mark (Marks kept). Rank II (hungry) swallows spit and throws it back as shards
-## on the collapse; rank III (horizon) detonates every Mark inside instead (spent, as the Nova).
+## within `radius` toward its heart and slows it, once a second Marks it and leaves it Sundered (the
+## Nova's debuff: it takes more from the wanderer), then collapses: COLLAPSE_DMG + COLLAPSE_PER_MARK a
+## Mark (Marks kept). Rank II (hungry) swallows spit and throws it back as shards on the collapse;
+## rank III (horizon) detonates every Mark inside as well (spent, as the Nova).
 ## `ignite()` (an Ember Lance bursting over it) lights a MAELSTROM: it burns all it holds and
 ## holds a second longer. In group "umbral_well" so the Lance can find it.
 
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const Aim := preload("res://core/skills/aim.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
@@ -14,12 +16,17 @@ const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const HEART := preload("res://core/skills/well_heart.gdshader")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const PULL := 7.5
+const PULL_DEEP := 9.5          ## rank I: the wider well pulls harder at the same distance too (at 7.5 it pulled softer)
+const BLOOM_OUT := 1.6          ## a Bloom throws them past its rim: it Marks and collapses on all within this many radii
+const BLOOM_SLOW := 0.12        ## and holds them there (at the 0.3 they have inside it they walked clear before it collapsed)
 const SLOW := 0.5
 const OPEN := 0.25
 ## (30 Nov, WAN-4: 1 + 0.5 a Mark -> 2.5 + 1.0 a Mark, x power; Event Horizon's Marks as the Nova's, SkillNova.MARK_DMG;
 ## the swallowed spit's shards 1.0 -> 2.0) a rooted 0.6 s cast and 5 Gloom collapsed for about 2 on a Marked foe
-const COLLAPSE_DMG := 2.5
+## (23 Dec: 2.5 -> 7) the 0.6 s rooted cost more bolt and Lance than the collapse gave: a well shortened no fight
+const COLLAPSE_DMG := 7.0
 const COLLAPSE_PER_MARK := 1.0
+const MAELSTROM_DMG := 1.5      ## x power every half second (as a burn it shared the kindled Marks' own fire and added nothing)
 const SHARD_DMG := 2.0
 
 static var _heart_mesh: SphereMesh
@@ -27,6 +34,7 @@ static var _heart_mat: ShaderMaterial
 
 var radius := 4.5
 var life := 3.0
+var pull := PULL
 var power := 1.0
 var hungry := false
 var horizon := false
@@ -107,45 +115,61 @@ func _physics_process(delta: float) -> void:
 		_burn_tick -= delta
 		if _burn_tick <= 0.0:
 			_burn_tick = TickPhase.next(_burn_tick, 0.5)
+			var cs: Variant = CombatState.of(self)
 			for e in _held():
-				Afflict.burn(e, 1.2, Afflict.BURN_DMG * 1.4)
+				Afflict.burn(e, 1.2)
+				if cs != null:
+					cs.deal(e, MAELSTROM_DMG * power, &"ember", null, {"dot": true, "crit": false})
+				else:
+					e.call("take_hit", MAELSTROM_DMG * power, null)
 	if left <= 0.0:
 		_collapse()
 
 
-func _held() -> Array:
+func _held(reach := radius) -> Array:
 	var out: Array = []
 	var space := get_world_3d().direct_space_state
-	for node in FoeIndex.around(get_tree(), global_position, radius):      # (10 Hz: the processing foes and the resting ones near, in the group's order, not all ~370)
+	for node in FoeIndex.around(get_tree(), global_position, reach):      # (10 Hz: the processing foes and the resting ones near, in the group's order, not all ~370)
 		var e := node as Node3D
 		if e == null or (e.has_method("is_alive") and not e.call("is_alive")):
 			continue
 		var d := e.global_position - global_position
-		if Vector2(d.x, d.z).length() <= radius and absf(d.y) < 3.0 and Skill.line_clear(space, global_position + Vector3.UP * 0.6, e):
+		if Vector2(d.x, d.z).length() <= reach and absf(d.y) < 3.0 and Skill.line_clear(space, global_position + Vector3.UP * 0.6, e):
 			out.append(e)
 	return out
 
 
+## How far it Marks and collapses: its rim, and for a Bloom where it has thrown them.
+func _reach() -> float:
+	return radius * (BLOOM_OUT if mode == &"bloom" else 1.0)
+
+
 func _drag() -> void:
-	var held := _held()
+	var held := _held(_reach())
 	var mark := _mark_tick <= 0.0 and not held.is_empty()     # a Mark is owed until something is held: a foe stepping out from behind a trunk is Marked at once, not a second late
 	if mark:
 		_mark_tick = 1.0
+	var cs: Variant = CombatState.of(self) if mark else null
 	for e in held:
+		if mark:
+			e.call("add_mark", 1)
+			if cs != null:
+				cs.apply(e, &"sundered")
 		var d := global_position - (e as Node3D).global_position
 		d.y = 0.0
 		var dist := d.length()
 		var boss := bool(e.get("boss"))
+		if dist > radius:
+			Afflict.slow(e, BLOOM_SLOW if not boss else 0.8, 0.25)
+			continue                                  # out past a Bloom's rim: Marked and held there, not thrown further
+		Afflict.slow(e, (0.3 if mode == &"bloom" else SLOW) if not boss else 0.8, 0.25)
 		if dist > 0.6:
-			var pull := d / dist * PULL * (0.45 + 0.55 * dist / radius) * (0.35 if boss else 1.0)
+			var drag := d / dist * pull * (0.45 + 0.55 * dist / radius) * (0.35 if boss else 1.0)
 			if mode == &"bloom":
-				pull = -d / dist * PULL * 0.8 * (0.35 if boss else 1.0)
-			e.set("_knock", pull)
+				drag = -d / dist * PULL * 0.8 * (0.35 if boss else 1.0)
+			e.set("_knock", drag)
 		elif mode == &"bloom":
 			e.set("_knock", Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, randf() * TAU) * PULL * 0.8)
-		Afflict.slow(e, (0.3 if mode == &"bloom" else SLOW) if not boss else 0.8, 0.25)
-		if mark:
-			e.call("add_mark", 1)
 
 
 ## Hungry Dark: spit that comes near is swallowed (thrown back on the collapse).
@@ -179,16 +203,14 @@ func _collapse() -> void:
 	_done = true
 	var at := global_position + Vector3.UP * 1.1
 	var total := 0
-	for e in _held():
+	for e in _held(_reach()):
 		var marks := int(e.get("marks")) if e.get("marks") != null else 0
-		var dmg := COLLAPSE_DMG
+		var dmg := COLLAPSE_DMG + COLLAPSE_PER_MARK * float(marks)
 		if horizon:
 			marks = int(e.call("take_marks"))
 			dmg += float(marks) * (SkillNova.MARK_DMG + mark_dmg)
 			if marks > 0:
-				RealFx.strand(at, _chest(e), Color(1.8, 1.0, 3.2), 0.28)
-		else:
-			dmg += COLLAPSE_PER_MARK * float(marks)
+				RealFx.strand(at, Aim.chest(e), Color(1.8, 1.0, 3.2), 0.28)
 		total += marks
 		CombatState.strike(e, dmg * power * (Afflict.shatter(e) if horizon else 1.0), &"umbral", _from())
 		var away := (e as Node3D).global_position - global_position
@@ -198,11 +220,14 @@ func _collapse() -> void:
 	if swallowed > 0:
 		var skip := {}
 		for k in mini(swallowed, 6):
-			var t := _nearest(at, 14.0, skip)
+			var t := Aim.nearest(get_tree(), at, 14.0, skip, at)
+			if t == null and not skip.is_empty():
+				skip.clear()                              # one each, then round again: a lone great one takes every shard
+				t = Aim.nearest(get_tree(), at, 14.0, skip, at)
 			if t == null:
 				break
 			skip[t.get_instance_id()] = true
-			var to := _chest(t)
+			var to := Aim.chest(t)
 			RealFx.strand(at, to, Color(2.0, 0.9, 3.4), 0.3)
 			RealFx.burst(to, Color(2.0, 1.0, 3.4), {"count": 16, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -4.0, "trail": 0.06})
 			t.call("add_mark", 1)
@@ -210,7 +235,7 @@ func _collapse() -> void:
 	if horizon and total >= 3:
 		Combo.note("DETONATION", at + Vector3.UP * 1.5, Color(0.85, 0.55, 1.0), "%d Marks" % total)
 	_heart.queue_free()                  # its disc, funnel and seal dissolve with it
-	WellFx.collapse(global_position, radius, burning)
+	WellFx.collapse(global_position, _reach(), burning)
 	StaffSfx.play("well_collapse", at, 0.0)
 	if by and is_instance_valid(by) and by.global_position.distance_to(at) < 12.0 and by.has_method("kick"):
 		by.call("kick", 0.6)
@@ -222,25 +247,6 @@ func _collapse() -> void:
 ## Who struck: the wanderer who opened it (so the foe turns on him, as a bolt makes it), else the well.
 func _from() -> Node:
 	return by if by != null and is_instance_valid(by) else self
-
-
-func _nearest(at: Vector3, r: float, skip: Dictionary) -> Node3D:
-	var best: Node3D = null
-	var best_d := r
-	for node in FoeIndex.around(get_tree(), at, r):
-		var e := node as Node3D
-		if e == null or skip.has(e.get_instance_id()) or (e.has_method("is_alive") and not e.call("is_alive")):
-			continue
-		var d := e.global_position.distance_to(at)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
-
-
-static func _chest(e: Node3D) -> Vector3:
-	var h: Variant = e.get("hp_bar_y")
-	return e.global_position + Vector3.UP * (float(h) * 0.55 if h != null else 1.0)
 
 
 ## r36 Wander: drift toward the nearest living foe (within twice the radius), keeping to the ground (L-3, 30 Nov: it
