@@ -266,13 +266,13 @@ def build_forge():
         box(p, V(sx, 0.17, -2.75), (0.5, 0.3, 0.5), kind=STONE, col=stone_col(p, "dark"), jit=0.004)
         box(p, V(sx, 1.7, -2.75), (0.3, 3.2, 0.3), tone="dark", jit=0.004, omit=('-y',))
     for sx in (-3.85, 3.85):
-        beam_between(p, V(sx, 2.0, -2.75), V(sx, 2.95, -1.6), 0.16, tone="mid", jit=0.003)
+        beam_between(p, V(sx, 2.0, -2.75), V(sx, 3.45, -1.6), 0.16, tone="mid", jit=0.003)
         beam_between(p, V(sx, 3.2, -2.75), V(sx, 4.6, 2.6), 0.2, tone="dark", jit=0.003)     # the side rafter, front to back
     box(p, V(0, 3.38, -2.75), (8.5, 0.32, 0.36), tone="dark", jit=0.004)                      # the plate
     for sx in (-2.6, 0.0, 2.6):
         beam_between(p, V(sx, 3.35, -2.75), V(sx, 4.75, 2.55), 0.16, tone="mid", jit=0.003)
-    for sx in (-2.55, 2.55):
-        beam_between(p, V(sx, 2.25, -2.75), V(sx * 0.95, 3.2, -2.2), 0.14, tone="mid")
+    for sx in (-1.3, 1.3):                                                                    # post to plate
+        beam_between(p, V(sx, 2.4, -2.75), V(sx + math.copysign(0.85, sx), 3.24, -2.75), 0.14, tone="mid")
     # the lean-to roof: slates falling toward the road (front), a facing board along the eave
     slate_plane(p, (-4.4, 3.48, -3.55), (4.4, 3.48, -3.55), (-4.4, 4.98, 3.1), (4.4, 4.98, 3.1), rows=11, cols=14, thick=0.07)
     box(p, V(0, 3.4, -3.55), (8.8, 0.16, 0.08), tone="dark")
@@ -313,9 +313,11 @@ def build_forge():
     box(p, V(ax, 1.08, az - 0.62), (0.2, 0.1, 0.42), kind=IRON, col=p.iron(), taper=(0.35, 0.5))     # the horn
     # the quench trough: a stone box, dark water, a timber rim, an iron strap
     tx, tz = 2.75, 1.15
-    box(p, V(tx, 0.4, tz), (0.96, 0.8, 2.0), kind=STONE, col=stone_col(p, "mid"), jit=0.006)
+    box(p, V(tx, 0.36, tz), (0.96, 0.72, 2.0), kind=STONE, col=stone_col(p, "mid"), jit=0.006)
     box(p, V(tx, 0.74, tz), (0.74, 0.04, 1.78), kind=DARK, col=(0.04, 0.05, 0.06))
-    box(p, V(tx, 0.84, tz), (1.04, 0.1, 2.08), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+    for s in (-1.0, 1.0):                                                                             # the rim, open over the water
+        box(p, V(tx + s * 0.445, 0.805, tz), (0.15, 0.17, 2.08), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
+        box(p, V(tx, 0.805, tz + s * 0.965), (0.74, 0.17, 0.15), kind=ASHLAR, col=stone_col(p, "pale"), jit=0.003)
     # the grindstone: two posts, a wheel on an axle, a crank, a water trough under it
     gx, gz = 3.0, -1.9
     for sz in (-0.3, 0.3):
