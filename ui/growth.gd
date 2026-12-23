@@ -1444,7 +1444,7 @@ func _stats(id: String, r: int) -> String:
 		"lance":
 			var ch := Kindling.lance_charge(float(stock.get("max_charge", 0.9)), r, m)
 			var bl := (1.0 if r >= 2 else 0.0) + float(m.get("lance_blast", 0.0))
-			return "charges in %.2f s, %.1f to %.1f damage, %.1f to %.1f m burst%s%s%s" % [ch, SkillLance.DMG_TAP * (1.25 if r >= 2 else 1.0) * pw, SkillLance.DMG_FULL * pw * (1.5 if bool(m.get("pyre", false)) else 1.0), SkillLance.BLAST_MIN + bl, SkillLance.BLAST_MAX + bl, "; Perfect +30%" if r >= 1 else "", "; 3 cinders" if r >= 2 else "", "; Cinder Scar" if r >= 3 else ""]
+			return "charges in %.2f s, %.1f to %.1f damage, %.1f to %.1f m burst%s%s%s" % [ch, SkillLance.DMG_TAP * (1.25 if r >= 2 else 1.0) * pw, SkillLance.DMG_FULL * pw * (SkillLance.PYRE_MULT if bool(m.get("pyre", false)) else 1.0), SkillLance.BLAST_MIN + bl, SkillLance.BLAST_MAX + bl, "; Perfect +30%" if r >= 1 else "", "; 3 cinders" if r >= 2 else "", "; Cinder Scar" if r >= 3 else ""]
 		"nova":
 			return "%.1f m ring, %.1f damage + %.1f per Mark, %.1f s recovery%s%s%s" % [7.2 if r >= 1 else SkillNova.RADIUS, SkillNova.RING_DMG * pw, per_mark * pw, cd, "; echo" if r >= 1 else "", "; motes mend 2 Wounds" if r >= 2 else "", "; Undertow" if r >= 3 else ""]
 		"ward":

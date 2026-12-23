@@ -30,6 +30,7 @@ const SPEED := Vector2(18.0, 30.0)   ## m/s at a tap .. at full charge (the prog
 const DMG_TAP := 1.0        ## damage at a tap ...
 const DMG_FULL := 6.5       ## ... and at full charge (r30: was 4; ~3.4 dps on a 1.9 s cycle vs the held bolt's ~4.8 / 3.6 hot)
 const KINDLE_AT := 0.5      ## the charge from which the burst kindles the Marks it meets (MagicBolt._kindle_marks)
+const PYRE_MULT := 1.25        ## a full charge under the Oath of the Pyre (23 Dec: 1.5, with the faster charge three quarters more Lance, against an eighth more bolt from the Oath of the Lash)
 
 
 ## Burst radius a throw at charge `c` will have (the aim circle should read this, not the consts).

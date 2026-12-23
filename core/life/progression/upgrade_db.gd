@@ -177,7 +177,7 @@ const OATHS: Array[Dictionary] = [
 			"text": "Rift Bolt's Lash comes every 2nd bolt in a chain, not every 3rd.",
 			"lore": "Strike, and strike harder. The Rift does not wait."},
 		"b": {"id": "pyre", "name": "Oath of the Pyre", "glyph": "lance",
-			"text": "Ember Lance charges 30% faster, and a full charge hits 50% harder.",
+			"text": "Ember Lance charges 30% faster, and a full charge hits 25% harder.",
 			"lore": "One great fire, not many small ones."}},
 	{"tier": 3, "cost": 120, "gate": 4,
 		"a": {"id": "tally", "name": "Oath of the Tally", "glyph": "tally",

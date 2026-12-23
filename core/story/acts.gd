@@ -61,13 +61,15 @@ const UNWINDOWED := ["keg_thief", "founders_peal", "crossing_ward", "the_latch",
 ## The great ones in the order they are met. after: who must be down first; level / ilvl: the checks; hp / dmg: what is
 ## made of the fight's own numbers (Thornwarden 600, Bone Abbot 620, Anchoress 560, Crown 640, Warden 760). held: what the
 ## arena says while one of `after` still stands (else "Nothing answers yet. <name> falls first.").
+## (23 Dec: health was 300, 465, 532, 640, 760, weighed against a bare staff, and the wanderer comes to the last door hitting
+## twice as hard. Now 300, 558, 812, 1,056, 1,330: about 50, 80, 100, 120 and 145 s of held bolts that all land.)
 const BOSSES := {
 	"thornwarden": {"n": 1, "name": "The Thornwarden", "after": [], "level": 5, "ilvl": 14, "hp": 0.5, "dmg": 0.7},
-	"bone_abbot": {"n": 2, "name": "The Bone Abbot", "after": ["thornwarden"], "level": 9, "ilvl": 22, "hp": 0.75, "dmg": 0.85},
-	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["thornwarden", "bone_abbot"], "level": 13, "ilvl": 26, "hp": 0.95, "dmg": 0.95},
-	"r37_hierarch": {"n": 4, "name": "The Speaking Crown", "after": ["r37_anchoress"], "level": 15, "ilvl": 29, "hp": 1.0, "dmg": 1.0},
+	"bone_abbot": {"n": 2, "name": "The Bone Abbot", "after": ["thornwarden"], "level": 9, "ilvl": 22, "hp": 0.9, "dmg": 0.85},
+	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["thornwarden", "bone_abbot"], "level": 13, "ilvl": 26, "hp": 1.45, "dmg": 0.95},
+	"r37_hierarch": {"n": 4, "name": "The Speaking Crown", "after": ["r37_anchoress"], "level": 15, "ilvl": 29, "hp": 1.65, "dmg": 1.0},
 	"ascended_warden": {"n": 5, "name": "The Ascended Warden", "after": ["thornwarden", "bone_abbot", "r37_anchoress", "r37_hierarch"],
-		"level": 17, "ilvl": 32, "hp": 1.0, "dmg": 1.0,
+		"level": 17, "ilvl": 32, "hp": 1.75, "dmg": 1.0,
 		"held": {"r37_anchoress": "Nothing answers. On the Crowns' face, in the Anchorholds, someone is still praying the door open.",
 			"r37_hierarch": "Nothing answers. Out in the Siege Lines the Hierarch's voice still reads his edicts, and the door listens."}},
 }
