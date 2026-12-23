@@ -78,17 +78,21 @@ func _update_camera(_delta: float, horiz: Vector3, _sprint: bool, vy_before: flo
 	var calm := Access.shake()
 	# FOV follows real speed (walk 0 -> sprint full kick -> slides and hops a bit beyond)
 	var spd := horiz.length()
-	_fov_want = clampf((spd - player.walk_speed) / maxf(player.sprint_speed - player.walk_speed, 0.1), 0.0, 1.6) * Player.SPRINT_FOV_KICK * calm
+	var ride := player.riding != null                 # (a gallop opens it as a sprint does and no wider, and leans it nowhere)
+	_fov_want = clampf((spd - player.walk_speed) / maxf(player.sprint_speed - player.walk_speed, 0.1), 0.0, 1.0 if ride else 1.6) * Player.SPRINT_FOV_KICK * calm
 	# a slight roll into strafes (max ~3.5 degrees at a full lateral sprint)
 	var right := Basis(Vector3.UP, player._yaw) * Vector3.RIGHT
-	var lateral := Vector3(player.velocity.x, 0.0, player.velocity.z).dot(right)
+	var lateral := 0.0 if ride else Vector3(player.velocity.x, 0.0, player.velocity.z).dot(right)
 	_roll_want = clampf(-lateral / player.sprint_speed, -1.0, 1.0) * deg_to_rad(3.5) * calm
 	if player._grounded and not player._was_floor:
 		var dip := clampf(-vy_before / 9.0, 0.0, 1.0)
-		_land_dip_want = maxf(_land_dip_want, dip * calm)
+		_land_dip_want = maxf(_land_dip_want, smoothstep(DIP_V, DIP_V + 3.0, -vy_before) * calm)
 		if dip > 0.25:                           # a real drop: the staff's ferrule strikes the ground too
 			StaffSfx.play("tap", player.global_position, lerpf(-12.0, -4.0, dip), 0.92)
 	player._was_floor = player._grounded
+
+
+const DIP_V := 7.0                       ## m/s down: the view dips on a landing harder than this (a plain jump comes down at 6: at each hop the crosshair fell 4 degrees)
 
 
 ## Rendered frame: FOV kick, strafe roll and the landing dip ease toward their targets here.
@@ -169,8 +173,6 @@ func kick(amount: float) -> void:
 ## land, wherever that is) and the look-ahead (the view leads a run across the screen).
 
 func _cam_feel_tick(delta: float) -> void:
-	player._cam_air_prev = player._cam_air
-	player._look_ahead_prev = player._look_ahead
 	var want := 0.0
 	if player._grounded or player._hang:
 		player._air_base = player.global_position.y
@@ -187,6 +189,14 @@ func _cam_feel_tick(delta: float) -> void:
 	if is_instance_valid(player._lock):
 		lead = Vector3.ZERO
 	player._look_ahead = player._look_ahead.lerp(lead.limit_length(0.45), 1.0 - exp(-6.0 * delta))
+
+
+## The same tick for a state that carries the body itself (a mantle, a haul, a ledge, the saddle): both let go.
+func _settle_tick(delta: float) -> void:
+	var e := exp(-8.0 * delta)
+	player._cam_air *= e
+	player._look_ahead *= e
+	player._air_base = player.global_position.y
 
 
 ## A thin thing between the camera and the wanderer (a post, a lantern pole, a sapling) is ignored
@@ -342,7 +352,9 @@ func _update_arm(delta: float) -> void:
 		if not up_hit.is_empty():
 			lift = maxf(0.0, from.distance_to(up_hit.position) - 0.35)
 	_rise = lerpf(_rise, lift, 1.0 - exp(-6.0 * delta))
-	player._cam.position = Vector3(0.0, _rise, _cam_len)
+	# (along the world's up, which the ray above looked along: the arm's own leans back with the pitch, and looking up it carried the lens
+	# through the wall behind)
+	player._cam.position = Vector3(0.0, 0.0, _cam_len) + player._arm.global_basis.inverse() * Vector3(0.0, _rise, 0.0)
 
 
 ## Seven rays across +-0.5 m of the boom: what they meet is thin trunks only (a cylinder collider under 1.2 m radius: the
@@ -472,7 +484,7 @@ func _shoulder_tick(want: float, delta: float) -> void:
 	r.to = piv + (piv - r.from).normalized() * Player.ARM_PROBE
 	if not _late.ray(4, r).is_empty():
 		_sight_hold = 0.5
-	elif _piv_v.length_squared() > 4.0:
+	elif player.riding != null and _piv_v.length_squared() > 4.0:      # (measured in the saddle only: thrown off at a gallop it kept its last value)
 		# carried along at a ride's pace the shoulder will stand in a trunk the horse brushes past: swing in behind the
 		# wanderer before it does, not once the boom's start is inside it (a cut of the whole length)
 		var shoulder_dir := (piv - r.from).normalized()

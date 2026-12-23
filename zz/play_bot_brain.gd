@@ -238,6 +238,7 @@ func turn(d: float) -> void:
 		var e := InputEventMouseMotion.new()
 		var step := clampf(d * 0.35, -0.14, 0.14)
 		e.relative = Vector2(-step / p.mouse_sensitivity, 0.0)
+		e.screen_relative = e.relative / Player.LOOK_RAW
 		e.position = Vector2(640, 400)
 		Input.parse_input_event(e)
 	else:

@@ -26,6 +26,16 @@ extends Node3D
 ##   beam       a 0.3 m beam over a drop: balance across (slowed, kept on it)
 ##   roll       dodge: a roll of ~4 m with i-frames, capsule low then restored
 ##   lock       lock onto a foe and strafe: the lock holds, the body keeps facing it
+## Presses with something in their way:
+##   hop2       jump tapped twice fast: the second jump is a whole one
+##   rifthill   Rift Step up a 15 deg hill: its full length along the ground
+##   riftfoe    Rift Step with a foe in front: past it, not to its chest
+##   kerb       slide at a 0.2 m kerb: over it; slidewall: at a wall the slide ends
+##   lowhop     slide under a slab and jump there: he stays low and crawls out
+##   steeptap   a 60 deg slope and corner: two walls, jump tapped without end: no way up
+##   vaultdrop  a wall with a 2.2 m drop behind it: over, and down at a fall's pace
+##   camwall    back to a wall, looking up: the lens stays on his side of it
+##   deck       the rolled-off edge: he falls in the air's pose, not the run's
 
 const WORLD := 1
 var p: Player
@@ -65,6 +75,9 @@ func _ready() -> void:
 		["rollwall", 208.0], ["crawl", 216.0], ["mantle_tp", 40.0], ["fallout", 232.0], ["unstuck", 240.0],
 		# a tree is not a ledge (Groups.NO_LEDGE): the wanderer caught and hung on trunks
 		["treegrab", 248.0],
+		# what a press must do where the ground, a wall or a foe is in its way
+		["hop2", 256.0], ["rifthill", 264.0], ["riftfoe", 272.0], ["kerb", 280.0], ["slidewall", 288.0], ["lowhop", 296.0],
+		["steeptap", 304.0], ["corner", 312.0], ["vaultdrop", 320.0], ["camwall", 328.0], ["deck", 256.0],
 	]
 
 
@@ -157,6 +170,34 @@ func _build_course() -> void:
 	_box(Vector3(248, -0.5, -10), Vector3(6, 1, 40))
 	_box(Vector3(248, 1.0, -12), Vector3(6, 2.0, 8))
 	(get_child(get_child_count() - 1) as Node).add_to_group(Groups.NO_LEDGE)
+	_box(Vector3(256, -0.5, -5), Vector3(6, 1, 20))
+	# lane 264: a 15 deg hill
+	_box(Vector3(264, -0.5, 2), Vector3(6, 1, 8))
+	var ha := deg_to_rad(15.0)
+	_box(Vector3(264, 15.0 * sin(ha) - 0.5 * cos(ha), -2.0 - 15.0 * cos(ha) - 0.5 * sin(ha)), Vector3(6, 1, 30), Vector3(ha, 0, 0))
+	_box(Vector3(272, -0.5, -10), Vector3(6, 1, 40))
+	# lane 280: a 0.2 m kerb at z -10; lane 288: a wall there
+	_box(Vector3(280, -0.5, 0), Vector3(6, 1, 20))
+	_box(Vector3(280, -0.3, -20), Vector3(6, 1, 20))
+	_box(Vector3(288, -0.5, -10), Vector3(6, 1, 40))
+	_box(Vector3(288, 2.0, -10.5), Vector3(6, 4, 1))
+	# lane 296: a low slab (underside 1.2 m) from z -9 to -14
+	_box(Vector3(296, -0.5, -15), Vector3(6, 1, 50))
+	_box(Vector3(296, 1.45, -11.5), Vector3(6, 0.5, 5.0))
+	# lane 304: a 60 deg slope from z -2 up; lane 312: a corner of two 14 m walls
+	_box(Vector3(304, -0.5, 0), Vector3(6, 1, 20))
+	var ta := deg_to_rad(60.0)
+	_box(Vector3(304, 10.0 * sin(ta) - 0.5 * cos(ta), -2.0 - 10.0 * cos(ta) - 0.5 * sin(ta)), Vector3(6, 1, 20), Vector3(ta, 0, 0))
+	_box(Vector3(312, -0.5, 0), Vector3(6, 1, 20))
+	_box(Vector3(312, 7.0, -3.5), Vector3(6, 14, 1))
+	_box(Vector3(309.5, 7.0, 0), Vector3(1, 14, 8))
+	# lane 320: a 0.9 m wall at z -8, the ground beyond it 2.2 m lower
+	_box(Vector3(320, -0.5, 0), Vector3(6, 1, 16.8))
+	_box(Vector3(320, 0.2, -8.2), Vector3(6, 1.4, 0.4))
+	_box(Vector3(320, -2.7, -18.4), Vector3(6, 1, 20))
+	# lane 328: a wall right behind him (he looks to -z)
+	_box(Vector3(328, -0.5, 0), Vector3(6, 1, 20))
+	_box(Vector3(328, 4.0, 1.5), Vector3(20, 8, 1))
 	# lane 240: floor and a 1 m block the body gets pushed into
 	_box(Vector3(240, -0.5, -5), Vector3(6, 1, 20))
 	_box(Vector3(240, 0.5, -6.0), Vector3(6, 1.0, 3.0))
@@ -439,7 +480,7 @@ func _physics_process(delta: float) -> void:
 					_press("slide", false)
 					var d := p.global_position.distance_to(state["slid"])
 					var cap := (p.get_node("Collision") as CollisionShape3D).shape as CapsuleShape3D
-					_report(d > 4.0 and is_equal_approx(cap.height, 1.7), "slide_dist=%.2fm" % d)
+					_report(d > 4.0 and is_equal_approx(cap.height, p._col_h), "slide_dist=%.2fm" % d)
 				elif t > 6.0:
 					_report(false, "slide never ended")
 		"land":
@@ -557,7 +598,7 @@ func _trav(delta: float) -> void:
 					state["done"] = p.global_position.distance_to(state["at"])
 			if state.has("done"):
 				var cap := (p.get_node("Collision") as CollisionShape3D).shape as CapsuleShape3D
-				_report(float(state["done"]) > 3.0 and int(state.get("ev", 0)) > 5 and is_equal_approx(cap.height, 1.7), "roll=%.2fm iframes=%d" % [float(state["done"]), int(state.get("ev", 0))])
+				_report(float(state["done"]) > 3.0 and int(state.get("ev", 0)) > 5 and is_equal_approx(cap.height, p._col_h), "roll=%.2fm iframes=%d" % [float(state["done"]), int(state.get("ev", 0))])
 			elif t > 4.0:
 				_report(false, "no roll")
 		"rollwall":
@@ -574,7 +615,7 @@ func _trav(delta: float) -> void:
 			else:
 				_drive(-fwd)
 				var cap := (p.get_node("Collision") as CollisionShape3D).shape as CapsuleShape3D
-				if p.global_position.z > float(state["ended"]) + 1.5 and is_equal_approx(cap.height, 1.7):
+				if p.global_position.z > float(state["ended"]) + 1.5 and is_equal_approx(cap.height, p._col_h):
 					_report(true, "walked away %.2f m, stood up" % (p.global_position.z - float(state["ended"])))
 				elif t > 5.0:
 					_report(false, "soft-locked: z %.2f roll_t %.2f capsule %.2f" % [p.global_position.z, p._roll_t, cap.height])
@@ -591,7 +632,7 @@ func _trav(delta: float) -> void:
 				state["bad"] = true                   # stood up into the slab
 			if under:
 				state["under"] = true
-			if p.global_position.z < -8.6 and is_equal_approx(cap.height, 1.7):
+			if p.global_position.z < -8.6 and is_equal_approx(cap.height, p._col_h):
 				_report(state.has("under") and not state.has("bad"), "crawled out (stood up under it: %s)" % state.has("bad"))
 			elif t > 9.0:
 				_report(false, "stuck under z %.2f capsule %.2f roll_t %.2f" % [p.global_position.z, cap.height, p._roll_t])
@@ -641,6 +682,112 @@ func _trav(delta: float) -> void:
 				_report(true, "no hang")
 			elif t > 6.0:
 				_report(false, "never landed y=%.2f" % p.global_position.y)
+		"hop2":
+			var n := int(state.get("n", 0))
+			state["n"] = n + 1
+			_press("jump", n in [5, 6, 7] or n > 9 and n < 30)       # down 3 ticks, up 2, down again
+			if n == 11:
+				state["y"] = p.global_position.y
+			if n > 11 and p.velocity.y <= 0.0:
+				_report(p.global_position.y - float(state["y"]) > 0.8, "second rise %.2f m" % (p.global_position.y - float(state["y"])))
+			elif t > 3.0:
+				_report(false, "never came down")
+		"rifthill", "riftfoe":
+			_drive(fwd)
+			if not state.has("e") and legs[leg][0] == "riftfoe":
+				var e := (load("res://core/enemy/wretch.gd") as GDScript).new() as Enemy
+				add_child(e)
+				e.global_position = Vector3(272.0, 0.05, -4.0)
+				e.home = e.global_position
+				e.chase_range = 0.0                  # (awake, and minding his own business: asleep he is no body in the way)
+				state["e"] = e
+			if not state.has("at") and p.global_position.z < (-3.0 if legs[leg][0] == "rifthill" else -2.0):
+				state["at"] = p.global_position
+				state["ok"] = p.shadowstep()
+				var d := p.global_position.distance_to(state["at"])
+				_report(bool(state["ok"]) and d > p.step_range * 0.9, "stepped=%s %.2f m of %.1f" % [state["ok"], d, p.step_range])
+			elif t > 4.0:
+				_report(false, "never got there")
+		"kerb", "slidewall":
+			_drive(fwd, true)
+			if not state.has("slid") and p.global_position.z < -7.5:
+				_press("slide", true)
+				state["slid"] = t
+			elif state.has("slid") and not p.is_sliding() and t - float(state["slid"]) > 0.1:
+				_press("slide", false)
+				var took := t - float(state["slid"])
+				if legs[leg][0] == "kerb":
+					_report(p.global_position.z < -11.5 and p.global_position.y > 0.15, "slid to z %.2f y %.2f" % [p.global_position.z, p.global_position.y])
+				else:
+					_report(took < 0.75, "over in %.2f s" % took)
+			elif t > 6.0:
+				_report(false, "never slid, z %.2f" % p.global_position.z)
+		"lowhop":
+			_drive(fwd, not state.has("slid"))
+			var cap := (p.get_node("Collision") as CollisionShape3D).shape as CapsuleShape3D
+			if not state.has("slid") and p.global_position.z < -7.4:
+				_press("slide", true)
+				state["slid"] = true
+			elif state.has("slid") and not state.has("hop") and p.global_position.z < -10.5:
+				_press("jump", true)
+				state["hop"] = true
+			elif state.has("hop"):
+				_press("jump", false)
+				_press("slide", false)
+			if p.global_position.z < -9.4 and p.global_position.z > -13.6 and cap.height > 1.2:
+				state["bad"] = true
+			if p.global_position.z < -14.6 and is_equal_approx(cap.height, p._col_h):
+				_report(state.has("hop") and not state.has("bad"), "crawled out (stood up under it: %s)" % state.has("bad"))
+			elif t > 9.0:
+				_report(false, "stuck z %.2f y %.2f capsule %.2f" % [p.global_position.z, p.global_position.y, cap.height])
+		"steeptap", "corner":
+			var n := int(t / delta + 0.5)
+			if n == 1 and legs[leg][0] == "corner":
+				p.global_position = Vector3(310.8, 0.05, -2.2)
+				p.velocity = Vector3.ZERO
+			if legs[leg][0] == "steeptap":
+				_drive(fwd)
+				_press("jump", n % 9 < 4)
+			else:
+				# at the wall he did not kick last, the key pressed the tick he touches it and let go the next
+				var to := Vector3.LEFT if p._kick_n.z > 0.5 else Vector3.FORWARD
+				_drive(to)
+				_press("jump", not Input.is_action_pressed("jump") and (p.is_grounded() or p._wall_t > 0.0 and p._wall_n.dot(to) < -0.7 and p.velocity.y < 3.0))
+			p._stam.refill()
+			state["top"] = maxf(float(state.get("top", 0.0)), p.global_position.y)
+			if t > 5.0:
+				_report(float(state["top"]) < 5.5, "highest %.2f m" % float(state["top"]))
+		"vaultdrop":
+			_drive(fwd, true)
+			if p._vault_t >= 0.0:
+				state["vaulted"] = true
+			if state.has("y") and p.global_position.y < float(state["y"]):
+				state["v"] = maxf(float(state.get("v", 0.0)), (float(state["y"]) - p.global_position.y) / delta)
+			state["y"] = p.global_position.y
+			if p.global_position.y < -2.1 and p.is_grounded() and p.global_position.z < -9.0:
+				_report(state.has("vaulted") and float(state.get("v", 99.0)) < 13.0, "vaulted=%s fastest fall %.1f m/s" % [state.has("vaulted"), float(state.get("v", 0.0))])
+			elif t > 6.0:
+				_report(false, "z %.2f y %.2f" % [p.global_position.z, p.global_position.y])
+		"camwall":
+			p.set_view(0.0, minf(t, 1.0) * 0.9)
+			if t > 0.3:                              # (the boom has come in from the last lane)
+				state["z"] = maxf(float(state.get("z", -9.0)), p._cam.global_position.z)
+			if OS.get_cmdline_user_args().has("--trace"):
+				print("  cam %s len %.2f rise %.2f arm %s body %s" % [p._cam.global_position, p.camera_ctl._cam_len, p.camera_ctl._rise, p._arm.global_position, p.global_position])
+			if t > 2.0:
+				_report(float(state["z"]) < 0.95, "lens at most z %.2f, the wall's face 1.00" % float(state["z"]))
+		"deck":
+			if not state.has("on"):
+				p.global_position = Vector3(256.0, 0.05, -13.6)
+				state["on"] = true
+			_drive(fwd)
+			if t > 0.1 and not state.has("at"):
+				_press("dodge", true)
+				state["at"] = t
+			elif state.has("at"):
+				_press("dodge", false)
+				if t - float(state["at"]) > 1.0:
+					_report(p.global_position.y < -1.0 and p._visual.wclips._state == p._visual.wclips.S_AIR, "y %.1f, clip state %d" % [p.global_position.y, p._visual.wclips._state])
 		"unstuck":
 			if not state.has("in"):
 				p.global_position = Vector3(240.0, 0.35, -6.0)   # pushed into the block (a moving platform...)

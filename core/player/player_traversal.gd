@@ -26,6 +26,7 @@ var _vault_from := Vector3.ZERO
 var _vault_to := Vector3.ZERO
 var _vault_apex := 0.0
 var _vault_v := Vector3.ZERO
+var _vault_sink := 0.0            ## the speed he comes off a vault at when the ground beyond lies lower (0: it ends standing)
 var _beam_frame := 0
 
 
@@ -117,6 +118,9 @@ func _try_grab(wish: Vector3) -> bool:
 
 func _start_hang(pos: Vector3, nf: Vector3, top: float) -> void:
 	player.locomotion._end_slide()
+	player._steep_t = 0.0                                # (off a slope he was sliding down: its crouch hung on with him)
+	player._steep_k = 0.0
+	player._visual.steep = 0.0
 	player.locomotion._ease_shift(pos - player.global_position)          # the skin and the camera glide into the hang
 	player.global_position = pos
 	player._visual.position = player.global_basis.inverse() * player._vis_off
@@ -132,7 +136,8 @@ func _start_hang(pos: Vector3, nf: Vector3, top: float) -> void:
 	player._jump_rising = false
 	player._air_jumps_left = player.air_jumps
 	player._kick_n = Vector3.ZERO
-	player._visual.rotation.y = atan2(nf.x, nf.z)
+	player._kicks = 0
+	player.targeting.swing_to(atan2(nf.x, nf.z))
 	player._visual.hang = 1.0
 	Sfx.play("res://art/audio/step_%d.wav" % randi_range(0, 7), pos + Vector3.UP * Player.HANG_DROP, -6.0, 0.8, 0.03)
 	StaffSfx.play("tap", pos + Vector3.UP * Player.HANG_DROP, -12.0, 0.85)
@@ -141,6 +146,9 @@ func _start_hang(pos: Vector3, nf: Vector3, top: float) -> void:
 
 func _tick_hang(delta: float, wish: Vector3) -> void:
 	player._tick_always(delta)
+	player.camera_ctl._settle_tick(delta)
+	player.camera_ctl._update_camera(delta, Vector3.ZERO, false, 0.0)      # (the strafe's lean and the sprint's width let go: they hung on with him)
+	player.interaction.drop_target()
 	_hang_t += delta
 	player.velocity = Vector3.ZERO
 	# only the wall and its top are asked again, not whether the capsule is clear: a person or a horse walking into him is no reason to let go
@@ -151,16 +159,16 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	var lat := wish.dot(along) if wish.length_squared() > 0.04 else 0.0
 	var into := wish.dot(-_hang_n) if wish.length_squared() > 0.04 else 0.0
 	var ready := _hang_t > 0.18 and not player._hollowing and not player.input_locked     # (hollowed on the ledge: the hang read the keys itself, and a jump climbed the body up while it collapsed; a scene's hold, CAM-10)
-	if not ready and not player.input_locked and Input.is_action_just_pressed("jump"):
+	if not ready and not player.input_locked and InputSetup.just(&"jump"):
 		_hang_jump_buf = true                        # pressed during the catch: it is not lost
-	if ready and (Input.is_action_just_pressed("jump") or _hang_jump_buf):
+	if ready and (InputSetup.just(&"jump") or _hang_jump_buf):
 		_hang_jump_buf = false
 		if into < -0.4:
 			_hang_kick(wish)                       # pulling away: kick off the wall
 		else:
 			_try_climb()
 		return
-	if ready and (Input.is_action_just_pressed("slide") or Input.is_action_just_pressed("dodge")):
+	if ready and (InputSetup.just(&"slide") or InputSetup.just(&"dodge")):
 		_let_go(1.0)
 		return
 	_hang_push = _hang_push + delta if into > 0.6 else 0.0
@@ -179,9 +187,6 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	player._visual.hang_shimmy = lerpf(player._visual.hang_shimmy, -shimmy, 1.0 - exp(-10.0 * delta))
 	player.locomotion._ease_tick(delta)
 	player.casting._animate(delta, Vector3.ZERO)
-	player._cam_air_prev = player._cam_air
-	player._cam_air = lerpf(player._cam_air, 0.0, 1.0 - exp(-8.0 * delta))
-	player._air_base = player.global_position.y
 
 
 ## Is the ledge still under the hands (and the wall still there) with the body at `pos`? `fit`: and is there room for the capsule
@@ -213,11 +218,12 @@ func _hang_kick(wish: Vector3) -> void:
 	var out := _hang_n * Player.KICK_OUT
 	if wish.length_squared() > 0.04:
 		out = (out + Vector3(wish.x, 0.0, wish.z).normalized() * 2.0).limit_length(Player.KICK_OUT * 1.1)
-	player.velocity = Vector3(out.x, Player.KICK_UP * 0.9, out.z)
-	player._jump_rising = true
+	player.velocity = Vector3(out.x, 0.0, out.z)
+	player.rise(Player.KICK_UP * 0.9)
 	player._kick_n = _hang_n
+	player._kicks += 1
 	player._kick_lock = 0.22
-	player._visual.rotation.y = atan2(-out.x, -out.z)
+	player.targeting.swing_to(atan2(-out.x, -out.z))
 	player._visual.play_move(&"wallkick", 0.42)
 	Sfx.play(Player.SFX_JUMP, player.global_position + Vector3.UP * 1.5, -6.0)
 
@@ -231,7 +237,7 @@ func _climb_spot(from: Vector3, nf: Vector3, top: float) -> Vector3:
 		var deck := player.locomotion._ray(on + Vector3.UP * 0.4, on + Vector3.DOWN * 0.3)
 		if deck.is_empty() or (deck.normal as Vector3).y < 0.7:
 			continue
-		var at: Vector3 = (deck.position as Vector3) + Vector3.UP * 0.03
+		var at := player.locomotion._stand_on(deck)
 		if player.locomotion._fits(at):
 			return at
 	return Vector3.INF
@@ -266,8 +272,8 @@ func _tick_climb(delta: float) -> void:
 	player.locomotion._ease_tick(delta)
 	player.casting._animate(delta, Vector3.ZERO)
 	player._tick_always(delta)
-	player._cam_air_prev = player._cam_air
-	player._air_base = player.global_position.y
+	player.camera_ctl._settle_tick(delta)
+	player.interaction.drop_target()
 	if u >= 1.0:
 		player._climb_t = -1.0
 		player.velocity = -_hang_n * 0.4
@@ -322,10 +328,18 @@ func _try_vault(horiz: Vector3, wish: Vector3) -> bool:
 	var land := player.locomotion._ray(Vector3(lx.x, top + 0.3, lx.z), Vector3(lx.x, y0 - 2.4, lx.z))
 	if land.is_empty() or (land.normal as Vector3).y < 0.7:
 		return false
-	var to: Vector3 = (land.position as Vector3) + Vector3.UP * 0.03
+	var to := player.locomotion._stand_on(land)
+	var apex := top + 0.14
+	var run := Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length()
+	_vault_len = clampf(run / maxf(spd, 4.0), 0.3, 0.55)
+	_vault_sink = 0.0
+	if to.y < y0 - VAULT_DROP:
+		# lower ground beyond: over the wall and off its far side at the pace of a fall, the rest is the fall's own (the move brought him
+		# down all of it in a fifth of a second, 24-32 m/s, with no landing at the end)
+		_vault_sink = player.gravity * Player.FALL_GRAVITY * 0.58 * _vault_len
+		to.y = maxf(to.y, apex - _vault_sink * 0.29 * _vault_len)
 	if not player.locomotion._fits(to):
 		return false
-	var apex := top + 0.14
 	if player.test_move(Transform3D(player.global_basis, Vector3(player.global_position.x, apex, player.global_position.z)), Vector3(to.x - player.global_position.x, 0.0, to.z - player.global_position.z)):
 		return false                              # something in the way over the top
 	player.locomotion._end_slide()
@@ -333,17 +347,18 @@ func _try_vault(horiz: Vector3, wish: Vector3) -> bool:
 	_vault_to = to
 	_vault_apex = apex
 	_vault_v = dir * maxf(spd, player.walk_speed)
-	var run := Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length()
-	_vault_len = clampf(run / maxf(spd, 4.0), 0.3, 0.55)
 	player._vault_t = 0.0
 	player.velocity = _vault_v
 	var side := 1.0 if (Basis(Vector3.UP, player._yaw) * Vector3.RIGHT).dot(dir) >= 0.0 else -1.0
-	player._visual.rotation.y = atan2(-dir.x, -dir.z)
+	player.targeting.swing_to(atan2(-dir.x, -dir.z))
 	player._visual.play_move(&"vault", _vault_len, side)
 	Sfx.play(Player.SFX_JUMP, player.global_position + Vector3.UP, -8.0, 0.9)
 	StaffSfx.play("swish", player.global_position + Vector3.UP * 1.2, -10.0)
 	CueBank.play_at("vault_whoosh", player.global_position + Vector3.UP, 0.0)       # a hand on the ledge, the breath of the effort
 	return true
+
+
+const VAULT_DROP := 0.5           ## m: ground beyond the wall lower than this under his feet is fallen to
 
 
 func _tick_vault(delta: float) -> void:
@@ -364,14 +379,14 @@ func _tick_vault(delta: float) -> void:
 	player._tick_always(delta)
 	# the view rises only part of the hop over the wall, like a jump's (r29: it rode the whole arc,
 	# the bumpiest camera on the movement course)
-	player._cam_air_prev = player._cam_air
+	player._look_ahead *= exp(-8.0 * delta)
 	player._air_base = minf(_vault_from.y, _vault_to.y)
 	var up := player.global_position.y - player._air_base
 	player._cam_air = lerpf(player._cam_air, -minf(maxf(up, 0.0) * 0.65, 1.1), 1.0 - exp(-16.0 * delta))
 	if u >= 1.0:
 		player._vault_t = -1.0
-		player.velocity = _vault_v
-		player._grounded = true
+		player.velocity = _vault_v + Vector3.DOWN * _vault_sink
+		player._grounded = _vault_sink <= 0.0
 		player._air_base = player.global_position.y
 
 
@@ -398,7 +413,7 @@ func _can_wallkick(wish: Vector3) -> bool:
 			break
 	if n == Vector3.ZERO:
 		return false
-	if player._kick_n != Vector3.ZERO and n.dot(player._kick_n) > 0.7:
+	if not _can_kick_off(n):
 		return false
 	# tall enough to kick: wall above the head too (parapets and kerbs don't count)
 	var head := player.global_position + Vector3.UP * 1.65
@@ -408,7 +423,14 @@ func _can_wallkick(wish: Vector3) -> bool:
 	return true
 
 
+## Not off the face he last left, nor more than KICKS_MAX times in one time off the ground (or a ledge).
+func _can_kick_off(n: Vector3) -> bool:
+	return player._kicks < Player.KICKS_MAX \
+			and (player._kick_n == Vector3.ZERO or Vector3(n.x, 0.0, n.z).normalized().dot(player._kick_n) <= 0.7)
+
+
 func _wall_kick(wish: Vector3) -> void:
+	player.evasion._end_glide()                          # (out of a glide the robe stayed open and flew him back into the wall)
 	if player._stam != null:
 		player._stam.drain(Stamina.WALL_KICK)          # r31: costs Breath, never refused (a kick is a save)
 	var n := player._wall_n
@@ -418,13 +440,14 @@ func _wall_kick(wish: Vector3) -> void:
 	if wish.length_squared() > 0.04:
 		out += Vector3(wish.x, 0.0, wish.z).normalized() * 1.2
 	out = out.limit_length(player.sprint_speed)
-	player.velocity = Vector3(out.x, Player.KICK_UP, out.z)
-	player._jump_rising = true
+	player.velocity = Vector3(out.x, 0.0, out.z)
+	player.rise(Player.KICK_UP)
 	player._kick_n = n
+	player._kicks += 1
 	player._wall_t = 0.0
 	player._regrab = 0.15
 	player._kick_lock = 0.22                             # the kick's line holds a moment before the stick steers
-	player._visual.rotation.y = atan2(-out.x, -out.z)
+	player.targeting.swing_to(atan2(-out.x, -out.z))
 	player._visual.play_move(&"wallkick", 0.42)
 	var at := player.global_position + Vector3.UP * 0.6 - n * 0.35
 	Vfx.burst(at, Color(0.16, 0.15, 0.17, 0.5), {"count": 10, "life": 0.5, "speed": Vector2(0.5, 1.6), "size": 0.16, "gravity": -0.3, "dir": n, "spread": 60.0, "additive": false})
@@ -433,38 +456,60 @@ func _wall_kick(wish: Vector3) -> void:
 	player.camera_ctl.kick(0.2)
 
 
+## Off a slope too steep to stand on: out and up, once for each way it faces (it was climbed by tapping jump).
+func _leap_off() -> void:
+	var off := Vector3(player._steep_n.x, 0.0, player._steep_n.z).normalized()
+	player.velocity = Vector3(player.velocity.x, 0.0, player.velocity.z) * 0.6 + off * 3.0
+	player.rise(player.jump_velocity)
+	player._kick_n = off
+	player._kicks += 1
+	player._steep_t = 0.0
+	player._visual.jump_start()
+
+
 ## Remember walls touched in the air (wall kick) and slopes too steep to stand on (steep slide).
 
-func _note_contacts(delta: float) -> void:
+## `vy`: his vertical speed as he met them.
+func _note_contacts(delta: float, vy: float) -> void:
 	player._wall_t = maxf(0.0, player._wall_t - delta)
 	player._steep_t = maxf(0.0, player._steep_t - delta)
 	if player._grounded:
 		player._kick_n = Vector3.ZERO
+		player._kicks = 0
+		player._leapt = false
 		return
-	if player._steep_t <= 0.0 and player.velocity.y <= 0.0 and player.get_slide_collision_count() == 0 and player._hang == false:
-		# stepped off onto a slope too steep to stand on: take to it instead of free-falling past it
+	var walkable := cos(player.floor_max_angle)
+	if player._steep_t <= 0.0 and player.velocity.y <= 0.0 and player.get_slide_collision_count() == 0 and not player._hang and not player._leapt and not player._gliding:
+		# stepped off onto a slope too steep to stand on: take to it instead of free-falling past it (stepped off only: a jump over a
+		# bank was snatched down onto it as it peaked)
 		var c := player.global_position + Vector3.UP * 0.2
 		var hit := player.locomotion._ray(c, c + Vector3.DOWN * 0.9)
 		if not hit.is_empty():
 			var hn: Vector3 = hit.normal
-			if hn.y >= 0.3 and hn.y < 0.72:
-				player._steep_t = 0.12
-				player._steep_n = hn
+			if hn.y >= 0.3 and hn.y < walkable:
+				_take_slope(hn, vy)
 				player.velocity.y = minf(player.velocity.y, -4.0)
 	for i in player.get_slide_collision_count():
 		var n := player.get_slide_collision(i).get_normal()
 		if absf(n.y) < 0.3:
 			player._wall_t = 0.28
 			player._wall_n = Vector3(n.x, 0.0, n.z).normalized()
-		elif n.y >= 0.3 and n.y < 0.72:
+		elif n.y >= 0.3 and n.y < walkable:
 			# a capsule rolling off a stair nose touches its edge at a slant too: only a real slope
 			# (the ground under the body is itself that steep) counts, starting a slide or keeping one going (L-14, 30 Nov:
 			# a second branch took any slanted contact once sliding, so a stair nose met mid-slide kept the slide alive)
 			var c := player.global_position + Vector3.UP * 0.3 + Vector3(n.x, 0.0, n.z).normalized() * 0.15
 			var hit := player.locomotion._ray(c, c + Vector3.DOWN * 1.0)
-			if not hit.is_empty() and (hit.normal as Vector3).y < 0.72 and (hit.normal as Vector3).y >= 0.3:
-				player._steep_t = 0.12
-				player._steep_n = hit.normal
+			if not hit.is_empty() and (hit.normal as Vector3).y < walkable and (hit.normal as Vector3).y >= 0.3:
+				_take_slope(hit.normal, vy)
+
+
+## Onto a slope too steep to stand on: what it takes off a long fall is a landing (a bank brushed on the way down made any drop free).
+func _take_slope(n: Vector3, vy: float) -> void:
+	if player._steep_t <= 0.0:
+		player.vitals._fall_hurt(-vy - Player.STEEP_MAX_V)
+	player._steep_t = 0.12
+	player._steep_n = n
 
 
 ## Down a slope too steep to stand on: a controlled slide (speed builds to a cap, a little
@@ -553,6 +598,7 @@ func _try_mantle(wish: Vector3) -> bool:
 	var off_wall := player.global_transform.translated(Vector3(wall_n.x, 0.0, wall_n.z).normalized() * 0.06)
 	if player.test_move(off_wall, Vector3.UP * (rise + 0.1)):
 		return false
+	player.locomotion._end_slide()
 	_mantle_from = player.global_position
 	_mantle_to = dest
 	player._mantle_t = 0.0
@@ -576,6 +622,7 @@ func _tick_mantle(delta: float) -> void:
 	player._cam_off.y -= maxf(p.y - player.global_position.y, 0.0) * 0.6
 	player.global_position = p
 	player.locomotion._ease_tick(delta)
+	player.camera_ctl._settle_tick(delta)
 	player.casting._animate(delta, Vector3.ZERO)
 	player._tick_always(delta)
 	if u >= 1.0:

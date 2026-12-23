@@ -36,6 +36,13 @@ func _setup_interact_sensor() -> void:
 	player.add_child(sense)
 	sense.area_entered.connect(_on_interact_in)
 	sense.area_exited.connect(_on_interact_out)
+	Events.interact_hint.connect(_on_hint)
+
+
+## A talk, a shop or a bag wiped the prompt as it opened: the scan says it again when he is back, though it is the same words.
+func _on_hint(text: String) -> void:
+	if text == "":
+		player._hint = ""
 
 
 func _on_interact_in(area: Area3D) -> void:
@@ -92,6 +99,15 @@ func _seen(it: Interactable) -> bool:
 	return hit.is_empty() or (hit.position as Vector3).distance_to(b) < 0.7
 
 
+## Nothing to use from here (hanging, climbing, hauled): the scan does not run then, and what he passed last could still be used.
+func drop_target() -> void:
+	player._interact_target = null
+	_hold = null
+	if player._hint != "":
+		player._hint = ""
+		Events.interact_hint.emit("")
+
+
 func _try_interact() -> void:
 	if is_instance_valid(player._interact_target) and player._interact_target.can_interact():
 		if player._interact_target.can_alt():
@@ -102,6 +118,9 @@ func _try_interact() -> void:
 
 
 func _act(it: Interactable, alt: bool) -> void:
+	if alt:                                     # (the held action, a camp made at a fire, has a gesture of its own: camp_rite.gd)
+		it.alt_interact(player)
+		return
 	match it.interact_feel():
 		&"cast":
 			player._visual.cast()               # fires, wards and bells take the staff's magic
@@ -109,10 +128,7 @@ func _act(it: Interactable, alt: bool) -> void:
 			player._visual.cast_pose(&"greet")  # people get a nod, not a spell in the face
 		_:
 			player._visual.cast_pose(&"reach")
-	if alt:
-		it.alt_interact(player)
-	else:
-		it.interact(player)
+	it.interact(player)
 
 
 ## How far a press on the prompt's thing has gone toward its second action, 0..1; 0 when nothing is held (ui/hud.gd's ring).

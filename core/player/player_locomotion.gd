@@ -73,8 +73,7 @@ func _setup_movement_fx() -> void:
 
 func _air_jump(wish: Vector3, sprint: bool) -> void:
 	player._air_jumps_left -= 1
-	player.velocity.y = player.air_jump_velocity
-	player._jump_rising = true
+	player.rise(player.air_jump_velocity)
 	if wish.length_squared() > 0.01:
 		# the second jump re-aims: lets you correct a bad first jump or chase a pouncer down
 		var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
@@ -115,9 +114,8 @@ func _slide_input(horiz: Vector3, wish: Vector3) -> void:
 		player._slide_queued = false
 		player._slide_latch = true
 		_try_slide(horiz, wish, player.slide_land_min, player.slide_land_gain * maxf(0.0, -player._air_vy))
-	elif Input.is_action_just_pressed("slide") and (is_instance_valid(player._lock) and not Input.is_action_pressed("sprint") \
-			or horiz.length() < player.slide_min_speed and wish.length_squared() > 0.04):
-		player._slide_latch = true                      # slow, or squared up to a foe: the slide key rolls
+	elif not player._slide_latch and InputSetup.just(&"slide") and horiz.length() < player.slide_min_speed and wish.length_squared() > 0.04:
+		player._slide_latch = true                      # slow: the slide key rolls (squared up to a foe too: PlayerEvasion.read_dodge)
 		player.evasion._try_dodge(wish)
 	elif not player._slide_latch and _try_slide(horiz, wish, player.slide_min_speed, 0.0):
 		player._slide_latch = true
@@ -137,7 +135,7 @@ func slide_takes_press(speed: float) -> bool:
 
 func _try_slide(horiz: Vector3, wish: Vector3, min_speed: float, bonus: float) -> bool:
 	var speed := horiz.length()
-	if player._slide_cd > 0.0 or not player._grounded or speed < min_speed:
+	if player._slide_cd > 0.0 or not player._grounded or speed < min_speed or player._wade > Player.WADE_DEEP:
 		return false
 	player._sliding = true
 	_slide_t = 0.0
@@ -181,29 +179,40 @@ func _tick_slide(delta: float, wish: Vector3) -> Vector3:
 	var limit := player.slide_max_time + maxf(0.0, downhill) * 3.0
 	var held := Input.is_action_pressed("slide") or _slide_t < 0.3
 	if _slide_speed < 2.4 or _slide_t > limit or _slide_air > 0.35 or not held:
-		if player._grounded and not _headroom():
-			_end_slide()
-			_set_capsule(1.1)                     # slid under something: stay low, crawl out (see _tick_roll)
-			player._roll_t = Player.ROLL_TIME * 0.98
-			player._roll_len = Player.ROLL_TIME
-			player._roll_dir = player._slide_dir
-			player._roll_evade = false
-			player._crawl = true
-			player._visual.play_move(&"roll", Player.ROLL_TIME)
-		else:
-			_end_slide()
+		_end_slide()
 	return horiz
 
 
+## The slide is over, whatever ended it. Under something low he stays low and crawls out (see _tick_roll): a hop, a backstep or a
+## Rift Step out of it stood him up inside the beam.
 func _end_slide() -> void:
+	if player._slide_fx != null and player._slide_fx.emitting:       # (a steep slope's scrape too: _tick_steep)
+		player._slide_fx.emitting = false
+		(player._slide_fx.get_node("Sparks") as GPUParticles3D).emitting = false
+		Sfx.loop_off(player._slide_sfx)
 	if not player._sliding:
 		return
 	player._sliding = false
 	player._slide_cd = player.slide_cooldown
-	_set_capsule(player._col_h)
-	player._slide_fx.emitting = false
-	(player._slide_fx.get_node("Sparks") as GPUParticles3D).emitting = false
-	Sfx.loop_off(player._slide_sfx)
+	if not player._grounded or _headroom():
+		_set_capsule(player._col_h)
+		return
+	_set_capsule(1.1)
+	player._roll_t = Player.ROLL_TIME * 0.98
+	player._roll_len = Player.ROLL_TIME
+	player._roll_dir = player._slide_dir
+	player._roll_evade = false
+	player._crawl = true
+	player._visual.play_move(&"roll", Player.ROLL_TIME)
+
+
+## After a slide's tick moved him from `from`: what stopped him takes the slide's speed with it (it scraped on the spot, sparks and
+## all, until its time ran out).
+func _slide_met(from: Vector3, delta: float) -> void:
+	var d := player.global_position - from
+	var got := Vector2(d.x, d.z).length() / delta
+	if _slide_t > 0.0 and got < _slide_speed * 0.5:             # (its first tick still moves at the pace he came in at)
+		_slide_speed = lerpf(_slide_speed, got, 0.5)
 
 
 ## (W27, 30 Nov) the wanderer at Player.BODY_SCALE, once: the Visual rig, the collision capsule (radius, height, centre) and the
@@ -277,36 +286,51 @@ func _fits(pos: Vector3) -> bool:
 	return space == null or space.intersect_shape(q, 1).is_empty()
 
 
+## Where his feet go to stand on the ground a ray `hit`: a round-ended body rests a little over a slope, not on the ray's point.
+func _stand_on(hit: Dictionary) -> Vector3:
+	var r := (player._col.shape as CapsuleShape3D).radius if player._col != null and player._col.shape is CapsuleShape3D else 0.32
+	return (hit.position as Vector3) + Vector3.UP * (r * (1.0 / maxf((hit.normal as Vector3).y, 0.5) - 1.0) + 0.03)
+
+
 ## Room to stand at the body's spot: the full capsule, a little thinner and lifted off the floor so
 ## a wall it leans on or the ground under it doesn't count (test_move from a touching start does).
 
 func _headroom(at := Vector3.INF) -> bool:
-	if player._col == null or not (player._col.shape is CapsuleShape3D):
-		return true
 	var space := Phys.space(player)
-	if space == null:
+	var q := _standing()
+	if space == null or q == null:
 		return true
+	var p := player.global_position if at == Vector3.INF else at
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (player._col_h * 0.5 + 0.04))
+	return space.intersect_shape(q, 1).is_empty()
+
+
+## The query of that standing capsule, one kept (its middle col_h / 2 + 0.04 over the feet).
+func _standing() -> PhysicsShapeQueryParameters3D:
+	if player._col == null or not (player._col.shape is CapsuleShape3D):
+		return null
 	if _tall_q == null:
 		var cap := CapsuleShape3D.new()
 		cap.radius = (player._col.shape as CapsuleShape3D).radius - 0.04
 		cap.height = maxf(player._col_h - 0.08, cap.radius * 2.0 + 0.01)
 		_tall_q = PhysicsShapeQueryParameters3D.new()
 		_tall_q.shape = cap
-		_tall_q.exclude = [player.get_rid()]
 		_tall_q.margin = 0.0
+	_tall_q.exclude = [player.get_rid()]
 	_tall_q.collision_mask = player.collision_mask
-	var p := player.global_position if at == Vector3.INF else at
-	_tall_q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (player._col_h * 0.5 + 0.04))
-	return space.intersect_shape(_tall_q, 1).is_empty()
+	return _tall_q
 
 
 # --- movement feel: step-up and mantle -----------------------------------------------------------
+
+const SLIDE_STEP := 0.25           ## m: a sill or a kerb a slide rides over (a taller one stops it: _slide_met)
+
 
 ## Walk straight up small ledges (stair risers, kerbs, plinth edges) instead of stopping dead.
 ## Test: blocked at foot level, clear STEP_MAX higher, ground found just ahead within the step.
 
 func _try_step_up(horiz: Vector3, delta: float) -> bool:
-	if horiz.length() < 0.6 or not player.is_on_wall() or player._sliding:
+	if horiz.length() < 0.6 or not player.is_on_wall():
 		return false
 	var dir := horiz.normalized()
 	var wall_n := player.get_wall_normal()
@@ -315,7 +339,8 @@ func _try_step_up(horiz: Vector3, delta: float) -> bool:
 	# judge the contact by its horizontal direction only
 	if flat_n.length() < 0.2 or flat_n.normalized().dot(-dir) < 0.35:
 		return false                               # glancing contact
-	var lift := Vector3.UP * Player.STEP_MAX
+	var step := SLIDE_STEP if player._sliding else Player.STEP_MAX
+	var lift := Vector3.UP * step
 	var probe := dir * 0.38                         # a capsule radius ahead: land on the step, not its edge
 	var fwd := dir * maxf(horiz.length() * delta, 0.06)
 	if player.test_move(player.global_transform, lift):
@@ -328,7 +353,7 @@ func _try_step_up(horiz: Vector3, delta: float) -> bool:
 		return false
 	if col.get_normal().y < 0.7:
 		return false
-	var rise := Player.STEP_MAX - col.get_travel().length()
+	var rise := step - col.get_travel().length()
 	if rise < 0.03:
 		return false
 	player.global_position += Vector3.UP * (rise + 0.01) + fwd
@@ -361,9 +386,11 @@ func _on_teleported() -> void:
 	player._grounded = player.is_on_floor()
 	player._land_slow = 0.0
 	player.traversal._end_traverse()
+	player._jump_owed = false
 	player._air_base = player.global_position.y
 	player._cam_air = 0.0
 	player._cam_air_prev = 0.0
+	player.mount.moved()
 	# a travel (a respawn, the Ember Road, a ride): the last ground stood on is another place's, and a burn or a fall before
 	# he had stood 0.25 s in the new one threw him back across the map to it. His own throws back to it are no travel.
 	if player._safe_ground != Vector3.INF and player._safe_ground.distance_squared_to(player.global_position) > SAFE_FAR * SAFE_FAR:
