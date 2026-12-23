@@ -11,7 +11,8 @@ extends RefCounted
 ##       height (inner ceiling), door_x / door_w, hearth_x (INF when none), taken (Array[Rect2], room frame), lit (bool),
 ##       candles (Callable(world Vector3): a table's candle cluster; optional).
 ## Optional: lane (Rect2: replaces the walk in from the door), skip (logical names left out), mount_walls (the walls that may carry hung things),
-##       mounted (Array[Rect2], room frame: wall spans nothing hung may cover: windows), hearth_top (the hearthstone's height over the floor).
+##       mounted (Array[Rect2], room frame: wall spans nothing hung may cover: windows), hearth_top (the hearthstone's height over the floor),
+##       spots (logical name -> [Vector2 room pos, yaw, height over the floor]: one of that thing put exactly there, in place of its rule).
 ## Returns {placed: n, lights: n, kinds: [..]}.
 
 const Props := preload("res://core/world/interiors/room_props.gd")
@@ -62,13 +63,21 @@ static func plan(spec: Dictionary, arch: Dictionary) -> Array[Dictionary]:
 			by_fire.append(r)
 	var mounted: Array[Rect2] = []
 	mounted.append_array(spec.get("mounted", []))
+	var spots: Dictionary = spec.get("spots", {})
+	for k: String in spots:                               # hand-put things are there first: the rules lay round them
+		var sc := Props.resolve(k)
+		if not sc.is_empty() and not sc.get("flat", false):
+			var r := _rect(Props.aabb(sc), float(spots[k][1]), spots[k][0])
+			occ.append(r)
+			by_fire.append(r)
 	var placed: Array[Dictionary] = []
 	var cloth_pal: Array = arch.get("cloth", [Color.WHITE])
 	var paint_pal: Array = arch.get("paint", [])
 	for e: Dictionary in arch.items:
-		var n := _count(e, rng)
+		var spot: Array = spots.get(e.k, [])
+		var n := 1 if not spot.is_empty() else _count(e, rng)
 		for i in n:
-			if rng.randf() > float(e.get("p", 1.0)):
+			if spot.is_empty() and rng.randf() > float(e.get("p", 1.0)):
 				continue
 			var cat := Props.resolve(String(e.k), rng.randi())
 			if cat.is_empty() or (spec.get("skip", []) as Array).has(String(e.k)):
@@ -77,16 +86,19 @@ static func plan(spec: Dictionary, arch: Dictionary) -> Array[Dictionary]:
 			var tries := 0
 			while tries < TRIES:
 				tries += 1
-				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed, spec.get("mount_walls", ["back", "left", "right"]), tries)
+				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed, spec.get("mount_walls", ["back", "left", "right"]), tries) if spot.is_empty() \
+					else {"pos": spot[0], "yaw": spot[1], "y": float(cat.get("dy", 0.0)) + float(spot[2]), "rect": _rect(box, float(spot[1]), spot[0]), "tipped": false, "key": String(cat.key)}
 				if c.is_empty():
 					continue
 				var rect: Rect2 = c.rect
 				var is_mount: bool = cat.has("mount") and String(e.get("rule", "")) == "wall"
 				var tip: bool = c.tipped
 				c["tall"] = Vector2(c.y, c.y + 0.56) if tip else Vector2(float(c.y) + box.position.y, float(c.y) + box.end.y)     # from and to over the floor
-				if not room.grow(0.02).encloses(rect) and e.get("rule", "") != "on":
+				if not spot.is_empty():
+					pass
+				elif not room.grow(0.02).encloses(rect) and e.get("rule", "") != "on":
 					continue
-				if e.get("rule", "") == "on":
+				elif e.get("rule", "") == "on":
 					pass                                                        # stands on a piece already placed
 				elif is_mount:
 					if _hits(rect, mounted, 0.05) or _meets(c, placed) or _kin_near(c, String(cat.key), placed):
@@ -95,7 +107,7 @@ static func plan(spec: Dictionary, arch: Dictionary) -> Array[Dictionary]:
 					pass                                                        # a rug lies under everything, a chandelier hangs over it
 				elif _hits(rect, by_fire if e.get("apron", false) else occ, PAD) or _meets(c, placed):
 					continue
-				if e.get("apron", false):
+				if e.get("apron", false) and spot.is_empty():
 					c.y = float(c.y) + float(spec.get("hearth_top", 0.0))
 				# accepted
 				c["cat"] = cat
