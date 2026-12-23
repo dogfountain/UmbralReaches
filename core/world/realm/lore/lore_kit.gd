@@ -464,9 +464,9 @@ func finish() -> int:
 		draws += 1
 	for key: String in _mb:
 		var mi2 := MeshInstance3D.new()
-		mi2.name = "Carved_" + key
+		mi2.name = "Carved_" + key.replace("|", "_")
 		mi2.mesh = (_mb[key]).commit()
-		mi2.material_override = OssKit.mat(key)
+		mi2.material_override = OssKit.mat(key.get_slice("|", 0))
 		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		props.add_child(mi2)
 		draws += 1
@@ -647,8 +647,9 @@ func uv_add(key: String, mesh: ArrayMesh, xf: Transform3D, as_prop := false) -> 
 ## For a face lying flat (n up), `top` says which way the panel's top edge points.
 func panel(c: Vector3, n: Vector3, w: float, h: float, cell: int, cold := false, top := Vector3.ZERO, plain := false) -> void:
 	var key := "lore_carve_plain" if plain else ("lore_carve_cold" if cold else "lore_carve")
-	if not _mb.has(key):
-		_mb[key] = LA.MB.new()
+	var ck := "%s|%d|%d" % [key, floori(c.x / PROP_CELL), floori(c.z / PROP_CELL)]     # (a place each: one mesh for the whole map is never culled)
+	if not _mb.has(ck):
+		_mb[ck] = LA.MB.new()
 	var nn := n.normalized()
 	var up := Vector3.UP
 	if top != Vector3.ZERO:
@@ -663,7 +664,7 @@ func panel(c: Vector3, n: Vector3, w: float, h: float, cell: int, cold := false,
 	var b := o + right * (w * 0.5) + vup * (h * 0.5)
 	var cc := o + right * (w * 0.5) - vup * (h * 0.5)
 	var d := o - right * (w * 0.5) - vup * (h * 0.5)
-	(_mb[key]).quad(a, b, cc, d, nn, r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y))
+	(_mb[ck]).quad(a, b, cc, d, nn, r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y))
 
 
 ## A small organic mesh shared by every landmark (built once per run): tufts, pebbles, plants, logs.
