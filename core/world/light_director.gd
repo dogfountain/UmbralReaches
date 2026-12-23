@@ -117,15 +117,29 @@ func _on_added(n: Node) -> void:
 
 func _govern_later(w: WeakRef) -> void:
 	var l := w.get_ref() as Light3D
-	if l == null or not l.is_inside_tree() or l.has_meta(&"ld_gov"):
+	if l == null or not l.is_inside_tree():
 		return
-	l.set_meta(&"ld_gov", true)
+	# (`ld_gov` is true on a light that opts out, else the id of the light it was written on: most of the night's fires are
+	# duplicate()s of another, and a copy carries its source's metas)
+	var gov: Variant = l.get_meta(&"ld_gov", 0)
+	if gov is bool or gov == l.get_instance_id():
+		return
+	l.set_meta(&"ld_gov", l.get_instance_id())
 	_stats.x += 1
+	var raw := not l.has_meta(&"light_class")
 	var kind := LightPolicy.classify(l)
 	if kind == &"player_lantern" or kind == &"player_orb" or kind == &"moon":
 		return                                   # the wanderer's own lights: LightPolicy set them; never cut
-	if not l.distance_fade_enabled:
+	var faded := l.distance_fade_enabled
+	if not faded:
 		LightPolicy.apply_fade(l)               # (an authored fade stays as it is)
+	if (kind == &"prop" or (raw and kind == &"fill")) and not _under_enemy(l) and LightPolicy.lift_warm(l):
+		if raw:
+			kind = &"realm"
+			l.set_meta(&"light_class", kind)
+		if not faded:
+			l.distance_fade_begin = LightPolicy.REALM_FADE_BEGIN
+			l.distance_fade_length = LightPolicy.REALM_FADE_LEN
 	if l.has_meta(&"fire") and kind != &"beacon":
 		# 24 Nov: a camp / hearth fire lights a faint haze halo (Interiors.light zeroed every lamp's: a floating sphere near the
 		# camera); LightingQuality.FIRE_HAZE by tier, well under a beacon's 0.45, so no 3-6 m "pink ball"
@@ -141,6 +155,16 @@ func _govern_later(w: WeakRef) -> void:
 		# read black: 19 Nov, the visual pass)
 		_prio[l] = float(l.get_meta(&"ld_prio", PRIORITY.get(kind, 1.0)))
 		_lights.append(l)
+		var br := LightPolicy._brazier_of(l)
+		if br != null:
+			br.lit_changed.connect(_reclass.bind(l), CONNECT_DEFERRED)     # (deferred: the class is set just after the signal)
+
+
+## A brazier kindled (or gone cold) changes class: its reach and its rank are the new class's.
+func _reclass(_on: bool, l: Light3D) -> void:
+	LightPolicy.apply_fade(l)               # (the budget may have moved its fade start since)
+	_own[l] = l.distance_fade_begin
+	_prio[l] = float(PRIORITY.get(LightPolicy.classify(l), 1.0))
 
 
 ## A preset change in play (30 Nov, the visuals audit LL-18): the tier's rows that were set once when a light was governed follow it.
@@ -244,8 +268,8 @@ func _budget(at: Vector3) -> void:
 		var l := lv as Light3D
 		i += 1
 		var d := at.distance_to(l.global_position)
-		if not l.visible or d > float(_own[l]) + l.distance_fade_length + 2.0:
-			_set_cut(l, false, d)                    # out of its own reach: nothing to decide
+		if d > float(_own[l]) + l.distance_fade_length + 2.0 or l.light_energy < 0.01 or not l.is_visible_in_tree():
+			_set_cut(l, false, d)                    # out of its own reach, dark or hidden: nothing to decide, no slot taken
 			continue
 		_cand.append([d * float(_prio[l]), l, d])
 	_sweep = i
