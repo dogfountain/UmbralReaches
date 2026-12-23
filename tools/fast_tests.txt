@@ -46,3 +46,9 @@ item_rules
 ui_pages
 wayside_kit
 west_ways
+secrets_kit
+horse_race
+folk_games
+cine_play
+real_fx
+town_ways

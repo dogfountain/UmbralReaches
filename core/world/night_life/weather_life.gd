@@ -53,6 +53,8 @@ static var _tex: ImageTexture
 
 func _ready() -> void:
 	_drip_t = TickPhase.first(self, 0.5)
+	_plink_wav()                                   # (made now: on the first drip or the first hiss it cost that frame)
+	_sizzle_wav()
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var quad := QuadMesh.new()
