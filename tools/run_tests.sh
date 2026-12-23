@@ -4,7 +4,10 @@
 #   tools/run_tests.sh                 # every zz/*_test.tscn
 #   tools/run_tests.sh quest skill     # only zz/quest_test.tscn, zz/skill_test.tscn
 #   tools/run_tests.sh --quick         # only the world-free tier (tools/fast_tests.txt): for every change
-#   tools/run_tests.sh --audits        # the world scanners that exit nonzero: floating parts, flickering faces, placement
+#   tools/run_tests.sh --audits        # the six world scanners alone (floating, buried, flickering, pop-in, blocked ways); the full run has them too
+#   AUDIT_UPDATE=1 tools/run_tests.sh --audits   # take the counts as they are now as the new baseline
+# A scanner fails when a count of its rises over tools/audit_baseline.txt. One with no lines there yet writes
+# them on that run (commit the file): from then on the counts may only fall.
 #   (the full run, for a merge, shares one Realm cache across tests: .godot/realm_cache_tests)
 #   JOBS=2 TEST_TIMEOUT=300 tools/run_tests.sh   # JOBS defaults to the performance cores; longest tests run first
 #
@@ -88,13 +91,49 @@ if [ "${1:-}" = "--quick" ]; then
 	QUICK=1
 fi
 
+AUDITS="building_ground flicker_scan float_audit placement_audit pop_audit realm_audit"
+AUDIT_BASE="$ROOT/tools/audit_baseline.txt"
+AUDIT_TIMEOUT="${AUDIT_TIMEOUT:-900}"
+is_audit() { case " $AUDITS " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# "scanner<TAB>what<TAB>count" lines from a scanner's log; nothing at all when it never got to its summary.
+audit_counts() {
+	awk -v s="$1" '
+	function put(k, n) { out = out s "\t" k "\t" n "\n" }
+	s == "building_ground" && /^BUILDING GROUND [0-9]+ buildings/ { for (i = 2; i <= NF; i++) { if ($i ~ /^hanging/) put("hanging", $(i-1)); if ($i ~ /^floating/) put("floating", $(i-1)) } ok = 1 }
+	s == "flicker_scan" && /^FLICKER [0-9]+ flickering pairs/ { put("pairs", $2); ok = 1 }
+	s == "float_audit" && /^FLOAT_AUDIT sys / { for (i = 6; i < NF; i += 2) put($3 " " $i, $(i+1)) }
+	s == "float_audit" && /^FLOAT_AUDIT total/ { ok = 1 }
+	s == "placement_audit" && /^AUDIT [0-9]+ rows/ { ok = 1 }
+	s == "placement_audit" && /^AUDIT [A-Z][A-Z_]+ / && $NF ~ /^[0-9]+$/ { k = $2; for (i = 3; i < NF; i++) k = k " " $i; put(k, $NF) }
+	s == "pop_audit" && /^POP [0-9]+ of [0-9]+ ranged/ { put("pops", $2) }
+	s == "pop_audit" && /^POP [0-9]+ of [0-9]+ near/ { put("swap gaps", $2) }
+	s == "pop_audit" && /^POP [0-9]+ of [0-9]+ stand-in/ { put("stand-in gaps", $2) }
+	s == "pop_audit" && /^POP [0-9]+ stand-in groups/ { put("dithered near halves", $2); ok = 1 }
+	s == "realm_audit" && /^AUDIT [A-Z]+ .* at / { kind[$2]++ }
+	s == "realm_audit" && /^AUDIT (PASS|FAIL [0-9]+)$/ { put("fails", $3 + 0); for (k in kind) put(k, kind[k]); ok = 1 }
+	END { if (ok) printf "%s%s\t-\t0\n", out, s }' "$2"
+}
+
+# The status of a finished scanner: its counts against the baseline's.
+audit_status() {
+	local name="$1" log="$2" secs="$3" counts="$OUT_DIR/$1.counts" rose
+	audit_counts "$name" "$log" > "$counts"
+	if [ ! -s "$counts" ]; then echo "FAIL (no summary line: the scan did not finish)"; return; fi
+	if [ -n "${AUDIT_UPDATE:-}" ] || ! awk -F'\t' -v s="$name" '$1 == s {f = 1} END {exit !f}' "$AUDIT_BASE" 2>/dev/null; then
+		cp "$counts" "$OUT_DIR/$name.baseline"; echo "PASS ${secs}s (baseline recorded: commit tools/audit_baseline.txt)"; return
+	fi
+	rose="$(awk -F'\t' -v s="$name" 'FILENAME == ARGV[1] { if ($1 == s) base[$2] = $3; next } $3 + 0 > base[$2] + 0 { printf "%s %d -> %d; ", $2, base[$2], $3 }' "$AUDIT_BASE" "$counts")"
+	if [ -n "$rose" ]; then echo "FAIL (rose over the baseline: $rose)"; else echo "PASS ${secs}s"; fi
+}
+
 tests=()
 if [ "${1:-}" = "--audits" ]; then
-	tests=(zz/building_ground.tscn zz/flicker_scan.tscn zz/placement_audit.tscn)
+	for n in $AUDITS; do tests+=("zz/$n.tscn"); done
 elif [ "$#" -gt 0 ]; then
 	for n in "$@"; do
 		n="${n%.tscn}"; n="${n#zz/}"; n="${n%_test}"
-		tests+=("zz/${n}_test.tscn")
+		if is_audit "$n"; then tests+=("zz/$n.tscn"); else tests+=("zz/${n}_test.tscn"); fi
 	done
 elif [ -n "${TESTS_FILE:-}" ]; then
 	# TESTS_FILE (--quick sets it to tools/fast_tests.txt): one test name per line; the world-free tier, which CI runs as --quick
@@ -106,12 +145,15 @@ elif [ -n "${TESTS_FILE:-}" ]; then
 	done < "$TESTS_FILE"
 else
 	for f in "$ROOT"/zz/*_test.tscn; do tests+=("zz/$(basename "$f")"); done
+	for n in $AUDITS; do tests+=("zz/$n.tscn"); done
 fi
 
 # Run one test with an isolated HOME and a watchdog; write <name>.log and <name>.status.
 run_one() {
 	local scene="$1" name home log pid rc=0 waited=0
 	name="$(basename "$scene" .tscn)"
+	local limit="$TEST_TIMEOUT"
+	is_audit "$name" && limit="$AUDIT_TIMEOUT"
 	home="$RUN_DIR/home_$name"
 	log="$OUT_DIR/$name.log"
 	mkdir -p "$home"
@@ -154,9 +196,9 @@ run_one() {
 	pid=$!
 	local ticks=0
 	while kill -0 "$pid" 2>/dev/null; do
-		if [ "$waited" -ge "$TEST_TIMEOUT" ]; then
+		if [ "$waited" -ge "$limit" ]; then
 			kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null
-			echo "RUNNER TIMEOUT after ${TEST_TIMEOUT}s" >> "$log"
+			echo "RUNNER TIMEOUT after ${limit}s" >> "$log"
 			echo "TIMEOUT" > "$OUT_DIR/$name.status"
 			wait "$pid" 2>/dev/null
 			return
@@ -166,6 +208,9 @@ run_one() {
 	wait "$pid"; rc=$?
 	if grep -qE "$BAD_RE" "$log"; then
 		echo "SCRIPT_ERROR" > "$OUT_DIR/$name.status"
+	elif is_audit "$name" && [ "$rc" -le 1 ]; then
+		# a scanner's own FAIL lines and exit 1 report what it has always found: only a rise counts
+		audit_status "$name" "$log" "$waited" > "$OUT_DIR/$name.status"
 	elif fail_lines "$log" > /dev/null; then
 		echo "FAIL" > "$OUT_DIR/$name.status"
 	elif [ "$rc" -eq 137 ] && tail -n 3 "$log" | grep -qE "$PASS_RE"; then
@@ -249,6 +294,13 @@ for t in "${ordered[@]}"; do
 	pids+=($!)
 done
 wait
+
+# new baselines (written here, not by the scanners running side by side)
+for f in "$OUT_DIR"/*.baseline; do
+	[ -f "$f" ] || continue
+	n="$(basename "$f" .baseline)"
+	{ awk -F'\t' -v s="$n" '$1 != s' "$AUDIT_BASE" 2>/dev/null; cat "$f"; } > "$AUDIT_BASE.new" && mv "$AUDIT_BASE.new" "$AUDIT_BASE"
+done
 
 # remember each passing test's time for the next run's order
 {

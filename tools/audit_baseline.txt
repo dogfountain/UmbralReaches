@@ -1,0 +1,2 @@
+# scanner<TAB>what<TAB>count: written by tools/run_tests.sh on a scanner's first run; counts may only fall
+# (AUDIT_UPDATE=1 to take them again).
