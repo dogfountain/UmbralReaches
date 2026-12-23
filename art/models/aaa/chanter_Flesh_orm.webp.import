@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxi05vj6kkpk0"
-path.s3tc="res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.s3tc.ctex"
-path.etc2="res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.etc2.ctex"
+uid="uid://b8ifmxgcf1ya1"
+path="res://.godot/imported/chanter_Flesh_orm.webp-9606c3d8bcce20a28a2a5cf0d7112f72.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "23fd1109d2da4d5b70478e3af29c5221"
+"md5": "15082ecb73f1fe9ee0a7f40ca9a933eb"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/chanter_Skin_orm.webp"
-dest_files=["res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.s3tc.ctex", "res://.godot/imported/chanter_Skin_orm.webp-db906a66994d8f95cf2743f1b87356ec.etc2.ctex"]
+source_file="res://art/models/aaa/chanter_Flesh_orm.webp"
+dest_files=["res://.godot/imported/chanter_Flesh_orm.webp-9606c3d8bcce20a28a2a5cf0d7112f72.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
