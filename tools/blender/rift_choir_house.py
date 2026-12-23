@@ -82,7 +82,7 @@ def east_hole(u, z, rng_top):
 
 def side_hole(u, z, north):
     """A side wall (u along y): the lancets; on the north wall the middle reach is fallen to ~2 m with a ragged top."""
-    if z > EAVE - 0.01:
+    if z > EAVE + 0.01:                 # the top course ends on the eave and must be laid
         return True
     for wy in WIN_Y:
         if C.pointed(WIN_A, WIN_ZS, u - wy, z, 0.03) and z > WIN_SILL:
