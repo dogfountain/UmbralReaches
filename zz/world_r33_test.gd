@@ -134,7 +134,11 @@ func _physics_process(_d: float) -> void:
 			# --- the menu ---
 			var m := FireRoad.open(shrine)
 			var rows: Array = (m.get("_list") as Node).get_children()
-			check("the menu lists the other fires (%d rows)" % rows.size(), rows.size() >= 4)
+			# (a row for each other lit fire, the cold ones in one line under them)
+			var others := FireRoad.fires(get_tree(), shrine.global_position).filter(func(b: Brazier) -> bool: return b != shrine)
+			var lit := others.filter(func(b: Brazier) -> bool: return b.lit).size()
+			var want := lit + (1 if others.size() > lit else 0)
+			check("the menu lists the other fires (%d rows, %d lit of %d)" % [rows.size(), lit, others.size()], others.size() >= 4 and rows.size() == want)
 			check("the menu pauses the night", get_tree().paused)
 			m.call("close")
 			check("closing the menu unpauses", not get_tree().paused)
