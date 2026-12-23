@@ -25,6 +25,9 @@ const Feed := preload("res://ui/compass_feed.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const TextDirector := preload("res://ui/text_director.gd")
 const DIST_PT := 19
+const TURN := 640.0                      ## headings told apart in a radian: a quarter of a pixel of the strip (its 159 px a radian), so an eye that only breathes draws nothing
+const RANK := {"goal": 0, "danger": 1, "fire": 2, "tasker": 3, "mark": 4}      ## who wins a place on the strip (_rank)
+const WINDS := {0: "N", 90: "E", 180: "S", 270: "W"}
 const OUTLINE_TRI := Color(0.02, 0.012, 0.006)
 
 var _font: Font
@@ -84,7 +87,7 @@ func _process(delta: float) -> void:
 	var alpha := _alpha
 	if cam != null:
 		var f := -cam.global_basis.z
-		sig = Vector4i(roundi(atan2(f.x, -f.z) * 2000.0), roundi(cam.global_position.x * 2.0), roundi(cam.global_position.z * 2.0), 1)
+		sig = Vector4i(roundi(atan2(f.x, -f.z) * TURN), roundi(cam.global_position.x * 2.0), roundi(cam.global_position.z * 2.0), 1)
 	if _dirty or sig != _sig or alpha != _sig_alpha:
 		_sig_alpha = alpha
 		_sig = sig
@@ -108,12 +111,17 @@ func _rescan() -> void:
 	if tg0 is Vector3 and tg0 != Vector3.INF:      # the waypoint is shown once: a beacon on the tracked place is the goal mark itself
 		var tg: Vector3 = tg0
 		_marks.assign(_marks.filter(func(m: Dictionary) -> bool: return String(m.kind) != "beacon" or Vector2((m.pos as Vector3).x - tg.x, (m.pos as Vector3).z - tg.z).length() > 6.0))
+	# by strength, then distance: both are as of this look, so the order holds till the next (it was sorted again at every draw)
+	_marks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ra := _rank(String(a.kind))
+		var rb := _rank(String(b.kind))
+		return ra < rb or (ra == rb and float(a.d) < float(b.d)))
 
 
 ## The feed's order (compass_feed.gd): goal, danger, fire, tasker, the wanderer's own marks, beacons. (30 Nov, MAP-22: a self-placed mark
 ## ranked second, so in a merge it hid a boss arena's red wedge.)
 func _rank(kind: String) -> int:
-	return {"goal": 0, "danger": 1, "fire": 2, "tasker": 3, "mark": 4}.get(kind, 5)
+	return RANK.get(kind, 5)
 
 
 func _draw() -> void:
@@ -130,15 +138,14 @@ func _draw() -> void:
 	var band_y := sr.position.y + sr.size.y * 0.5
 	_strip.refresh(0)
 	# ticks along the foot of the strip and the four winds
-	var winds := {0: "N", 90: "E", 180: "S", 270: "W"}
 	for deg in range(0, 360, 15):
+		if WINDS.has(deg):
+			continue
 		var x := _x_for(deg_to_rad(float(deg)), yaw)
 		if x < 0.0:
 			continue
-		var a := _edge(x / WIDTH) * _alpha
-		if not winds.has(deg):
-			var h := 9.0 if deg % 45 == 0 else 5.0
-			draw_line(Vector2(x, sr.end.y - 4.0), Vector2(x, sr.end.y - 4.0 - h), Color(INK.r, INK.g, INK.b, a * 0.6), 1.0)
+		var h := 9.0 if deg % 45 == 0 else 5.0
+		draw_line(Vector2(x, sr.end.y - 4.0), Vector2(x, sr.end.y - 4.0 - h), Color(INK.r, INK.g, INK.b, _edge(x / WIDTH) * _alpha * 0.6), 1.0)
 	# the notch: a gilt pointer over the heading
 	var tip := Vector2(cx, sr.position.y + 12.0)
 	draw_colored_polygon(PackedVector2Array([Vector2(cx - 7.0, sr.position.y - 1.0), Vector2(cx + 7.0, sr.position.y - 1.0), tip]), Color(OUTLINE_TRI, _alpha))
@@ -157,14 +164,10 @@ func _draw() -> void:
 		var a := maxf(_edge(x / WIDTH), 0.85 if kind == "goal" else 0.0) * fd * _alpha
 		if a <= 0.02:
 			continue
-		var e := m.duplicate()
-		e["x"] = clampf(x, 14.0, WIDTH - 14.0)
-		e["a"] = a
-		shown.append(e)
-	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ra := _rank(String(a.kind))
-		var rb := _rank(String(b.kind))
-		return ra < rb or (ra == rb and float(a.d) < float(b.d)))
+		m["x"] = clampf(x, 14.0, WIDTH - 14.0)
+		m["a"] = a
+		m["count"] = 1                              # (Feed.fold counts on it)
+		shown.append(m)
 	shown = Feed.fold(shown, Feed.MERGE_PX)
 	var taken: Array[Vector2] = []                  # x spans already holding a marker
 	var labels: Array = []                          # [distance, x, text, alpha]
@@ -212,7 +215,7 @@ func _draw() -> void:
 		if int(m.get("count", 1)) > 1 and kind != "beacon":
 			Forge.label(self, _font, Vector2(x + 7.0, y - 12.0), "x%d" % int(m.count), maxi(16, TextDirector.px(12)), Color(INK.r, INK.g, INK.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2)   # (Text Scale, a 16 px floor)
 	# the winds go over the strip last, and give way (fade) to a marker standing on them
-	for deg: int in winds:
+	for deg: int in WINDS:
 		var x := _x_for(deg_to_rad(float(deg)), yaw)
 		if x < 0.0:
 			continue
@@ -222,7 +225,7 @@ func _draw() -> void:
 				wa *= 0.2
 		var col := LANTERN if deg == 0 else INK
 		col.a = wa
-		var ws: String = winds[deg]
+		var ws: String = WINDS[deg]
 		var w := _font.get_string_size(ws, HORIZONTAL_ALIGNMENT_CENTER, -1, 20).x
 		Forge.label(self, _font, Vector2(x - w * 0.5, band_y + 3.0), ws, 20, col, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
 	_draw_distances(labels, sr.end.y + 4.0)

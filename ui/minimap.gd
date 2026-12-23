@@ -206,9 +206,12 @@ func _process(delta: float) -> void:
 	if v.length() > 0.6:
 		_facing = v.normalized()
 	var rad: float = RANGES[_range_i]
-	_mat.set_shader_parameter("centre_uv", (Vector2(_you.x, _you.z) - _origin) / _size_m)
-	_mat.set_shader_parameter("right_uv", _right * rad / _size_m)
-	_mat.set_shader_parameter("fwd_uv", _fwd * rad / _size_m)
+	var lens := [(Vector2(_you.x, _you.z) - _origin) / _size_m, _right * rad / _size_m, _fwd * rad / _size_m]
+	if lens != _lens:                      # (standing still, the shader has them already)
+		_lens = lens
+		_mat.set_shader_parameter(&"centre_uv", lens[0])
+		_mat.set_shader_parameter(&"right_uv", lens[1])
+		_mat.set_shader_parameter(&"fwd_uv", lens[2])
 	# the group walk runs when a mark can have changed (a fire, a seal, a kill, a task: _mark_changed), every
 	# half second while something moving is marked (foes), and only as a slow backstop otherwise; between walks a half-second
 	# look at what cannot wait for it: the first foe within earshot, and the place's name once the wanderer has moved on
@@ -247,6 +250,7 @@ func _process(delta: float) -> void:
 
 # --- markers ----------------------------------------------------------------------------------
 
+var _lens: Array = []                    ## the disc's place and turn on the picture, as last sent to its shader
 var _sig := Vector4i.ZERO
 var _sig2 := Vector4i.ZERO
 var _loading := false

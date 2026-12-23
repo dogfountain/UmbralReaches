@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 			_dirty = true                # level, rested stretch or a cap changed
 		_info = fresh
 	var zone := get_tree().current_scene
-	var hidden := _info.is_empty() or get_tree().paused or (zone != null and zone.get_node_or_null("LoadingScreen") != null)
+	var hidden := _info.is_empty() or get_tree().paused or (zone != null and zone.has_node(^"LoadingScreen"))
 	_alpha = move_toward(_alpha, 0.0 if hidden else 1.0, delta * 4.0)
 	modulate.a = _alpha
 	visible = _alpha > 0.0
