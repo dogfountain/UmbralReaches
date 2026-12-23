@@ -134,18 +134,20 @@ class Rig:
         a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
         h = math.sqrt(max(l1 * l1 - a * a, 0.0))
         pole = Vector((0.0, 1.0 if front > 0 else -1.0, 0.0))     # the elbow points back, the stifle forward
-        pv = pole - dn * dn.dot(pole)
-        pv = pv.normalized() if pv.length > 1e-6 else pole
+        # one side of the line whatever way it points: the pole's own share of it changed sides as a folded leg's line passed
+        # level, and the elbow flicked from the ground to over the shoulder in one frame (the Thornwarden's mend, 23 Dec)
+        pv = Vector((pole.y, 0.0, 0.0)).cross(dn).normalized()
         knee = top + dn * a + pv * h
         joint = top + dn * dist
         u1 = (knee - top).normalized()
         u2 = (joint - knee).normalized()
         r1 = (self.T0[up_b] - self.H0[up_b]).normalized()
         r2 = (self.T0[lo_b] - self.H0[lo_b]).normalized()
-        c_up = self._frame(u1, pole) @ self._frame(r1, pole).inverted()
-        c_lo = self._frame(u2, pole) @ self._frame(r2, pole).inverted()
-        c_ca = self._frame(cv.normalized(), Vector((1, 0, 0))) @ self._frame(cv0.normalized(), Vector((1, 0, 0))).inverted()
-        c_ho = self._frame(hv.normalized(), Vector((1, 0, 0))) @ self._frame(hv0.normalized(), Vector((1, 0, 0))).inverted()
+        across = Vector((1.0, 0.0, 0.0))                          # (framed on the pole, a bone that swung past it turned over about itself)
+        c_up = self._frame(u1, across) @ self._frame(r1, across).inverted()
+        c_lo = self._frame(u2, across) @ self._frame(r2, across).inverted()
+        c_ca = self._frame(cv.normalized(), across) @ self._frame(cv0.normalized(), across).inverted()
+        c_ho = self._frame(hv.normalized(), across) @ self._frame(hv0.normalized(), across).inverted()
         for b, c, p in ((up_b, c_up, top_parent), (lo_b, c_lo, up_b), (ca_b, c_ca, lo_b), (ho_b, c_ho, ca_b)):
             C[b] = c
             D[b] = C[p].inverted() @ c
