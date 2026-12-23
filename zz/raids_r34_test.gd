@@ -174,7 +174,13 @@ func _henge() -> void:
 	check("henge: the room is raid-sized", arena.radius >= 28.0 and float(room.get("WALL_R")) >= 29.5 and float(raid.r) >= 30.0, "arena r %.1f, wall r %.1f" % [arena.radius, float(room.get("WALL_R"))])
 	var body := room.get_node_or_null("RaidWallBody")
 	check("henge: an outer wall all round but the door", body != null and body.get_child_count() >= 85, str(body.get_child_count() if body else -1))
-	check("henge: great stones for shelter", (room.get("stones") as Array).size() >= 8)
+	var stones: Array = room.get("stones")
+	check("henge: great stones for shelter", stones.size() >= 8)
+	var apart := INF
+	for i in stones.size():
+		for k in i:
+			apart = minf(apart, (stones[i] as Node3D).global_position.distance_to((stones[k] as Node3D).global_position))
+	check("henge: ...each on its own ground", apart > 6.0, "%.1f m" % apart)
 	var walls: Array = room.get("walls")
 	var stage := {1: 0, 2: 0, 3: 0}
 	for w in walls:
@@ -251,6 +257,9 @@ func _henge() -> void:
 	var stone := (room.get("stones") as Array)[2] as Node3D
 	var out := stone.global_position - C
 	out.y = 0.0
+	# from out on the floor, the stone alone between them (from the middle the hedge stands before most of the ring)
+	b.global_position = C + out.normalized() * 17.0 + Vector3.UP * 0.2
+	b.set("_storm_at", b.global_position)
 	_tp(stone.global_position + out.normalized() * 2.4)
 	await _frames(3)
 	check("henge: behind a great stone you are sheltered", bool(room.call("shelter", b.global_position + Vector3.UP, p.global_position)))
