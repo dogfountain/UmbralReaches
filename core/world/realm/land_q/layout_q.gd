@@ -423,13 +423,16 @@ static func raid(id: String) -> Dictionary:
 ##   Saints' Quarry's benches cut into the Crowns' foot (post_detail), Corvin's Mere's basin, the
 ##   Waiting Field's slope, the Cinder Orchard's shelf, the southern downs and low rims at the edges
 ## - outside BOUNDS the ground climbs into a horizon ring of hills so the edge is never seen
-static func macro_height(x: float, z: float) -> float:
-	return final_shape(x, z, macro_dry(x, z))
+## `own`, here and below: the place (RealmLayout._frames' ids) whose own ground is asked for, "" for the open country. A place's built
+## ground (a raid floor, a pit, a bluff, a crater, the rift) is laid only for its own frame, never in the stretched country or a
+## neighbour's: each had a second, empty copy there (a 30 m pit under the downs' way, a mesa beside the Spire, a crater beside the bell's).
+static func macro_height(x: float, z: float, own := "") -> float:
+	return final_shape(x, z, macro_dry(x, z, own), own)
 
 
 ## macro_height without the water shapes (the river's bed, the lake, the Well): RealmLand adds its detail
 ## noise and hollow floors to this, then final_shape, so the floors cannot lift a riverbed.
-static func macro_dry(x: float, z: float) -> float:
+static func macro_dry(x: float, z: float, own := "") -> float:
 	var p := Vector2(x, z)
 	var h := 0.0
 	# rolling base
@@ -461,8 +464,9 @@ static func macro_dry(x: float, z: float) -> float:
 	h = lerpf(h, 1.4 + 0.8 * sin(x * 0.05) * cos(z * 0.04), oc * 0.6)
 	# the Saints' Quarry's hill: a spur of the Crowns that quarry_cut benches down into a pit
 	h += 11.0 * _bump(p, QUARRY_C, 46.0)
-	# the Rooted Holds (a hollow clearing in the west wood)
-	h = lerpf(h, 2.5, 1.0 - smoothstep(18.0, 30.0, p.distance_to(Vector2(-165, 12))))      # the Rooted Holds' hollow, flat to 18 m (moved west onto hillier ground, 18 Nov)      # the Rooted Holds' hollow (moved west, 18 Nov: wider and flatter, its new ground is hillier)
+	# the Rooted Holds (a hollow clearing in the west wood), flat to 18 m (moved west onto hillier ground, 18 Nov)
+	var holds := 1.0 - smoothstep(18.0, 30.0, p.distance_to(Vector2(-165, 12)))
+	h = lerpf(h, 2.5, holds)
 	# hearth basin and the road plain: pulled flat towards 0 / 0.5
 	var hearth := _bump(p, Vector2(6, 38), 40.0)
 	h = lerpf(h, 0.0, hearth)
@@ -473,8 +477,12 @@ static func macro_dry(x: float, z: float) -> float:
 	# new edges (x +-260, z 240) get their own low rims in _marches. Inside OLD_BOUNDS nothing moves.
 	var xout := maxf(absf(x) - MARCH_WALL_X, 0.0)
 	h += smoothstep(148.0, 175.0, z) * 7.0 * (1.0 - smoothstep(0.0, 25.0, xout))
-	# the rim stays where it stood, and the wall's line gets its own crest where it leaves it
-	h += maxf(_crest(MARCH_WALL_X - absf(x)), _crest(RealmMarchQ.wall_x(-1 if x < 0.0 else 1, z) - absf(x)))
+	# the rim stays where it stood, and the wall's line gets its own crest where it leaves it. In the west not in the Holds' hollow, nor
+	# in a place that moved rigidly (`own`): the wall's line did not move with those, and a second bank would stand 15 m beside it
+	var wall := _crest(absf(RealmMarchQ.wall_x(-1 if x < 0.0 else 1, z)) - absf(x))
+	if x < 0.0:
+		wall *= 1.0 - holds if own == "" else 0.0
+	h += maxf(_crest(MARCH_WALL_X - absf(x)), wall)
 	# the Crowns (north wall) and the summit crag. It was once one ruled cliff (foot on z -110, crest
 	# 45 m everywhere). The foot now recesses north (never south of -110: nothing in the valley moves),
 	# the crest rises and falls (~32-56 m), and peaks stand beyond the edge -- the tallest behind the
@@ -488,22 +496,24 @@ static func macro_dry(x: float, z: float) -> float:
 	h = maxf(h, 24.2 * _bump(p, Vector2(0, -95) + Vector2(310.0, 0.0), 34.0) - 2.0)
 	# the rift: the kept chasm. Inside the rift rect the baked terrain is authoritative (RealmLand
 	# keeps the old heights there); this is only the macro shape for planning.
-	var rift := _rect_w(p, Rect2(Vector2(-24, -118) + Vector2(310.0, 0.0), Vector2(48, 106)), 10.0) * (1.0 - _bump(p, Vector2(0, -95) + Vector2(310.0, 0.0), 30.0))
-	h = lerpf(h, -18.0, rift * 0.9)
+	if own == "endgame":
+		h = lerpf(h, -18.0, 0.9 * _rect_w(p, Rect2(Vector2(-24, -118) + Vector2(310.0, 0.0), Vector2(48, 106)), 10.0) * (1.0 - _bump(p, Vector2(0, -95) + Vector2(310.0, 0.0), 30.0)))
 	# the Outer Marches and the southern downs (zero inside OLD_BOUNDS, eased in over 12 m outside it)
 	var m37 := smoothstep(0.0, 12.0, _out_dist(p, OLD_BOUNDS))
 	if m37 > 0.0:
-		h = RealmReliefQ.scarp(p, RealmReachesQ.shape(p, _marches(p, h, m37), m37), m37)      # the Marches, the Far Reaches, the downs' scarp
+		h = RealmReliefQ.scarp(p, RealmReachesQ.shape(p, _marches(p, h, m37), m37, own), m37)      # the Marches, the Far Reaches, the downs' scarp
 	# horizon ring
 	var out := _out_dist(p, BOUNDS)
 	h += RealmReliefQ.horizon(p, out)          # a mountain range, with passes where the road and the Sorrow leave
-	return post_detail(x, z, h)
+	return post_detail(x, z, h, own)
 
 
 ## Shapes that must survive the detail noise (RealmLand calls this after its noise, and again after
 ## the kept core's old heights): the Saints' Quarry's benches and the raid floors.
-static func post_detail(x: float, z: float, h: float) -> float:
-	return raid_shape(x, z, marches_detail(x, z, quarry_cut(x, z, h)))
+static func post_detail(x: float, z: float, h: float, own := "") -> float:
+	if own == "quarry":
+		h = quarry_cut(x, z, h)
+	return raid_shape(x, z, marches_detail(x, z, h, own), own)
 
 
 ## The Saints' Quarry: benches 6 m wide and 3.2 m high cut down into whatever stands higher,
@@ -588,7 +598,7 @@ static func _crest(din: float) -> float:
 
 ## Shapes that must survive the detail noise in the Marches: the pans' evaporation beds and bunds, the
 ## siege lines' banks and ditches (RealmLand calls post_detail after its noise).
-static func marches_detail(x: float, z: float, h: float) -> float:
+static func marches_detail(x: float, z: float, h: float, own := "") -> float:
 	var p := Vector2(x, z)
 	var m := smoothstep(0.0, 12.0, _out_dist(p, OLD_BOUNDS))
 	if m <= 0.0:
@@ -599,7 +609,7 @@ static func marches_detail(x: float, z: float, h: float) -> float:
 		var v := fposmod(z + 3.0, 14.0)
 		var e := minf(minf(u, 20.0 - u), minf(v, 14.0 - v))
 		h += m * pn * ((1.0 - smoothstep(0.5, 1.7, e)) * 0.3 - 0.1 * smoothstep(1.7, 3.2, e))
-	var sg := _rect_w(p, SIEGE_RECT.grow(8.0), 14.0)
+	var sg := _rect_w(p, SIEGE_RECT.grow(8.0), 14.0) if own == "siege" else 0.0
 	if sg > 0.0:
 		for ring: Dictionary in SIEGE_RINGS:
 			var c: Vector2 = ring.c
@@ -617,20 +627,19 @@ static func marches_detail(x: float, z: float, h: float) -> float:
 	return h
 
 
-## Water and basins, applied last (after RealmLand's hollow floors, which would lift them): the Sorrow's
-## channel, Stillwater's basin and the Spire's bluff, the Well of Echoes' sinkhole.
-static func final_shape(x: float, z: float, h: float, river := true) -> float:
+## Basins, applied last (after RealmLand's hollow floors, which would lift them): Stillwater's basin and the Spire's bluff, the Well
+## of Echoes' sinkhole, the Ossuary's pit. (The Sorrow is carved on its live line, RealmLayout.river_shape: this land's own river,
+## stretched here and shifted there, lay up to 20 m off the line its current, sound and foam follow.)
+static func final_shape(x: float, z: float, h: float, own := "") -> float:
 	var p := Vector2(x, z)
-	if x < -168.0:
-		if river:
-			h = river_shape(x, z, h)
-	elif x > 170.0 and x < 262.0:
-		h = lake_shape(p, h)
-	elif x > 50.0 and x < 95.0 and z > 180.0:
-		h = well_shape(p, h)
-	if x > -70.0 and x < 52.0 and z > 128.0 and z < 196.0:
-		h = OssFrame.pit_shape(p + RealmLayout.oss_delta(), h)       # (the live frame stands where the spread put it)
-	return h
+	match own:
+		"well":
+			return well_shape(p, h)
+		"ossuary":
+			return OssFrame.pit_shape(p + RealmLayout.oss_delta(), h)       # (the live frame stands where the spread put it)
+		"endgame":
+			return h                                                    # (its frame is wide enough to reach the lake: no second shore there)
+	return lake_shape(p, h, own) if x > 170.0 and x < 262.0 else h
 
 
 # --- the Sorrow ----------------------------------------------------------------------------------
@@ -716,35 +725,13 @@ static func river_level(z: float, hw := 0.0) -> float:
 	return l
 
 
-static func river_shape(x: float, z: float, h: float) -> float:
-	var nr := river_near(x, z)
-	var d := nr.x
-	if d > 22.0:
-		return h
-	var w := river_w(nr.z)
-	var bed := river_level(nr.y, 2.0) - RIVER_DEPTH
-	var bank := river_level(nr.y, 9.0) + 0.55
-	var target := lerpf(bed, bank, smoothstep(w * 0.5, w + 1.4, d))
-	return lerpf(h, target, 1.0 - smoothstep(w + 1.5, w + 15.0, d))
-
-
-## 0..1: how much of the point is the river's channel (paths are not levelled across it, no flora in it).
-static func river_mask(x: float, z: float) -> float:
-	if x > -164.0 or x < -382.0:
-		return 0.0
-	var nr := river_near(x, z)
-	if nr.x > 14.0:
-		return 0.0
-	return 1.0 - smoothstep(river_w(nr.z) + 0.6, river_w(nr.z) + 3.5, nr.x)
-
-
 # --- Stillwater, the Spire's bluff -----------------------------------------------------------------
 
 static func lake_e(p: Vector2) -> float:
 	return sqrt(pow((p.x - LAKE_C.x) / LAKE_R.x, 2.0) + pow((p.y - LAKE_C.y) / LAKE_R.y, 2.0))
 
 
-static func lake_shape(p: Vector2, h: float) -> float:
+static func lake_shape(p: Vector2, h: float, own := "") -> float:
 	var e := lake_e(p)
 	if e < 1.3:
 		var bed := LAKE_Y - 5.0 * smoothstep(1.0, 0.45, e)
@@ -755,7 +742,7 @@ static func lake_shape(p: Vector2, h: float) -> float:
 		h = lerpf(h, shore, ring * 0.9)
 		h = lerpf(h, bed, inside)
 	var db := p.distance_to(SPIRE_C)
-	if db < 22.0:
+	if db < 22.0 and own == "spire":
 		h = lerpf(h, SPIRE_Y, 1.0 - smoothstep(8.0, 20.0, db))
 	return h
 
@@ -774,26 +761,20 @@ static func well_shape(p: Vector2, h: float) -> float:
 	return pit + 0.5 * exp(-pow((d - WELL_R - 1.5) / 2.0, 2.0)) * open
 
 
-## The standing water level at xz, or NAN where the fen's own pools (LAKE_Y) rule: the river's reach (over its
-## whole floodplain), the lake, the Well's pit. RealmLand floods the cells of the ground that dips below it.
-static func water_level_at(x: float, z: float) -> float:
-	if x < -168.0:
-		var nr := river_near(x, z)
-		if nr.x < river_w(nr.z) + 16.0:
-			return river_level(nr.y)
-	elif x > 170.0 and x < 262.0:
-		if lake_e(Vector2(x, z)) < 1.4:
-			return LAKE_Y
-	elif x > 50.0 and x < 95.0 and z > 180.0:
-		if Vector2(x, z).distance_to(WELL_C) < WELL_R + 5.0:
-			return WELL_POOL_Y
-	if x > -70.0 and x < 52.0 and z > 136.0 and z < 196.0:
-		# the quarry's whole neighbourhood is on the pool's level, not only 4 m round the pit (polish, 20 Nov): ground in the cliff's foot and the
-		# lip's hollows lies under the fen's -0.9, so the Realm's water sheet floated there as a pale plane at the eyes of the Counting Door's
-		# threshold (the map audit's F27); at the pool's level only the pit's own floor is under water
-		if OssFrame.pit_d(Vector2(x, z) + RealmLayout.oss_delta()) < 40.0:
-			return OssFrame.ORIGIN.y + OssFrame.POOL_Y
-	return NAN
+## The standing water level at xz, or NAN where the fen's own pools (LAKE_Y) rule: the lake, the Well's pit, the Ossuary's (the
+## Sorrow's is RealmLayout's). RealmLand floods the cells of the ground that dips below it.
+static func water_level_at(x: float, z: float, own := "") -> float:
+	match own:
+		"well":
+			return WELL_POOL_Y if Vector2(x, z).distance_to(WELL_C) < WELL_R + 5.0 else NAN
+		"ossuary":
+			# the quarry's whole neighbourhood is on the pool's level, not only 4 m round the pit (polish, 20 Nov): ground in the cliff's foot and the
+			# lip's hollows lies under the fen's -0.9, so the Realm's water sheet floated there as a pale plane at the eyes of the Counting Door's
+			# threshold (the map audit's F27); at the pool's level only the pit's own floor is under water
+			return OssFrame.ORIGIN.y + OssFrame.POOL_Y if OssFrame.pit_d(Vector2(x, z) + RealmLayout.oss_delta()) < 40.0 else NAN
+		"endgame":
+			return NAN
+	return LAKE_Y if x > 170.0 and x < 262.0 and lake_e(Vector2(x, z)) < 1.4 else NAN
 
 
 ## The raid floors (RAIDS): "level" pulls the ground to y inside r and blends back over `fall`;
@@ -807,9 +788,15 @@ static func raid_d(r: Dictionary, p: Vector2) -> float:
 	return d.length()
 
 
-static func raid_shape(x: float, z: float, h: float) -> float:
+## Whose ground each raid floor is part of (`own`): two stand in a wider place's frame.
+const RAID_OWN := {"summit": "endgame", "hierarch": "siege"}
+
+
+static func raid_shape(x: float, z: float, h: float, own := "") -> float:
 	var p := Vector2(x, z)
 	for r: Dictionary in RAIDS:
+		if String(RAID_OWN.get(r.id, r.id)) != own:
+			continue
 		var d := raid_d(r, p)
 		var rr: float = r.r
 		var fall: float = r.fall

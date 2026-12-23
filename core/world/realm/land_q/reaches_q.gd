@@ -195,7 +195,8 @@ static func _noise(seed_n: int, freq: float, octaves: int, ridged: bool) -> Fast
 ## Realm (RealmLayoutQ.marches_mask); the shapes below are local to their own regions. Each region's rect is read
 ## through the same wander its biome edge has (RealmLayoutQ._warp + _mwarp), so a fell or a wood ends where its
 ## ground cover does and never along a ruled line; the shapes on them are noise, not sine grids.
-static func shape(p: Vector2, h: float, m: float) -> float:
+## `own`: whose ground is asked for (RealmLayoutQ.macro_height): the crater is the Bellfall's alone.
+static func shape(p: Vector2, h: float, m: float, own := "") -> float:
 	if m <= 0.0:
 		return h
 	var x := p.x
@@ -251,7 +252,7 @@ static func shape(p: Vector2, h: float, m: float) -> float:
 		h += r * (3.0 + (2.8 * _n_hill.get_noise_2d(x + 500.0, z) + 1.1 * _n_fell.get_noise_2d(x, z + 300.0)) * pad)
 	# the Bellfall: a crater with a raised, broken lip and a hummocky apron of what it threw out
 	var dc := p.distance_to(CRATER_C)
-	if dc < CRATER_R + 24.0:
+	if dc < CRATER_R + 24.0 and own == "bellfall":
 		var u := (p - CRATER_C) / maxf(dc, 0.01) * 1.8
 		var rr := CRATER_R * (1.0 + 0.11 * _n_edge.get_noise_2d(u.x, u.y))
 		var lip_h := 3.0 * (1.0 + 0.4 * _n_edge.get_noise_2d(u.x + 7.0, u.y - 3.0) * pad)

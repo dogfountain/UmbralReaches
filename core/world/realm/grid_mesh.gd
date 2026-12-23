@@ -74,3 +74,58 @@ static func faces(v: PackedVector3Array, idx: PackedInt32Array) -> PackedVector3
 	for k in idx.size():
 		f[k] = v[idx[k]]
 	return f
+
+
+## The height at grid coordinates (fx, fz) of `hs` (nx x nz) on the triangles drawn (indices()'s diagonal), clamped to the grid.
+static func tri_height(hs: PackedFloat32Array, nx: int, nz: int, fx: float, fz: float) -> float:
+	fx = clampf(fx, 0.0, nx - 1.001)
+	fz = clampf(fz, 0.0, nz - 1.001)
+	var i := floori(fx)
+	var u := fx - i
+	var v := fz - floorf(fz)
+	var a := floori(fz) * nx + i
+	var hb := hs[a + 1]
+	var hc := hs[a + nx]
+	if u + v <= 1.0:
+		return hs[a] + u * (hb - hs[a]) + v * (hc - hs[a])
+	var hd := hs[a + nx + 1]
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+
+
+## No vertex stands alone more than `step` over the highest or under the lowest of its four neighbours: a feature narrower than the
+## grid shows as a single pyramid or a black pit.
+static func no_lone_steps(hs: PackedFloat32Array, nx: int, nz: int, step: float) -> PackedFloat32Array:
+	var out := hs.duplicate()
+	for j in range(1, nz - 1):
+		for k in range(j * nx + 1, j * nx + nx - 1):
+			var a := hs[k - 1]
+			var b := hs[k + 1]
+			var c := hs[k - nx]
+			var d := hs[k + nx]
+			out[k] = clampf(hs[k], minf(minf(a, b), minf(c, d)) - step, maxf(maxf(a, b), maxf(c, d)) + step)
+	return out
+
+
+## Wet cells (1 in `wet`; heights `hs`, levels `lvl` per cell) whose whole water is nowhere `least` deep go dry (0).
+static func drop_skins(wet: PackedByteArray, hs: PackedFloat32Array, lvl: PackedFloat32Array, nx: int, nz: int, least: float) -> PackedByteArray:
+	var seen := PackedByteArray()
+	seen.resize(wet.size())
+	for k0 in wet.size():
+		if wet[k0] != 1 or seen[k0] == 1:
+			continue
+		var body: Array[int] = [k0]
+		seen[k0] = 1
+		var deep := 0.0
+		var at := 0
+		while at < body.size():
+			var k := body[at]
+			at += 1
+			deep = maxf(deep, lvl[k] - minf(minf(hs[k], hs[k + 1]), minf(hs[k + nx], hs[k + nx + 1])))
+			for n: int in [k - 1, k + 1, k - nx, k + nx]:         # (the last row and column hold no cell, so none wraps round)
+				if n >= 0 and n < wet.size() and wet[n] == 1 and seen[n] == 0:
+					seen[n] = 1
+					body.append(n)
+		if deep < least:
+			for k in body:
+				wet[k] = 0
+	return wet

@@ -272,9 +272,7 @@ static func _free(p: Vector2) -> float:
 	f *= smoothstep(12.0, 38.0, minf(minf(p.x - bd.position.x, bd.end.x - p.x), bd.end.y - p.y))
 	# the March Wall stands on its crest. (30 Nov: held 24-44 m off, was 10-30: with the masks in the world frame the road
 	# plain's raise lifted the flanks to within 0.5 m of the rim at x -232, so the crest no longer read)
-	var side := -1 if p.x < 0.0 else 1
-	f *= smoothstep(24.0, 44.0, absf(absf(p.x) - RealmMarch.wall_x(side, p.y)))
-	return f
+	return f * smoothstep(24.0, 44.0, RealmMarch.wall_dist(p))
 
 
 ## Near the Sorrow (its valley and banks): 1 at the channel, 0 from 70 m off.
