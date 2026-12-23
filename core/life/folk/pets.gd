@@ -29,6 +29,7 @@ const SLEEP_R := 130.0
 const GAIT_K := 2.6                        ## gait radians per metre (the fox's)
 const BARK_R := 28.0
 const HEAR_R := 45.0                       ## a bark is played within this of the camera
+const KEG_DOOR := Vector2(17.6, 25.2)      ## where they go in when the moon goes out (the Keg's sill: folk_stage.gd KEG_SILL)
 const LEAP_MAX := 9.0                      ## a cat leaps to a roof no further than this
 const DOGS := ["watchman", "porter", "talk_b", "shepherd"]       ## whose dogs they are (folk ids)
 
@@ -66,6 +67,7 @@ var _at := PackedInt32Array()              ## cats: which roof
 var _from := PackedInt32Array()            ## cats: the roof a leap left
 var _bark_t := PackedFloat32Array()        ## dogs: seconds to the next bark's sound
 var _turn := PackedFloat32Array()          ## dogs: a turn along a wall met on the way (rad, eases off)
+var _way: Array[PackedVector2Array] = []   ## dogs: the way to the Keg's door while they hide (folk_stage.gd way_for; empty: not found yet)
 var _foes: Array = []                      ## per dog: the foe it barks at (Vector3) or INF, from _watch
 
 
@@ -120,8 +122,14 @@ func _ground_rays() -> void:
 		if _kind[i] == 0:
 			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 1.2, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD))
 			_ground[i] = (hit.position as Vector3).y if not hit.is_empty() else maxf(_ground[i], RL.height_at(_pos[i].x, _pos[i].z))   # (a miss: sunk under the land it comes back up)
-			if _spd[i] > 0.4:
+			if _spd[i] > 0.4 and _state[i] != HIDE:
 				_wall_ray(sp, i)
+	for i in _n:                                       # a dog setting out for the door is told its way, one a tick
+		if _state[i] == HIDE and _way[i].is_empty():
+			_way[i] = ctx.stage.way_for(Vector2(_pos[i].x, _pos[i].z), KEG_DOOR)
+			if _way[i].is_empty():
+				_way[i] = PackedVector2Array([KEG_DOOR])
+			break
 
 
 func _wall_ray(sp: PhysicsDirectSpaceState3D, i: int) -> void:
@@ -192,6 +200,7 @@ func _add(kind: int, p: Vector3, owner_id: String) -> int:
 	_bark_t.append(randf() * 0.5)
 	_turn.append(0.0)
 	_foes.append(Vector3.INF)
+	_way.append(PackedVector2Array())
 	return _kind.size() - 1
 
 
@@ -274,6 +283,7 @@ func _step(i: int, dt: float, ray: bool) -> void:
 	var head_to := 0.0
 	var pitch_to := 0.0
 	var tilt_to := 0.0
+	var quick := 1.0                                 # how much faster than its usual ease it turns and tips (a leap)
 	var player: Vector3 = ctx.get("player", Vector3.INF)
 	var st := _state[i]
 	if _kind[i] == 0:
@@ -306,6 +316,13 @@ func _step(i: int, dt: float, ray: bool) -> void:
 				pitch_to = 0.1
 			_:
 				pass
+		if st == HIDE and not _way[i].is_empty():
+			var next := _way[i][0]
+			var off := Vector2(next.x - p.x, next.y - p.z)
+			if off.length() < 0.5 and _way[i].size() > 1:
+				_way[i] = _way[i].slice(1)
+			elif off.length() > 0.1:
+				want_yaw = atan2(-off.x, -off.y)
 		if st == FOLLOW or st == GREET:
 			var tgt := _dog_target(i, player)
 			var to := Vector2(tgt.x - p.x, tgt.z - p.z)
@@ -331,22 +348,25 @@ func _step(i: int, dt: float, ray: bool) -> void:
 				tilt_to = -0.35 * s
 				pitch_to = -0.5 * s
 			LEAP:
-				pass
+				# into the leap nose up, onto the roof nose down, turned the way it goes
+				var from: Vector3 = _spots[_from[i]]
+				var to: Vector3 = _spots[_at[i]]
+				want_yaw = atan2(-(to.x - from.x), -(to.z - from.z))
+				tilt_to = lerpf(0.6, -0.5, _leap_u(i))
+				quick = 4.0
 			_:
 				pass
-		if st == LEAP:
-			want_spd = 0.0
 	# ease everything with dt
-	_yaw[i] = lerp_angle(_yaw[i], want_yaw, 1.0 - exp(-8.0 * dt))
+	_yaw[i] = lerp_angle(_yaw[i], want_yaw, 1.0 - exp(-8.0 * quick * dt))
 	_spd[i] = lerpf(_spd[i], want_spd, 1.0 - exp(-5.0 * dt))
 	_head[i] = lerpf(_head[i], head_to, 1.0 - exp(-6.0 * dt))
 	_pitch[i] = lerpf(_pitch[i], pitch_to, 1.0 - exp(-7.0 * dt))
-	_tilt[i] = lerpf(_tilt[i], tilt_to, 1.0 - exp(-6.0 * dt))
+	_tilt[i] = lerpf(_tilt[i], tilt_to, 1.0 - exp(-6.0 * quick * dt))
 	_gait[i] += _spd[i] * GAIT_K * dt
-	if _spd[i] > 0.02 and st != LEAP and st != HIDE:
+	if _spd[i] > 0.02 and st != LEAP:
 		var fwd := Vector3(-sin(_yaw[i]), 0.0, -cos(_yaw[i]))
 		_pos[i] += fwd * _spd[i] * dt
-	if st == HIDE:
+	if st == HIDE and _keg_dist(i) < 1.0:                  # (gone in at the door, and out of it again)
 		_scale[i] = lerpf(_scale[i], 0.001, 1.0 - exp(-6.0 * dt))
 	else:
 		_scale[i] = lerpf(_scale[i], 0.85 if _kind[i] == 0 else 0.78, 1.0 - exp(-4.0 * dt))
@@ -377,7 +397,7 @@ func _dog_target(i: int, player: Vector3) -> Vector3:
 func _dog_speed(i: int) -> float:
 	var st := _state[i]
 	if st == HIDE:
-		return 5.0 if _pos[i].distance_to(_keg()) > 1.0 else 0.0
+		return 5.0 if not _way[i].is_empty() and _keg_dist(i) > 0.5 else 0.0
 	if st != FOLLOW and st != GREET:
 		return 0.0
 	var tg := _dog_target(i, ctx.get("player", Vector3.INF))
@@ -391,9 +411,8 @@ func _dog_speed(i: int) -> float:
 	return 0.0
 
 
-func _keg() -> Vector3:
-	var k := Roles.node_pos("keg_in", Vector2(17.6, 23.6))
-	return Vector3(k.x, _pos[0].y, k.y)
+func _keg_dist(i: int) -> float:
+	return Vector2(_pos[i].x, _pos[i].z).distance_to(KEG_DOOR)
 
 
 func _dog(i: int, dt: float, st: int, player: Vector3) -> void:
@@ -403,10 +422,7 @@ func _dog(i: int, dt: float, st: int, player: Vector3) -> void:
 		if st != HIDE:
 			_state[i] = HIDE
 			_t[i] = 0.0
-		var door := _keg()
-		var to := Vector2(door.x - p.x, door.z - p.z)
-		if to.length() > 0.5:
-			_yaw[i] = lerp_angle(_yaw[i], atan2(-to.x, -to.y), 1.0 - exp(-8.0 * dt))
+			_way[i] = PackedVector2Array()
 		return
 	if st == HIDE:
 		_state[i] = FOLLOW
@@ -424,7 +440,7 @@ func _dog(i: int, dt: float, st: int, player: Vector3) -> void:
 		_t[i] = 0.0
 		return
 	var near_pl := player != Vector3.INF and p.distance_to(player) < 12.0 and (i == 1)
-	if near_pl and st != GREET:
+	if near_pl and st != GREET and not ((st == SIT or st == SNIFF) and p.distance_to(player) < 3.0):      # (sat at his feet, it stays there)
 		_state[i] = GREET
 		_t[i] = 0.0
 		return
@@ -437,7 +453,7 @@ func _dog(i: int, dt: float, st: int, player: Vector3) -> void:
 		_state[i] = SIT if randf() < 0.6 else SNIFF
 		_t[i] = 0.0
 		_next[i] = 5.0 + randf() * 6.0
-	elif (st == SIT or st == SNIFF) and (_t[i] > _next[i] or _dog_speed_far(i)):
+	elif (st == SIT or st == SNIFF) and (_t[i] > _next[i] or (not near_pl and _dog_speed_far(i))):
 		_state[i] = FOLLOW
 		_t[i] = 0.0
 
@@ -471,14 +487,17 @@ func _cat(i: int, _dt: float, st: int, player: Vector3) -> void:
 			# a parabola between two roofs: its time and its arc grow with the gap
 			var from: Vector3 = _spots[_from[i]]
 			var to: Vector3 = _spots[_at[i]]
-			var gap := from.distance_to(to)
-			var u := clampf(_t[i] / clampf(0.45 + gap * 0.09, 0.6, 1.3), 0.0, 1.0)
-			_pos[i] = from.lerp(to, u) + Vector3(0.0, (0.5 + gap * 0.12) * sin(PI * u), 0.0)
-			_yaw[i] = lerp_angle(_yaw[i], atan2(-(to.x - from.x), -(to.z - from.z)), 0.3)
-			_tilt[i] = lerpf(_tilt[i], lerpf(0.6, -0.5, u), 0.4)
+			var u := _leap_u(i)
+			_pos[i] = from.lerp(to, u) + Vector3(0.0, (0.5 + from.distance_to(to) * 0.12) * sin(PI * u), 0.0)
 			if u >= 1.0:
 				_state[i] = ROOF
 				_t[i] = 0.0
+
+
+## How far through its leap a cat is (0..1).
+func _leap_u(i: int) -> float:
+	var gap := (_spots[_from[i]] as Vector3).distance_to(_spots[_at[i]])
+	return clampf(_t[i] / clampf(0.45 + gap * 0.09, 0.6, 1.3), 0.0, 1.0)
 
 
 ## To another roof near enough that no other cat sits on (30 Nov: both cats shared two roofs, so a leap could land one on

@@ -5,7 +5,9 @@ extends Node3D
 ## where to go (`goal`, `speed`), which act to pose (`act`) and where to look; this node moves, turns, walks the gait,
 ## poses (folk_poses.gd) and smooths:
 ##   movement   speed eases with `1 - exp(-k dt)`, the yaw turns the same way (frame-rate independent), the legs walk the
-##              villagers' heel-toe gait paced by the ground covered (no skating) and turn on the spot in steps;
+##              villagers' heel-toe gait paced by the ground covered (no skating) and turn on the spot in steps; `go` takes them
+##              somewhere by a way that is clear (folk_stage.gd way_for), and a walker stops for whoever is in front of them and,
+##              if they stay there, steps round;
 ##   LOD        the pose is made at the villagers' distance rates (npc_life.gd interval) and eased between updates
 ##              (blend_from / blend_to / blend_step), so nothing steps at 12 Hz; an act change is a 0.28 s crossfade
 ##              (xfade_check / xfade_apply); a person who is far, off screen or beyond range sleeps (no process);
@@ -25,6 +27,7 @@ const Talk := preload("res://core/life/folk/folk_talk.gd")
 
 const GAITS := {"old": [0.26, 0.6, 0.011, 0.16], "child": [0.44, 1.05, 0.024, 0.42], "teen": [0.4, 0.95, 0.02, 0.34], "adult": [0.36, 0.88, 0.02, 0.3]}
 const Voice := preload("res://core/npc/npc_voice.gd")
+const Near := preload("res://core/life/village/villager_near.gd")      ## who is near a point: the named villagers, and the folk
 
 var id := ""
 var role := ""
@@ -42,6 +45,10 @@ var act := "stand"
 var face := INF                           ## yaw to hold when standing (INF: keep it)
 var look_pt := Vector3.INF                ## a world point the head follows (INF: the wanderer if near, else idle looks)
 var phase := 0.0                          ## the act's own parameter (a counted second, a stroke)
+var way_to := Vector2.INF                 ## the end of the trip they are on (`go`) ...
+var way := PackedVector2Array()           ## ... and the points to it (empty: not told yet; the stage answers)
+var _way_i := 0
+var lap: Node3D                           ## something held only while mending (the net-mender's net)
 
 # state
 var _t := 0.0                             ## the person's own clock (the villagers' idle code reads it)
@@ -133,15 +140,43 @@ func _player_pos() -> Vector3:
 
 func set_awake(on: bool) -> void:
 	awake = on
-	visible = on and not held
-	set_process(on and not held)
+	var here := on and not held
+	visible = here
+	set_process(here)
+	if here:
+		add_to_group(&"street_folk")            # (the villagers step round them, and they round each other: villager_near.gd)
+	elif is_in_group(&"street_folk"):
+		remove_from_group(&"street_folk")
+	if body != null:
+		body.process_mode = Node.PROCESS_MODE_INHERIT if here else Node.PROCESS_MODE_DISABLED     # unseen (indoors, asleep, the thinned crowd): no body in the way
 
 
 func hold(on: bool) -> void:
 	held = on
 	set_awake(awake)
-	if body != null:
-		body.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT     # indoors: no body in the doorway
+
+
+## Walk to `to` (at `sp` m/s, in the act `ac`) by a way that is clear: the stage is asked for one as the trip begins and they stand
+## until it answers (a few ticks). For a place, not for something that moves.
+func go(to: Vector2, sp: float, ac: String) -> void:
+	speed = sp
+	act = ac
+	if way_to == Vector2.INF or way_to.distance_squared_to(to) > 0.01:
+		way_to = to
+		way.clear()
+		_way_i = 0
+		var stage: Variant = ctx.get("stage")
+		if stage != null:
+			stage.ask_way(self)
+		else:
+			way.append(to)
+	has_goal = not way.is_empty()
+	if not has_goal:
+		return
+	var here := Vector2(global_position.x, global_position.z)
+	while _way_i < way.size() - 1 and here.distance_to(way[_way_i]) < 0.3:
+		_way_i += 1
+	goal = way[_way_i]
 
 
 var _far_acc := 0.0                ## frame time saved up while stepping every fourth frame (past 55 m)
@@ -165,12 +200,17 @@ func _process(dt: float) -> void:
 	if act != _last_act:
 		_last_act = act
 		act_t = 0.0
+		_still_t = 0.0
+		_things()
 	_move(dt)
 	_ground(dt)
 	_overlays(dt)
+	_still_t = 0.0 if spd > 0.15 else _still_t + dt
 	var iv := Life.interval(cam, global_position, spd > 0.15)
 	if iv < 0.0:
-		return
+		if _still_t > SETTLE_T:
+			return
+		iv = 0.2                                # (past the freeze a pose is held: first the legs come home and the new act is taken up)
 	_acc += dt
 	if _acc >= iv:
 		life.blend_from(rig)
@@ -194,6 +234,22 @@ func _process(dt: float) -> void:
 		life.blend_step(rig, _acc)
 
 
+## What they hold, by the act: nothing in the hands of one who sits or kneels (a porter's sack hung through his shin at the fire),
+## the net only while it is mended, the iron in the tongs only at the anvil.
+func _things() -> void:
+	if lap != null:
+		lap.visible = act == "mend"
+	var down := act in ["sit_talk", "mourn", "mend"]
+	if rig.model != null:
+		for grip: Node3D in rig.model._grip:
+			if grip != null:
+				grip.visible = not down
+	if rig.glow != null:
+		rig.glow.visible = act == "hammer" if String(look.get("l", "")) == "tongs" else not down
+
+
+const SETTLE_T := 1.5                      ## how long after the last step or change of act a far person is still posed
+var _still_t := 0.0
 const FrameJobs := preload("res://core/util/frame_jobs.gd")
 var _gx := Transform3D.IDENTITY            ## the body's global transform for this pose (gaze, the sparks)
 var _gry := 0.0                            ## and its global yaw (the feet's turn on the spot)
@@ -223,18 +279,26 @@ func _move(dt: float) -> void:
 	var here := Vector2(global_position.x, global_position.z)
 	var want := 0.0
 	var dir := Vector2.ZERO
+	if has_goal and not _on_way():
+		way_to = Vector2.INF                   # (led off somewhere else: the next trip asks for its way from where they are by then)
 	if has_goal:
-		var to := goal - here
+		var to := (goal if _side == Vector2.INF else _side) - here
 		var d := to.length()
 		if d > 0.04:
 			dir = to / d
-			want = speed * smoothstep(0.0, 0.7, d)
+			want = speed * (1.0 if _side == Vector2.INF and _on_way() and _way_i < way.size() - 1 else smoothstep(0.0, 0.7, d))      # (he slows for the end of his way, not at its turns)
+		if _side != Vector2.INF:
+			_side_t -= dt
+			if d < 0.15 or _side_t <= 0.0:
+				_side = Vector2.INF
+		if want > 0.0 and _stopped(here, dir, dt):
+			want = 0.0
 	spd = lerpf(spd, want, 1.0 - exp(-6.0 * dt))
 	if spd < 0.02 and want == 0.0:
 		spd = 0.0
 	_step_xz = Vector2.INF
 	if spd > 0.0 and dir != Vector2.ZERO:
-		here += dir * minf(spd * dt, (goal - here).length())
+		here += dir * minf(spd * dt, ((goal if _side == Vector2.INF else _side) - here).length())
 		_step_xz = here                        # written with the ground's height in _ground: one transform write a frame
 	var yaw_goal := rotation.y
 	if spd > 0.25 and dir != Vector2.ZERO:
@@ -251,6 +315,76 @@ func _move(dt: float) -> void:
 			_stride_sx = rig.scale.x
 			_stride = Life.calib_stride(rig, float(gait_g[0]), float(gait_g[1]), float(gait_g[2]) * rig.k)
 		gait = fposmod(gait + spd * dt / (_stride * maxf(walk_amt, 0.35)), 1.0)
+
+
+const ROOM := 0.9                          ## someone this near ahead stops a walker ...
+const PATIENCE := 1.0                      ## ... who after this long (s) steps round them
+var _look_ahead_t := 0.0
+var _in_way := Vector2.INF                 ## who stands in front (their place), looked for five times a second
+var _wait_t := 0.0
+var _side := Vector2.INF                   ## a step aside under way
+var _side_t := 0.0
+
+
+func _on_way() -> bool:
+	return not way.is_empty() and goal == way[_way_i]
+
+
+## Is someone in the way? A walker stops for them, and steps round if they stay. Not on the last metre of a trip (a seat beside a
+## neighbour, a door others go in at), and one who runs (the children's games, a street in flight) minds only the wanderer.
+func _stopped(here: Vector2, dir: Vector2, dt: float) -> bool:
+	_look_ahead_t -= dt
+	if _look_ahead_t <= 0.0:
+		_look_ahead_t = 0.2
+		_in_way = _ahead(here, dir)
+	if _in_way == Vector2.INF:
+		_wait_t = 0.0
+		return false
+	_wait_t += dt
+	if _wait_t > PATIENCE:
+		_wait_t = 0.0
+		Phys.at_tick(_step_round)
+	return true
+
+
+func _ahead(here: Vector2, dir: Vector2) -> Vector2:
+	if here.distance_to(way_to if _on_way() else goal) < 1.1:
+		return Vector2.INF
+	var pp: Vector3 = ctx.get("player", Vector3.INF)
+	if pp != Vector3.INF and _faces(Vector2(pp.x, pp.z) - here, dir):
+		return Vector2(pp.x, pp.z)
+	if act == "run":
+		return Vector2.INF
+	for v: Node3D in (Near.of(get_tree()) as Near).near(get_tree(), global_position, ROOM):
+		if v != self and v.get("hidden") != true and _faces(Vector2(v.global_position.x, v.global_position.z) - here, dir):
+			return Vector2(v.global_position.x, v.global_position.z)
+	return Vector2.INF
+
+
+static func _faces(to: Vector2, dir: Vector2) -> bool:
+	return to.length_squared() < ROOM * ROOM and to.normalized().dot(dir) > 0.5
+
+
+## A step to the side the other is not on (dead ahead, each to their own right), if there is room for it: not into a wall.
+func _step_round() -> void:
+	var sp := Phys.space(self)
+	if sp == null or _in_way == Vector2.INF:
+		return
+	var here := Vector2(global_position.x, global_position.z)
+	var dir := (goal - here).normalized()
+	var right := Vector2(-dir.y, dir.x)
+	if right.dot(_in_way - here) > 0.15:
+		right = -right
+	var chest := global_position + Vector3.UP * 0.6
+	for s: Vector2 in [right, -right]:
+		var to := s * 0.7 + dir * 0.3
+		var q := PhysicsRayQueryParameters3D.create(chest, chest + Vector3(to.x, 0.0, to.y) * 1.4, Layers.WORLD | Layers.PROPS)
+		q.exclude = [body.get_rid()]
+		if sp.intersect_ray(q).is_empty():
+			_side = here + to
+			_side_t = 1.5
+			_in_way = Vector2.INF
+			return
 
 
 var _step_xz := Vector2.INF                ## this frame's walked position (INF: it did not move)

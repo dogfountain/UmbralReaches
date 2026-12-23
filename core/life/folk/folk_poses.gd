@@ -24,6 +24,7 @@ const B_SHIN_R := 12
 const B_THIGH_L := 13
 const B_SHIN_L := 14
 const B_LID := 15
+const STRIDE := ["walk", "sack", "bucket", "stand"]        ## the acts that walk as people walk (a run, a dance and a stagger keep the rig's own legs)
 const POLE_R := Vector3(0.9, -0.5, 0.3)
 const POLE_L := Vector3(-0.9, -0.5, 0.3)
 
@@ -56,24 +57,25 @@ static func pose_calc(a: Variant, dt: float) -> void:
 	a.shift = Vector2.ZERO
 	a._shift_x = 0.0
 	a.data["head"] = 0.0
+	r.walk = float(a.walk_amt) if act in STRIDE else 0.0      # (the body's captured stride over the rig's legs: folk_model.gd _carry)
 	match act:
 		"sweep":
-			off = _sweep(a, r, k)
+			off = _sweep(a, r, k, dt)
 			head += 0.4
 		"sack":
-			off = _carry(a, r, k, true)
+			off = _carry(a, r, k, true, dt)
 		"bucket":
-			off = _carry(a, r, k, false)
+			off = _carry(a, r, k, false, dt)
 		"fiddle":
-			off = _fiddle(a, r, k)
+			off = _fiddle(a, r, k, dt)
 		"dance":
-			off = _dance(a, r, k)
+			off = _dance(a, r, k, dt)
 		"run":
-			off = _run(a, r, k)
+			off = _run(a, r, k, dt)
 		"caught":
-			off = _cheer(a, r, k)
+			off = _cheer(a, r, k, dt)
 		"count":
-			off = _count(a, r, k)
+			off = _count(a, r, k, dt)
 			head += 0.28
 		"hide":
 			off = _hide(a, r, k)
@@ -86,12 +88,12 @@ static func pose_calc(a: Variant, dt: float) -> void:
 		"sit_talk":
 			off = _sit_talk(a, r, k, life)
 		"lantern":
-			off = _lantern_raise(a, r, k)
+			off = _lantern_raise(a, r, k, dt)
 		"eclipse":
-			off = _eclipse(a, r, k)
+			off = _eclipse(a, r, k, dt)
 			head -= 0.7
 		"walk":
-			off = _walk(a, r, k)
+			off = _walk(a, r, k, dt)
 		"drunk", "chop_wood", "hammer", "lamp", "lean", "bless":
 			off = More.pose(a, act, r, k, dt)
 		_:
@@ -201,46 +203,64 @@ static func _sit(r: Variant, seat: float) -> float:
 static func _stand(a: Variant, r: Variant, k: float, dt: float, free_r: bool, free_l: bool, breath: float) -> float:
 	var off := _legs(a, r, k, dt)
 	_swing(a, r, free_r, free_l)
-	_tool_hold(a, r, k, free_r, free_l)
+	_tool_hold(a, r, k)
 	if float(a.walk_amt) < 0.1:
 		a.data["head"] = Idle.stand(a, k, free_r, free_l, breath)
 	return off
 
 
-## The tool in each hand carried the way it is carried (the lantern at the hip, a staff planted).
-static func _tool_hold(a: Variant, r: Variant, k: float, _free_r: bool, _free_l: bool) -> void:
+## The tool in each hand carried the way it is carried (the lantern at the hip, a staff planted, a sword or an axe held low, a sack
+## clear of the leg); a hammer or the tongs swing with the arm. `right` / `left`: false leaves that hand to the act.
+static func _tool_hold(a: Variant, r: Variant, k: float, right := true, left := true) -> void:
 	var g: Array = a.gait_g
-	var sr := cos(TAU * float(a.gait)) * float(a.walk_amt) * float(g[3]) / 0.32
-	match String(a.look.get("l", "")):
-		"lantern":
-			r.hold(1, Vector3(-0.24, 0.8 + 0.02 * absf(sr), -0.14 + 0.05 * sr) * k, Vector3(0, 0, -1), Vector3(0, -1, 0))
-		"torch":
-			r.hold(1, Vector3(-0.26, 1.02, -0.2) * k, Vector3(0.0, 1.0, -0.3), Vector3(0, 0, -1))
+	var walk: float = a.walk_amt
+	var sr := cos(TAU * float(a.gait)) * walk * float(g[3]) / 0.32
+	if left:
+		match String(a.look.get("l", "")):
+			"":
+				pass
+			"lantern":
+				r.hold(1, Vector3(-0.24, 0.8 + 0.02 * absf(sr), -0.14 + 0.05 * sr) * k, Vector3(0, 0, -1), Vector3(0, -1, 0))
+			"torch":
+				r.hold(1, Vector3(-0.26, 1.02, -0.2) * k, Vector3(0.0, 1.0, -0.3), Vector3(0, 0, -1))
+			_:
+				_swing(a, r, false, true)
+	if not right:
+		return
 	match String(a.look.get("r", "")):
+		"":
+			pass
 		"staff", "crook":
 			var plant := 0.06 * sr
 			r.hold(0, Vector3(0.27, 1.0, -0.2 - plant) * k, Vector3(0.04, 1.0, 0.22 - plant), Vector3(0, 0, -1))
 		"broom":
-			r.hold(0, Vector3(0.24, 1.0, -0.12) * k, Vector3(0.1, 0.9, 0.3), Vector3(0, 0, 1))
+			# bristles down before her as she sweeps, resting on the floor, or lifted off it for a walk
+			r.hold(0, Vector3(0.2, 1.12 + 0.02 * sr, -0.16) * k, Vector3(0.08, -0.72 + 0.1 * walk, -0.69), Vector3(0, 0, 1))
 		"bow":
 			r.hold(0, Vector3(0.24, 0.9, -0.1) * k, Vector3(0.0, -1.0, -0.2), Vector3(0, 0, 1))
 		"pole":
 			r.hold(0, Vector3(0.27, 0.95 + 0.03 * sr, -0.17) * k, Vector3(0.03, 1.0, -0.1), Vector3(0, 0, -1))
 		"jug":
 			r.hold(0, Vector3(0.27, 0.9, -0.1) * k, Vector3(0, 0, -1), Vector3(0, -1, 0))
+		"sack", "bucket":
+			r.hold(0, Vector3(0.25, 0.9, -0.1) * k, Vector3(0, 0, -1), Vector3(0, -1, 0))
+		"sword", "axe":
+			r.hold(0, Vector3(0.28, 0.84, -0.04 - 0.06 * sr) * k, Vector3(0.1, -0.75, -0.65), Vector3(0, -1, 0))
+		_:
+			_swing(a, r, true, false)
 
 
-static func _walk(a: Variant, r: Variant, k: float) -> float:
-	var off := _legs(a, r, k, 0.016)
+static func _walk(a: Variant, r: Variant, k: float, dt: float) -> float:
+	var off := _legs(a, r, k, dt)
 	_swing(a, r, String(a.look.get("r", "")) == "", String(a.look.get("l", "")) == "")
-	_tool_hold(a, r, k, true, true)
+	_tool_hold(a, r, k)
 	return off
 
 
-static func _sweep(a: Variant, r: Variant, k: float) -> float:
+static func _sweep(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var t: float = a._t
 	var s := sin(t * 2.3)
-	var off := _legs(a, r, k, 0.016)
+	var off := _legs(a, r, k, dt)
 	# the stroke: the head of the broom drawn across in front, the whole back bending into it, one foot forward
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, -0.28 - 0.04 * s) * Quaternion(Vector3.UP, 0.16 * s))
 	r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.UP, 0.2 * s))
@@ -254,8 +274,8 @@ static func _sweep(a: Variant, r: Variant, k: float) -> float:
 
 
 ## A sack (right hand) or a bucket (right hand, the left arm out to balance) carried on a walk.
-static func _carry(a: Variant, r: Variant, k: float, sack: bool) -> float:
-	var off := _legs(a, r, k, 0.016)
+static func _carry(a: Variant, r: Variant, k: float, sack: bool, dt: float) -> float:
+	var off := _legs(a, r, k, dt)
 	var c := cos(TAU * float(a.gait)) * float(a.walk_amt)
 	var heavy := 1.0 if sack else 0.6
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.FORWARD, -0.07 * heavy) * Quaternion(Vector3.RIGHT, -0.06 * heavy))
@@ -270,11 +290,11 @@ static func _carry(a: Variant, r: Variant, k: float, sack: bool) -> float:
 	return off
 
 
-static func _fiddle(a: Variant, r: Variant, k: float) -> float:
+static func _fiddle(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var t: float = a._t
 	var amp: float = a.phase                    # 0 resting between tunes .. 1 playing
 	var s := sin(t * 2.7) * 0.8 + sin(t * 5.4) * 0.12
-	var off := _legs(a, r, k, 0.016)
+	var off := _legs(a, r, k, dt)
 	var tap := pow(maxf(0.0, sin(t * 5.4)), 3.0) * amp
 	r.q(B_THIGH_R, (r.get_q(B_THIGH_R) as Quaternion) * Quaternion(Vector3.RIGHT, 0.28 * tap))
 	r.q(B_SHIN_R, (r.get_q(B_SHIN_R) as Quaternion) * Quaternion(Vector3.RIGHT, -0.4 * tap))
@@ -289,21 +309,20 @@ static func _fiddle(a: Variant, r: Variant, k: float) -> float:
 	return off
 
 
-static func _dance(a: Variant, r: Variant, k: float) -> float:
-	var t: float = a._t
-	var dg := fposmod(t * 0.95, 1.0)
-	var off: float = Life.walk_legs(r, dg, 0.6, 0.34, 0.9, 0.02 * k)
-	var sw := sin(t * TAU * 0.95)
+static func _dance(a: Variant, r: Variant, k: float, dt: float) -> float:
+	# (her steps are the ground she covers, as a walk's, and the body dances to them)
+	var off := _legs(a, r, k, dt)
+	var sw := sin(TAU * float(a.gait))
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.FORWARD, 0.08 * sw) * Quaternion(Vector3.UP, -0.08 * sw))
 	r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.UP, 0.18 * sw))
 	r.arm_to("r", Vector3(0.38, 1.34 + 0.12 * sw, -0.12) * k, Vector3(0.9, 0.1, 0.1), null)
 	r.arm_to("l", Vector3(-0.38, 1.34 - 0.12 * sw, -0.12) * k, Vector3(-0.9, 0.1, 0.1), null)
 	a.shift = Vector2(0.04 * sw, 0.0)
-	return off + 0.012 * sin(t * TAU * 1.9)
+	return off + 0.012 * sin(TAU * 2.0 * float(a.gait))
 
 
-static func _run(a: Variant, r: Variant, k: float) -> float:
-	var off := _legs(a, r, k, 0.016)
+static func _run(a: Variant, r: Variant, k: float, dt: float) -> float:
+	var off := _legs(a, r, k, dt)
 	_swing(a, r, true, true, 1.6)
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, -0.14 * float(a.walk_amt)))
 	return off
@@ -312,11 +331,11 @@ static func _run(a: Variant, r: Variant, k: float) -> float:
 ## A cheer comes in bursts (W103, Luke 2 Dec: three folk stood with both arms straight up through a whole conversation, the boss
 ## cheer's 75 s held as one pose): the arms thrown up and pumped for a beat, then down to the sides and a clap, each person
 ## on their own phase (one arm up some of the time), so a crowd never holds one frozen shape.
-static func _cheer(a: Variant, r: Variant, k: float) -> float:
+static func _cheer(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var t: float = a._t
 	var at := float(a.act_t)
 	var hop := absf(sin(at * 7.0)) * 0.07 * (1.0 - smoothstep(0.8, 1.4, at))
-	var off := _legs(a, r, k, 0.016)
+	var off := _legs(a, r, k, dt)
 	var ph := float(absi(hash(String(a.id))) % 100) * 0.0628
 	var cyc := fposmod(at * 0.32 + ph * 0.159, 1.0)               # ~3.1 s: up from the start, then down, then up again
 	var up := smoothstep(0.0, 0.08, cyc) * (1.0 - smoothstep(0.42, 0.55, cyc))
@@ -333,8 +352,8 @@ static func _cheer(a: Variant, r: Variant, k: float) -> float:
 
 
 ## Counting with the hands over the eyes, the face to the wall of a brazier.
-static func _count(a: Variant, r: Variant, k: float) -> float:
-	var off := _legs(a, r, k, 0.016)
+static func _count(a: Variant, r: Variant, k: float, dt: float) -> float:
+	var off := _legs(a, r, k, dt)
 	var t: float = a._t
 	r.arm_to("r", Vector3(0.045, 1.32 + 0.004 * sin(t * 2.0), -0.2) * k, Vector3(0.9, -0.2, 0.3), null)
 	r.arm_to("l", Vector3(-0.045, 1.32, -0.2) * k, Vector3(-0.9, -0.2, 0.3), null)
@@ -408,10 +427,10 @@ static func _sit_talk(a: Variant, r: Variant, k: float, life: Variant) -> float:
 
 
 ## The watchman's lantern held up and out to peer into the dark, the head sweeping.
-static func _lantern_raise(a: Variant, r: Variant, k: float) -> float:
+static func _lantern_raise(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var t: float = a._t
 	var w := smoothstep(0.0, 0.6, float(a.act_t)) * (1.0 - smoothstep(float(a.data.get("len", 4.0)) - 0.6, float(a.data.get("len", 4.0)), float(a.act_t)))
-	var off := _legs(a, r, k, 0.016)
+	var off := _legs(a, r, k, dt)
 	var rest := Vector3(-0.24, 0.8, -0.14)
 	var up := Vector3(-0.3, 1.5, -0.34)
 	r.hold(1, rest.lerp(up, w) * k, Vector3(0, 0, -1), Vector3(0, -1, 0), Vector3(-1.0, 0.2, 0.2))
@@ -423,13 +442,13 @@ static func _lantern_raise(a: Variant, r: Variant, k: float) -> float:
 
 
 ## The moon going out: the head thrown back, a hand to the chest and the other to the mouth.
-static func _eclipse(a: Variant, r: Variant, k: float) -> float:
-	var off := _legs(a, r, k, 0.016)
+static func _eclipse(a: Variant, r: Variant, k: float, dt: float) -> float:
+	var off := _legs(a, r, k, dt)
 	var w := smoothstep(0.0, 1.0, float(a.act_t))
 	r.arm_to("r", Vector3(0.22, 0.86, -0.02).lerp(Vector3(0.06, 1.12, -0.22), w) * k, POLE_R, null)
 	r.arm_to("l", Vector3(-0.22, 0.86, -0.02).lerp(Vector3(-0.05, 1.3, -0.24), w) * k, POLE_L, null)
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, 0.08 * w))
-	_tool_hold(a, r, k, false, false)
+	_tool_hold(a, r, k)
 	return off
 
 
