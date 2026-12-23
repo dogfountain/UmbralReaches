@@ -62,10 +62,11 @@ func _ready() -> void:
 		_lights.append(l)
 	if env != null:
 		_base = {"fog": env.fog_light_color, "emit": env.volumetric_fog_emission, "emit_e": env.volumetric_fog_emission_energy}
+		_w_fog = env.fog_light_color
+		_w_emit = env.volumetric_fog_emission
+		_w_emit_e = env.volumetric_fog_emission_energy
 	Events.boss_engaged.connect(_on_engaged)
-	Events.boss_slain.connect(func(_id: String) -> void: _goal = 0.0)
-	Events.hollowed.connect(func() -> void: _goal = 0.0)
-	Events.respawned.connect(func(_at: Vector3) -> void: _goal = 0.0)
+	Events.boss_slain.connect(func(_id: String) -> void: _boss = null)
 
 
 static func key_for(title: String) -> String:
@@ -113,12 +114,10 @@ func _on_engaged(boss: Node, title: String) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if not Reg.enabled:
-		_goal = 0.0
-	if _goal > 0.0 and (_boss == null or not is_instance_valid(_boss) or not _boss.is_inside_tree()):
-		_goal = 0.0
-	if _goal > 0.0 and _boss is Enemy and not (_boss as Enemy).is_alive():
-		_goal = 0.0
+	# the fight's own air while the fight is on: walked out of, the boss waits (alive, no event sent) and the night comes back;
+	# come back to, so does the arena's
+	var on := Reg.enabled and _boss != null and is_instance_valid(_boss) and _boss.is_inside_tree() and not (_boss is Enemy and not (_boss as Enemy).is_alive())
+	_goal = 1.0 if on and (_arena == null or Player.boss_fight_active(get_tree())) else 0.0
 	_k = lerpf(_k, _goal, 1.0 - exp(-(1.2 if _goal > 0.0 else 0.9) * delta))
 	if _k < 0.003 and _goal <= 0.0:
 		if _k > 0.0:
@@ -184,17 +183,14 @@ func _mark(p: int) -> void:
 
 
 ## (30 Nov: the night's own air was read once, at load, and written back at the end of every fight: a Gloom colour or a weather's
-## emission set since was undone the moment the arena let go. Now a value that is not what this last wrote was set by its owner,
-## and becomes the base the arena eases from and hands back.)
+## emission set since was undone the moment the arena let go. What another system changes meanwhile is a change to the night's own
+## air: it is added to the base the arena eases from and hands back.)
 func _apply(k: float) -> void:
 	if env == null or _base.is_empty():
 		return
-	if not env.fog_light_color.is_equal_approx(_w_fog):
-		_base.fog = env.fog_light_color
-	if not env.volumetric_fog_emission.is_equal_approx(_w_emit):
-		_base.emit = env.volumetric_fog_emission
-	if not is_equal_approx(env.volumetric_fog_emission_energy, _w_emit_e):
-		_base.emit_e = env.volumetric_fog_emission_energy
+	_base.fog = (_base.fog as Color) + env.fog_light_color - _w_fog
+	_base.emit = (_base.emit as Color) + env.volumetric_fog_emission - _w_emit
+	_base.emit_e = maxf(0.0, float(_base.emit_e) + env.volumetric_fog_emission_energy - _w_emit_e)
 	_w_fog = (_base.fog as Color).lerp(_fog, k * 0.7)
 	_w_emit = (_base.emit as Color).lerp(_emit, k)
 	_w_emit_e = lerpf(float(_base.emit_e), float(_base.emit_e) * 2.2, k)

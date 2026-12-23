@@ -57,6 +57,11 @@ static func attach(root: Node) -> void:
 func _ready() -> void:
 	_poll = TickPhase.first(self, 0.5)
 	Reg.clear()
+	# the hour the save was left at, and whether this run has had its eclipse: a night played in short sittings goes on
+	var at: Variant = Travel.story.get("night_clock")
+	if at is float:
+		Reg.clock = clampf(at, 0.0, 0.999)
+	Course.eclipse_done = bool(Travel.story.get("eclipse_done", false))
 	Reg.enabled = Settings.night_life
 	var root := get_parent()
 	var moon := root.get_node_or_null("Moon") as DirectionalLight3D
@@ -102,3 +107,5 @@ func _process(delta: float) -> void:
 	if _poll <= 0.0:
 		_poll = TickPhase.next(_poll, 0.5)
 		Reg.enabled = Settings.night_life
+		Travel.story["night_clock"] = Reg.clock          # (written out with the next save, as the night's age is: days.gd)
+		Travel.story["eclipse_done"] = Course.eclipse_done
