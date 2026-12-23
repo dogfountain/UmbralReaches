@@ -73,11 +73,11 @@ func alt_interact(_by: Node) -> void:
 
 static func prompt_key() -> String:
 	if Settings.using_pad:                      # the last input was a pad: name its button
-		for ev in InputMap.action_get_events("interact"):
+		for ev in InputSetup.events_of("interact"):
 			if ev is InputEventJoypadButton:
 				return InputSetup.pad_name((ev as InputEventJoypadButton).button_index)
 	# (30 Nov, UI-13: named by InputSetup, the one layout-aware namer: AZERTY's A for the physical Q, a PlayStation pad's Cross)
-	for ev in InputMap.action_get_events("interact"):
+	for ev in InputSetup.events_of("interact"):
 		if ev is InputEventKey:
 			return InputSetup.key_name(ev as InputEventKey)
 		if ev is InputEventJoypadButton:

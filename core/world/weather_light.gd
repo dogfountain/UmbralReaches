@@ -34,8 +34,3 @@ static func medium(w: Dictionary, out: Dictionary, aniso: float) -> void:
 	out["fog_albedo"] = alb
 	out["fog_albedo_w"] = alb_w
 	out["fog_aniso"] = an
-
-
-## The old call (night_air.gd), until it asks for the medium.
-static func derive(w: Dictionary, out: Dictionary, _moon: Color, aniso: float, _clear_cover: float) -> void:
-	medium(w, out, aniso)

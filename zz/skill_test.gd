@@ -289,7 +289,8 @@ func _s_stock() -> void:
 	w.marks = 2
 	ok(_cast(&"lance", 1.0), "Ember Lance casts (full)")
 	await _wait(0.7)
-	ok(w.hp <= 60.0 - 4.0 - 0.99, "a full Lance on 2 Marks: 4 + Kindled Rift 1.0 (hp %.1f)" % w.hp)
+	var full := SkillLance.DMG_FULL + 1.0        # (Kindled Rift: 0.5 a Mark)
+	ok(w.hp <= 60.0 - full * 0.95 and w.hp >= 60.0 - full * 1.25, "a full Lance on 2 Marks: %.1f + Kindled Rift 1.0 (hp %.1f)" % [SkillLance.DMG_FULL, w.hp])
 	ok(int(Combo.count.get("KINDLED RIFT", 0)) == 1 and Afflict.is_burning(w), "KINDLED RIFT noted, the foe burns")
 	_clear_foes()
 	var near: Array = []
@@ -301,9 +302,9 @@ func _s_stock() -> void:
 	ok(absf(book.cooldown_left(2) - 7.0) < 0.05, "Nova recovery 7 s")
 	var hurt := 0
 	for e: Enemy in near:
-		if e.hp <= 58.01:
+		if e.hp <= 60.0 - (SkillNova.RING_DMG + SkillNova.MARK_DMG) * 0.95:
 			hurt += 1
-	ok(hurt == 3 and int(Combo.count.get("DETONATION", 0)) == 1, "Nova: 1 + 1 per Mark on three foes, DETONATION (%d hurt)" % hurt)
+	ok(hurt == 3 and int(Combo.count.get("DETONATION", 0)) == 1, "Nova: ring + Mark damage on three foes, DETONATION (%d hurt)" % hurt)
 	_clear_foes()
 	await Phys.frame(get_tree())
 
@@ -407,7 +408,7 @@ func _s_lance() -> void:
 	await _wait(0.65)                    # a tap flies 9 m at 18 m/s; sheet 40 tightened the near-hit radius
 	ok(get_tree().current_scene.find_child("EmberCinders", true, false) != null, "Lance II: the burst throws cinders")
 	await _wait(0.35)
-	ok(w.hp <= 60.0 - 2.5 + 0.01, "Lance II: a tap hits for 2.5 (hp %.2f)" % w.hp)
+	ok(w.hp <= 60.0 - SkillLance.DMG_TAP * 1.25 + 0.01, "Lance II: a tap hits a quarter harder (hp %.2f)" % w.hp)
 	_setp({"lance": 3})
 	w.hp = 60.0
 	book.last_overcharge = 0.5
@@ -425,7 +426,7 @@ func _s_nova() -> void:
 	_cast(&"nova")
 	var after_ring := w.hp
 	await _wait(0.75)
-	ok(after_ring <= 59.01 and w.hp <= after_ring - 0.49, "Nova I: the ring (%.1f) and its echo (%.1f)" % [after_ring, w.hp])
+	ok(after_ring <= 60.0 - SkillNova.RING_DMG * 0.95 and w.hp <= after_ring - 0.49, "Nova I: the ring (%.1f) and its echo (%.1f)" % [after_ring, w.hp])
 	_setp({"nova": 2})
 	w.hp = 60.0
 	w.marks = 3
@@ -669,7 +670,7 @@ func _s_cores() -> void:
 	var frozen_hp := w.hp
 	_cast(&"lance", 0.0)
 	await _wait(0.6)
-	ok(int(Combo.count.get("SHATTER", 0)) == 1 and w.hp <= frozen_hp - 4.0 + 0.01 and not Afflict.is_frozen(w), "the Lance SHATTERs it: double damage (%.1f -> %.1f)" % [frozen_hp, w.hp])
+	ok(int(Combo.count.get("SHATTER", 0)) == 1 and w.hp <= frozen_hp - SkillLance.DMG_TAP * 2.0 + 0.01 and not Afflict.is_frozen(w), "the Lance SHATTERs it: double damage (%.1f -> %.1f)" % [frozen_hp, w.hp])
 	ok(String(k.call("set_core", "", true)) == "" and DB.core_of(Travel.system_state("progression")) == "", "the Hollow Core goes back in")
 	_clear_foes()
 	await Phys.frame(get_tree())
@@ -728,7 +729,7 @@ func _s_variants() -> void:
 	_cast(&"lance", 1.0)
 	await _wait(0.8)
 	ok(a.hp < 60.0 and l.hp < 60.0 and r.hp < 60.0, "Scatter: three lances in a fan (%.1f / %.1f / %.1f)" % [l.hp, a.hp, r.hp])
-	ok(60.0 - l.hp < 6.5 * 0.75, "Scatter: each at half strength (a side lance: %.1f)" % (60.0 - l.hp))
+	ok(60.0 - l.hp < SkillLance.DMG_FULL * 0.75, "Scatter: each at half strength (a side lance: %.1f)" % (60.0 - l.hp))
 	_clear_foes()
 	await _place()
 	Travel.relics["slag"] = &"brand"

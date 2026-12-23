@@ -165,7 +165,7 @@ func _build() -> void:
 	add_child(_sparks)
 	# a thin collider so the wanderer walks round it, not through
 	var body := StaticBody3D.new()
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()

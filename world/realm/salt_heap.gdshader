@@ -5,6 +5,8 @@ shader_type spatial;
 // relief come from 3D noise on the world point: no UVs, no seams, no tiling. The grains show near the eye only (past that they
 // would shimmer), the foot is damp and grey, and the heap is a pale grey under the moon, not the white of a lit egg.
 
+#include "res://core/weather/surface_cover.gdshaderinc"
+
 uniform vec3 salt : source_color = vec3(0.85, 0.84, 0.8);      // (sRGB: 0.6 was a third of the light, a blue tarpaulin under the moon)
 uniform float foot_h = 0.26;           // m (the model's own) of damp, greyer salt at the foot
 uniform float relief = 1.0;            // how far the clods and grains tilt the light
@@ -55,4 +57,16 @@ void fragment() {
 	// one grain in a dozen turns a face to the light: a glint near the eye, a matt heap far off
 	ROUGHNESS = mix(0.93, 0.45, near * step(0.915, vn3(v_wp * 75.0 + 11.0)));
 	SPECULAR = 0.4;
+	if (cover_any()) {
+		vec3 a = ALBEDO;
+		float r = ROUGHNESS;
+		float m = 0.0;
+		vec3 e = vec3(0.0);
+		vec3 cn = wn;
+		cover_surface(cover_at(v_wp), v_wp, wn, 1.0 - clod, 0.7, 0.1, a, r, m, e, cn);
+		ALBEDO = a;
+		ROUGHNESS = r;
+		EMISSION = e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cn, 0.0)).xyz);
+	}
 }
