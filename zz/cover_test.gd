@@ -3,7 +3,8 @@ extends Node
 ##   godot --headless --path . res://zz/cover_test.tscn
 ## Checks: every one of the 23 kinds leaves something on the world (weather_kinds.gd COVER) in a known channel; the channel vectors
 ## pack as surface_cover.gdshaderinc reads them (hue unscaled); the master material copies a StandardMaterial3D's terms, keeps one
-## material per source (and a person's apart), and leaves transparent and unshaded ones alone; the prints know the cover's grounds;
+## material per source (and a person's apart), and leaves transparent and unshaded ones and beds of coals alone; what burns is lifted
+## over the storm's haze; the prints know the cover's grounds;
 ## the footing resets. Ends COVER PASS / COVER FAIL n.
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const CoverSim := preload("res://core/weather/cover_sim.gd")
@@ -72,6 +73,26 @@ func _ready() -> void:
 	var ts := CoverMats.to_cover(tri)
 	check(ts != null and ts.shader.code.contains("\n#define COVER_TRI\n") and ts.shader.code.contains("\n#define COVER_TRI_WORLD"), "world-triplanar kits (the Ossuary's stone) take the cover too")
 	check(CoverMats.warm_materials().size() >= 4, "the common variants are listed for the loading cover")
+	# a bed of coals keeps its own material (kindling animates it: a copy made cold stayed black under the flames)
+	var bed := StandardMaterial3D.new()
+	Brazier.kit_coals(bed)
+	check(CoverMats.to_cover(bed) == null, "a bed of coals keeps its own material")
+	# what burns is drawn over the storm's haze, and lifted there once however often it is looked at
+	var flame := ShaderMaterial.new()
+	flame.shader = load("res://world/brazier_fire.gdshader")
+	var card := MeshInstance3D.new()
+	card.material_override = flame
+	CoverMats.cover(card)
+	CoverMats.cover(card)
+	check(flame.render_priority == CoverMats.OVER_AIR and CoverMats.OVER_AIR > 10, "a flame is lifted over the haze pass, once (%d)" % flame.render_priority)
+	card.free()
+	var spark := StandardMaterial3D.new()
+	spark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	spark.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var through := CoverMats.to_through(spark)
+	check(through != null and through.render_priority == CoverMats.OVER_AIR and through.shader.code.contains(CoverMats.HAZE_INC), "so is a spark's plain material")
 	CoverMats.reset()
 	# prints and footing
 	check(Prints.cover_ground("snow") == Prints.Ground.SNOW and Prints.cover_ground("puddle") == Prints.Ground.MUD and Prints.cover_ground("") == -1, "prints know the cover's grounds")

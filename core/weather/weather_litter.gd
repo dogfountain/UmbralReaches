@@ -17,7 +17,7 @@ const MAX_CRATERS := 6
 var _scenes := {}                     ## path -> [PackedScene, its hull's points (the model's frame, its longest side 1 m, centred), its box's centre, its longest side]
 var _rocks: Array[Node3D] = []
 var _craters: Array[Node3D] = []
-var _solid: Array[StaticBody3D] = []  ## fallen stones still to become solid: once the wanderer stands clear of them
+var _solid: Array[StaticBody3D] = []  ## fallen stones still to become solid: once the wanderer and every foe stand clear of them
 var _rng := RandomNumberGenerator.new()
 var placed := 0                       ## (tests)
 var _last_t := -100000
@@ -91,7 +91,7 @@ func _lay(path: String, size: float, x: float, z: float, rot: Vector3, sink := 0
 	return n
 
 
-## A laid stone's body: its hull, solid once the wanderer is clear of it (it may have come down beside him).
+## A laid stone's body: its hull, solid once the wanderer and the foes are clear of it (it may have come down beside them).
 func _body(path: String, size: float, n: Node3D, rot: Vector3) -> StaticBody3D:
 	var md: Array = _scenes[path]
 	var sh := ConvexPolygonShape3D.new()
@@ -112,15 +112,26 @@ func _body(path: String, size: float, n: Node3D, rot: Vector3) -> StaticBody3D:
 
 
 func _physics_process(_dt: float) -> void:
-	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	if Engine.get_physics_frames() % 12 != 0:
+		return
+	var who := get_tree().get_nodes_in_group(Groups.ENEMY)
+	who.append_array(get_tree().get_nodes_in_group(Groups.PLAYER))
 	for i in range(_solid.size() - 1, -1, -1):
-		var b := _solid[i]
-		if not is_instance_valid(b):
+		if not is_instance_valid(_solid[i]):
 			_solid.remove_at(i)
-		elif p == null or Vector2(p.global_position.x - b.global_position.x, p.global_position.z - b.global_position.z).length() > float(b.get_meta(&"r")) + 0.6:
-			b.collision_layer = Layers.PROPS
+		elif _clear(_solid[i], who):
+			_solid[i].collision_layer = Layers.PROPS | Layers.SOLID
 			_solid.remove_at(i)
 	set_physics_process(not _solid.is_empty())
+
+
+static func _clear(b: StaticBody3D, who: Array[Node]) -> bool:
+	var r := float(b.get_meta(&"r")) + 0.6
+	for n in who:
+		var at := (n as Node3D).global_position if n is Node3D else Vector3.INF
+		if Vector2(at.x - b.global_position.x, at.z - b.global_position.z).length() < r:
+			return false
+	return true
 
 
 ## Keep a pool at `cap`: the oldest one that is out of sight (or the oldest) goes, with what lies round it.

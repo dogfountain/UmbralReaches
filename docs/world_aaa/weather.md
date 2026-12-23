@@ -41,7 +41,7 @@ Four project shader globals, written by `weather_wind.gd` **every frame, eased**
 |---|---|
 | `wind_dir` (vec2) | wind direction on the ground, unit length |
 | `wind_strength` (float) | 0 calm to 1 gale (a clear night is 0.2) |
-| `wind_gust` (vec2) | x: how far the gust field has travelled (m), INTEGRATED each frame from the eased speed, so waves never jump; y: speed m/s. Phase = `dot(pos, wind_dir) - wind_gust.x` |
+| `wind_gust` (vec2) | x: how far the gust field has travelled (m), INTEGRATED each frame from the eased speed, and holding still at the camera as the wind veers, so waves never jump or run backwards: phase = `dot(pos, wind_dir) - wind_gust.x` (`wx_clock`). y: the same travel without the veer, the clock of what swings in its own place (`wx_swing`) |
 | `wind_turbulence` (float) | 0..1: leaves flutter harder, gusts lose order |
 | `wx_shear` (float) | a wind shear: a hard crest running down the wind that flattens the field as it passes |
 
@@ -77,7 +77,7 @@ out, then its slot rests 20-75 s: calm and a clear starry night come back betwee
 | 12 | Blood moon | sky, 3, global, mid-night | red sky and land wash, vignette | slow heartbeat | red key | foes stirred: sight x1.4 (they notice from further), Breath regen x0.9 |
 | 13 | Aurora storm | sky, 4, global | curtains of green and violet over the north, motes rising | shimmering chords | green key | Breath regen x1.35 |
 | 14 | Void storm | sky, 3, summit / rift / henge | violet veins crawl over the sky, gravity-defying motes, violet lightning | low detuned drone | violet key | fires x0.85, sight x0.8, speed x1.04 |
-| 15 | Starfall | sky, 5, global | falling-star streaks (36/min), craters glowing on the ground | soft shimmer | pale | none: a wonder, and the glowing craters are landmarks |
+| 15 | Starfall | sky, 5, global | falling-star streaks (96/min, up to six at once), craters glowing on the ground | soft shimmer | pale | none: a wonder, and the glowing craters are landmarks |
 | 16 | Bone-grey ghost mist | ground, 5, ossuary / necropolis / barrows / chapel | huge pale wraith shapes drifting, sallow fog | whispers | sickly teal | sight x0.5 |
 | 17 | Will-o'-wisp swarm | ground, 5, fen / mere / barrows / stillwater | hundreds of green lights roaming | chimes | green | sight x0.9 |
 | 18 | Tornado | air, 3, stillwater / moor / pans / downs | a nested spiralling funnel in the sky layer, debris, shear and gale | low roar and whine | storm | drags his footing toward and round its foot (WxState.drag: 5 m/s within 12 m, none past 60 m or indoors; a sprint beats it), sight x0.6 |
