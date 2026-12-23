@@ -127,11 +127,13 @@ var _bone_prev: Array[Transform3D] = []
 var _bone_cur: Array[Transform3D] = []
 var _burst_t := -1.0
 var _flare: GeometryInstance3D
+var _flare_sent := -1.0
 var _cap_frame := -10
 
 ## World point the head turns toward (Player: the nearest enemy in front, else where the camera
 ## looks). Vector3.INF = no target, the head keeps its idle wander.
 var look_at_point := Vector3.INF
+var look_idle := false             ## that point is only where the view looks, no foe's: his eyes may wander off it
 var _look := Vector2.ZERO          ## smoothed (yaw, pitch) of the look, body-relative
 var _cast_kind := &""
 var _cast_t := -1.0
@@ -735,6 +737,8 @@ func air_tuck() -> void:
 ## Held crouch in the air (slide queued): keep the knees up at least this much.
 func hold_tuck(v: float) -> void:
 	_tuck_t = maxf(_tuck_t, v)
+	if wclips != null and wclips.active:
+		wclips.hold_tuck(v)
 
 
 ## Slide and tuck poses layered over the stride (blend by `slide` / `_tuck`).

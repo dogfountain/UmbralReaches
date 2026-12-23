@@ -154,7 +154,9 @@ static func _bag(r: Variant) -> void:
 static func tick(r: Variant, speed: float, delta: float) -> void:
 	_bag(r)
 	if r._staff and r._orb and r._orb_light:
-		r._orb.position.y = 0.17 + sin(r._t * 2.2) * 0.015
+		# the gear's own orb node rides the orb that is drawn (the model's): its star, motes and light, and the swing's trail read from it,
+		# stood 0.22 m over the staff's head
+		r._orb.global_position = r.global_transform * (r.wclips._bone_xf(r.wclips._prop_orb) as Transform3D).origin
 		r._orb.rotation.y += delta * 1.5
 		if r._tip_hist.size() >= r.TIP_HIST:
 			r._tip_hist.remove_at(0)
@@ -162,6 +164,10 @@ static func tick(r: Variant, speed: float, delta: float) -> void:
 		r._orb_light.light_energy = 1.3 + sin(r._t * 3.1) * 0.15 + (r._gesture + r._cast_glow) * 3.5 + r.charge * (4.0 + sin(r._t * 31.0) * 0.6) \
 				+ r.heat * r.heat * 1.4 * (1.0 + sin(r._t * 19.0) * 0.3)      # the staff running hot (WAN-7, 30 Nov)
 		r._orb.scale = Vector3.ONE * (1.0 + r.charge * 0.7)
+		var flare := snappedf(clampf(r._gesture + r._cast_glow + r.charge * 0.6, 0.0, 1.0), 0.02)
+		if r._flare != null and flare != r._flare_sent:
+			r._flare_sent = flare
+			r._flare.set_instance_shader_parameter("flare_boost", flare)
 		if r._trail:
 			var run := clampf((speed - r.walk_speed * 0.85) / maxf(r.sprint_speed - r.walk_speed, 0.2), 0.0, 1.0)
 			r._trail.amount_ratio = lerpf(1.0, 0.16, run)
