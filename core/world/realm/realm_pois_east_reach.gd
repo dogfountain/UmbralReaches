@@ -39,6 +39,8 @@ const FIELD_N := 170
 const NEAR_END := 140.0
 const LOOT := {"bellfall_mouth": ["iron", {"grave_ash": 18, "grave_iron": 2, "relic_fragment": 1}]}
 
+const CRACKS := [3.4, 4.15, 4.95, 5.8]      ## bearings of the impact's smoking cracks: behind the bell and at its flanks (it lies toward +z, 8 m wide to 8.5 m out), clear of the heaped rocks
+
 static var built: Array[String] = []
 static var _mats := {}
 static var _bell_y := 0.0
@@ -62,10 +64,12 @@ static func reserve(root: Node) -> void:
 	Flora.tree_clear.append([TOWER_AT, 28.0])               # the heath's crown is open: the tower stands clear
 	WorldLanes.register_site("poi_cairn_tower", Rect2(TOWER_AT - Vector2(11.5, 11.5), Vector2(23.0, 23.0)), tg, tg)
 	var nc := RealmReaches.NAVE_C
-	Flora.tree_clear.append([nc, 30.0])
+	Flora.tree_clear.append([nc, 44.0])
 	for k in 5:                                          # nave_track's last bend: the west front seen down the water
 		Flora.tree_clear.append([Vector2(447.0, 169.5).lerp(nc, float(k) / 5.0), 9.0 + k])
 	WorldLanes.register_site("poi_nave", Rect2(nc - Vector2(10.0, 30.0), Vector2(20.0, 60.0)), RealmLayout.ground(space, nc.x, nc.y), RealmLayout.ground(space, nc.x, nc.y))
+	# (the site above levels the nave's own floor; the aisles and the west front stand 13 m further out on the land as it is)
+	WorldLanes.register_site("poi_drowned_aisles", Rect2(nc - Vector2(23.0, 38.0), Vector2(46.0, 73.0)), RealmLayout.ground(space, nc.x, nc.y), 60.0)
 	WorldLanes.register_site("poi_bellfall", Rect2(c - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), _bell_y, _bell_y)
 
 
@@ -150,9 +154,12 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if not fm.is_empty():
 			FarDetail.register(root, (fm[0] as MeshInstance3D).mesh, Transform3D.IDENTITY, NEAR_END, _mat("bronze"))
 		fs.free()
+	for n in root.find_children("Shard*", "MeshInstance3D", true, false):      # (the file's own collision is the bell's alone)
+		PropSolids.trimesh(n as MeshInstance3D, String(n.name).get_slice("__", 0) + "Solid", host)
 	# fallen rock heaped round it: the floor thrown up where it struck (more on the low, north side)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
+	var heap: Array[Vector3] = []                       # [x, z, size] of the rocks laid
 	for k in 26:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(9.0, 18.0)
@@ -160,16 +167,19 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if RealmLayout.path_dist(q) < 3.0:
 			continue
 		var s := rng.randf_range(0.8, 2.6) * (1.25 if sin(a) < 0.0 else 1.0)
-		var y := RealmLayout.ground(space, q.x, q.y)
 		var bm := RockKit.boulder(rng.randi(), Vector3(s * 1.4, s * 0.75, s), "granite")
-		RockKit.spawn(host, bm, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)), Vector3(q.x, y - 0.2 * s, q.y)), s > 1.2)
+		var turn := Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3.RIGHT, rng.randf_range(-0.2, 0.2))
+		if heap.any(func(h: Vector3) -> bool: return Vector2(h.x, h.y).distance_to(q) < 0.55 * (h.z + s)):
+			continue                                    # (its draws are spent: the rocks after it stay where they were)
+		heap.append(Vector3(q.x, q.y, s))
+		RockKit.spawn(host, bm, _on_slope(space, q, s * 0.65, turn, 0.2 * s), s > 1.2)
 	# smoke still rising from the impact's cracks: each crack drawn, the fire showing in it, and the smoke seen only as far
 	# as the crack is (from further off a column over bare floor read as smoke in a random place)
 	var seams := SurfaceTool.new()
 	seams.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 4:
-		var a := 0.9 + k * 1.6
-		var q := c + Vector2(cos(a), sin(a)) * rng.randf_range(7.0, 11.0)
+		var a: float = CRACKS[k]
+		var q := c + Vector2(cos(a), sin(a)) * maxf(rng.randf_range(7.0, 11.0), 9.5)
 		_crack(seams, space, q, a + PI * 0.5, rng)
 		var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 8, "life": 2.2, "speed": Vector2(0.6, 1.8), "size": 0.045, "gravity": -0.8, "radius": 0.4, "spread": 25.0, "turbulence": true})
 		if spit:
@@ -218,6 +228,20 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var mouth := root.global_transform * Vector3(0.0, 0.0, 2.6)
 	ch.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(mouth.x, RealmLayout.ground(space, mouth.x, mouth.z) + 0.02, mouth.z))
 	P._perch(host, root.global_transform * Vector3(0.0, 8.2, -2.0), Vector3(0.0, 0.0, 1.0), 8.0)
+
+
+## A rock's place at q on the crater's wall: leant to the land (sampled `r` out), as deep as the lowest ground under it asks and
+## `sink` more, so no side of it hangs clear.
+static func _on_slope(space: PhysicsDirectSpaceState3D, q: Vector2, r: float, turn: Basis, sink: float) -> Transform3D:
+	var h := func(o: Vector2) -> float: return RealmLayout.ground(space, q.x + o.x, q.y + o.y)
+	var gx: float = (h.call(Vector2(r, 0.0)) - h.call(Vector2(-r, 0.0))) / (2.0 * r)
+	var gz: float = (h.call(Vector2(0.0, r)) - h.call(Vector2(0.0, -r))) / (2.0 * r)
+	var y: float = h.call(Vector2.ZERO)
+	for i in 8:
+		var o := Vector2.from_angle(TAU * float(i) / 8.0) * r
+		y = minf(y, h.call(o) - gx * o.x - gz * o.y)
+	var up := Vector3(-gx, 1.0, -gz).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)) * turn, Vector3(q.x, y, q.y) - up * sink)
 
 
 static func _nave(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bool:
@@ -397,6 +421,10 @@ static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> in
 			proxy[bi] = faces
 	inst.free()
 	var cells := {}
+	var heaps: Array[Vector3] = []                          # [x, z, radius] of the heaps placed
+	var hit := PhysicsShapeQueryParameters3D.new()
+	hit.shape = SphereShape3D.new()
+	hit.collision_mask = Layers.WORLD
 	var placed := 0
 	var tries := 0
 	while placed < FIELD_N and tries < FIELD_N * 6:
@@ -415,13 +443,23 @@ static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> in
 		if near[vi] == null:
 			continue
 		var rad: float = CAIRN_RADIUS[vi] * s
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		var tall := s * rng.randf_range(0.85, 1.15)
 		var y := RealmLayout.ground(space, q.x, q.y)
+		# (its draws are spent by here: a heap turned down moves no other) none grown into another or into a rock that stands there
+		if heaps.any(func(h: Vector3) -> bool: return Vector2(h.x, h.y).distance_to(q) < h.z + rad + 0.6):
+			continue
+		(hit.shape as SphereShape3D).radius = rad + 0.3
+		hit.transform.origin = Vector3(q.x, y + rad, q.y)
+		if space.intersect_shape(hit, 8).any(func(d: Dictionary) -> bool: return not String((d.collider as Node).name).begins_with("Terrain")):
+			continue
+		heaps.append(Vector3(q.x, q.y, rad))
 		for a in 8:                                         # a heap rests on the lowest ground under it (a slope showed a gap under it)
 			y = minf(y, RealmLayout.ground(space, q.x + cos(TAU * float(a) / 8.0) * 0.9 * rad, q.y + sin(TAU * float(a) / 8.0) * 0.9 * rad))
 		var key := Vector3i(floori(q.x / CAIRN_CELL), floori(q.y / CAIRN_CELL), vi)
 		if not cells.has(key):
 			cells[key] = []
-		(cells[key] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.15), s)), Vector3(q.x, y - 0.06 * s, q.y)))
+		(cells[key] as Array).append(Transform3D(turn.scaled(Vector3(s, tall, s)), Vector3(q.x, y - 0.06 * s, q.y)))
 		placed += 1
 	var node := Node3D.new()
 	node.name = "TheThousandCairns"

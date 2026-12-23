@@ -18,17 +18,22 @@ const OldBoxes := preload("res://core/world/realm/east_marches_boxes.gd")
 const HAMLET := "res://art/models/r37e_hamlet.glb"
 const W := "res://art/models/r37e_works.glb"
 const FIRE := Vector2(327.0, 130.5)
+const SEAT := Vector2(1.8, 2.4)               ## the log by the fire, where the hamlet's people sit (node sm_seat)
 const HOUSE_COL := {"House_A": "HOUSE_A_BOXES", "House_B": "HOUSE_B_BOXES", "House_C": "HOUSE_C_BOXES", "Drying_Shed": "DRYING_SHED_BOXES", "Stall": "STALL_BOXES"}
-## Beside each building, in its frame before the scale (x across, z out of the door side): [prop, x, z, yaw]. Houses get the full set.
-const AT_DOOR := [["barrel", -1.0, 0.9, 0.0], ["barrel", -1.0, 1.9, 0.9], ["crate", 1.2, 0.7, 0.3], ["sack", 1.8, 1.6, 2.0], ["bench", -2.2, 0.2, 1.57]]
+## Beside each building, in its frame before the scale (x across from the door, z out of the door side): [prop, x, z, yaw]. Houses get
+## the full set, clear of the door's step (0.75 to each side, 0.4 to 1.3 out) and of the plinth (0.35 out); a house whose door is left
+## of its middle takes AT_DOOR mirrored, so the bench has wall behind it.
+const AT_DOOR := [["barrel", -1.4, 0.9, 0.0], ["barrel", -1.0, 1.9, 0.9], ["crate", 1.6, 0.75, 0.3], ["sack", 1.8, 1.6, 2.0], ["bench", -2.45, 0.65, 0.0]]
 const AT_SIDE := [["firewood", 0.0, 0.2, 1.57], ["crate", 0.2, 1.8, 0.6], ["barrel", 0.3, -1.2, 0.2]]
 ## Free-standing works' pieces round the yard: [piece, x, z, yaw].
 ## (30 Nov sweep: these were still the pre-spread numbers (x 201..243, z 78..117): the hamlet's carts, stacks, heaps, bin and
 ## rack stood 100 m west round the March Wall's east gate, the sledge 9 m from it. Now round the yard's rim, outside the
 ## houses and their door fronts, 3 m or more off the Brine Road and the travellers' stops; worked out against
 ## Pilot.SM_HOUSES and SM_SQUARE.)
-const YARD := [["Salt_Cart", 340.1, 145.1, 1.5], ["Sledge", 315.8, 149.4, 2.4], ["Block_Stack", 310.9, 146.1, 1.57], ["Block_Stack", 304.1, 132.0, 0.0],
-	["Salt_Mound", 313.3, 113.1, 0.5], ["Salt_Mound", 328.6, 109.8, 1.3], ["Salt_Bin", 347.2, 149.1, -1.57], ["Drying_Rack", 297.6, 145.1, 0.0]]
+## (23 Dec: by their whole footprints: 0.4 m clear of the houses' plinths and side stores, the rack of House_B's eaves too, and every
+## piece with its collider 1 m off the ways' edges)
+const YARD := [["Salt_Cart", 340.1, 145.1, 1.5], ["Sledge", 315.8, 149.4, 2.4], ["Block_Stack", 310.9, 146.1, 1.57], ["Block_Stack", 303.8, 130.8, 0.0],
+	["Salt_Mound", 313.3, 112.2, 0.2], ["Salt_Mound", 329.5, 111.3, 1.3], ["Salt_Bin", 347.2, 149.1, -1.57], ["Drying_Rack", 296.7, 145.4, 0.0]]
 static var _tbl_map := {}
 
 
@@ -76,18 +81,22 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) ->
 		var d: float = h.d
 		if id == "Stall":
 			P._light(host, xf * Vector3(0, 2.2, 0.4), Color(1.0, 0.62, 0.3), 0.9, 8.0)
-			P._lore(host, "r37e_market_board", xf * Vector3(2.0, 1.0, 0.4))
+			var bp := Pilot.sm_local(id, -1.6, 2.4)                  # before the stall's corner, off the hamlet's walks
+			var board := K.notice(host, _at(space, bp), h.yaw)
+			P._lore(host, "r37e_market_board", board[0], board[1])
 		if id == "House_A" or id == "House_B":
 			P._light(host, xf * Vector3(0, 1.9, 3.3), Color(1.0, 0.66, 0.34), 0.7, 6.0)       # the hearth through the window
 		if id == "Drying_Shed" or id == "Stall":
 			continue
 		# the yard against the house: the door's side and the end wall's
+		var side := -1.0 if float(h.dx) < 0.0 else 1.0
 		for r: Array in AT_DOOR:
-			_prop(space, props, prop_cols, id, float(h.dx) + float(r[1]), d * 0.5 + float(r[2]), float(h.yaw) + float(r[3]), String(r[0]), pk)
+			_prop(space, props, prop_cols, id, float(h.dx) + side * float(r[1]), d * 0.5 + float(r[2]), float(h.yaw) + float(r[3]), String(r[0]), pk)
 		for r: Array in AT_SIDE:
 			_prop(space, props, prop_cols, id, w * 0.5 + 1.2 + float(r[1]), float(r[2]), float(h.yaw) + float(r[3]), String(r[0]), pk)
-	# a bench by the fire, a trough at the stall, a handcart parked on the road's edge
-	_prop_at(space, props, prop_cols, Vector2(FIRE.x + 1.8, FIRE.y + 1.6), 0.4, "bench", pk)
+	# a log to sit on by the fire, square to it (the height the hamlet's people sit at), a trough at the stall, a handcart parked on the
+	# road's edge
+	_prop_at(space, props, prop_cols, FIRE + SEAT, atan2(SEAT.x, SEAT.y) - PI * 0.5, "log_seat", 1.0)
 	_prop_at(space, props, prop_cols, Vector2(FIRE.x + 6.2, FIRE.y + 7.0), 1.9, "trough", pk)
 	_prop_at(space, props, prop_cols, Vector2(316.4, 141.0), 0.7, "handcart", pk)
 	_prop_at(space, props, prop_cols, Vector2(331.5, 118.5), -0.4, "handcart", pk)
@@ -113,12 +122,16 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) ->
 	for kind: String in by:
 		var ts: Array = by[kind]
 		if kind == "Drying_Rack":
-			K.multi(host, "Racks", W, kind, ts, 200.0)
+			K.multi(host, "Racks", W, kind, ts, 200.0, K.RACK_SIDES)
 		else:
 			K.many(host, kind + "s", W, kind, ts, 200.0)
 		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES"), ts)
-	P._lore(host, "r37e_salt_marker", Vector3(c.x + 1.0, _g(space, c.x + 1.0, c.z - 15.0) + 1.0, c.z - 15.0))
-	P._lore(host, "r37e_hearth_slate", Vector3(FIRE.x - 2.4, _g(space, FIRE.x - 2.4, FIRE.y) + 0.9, FIRE.y - 1.0))
+	# the marker by the way in from the main road, facing it, and the yard's slate on a lectern by the fire
+	var mk := Transform3D(Basis.IDENTITY, _at(space, Vector2(c.x + 1.0, c.z - 15.0)))
+	K.carrier(host, "lore_waystone", mk)
+	P._lore(host, "r37e_salt_marker", mk * Vector3(0.0, 1.0, -0.8), mk * Vector3(0.0, 1.15, -0.25))
+	var slate := K.lectern(host, Transform3D(Basis(Vector3.UP, PI * 0.5), _at(space, FIRE + Vector2(-1.3, -2.3))))
+	P._lore(host, "r37e_hearth_slate", slate[0], slate[1])
 
 
 ## One prop in a building's frame (local x across, z out of its door side, in the building's own metres: the yard's stuff
@@ -149,7 +162,7 @@ static func _prop_at(space: PhysicsDirectSpaceState3D, props: Dictionary, cols: 
 static func hamlet(v: Node3D, space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Array) -> bool:
 	var f := FIRE
 	var n := {
-		"sm_fire": f + Vector2(-1.8, 0.6), "sm_seat": f + Vector2(1.8, 2.4), "sm_stall": Pilot.sm_local("Stall", 1.2, -3.4),
+		"sm_fire": f + Vector2(-1.8, 0.6), "sm_seat": f + SEAT, "sm_stall": Pilot.sm_local("Stall", 1.2, -3.4),
 		"sm_stall_w": Pilot.sm_local("Stall", 3.6, -2.2),
 		"sm_w1": f + Vector2(-6.5, -5.2), "sm_w2": f + Vector2(0.0, -9.0), "sm_w3": f + Vector2(-6.5, 5.2),
 		"sm_door_a": Pilot.sm_door("House_A"), "sm_door_b": Pilot.sm_door("House_B"), "sm_door_c": Pilot.sm_door("House_C"),
