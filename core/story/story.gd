@@ -142,6 +142,7 @@ func _after_cover(fn: Callable) -> void:
 
 
 func _exit_tree() -> void:
+	DrainBeat.staged = false                      # (left in the middle of the cold beat: the next night's tides are the tide again)
 	BellVoice.release()
 	if is_instance_valid(ui):
 		ui.queue_free()
@@ -251,7 +252,10 @@ func talk(conv_id: String, npc: Node3D = null, player: Node3D = null) -> bool:
 			and is_instance_valid(npc) and Cine.enabled():
 		var sc := Cine.play(self, "brannoc_bell", {"npc": npc})
 		if sc != null:
-			sc.finished.connect(func(_s: bool) -> void: talk(conv_id, npc, player), CONNECT_ONE_SHOT)
+			sc.finished.connect(func(skipped: bool) -> void:
+				if not skipped:                       # heard out: the conversation goes on from it; cut short, it opens on the line itself
+					_do(String(DialogueDB.node("brannoc", "reveal")["do"]))
+				talk(conv_id, npc, player), CONNECT_ONE_SHOT)
 			return true
 	_conv = conv_id
 	_npc = npc if is_instance_valid(npc) else null
@@ -621,6 +625,11 @@ func _ending() -> void:
 	_end_on = true
 	if not flag("ending_seen"):
 		Profile.note_ending()                     # the profile remembers once: a later New Game opens as the second night
+		# every ending asks for the Long Walk and rolls its credits: in a Deeper Night both were behind the wanderer already, and
+		# the keep's one favour led to nothing
+		(QuestBook.st().quests as Dictionary).erase("long_walk")
+		set_flag("credits_told", false)
+		set_flag("credits_seen", false)
 	set_flag("ending_seen")
 	set_flag("ending_mid")
 	var sky := Cine.play(self, "ending_sky")      # the scene carries the three lines and the one bell (core/cine/cine_lib_story.gd)

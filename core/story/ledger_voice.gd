@@ -2,7 +2,7 @@ extends RefCounted
 ## The keep reads the Long Ledger aloud (the ledger-keeper the opening seat asked for): a line when it is posted, a line for each kind of bounty when one is paid,
 ## one when a rank is gained (the rank's own line, then his), and one about the Deeper Night's scaling. The keep says it as a subtitle in his own voice (spoken.gd);
 ## the sounds are the cue bank's (`ledger_post`, `ledger_pay`, `ledger_rank`, three takes each). Hooked from long_ledger.gd's post / _pay. No class_name.
-##   LedgerVoice.posted(host, n, ng)   LedgerVoice.paid(host, counter, hard)   LedgerVoice.rank(host, r, line, ng)
+##   LedgerVoice.posted(host, n, ng) -> was he near enough to be heard (ng 0: nothing about the bell)   LedgerVoice.paid(host, counter, hard)   LedgerVoice.rank(host, r, line, ng)
 
 const CueBank := preload("res://core/audio/cue_bank.gd")
 const Spoken := preload("res://core/story/spoken.gd")
@@ -30,15 +30,16 @@ static func _near_keg(host: Node) -> bool:
 	return pl != null and RealmLayout.TAVERN.grow(45.0).has_point(Vector2(pl.global_position.x, pl.global_position.z))
 
 
-static func posted(host: Node, n: int, ng: int) -> void:
+static func posted(host: Node, n: int, ng: int) -> bool:
 	CueBank.play(host, "ledger_post", 0.0)
 	if not _near_keg(host):
-		return
+		return false
 	Spoken.say(host.get_tree(), "keep", "The keep", String(POSTED[randi() % POSTED.size()]) % n)
 	if ng > 0:
 		host.get_tree().create_timer(5.0, false).timeout.connect(func() -> void:
 			if is_instance_valid(host) and host.is_inside_tree():
 				Spoken.say(host.get_tree(), "keep", "The keep", DEEPER))
+	return true
 
 
 static func paid(host: Node, counter: String, hard: bool) -> void:

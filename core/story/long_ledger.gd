@@ -20,6 +20,8 @@ const UiSound := preload("res://ui/ui_sound.gd")
 const LedgerVoice := preload("res://core/story/ledger_voice.gd")
 const Days := preload("res://core/story/days.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
+const Acts := preload("res://core/story/acts.gd")
+const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 
@@ -113,7 +115,23 @@ static func progress(b: Dictionary) -> int:
 
 
 static func text_of(b: Dictionary) -> String:
-	return String(Data.POOL[String(b.t)][2]).replace("{n}", str(int(b.n)))
+	var forms := String(Data.POOL[String(b.t)][2]).split("|")          # (one, and more than one)
+	return (forms[0] if int(b.n) == 1 else forms[-1]).replace("{n}", str(int(b.n)))
+
+
+## Can `n` more of a counter still be had tonight? The great ones fall once a cycle, and there are only so many places to find.
+static func _left(kind: String, n: int) -> bool:
+	match kind:
+		"great":
+			return Acts.BOSSES.keys().filter(func(id: String) -> bool: return not Travel.bosses_slain.has(id)).size() >= n
+		"places":
+			var map := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(&"realm_discovery")
+			if map == null:
+				return true
+			var sub: Dictionary = Travel.system_state("world_discovery").get("sub", {})
+			var spots: Array = (map.call("spot_ids") as Array).filter(func(id: String) -> bool: return not sub.has(id))
+			return spots.size() + RealmLayout.REGIONS.filter(func(r: Dictionary) -> bool: return not CodexStore.discovered(String(r.id))).size() >= n
+	return true
 
 
 ## The ground for a bounty's n and purse: the Deeper Nights rung so far.
@@ -132,8 +150,10 @@ func post() -> void:
 	for id: String in ids:
 		if int((Data.POOL[id] as Array)[4]) <= ng():
 			pool.append(id)
-	var list: Array = []
-	var used: Array = []
+	# a bounty of camps already begun goes on into the new night (each camp turns it, so two in one night could not be made)
+	var list: Array = (s.list as Array).filter(func(b: Dictionary) -> bool:
+		return int(b.s) == 0 and String(Data.POOL[String(b.t)][0]) == "camps" and progress(b) > 0)
+	var used: Array = list.map(func(b: Dictionary) -> String: return String(b.t)) + (["camps"] if not list.is_empty() else [])
 	var want := Data.POSTED + (1 if ng() > 0 else 0)
 	var tries := 0
 	while list.size() < want and tries < 60 and not pool.is_empty():
@@ -141,7 +161,7 @@ func post() -> void:
 		var id := String(pool[rng.randi() % pool.size()])
 		var tpl: Array = Data.POOL[id]
 		var key := String(tpl[0])
-		if used.has(id) or (used.has(key) and tries < 40):
+		if used.has(id) or (used.has(key) and tries < 40) or not _left(key, _target(tpl)):
 			continue
 		var hard := int(tpl[3]) == 1
 		if list.size() == want - 1 and ng() > 0 and int(tpl[4]) == 0 and tries < 55:
@@ -154,16 +174,20 @@ func post() -> void:
 	Travel.save_soon()
 	if not list.is_empty():
 		Events.toast.emit("The Long Ledger is posted at the Keg: %d bounties for tonight." % list.size())
-		LedgerVoice.posted(self, list.size(), ng())
+		if LedgerVoice.posted(self, list.size(), ng() if int(s.get("told", 0)) != ng() else 0):
+			s["told"] = ng()                     # (what the cracked bell does to the numbers: said once a ringing)
 
 
 func _ready() -> void:
 	name = "LongLedger"
 	add_to_group(&"long_ledger")
 	_t = CHECK_S + TickPhase.first(self, CHECK_S)        # (30 Nov: a plain Timer, against the tick-phase rule)
-	Events.boss_slain.connect(func(_id: String) -> void:
-		var d := Tally.data()
-		d["great"] = int(d.get("great", 0)) + 1)
+	Events.boss_slain.connect(_on_great)         # (a method: a lambda that touches nothing of this node outlives it and counts again)
+
+
+func _on_great(_id: String) -> void:
+	var d := Tally.data()
+	d["great"] = int(d.get("great", 0)) + 1
 
 
 ## What a finished bounty pays now: Vector2i(grave ash, ember shards).
@@ -187,8 +211,7 @@ func _check() -> void:
 	var ps := Travel.system_state("progression")
 	if not ps.has("ledger_pts"):
 		sync_unlocks(rank())
-	if int(s.night) != Days.current() or (s.list as Array).is_empty():
-		post()
+	# (what is done is paid before a new night's list takes the old one's place: a camp counts and turns the night in one stroke)
 	var falls := int(Tally.data().get("falls", 0))
 	for b: Dictionary in (s.list as Array):
 		if int(b.s) != 0:
@@ -199,6 +222,8 @@ func _check() -> void:
 			continue
 		if progress(b) >= int(b.n):
 			_pay(b, s)
+	if int(s.night) != Days.current() or (s.list as Array).is_empty():
+		post()
 
 
 func _pay(b: Dictionary, s: Dictionary) -> void:

@@ -13,6 +13,8 @@ const Tally := preload("res://core/story/tally.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
+const Acts := preload("res://core/story/acts.gd")
+const Tiers := preload("res://core/life/encounters/tiers.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const KEEP := 240
@@ -58,17 +60,46 @@ func _ready() -> void:
 	add_to_group(&"chronicle")
 	if entries().is_empty():
 		write("begin", "start", "You came down the road to Hearthward with a staff and a lantern. The sky was already turning.")
-	Events.seal_broken.connect(func(id: String) -> void:
-		write("seal:" + id, "seal", String(SEALS.get(id, "A seal broke: %s." % Tally.kind_name(id)))))
-	Events.boss_slain.connect(func(id: String) -> void:
-		write("boss:" + id, "boss", "%s fell." % Tally.kind_name(id)))
-	Events.region_discovered.connect(func(id: String, kind: String) -> void:
-		if kind == "region":
-			write("region:" + id, "place", "First walked %s." % LoreDB.place_name(id)))
-	Events.brazier_kindled.connect(func(_b: Node3D) -> void:
-		write("firstfire", "fire", "The first fire kindled at your hand burned."))
-	Events.fire_travelled.connect(func(_a: String, _b: String) -> void:
-		write("firstroad", "road", "The Ember Road carried you between two fires for the first time."))
+	for e: Dictionary in entries():              # (a great one was written down by its id once: "R37 Anchoress fell.")
+		for id: String in Acts.BOSSES:
+			if String(e.get("k", "")) == "boss" and String(e.t) == "%s fell." % Tally.kind_name(id):
+				e["t"] = _fell(id)
+	# (methods, not lambdas: one that touches nothing of this node outlives it on the autoload)
+	Events.seal_broken.connect(_on_seal)
+	Events.boss_slain.connect(_on_boss)
+	Events.region_discovered.connect(_on_region)
+	Events.brazier_kindled.connect(_on_fire)
+	Events.fire_travelled.connect(_on_road)
+
+
+static func _fell(id: String) -> String:
+	return "%s fell." % String((Acts.BOSSES.get(id, {}) as Dictionary).get("name", Tally.kind_name(id)))
+
+
+## A key for what comes round again: once in each Deeper Night (the first night's keys are as they were).
+static func _cycle(key: String) -> String:
+	return key if Tiers.ng_level() == 0 else "%s@%d" % [key, Tiers.ng_level()]
+
+
+func _on_seal(id: String) -> void:
+	write(_cycle("seal:" + id), "seal", String(SEALS.get(id, "A seal broke: %s." % Tally.kind_name(id))))
+
+
+func _on_boss(id: String) -> void:
+	write(_cycle("boss:" + id), "boss", _fell(id))
+
+
+func _on_region(id: String, kind: String) -> void:
+	if kind == "region":
+		write("region:" + id, "place", "First walked %s." % LoreDB.place_name(id))
+
+
+func _on_fire(_b: Node3D) -> void:
+	write("firstfire", "fire", "The first fire kindled at your hand burned.")
+
+
+func _on_road(_a: String, _b: String) -> void:
+	write("firstroad", "road", "The Ember Road carried you between two fires for the first time.")
 
 
 func _process(delta: float) -> void:
@@ -76,9 +107,12 @@ func _process(delta: float) -> void:
 	if _poll > 0.0:
 		return
 	_poll = TickPhase.next(_poll, 2.0)
+	if Tiers.ng_level() > 0:
+		write(_cycle("deeper"), "bell", "You rang the cracked bell, top first, and the night began again.")
 	var lv := Danger.player_level()
-	if _level >= 0 and lv > _level and lv % 5 == 0:
-		write("level:%d" % lv, "level", "Level %d: the Paths grew." % lv)
+	var five := lv / 5 * 5                       # (two levels at once can step over the fifth)
+	if _level >= 0 and five > _level:
+		write("level:%d" % five, "level", "Level %d: the Paths grew." % five)
 	_level = lv
 	var b := QuestBook.bells()
 	if _bells >= 0 and b > _bells:

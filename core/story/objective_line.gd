@@ -3,7 +3,7 @@ extends VBoxContainer
 ## says to do now. The story's spine first ("◆" lines), then the tracked tasks, each as a small
 ## block: the task's name in Cinzel, under it the step with its count ("Bone ash  3/5"), or
 ## "Return to ..." in lantern gold when only the turn-in is left (r33); the kindling count last. A changed
-## line fades in with a lantern flash; a count that went up pulses. Added by ui/hud.gd (one hook line); polls
+## line fades in with a lantern flash; a count that went up pulses; a clock running down in it only counts. Added by ui/hud.gd (one hook line); polls
 ## the director twice a second, so it needs no wiring and shows nothing in a night without a story. Tasks (L,
 ## or View + D-pad left on a pad) opens the ledger, where Track picks the one task followed
 ## (core/story/quest_track.gd: its block is the one shown, behind its painted pin).
@@ -89,13 +89,28 @@ func _label(text: String, size: int, col: Color, font: Font) -> Label:
 	return l
 
 
-## Draw `lines` (story.objectives()): rebuilt only when something in them changed.
+## What a task's line reads: its step, the count at the end (the step's own "(n/of)" comes out).
+static func _step_line(o: Dictionary) -> String:
+	var line := String(o.text)
+	var of := int(o.get("of", 0))
+	if of > 0:
+		line = line.replace(" (%d/%d)" % [int(o.get("n", 0)), of], "") + "   %d/%d" % [int(o.get("n", 0)), of]
+	return TextDirector.sentence(line)
+
+
+## Draw `lines` (story.objectives()): rebuilt only when something in them changed; the seconds of a timed step are written
+## into the line that stands (it was made anew for each of them, and faded in from nothing once a second).
 func show_lines(lines: Array) -> void:
 	var key := ""
 	for o: Dictionary in lines:
-		key += "%s#%s#%d/%d#%s#%s|" % [String(o.get("title", "")), String(o.text), int(o.get("n", 0)), int(o.get("of", 0)), str(o.get("ready", false)),
+		key += "%s#%s#%d/%d#%s#%s|" % [String(o.get("title", "")), String(o.get("still", o.text)), int(o.get("n", 0)), int(o.get("of", 0)), str(o.get("ready", false)),
 			"" if bool(o.get("quest", false)) else _mark_of(o)]
 	if key == _last:
+		for i in mini(lines.size(), _labels.size()):
+			var now := _step_line(lines[i])
+			if (lines[i] as Dictionary).has("still") and _labels[i].text != now:
+				_labels[i].text = now
+				_show_t = SHOW_S                 # a clock is running: it stays up
 		return
 	var old := _last
 	_last = key
@@ -105,7 +120,7 @@ func show_lines(lines: Array) -> void:
 	_blocks.clear()
 	_labels.clear()
 	for o: Dictionary in lines:
-		var fresh := old != "" and not old.contains(String(o.text))
+		var fresh := old != "" and not old.contains(String(o.get("still", o.text)))
 		if bool(o.get("quest", false)):
 			var box := VBoxContainer.new()
 			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -129,18 +144,13 @@ func show_lines(lines: Array) -> void:
 			head.add_child(pin)
 			box.add_child(head)
 			var ready := bool(o.get("ready", false))
-			var line := String(o.text)
 			var of := int(o.get("of", 0))
-			if of > 0:
-				# the count goes at the end of the line; the step's own "(n/of)" comes out
-				line = line.replace(" (%d/%d)" % [int(o.get("n", 0)), of], "")
-				line += "   %d/%d" % [int(o.get("n", 0)), of]
 			# the step's mark is painted (the HUD's pips: a hollow ring while it stands, a filled one when it is ready), not a glyph
 			var srow := HBoxContainer.new()
 			srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			srow.alignment = BoxContainer.ALIGNMENT_END
 			srow.add_theme_constant_override("separation", 8)
-			var s := _label(TextDirector.sentence(line), 18, LANTERN if ready else QUIET, UIType.body())
+			var s := _label(_step_line(o), 18, LANTERN if ready else QUIET, UIType.body())
 			s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			srow.add_child(s)
 			var pip := TextureRect.new()
