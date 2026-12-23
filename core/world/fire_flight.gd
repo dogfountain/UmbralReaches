@@ -87,6 +87,7 @@ func start(p: Player, a: Brazier, b: Brazier) -> void:
 	var mount := p.riding as HorseScript
 	if mount != null:
 		mount.dismount()                 # you arrive on your feet; the horse stays where it stood
+	b.remember(p)                        # now, not at the landing: the toll is paid as the flight leaves, and a quit in the air woke at the old fire without it
 	p.visible = false
 	p.velocity = Vector3.ZERO
 	p.teleport(_land_at)
@@ -146,8 +147,6 @@ func _finish() -> void:
 			pc.current = true
 		elif _old_cam and is_instance_valid(_old_cam):
 			_old_cam.current = true
-		if to_fire and is_instance_valid(to_fire):
-			to_fire.remember(player)
 		Vfx.burst(_land_at + Vector3.UP * 0.9, EMBER, {"count": 46, "life": 1.0, "speed": Vector2(0.4, 2.0), "size": 0.07,
 			"gravity": -1.2, "spread": 80.0, "dir": Vector3.UP, "radius": 0.6, "turbulence": true})
 		Sfx.chime("fire", _land_at, -6.0, 0.9)
