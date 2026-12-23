@@ -254,7 +254,10 @@ func _ready() -> void:
 			global_position = RL.PLAYER_START
 			_yaw = RL.start_yaw()
 	checkpoint = global_position
-	_ash_banked = int(Travel.system_state("ash_bank").get("n", Travel.count("grave_ash")))      # (a save from before it was kept: all of it)
+	var bank := Travel.system_state("ash_bank")
+	if not bank.has("n"):
+		bank["n"] = Travel.count("grave_ash")      # (a new night: none; a save from before it was kept: all of it)
+	_ash_banked = int(bank["n"])
 	vitals.restore_mound.call_deferred()
 	Events.enemy_killed.connect(vitals._on_enemy_killed)
 	Events.skill_cast.connect(casting._on_skill_cast)

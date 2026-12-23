@@ -517,6 +517,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 
 	if _dead:                                           # the collapse, held on its last frame; nothing layered over it
 		_dead_t += dt
+		_lift = 0.0                                     # (the soles' lift is a layer too)
 		mx.begin()
 		var dc: Animation = clips[&"death"]
 		mx.blend(dc, minf(_dead_t, dc.length), 1.0)
