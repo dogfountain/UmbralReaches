@@ -206,6 +206,8 @@ func _deep_run(deep: Node) -> void:
 		if is_instance_valid(e) and (e as Node).has_meta("elite"):
 			elite_ok = int(e.get("max_hp")) >= 10
 	check("the Sexton is an elite", elite_ok)
+	var floor_at := OssFrame.w(OssDeep.ARENA)
+	check("all three stand on the Weighing Floor", foes.all(func(e: Node) -> bool: return is_instance_valid(e) and (e as Node3D).global_position.distance_to(floor_at) < OssDeep.ARENA_R + 1.0))
 	check("the bridge grille is shut during the fight", (deep.get("_grille_n") as StaticBody3D).collision_layer != 0)
 	ash = Travel.count("grave_ash")
 	for i in 60:

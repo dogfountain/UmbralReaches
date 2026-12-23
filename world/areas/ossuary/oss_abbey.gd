@@ -29,6 +29,7 @@ const Z_N := -39.8                            ## where the bays begin (the tower
 const TALLY_BAY := 6                          ## the bay over the Counting Door: its lancet bricked, the Count's tally cut in it
 const BASES := [18.5, 18.5, 18.0, 18.0, 16.0, 16.0, 14.0, 14.0]   ## per bay: its base (local y), stepping down the bank
 const FOUNDATION := 7.0                       ## how far the stone foundation goes under a module's base
+const PROUD := 0.45                           ## how far the modelled plinth stands out of the walls (oss_abbey.py: T + 0.9 wide)
 
 static var built := false
 static var base_y := PackedFloat32Array()     ## per bay: its base (local y)
@@ -118,6 +119,7 @@ static func build(area: Node3D) -> void:
 	var T: float = Data.BAY.t
 	var wall_h: float = Data.BAY.wall_h
 	var depth: float = Data.BAY.depth
+	var plinth: float = Data.BAY.plinth
 	var parts := Kit.parts(GLB)
 	if parts.is_empty():
 		push_warning("OssAbbey: %s is not imported" % GLB)
@@ -152,12 +154,13 @@ static func build(area: Node3D) -> void:
 	var z_end := Z_N - bw * float(BAY_N)
 	var last := base_y[BAY_N - 1]
 	(lists["AbbeyGable"] as Array).append(Transform3D(Basis.IDENTITY, Vector3(FRONT_X + depth * 0.5, last, z_end + T * 0.5)))
-	for cx: float in [FRONT_X - 0.9, FRONT_X + depth + 0.9]:                 # the stair turrets at the gable's corners
-		(lists["AbbeyTurret"] as Array).append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(cx, last, z_end + 1.2)))
+	for tx: float in [FRONT_X - 0.9, FRONT_X + depth + 0.9]:                 # the stair turrets at the gable's corners
+		(lists["AbbeyTurret"] as Array).append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(tx, last, z_end + 1.2)))
 	(lists["AbbeyTower"] as Array).append(Transform3D(Basis.IDENTITY, Vector3(FRONT_X + depth * 0.5, tower_base, TOWER_Z)))
 	tower_top = tower_base + float(Data.TOWER.top)
 	var draws := _merged(host, lists, parts)
-	# stone foundations under the modules (the terrain hides all but where the slope falls away), and the collision
+	# stone foundations under every module, solid (the slope falls away under most of the church: 1 to 3 m of them stand in sight), and
+	# the collision
 	var shapes: Array = []
 	var fk := OssKit.new()
 	fk.keep_lanes = false
@@ -170,10 +173,11 @@ static func build(area: Node3D) -> void:
 		var z_a := Z_N - bw * float(i0)
 		var z_b := Z_N - bw * float(i1 + 1)
 		var by: float = base_y[i0]
-		fk.block("stone_big", Vector3(FRONT_X - 1.0, by - FOUNDATION, z_b - 0.3), Vector3(FRONT_X + depth + 0.3, by + 0.05, z_a + 0.3), false, 0.8)
+		fk.block("stone_big", Vector3(FRONT_X - 1.0, by - FOUNDATION, z_b - 0.3), Vector3(FRONT_X + depth + 0.3, by + 0.05, z_a + 0.3), true, 0.8)
 		# front and back walls
 		shapes.append([Vector3(FRONT_X - 0.1, by - 2.0, z_b), Vector3(FRONT_X + T + 0.1, by + wall_h, z_a)])
 		shapes.append([Vector3(FRONT_X + depth - T - 0.1, by - 2.0, z_b), Vector3(FRONT_X + depth + 0.1, by + wall_h, z_a)])
+		shapes.append([Vector3(FRONT_X - PROUD, by, z_b), Vector3(FRONT_X + depth + PROUD, by + plinth, z_a)])        # the battered plinth
 		shapes.append([Vector3(FRONT_X, by + wall_h, z_b), Vector3(FRONT_X + depth, by + wall_h + 1.4, z_a)])        # the merlons: a lid keeps the walkers' eyes honest
 		# a firewall where the next group steps down: the lower roof abuts it
 		if i1 + 1 < BAY_N:
@@ -181,16 +185,33 @@ static func build(area: Node3D) -> void:
 			if dy > 0.01:
 				fk.block("stone", Vector3(FRONT_X + 0.2, base_y[i1 + 1] + wall_h - 0.3, z_b - 0.5), Vector3(FRONT_X + depth - 0.2, by + wall_h + float(Data.BAY.ridge) + 0.2, z_b + 0.5), false, 0.9)
 		i0 = i1 + 1
-	# buttresses (collision) and the gable, the tower, the turrets
+	# buttresses (collision), each on its own foundation: they reach 1.5 m past the bays' and hung over the slope
 	for xf: Transform3D in lists["AbbeyButtress"]:
 		shapes.append([Vector3(FRONT_X - 2.7, xf.origin.y, xf.origin.z - 0.95), Vector3(FRONT_X + 0.2, xf.origin.y + wall_h + 1.0, xf.origin.z + 0.95)])
+		fk.block("stone_big", Vector3(FRONT_X - 2.75, xf.origin.y - FOUNDATION, xf.origin.z - 1.15), Vector3(FRONT_X - 0.5, xf.origin.y + 0.05, xf.origin.z + 1.15), true, 0.8)
+	# the back wall has none: a stub pier from the ground stands over each seam, where two plinths' battered ends leave a notch
+	for i in range(1, BAY_N):
+		var zs := Z_N - bw * float(i)
+		var bx := FRONT_X + depth
+		var top := maxf(base_y[i], base_y[i - 1]) + plinth + 0.5
+		fk.block("stone", Vector3(bx, minf(base_y[i], base_y[i - 1]) - FOUNDATION, zs - 0.6), Vector3(bx + PROUD + 0.2, top, zs + 0.6), true, 0.9)
+		fk.box("stone", Vector3(bx + 0.28, top + 0.12, zs), Vector3(0.95, 0.24, 1.3), Basis(Vector3.BACK, -0.5), false, 0.95)       # its weathering
+	# the gable, the tower, the turrets
 	shapes.append([Vector3(FRONT_X, last - 2.0, z_end), Vector3(FRONT_X + depth, last + wall_h + 1.0, z_end + T)])
+	shapes.append([Vector3(FRONT_X - PROUD, last, z_end - PROUD), Vector3(FRONT_X + depth + PROUD, last + plinth, z_end + T)])
 	var th := depth * 0.5
-	shapes.append([Vector3(FRONT_X + depth * 0.5 - th - 1.3, tower_base - FOUNDATION, TOWER_Z - th - 1.3), Vector3(FRONT_X + depth * 0.5 + th + 1.3, tower_base + 3.2, TOWER_Z + th + 1.3)])
+	var cx := FRONT_X + depth * 0.5
+	fk.block("stone_big", Vector3(cx - th - 1.8, tower_base - FOUNDATION, TOWER_Z - th - 1.8), Vector3(cx + th + 1.8, tower_base + 0.05, TOWER_Z + th + 1.8), true, 0.8)
+	shapes.append([Vector3(cx - th - 1.3, tower_base, TOWER_Z - th - 1.3), Vector3(cx + th + 1.3, tower_base + 3.2, TOWER_Z + th + 1.3)])
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:            # its corner buttresses stand 0.4 m out of the podium
+		var q := Vector3(cx + c.x * (th + 0.4), tower_base, TOWER_Z + c.y * (th + 0.4))
+		shapes.append([q - Vector3(1.3, 0.0, 1.3), q + Vector3(1.3, 12.4, 1.3)])
 	# the tower's shaft to 30 m: no walk reaches higher, and the belfry, the lantern and the spire over it lay no collision (30 Nov: as it was; said here)
-	shapes.append([Vector3(FRONT_X + depth * 0.5 - th - 0.4, tower_base, TOWER_Z - th - 0.4), Vector3(FRONT_X + depth * 0.5 + th + 0.4, tower_base + 30.0, TOWER_Z + th + 0.4)])
+	shapes.append([Vector3(cx - th - 0.4, tower_base, TOWER_Z - th - 0.4), Vector3(cx + th + 0.4, tower_base + 30.0, TOWER_Z + th + 0.4)])
 	for xf: Transform3D in lists["AbbeyTurret"]:
 		shapes.append([xf.origin + Vector3(-1.9, -1.0, -1.9), xf.origin + Vector3(1.9, 20.0, 1.9)])
+		shapes.append([xf.origin + Vector3(-2.3, -1.0, -1.0), xf.origin + Vector3(2.3, 1.2, 1.0)])      # and its splayed foot (ten-sided, 2.3 m out)
+		shapes.append([xf.origin + Vector3(-1.0, -1.0, -2.3), xf.origin + Vector3(1.0, 1.2, 2.3)])
 	var body := StaticBody3D.new()
 	body.name = "AbbeyBody"
 	body.collision_layer = Layers.WORLD
@@ -205,6 +226,11 @@ static func build(area: Node3D) -> void:
 		cs.shape = bs
 		cs.position = (lo + hi) * 0.5
 		body.add_child(cs)
+	# the charnel door's steps: its sill is the plinth's top, 1.7 m over the forecourt. A landing against the gable and a flight down
+	var sill := last + plinth
+	var land := z_end - 2.0
+	fk.block("stone", Vector3(cx - 1.9, last - 0.5, land), Vector3(cx + 1.9, sill, z_end), true, 0.92)
+	fk.stairs("stone", Vector3(cx, last, land - 1.8), Vector3(cx, sill, land), 3.4, Metrics.steps_for(plinth))
 	draws += fk.commit(host, "AbbeyFoundations")
 	for c in host.get_children():
 		if c is GeometryInstance3D:
@@ -214,7 +240,7 @@ static func build(area: Node3D) -> void:
 	var door: Node3D = load("res://world/areas/ossuary/oss_abbey_door.gd").new()
 	door.name = "CharnelDoor"
 	host.add_child(door)
-	door.position = Vector3(FRONT_X + depth * 0.5, last + 1.2, z_end - 0.9)
+	door.position = Vector3(cx, sill + 1.2, z_end - 0.4)
 	built = true
 	rects = [footprint()]
 	var wr := OssFrame.wrect(footprint(1.0))
