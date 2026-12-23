@@ -30,6 +30,16 @@ const SLAM_R := 4.6            ## the pounce's landing (30 Nov: 3.2 under an 11 
 const SLAM_R2 := 6.0
 const LANES_EVERY := 7.0
 const SCALE := 3.8              ## 2.6 -> 3.8 (about 6.4 m, 9 m across): the smallest thing in his own arena no more
+## Its body as it stands, metres from the middle: the shoulders' and the haunches' own capsules (it was solid in one post a man
+## wide at its middle, and walked its chest and rump through the henge's stones), and how far its back runs ahead and behind.
+const SHOULDERS := 1.7
+const HAUNCHES := 2.1
+const FLANK_R := 1.1
+const SPINE := Vector2(2.6, 2.6)
+const CLAWS := 2.0              ## the claws rake from here, ahead of the middle (its chest), not from under its belly
+const CLAW_REACH := 5.0         ## and to here (0.45 more as the blow lands): its muzzle is at 5.6
+const ROOT_AT := 5.6            ## rooted: metres from the altar's middle, its rump against it, facing out along a mouth of the hedge
+const ROOT_TURN := 85.0         ## and the bearing it stands on: half a metre to the door's side of that mouth, clear of the horseshoe's end stone
 
 var phase := 1
 var rooted := false             ## the intermission: rooted in the altar, immune
@@ -69,6 +79,10 @@ var _brood_t := 10.0
 var _bloom_t := 6.0
 var _stage := 0
 var _snare_at := Vector3.INF   ## the snare's ring: its pounce comes down in the middle of it
+var _storm_at := Vector3.ZERO  ## where the storm was gathered: its red is drawn from here, and it lands from here
+var _front: CollisionShape3D
+var _rear: CollisionShape3D
+var _laid := INF               ## the yaw the two were last set to
 var _room: Node = null
 var _arena_c := Vector3.INF
 
@@ -145,6 +159,11 @@ func _build() -> void:
 		cap.radius = 0.42
 		col.position.y = 0.6
 	BossKit.embiggen(self, SCALE)
+	_front = _post("Front")
+	_rear = _post("Rear")
+	set_meta(&"spine", SPINE)                 # (BossKit.keep_out)
+	set_meta(&"foot_r", FLANK_R + 0.4)       # its legs and belly: the box round it is as wide as its antlers, which are over your head
+	strike_range = CLAW_REACH
 	# (30 Nov: audit EN-8) its own melee, not the one embiggen gives all five: a beast's quick raking double swipe, wide and
 	# lunging, a short breath after
 	windup_time = 0.55; strike_arc = 85.0; lunge = 7.5; recover_time = 0.7; combo_max = 1; combo_chance = 0.5; combo_windup = 0.35; attack_gap = 1.0
@@ -155,10 +174,55 @@ func _knot_time() -> float:
 	return KNOT_TIME + (15.0 if _attuned else 0.0)
 
 
+func _post(n: String) -> CollisionShape3D:
+	var cs := CollisionShape3D.new()
+	cs.name = n
+	var cap := CapsuleShape3D.new()
+	cap.radius = FLANK_R
+	cap.height = 3.6
+	cs.shape = cap
+	cs.position.y = 0.9 + cap.height * 0.5        # over the altar's boulder and the stones in the grass
+	add_child(cs)
+	return cs
+
+
+## The shoulders and haunches turn with it. In the air they are off: a pounce comes down where its red is.
+func _lay_body() -> void:
+	if _face == null or _front == null:
+		return
+	var up := _state == AIRBORNE
+	if _front.disabled != up:
+		_front.disabled = up
+		_rear.disabled = up
+	var yaw := _face.global_rotation.y
+	if up or absf(angle_difference(yaw, _laid)) < 0.02:
+		return
+	_laid = yaw
+	var fwd := _ahead()
+	var y := _front.position.y
+	_front.position = Vector3(fwd.x * SHOULDERS, y, fwd.z * SHOULDERS)
+	_rear.position = Vector3(-fwd.x * HAUNCHES, y, -fwd.z * HAUNCHES)
+
+
+## The way it faces, flat.
+func _ahead() -> Vector3:
+	return Vector3(-_face.global_basis.z.x, 0.0, -_face.global_basis.z.z).normalized()
+
+
 ## One of its own moves when the model has it (a clip of that name, timed to the cast), else false; `then` a clip held
-## after it (rooted in the altar).
+## after it (rooted in the altar). It stands for all of it.
 func _rite(clip: StringName, then := &"") -> bool:
-	return _rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0, then)
+	if not (_rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0, then)):
+		return false
+	BossKit.plant(self, (_rig as ClipRig)._lock_t)
+	return true
+
+
+## The fight was held mid-move (BossKit.hold): no pounce, no open knot.
+func on_held() -> void:
+	_knot_t = 0.0
+	_snare_at = Vector3.INF
+	_slam_locked = false
 
 
 func _pounce(player: Player) -> void:
@@ -170,13 +234,16 @@ func _pounce(player: Player) -> void:
 
 ## The slam's circle is read at the crouch and the jump comes down on it (the red is the truth).
 func _leap_target(player: Player) -> Vector3:
-	return _land_at if _slam_locked else super._leap_target(player)
+	return _land_at if _slam_locked else BossKit.on_floor(self, super._leap_target(player))
 
 
 func _physics_process(delta: float) -> void:
+	_lay_body()
 	super._physics_process(delta)
 	if _state == DEAD:
 		return
+	if _state == WINDUP and is_instance_valid(_danger):
+		_danger.position = _ahead() * CLAWS + Vector3.UP * 0.08
 	if rooted:
 		_tick_rooted(delta)
 		return
@@ -225,6 +292,7 @@ func _physics_process(delta: float) -> void:
 		BossKit.cast(self, "Call of the Stones", 1.6, false, _call_stones)
 		BossKit.emote(self, "The stones bleed briars.", Color(1.0, 0.6, 0.35))
 		if _rig and _rig.has_method("howl"):
+			BossKit.plant(self, 1.6)
 			_rig.call("howl", 1.4)
 	elif phase == 2 and _storm_t <= 0.0 and is_on_floor():
 		_storm_t = STORM_EVERY - (4.0 if phase == 2 else 0.0)
@@ -259,8 +327,7 @@ func _tick_lash(delta: float) -> void:
 	if _behind_t >= 1.0 and _lash_cd <= 0.0:
 		_behind_t = 0.0
 		_lash_cd = 5.0
-		if _rig and _rig.has_method("telegraph"):
-			_rig.call("telegraph", 1.0)
+		BossKit.tell(self, 1.0)
 		_glint = 1.0
 		say("windup", global_position + Vector3.UP, 1.0, _voice_pitch())
 		BossKit.cast(self, "Bramble Lash", 1.0)
@@ -270,7 +337,7 @@ func _tick_lash(delta: float) -> void:
 ## The snare: a ring of thorn round you, its gap toward the Warden; then it pounces into the ring's middle (30 Nov: the
 ## pounce re-aimed at where you walked to, so stepping out through the gap did not escape it).
 func _snare() -> void:
-	var c := _p.global_position
+	var c := BossKit.at_feet(_p)
 	_snare_at = c
 	var toward := global_position - c
 	toward.y = 0.0
@@ -288,9 +355,10 @@ func _snare() -> void:
 		BossKit.zone(get_parent(), at, 1.3, 22.0, {"by": self, "radius": 1.05, "spikes": "thorn"})
 	Vfx.arc(global_position + Vector3.UP * hp_bar_y * 0.5, c + Vector3.UP * 0.4, BossKit.THORN, 0.35, 0.4)
 	var eid := get_instance_id()
+	var serial := move_serial
 	get_tree().create_timer(0.8, false, true).timeout.connect(func() -> void:
 		var me := instance_from_id(eid) as Thornwarden
-		if me != null and me.is_alive() and me._ward_t <= 0.0 and not me.rooted and me.is_on_floor() and (me._state == CHASE or me._state == RECOVER or me._state == IDLE):
+		if me != null and me.is_alive() and me.move_serial == serial and me._ward_t <= 0.0 and not me.rooted and me.is_on_floor() and (me._state == CHASE or me._state == RECOVER or me._state == IDLE):
 			me._leap_cd = 0.0
 			me._set_state(LEAP_PREP)
 		elif me != null:
@@ -314,32 +382,38 @@ func _thornstorm() -> void:
 			if st is Node3D and is_instance_valid(st):
 				shields.append((st as Node3D).global_position)
 		BossKit.lee_marks(global_position, shields, STORM_TIME, Color(1.0, 1.7, 0.8))
-	# the red is round the Warden, as far as the storm reaches (it was 30 m round the henge's centre while it hit 34 m
-	# round the Warden), and the lee of the four stones nearest the wanderer is cut out of it (the stone's shadow from it)
-	var cone := SpellFx.danger(global_position, STORM_TIME, {"radius": STORM_R, "color": BossKit.THORN, "holes": _storm_lees()})
+	# the red is round the Warden, as far as the storm reaches, and ends at whatever stands in its way: the lee of every stone,
+	# hedge and grown wall is left out of it, as the landing's own ray leaves it out (four small pools were: behind the hedge
+	# the wanderer stood in red and took nothing)
+	_storm_at = global_position
+	var cone := SpellFx.danger(global_position, STORM_TIME, {"radius": STORM_R, "color": BossKit.THORN})
 	if cone:
 		track_move(cone)
+		var mat := cone.material_override.duplicate() as ShaderMaterial
+		mat.set_shader_parameter(&"shadowed", true)
+		mat.set_shader_parameter(&"reach", _storm_reach())
+		cone.material_override = mat
 	Vfx.ring(global_position + Vector3.UP * 0.2, 6.0, BossKit.THORN, STORM_TIME, 0.12, Vector3.UP, 1.3)
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 2.0, 2.0, 0.4)
 
 
-## The middle of the shadow behind the four standing stones nearest the wanderer, as seen from the Warden: holes the
-## storm's red leaves (a stone is 2.6 m wide and 1.8 m deep: a 0.9 m pool 2.2 m behind it is inside its shadow from anywhere).
-func _storm_lees() -> Array:
-	var out: Array = []
-	if _room == null or not ("stones" in _room) or _p == null:
-		return out
-	var st: Array = []
-	for n: Variant in _room.get("stones"):
-		if n is Node3D and is_instance_valid(n):
-			st.append((n as Node3D).global_position)
-	st.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(_p.global_position) < b.distance_squared_to(_p.global_position))
-	for at: Vector3 in st.slice(0, 4):
-		var away := at - global_position
-		away.y = 0.0
-		if away.length() > 1.0:
-			out.append([at + away.normalized() * 2.2, 0.9])
-	return out
+## How far the storm carries at each bearing (a share of STORM_R), for its red (danger_zone.gdshader's `reach`): to the first
+## thing that stands. Rays on the bearings' edges, and a sector is in the clear only when both of its edges are blocked, so no ground
+## drawn as safe is hit.
+func _storm_reach() -> ImageTexture:
+	const N := 240
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 2.6
+	var edge := PackedFloat32Array()
+	for i in N:
+		var a := (float(i) / float(N) - 0.5) * TAU
+		var to := global_position + Vector3(sin(a), 0.0, -cos(a)) * STORM_R + Vector3.UP
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD))
+		edge.append(1.0 if hit.is_empty() else Vector2((hit.position as Vector3).x - from.x, (hit.position as Vector3).z - from.z).length() / STORM_R)
+	var img := Image.create(N, 1, false, Image.FORMAT_RF)
+	for i in N:
+		img.set_pixel(i, 0, Color(maxf(edge[i], edge[(i + 1) % N]), 0.0, 0.0))
+	return ImageTexture.create_from_image(img)
 
 
 func _storm_lands() -> void:
@@ -355,8 +429,8 @@ func _storm_lands() -> void:
 		return
 	var safe := false
 	if _room != null and _room.has_method("shelter"):
-		safe = bool(_room.call("shelter", global_position + Vector3.UP * 1.0, p.global_position))
-	var d := p.global_position - global_position
+		safe = bool(_room.call("shelter", _storm_at + Vector3.UP * 1.0, p.global_position))
+	var d := p.global_position - _storm_at
 	if Vector2(d.x, d.z).length() > STORM_R:
 		safe = true
 	if safe:
@@ -428,8 +502,34 @@ func _call_stones() -> void:
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 1.0), "the stones bleed", BossKit.THORN)
 
 
+## The claws land where they are drawn: a cone from its chest out past its paws. (From the middle of an 11 m body the cone lay
+## under its own throat, and it pushed its head through you before it swiped.)
+func _resolve_strike() -> void:
+	if _on_threat or _p == null or not is_instance_valid(_p):
+		super._resolve_strike()
+		return
+	_struck = true
+	_swipe_fx()
+	var to := _p.global_position - (global_position + _ahead() * CLAWS)
+	var dy := to.y
+	to.y = 0.0
+	if to.length() > strike_range + 0.45 - CLAWS or absf(dy) >= STRIKE_DY or not _strike_clear(_p) \
+			or _ahead().dot(to.normalized()) < cos(deg_to_rad(strike_arc)):
+		return
+	if _p.is_evading(global_position):
+		_p.on_evaded(self)
+	else:
+		_p.take_wound(strike_gloom * dmg_mult, global_position)
+		Vfx.burst(_p.global_position + Vector3.UP * 1.1, Color(0.9, 0.12, 0.1), {"count": 12, "life": 0.3, "speed": Vector2(2.0, 4.0), "size": 0.04, "gravity": -4.0, "trail": 0.06})
+
+
 func _on_state(next: int) -> void:
 	super._on_state(next)
+	if next == WINDUP and _face != null:
+		if is_instance_valid(_danger):
+			_danger.queue_free()                           # the claws' own cone replaces the one round its middle
+		_danger = SpellFx.danger(_ahead() * CLAWS, _cur_windup + STRIKE_AT, {"radius": strike_range + 0.45 - CLAWS,
+			"half_angle": deg_to_rad(strike_arc), "parent": self, "yaw": _face.rotation.y})
 	if next == LEAP_PREP:
 		begin_cast("Bramble Pounce", leap_prep, false)     # bound to the crouch
 		if is_instance_valid(_danger):
@@ -452,8 +552,7 @@ func _thorn_lanes() -> void:
 		return
 	var yaw := atan2(-to.x, -to.z)
 	_face_dir = to.normalized()
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", 1.0)
+	BossKit.tell(self, 1.1)
 	_knot_t = 1.05                              # the knot opens for the lanes' windup
 	BossKit.cast(self, "Thornlash Volley", 1.1, true)
 	var n := 5
@@ -477,9 +576,15 @@ func _begin_rooting() -> void:
 	weak_open = false
 	set_meta(&"phase_label", "HEART OF THE HENGE")
 	set_meta(&"ward_hint", "burn the heart-knots")
-	var c: Vector3 = _arena_c if _arena_c != Vector3.INF else global_position
 	SpellFx.rift_in(global_position)
-	var to := c + (global_position - c).normalized() * 3.2 if global_position.distance_to(c) > 1.0 else c + Vector3(3.2, 0, 0)
+	# along the nearer of the hedge's two side mouths, facing out: eleven metres of it fit there, its rump against the altar (3 m
+	# from the middle, any way round, it stood through the altar or the inner stones)
+	var a: Vector3 = _room.call("at_polar", ROOT_TURN, ROOT_AT)
+	var b: Vector3 = _room.call("at_polar", -ROOT_TURN, ROOT_AT)
+	var to := a if global_position.distance_squared_to(a) < global_position.distance_squared_to(b) else b
+	_face_dir = (a - b).normalized() if to == a else (b - a).normalized()
+	if _face != null:
+		_face.rotation.y = atan2(-_face_dir.x, -_face_dir.z)
 	to.y = global_position.y
 	global_position = to
 	velocity = Vector3.ZERO
@@ -528,7 +633,7 @@ func _tick_rooted(delta: float) -> void:
 	if _erupt_t <= 0.0 and _p != null:
 		_erupt_t = TickPhase.next(_erupt_t, ERUPT_EVERY)
 		BossKit.cast(self, "Root Eruption", 1.4)
-		BossKit.zone(get_parent(), _p.global_position, 1.4, 20.0, {"by": self, "radius": 3.0, "spikes": "thorn"})
+		BossKit.zone(get_parent(), BossKit.at_feet(_p), 1.4, 20.0, {"by": self, "radius": 3.0, "spikes": "thorn"})
 	_brood_t -= delta
 	if _brood_t <= 0.0:
 		_brood_t = TickPhase.next(_brood_t, 14.0)

@@ -228,15 +228,29 @@ func _build_look() -> void:
 			var cm := CreatureMesh.new(int(absf(global_position.x) * 31.0) + 5)
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 911
-			for i in 26:
-				var x0 := rng.randf_range(-w * 0.55, w * 0.55)
+			# four canes a metre, each in its own strip of the opening: 26 thrown anywhere in it left the henge's wide raid door
+			# with metre-wide gaps that let the eye through and not the wanderer. And withies bound across them
+			var n := maxi(26, ceili(w * 4.0))
+			for i in n:
+				var x0 := (float(i) + rng.randf()) / float(n) * w * 1.1 - w * 0.55
 				var pts := PackedVector3Array()
 				var rad := PackedFloat32Array()
 				for k in 5:
 					var t := float(k) / 4.0
 					pts.append(Vector3(x0 + sin(t * 5.0 + float(i)) * 0.5, t * (h + 0.4), rng.randf_range(-0.18, 0.18)))
-					rad.append(lerpf(0.06, 0.02, t))
+					rad.append(lerpf(0.085, 0.025, t))
 				cm.tube(pts, rad, 5, Color(0.18, 0.1, 0.08), 0.0, 0.25, 0.0, Vector2.ONE, 0.4)
+			for i in ceili(w * 0.9):
+				var from := Vector3(rng.randf_range(-w * 0.55, w * 0.3), rng.randf_range(0.3, h * 0.8), 0.0)
+				var to := from + Vector3(rng.randf_range(1.6, 3.2), rng.randf_range(-1.0, 1.4), 0.0)
+				to.x = minf(to.x, w * 0.55)
+				var pts := PackedVector3Array()
+				var rad := PackedFloat32Array()
+				for k in 7:
+					var t := float(k) / 6.0
+					pts.append(from.lerp(to, t) + Vector3(0.0, sin(t * PI) * 0.3, 0.16 * cos(t * PI * 4.0 + float(i))))     # in and out between the canes
+					rad.append(lerpf(0.05, 0.015, t))
+				cm.tube(pts, rad, 5, Color(0.2, 0.11, 0.08), 0.0, 0.25, 0.0, Vector2.ONE, 0.4)
 			var mi := MeshInstance3D.new()
 			mi.mesh = cm.commit()
 			# (TA10, 1 Dec: a plain vertex-colour material lit red read as flat pink sticks at the Thorn Wardens: the canes take the
