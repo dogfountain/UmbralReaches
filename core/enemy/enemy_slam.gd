@@ -1,0 +1,93 @@
+extends RefCounted
+## A body thrown hard does not just stop. It breaks its back on the wall, the tree or the cart behind it and reels, and into another foe it
+## carries the blow on, so a pack can be thrown at itself. The harder it flies the more it tells; light pushes never do. Great ones neither
+## fly nor pass it on. Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
+
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
+const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
+const HARD_V := 6.2                   ## m/s at which it reels outright
+const BODY_V := 4.6                   ## m/s at which it takes another foe along
+const REACH := 0.95                   ## m between two bodies' middles that is a collision, times their size
+const AGAIN := 0.45                   ## s between two of these for one body
+
+
+## After its move_and_slide, `_pushed` being the part of the move a blow gave it.
+static func tick(e: Enemy) -> void:
+	var v := e._pushed
+	var speed := v.length()
+	if e.boss or speed * speed < MIN_SQ or Time.get_ticks_msec() < e._slam_until:
+		return
+	var dir := v / speed
+	for i in e.get_slide_collision_count():
+		var c := e.get_slide_collision(i)
+		var n := c.get_normal()
+		if absf(n.y) > 0.5 or c.get_collider() is CharacterBody3D:
+			continue
+		var into := -Vector3(n.x, 0.0, n.z).normalized().dot(dir) * speed
+		if into >= WALL_V:
+			_wall(e, c.get_position(), Vector3(n.x, 0.0, n.z).normalized(), into)
+			return
+	if speed >= BODY_V:
+		_body(e, dir, speed)
+
+
+static func _wall(e: Enemy, at: Vector3, n: Vector3, into: float) -> void:
+	_mark(e)
+	e._knock = e._knock.bounce(n) * 0.2
+	at.y = maxf(at.y, e.global_position.y + 0.6)
+	EnemyAudio.hit("flesh", at, into * 0.5, -1.0)
+	ImpactFeel.grit("stone", at, 3.0, Vector3.ZERO)
+	_feel(e, -n, into)
+
+
+## The nearest foe standing in its way takes the greater part of the throw, by their weights; what is left the thrown one keeps.
+static func _body(e: Enemy, dir: Vector3, speed: float) -> void:
+	var size := maxf(e._rig.scale.x, 0.5) if e._rig != null else 1.0
+	var best: Enemy = null
+	var near := INF
+	for node in FoeIndex.around(e.get_tree(), e.global_position, REACH * (size + 1.6)):
+		var o := node as Enemy
+		if o == null or o == e or o.boss or not o.is_alive() or maxf(o._pushed.length_squared(), o._knock.length_squared()) > 4.0:      # (a ring that throws them all throws none at another)
+			continue
+		var d := o.global_position - e.global_position
+		var flat := Vector3(d.x, 0.0, d.z)
+		var osize := maxf(o._rig.scale.x, 0.5) if o._rig != null else 1.0
+		var l := flat.length()
+		if absf(d.y) > 1.3 or l > REACH * (size + osize) * 0.5 or l < 0.01 or flat.dot(dir) < 0.45 * l or l >= near:
+			continue
+		best = o
+		near = l
+	if best == null:
+		return
+	_mark(e)
+	_mark(best)
+	var on := (best.global_position - e.global_position)
+	on = (Vector3(on.x, 0.0, on.z).normalized() + dir).normalized()
+	var at := (best.global_position + e.global_position) * 0.5 + Vector3.UP * 0.9
+	best.wake()
+	best.shove(on * speed * 0.7 * clampf(maxf(e.mass, 0.4), 0.4, 1.6))      # (shove divides by its own weight)
+	e._knock *= 0.3
+	EnemyAudio.hit("flesh", at, speed * 0.5, 0.0)
+	_feel(best, on, speed * 0.85)
+	_feel(e, -dir, speed * 0.6)
+
+
+## What the body shows of it: it folds round the blow, and past HARD_V, or worn down already, it reels.
+static func _feel(e: Enemy, push: Vector3, v: float) -> void:
+	if not e.is_alive():
+		return
+	e._hitstop = maxi(e._hitstop, 4)
+	if e._rig != null and e._face != null:
+		var loc := (e._face.global_basis.inverse() * push).normalized()
+		if e._rig.has_method("react"):
+			e._rig.callv("react", [clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0), clampf(loc.z * 1.6, -1.0, 1.0)])
+		else:
+			e._rig.callv("flinch", [clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0)])
+	e._poise_dmg += v * 0.22
+	if e._stagger_cd <= 0.0 and (v >= HARD_V or e._poise_dmg >= e.poise):
+		e.stagger(0.2)
+
+
+static func _mark(e: Enemy) -> void:
+	e._slam_until = Time.get_ticks_msec() + int(AGAIN * 1000.0)

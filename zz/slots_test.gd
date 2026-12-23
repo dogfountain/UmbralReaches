@@ -167,6 +167,7 @@ func _title() -> void:
 	t3.queue_free()
 	# where Enter lands: an empty slot for a new game, the save played last to continue
 	_write("user://slot_1/savegame.cfg", 4)
+	_write("user://slot_2/savegame.cfg", 6)                  # (the wipe above emptied it)
 	Travel.slot = 2
 	for want: Array in [["new", 3], ["continue", 2]]:
 		var t4: CanvasLayer = TitleScreen.new()

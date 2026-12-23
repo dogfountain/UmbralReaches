@@ -140,8 +140,8 @@ func _order() -> void:
 	ok(not bool(verbs.call("touch", "drowned_bell", "choir")), "the second slate first is wrong")
 	ok(int((verbs.call("info") as Dictionary).foes) == 1, "a wrong touch woke a foe")
 	ok(bool(verbs.call("touch", "drowned_bell", "ferryman")) and Book.noted("drowned_bell", "o") == 1, "the first slate counts")
-	ok(bool(verbs.call("touch", "drowned_bell", "choir")) and Book.noted("drowned_bell", "o") == 2, "the second counts")
-	ok(not bool(verbs.call("touch", "drowned_bell", "ferryman")) and Book.noted("drowned_bell", "o") == 0, "a wrong one in the middle starts it again")
+	ok(bool(verbs.call("touch", "drowned_bell", "ferryman")) and Book.noted("drowned_bell", "o") == 1, "a right one touched again says its line, and the order stands")
+	ok(not bool(verbs.call("touch", "drowned_bell", "child")) and Book.noted("drowned_bell", "o") == 0, "a wrong one in the middle starts it again")
 	for k: String in ["ferryman", "choir", "child"]:
 		verbs.call("touch", "drowned_bell", k)
 	ok(Book.step("drowned_bell") == 3, "all three in order: on to the tongue")

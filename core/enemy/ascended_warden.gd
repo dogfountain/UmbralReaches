@@ -134,6 +134,7 @@ func _build() -> void:
 		attach_rig()
 	name = "AscendedWarden"
 	BossKit.embiggen(self, SCALE)
+	set_meta(&"foot_r", 1.55)      # as solid as before: his train and the leaves of the door are not his body
 	# (30 Nov: audit EN-8) his own melee, not the one embiggen gives all five: he glides in with open palms, a quick flurry
 	# of up to three, each with its own short tell
 	windup_time = 0.6; strike_arc = 60.0; lunge = 9.0; recover_time = 0.6; combo_max = 2; combo_chance = 0.6; combo_windup = 0.4; attack_gap = 1.2
