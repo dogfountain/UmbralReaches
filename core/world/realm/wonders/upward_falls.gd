@@ -51,11 +51,14 @@ func _run(root: Node) -> void:
 	host.name = "UpwardFalls"
 	host.set_meta("site", NAME)
 	root.add_child(host)
-	await _collect_instances(root)
-	_stand_ins(root, host)
-	await root.get_tree().physics_frame
+	var audit := OS.get_cmdline_user_args().has("--wonder-audit")      # what the weir's masses touch: a printed line, and seconds of every load
+	if audit:
+		await _collect_instances(root)
+		_stand_ins(root, host)
+		await root.get_tree().physics_frame
 	_site()
-	_audit_footprint()
+	if audit:
+		_audit_footprint()
 	for b in _temp:
 		b.queue_free()
 	_temp.clear()
@@ -67,11 +70,14 @@ func _run(root: Node) -> void:
 		if far_ps != null:
 			var far_root := far_ps.instantiate() as Node3D
 			for mi in far_root.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = Kit.mat("stone")
+			_dress(far_root)                    # the near model's lift and rim, or the weir darkens by a third where they change over
+			for mi in far_root.find_children("*", "MeshInstance3D", true, false):
 				var m := mi as MeshInstance3D
 				if m.mesh != null:
-					FarDetail.register(near, m.mesh, Transform3D.IDENTITY, 150.0, Kit.mat("stone"), false)
+					FarDetail.register(near, m.mesh, Transform3D.IDENTITY, 150.0, m.material_override, false)
 			far_root.free()
-		FarDetail.near_ends(near, 150.0, 30.0)
+		FarDetail.near_ends(near, 150.0, 18.0)       # (the far mesh's own margin: 150 x 0.12)
 	else:
 		push_error("WONDER upward_falls: the weir model is missing")
 	_water(host)
@@ -94,13 +100,13 @@ func _ground(x: float, z: float) -> float:
 
 
 func _site() -> void:
-	# nothing is cut from the ground (cut_y far above it): the site keeps the flora and the dress off. The house
+	# nothing but the house's plot is cut from the ground (cut_y far above it): the site keeps the flora and the dress off. The house
 	# at the west end, the weir, the pond's steps to the north, the pool to the south.
 	WorldLanes.register_site(NAME, Rect2(-319.5, -58.5, 18.0, 12.6), 0.6, 60.0)             # the steps and the cutwaters
 	# (30 Nov, the assets audit: these were world literals; the same rects, from the weir's own frame)
 	WorldLanes.register_site(NAME + "_weir", Rect2(CX - 19.4, ZC - 2.6, 34.0, 8.6), 0.6, 60.0)    # the crest, the wings, the pool's head
-	WorldLanes.register_site(NAME + "_house", Rect2(CX - 26.6, ZC - 0.4, 7.4, 6.6), 0.6, 60.0)    # the keeper's house
-	WorldLanes.register_site(NAME + "_gauge", Rect2(CX + 7.0, ZC + 10.0, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
+	WorldLanes.register_site(NAME + "_house", Rect2(CX - 26.6, ZC - 0.4, 7.4, 6.6), 0.6, 0.25)    # the keeper's house: the bank is cut to its doorstep (0.3; it stood 0.7 m deep in the turf)
+	WorldLanes.register_site(NAME + "_gauge", Rect2(CX + 1.3, ZC + 9.5, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
 	var who := PackedStringArray()
 	for p: Vector2 in [Vector2(-336.5, -39.5), Vector2(-295.9, ZC), Vector2(CX, -57.5), Vector2(CX, -36.5), Vector2(-296.0, -39.5)]:
 		who.append("%s path %.1f" % [p, RealmLayout.path_dist(p)])
@@ -138,7 +144,7 @@ func _water(host: Node3D) -> void:
 	Water.column(host, BOWL + Vector3.UP * 0.1)
 	var south := ZC - Y_S
 	Water.pool(host, Vector3(CX + 0.3, 0.66, south + 0.2), Vector2(15.0, 1.6), Vector2(CX, ZC + 11.0), south)
-	Water.pool(host, Vector3(CX + 0.3, 0.47, south + 9.0), Vector2(15.0, 17.2), Vector2(CX, ZC + 11.0), south)
+	Water.pool(host, Vector3(CX - 3.0, 0.47, south + 9.0), Vector2(21.0, 17.2), Vector2(CX, ZC + 11.0), south)
 	Water.particles(host, BOWL + Vector3.UP * 0.2, Vector3(CX + 2.0, 44.0, ZC + 11.0), Vector3(CX, 0.7, south + 4.0))
 	Water.lights(host, Vector3(CX, CREST, ZC + 1.0), Vector3(CX, 0.5, south + 5.0))
 	# a pale glow over the place, for the road: the sheet itself is lit by nothing and fades in fog
