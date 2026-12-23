@@ -65,6 +65,12 @@ static func worn(st: Dictionary) -> Dictionary:
 	return out
 
 
+## A legend that is the only one of its name in the satchel: neither the fire nor a trader takes it. A second copy they do.
+static func only_legend(p: Dictionary) -> bool:
+	var lg := String(p.get("legend", ""))
+	return lg != "" and (state().bag as Array).filter(func(q: Variant) -> bool: return q is Dictionary and String((q as Dictionary).get("legend", "")) == lg).size() < 2
+
+
 static func any_worn() -> bool:
 	return not worn(state()).is_empty()
 
@@ -107,8 +113,13 @@ static func contributions(st: Dictionary) -> Dictionary:
 	return {"mods": mods, "flags": flags}
 
 
+## The table before gear was folded in: what the oaths, rites and charms give by themselves (compare() asks it).
+static var _bare := {}
+
+
 ## Fold worn gear into a modifier table built by UpgradeDB.mods().
 static func apply(m: Dictionary) -> void:
+	_bare = m.duplicate()
 	fold(m, contributions(state()))
 
 
@@ -130,7 +141,7 @@ static func fold(m: Dictionary, c: Dictionary) -> void:
 
 ## What the behaviour flags are called in the panel.
 const FLAG_NAMES := {"rosary": "burning foes gather Marks", "hook": "the Tether Marks its whole chain",
-	"chalk": "hooks and darts lay 2 Marks", "tally": "Nova: 1.5 a Mark", "door": "Step: the Open Door",
+	"chalk": "hooks and darts lay 2 Marks", "tally": "Nova: 1.5 a Mark", "door": "Step recovers twice as fast and mends you",
 	"bramble": "the Ward roots in brambles", "jar": "the Shade lingers and bursts", "ferrule": "Step lands with a Mark",
 	"step_briar": "Step roots in brambles", "kill_spark": "a kill beside you hastens your spells", "ash_hunger": "a kill beside you gives more ash",
 	"peal_echo": "the Peal rings twice"}
@@ -221,6 +232,10 @@ static func piece_stats(p: Dictionary) -> Dictionary:
 	return out
 
 
+static func _flags_of(p: Dictionary) -> Array:
+	return (GearDB.LEGENDS.get(String(p.get("legend", "")), {}) as Dictionary).get("flags", [])
+
+
 ## What changes if `cand` is worn instead of `cur` ({} = the slot is empty): [[label, text, better]]
 ## (better: true green, false red). Also the item level and set-bonus changes.
 static func compare(cand: Dictionary, cur: Dictionary, st: Dictionary = {}) -> Array:
@@ -253,6 +268,16 @@ static func compare(cand: Dictionary, cur: Dictionary, st: Dictionary = {}) -> A
 	var dl := GearDB.item_level(cand) - (GearDB.item_level(cur) if not cur.is_empty() else 0)
 	if dl != 0:
 		out.push_front(["ilvl", "%+d item level" % dl, dl > 0])
+	# a legend's behaviour gained or lost (its numbers are in the lines above), unless an oath, a rite, a charm or another worn legend gives it anyway
+	var had := _flags_of(cur)
+	var has := _flags_of(cand)
+	var other: Array = []
+	for p: Dictionary in worn(st).values():
+		if String(p.get("slot", "")) != String(cand.get("slot", "")):
+			other.append_array(_flags_of(p))
+	for f: String in FLAG_NAMES:
+		if had.has(f) != has.has(f) and not other.has(f) and not bool(_bare.get(f, false)):
+			out.append(["flag", ("Gained: %s" if has.has(f) else "Lost: %s") % String(FLAG_NAMES[f]), has.has(f)])
 	# set bonuses woken or lost by the swap
 	if not st.is_empty():
 		var before := set_counts(st)

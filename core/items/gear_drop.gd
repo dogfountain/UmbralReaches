@@ -2,7 +2,8 @@ extends Node3D
 ## A piece of gear lying where it fell (gear_runtime.gd lays it): a thin shaft of light in the
 ## piece's rarity colour, tall for the rare ones, with a few motes rising. Walk through it (it drifts
 ## to you inside a few metres) and it goes in the satchel. A drop the world frees before you reach
-## it (an area streamed out, the night left) is kept anyway: gear is never lost. Load by path.
+## it (an area streamed out, the night left) is kept anyway: gear is never lost. A save lists what lies on the ground
+## (gear_runtime.gd ground()), so a quit before you reach it keeps it too. Load by path.
 
 const GearDB := preload("res://core/items/gear_db.gd")
 const TAKE_R := 1.3
@@ -116,6 +117,8 @@ func take() -> void:
 
 
 func _exit_tree() -> void:
+	if Travel.leaving or Travel.forced_title:
+		return                                    # the game or the run is closing: the save lists this piece, and the next Continue puts it in the satchel
 	if not _taken and not piece.is_empty():
 		_taken = true
 		var GearRuntime: GDScript = load("res://core/items/gear_runtime.gd")
