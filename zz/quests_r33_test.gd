@@ -311,9 +311,10 @@ func _slay_region() -> void:
 	Book.drop("road_clear")
 	Book.accept("unpaid_toll")
 	Book.advance("unpaid_toll", 2)             # past the trail and the bell-post's signs: the tollmen
-	runner.call("note_kill", "wretch", Vector2(-135.0, -58.5))
-	runner.call("note_kill", "tollman", Vector2(-135.0, -58.5))    # sheet 193: tollmen count where they stand (thornwood, henge)
-	ok(int(Book.q("unpaid_toll").get("n", 0)) == 1, "only tollmen count for the toll")
+	runner.call("note_kill", "wretch", Vector2(-228.0, -73.5))
+	ok(Book.step("unpaid_toll") == 2, "a wretch does not answer for the toll")
+	runner.call("note_kill", "tollman", Vector2(64.5, -25.5))      # one is asked for, wherever he rides: few stand, and none by the bell-post
+	ok(Book.step("unpaid_toll") == 3, "one tollman does, wherever he rides")
 	Book.drop("unpaid_toll")
 
 
