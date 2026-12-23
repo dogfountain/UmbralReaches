@@ -8,6 +8,7 @@ extends RefCounted
 
 const MERGE := 1.2               ## vertices this close are one node
 const TEE := 2.5                 ## a way's end this close to another way's segment joins it there
+const LEG := 12.0                ## a longer segment is cut into edges no longer than this: a camp beside a 90 m stretch condemns the part by it, not the whole
 
 var pts := PackedVector2Array()   ## full node -> position
 var adj: Array = []               ## full node -> Array of [other node, length]
@@ -25,12 +26,16 @@ func build(paths: Array) -> void:
 		var prev := -1
 		var pl: Array = path.pts
 		for k in pl.size():
-			var i := _node(pl[k] as Vector2)
-			if prev >= 0 and prev != i:
-				_link(prev, i)
-			prev = i
+			var q: Vector2 = pl[k]
+			var from: Vector2 = pl[maxi(k - 1, 0)]
+			var cuts := maxi(1, ceili(from.distance_to(q) / LEG))
+			for j in range(1, cuts + 1):
+				var i := _node(from.lerp(q, float(j) / float(cuts)))
+				if prev >= 0 and prev != i:
+					_link(prev, i)
+				prev = i
 			if k == 0 or k == pl.size() - 1:
-				ends.append(i)
+				ends.append(prev)
 	for e in ends:
 		if (adj[e] as Array).size() > 1:
 			continue
@@ -39,7 +44,7 @@ func build(paths: Array) -> void:
 		var ba := -1
 		var bb := -1
 		for a in pts.size():
-			if absf(pts[a].x - p.x) > 80.0 or absf(pts[a].y - p.y) > 80.0:
+			if absf(pts[a].x - p.x) > LEG + TEE or absf(pts[a].y - p.y) > LEG + TEE:
 				continue
 			for l: Array in adj[a]:
 				var b: int = l[0]
@@ -108,11 +113,24 @@ func mark_unsafe(spots: Array[Vector2], r: float) -> void:
 				continue
 			var mid := (pts[a] + pts[b]) * 0.5
 			for s in spots:
-				if absf(s.x - mid.x) > r + 40.0 or absf(s.y - mid.y) > r + 40.0:
+				if absf(s.x - mid.x) > r + LEG or absf(s.y - mid.y) > r + LEG:
 					continue
 				if Geometry2D.get_closest_point_to_segment(s, pts[a], pts[b]).distance_to(s) < r:
 					unsafe[_key(a, b)] = true
 					break
+
+
+## The nodes where a safe stretch of a way meets an unsafe one (after mark_unsafe): as far as anyone walks it.
+func dark_ends() -> Array[int]:
+	var out: Array[int] = []
+	for a in pts.size():
+		var safe := 0
+		for l: Array in adj[a]:
+			if not unsafe.has(_key(a, int(l[0]))):
+				safe += 1
+		if safe > 0 and safe < (adj[a] as Array).size():
+			out.append(a)
+	return out
 
 
 ## The full node nearest p (within max_d), or -1.

@@ -98,7 +98,8 @@ var _syl_vis := 0
 var _open := 0.0                              ## smoothed mouth opening 0..1
 var _vis := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
 var _closure := 0.0
-var _last_pulse := -10.0
+var _last_pulse := -10.0                    ## the last syllable of a real voice (babble leaves it: _babble)
+var _last_syl := -10.0                      ## ... and the last of either: a gap after it is a new phrase
 var _speak_left := 0.0
 var _word_t := 0.0
 var _word_len := 0.3
@@ -278,8 +279,9 @@ func shut_up() -> void:
 
 ## One syllable of voice: `length` seconds, `amp` 0..1 how wide, `stress` 0..1 (a stressed word lifts the brows and the hands).
 func pulse(length: float, amp := 0.7, stress := 0.3) -> void:
-	if _last_pulse < _t - 0.6:
+	if _last_syl < _t - 0.6:
 		_phrase_start()
+	_last_syl = _t
 	_last_pulse = _t
 	_syl_t = 0.0
 	_syl_len = clampf(length, 0.07, 0.4)
