@@ -198,7 +198,7 @@ static func own(node: Node) -> int:
 
 
 ## Drop scattered MultiMesh instances (grass, ferns, pebbles, caps, twigs) that stand inside a
-## registered site: nothing grows through a floor or a wall.
+## registered site: nothing grows through a floor or a wall. What it takes takes its collider along (_drop_solids).
 static func cull_scatter(root: Node, margin := 0.35) -> int:
 	if sites.is_empty():
 		return 0
@@ -218,6 +218,8 @@ static func cull_scatter(root: Node, margin := 0.35) -> int:
 			segs.append([a, b, float(l[2])])
 			seg_b.append(Rect2(a, Vector2.ZERO).expand(b).grow(float(l[2])))
 	var removed := 0
+	var solids := 0
+	var by_parent := {}                      # a batch's parent -> its solids by place (_solids_by_place), made when one of its batches is cut
 	for node in root.find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := node as MultiMeshInstance3D
 		var mm := mmi.multimesh
@@ -279,6 +281,7 @@ static func cull_scatter(root: Node, margin := 0.35) -> int:
 		var out := PackedFloat32Array()
 		var kept := 0
 		var first_cut := -1
+		var gone := PackedInt32Array()
 		for i in n:
 			var p2 := pos[i]
 			var cx := clampi(int(floorf((p2.x - g0.x) / cell)), 0, gw - 1)
@@ -287,8 +290,10 @@ static func cull_scatter(root: Node, margin := 0.35) -> int:
 			if cand == null or not _hits(cand as Array, segs, p2, reach[i]):
 				out.append_array(buf.slice(i * stride, i * stride + stride))
 				kept += 1
-			elif first_cut < 0:
-				first_cut = i
+			else:
+				gone.append(i)
+				if first_cut < 0:
+					first_cut = i
 		if kept == n:
 			continue
 		removed += n - kept
@@ -297,13 +302,68 @@ static func cull_scatter(root: Node, margin := 0.35) -> int:
 			# what a site's own batch lost (a batch it placed itself must be marked own()): one line per batch, the first site that took an instance
 			var st0 := site_at(pos[first_cut], 1.0)
 			print("CULL_SCATTER %d of %d from %s (site %s)" % [n - kept, n, cp, String(st0.get("name", "a lane"))])
+			solids += _drop_solids(mmi, gone, buf, stride, by_parent)
 		mm.instance_count = 0
 		mm.instance_count = kept
 		if kept > 0:
 			mm.buffer = out
 		if mm.has_meta("cpu_buffer"):
 			mm.set_meta("cpu_buffer", out)
+	if solids > 0:
+		print("CULL_SCATTER %d colliders went with what they belonged to" % solids)
 	return removed
+
+
+## The colliders of the instances `gone` that a batch lost (`buf` its buffer as it was): a rock cut out of a cave's way left its
+## solid behind, an invisible boulder on open grass. A batch whose placer named its body (meta `solids`, shape i or run i of the
+## body's `per` for instance i: PropSolids) loses those; else what stands exactly on the instance's origin beside the batch does: a
+## body of its own, or a shape in a shared one. Returns how many went.
+static func _drop_solids(mmi: MultiMeshInstance3D, gone: PackedInt32Array, buf: PackedFloat32Array, stride: int, by_parent: Dictionary) -> int:
+	var out: Array[Node] = []
+	var named: Variant = mmi.get_meta(&"solids") if mmi.has_meta(&"solids") else null
+	if named is StaticBody3D:
+		var per := int((named as Node).get_meta(&"per", 1))
+		for i in gone:
+			for k in range(i * per, mini((i + 1) * per, (named as Node).get_child_count())):
+				out.append((named as Node).get_child(k))
+		mmi.remove_meta(&"solids")                 # (its order no longer holds)
+	else:
+		var par := mmi.get_parent()
+		if not by_parent.has(par):
+			by_parent[par] = _solids_by_place(par)
+		var at: Dictionary = by_parent[par]
+		for i in gone:
+			var o := i * stride
+			var w := mmi.global_transform * Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
+			var k := Vector2i(roundi(w.x * 10.0), roundi(w.z * 10.0))
+			for e: Node3D in at.get(k, []):
+				if is_instance_valid(e) and e.global_position.y > w.y - 0.5 and e.global_position.y < w.y + 5.0:
+					out.append(e)
+	for e in out:
+		var body := e.get_parent()
+		e.free()
+		if body is StaticBody3D and body.get_child_count() == 0:
+			body.free()
+	return out.size()
+
+
+## The static bodies directly under `par` by where they stand, to the 10 cm on the ground: a body with a place of its own by its
+## origin, one that holds many things' shapes (at its parent's origin) by each shape's.
+static func _solids_by_place(par: Node) -> Dictionary:
+	var out := {}
+	for b in par.get_children():
+		var body := b as StaticBody3D
+		if body == null:
+			continue
+		var each: Array = body.get_children() if body.position.is_zero_approx() else [body]
+		for e: Node in each:
+			if e is Node3D:
+				var p := (e as Node3D).global_position
+				var k := Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))
+				if not out.has(k):
+					out[k] = []
+				(out[k] as Array).append(e)
+	return out
 
 
 ## XZ bounds of a site's footprint (site_floor's shapes, ungrown).
