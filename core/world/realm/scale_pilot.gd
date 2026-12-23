@@ -37,7 +37,7 @@ const ARCH := {
 	# the stables turn about (they open west now, onto the ground south of the square): the old plot's south end, half as
 	# long again, ran into the siege earthwork's ditch and the whole building sat a metre down in it
 	"stables": {"at": Vector2(-279.5, 113.0), "s": 1.45, "h": 3.4, "yaw": -PI * 0.5, "flip": true},
-	"watch_hut": {"at": Vector2(-338.0, 79.0), "s": 1.5, "h": 3.0, "door_h": 2.7, "door_w": 1.5},
+	"watch_hut": {"at": Vector2(-338.0, 74.0), "s": 1.5, "h": 3.0, "door_h": 2.7, "door_w": 1.5},
 	"mill_house": {"at": Vector2(-323.86, 75.7), "s": 1.45},         # the mill's levelled pad (MILL_AT + the house's -14.5 * MILL)
 }
 ## The old plots (BLD at / size / yaw as built before the pilot): what xz() maps from.
@@ -198,7 +198,7 @@ static func dir(at: Vector2, d: Vector2) -> Vector2:
 ## hand: a doorstep clear of a longer eave, a lamp moved off a stall, the notice board's new place.
 const HW := {
 	"hw_maud": {"old": Vector2(-17.0, 42.0), "at": Vector2(-20.5, 44.0), "s": 1.45, "half": Vector2(3.3, 2.5)},
-	"hw_reed": {"old": Vector2(22.0, 42.0), "at": Vector2(22.0, 42.0), "s": 1.45, "half": Vector2(3.2, 2.5)},
+	"hw_reed": {"old": Vector2(22.0, 42.0), "at": Vector2(22.0, 45.0), "s": 1.45, "half": Vector2(3.2, 2.5)},       # (3 m south of its old plot: its front steps ran into the Keg's back wall)
 	"hw_south": {"old": Vector2(-15.0, 64.0), "at": Vector2(-17.5, 69.0), "s": 1.45, "half": Vector2(3.0, 2.4)},       # (2.5 m west: necropolis_way's meander brushed its east eave at -15)
 	"hw_harrow": {"old": Vector2(-19.0, 13.0), "at": Vector2(-17.0, 11.5), "s": 1.4, "half": Vector2(3.1, 2.4)},
 	"hw_cobb": {"old": Vector2(-33.0, 37.5), "at": Vector2(-33.0, 37.5), "s": 1.4, "half": Vector2(3.5, 2.7)},
@@ -317,13 +317,14 @@ const DERRICKS := [Vector3(332.0, 207.5, PI), Vector3(352.0, 207.5, PI), Vector3
 const DERRICK_OLD := [Vector3(337.0, 231.5, PI * 0.5), Vector3(337.0, 241.5, PI * 0.5), Vector3(355.0, 241.5, PI * 1.5)]
 const DERRICK_K := 1.3
 ## The salt sheds (x, z, yaw): doors toward the Road (the west one) and the forecourt's south (the east one).
-const WORKS_SHEDS := [Vector3(301.0, 187.0, PI * 0.5), Vector3(349.0, 250.0, -PI * 0.5)]
+## (The east one stands 4.5 m off the pump tower's base with its porch out; its door is the full 4.6 m clear.)
+const WORKS_SHEDS := [Vector3(301.0, 187.0, PI * 0.5), Vector3(355.5, 250.0, -PI * 0.5)]
 ## Placed things (kind = a mesh of r37e_works.glb): [x, z, yaw].
 const WORKS_PROPS := {
-	"Salt_Cart": [Vector3(328.0, 216.5, -0.4), Vector3(330.0, 233.5, 0.5), Vector3(313.0, 255.5, 1.9)],
+	"Salt_Cart": [Vector3(328.0, 216.5, -0.4), Vector3(330.0, 233.5, 0.5), Vector3(311.0, 256.0, 1.9)],
 	"Sledge": [Vector3(332.0, 225.5, 1.8), Vector3(309.5, 180.0, 0.3)],
-	"Block_Stack": [Vector3(334.2, 214.0, PI * 0.5), Vector3(334.2, 228.5, PI * 0.5), Vector3(337.0, 258.0, 0.0)],
-	"Salt_Mound": [Vector3(353.0, 219.5, 0.4), Vector3(353.5, 233.5, 2.0), Vector3(288.0, 187.5, 0.5), Vector3(356.0, 243.5, 1.0)],
+	"Block_Stack": [Vector3(334.2, 214.0, PI * 0.5), Vector3(334.2, 228.5, PI * 0.5), Vector3(337.4, 257.0, 0.0)],
+	"Salt_Mound": [Vector3(354.0, 219.3, 0.4), Vector3(353.5, 233.5, 2.0), Vector3(287.3, 187.5, 0.5)],
 	"Salt_Bin": [Vector3(342.0, 240.5, PI)],
 	"Drying_Rack": [Vector3(311.3, 204.5, PI * 0.5), Vector3(311.3, 218.5, PI * 0.5), Vector3(311.3, 232.5, PI * 0.5),
 		Vector3(284.0, 250.5, 0.0), Vector3(297.5, 250.5, 0.0), Vector3(284.0, 256.5, 0.0), Vector3(297.5, 256.5, 0.0)],

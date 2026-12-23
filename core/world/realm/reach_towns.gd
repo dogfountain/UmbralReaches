@@ -20,6 +20,7 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const Footing := preload("res://core/world/footing.gd")
+const Walks := preload("res://core/life/village/village_reach_towns.gd")
 
 const WATER := -0.9                 ## the fen's water line (RealmLand.WATER_Y): Reedholm's decks hang from it
 const WALK_STEP_RUN := 3.0          ## RH_WalkStep's run from the walk down to the bank
@@ -111,10 +112,9 @@ static func reserve(root: Node) -> void:
 		Flora.tree_clear.append([c[0] as Vector2, float(c[1])])
 	# the townsfolk's walks that leave the town's disc (Fallowmere's strips, out to the scarecrows): no tree on them
 	# (one stood in the far strips' gap, and then, re-rolled, on the strips: Dilly could not reach her scarecrows)
-	var walks := preload("res://core/life/village/village_reach_towns.gd")
-	for e: Array in walks.EDGES:
-		var a: Vector2 = walks.NODES.get(e[0], Vector2.INF)
-		var b: Vector2 = walks.NODES.get(e[1], Vector2.INF)
+	for e: Array in Walks.EDGES:
+		var a: Vector2 = Walks.NODES.get(e[0], Vector2.INF)
+		var b: Vector2 = Walks.NODES.get(e[1], Vector2.INF)
 		if a == Vector2.INF or b == Vector2.INF:
 			continue
 		var n := maxi(1, ceili(a.distance_to(b) / 3.0))
@@ -412,7 +412,7 @@ static func _stilt_y(space: PhysicsDirectSpaceState3D, kind: String, at: Vector2
 	var ul := _under(space, kind, at, yaw)
 	match kind:
 		"RH_Punt":
-			return maxf(WATER, ul.y) - 0.15
+			return WATER - 0.15 if ul.y < WATER - 0.1 else ul.y + 0.05      # afloat, or drawn up on the bank (sunk like a floating one, turf filled it)
 		"RH_Bridge":
 			return maxf(Land.water_y_at(at.x, at.y), WATER)
 		"RH_Landing":
@@ -515,8 +515,20 @@ static func _fields(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3
 			var q := c + Vector2(lerpf(-half.x, half.x, (i + 0.5) / float(cnt)) + rng.randf_range(-0.6, 0.6), rng.randf_range(-half.y, half.y))
 			if RealmLayout.path_dist(q) < 2.0 or Land.in_water(q.x, q.y) or _near_camp(q, 12.0):
 				continue
-			sx.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.85, 1.1)), Vector3(q.x, RealmLayout.ground(space, q.x, q.y) - 0.05, q.y)))
+			var st := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.85, 1.1)), Vector3(q.x, RealmLayout.ground(space, q.x, q.y) - 0.05, q.y))
+			if _walk_dist(q) < 1.2:
+				continue                        # (a stook is solid: none on the farm people's walks)
+			sx.append(st)
+			_cols(shapes, "FM_Stook", st)
 	_multi(host, "Stooks", "FM_Stook", sx, 90.0, false)
+
+
+## Distance from p to the nearest of the townsfolk's walks.
+static func _walk_dist(p: Vector2) -> float:
+	var best := INF
+	for e: Array in Walks.EDGES:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Walks.NODES[e[0]] as Vector2, Walks.NODES[e[1]] as Vector2)))
+	return best
 
 
 static func _near_camp(p: Vector2, r: float) -> bool:
@@ -555,30 +567,30 @@ static func _multi(host: Node3D, nm: String, part: String, xfs: Array, view_end:
 ## jetty lamps ("LAMPS LIT AT THE JETTY"), the watch's lanterns at Lastlight's gates. The rest the wanderer kindles.
 const LAMPS := [
 	# Reedholm: on the landing's deck, at the bridge, on the decks' fronts
-	{"id": "rh_jetty_a", "look": "post", "x": -478.6, "z": 433.5, "top": true, "wet": true, "kept": true, "face": PI * 0.5},
-	{"id": "rh_jetty_b", "look": "post", "x": -483.6, "z": 433.7, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
-	{"id": "rh_jetty_c", "look": "post", "x": -483.6, "z": 442.5, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
-	{"id": "rh_ford_post", "look": "post", "x": -453.0, "z": 437.5, "wet": true, "face": "road"},
+	{"id": "rh_jetty_a", "look": "post", "x": -487.4, "z": 442.9, "top": true, "wet": true, "kept": true, "face": PI * 0.5},
+	{"id": "rh_jetty_b", "look": "post", "x": -492.4, "z": 443.1, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
+	{"id": "rh_jetty_c", "look": "post", "x": -492.4, "z": 451.9, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
+	{"id": "rh_ford_post", "look": "post", "x": -453.4, "z": 435.6, "wet": true, "face": "road"},
 	{"id": "rh_hall_lamp", "look": "post", "x": -463.0, "z": 405.5, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_house_lamp", "look": "post", "x": -463.2, "z": 421.1, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_long_lamp", "look": "post", "x": -460.0, "z": 389.5, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_smoke_lamp", "look": "post", "x": -479.6, "z": 416.7, "face": PI * 0.5},
-	# Fallowmere: the barn's porch, the farmhouse door, the green, the cottages
+	# Fallowmere: the barn's porch, the farmhouse door, the green, the cottages (a hung lamp is on the wall between door and window)
 	{"id": "fm_barn_l", "look": "hang", "x": -247.2, "z": 423.8, "mode": "wall", "dir": Vector2(0, -1), "h": 3.2},
-	{"id": "fm_house_lamp", "look": "hang", "x": -239.4, "z": 435.9, "mode": "wall", "dir": Vector2(0, 1), "h": 2.6},
+	{"id": "fm_house_lamp", "look": "hang", "x": -240.7, "z": 435.9, "mode": "wall", "dir": Vector2(0, 1), "h": 2.6},
 	{"id": "fm_green_post", "look": "post", "x": -218.4, "z": 418.1, "face": PI * 0.75},
-	{"id": "fm_cot_a_lamp", "look": "hang", "x": -207.6, "z": 421.3, "mode": "wall", "dir": Vector2(0, -1), "h": 2.4},
-	{"id": "fm_cot_b_lamp", "look": "hang", "x": -202.6, "z": 444.7, "mode": "wall", "dir": Vector2(0, 1), "h": 2.4},
+	{"id": "fm_cot_a_lamp", "look": "hang", "x": -208.8, "z": 421.3, "mode": "wall", "dir": Vector2(0, -1), "h": 2.4},
+	{"id": "fm_cot_b_lamp", "look": "hang", "x": -201.2, "z": 444.7, "mode": "wall", "dir": Vector2(0, 1), "h": 2.4},
 	# Lastlight: the road gate's brackets, the watch's lanterns at the shut gate, the inn, the tower door, the platform
 	{"id": "ll_gate_w_n", "look": "hang", "x": 446.65, "z": 77.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_gate_w_s", "look": "hang", "x": 446.65, "z": 84.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_east_n", "look": "post", "x": 509.85, "z": 70.45, "kept": true, "face": -PI * 0.5},
 	{"id": "ll_east_s", "look": "post", "x": 509.85, "z": 83.0, "kept": true, "face": -PI * 0.5},
-	{"id": "ll_inn_l", "look": "hang", "x": 483.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
-	{"id": "ll_inn_r", "look": "hang", "x": 490.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
+	{"id": "ll_inn_l", "look": "hang", "x": 483.5, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
+	{"id": "ll_inn_r", "look": "hang", "x": 492.25, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_tower_door", "look": "hang", "x": 504.25, "z": 61.05, "mode": "wall", "dir": Vector2(0, -1), "h": 3.0},
 	{"id": "ll_watch_cresset", "look": "cresset", "x": 493.05, "z": 85.05, "top": true, "kept": true, "face": 0.0},
-	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 78.9, "face": "road"},
+	{"id": "ll_stable_lamp", "look": "post", "x": 478.6, "z": 81.3, "face": "road"},
 ]
 
 
