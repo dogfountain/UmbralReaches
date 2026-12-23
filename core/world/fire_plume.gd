@@ -1,8 +1,8 @@
 extends MeshInstance3D
 ## A fire's far read (polish, 21 Nov: Hearthward's fire at 230 m was a tiny warm dot): a soft column of lit smoke standing over a
 ## lit brazier, warm from below, thin and tall, fading out towards the top. Unshaded additive card turning about the vertical
-## (no light, no shadow, no fog), clear within 35 m (the fire's own flames and light take over) and full from 90 m. Hidden while the
-## brazier is unlit, and while the camera is within NEAR_CUT of it. Load by path (no class_name).
+## (no light, no shadow, no fog), clear within 35 m (the fire's own flames and light take over) and full from 90 m, gone again by FAR_CUT. Hidden
+## while the brazier is unlit, and while the camera is within NEAR_CUT or past FAR_CUT of it. Load by path (no class_name).
 
 const H := 90.0
 const W := 26.0
@@ -10,6 +10,8 @@ const W := 26.0
 ## from it) the 26 x 90 m additive card stood across a third of the screen running two noise stacks a pixel for nothing (perf
 ## regression, 21 Nov). Hidden there (no fade: there is nothing to fade).
 const NEAR_CUT := 34.0
+## The shader's fade out ends here: short of the camera's far plane (FarDetail.VIEW_FAR, 420 m), which cut the column off at full strength.
+const FAR_CUT := 410.0
 const SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec3 warm : source_color = vec3(1.0, 0.52, 0.10);
@@ -61,7 +63,7 @@ void fragment() {
 	float glow = mix(0.55, 1.35, lit);
 	vec3 to_cam = CAMERA_POSITION_WORLD - NODE_POSITION_WORLD;
 	float dist = length(to_cam);
-	float near = smoothstep(35.0, 90.0, dist) * (1.0 - smoothstep(420.0, 560.0, dist));
+	float near = smoothstep(35.0, 90.0, dist) * (1.0 - smoothstep(320.0, 410.0, dist));
 	// seen from above the upright card is a strip lying on the roofs: it goes as the eye climbs over the fire (whole to ~22 degrees,
 	// gone by ~40)
 	float over = 1.0 - smoothstep(0.37, 0.64, to_cam.y / max(dist, 1.0));
@@ -94,7 +96,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if brazier != null and is_instance_valid(brazier):
 		var cam := get_viewport().get_camera_3d()
-		var shown := bool(brazier.get("lit")) and (cam == null or cam.global_position.distance_squared_to(global_position) > NEAR_CUT * NEAR_CUT)
+		var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 10000.0
+		var shown := bool(brazier.get("lit")) and d2 > NEAR_CUT * NEAR_CUT and d2 < FAR_CUT * FAR_CUT
 		if visible != shown:
 			visible = shown
 		if not _said:
