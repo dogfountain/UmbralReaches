@@ -54,6 +54,11 @@ def sec(s, f):
     return (ww(s) * (0.16 + 0.84 * f ** 0.6), f * gun(s))
 
 
+def half_at(s, y):
+    """The hull's half width at height y over the keel, at station s."""
+    return sec(s, min(y / gun(s), 1.0))[0]
+
+
 def yd(s):
     return 0.78 * gun(s)
 
@@ -226,7 +231,7 @@ def deck(P, Pc, Pw):
     # the hold: its floor, the stair down, casks
     for i in range(3, N - 3):
         sa, sb = -1.0 + 2.0 * i / N, -1.0 + 2.0 * (i + 1) / N
-        wd = sec((sa + sb) * 0.5, 0.22)[0] - 0.1
+        wd = min(half_at(sa, 1.08), half_at(sb, 1.08)) - 0.1      # at the boards' lower edge and the narrow end
         cen = Vector((0, 1.2, (sa + sb) * 0.5 * HALF_LEN))
         gbox(Pc, "col", cen, (wd * 2.0, 0.24, 2.0 * HALF_LEN / N + 0.05))
         n = max(2, int(wd * 2.0 / 0.3))
@@ -238,7 +243,7 @@ def deck(P, Pc, Pw):
     stairs_col(Pc, lo, hi, 2.0)
     for i in range(6):
         bz = -6.0 - 2.2 * i if i < 3 else 6.0 + 2.2 * (i - 3)
-        bxx = -2.6 if i % 2 == 0 else 2.6
+        bxx = (-1.0 if i % 2 == 0 else 1.0) * (half_at(bz / HALF_LEN, 1.35) - 0.75)      # clear of the planking
         cask(P, Vector((bxx, 1.35, bz)), 1.4, 0.62)
         L.cyl(Pc, "col", B((bxx, 1.35, bz)), B((bxx, 2.75, bz)), 0.62, seg=8)
     # bulwark stanchions and the cap rail along both sides (the breach left open)
