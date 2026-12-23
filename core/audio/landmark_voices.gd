@@ -38,6 +38,7 @@ var stage: Node
 var _t := 0.0
 var _hosts: Array = []              ## [host, bed, centre]
 var _scan_t := 0.0
+var _counted := -1                   ## size of the world_poi group the list was made from (-1: make it again)
 var _live := {}                     ## host instance id -> AudioStreamPlayer3D
 
 
@@ -208,6 +209,10 @@ func _process(dt: float) -> void:
 
 ## Find the landmarks (the group is filled at build time) and where each stands.
 func _rescan() -> void:
+	var count := get_tree().get_node_count_in_group(&"world_poi")
+	if count == _counted:
+		return                                  # (landmarks do not move: walked again only when one has come or gone)
+	_counted = count
 	_hosts.clear()
 	for n: Node in get_tree().get_nodes_in_group("world_poi"):
 		if not n.has_meta("wonder"):
@@ -221,3 +226,5 @@ func _rescan() -> void:
 			continue
 		if n.has_meta("centre"):                       # (set as its kit is committed; one still building is heard at the next scan)
 			_hosts.append([n, bed, n.get_meta("centre")])
+		else:
+			_counted = -1

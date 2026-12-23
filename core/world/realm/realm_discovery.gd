@@ -52,6 +52,7 @@ var _clock := 0.0
 var _last_named := {}                    ## id -> _clock when its name was last shown
 var _spots: Array[Dictionary] = []       ## runtime subzones: {id, name, line, c (Vector2), r} or seg/rect
 var _spots_t := 0.0
+var _counted := -1                        ## size of world_poi the spots were made from on the built Realm (-1: make them again)
 var _by_id := {}                          ## id -> its spot (SUBZONES and _spots), built on the first `_spot` after _spots changes (MAP-28)
 var _last_any := -1000.0                 ## _clock when any place was last named
 var _hold: Array[Dictionary] = []        ## banners waiting for the text director's lane: {method, name, line, fresh}
@@ -82,7 +83,8 @@ func _process(delta: float) -> void:
 	_spots_t -= TICK
 	if _spots_t <= 0.0:
 		_spots_t = 10.0
-		_collect_spots()
+		if get_tree().get_node_count_in_group(&"world_poi") != _counted:
+			_collect_spots()                  # (places do not move: once the Realm is up, only when one has come or gone)
 	visit(p.global_position)
 
 
@@ -288,8 +290,11 @@ func _music() -> Node:
 func _collect_spots() -> void:
 	_spots.clear()
 	_by_id.clear()
+	var built := get_parent() != null and get_parent().has_meta(&"realm_done")
+	_counted = get_tree().get_node_count_in_group(&"world_poi") if built else -1
 	for n in get_tree().get_nodes_in_group("world_poi"):
 		if not n.has_meta("centre"):
+			_counted = -1
 			continue
 		var c: Vector3 = n.get_meta("centre")
 		var poi := String(n.get_meta("poi", ""))
