@@ -1,18 +1,34 @@
 extends Node
 ## The wanderer audit's fixes that can be read without a world (fix 04, 30 Nov): the pad layout (every combat verb on a
 ## button, the menus on the View hold as chords that never clash with the plain buttons), power reaching the staff and
-## the stock spells, the plain bolt's burst a share, the learned spells' own poses, the Step's recovery floor.
+## the stock spells, the plain bolt's burst a share, the learned spells' own poses, the Step's recovery floor; what a
+## spend of Resonance costs and gives back, who freezes and how often, the relics' round.
 ##   HOME=<scratch> godot --headless --path . res://zz/wanderer_power_test.tscn
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffArts := preload("res://core/player/staff_arts.gd")
 const Spec := preload("res://core/player/wanderer_clip_spec.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 var bad := 0
+
+
+## A wanderer with only what a mend touches.
+class Hurt extends Node3D:
+	var wounds := 50.0
+	func mend(n: float) -> void: wounds -= n
+
+
+class Great extends Node3D:
+	var boss := true
 
 
 func _ready() -> void:
 	_pad()
 	_power()
 	_poses()
+	_spend()
+	_ice()
+	_relics()
 	print("WANDERER done bad=%d" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -85,6 +101,56 @@ func _poses() -> void:
 		_ok(Spec.CASTS.has(id), "%s has a cast pose of its own" % id)
 	var only := {&"cast_nova": Animation.new(), &"cast_lance": Animation.new(), &"strike_a": Animation.new()}
 	_ok(Spec.pick(only, &"cast_peal") == only[&"cast_nova"] and Spec.pick(only, &"cast_storm") == only[&"cast_lance"], "a spell with no clip yet borrows the nearest by its own name")
+
+
+## Tapping the Lance between bolts was four times the held bolt and healed faster than most fights hurt.
+func _spend() -> void:
+	var lance := SkillLance.new()
+	_ok(SkillBook.spends(lance, 5, 0.09) == 1 and SkillBook.spends(lance, 5, 1.0) == 5 and SkillBook.spends(lance, 2, 1.0) == 2, "a tapped Lance spends one Resonance, a full charge all")
+	_ok(SkillBook.spends(SkillNova.new(), 4, 0.0) == 4 and SkillBook.spends(SkillBolt.new(), 4, 0.0) == 0, "the Nova spends all, the bolt none")
+	_ok(SkillLance.DMG_TAP <= MagicBolt.HIT_DMG, "a tap strikes no harder than a bolt")
+	var cs: Node = CombatState.new()
+	var w := Hurt.new()
+	cs.player = w
+	cs.owe(5)
+	_ok(w.wounds == 50.0, "a big spend mends nothing until it strikes")
+	cs._pay()
+	var once := w.wounds
+	_ok(is_equal_approx(once, 50.0 - 5.0 * CombatState.RES_MEND), "then %.1f Wounds" % (50.0 - once))
+	cs.owe(5)
+	cs._pay()
+	_ok(w.wounds == once, "and not again for %.1f s" % CombatState.MEND_CD)
+	cs._mend_cd = 0.0
+	cs.owe(1)
+	cs._pay()
+	_ok(w.wounds == once, "a tap's one stack never mends")
+	cs.free()
+	w.free()
+
+
+func _ice() -> void:
+	var fresh := {"numb": 0.0, "froze": 0}
+	var great := Great.new()
+	var foe := Node3D.new()
+	_ok(Afflict._freeze_at(great, fresh) == 0, "a great one never freezes")
+	_ok(Afflict._freeze_at(foe, fresh) == Afflict.FREEZE_AT and Afflict._freeze_at(foe, {"numb": 1.0, "froze": 1}) == Afflict.FREEZE_AT * 2, "a lesser foe takes twice the chills the second time")
+	_ok(Afflict.FREEZE_TIME > SkillLance.new().max_charge + 10.0 / SkillLance.SPEED.y + 0.25, "the ice outlasts a full Lance thrown at it from ten metres")
+	great.free()
+	foe.free()
+
+
+func _relics() -> void:
+	var was := Travel.relics.duplicate()
+	for id: String in Reliquary.VARIANTS:
+		Travel.relics.erase(id)
+		var seen: Array[StringName] = []
+		for i in 3:
+			var v := Reliquary.next_variant(id)
+			seen.append(v)
+			Travel.relics[id] = v
+		_ok(seen[0] != &"" and seen[1] != &"" and seen[0] != seen[1] and seen[2] == &"" and Reliquary.next_variant(id) == seen[0] and Reliquary.words(id, &"") != "",
+			"relic %s goes round: %s, %s, quiet" % [id, seen[0], seen[1]])
+	Travel.relics = was
 
 
 func _ok(cond: bool, what: String) -> void:
