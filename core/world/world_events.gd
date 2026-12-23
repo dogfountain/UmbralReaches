@@ -48,6 +48,10 @@ var ring := RING                        ## this surge's RING (its site's "r")
 var wave := 0
 var _fought := false                   ## a wave of this surge put a foe on the ground
 var foes: Array = []                    ## Enemy (may hold freed ones until pruned)
+var _queue: Array[Array] = []           ## the rest of a wave: [kind, spot, tier], raised one a tick (five in one was a hitch)
+var _left: Array = []                   ## a lost surge's foes, unmade once the wanderer is far from them
+const LEFT_MAX := 5
+const SHED_R := 90.0
 var clock := 0.0                        ## seconds until the next event (idle) / left to answer (warn)
 var events_run := 0                     ## tests
 var auto := true                        ## tests switch the timer off
@@ -120,6 +124,9 @@ func _process(_delta: float) -> void:
 
 ## The surge's clock, in the physics window (physics runs on its own thread: its sites and waves ray the ground).
 func _physics_process(delta: float) -> void:
+	if not _queue.is_empty():
+		var q: Array = _queue.pop_front()
+		_raise(String(q[0]), q[1], int(q[2]))
 	if not _sites_kept and get_parent() != null and get_parent().has_meta("realm_done"):
 		_sites_kept = true
 		sites()                              # keep the sites' ground for a call from outside the window (a test, the map)
@@ -131,6 +138,7 @@ func _physics_process(delta: float) -> void:
 	if p == null:
 		return
 	var pp := p.global_position
+	_shed(pp)
 	match phase:
 		"idle":
 			if not auto:
@@ -157,7 +165,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_away = 0.0
 			_wave_t -= 0.5
-			if foes.is_empty() or (_wave_t <= 0.0 and wave < WAVES):
+			if _queue.is_empty() and (foes.is_empty() or (_wave_t <= 0.0 and wave < WAVES)):
 				if wave >= WAVES:
 					_end("won" if _fought else "faded")      # (three waves that found no ground to stand on paid the ash with no fight)
 				else:
@@ -165,6 +173,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _quiet_time() -> bool:
+	if not bool((Travel.story.get("flags", {}) as Dictionary).get("met_keep", false)):
+		return false                       # not before a new player has met the keep
 	if Player.boss_fight_active(get_tree()):
 		return false
 	var enc := get_parent().get_node_or_null("Encounters") if get_parent() else null
@@ -205,6 +215,8 @@ func start_event(site_id: String) -> bool:
 			at = s.at
 			ring = float(s.get("r", RING))
 			phase = "warn"
+			_held.clear()
+			_queue.clear()
 			clock = CALL_FOR
 			wave = 0
 			_fought = false
@@ -227,6 +239,7 @@ func arrive() -> void:
 	if phase != "warn":
 		return
 	phase = "active"
+	_held.clear()                          # the call is answered: a banner still waiting is stale
 	Events.world_event.emit(event_id(), "start", at)
 	Events.toast.emit("The surge breaks open. Hold the ground until it is spent.")
 	_spawn_wave()
@@ -237,9 +250,7 @@ func win_now() -> void:
 	if phase == "idle":
 		return
 	for e in foes:
-		if is_instance_valid(e):
-			(e as Node).remove_from_group(Groups.ENEMY)
-			(e as Node).queue_free()
+		_unmake(e)
 	foes.clear()
 	wave = WAVES
 	_end("won")
@@ -273,15 +284,40 @@ func _spawn_wave() -> void:
 		# late in the search the light may be bent, never the ground rules (water, a lip, a rock, a town)
 		if enc and enc.has_method("spot_ok") and not bool(enc.call("spot_ok", spot, true)) and (i < want * 4 or not SpawnRules.ok(space, spot, {"ways": false})):
 			continue
-		var e := _make(String(pool[(made + wave) % pool.size()]), spot, tier)
-		if e:
-			foes.append(e)
-			made += 1
-			_fought = true
+		var kind := String(pool[(made + wave) % pool.size()])
+		if made == 0:
+			_raise(kind, spot, tier)
+		else:
+			_queue.append([kind, spot, tier])
+		made += 1
 	if _pillar:
 		var k := 1.0 - 0.22 * float(wave)
 		create_tween().tween_property(_pillar, "scale", Vector3(k, 1.0, k), 0.8)
 	Events.world_event.emit(event_id(), "wave", at)
+
+
+func _raise(kind: String, spot: Vector3, tier: int) -> void:
+	var e := _make(kind, spot, tier)
+	if e:
+		foes.append(e)
+		_fought = true
+
+
+func _unmake(e: Variant) -> void:
+	if is_instance_valid(e):
+		(e as Node).remove_from_group(Groups.ENEMY)
+		(e as Node).queue_free()
+
+
+## A lost surge's foes: gone once far behind, and never more than LEFT_MAX of them for the night.
+func _shed(pp: Vector3) -> void:
+	for i in range(_left.size() - 1, -1, -1):
+		var e: Variant = _left[i]
+		if not is_instance_valid(e) or not (e as Enemy).is_alive():
+			_left.remove_at(i)
+		elif i < _left.size() - LEFT_MAX or _flat(pp, (e as Enemy).global_position) > SHED_R:
+			_unmake(e)
+			_left.remove_at(i)
 
 
 func _make(kind: String, spot: Vector3, tier: int) -> Enemy:
@@ -323,6 +359,8 @@ func _end(how: String) -> void:
 	var id := event_id()
 	phase = "idle"
 	clock = _rng.randf_range(EVERY.x, EVERY.y)
+	_held.clear()                          # no call outlives its surge
+	_queue.clear()
 	match how:
 		"won":
 			var st := Travel.system_state(SID)
@@ -343,6 +381,7 @@ func _end(how: String) -> void:
 			for e in foes:
 				if is_instance_valid(e):
 					(e as Enemy).set("hunt_leash", 14.0)
+					_left.append(e)
 			Events.toast.emit("The surge at %s spills into the night." % _bare(was))
 		"faded":
 			Events.toast.emit("The Gloom at %s sinks back into the ground, unbroken." % _bare(was))
