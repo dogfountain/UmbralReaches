@@ -431,7 +431,8 @@ const CONV := {
 		"meet2": {"say": "Agathe. I was a sister of the Order. I kept this field. I still turn the stones to face the mountain, when they move. My back is not what it was.", "do": "met:agathe", "next": "hub"},
 		"hub": {"say_if": [
 			["qd:name_on_roll", "Ione Marsh's mother is in the Tally now, or a line is, or a name. I have not looked. It is hers to look at, not mine. The Ninth came late, and I have left a page for them all the same."],
-			["qat:name_on_roll:1", "The Ninth Company? Thirty-three, late, and no stone for any of them. I have the page. It is yours to carry to a child who has been waiting for it. Take it gently. It is the only one."],
+			["qat:name_on_roll:1", "The Ninth Company? Thirty-three, late, and no stone for any of them. I have the page. It is yours to carry to a child who has been waiting for it. Take it gently. It is the only one.", "qa:name_on_roll"],
+			["qat:name_on_roll:2", "It is in the roll, by my fire. Take it out yourself. My hands shake, and there is only the one."],
 			["qp:bell_necropolis:rung", "The ranks lay down after the one stroke. All of them. I walk the field now and nobody turns to look at the mountain."],
 			["qp:bell_necropolis:carried", "The Passing Bell's tongue is at the Keg. Let it pass him by. He's earned that much from it."],
 			["qp:field_ranks:gate,qd:still_climbing", "The ones who came down stand with their backs to the mountain now, and their faces to the gate. I counted forty-one. They are waiting to be let in, not up. I've told them they may."],

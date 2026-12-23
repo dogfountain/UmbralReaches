@@ -4,6 +4,7 @@ extends RefCounted
 ## came down not quite hollow, like the wanderer, and has been walking toward a bell ever since. He is five cast entries with one rig, each
 ## present only while the task `last_ringer` is at his step (VState.test over `qat:`), so he is never in two places and always where the task
 ## says. Walk islands, no camps: he carries his own fire. Voices are babble. Data only. No class_name.
+## The step moves on with the first line of his `hub` (its third element, qa:), so a save that met him before that line existed moves on too.
 ##   iorweth_1  the Pilgrims' Road east of Hearthward        before the task (the third act, when the east is open): asks the way to a bell
 ##   iorweth_2  the Kindlers' Yard gate                        step 0: remembers ringing
 ##   iorweth_3  the Spire's foot, by the shut-out bell        steps 2-4: the bell he could not ring
@@ -80,7 +81,8 @@ const CONV := {
 		"meet": {"say": "Here. I knew this gate. I came down the Stair and this was the first gate I knew.", "next": "meet2"},
 		"meet2": {"say": "There was a rope round my waist when I came down. I do not know why I kept it. A ringer keeps his rope. That is the rule, I think. I was a ringer.", "do": "met:iorweth_2", "next": "hub"},
 		"hub": {"say_if": [
-			["", "The graves in this yard are very tidy. I should like to be tidy. I am not, yet."]], "choices": [
+			["qat:last_ringer:0", "The graves in this yard are very tidy. I should like to be tidy. I am not, yet.", "qa:last_ringer"],
+			["", "There is a rope on the stake by the gate. Read it for me, would you? I find I would rather look at the road."]], "choices": [
 			{"text": "Who are you?", "to": "who", "once": true},
 			{"text": "Goodbye.", "to": ""},
 		]},
@@ -90,7 +92,9 @@ const CONV := {
 		"meet": {"say": "A bell, at the foot of a lamp. Facing the dark. I know that bell. I have never touched it.", "next": "meet2"},
 		"meet2": {"say": "It was cast for the country the Order shut out. I did not know that when I rang my own. I thought mine was the last. It was not. It was only the last above.", "do": "met:iorweth_3", "next": "hub"},
 		"hub": {"say_if": [
-			["", "You ring it, if you like. I have not the right. I rang the wrong way round, the night of the Night. The bells stopped top first, and I did not stop."]], "choices": [
+			["qat:last_ringer:2", "You ring it, if you like. I have not the right. I rang the wrong way round, the night of the Night. The bells stopped top first, and I did not stop.", "qa:last_ringer"],
+			["qat:last_ringer:4", "There is a rope's end on the yoke. Some ringer tied it. Take it down for me. It will come, if you do not hurry it."],
+			["", "Stand here a little. I have not decided. I would rather not decide alone."]], "choices": [
 			{"text": "Who are you?", "to": "who", "once": true},
 			{"text": "Goodbye.", "to": ""},
 		]},
@@ -100,7 +104,9 @@ const CONV := {
 		"meet": {"say": "This is the stone. It has my name on it, finished with a nail. Somebody has been kind to me in a way I did not earn.", "next": "meet2"},
 		"meet2": {"say": "I was Iorweth. I had a daughter, Ione, who was five. She was in the Ninth Company, I think. Forty days late. I was not there to be late for. I was on the Stair, ringing, because a man said he would hold the door.", "do": "met:iorweth_4", "next": "hub"},
 		"hub": {"say_if": [
-			["", "I did not go through. I could not. I turned round, and I came down hollow, and then I came down warm. It is you, I think, who is warm. It was you, then, on the Stair, behind me. Another late one."]], "choices": [
+			["qat:last_ringer:5", "I did not go through. I could not. I turned round, and I came down hollow, and then I came down warm. It is you, I think, who is warm. It was you, then, on the Stair, behind me. Another late one.", "qa:last_ringer"],
+			["qat:last_ringer:7", "You have read it. So. It is a bell's stone, and there is a rope. You say what it is for. I have been wrong about bells before."],
+			["", "Read it. All of it, the foot as well. I have only read as far as my name."]], "choices": [
 			{"text": "Who are you?", "to": "who", "once": true},
 			{"text": "Goodbye.", "to": ""},
 		]},
@@ -110,8 +116,9 @@ const CONV := {
 		"meet": {"say": "Home. A green, a fire, a candle on a stone. I know the smell. It is all right to sit down.", "next": "meet2"},
 		"meet2": {"say": "Ione is in the Glade, you say. She keeps a small fire. She was five. She cut a name, half-cut, three letters. I-O-N. And I was not there to cut the rest. I will go to her, in the morning, in my own time, with my hands empty.", "do": "met:iorweth_5", "next": "hub"},
 		"hub": {"say_if": [
-			["qd:last_ringer", "Ione has a rope on her wall now, and I have a seat by her fire. Neither of us says much. It is enough."],
-			["", "The bells have stopped, and I find I do not mind. I thought I would mind. I rang for nine winters in my head."]], "choices": [
+			["qat:last_ringer:8", "The bells have stopped, and I find I do not mind. I thought I would mind. I rang for nine winters in my head.", "qa:last_ringer"],
+			["qd:last_ringer", "I am going to sit a minute longer. Then I am going to walk to the Glade. It is not far. I have walked farther."],
+			["", "Tell me how it was, then. I was there, but I was looking at my feet."]], "choices": [
 			{"text": "Who are you?", "to": "who", "once": true},
 			{"text": "Goodbye.", "to": ""},
 		]},

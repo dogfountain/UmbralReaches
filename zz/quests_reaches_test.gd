@@ -7,9 +7,9 @@ extends Node
 ##            on the HOOKS `done` term of the thread that ended at that door
 ##   pacing   the Drowned Tower and the Moonbridge have a task each, the Bellfall and the Greyfell two or more
 ##   chains   each task played with the real pickups, conversations, verbs (clues, tracks, order, vigil, lantern_walk), live steps
-##            and conditions, then handed in and paid. Two shortcuts, said where they are taken: a `talk` step is advanced once its
-##            person is seen standing (the conversation trees are dialogue_db's own test), and a long task whose gate is the story's
-##            act, a boss or the ending (stage:, boss:, bosses:, flag:) is started, not offered.
+##            and conditions, then handed in and paid. A `talk` step is walked through its person's own lines (zz/talk_walk.gd).
+##            One shortcut, said where it is taken: a long task whose gate is the story's act, a boss or the ending (stage:, boss:,
+##            bosses:, flag:) is started, not offered.
 ## Never writes the player's save (Travel._busy); Travel's progress is put back before quitting.
 ## Ends: QUESTS REACHES TEST PASS  /  QUESTS REACHES TEST FAIL n
 
@@ -25,6 +25,7 @@ const VState := preload("res://core/life/village/village_state.gd")
 const GearStats := preload("res://core/items/gear_stats.gd")
 const Acts := preload("res://core/story/acts.gd")
 const More := preload("res://core/story/quest_chains_far_reaches_more.gd")
+const TalkWalk := preload("res://zz/talk_walk.gd")
 
 const FAR := ["wr_stand_down", "wr_kings_lamp", "wr_cold_light", "wr_fourth_stone", "wr_tansys_boat", "ds_water_road", "ds_unmade",
 	"ds_witchs_price", "ds_clapper", "er_ringers_candle", "er_nave_fire", "er_halter_bell", "er_inn_slate", "wr_relief", "ds_charcoal", "er_rope"]
@@ -331,10 +332,9 @@ func _step(id: String, s: int) -> void:
 		"carry":
 			await _stand(stp.to as Vector2)
 		"talk":
-			# the conversation trees are dialogue_db's (its audit above); here: the person is there to be talked to
 			var who := String(stp.get("who", ""))
 			ok(_v(who) != null, "%s: %s stands in the world to be talked to" % [id, who])
-			Book.advance(id)
+			ok(TalkWalk.moves(who, id, get_tree()), "%s: a line of %s's moves it on" % [id, who])
 		"clues":
 			var n := 0
 			for c: Dictionary in stp.clues:
