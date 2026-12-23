@@ -43,6 +43,7 @@ enum { IDLE, CHASE, WINDUP, STRIKE, RECOVER, DEAD, LEAP_PREP, AIRBORNE, FEINT, S
 ## home) and a blow on the way turns it back into the fight. A Tollman's bell (EnemyPack.toll) and a tide's hunters are exempt while they hunt.
 
 const StepUp := preload("res://core/enemy/step_up.gd")
+const EnemySlam := preload("res://core/enemy/enemy_slam.gd")
 const EnemyWay := preload("res://core/enemy/enemy_way.gd")
 const EnemyFall := preload("res://core/enemy/enemy_fall.gd")
 const Hints := preload("res://ui/hints.gd")
@@ -120,6 +121,7 @@ var _think_cd := 0.0
 var _state_t := 0.0
 var _knock := Vector3.ZERO
 var _pushed := Vector3.ZERO  ## the part of its velocity a blow gave it: its legs walk the rest
+var _slam_until := 0         ## ms: thrown into a wall or another foe just now (enemy_slam.gd)
 var _flash := 0.0
 var _wish := Vector3.ZERO
 var _face_dir := Vector3.ZERO
@@ -1368,6 +1370,8 @@ func _move(delta: float) -> void:
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
 		_light_barrier(delta)
 		move_and_slide()
+		if _pushed.length_squared() > EnemySlam.MIN_SQ:
+			EnemySlam.tick(self)
 		_turn_toward(_drive if _drive.length_squared() > 1.0 else _face_dir, delta)
 		if _rig:
 			_animate_rig(is_on_floor(), delta)
@@ -1402,6 +1406,8 @@ func _move(delta: float) -> void:
 	if _rest_frames < 2 or _rest_frames % REST_CHECK == 0:
 		var want := velocity
 		move_and_slide()
+		if _pushed.length_squared() > EnemySlam.MIN_SQ:
+			EnemySlam.tick(self)
 		StepUp.try(self, want)                  # a stair's riser (move_and_slide climbs none): step_up.gd
 		_rest_pos = global_position
 	var face := _face_dir if _waiting or _wish.length_squared() <= 0.0025 else _wish
@@ -2026,8 +2032,11 @@ func _tick_dying(delta: float) -> void:
 		velocity.y -= gravity * delta
 	velocity.x = _knock.x
 	velocity.z = _knock.z
+	_pushed = _knock
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 10.0)
 	move_and_slide()
+	if _pushed.length_squared() > EnemySlam.MIN_SQ:
+		EnemySlam.tick(self)                     # the body too breaks on what it is thrown against, or takes the next one down
 	EnemyFall.lie(self, delta)
 	if _rig and _dying < _fall_for:
 		_rig.animate(Vector3.ZERO, true, delta)

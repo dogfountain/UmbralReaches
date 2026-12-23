@@ -27,11 +27,12 @@ func _ready() -> void:
 		if kind in OPEN:
 			continue
 		var at := Vector2(float(pc[2]), float(pc[3]))
+		var wide := float(pc[5]) if pc.size() > 5 else 1.0        # a stretch of wall is squeezed or drawn out to fill its side
 		for r: Array in map.get(kind.to_upper() + "_BOXES", []):
 			if float(r[1]) - float(r[4]) * 0.5 > 2.5 or float(r[1]) + float(r[4]) * 0.5 < 0.35:
 				continue                    # over a rider's head, or a step
-			var c := at + Towns._rot(Vector2(float(r[0]) * float(pc[5]), float(r[2])), float(pc[4]))
-			var half := Vector2(float(r[3]) * float(pc[5]), float(r[5])) * 0.5       # (a stretch of wall is squeezed or drawn out to fill its side)
+			var c := at + Towns._rot(Vector2(float(r[0]) * wide, float(r[2])), float(pc[4]))
+			var half := Vector2(float(r[3]) * wide, float(r[5])) * 0.5
 			var worst := _on_way(c, half, float(pc[4]) + float(r[6]))
 			_ok(worst > -VERGE, "%s at %s stands %.2f m over a way's edge" % [kind, at, -worst])
 			if half.length() < 4.2 and not kind.begins_with("LL_") and not bool((Plan.KIND[kind] as Dictionary).get("stilt", false)):
