@@ -10,6 +10,7 @@ const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const LA := preload("res://core/world/realm/lore/lore_assets.gd")
 const Cottage := preload("res://core/world/realm/lore/cottage.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const RealmLand_WATER := -0.9           ## RealmLand.WATER_Y (fen pool surface)
 
 ## [centre, length (along yaw), width, height, yaw (mouth faces local -z), lore id or ""]
@@ -144,8 +145,12 @@ static func _barrow(L: RefCounted, c: Vector2, ln: float, wd: float, ht: float, 
 	for s: float in [-1.0, 1.0]:
 		k.box(key, mouth + b * Vector3(s * 0.85, 0.75, 0), Vector3(0.45, 2.1, 0.6), b * Basis(Vector3.BACK, -s * 0.05), true, 0.85)
 	k.box(key, mouth + b * Vector3(0, 1.85, 0.05), Vector3(2.4, 0.5, 0.95), b, true, 0.8)
-	# forecourt flags and a dark passage beyond the seal
-	k.box("dark", mouth + b * Vector3(0, 0.8, 0.45), Vector3(1.3, 1.8, 0.4), b, false, 0.12)
+	# the earth over the passage, from the back of the portal into the mound (the mound alone is at the turf here: the portal stood
+	# free of the hill), and the dark beyond the seal, inside the posts' depth
+	var hump := CreatureMesh.new(91)
+	hump.blob(Vector3.ZERO, Vector3(1.75, 1.9, 1.9), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.08, 0.0, 8, 14)
+	LK.organic(k, "lore_earth", hump.commit(), Transform3D(b, mouth + b * Vector3(0, 0.35, 2.2)), true)
+	k.box("dark", mouth + b * Vector3(0, 0.75, 0.24), Vector3(1.26, 1.7, 0.08), b, false, 0.12)
 	if lore_id == "br_broken":
 		# broken from inside: the slab thrown down face first, the bars bent outward
 		k.box("lore_tstone", mouth + b * Vector3(0.2, 0.12, -1.3), Vector3(1.3, 0.22, 1.8), b * Basis(Vector3.UP, 0.25) * Basis(Vector3.BACK, 0.06), true, 0.9)
@@ -154,7 +159,6 @@ static func _barrow(L: RefCounted, c: Vector2, ln: float, wd: float, ht: float, 
 			var bend := b * Basis(Vector3.RIGHT, -0.5 - 0.25 * float(j)) * Basis(Vector3.UP, (float(j) - 1.0) * 0.3)
 			k.box("iron", mouth + b * Vector3(-0.55, yy, -0.2) + bend * Vector3(0.45, 0, 0), Vector3(0.9, 0.07, 0.05), bend, false, 0.55)
 			k.box("iron", mouth + b * Vector3(0.55, yy + 0.1, -0.25) + bend * Vector3(-0.4, 0, 0), Vector3(0.8, 0.07, 0.05), bend * Basis(Vector3.UP, 0.4), false, 0.55)
-		k.box("dark", mouth + b * Vector3(0, 0.8, 0.12), Vector3(1.3, 1.8, 0.1), b, false, 0.05)
 		L.panel(mouth + b * Vector3(0, 1.85, -0.49), -b.z, 0.6, 0.4, LA.C_SIGIL)
 		# Wenna's seventh page, weighted with a kerb stone by the forecourt
 		var wp := mouth + b * Vector3(1.5, 0, -1.6)
@@ -205,28 +209,41 @@ static func _fen(parent: Node) -> void:
 	]
 	for cl: Array in clusters:
 		var c: Vector2 = cl[0]
-		var r := Rect2(c - Vector2(5.0, 5.0), Vector2(10.0, 10.0))
-		if not LK.clear_of(r, 0.8):
-			r = Rect2(c - Vector2(3.5, 3.5), Vector2(7.0, 7.0))
-			if not LK.clear_of(r, 0.5):
-				print("REALM_LORE skip fen cluster ", c, " (", LK.blocker(r, 0.5), ")")
-				PlacementLog.skip("lore", "fen_cluster_" + String((cl[2] as Array)[0]), Vector3(c.x, 0, c.y), "not clear")
-				continue
+		var wide := LK.clear_of(Rect2(c - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), 0.8)
+		var half := Vector2(5.0, 5.0) if wide else Vector2(3.5, 3.5)
+		# at its centre, or the nearest ground to it that half stands out of the pools (one lay wholly under water: the spread moved
+		# the pool and not the graves)
+		var spot := LK.search_spot(L.space, c, 36.0, half, 0.8 if wide else 0.5, 3.0, [], 3.0, func(q: Vector2) -> bool: return _dry_share(L, q) >= 0.5)
+		if spot == Vector2.INF:
+			var why := LK.blocker(Rect2(c - half, half * 2.0), 0.5)
+			print("REALM_LORE skip fen cluster ", c, " (", why, ")")
+			PlacementLog.skip("lore", "fen_cluster_" + String((cl[2] as Array)[0]), Vector3(c.x, 0, c.y), "no dry clear ground (%s)" % why)
+			continue
+		c = spot
+		var r := Rect2(c - half, half * 2.0)
 		var gr: Vector2 = L.g_range(r)
 		L.site("fen_graves_%d_%d" % [int(c.x), int(c.y)], r, gr.x)
 		var ids: Array = cl[2]
+		var laid: Array[Vector3] = []               # x, z and the room each marker so far keeps
 		for i in int(cl[1]):
 			var id := String(ids[i]) if i < ids.size() else ""
 			var q := c
 			var at := Vector3.ZERO
-			for tries in 10:
+			var room := 2.2 if id != "" else 1.4
+			var found := false
+			for tries in 40:
 				var a := rng.randf() * TAU
 				var d := rng.randf_range(0.5, r.size.x * 0.5 - 1.0)
 				q = c + Vector2(cos(a), sin(a)) * d
 				at = L.gv(q.x, q.y)
-				# readable ones stand on dry ground; the rest may lean out of the shallows
-				if at.y > RealmLand_WATER + (0.12 if id != "" else -0.25):
+				# readable ones stand on dry ground; the rest may lean out of the shallows; none in another
+				if at.y > RealmLand_WATER + (0.12 if id != "" else -0.25) and not laid.any(func(o: Vector3) -> bool: return q.distance_to(Vector2(o.x, o.y)) < maxf(room, o.z)):
+					found = true
 					break
+			if not found:
+				PlacementLog.skip("lore", id if id != "" else "fen_marker", at, "no dry clear ground in the cluster")
+				continue
+			laid.append(Vector3(q.x, q.y, room))
 			var yaw := rng.randf() * TAU
 			if id == "jn_6":
 				# Wenna's last page, on a flat stone by the water, held down by a pebble
@@ -280,9 +297,19 @@ static func _fen(parent: Node) -> void:
 			if id != "":
 				L.letters(fp, Basis(Vector3.UP, yaw) * Vector3(0, 0, -1), 0.25, 3)
 				L.scrap(id, at + Basis(Vector3.UP, yaw) * Vector3(0, 0.4, -1.8), fp)
-	L.finish()
 	_east_way(L)
+	L.finish()
 	L.note("The Drowned Graves", Vector3(112.5, 0, -16.5))
+
+
+## How much of the ground round `q` (4 m) stands a hand and more over the fen's water, 0..1.
+static func _dry_share(L: RefCounted, q: Vector2) -> float:
+	var n := 0
+	for i in 24:
+		var p := q + Vector2.from_angle(TAU * float(i) / 12.0) * (2.0 if i < 12 else 4.0)
+		if L.g(p.x, p.y) > RealmLand_WATER + 0.12:
+			n += 1
+	return float(n) / 24.0
 
 
 ## The lay brothers' lodge: a roofless stone hut where Brother Lisle kept the Tally. A lectern
@@ -315,7 +342,7 @@ static func _lodge(L: RefCounted) -> void:
 	var hx: Transform3D = hut.xf
 	var lp: Vector3 = L.lectern(hx * Vector3(0.6, 0, 0.4), hx.basis.get_euler().y + PI, "lore_tstone")
 	L.scrap("br_tally_1", hx * Vector3(0.6, 0.3, -0.5), lp + Vector3.UP * 0.1)
-	var dk := hx * Vector3(-1.4, 0, -2.9)
+	var dk := hx * Vector3(-2.35, 0, -2.35)            # against the wall beside the door (its opening ends at x -1.2)
 	dk.y = L.g(dk.x, dk.z)
 	L.k.box("lore_tstone", dk + Vector3.UP * 0.4, Vector3(1.0, 0.8, 0.6), hx.basis, true, 0.85)
 	L.k.box("lore_tstone", dk + Vector3.UP * 0.84, Vector3(1.2, 0.08, 0.7), hx.basis, true, 0.8)
@@ -349,16 +376,13 @@ static func _east_way(L: RefCounted) -> void:
 			ccands.append(LK.beside_path("east_way", s1, sd2, 4.6))
 	var ca: Vector3 = L.spot_any("fen_cloak", ccands, 0.9, 0.45, 1.3)
 	if ca != Vector3.INF:
-		var yb := Basis(Vector3.UP, L.rng.randf() * TAU)
+		var yb := GroundSeat.lie(GroundSeat.fast_fn(), Vector2(ca.x, ca.z), Basis(Vector3.UP, L.rng.randf() * TAU))      # spread on the verge as it falls
 		var cm := CreatureMesh.new(66)
 		cm.blob(Vector3.ZERO, Vector3(0.7, 0.04, 0.9), Basis.IDENTITY, Color(0.35, 0.32, 0.36), 0.0, 0.3, 0.0, 5, 12)
 		cm.blob(Vector3(0, 0.03, -0.75), Vector3(0.22, 0.06, 0.16), Basis.IDENTITY, Color(0.32, 0.29, 0.33), 0.0, 0.3, 0.0, 4, 8)   # the hood
 		LK.organic(L.p, "lore_cloth", cm.commit(), Transform3D(yb, ca + Vector3.UP * 0.02))
 		L.p.box("lore_beam", ca + yb * Vector3(0.9, 0.04, 0.2), Vector3(0.05, 0.05, 1.6), yb * Basis(Vector3.UP, 0.3), false, 0.65)
-		var bowl: ArrayMesh = LK.pooled("bowl", func() -> ArrayMesh:
-			var bm := CreatureMesh.new(15)
-			bm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.05, 0), Vector3(0, 0.08, 0)]), PackedFloat32Array([0.05, 0.1, 0.11]), 10, Color(0.6, 0.5, 0.4), 0.0, 0.04)
-			return bm.commit())
+		var bowl := LK.vessel(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.1, 0.05), Vector2(0.11, 0.08), Vector2(0.095, 0.08), Vector2(0.06, 0.03), Vector2(0.0, 0.02)]), 10, Color(0.6, 0.5, 0.4))
 		LK.organic(L.p, "wood", bowl, Transform3D(yb, ca + yb * Vector3(-0.7, 0.0, 0.5)))
 		L.scrap("fen_pilgrim", ca + yb * Vector3(0, 0.35, -1.3), ca + Vector3.UP * 0.1)
 

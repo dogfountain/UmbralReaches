@@ -8,6 +8,9 @@ extends Node
 ## Ends CODEX TEST PASS / FAIL n.
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
+const StoryTexts := preload("res://core/world/realm/lore/story_texts.gd")
+const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const TEST_PATH := "user://codex_test.cfg"
 ## Entries the signature landmarks place on their Blender models (drowned_tower.gd _inside, moonbridge.gd, falling_mountain.gd _cave):
 ## id -> the model file whose absence leaves them out.
@@ -25,6 +28,25 @@ func _ready() -> void:
 	CodexStore.reset(true)
 	var main: Node = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
+
+
+## Every spot given to one of the story's readables (story_texts.gd) can take it: ground under it that is dry, level and off the ways,
+## and no roof (the placer comes down from the sky). The summit's and the rift's stand on their own floors, high over the land.
+func _story_places(main: Node3D) -> void:
+	await get_tree().physics_frame
+	var space := main.get_world_3d().direct_space_state
+	for pl: Array in StoryTexts.all_places():
+		var id := String(pl[0])
+		var at: Vector2 = pl[1]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 400.0, at.y), Vector3(at.x, -120.0, at.y), Layers.WORLD))
+		if hit.is_empty():
+			fail("%s: nothing under %s" % [id, at])
+			continue
+		var up := (hit.position as Vector3).y - RealmLand.height_at(at.x, at.y)
+		if (hit.normal as Vector3).y < 0.75 or RealmLand.in_water(at.x, at.y) or RealmLayout.path_dist(at) < 0.4:
+			fail("%s at %s: steep (%.2f), wet or on a way (%.1f)" % [id, at, (hit.normal as Vector3).y, RealmLayout.path_dist(at)])
+		if up > 2.5 and not String(LoreIndex.entry(id).region) in ["summit", "rift"]:
+			fail("%s at %s stands %.1f m over the land, on %s" % [id, at, up, (hit.collider as Node).get_path()])
 
 
 func fail(msg: String) -> void:
@@ -65,6 +87,10 @@ func _process(d: float) -> void:
 			fail("%s region %s has no place info" % [id, e.region])
 		if String(e.text).length() > 320:
 			fail("%s is %d chars" % [id, String(e.text).length()])
+	for r: String in LoreDB.PLACE_INFO:
+		if not r in LoreDB.REGION_ORDER:
+			fail("region %s is not in REGION_ORDER: its writings and its place never show in the Journal" % r)
+	await _story_places(main as Node3D)
 	var scraps := {}
 	for s in get_tree().root.find_children("Lore_*", "", true, false):
 		scraps[String(s.get("lore_id"))] = s

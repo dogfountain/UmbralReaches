@@ -20,7 +20,7 @@ const PERIOD := 2.0
 
 var _live := {}                 ## place index -> holder
 var _t := 0.0
-var _lm_done := {}              ## landmark host instance id -> true
+var _lm_done := {}              ## landmark host instance id -> {the ids of its readables that stand: true}
 var _lm_t := 3.0
 var _dead := {}                 ## place index -> true: no ground there (water, a cliff face); not tried again
 var _steep := false             ## set by _spawn_at: the ray found ground, but steep or in water (a miss is tried again)
@@ -74,7 +74,8 @@ func _landmarks(pl: Node3D, root: Node) -> void:
 		for pre: String in StoryTexts.LANDMARKS:
 			if nm.begins_with(pre):
 				ids = StoryTexts.LANDMARKS[pre]
-		if ids.is_empty() or _lm_done.has(n.get_instance_id()):
+		var stood: Dictionary = _lm_done.get(n.get_instance_id(), {})
+		if stood.size() == ids.size():
 			continue
 		var box: AABB = Voices._bounds(n)
 		if box.size == Vector3.ZERO:
@@ -87,13 +88,13 @@ func _landmarks(pl: Node3D, root: Node) -> void:
 		if Vector2(p.x - edge.x, p.z - edge.z).length() > 70.0:
 			continue
 		var tang := out.normalized().cross(Vector3.UP)
-		var put := 0
 		for k in ids.size():
+			if stood.has(ids[k]):
+				continue               # (one refused is tried again as the wanderer comes round to another side)
 			var at := edge + out.normalized() * 4.0 + tang * (float(k) - float(ids.size() - 1) * 0.5) * 2.2
 			if _spawn_at(String(ids[k]), Vector2(at.x, at.z), root, pl, "L%d_%d" % [n.get_instance_id(), k]) != null:
-				put += 1
-		if put > 0:                    # (30 Nov: was marked done before any stood: a miss left the landmark bare for good)
-			_lm_done[n.get_instance_id()] = true
+				stood[ids[k]] = true
+		_lm_done[n.get_instance_id()] = stood
 
 
 func _spawn(i: int, id: String, at: Vector2, root: Node, pl: Node3D) -> bool:
@@ -107,12 +108,16 @@ func _spawn(i: int, id: String, at: Vector2, root: Node, pl: Node3D) -> bool:
 func _spawn_at(id: String, at: Vector2, root: Node, pl: Node3D, tag: String) -> Node3D:
 	_steep = false
 	var space := pl.get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, 400.0, at.y), Vector3(at.x, -120.0, at.y), Layers.WORLD)
-	var hit := space.intersect_ray(q)
+	var hit := {}
+	for k in 9:                                       # here, or a step aside: off a boulder's side, a way's paving, a pool's edge
+		var c := at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / 8.0) * 1.6)
+		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, 400.0, c.y), Vector3(c.x, -120.0, c.y), Layers.WORLD))
+		if hit.is_empty():
+			return null
+		if (hit.normal as Vector3).y >= 0.75 and not RealmLand.in_water(c.x, c.y) and RealmLayout.path_dist(c) >= 0.4:
+			break
+		hit = {}
 	if hit.is_empty():
-		return null
-	var n: Vector3 = hit.normal
-	if n.y < 0.75 or RealmLand.in_water(at.x, at.y):
 		_steep = true
 		return null                                   # a steep face, or water: no carrier here
 	var pos: Vector3 = hit.position

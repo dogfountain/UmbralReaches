@@ -168,6 +168,27 @@ static func _grave(L: RefCounted, g: Vector3) -> void:
 
 # --- the ninth ring --------------------------------------------------------------------------------
 
+## A square of `size` metres in `n` x `n` cells laid over the land round `c`, a finger above it (a flat card on the slope was under the
+## grass on one side and in the air on the other). Its vertices are about `c`.
+static func _on_land(L: RefCounted, c: Vector3, size: float, n: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n + 1:
+		for i in n + 1:
+			var uv := Vector2(float(i), float(j)) / float(n)
+			var o := (uv - Vector2(0.5, 0.5)) * size
+			st.set_uv(uv)
+			st.set_normal(Vector3.UP)
+			st.set_tangent(Plane(1, 0, 0, 1))
+			st.add_vertex(Vector3(o.x, L.g(c.x + o.x, c.z + o.y) + 0.04 - c.y, o.y))
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			for k: int in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]:
+				st.add_index(k)
+	return st.commit()
+
+
 static func _ring(L: RefCounted, c: Vector3) -> void:
 	var k: OssKit = L.k
 	var p: OssKit = L.p
@@ -195,17 +216,14 @@ static func _ring(L: RefCounted, c: Vector3) -> void:
 			p.candle_cluster(q + inner * 0.55, 3, 0.12, rng)
 	# the burnt circle and its hearth-stone; tokens melted into the ash
 	var ash := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(4.2, 4.2)
-	quad.orientation = PlaneMesh.FACE_Y
-	ash.mesh = quad
+	ash.mesh = _on_land(L, c, 4.2, 14)
 	ash.material_override = Kit.shader_mat("scorch")
 	ash.set_instance_shader_parameter(&"tint", Color(1.0, 0.45, 0.18))
 	ash.set_instance_shader_parameter(&"glow", 0.25)
 	ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ash.visibility_range_end = LK.PROP_RANGE
 	(L.holder as Node3D).add_child(ash)
-	ash.global_position = c + Vector3.UP * 0.04
+	ash.global_position = c
 	var hs := c + Vector3(0.3, 0, 0.4)
 	hs.y = L.g(hs.x, hs.z)
 	k.box("lore_tstone", hs + Vector3.UP * 0.12, Vector3(0.9, 0.24, 0.6), Basis(Vector3.UP, 0.4), true, 0.9)

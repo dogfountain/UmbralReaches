@@ -1,7 +1,8 @@
 extends RefCounted
 ## What is cut, left and chalked at the waymarks (realm_waymarks.gd): terse, concrete, dark (docs/LORE.md). Each function draws
 ## one line from its pool with the caller's rng, so the same Realm reads the same every build. Colours are named in the
-## text because they are in the world: crimson ribbons, saffron cloth, indigo banners, amber candles.
+## text because they are in the world: crimson ribbons, saffron cloth, indigo banners, amber candles. A pool is dealt out whole
+## before any of it comes again (the same dead lay buried in two countries).
 
 const SCRATCH := [
 	"Somebody has scratched a tally under the arrow: one stroke for each night they walked it. The strokes stop.",
@@ -53,29 +54,42 @@ const CRUMBS := [
 ]
 
 
+static var _left := {}                  ## a pool's name -> the indices not yet dealt
+static var _dealer := 0                 ## the build's rng (instance id): another build deals afresh
+
+
+static func _deal(rng: RandomNumberGenerator, pool: String, n: int) -> int:
+	if _dealer != rng.get_instance_id():
+		_dealer = rng.get_instance_id()
+		_left.clear()
+	if not _left.has(pool) or (_left[pool] as Array).is_empty():
+		_left[pool] = range(n)
+	return (_left[pool] as Array).pop_at(rng.randi() % (_left[pool] as Array).size())
+
+
 static func scratch(rng: RandomNumberGenerator) -> String:
-	return SCRATCH[rng.randi() % SCRATCH.size()]
+	return SCRATCH[_deal(rng, "scratch", SCRATCH.size())]
 
 
 static func shrine(rng: RandomNumberGenerator) -> String:
-	return SHRINES[rng.randi() % SHRINES.size()]
+	return SHRINES[_deal(rng, "shrine", SHRINES.size())]
 
 
 static func menhir(rng: RandomNumberGenerator) -> String:
-	return MENHIRS[rng.randi() % MENHIRS.size()]
+	return MENHIRS[_deal(rng, "menhir", MENHIRS.size())]
 
 
 static func grave(rng: RandomNumberGenerator) -> Array:
-	return GRAVES[rng.randi() % GRAVES.size()]
+	return GRAVES[_deal(rng, "grave", GRAVES.size())]
 
 
 static func sign(rng: RandomNumberGenerator, where: String) -> String:
-	return String(SIGNS[rng.randi() % SIGNS.size()]) % where
+	return String(SIGNS[_deal(rng, "sign", SIGNS.size())]) % where
 
 
 static func warning(rng: RandomNumberGenerator) -> String:
-	return WARNINGS[rng.randi() % WARNINGS.size()]
+	return WARNINGS[_deal(rng, "warning", WARNINGS.size())]
 
 
 static func crumb(rng: RandomNumberGenerator, title: String) -> String:
-	return String(CRUMBS[rng.randi() % CRUMBS.size()]) % title.to_lower()
+	return String(CRUMBS[_deal(rng, "crumb", CRUMBS.size())]) % title.to_lower()

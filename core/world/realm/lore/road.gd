@@ -196,7 +196,11 @@ static func _gate(L: RefCounted, x: float, lore_id: String, site_name: String) -
 	# the fallen lintel lies along the verge
 	var fl := c + n * 7.0 + t * -3.2
 	var fy: float = L.g(fl.x, fl.y)
-	k.box("lore_ashlar", Vector3(fl.x, fy + 0.3, fl.y), Vector3(0.9, 0.7, 4.4), Basis(Vector3.UP, yaw + 0.25) * Basis(Vector3.BACK, 0.12), true, 0.9)
+	# (along the ground between its two ends, a hand sunk: level, it stood 0.4 m out of the bank)
+	var ld := Vector2(sin(yaw + 0.25), cos(yaw + 0.25)) * 2.0
+	var y0: float = L.g(fl.x - ld.x, fl.y - ld.y)
+	var y1: float = L.g(fl.x + ld.x, fl.y + ld.y)
+	k.box("lore_ashlar", Vector3(fl.x, minf((y0 + y1) * 0.5, fy) + 0.2, fl.y), Vector3(0.9, 0.7, 4.4), Basis(Vector3.UP, yaw + 0.25) * Basis(Vector3.RIGHT, -atan2(y1 - y0, 4.0)) * Basis(Vector3.BACK, 0.12), true, 0.9)
 	L.site(site_name + "_lintel", Rect2(fl - Vector2(2.4, 2.4), Vector2(4.8, 4.8)), fy)
 	L.note("Gate " + site_name, Vector3(c.x, 0, c.y))
 
