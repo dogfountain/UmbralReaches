@@ -10,6 +10,7 @@ const Hints := preload("res://ui/hints.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Stamina := preload("res://core/player/stamina.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 var _glide_dir := Vector3.FORWARD
 var _glide_speed := 0.0
@@ -111,11 +112,14 @@ func _grapple_begin() -> void:
 	player._vault_t = -1.0
 	player._visual.hang = 0.0
 	player._grounded = false
+	player.interaction.drop_target()
 
 
 func _grapple_end() -> void:
 	player._air_jumps_left = player.air_jumps                 # a haul refreshes the air jump: anchor, jump, glide
 	player._jump_rising = false
+	player._jump_cut_t = 0.0
+	player._leapt = true
 	player._grounded = false
 
 
@@ -133,9 +137,9 @@ func can_shadowstep() -> bool:
 
 
 ## Rift Step: tear out here, tear in up to `step_range` metres along the move direction (camera
-## forward with no input). A capsule sweep stops it short of walls; the far end settles onto
-## whatever ground is within 3 m below, so stairs and slopes land cleanly and a gap is crossed
-## in the air. Vertical speed is cancelled, so a mid-air step is also a brief hang.
+## forward with no input), over the ground as it rises and falls and through any foe on the way. A wall or a slope too steep to
+## walk stops it; the far end settles onto whatever ground is within 3 m below, and a gap is crossed in the air. Vertical speed
+## is cancelled, so a mid-air step is also a brief hang.
 
 func shadowstep() -> bool:
 	if not can_shadowstep():
@@ -150,7 +154,13 @@ func shadowstep() -> bool:
 	var from := player.global_position
 	var to := _rift_target(dir)
 	if Vector2(to.x - from.x, to.z - from.z).length() < 0.8:
-		return false                          # nose to a wall: refuse rather than burn the cooldown
+		if player._book != null:                  # nose to a wall: refuse (and say so) rather than burn the cooldown
+			player._book._refuse(player._book.slots.find_custom(func(s: Skill) -> bool: return s != null and s.id == &"step"), "no room")
+		return false
+	if player._crawl:                             # (out from under something low: he stands at the far end)
+		player._crawl = false
+		player._roll_t = -1.0
+		player.locomotion._set_capsule(player._col_h)
 	StepFx.depart(from, dir)
 	player.global_position = to
 	player.reset_physics_interpolation()
@@ -166,7 +176,7 @@ func shadowstep() -> bool:
 		player._evade_t = player.step_evade
 	player._visual.visible = false
 	_unseen = true
-	player._visual.rotation.y = atan2(-dir.x, -dir.z)
+	player.targeting.swing_to(atan2(-dir.x, -dir.z))
 	_mark_path(from, to)
 	_capstones()
 	player._last_pos = to                            # our own move (the camera swoops via _tp_offset), not a teleport
@@ -193,34 +203,53 @@ func _capstones() -> void:
 		player.stride_until = player.now() + stride
 
 
+const STEP_PIECE := 0.5               ## m: the step's line is felt out in pieces this long
+const STEP_LIFT := 0.5                ## m: each piece is swept this far over the ground under it: risers and small lips are crossed
+
+
+## Where the step comes out. The line follows the ground in short pieces (swept level in one, it ran into any slope: 2.6 m up a 10
+## degree hill, nothing at all up a 30), each a sweep forward and then down or up onto the ground there. Foes are no wall to it, but he
+## never comes out inside one, nor where rocks close in (the body must have room to stand: _headroom): then it is a piece shorter.
 func _rift_target(dir: Vector3) -> Vector3:
 	var from := player.global_position
 	var space := Phys.space(player)
-	if space == null or player._col == null:
+	var q := player.locomotion._standing()
+	if space == null or q == null:
 		return from + dir * player.step_range
-	var lift := Vector3.UP * 0.5              # clear stair risers and small lips
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = player._col.shape
-	q.transform = Transform3D(player._col.global_basis, player._col.global_position + lift)
-	q.motion = dir * player.step_range
-	q.collision_mask = player.collision_mask
-	q.exclude = [player.get_rid()]
-	q.margin = 0.04
-	var frac: PackedFloat32Array = space.cast_motion(q)
-	var safe: float = frac[0] if frac.size() > 0 else 1.0
-	# the body must have room where it lands: the capsule swept through a crevice's mouth (the Crown's earthwork: map audit
-	# MA2, MA4) and the settle dropped it where the rocks close in, inside them; the depenetration then pushed it down
-	# through the ground and the camera sat in the stone. Back the landing off along the step until the body fits.
-	var d := player.step_range * safe
-	while d > 0.6:
-		var dest := from + lift + dir * d
-		var r := PhysicsRayQueryParameters3D.create(dest + Vector3.UP * 0.4, dest + Vector3.DOWN * 3.0, player.collision_mask, [player.get_rid()])
-		var hit := space.intersect_ray(r)
+	var pass_by: Array[RID] = [player.get_rid()]
+	for node in FoeIndex.around(player.get_tree(), from, player.step_range + 4.0):
+		if node is CollisionObject3D:
+			pass_by.append((node as CollisionObject3D).get_rid())
+	q.exclude = pass_by
+	var steep := cos(player.floor_max_angle)
+	var spots: Array[Vector3] = []
+	var at := from
+	var left := player.step_range
+	while left > 0.01:
+		q.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (player._col_h * 0.5 + 0.04 + STEP_LIFT))
+		q.motion = dir * minf(left, STEP_PIECE)
+		var frac := space.cast_motion(q)
+		var go := q.motion.length() * (frac[0] if frac.size() > 0 else 1.0)
+		if frac.size() > 0 and frac[0] < 1.0:
+			go -= 0.05                            # (that capsule is a little thinner than his own)
+		if go < 0.05:
+			break                                 # a wall
+		at += dir * go
+		left -= go
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * (STEP_LIFT + 0.4), at + Vector3.DOWN * STEP_PIECE, player.collision_mask, pass_by))
 		if not hit.is_empty():
-			dest = (hit.position as Vector3) + Vector3.UP * 0.02
+			if (hit.normal as Vector3).y < steep and (hit.position as Vector3).y > at.y:
+				break                             # a rise too steep to walk
+			at = (hit.position as Vector3) + Vector3.UP * 0.02
+		spots.append(at)
+	q.motion = Vector3.ZERO
+	for i in range(spots.size() - 1, -1, -1):
+		var dest := spots[i]
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(dest + Vector3.UP * 0.4, dest + Vector3.DOWN * 3.0, player.collision_mask, pass_by))
+		if not down.is_empty():
+			dest = (down.position as Vector3) + Vector3.UP * 0.02
 		if player.locomotion._headroom(dest):
 			return dest
-		d -= 0.4
 	return from
 
 
@@ -241,6 +270,7 @@ func _mark_path(from: Vector3, to: Vector3) -> void:
 
 func _tick_step(delta: float) -> void:
 	player._step_t -= delta
+	player.camera_ctl._settle_tick(delta)
 	if player._step_t <= 0.0:
 		player._step_t = 0.0
 		_tick_unseen()
@@ -275,10 +305,15 @@ func is_rolling() -> bool:
 ## Player.DODGE_BUFFER, it rolls the first frame it can.
 func read_dodge(delta: float) -> void:
 	player._dodge_buf = maxf(0.0, player._dodge_buf - delta)
-	if player._hollowing or player.input_locked or player._hang or not Input.is_action_just_pressed("dodge"):
+	if player._hollowing or player.input_locked or player._hang:
 		return                                      # (on a ledge the press is the let-go, never a roll on landing)
-	# (30 Nov: a pad's B is the dodge and the slide: at a run, or in the air, the press is the slide's)
-	if Input.is_action_just_pressed("slide"):
+	# (30 Nov: a pad's B is the dodge and the slide: at a run, or in the air, the press is the slide's. Squared up to a foe the slide's
+	# own key is a dodge too: read here with its buffer, pressed near a roll's end it was held into a slide past the foe)
+	var slide := InputSetup.just(&"slide")
+	var squared := slide and player._grounded and is_instance_valid(player._lock) and not Input.is_action_pressed("sprint")
+	if not squared and not InputSetup.just(&"dodge"):
+		return
+	if slide:
 		if player.locomotion.slide_takes_press(Vector2(player.velocity.x, player.velocity.z).length()):
 			return
 		player._slide_latch = true                  # the roll had this press: held on, it does not slide after it
@@ -287,6 +322,10 @@ func read_dodge(delta: float) -> void:
 
 func _try_dodge(wish: Vector3) -> bool:
 	if player._roll_cd > 0.0 or player._roll_t >= 0.0 or not player._grounded or player._hollowing or player.traversal._trav_busy() or player._mantle_t >= 0.0 or player._step_t > 0.0:
+		return false
+	if player._wade > Player.WADE_DEEP:
+		HitText.pop(player.global_position + Vector3.UP * 2.2, "too deep", Color(0.75, 0.8, 0.95))
+		player._dodge_buf = 0.0
 		return false
 	if player._stam != null and not player._stam.spend(Stamina.HOP if wish.length_squared() < 0.04 else Stamina.ROLL):
 		return false                            # r31: no Breath, no roll
@@ -297,6 +336,7 @@ func _try_dodge(wish: Vector3) -> bool:
 	player._dodge_roll = true
 	_evade_set = false
 	player.locomotion._end_slide()
+	player._crawl = false
 	player._roll_t = 0.0
 	player._roll_evade = true
 	if wish.length_squared() < 0.04:
@@ -305,13 +345,14 @@ func _try_dodge(wish: Vector3) -> bool:
 		player._roll_len = Player.HOP_TIME
 		_roll_speed = 5.6
 		player.velocity.y = 2.4
+		player._leapt = true
 		player._grounded = false
 		player._visual.play_move(&"hop", Player.HOP_TIME)
 	else:
 		player._roll_dir = Vector3(wish.x, 0.0, wish.z).normalized()
 		player._roll_len = Player.ROLL_TIME
 		_roll_speed = maxf(Player.ROLL_DIST / Player.ROLL_TIME * 1.25, Vector2(player.velocity.x, player.velocity.z).length())
-		player._visual.rotation.y = atan2(-player._roll_dir.x, -player._roll_dir.z)
+		player.targeting.swing_to(atan2(-player._roll_dir.x, -player._roll_dir.z))
 		player._visual.play_move(&"roll", Player.ROLL_TIME)
 		player.locomotion._set_capsule(1.1)
 	StaffSfx.play("swish", player.global_position + Vector3.UP, -10.0, 0.85)
@@ -346,7 +387,7 @@ func _land_roll(dir: Vector3, speed: float) -> void:
 	player._roll_dir = dir
 	player._roll_len = Player.ROLL_TIME
 	_roll_speed = maxf(speed, player.walk_speed * 1.2)
-	player._visual.rotation.y = atan2(-dir.x, -dir.z)
+	player.targeting.swing_to(atan2(-dir.x, -dir.z))
 	player._visual.play_move(&"roll", Player.ROLL_TIME)
 	player.locomotion._set_capsule(1.1)
 

@@ -42,6 +42,7 @@ var mount: PlayerMount = PlayerMount.new(self)
 @export var slide_cooldown := 0.35
 @export_group("Camera")
 @export var mouse_sensitivity := 0.0025
+const LOOK_RAW := 0.5                   ## the mouse's own pixels -> the sensitivity's: a full-screen 4K window's old speed, now every window's
 var invert_y := false
 @export var stick_sensitivity := 2.6
 @export var pitch_min := -1.0
@@ -101,8 +102,7 @@ var _debug_drive := false
 var _debug_wish := Vector3.ZERO
 var _debug_sprint := false
 var _shake := 0.0
-const RealmLand := preload("res://core/world/realm/realm_land.gd")
-const BOLT := preload("res://core/player/magic_bolt.tscn")
+const StepUp := preload("res://core/enemy/step_up.gd")
 # r31 combat and traversal (Enshrouded pass): Breath, staff arts, the Tether line, the cloak-glide
 const Stamina := preload("res://core/player/stamina.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
@@ -194,14 +194,9 @@ var _safe_ground := Vector3.INF          ## last flat ground stood on for 0.25 s
 var _ground_t := 0.0
 var _burn_cd := 0.0
 
-const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const SFX_JUMP := "res://art/audio/jump_air.wav"
 const SFX_STEP := "res://art/audio/step_blink.wav"
 const SFX_HURT := "res://art/audio/hurt.wav"
-const SFX_NOVA := "res://art/audio/nova_boom.wav"
-const SFX_LANCE := "res://art/audio/lance_fire.wav"
-const VIOLET := Color(1.3, 0.6, 3.0)
-const EMBER := Color(2.6, 0.9, 0.3)
 
 @onready var _visual: CharacterRig = $Visual
 ## r36: the horse the wanderer sits (core/world/mount/horse.gd), or null.
@@ -253,13 +248,13 @@ func _ready() -> void:
 		var saved := Travel.checkpoint_for(owner.scene_file_path if owner else "")
 		if saved != Vector3.INF:
 			global_position = saved
-		elif not Travel.from_save:
-			# new game: wake on the Pilgrims' Road at waystone III, facing Hearthward
+		else:
+			# new game (or one left before its first fire): wake on the Pilgrims' Road at waystone III, facing Hearthward
 			var RL := preload("res://core/world/realm/realm_layout.gd")
 			global_position = RL.PLAYER_START
 			_yaw = RL.start_yaw()
 	checkpoint = global_position
-	_ash_banked = Travel.count("grave_ash")
+	_ash_banked = int(Travel.system_state("ash_bank").get("n", Travel.count("grave_ash")))      # (a save from before it was kept: all of it)
 	vitals.restore_mound.call_deferred()
 	Events.enemy_killed.connect(vitals._on_enemy_killed)
 	Events.skill_cast.connect(casting._on_skill_cast)
@@ -318,12 +313,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(_lock):
-		_lock_flick += event.relative.x                     # locked: a hard flick moves the lock
+		_lock_flick += event.screen_relative.x * LOOK_RAW   # locked: a hard flick moves the lock
 		_lock_flick_t = 0.25
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_recentre = false
-		_yaw -= event.relative.x * mouse_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity * (-1.0 if invert_y else 1.0), pitch_min, pitch_max)
+		# (screen_relative: the mouse's own travel. `relative` is scaled to the canvas, so the window's size and the Interface Scale
+		# changed how far the same move turned him)
+		var look: Vector2 = event.screen_relative * mouse_sensitivity * LOOK_RAW
+		_yaw -= look.x
+		_pitch = clampf(_pitch - look.y * (-1.0 if invert_y else 1.0), pitch_min, pitch_max)
 	elif event.is_action_pressed("interact"):
 		Phys.at_tick(_interact_pressed)                    # its rays (sight, the Tether's anchor, the ground to get down on) on the physics tick
 	elif event.is_action_pressed("lock_on"):
@@ -431,6 +429,8 @@ func _physics_process(delta: float) -> void:
 	if _last_pos != Vector3.INF and global_position.distance_squared_to(_last_pos) > 4.0:
 		locomotion._on_teleported()                        # tests, respawns, travel: plain global_position works
 	_cam_off_prev = _cam_off
+	_cam_air_prev = _cam_air                          # every tick, whatever state runs: left behind by one that returned early, the view sawed between the two
+	_look_ahead_prev = _look_ahead
 	camera_ctl._spring3(true, 11.0, delta)                 # critically damped: no velocity kick on a step
 	_shade_lock = maxf(0.0, _shade_lock - delta)
 	_evade_t = maxf(0.0, _evade_t - delta)
@@ -438,8 +438,10 @@ func _physics_process(delta: float) -> void:
 	_roll_cd = maxf(0.0, _roll_cd - delta)
 	_kick_lock = maxf(0.0, _kick_lock - delta)
 	evasion.read_dodge(delta)                         # (before the states that return early: a dodge pressed in a mantle or a vault was never read)
-	if (_mantle_t >= 0.0 or _vault_t >= 0.0) and not input_locked and Input.is_action_just_pressed("jump"):
+	if (_mantle_t >= 0.0 or _vault_t >= 0.0 or _climb_t >= 0.0) and not input_locked and InputSetup.just(&"jump"):
 		_buffered_jump = jump_buffer                    # and a jump pressed in one: he hops as he comes off it
+	if _step_t > 0.0 and not input_locked and InputSetup.just(&"jump"):
+		_jump_owed = true                               # pressed in a Rift Step's reveal: it is that press on the tick after it
 	evasion._tick_unseen()
 	_combat_t = maxf(0.0, _combat_t - delta)
 	if _mantle_t >= 0.0:
@@ -451,6 +453,7 @@ func _physics_process(delta: float) -> void:
 	if _grapple != null and _grapple.pulling():
 		_grapple.tick(delta)
 		_grounded = false
+		camera_ctl._settle_tick(delta)
 		casting._animate(delta, Vector3(velocity.x, 0.0, velocity.z))
 		_tick_always(delta)
 		return
@@ -471,6 +474,7 @@ func _physics_process(delta: float) -> void:
 			sprint = (Input.is_action_pressed("sprint") and not Settings.sprint_toggle) or _sprint_latch
 	_wish_len = wish.length()
 	# r36 on horseback (core/world/mount/horse.gd): the horse takes the wish; jump leaps it, interact gets down
+	targeting._lock_tick(delta)                       # (before the saddle: a lock taken from it was never let go)
 	if riding != null and mount.ride_tick(wish, sprint, delta):
 		return
 	if _visual.ride > 0.0:
@@ -481,11 +485,10 @@ func _physics_process(delta: float) -> void:
 	if sprint and _stam != null:
 		# r31 Breath: winded, no sprint; hunted (a foe awake near), the sprint spends it
 		# (14 Dec: audit 4) no sprint with the Rift Bolt held and firing: the walk slows (SkillBook.FIRE_MOVE)
-		if _stam.winded or (_arts != null and (_arts.guarding() or _arts.busy())) or (_book != null and _book.firing()):
+		if _wade > WADE_DEEP or _stam.winded or (_arts != null and (_arts.guarding() or _arts.busy())) or (_book != null and _book.firing()):
 			sprint = false
 		elif _stam.in_fight() and _grounded and wish.length_squared() > 0.04 and stride_until <= _t:
 			_stam.drain(Stamina.SPRINT_COST * delta)
-	targeting._lock_tick(delta)
 	if _climb_t >= 0.0:
 		traversal._tick_climb(delta)
 		return
@@ -531,8 +534,9 @@ func _physics_process(delta: float) -> void:
 		if _grounded:
 			target *= locomotion._slope_scale(target) * (1.0 - _land_slow)
 			target += WxState.slip                   # ice on a slope is slick: a small push down it (core/weather/cover_sim.gd)
-			if RealmLand.in_water(global_position.x, global_position.z):
-				target *= 0.8                        # a pool is a drag on foot (not a swim)
+			_wade = StepUp.water_depth(global_position)          # (over his feet: a deck over the river is dry)
+			if _wade > 0.0:
+				target *= lerpf(0.8, 0.45, smoothstep(0.3, 1.2, _wade))      # a drag on foot, more of it the deeper he stands (not a swim)
 			if _beam_k > 0.3:
 				# balancing: careful steps along it, the stick's sideways push mostly ignored
 				target -= _beam_side * target.dot(_beam_side) * 0.85 * _beam_k
@@ -561,15 +565,12 @@ func _physics_process(delta: float) -> void:
 	_coyote = coyote_time if _grounded else maxf(0.0, _coyote - delta)
 	_buffered_jump = maxf(0.0, _buffered_jump - delta)
 	if not _hollowing and not input_locked:
-		if Input.is_action_just_pressed("jump"):
+		if InputSetup.just(&"jump") or _jump_owed:
+			_jump_owed = false
 			if traversal._can_wallkick(wish):
 				traversal._wall_kick(wish)
-			elif _steep_t > 0.0 and not _grounded and _coyote <= 0.0:
-				var off := Vector3(_steep_n.x, 0.0, _steep_n.z).normalized()   # leap off the slope
-				velocity = Vector3(velocity.x, 0.0, velocity.z) * 0.6 + off * 3.0 + Vector3.UP * jump_velocity
-				_steep_t = 0.0
-				_jump_rising = true
-				_visual.jump_start()
+			elif _steep_t > 0.0 and not _grounded and _coyote <= 0.0 and traversal._can_kick_off(_steep_n):
+				traversal._leap_off()
 			elif _gliding:
 				evasion._end_glide()                     # r31: fold the robe, drop
 			elif _coyote <= 0.0 and not _grounded and _air_jumps_left > 0 and (_stam == null or _stam.spend(Stamina.AIR_JUMP)):
@@ -584,7 +585,7 @@ func _physics_process(delta: float) -> void:
 			_jump_rising = false
 		if not _grounded and not _gliding and velocity.y < 0.0 and Input.is_action_pressed("jump"):
 			_buffered_jump = jump_buffer             # held through a fall: hop the frame you arrive
-	if _buffered_jump > 0.0 and _coyote > 0.0:
+	if _buffered_jump > 0.0 and _coyote > 0.0 and not _crawl and not (_sliding and not locomotion._headroom()):      # (no hop out from under something low: he stood up inside it)
 		if _sliding:
 			locomotion._end_slide()                 # slide-hop: the slide's speed carries into the jump, plus a little
 			# (30 Nov, WAN-16) it was free and chained at up to sprint x1.7 (12.75 m/s, past the gallop's 11 and twice the
@@ -594,10 +595,9 @@ func _physics_process(delta: float) -> void:
 				hv = hv.limit_length(sprint_speed * SLIDE_HOP_MAX)
 				velocity.x = hv.x
 				velocity.z = hv.y
-		velocity.y = jump_velocity
+		rise(jump_velocity)
 		_buffered_jump = 0.0
 		_coyote = 0.0
-		_jump_rising = true
 		_grounded = false
 		_glued = false
 		_visual.jump_start()
@@ -620,7 +620,7 @@ func _physics_process(delta: float) -> void:
 	var vy_before := velocity.y
 	var was_grounded := _grounded
 	var pre_h := Vector3(velocity.x, 0.0, velocity.z)
-	var y0 := global_position.y
+	var from := global_position
 	# standing still on the floor: move_and_slide would test the same contact and change nothing (it is 180 us a tick at the
 	# spawn, among the village's colliders, against 22 at the fen), so a settled idle body skips it and looks again every
 	# REST_CHECK ticks (the way an awake Enemy rests, enemy.gd) so a floor that goes, or a platform that moves, is noticed
@@ -642,9 +642,11 @@ func _physics_process(delta: float) -> void:
 		elif not _grounded and traversal._try_grab(wish):
 			_tick_always(delta)
 			return
-	if not _grounded and was_grounded and velocity.y <= 0.0 and not _jump_rising and global_position.y <= y0 + 0.002:
+	if not _grounded and was_grounded and velocity.y <= 0.0 and not _jump_rising and global_position.y <= from.y + 0.002:
 		locomotion._step_down()
-	traversal._note_contacts(delta)
+	if _sliding:
+		locomotion._slide_met(from, delta)
+	traversal._note_contacts(delta, vy_before)
 	locomotion._land(was_grounded, vy_before)
 	traversal._beam_probe(horiz)
 	_beam_k = move_toward(_beam_k, 1.0 if _beam_on else 0.0, delta * (8.0 if _beam_on else 3.0))
@@ -663,9 +665,10 @@ func _physics_process(delta: float) -> void:
 		_ground_t = 0.0
 	elif get_floor_normal().y > 0.85 and not _sliding:
 		_ground_t += delta
-		if _ground_t > 0.25:
+		if _ground_t > 0.25 and _burn_near <= 0.0:       # (never the bed of the fire he is standing in)
 			_safe_ground = global_position
 	_burn_cd = maxf(0.0, _burn_cd - delta)
+	_burn_near = maxf(0.0, _burn_near - delta)
 
 	camera_ctl._update_camera(delta, horiz, sprint, vy_before)
 	_sprint_held = sprint
@@ -685,11 +688,10 @@ func _physics_process(delta: float) -> void:
 func set_checkpoint(at: Vector3) -> void:
 	checkpoint = at
 	_ash_banked = Travel.count("grave_ash")   # what you carry is banked at a fire
+	Travel.system_state("ash_bank")["n"] = _ash_banked      # (kept in the save: a quit and a continue banked everything)
 	Travel.note_checkpoint(owner.scene_file_path if owner else "", at)
 
 
-const ASH_MOUND := preload("res://core/player/ash_mound.gd")
-const Hints := preload("res://ui/hints.gd")
 const KILL_RELIEF := 6.0        ## Wounds each kill mends (r35; it drained Gloom before the split)
 const CHAIN_WINDOW := 4.0       ## kills this close together chain; each link mends 2 more
 const HURT_GRACE := 0.35        ## seconds after a hit during which further hits are ignored
@@ -710,6 +712,13 @@ func debug_drive(wish: Vector3, sprint := false) -> void:
 
 var _look_t := 0.0
 var _jump_cut_t := 0.0
+var _jump_owed := false                  ## a jump pressed in a state that is over within a few ticks (a Rift Step's reveal)
+var _leapt := false                      ## in the air by a jump or a kick, not off an edge (cleared on the ground)
+var _kicks := 0                          ## wall kicks and leaps off a slope since he last stood or hung
+const KICKS_MAX := 2                     ## (a corner's two walls, or a gully's two sides, were climbed kick by kick without end)
+var _wade := 0.0                         ## m of water over his feet
+const WADE_DEEP := 0.8                   ## deeper than this (a foe's limit too: StepUp.DEEP) he cannot run, roll or slide
+var _burn_near := 0.0                    ## in a fire's volume a moment ago (lava_burn): not ground to come back to
 var _stick_armed := true
 var _dodge_buf := 0.0
 const DODGE_BUFFER := 0.3                 ## as long as ROLL_CD: a press inside the roll's own cooldown rolls when it ends (0.12 dropped its first 0.18 s)
@@ -732,6 +741,14 @@ static func place_gather(place_rate: float, in_fight: bool, sprinting: bool) -> 
 ## A live boss fight here (the Gloom's own 4 Hz look, PlayerVitals): spells' Gloom is halved in one (SkillBook.ARENA_GLOOM).
 func in_boss_fight() -> bool:
 	return vitals._in_fight
+
+
+## Every way up (a jump, a kick, a leap off a slope) starts here: the last jump's let-go does not cut this one short.
+func rise(vy: float) -> void:
+	velocity.y = vy
+	_jump_cut_t = 0.0
+	_jump_rising = true
+	_leapt = true
 
 
 ## Game seconds: physics time, slowed and paused with the world. The short combat windows (the hurt grace, the riposte,
@@ -840,7 +857,7 @@ const GRAB_MAX := 2.25            ## the hands reach this high, arms up, from a 
 const HANG_DROP := 2.0 * BODY_SCALE   ## feet below the ledge top while hanging (the hands on the lip: it scales with the body)
 const WALL_GAP := 0.35            ## capsule centre off the wall face while hanging (radius 0.322)
 const CLIMB_TIME := 0.62
-const SHIMMY := 1.3               ## m/s along a ledge
+const SHIMMY := 0.9               ## m/s along a ledge: three or four hand-holds a second (WandererLayers.hands)
 const VAULT_MIN := 0.42           ## (overlaps the step-up: a kerb between the two is still crossed)
 const VAULT_MAX := 1.25
 const VAULT_DEPTH := 1.1          ## thicker than this is a ledge to climb onto, not a wall to vault
@@ -910,15 +927,7 @@ func _release_lock() -> void: targeting._release_lock()
 ## r33 combat, Tab-style: the next foe nearest-first in front of the view (wraps to the nearest); the
 ## camera locks onto it. Returns the new target or null.
 func cycle_target() -> Enemy: return targeting.cycle_target()
-## The foe nearest the middle of the view (side 0), or the next one left (-1) / right (+1) of the
-## current target, in sight and within LOCK_RANGE.
-func _pick_target(side: int) -> Enemy: return targeting._pick_target(side)
-## Render frame: the view swings onto the target (framing the wanderer and the foe), the mark sits
-## on it; a hard flick of the mouse or stick moves the lock to the next foe that side.
-func _lock_view(delta: float, body: Vector3) -> void: targeting._lock_view(delta, body)
 func lock_target() -> Enemy: return targeting.lock_target()
-## The closest living enemy within 14 m that isn't behind the wanderer (for the head's look-at).
-func _nearest_foe() -> Enemy: return targeting._nearest_foe()
 ## r33: the current (remembered) target, null if none.
 func current_target() -> Node3D: return targeting.current_target()
 func set_view(yaw: float, pitch: float) -> void: camera_ctl.set_view(yaw, pitch)
@@ -947,9 +956,6 @@ func note_shade_passed() -> void: vitals.note_shade_passed()
 ## Two strikes inside HURT_GRACE count once; a held guard turns most of a blow from the front.
 func take_wound(amount: float, from_pos := Vector3.INF) -> void: vitals.take_wound(amount, from_pos)
 func hollow() -> void: await vitals.hollow()
-## Hollowing costs the ash carried since the last fire: it is left in a mound where you fell.
-## Walk back to it to take it up; be hollowed again first and it is gone.
-func _drop_ash() -> void: vitals._drop_ash()
 ## On the ground this frame, including being held down a stair edge (_step_down).
 func is_grounded() -> bool: return locomotion.is_grounded()
 func is_sliding() -> bool: return locomotion.is_sliding()
@@ -957,7 +963,6 @@ func is_sliding() -> bool: return locomotion.is_sliding()
 func teleport(pos: Vector3, keep_velocity := false) -> void: locomotion.teleport(pos, keep_velocity)
 ## The capsule would stand at `pos` without touching anything.
 func _fits(pos: Vector3) -> bool: return locomotion._fits(pos)
-func _ray(a: Vector3, b: Vector3, mask := Layers.WORLD) -> Dictionary: return locomotion._ray(a, b, mask)
 ## A tall wall touched (or right beside you) in the air, and not the one you just kicked off.
 func _can_wallkick(wish: Vector3) -> bool: return traversal._can_wallkick(wish)
 func is_hanging() -> bool: return traversal.is_hanging()
@@ -965,22 +970,16 @@ func is_hanging() -> bool: return traversal.is_hanging()
 ## cooldown beyond its own length. Distinct from the Rift Step: no riposte, no marks, stays visible.
 func _try_dodge(wish: Vector3) -> bool: return evasion._try_dodge(wish)
 func is_rolling() -> bool: return evasion.is_rolling()
-## At a run, not merely holding the key (a lit lamp carried for a task goes out on it: core/story/verb_lantern.gd).
-func is_sprinting() -> bool: return _sprint_held and _wish_len > 0.1 and velocity.length() > walk_speed * 1.2
+## At a run, not merely holding the key (a lit lamp carried for a task goes out on it: core/story/verb_lantern.gd), or carried at
+## one: a horse past its walk.
+func is_sprinting() -> bool: return (riding != null or _sprint_held and _wish_len > 0.1) and velocity.length() > walk_speed * 1.2
 func _can_glide() -> bool: return evasion._can_glide()
 func _start_glide() -> void: evasion._start_glide()
-## Rising air under a glide: any node in the "updraft" group (meta "radius" 3 m, "height" 16 m,
-## "lift" 6 m/s), and every lit fire (a brazier's breath: 2.4 m round, 12 m high).
-func _updraft(at: Vector3) -> float: return evasion._updraft(at)
 func is_gliding() -> bool: return evasion.is_gliding()
 func _grapple_begin() -> void: evasion._grapple_begin()
 func _grapple_end() -> void: evasion._grapple_end()
 func is_evading(melee_from := Vector3.INF) -> bool: return evasion.is_evading(melee_from)
 func can_shadowstep() -> bool: return evasion.can_shadowstep()
-## Rift Step: tear out here, tear in up to `step_range` metres along the move direction (camera
-## forward with no input). A capsule sweep stops it short of walls; the far end settles onto
-## whatever ground is within 3 m below, so stairs and slopes land cleanly and a gap is crossed
-## in the air. Vertical speed is cancelled, so a mid-air step is also a brief hang.
 func shadowstep() -> bool: return evasion.shadowstep()
 ## Spawn one staff bolt toward the crosshair. cfg keys (all optional): heavy, dmg, blast, speed,
 ## marks (Umbral Marks per hit), pierce. Skills call this; it owns aim, pooling and the gesture.
@@ -990,6 +989,4 @@ func fire_bolt(cfg: Dictionary) -> MagicBolt: return casting.fire_bolt(cfg)
 ## placed here they stepped at 60 Hz against the interpolated staff (r29).
 func set_charge_glow(c: float) -> void: casting.set_charge_glow(c)
 func nova_fx(radius: float, detonated: Array) -> void: casting.nova_fx(radius, detonated)
-func _animate(delta: float, horiz: Vector3) -> void: casting._animate(delta, horiz)
-func _on_skill_cast(id: StringName) -> void: casting._on_skill_cast(id)
 func _try_interact() -> void: interaction._try_interact()

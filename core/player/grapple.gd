@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	_scan_t -= delta
 	if _scan_t <= 0.0 and not _pulling:
 		_scan_t = TickPhase.next(_scan_t, 0.1)
-		target = _pick()
+		target = _pick() if player.riding == null else null        # (in the saddle the key gets him down: no mark asks for it)
 	_show_mark()
 
 

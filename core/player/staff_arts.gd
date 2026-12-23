@@ -69,6 +69,7 @@ var _len := 0.0
 var _hit_at := 0.0
 var _hit_done := false
 var _queued := false
+var _queued_any := false         ## the queued strike was asked for by the staff's own key (request_strike's `any`)
 var _next := 0                   ## the chain step a new strike starts on
 var _gap := 0.0                  ## time left to continue the chain
 var _target: Node3D
@@ -336,7 +337,7 @@ func _held(action: StringName) -> bool:
 
 
 func _just(action: StringName) -> bool:
-	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
+	return InputMap.has_action(action) and InputSetup.just(action)
 
 
 # --- strikes ---------------------------------------------------------------------------------
@@ -349,6 +350,7 @@ func request_strike(any: bool) -> bool:
 	if _phase >= 0:
 		if _phase < 3 and _len - _t <= BUFFER:
 			_queued = true
+			_queued_any = _queued_any or any
 		return false
 	var tgt := close_target() if not any else close_target(PICK_R)
 	if tgt == null and not any:
@@ -368,6 +370,7 @@ func _begin(i: int, tgt: Node3D) -> bool:
 	_hit_at = float(c[3])
 	_hit_done = false
 	_queued = false
+	_queued_any = false
 	_target = tgt
 	_riposte = player._riposte_ready                  # armed, not spent: the blow that connects spends it
 	_aim_lunge(tgt, _hit_at)
@@ -453,8 +456,11 @@ func _tick_strike(delta: float) -> void:
 			_next = 0
 		if _queued:
 			_queued = false
-			var tgt := close_target(PICK_R)
-			_begin(_next, tgt)
+			# a held trigger goes on only at a foe in his face, as it began: with the last one down he stood clubbing the air until his
+			# Breath was gone. The staff's own key swings at nothing if asked
+			var tgt := close_target(PICK_R) if _queued_any else close_target()
+			if tgt != null or _queued_any:
+				_begin(_next, tgt)
 
 
 func cancel() -> void:
@@ -717,7 +723,7 @@ func _front_ring(body: Vector3, centre: Vector3, fwd: Vector3, radius: float, ar
 	mi.material_override = _ring_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mi)
-	mi.global_position = centre + Vector3.UP * 0.12
+	mi.global_position = Vector3(centre.x, RealFx.ground(centre, centre.y) + 0.12, centre.z)      # (from the saddle his own height is not the ground's)
 	mi.rotation = Vector3(0.0, atan2(-fwd.z, fwd.x), 0.0)          # the mesh's +X onto the blow's facing
 	mi.scale = Vector3(radius * 0.35, 1.0, radius * 0.35)
 	var tw := mi.create_tween().set_parallel(true)
