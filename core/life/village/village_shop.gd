@@ -5,11 +5,11 @@ extends RefCounted
 ##   keep    the Kindled Keg's slate: ale (eases the Gloom), a round for the room (the regulars
 ##           toast you and remember it), rumours (each points at a task, a place or a person)
 ## Everything costs grave ash. Goods have a stock that comes back each night (the saved night, core/story/days.gd: a night
-## passes at a camp; 30 Nov, SYS-8 with the systems seat: it came back every 600 s of the old village clock), and on load;
+## passes at a camp; 30 Nov, SYS-8 with the systems seat: it came back every 600 s of the old village clock): what is sold is saved;
 ## projects are bought once. stock(who) -> rows for the shop; buy(who, id) -> {ok, say}.
 ## (30 Nov, NPC-7) and the nameless ones who promised trade and had none: the stall-keepers of each settlement's market
 ## (stall_<settlement>_<n>: the crowd's traders, settle_crowd.gd) and the roads' peddlers (peddler: wayfarers.gd), a few
-## rows each, opened through trade_spot.gd. Food mends Wounds (`mend`) or eases the Gloom (`ease`) at once, as the Keg's
+## rows each, opened through trade_spot.gd. (Iron and shards stand at what Hild makes a shard for, 6 ash: they asked twice that.) Food mends Wounds (`mend`) or eases the Gloom (`ease`) at once, as the Keg's
 ## ale does; the rest is the valley's own materials, at a little over the Hearth's prices.
 ## Load by path: const VillageShop := preload("res://core/life/village/village_shop.gd")
 
@@ -24,7 +24,7 @@ const Towns := preload("res://core/life/village/village_reach_towns.gd")   ## th
 
 const MERCHANTS := {
 	"grisel": {"name": "Grisel the ash-wife", "greet": "Ash, then. Let's see it. Oil, rope, slate, thatch: whatever keeps the village lit."},
-	"keep": {"name": "The Kindled Keg", "greet": "Ale's one. The room's six. Rumours cost what they're worth, which is two. Bread and stew if you're staying."},
+	"keep": {"name": "The Kindled Keg", "greet": "Ale's four. The room's six. Rumours cost what they're worth, which is two. Bread and stew if you're staying."},
 	# the Hearthfire's trades (core/life/progression/hearth_db.gd): open as Hearthward's fire grows
 	"hild": {"name": "Hild's forge", "greet": "Heat's up. Say what you want made, and pay in what you took off them."},
 	"bet": {"name": "Bet Reed's garden", "greet": "Beans, bees and bitter things. Eat what I give you; it's better than it tastes."},
@@ -38,7 +38,6 @@ const MERCHANTS := {
 	"stall_reedholm_0": {"name": "The eel rack", "greet": "Smoked this morning, if there was a morning. Eat it on the road."},
 	"stall_reedholm_1": {"name": "The net-shed's board", "greet": "What the nets brought up that isn't fish. Don't ask what was holding it."},
 	"stall_fallowmere_0": {"name": "The Order's bread cart", "greet": "The Order's loaf. The brothers bake it for the road and the dead. You're the road."},
-	"stall_fallowmere_1": {"name": "The tithe barn's door", "greet": "What the tithe didn't want. It's still good. Mostly."},
 	"stall_lastlight_0": {"name": "The last stall before the climb", "greet": "Cheese, hard as the road. Buy it here; there's nothing past the gate."},
 	"stall_lastlight_1": {"name": "The pilgrims' leavings", "greet": "They leave what they can't carry up. I sell what they leave."},
 	"peddler": {"name": "A peddler's pack", "greet": "Everything I own is on my back, and some of it's for sale. Quick, before the dark notices us stopped."},
@@ -53,21 +52,20 @@ const STALL_GOODS := {
 	"stall_h_1": [
 		{"id": "broth", "name": "A cup of broth", "glyph": "mug", "price": 3, "stock": 3, "ease": 10.0,
 			"text": "Bones and barley, too hot. Takes 10 Gloom off at once.", "say": "Mind your tongue. Mind it more than that."},
-		{"id": "grave_iron", "item": "grave_iron", "price": 11, "stock": 1, "say": "A hinge off the old lych gate. Iron's iron."}],
+		{"id": "grave_iron", "item": "grave_iron", "price": 6, "stock": 1, "say": "A hinge off the old lych gate. Iron's iron."}],
 	"stall_reedholm_0": [
 		{"id": "eel", "name": "A twist of smoked eel", "glyph": "heart", "price": 4, "stock": 3, "mend": 22.0,
 			"text": "Oily, black and good. Closes 22 Wounds at once.", "say": "Skin and all. The skin's the best of it."},
 		{"id": "ash_bloom", "item": "ash_bloom", "price": 6, "stock": 2, "say": "Grows on the stilts. Pale as an eel's belly."}],
 	"stall_reedholm_1": [
-		{"id": "grave_iron", "item": "grave_iron", "price": 10, "stock": 2, "say": "Out of the mere. Pull it from the weed yourself next time."},
+		{"id": "grave_iron", "item": "grave_iron", "price": 5, "stock": 2, "say": "Out of the mere. Pull it from the weed yourself next time."},
 		{"id": "relic_fragment", "item": "relic_fragment", "price": 16, "stock": 1, "say": "A bit of a saint, or a bell. The nets don't say."}],
 	"stall_fallowmere_0": [
 		{"id": "loaf", "name": "The Order's loaf", "glyph": "heart", "price": 3, "stock": 4, "mend": 16.0,
 			"text": "Brown, heavy, stamped with the Order's lamp. Closes 16 Wounds at once.", "say": "Say the word over it, or don't. It feeds the same."},
-		{"id": "ash_bloom", "item": "ash_bloom", "price": 5, "stock": 3, "say": "From the strips. It grows where they're buried."}],
-	"stall_fallowmere_1": [
-		{"id": "grave_iron", "item": "grave_iron", "price": 10, "stock": 1, "say": "A plough-share's point. The field won't miss it."},
-		{"id": "ember_shard", "item": "ember_shard", "price": 10, "stock": 1, "say": "It was in the tithe. Nobody knows who tithed it."}],
+		{"id": "ash_bloom", "item": "ash_bloom", "price": 5, "stock": 3, "say": "From the strips. It grows where they're buried."},
+		{"id": "grave_iron", "item": "grave_iron", "price": 5, "stock": 1, "say": "A plough-share's point. The field won't miss it."},
+		{"id": "ember_shard", "item": "ember_shard", "price": 7, "stock": 1, "say": "It was in the tithe. Nobody knows who tithed it."}],
 	"stall_lastlight_0": [
 		{"id": "cheese", "name": "A wedge of hard cheese", "glyph": "heart", "price": 4, "stock": 3, "mend": 20.0,
 			"text": "Mountain cheese, rind and all. Closes 20 Wounds at once.", "say": "It keeps. Longer than you will, up there."},
@@ -75,12 +73,12 @@ const STALL_GOODS := {
 			"text": "It burns all the way down. Takes 16 Gloom off at once.", "say": "One. Two and you'll see the summit from here."}],
 	"stall_lastlight_1": [
 		{"id": "relic_fragment", "item": "relic_fragment", "price": 14, "stock": 2, "say": "A pilgrim's. He went up light."},
-		{"id": "ember_shard", "item": "ember_shard", "price": 9, "stock": 1, "say": "From the Bellfall. Still warm, they swear."}],
+		{"id": "ember_shard", "item": "ember_shard", "price": 7, "stock": 1, "say": "From the Bellfall. Still warm, they swear."}],
 	"peddler": [
 		{"id": "hardtack", "name": "Hard tack, wrapped", "glyph": "heart", "price": 3, "stock": 3, "mend": 12.0,
 			"text": "Road biscuit. Closes 12 Wounds at once, if your teeth hold.", "say": "Soak it in something. Anything."},
 		{"id": "ash_bloom", "item": "ash_bloom", "price": 7, "stock": 2, "say": "Picked off a barrow. I said a word first."},
-		{"id": "grave_iron", "item": "grave_iron", "price": 12, "stock": 1, "say": "From a gate on the old road. The gate wasn't using it."}],
+		{"id": "grave_iron", "item": "grave_iron", "price": 6, "stock": 1, "say": "From a gate on the old road. The gate wasn't using it."}],
 }
 
 const GOODS := {
@@ -129,22 +127,31 @@ const RUMOURS := [
 	["boss:ascended_warden", "Nobody's sure what to do with a night that doesn't lean on them. Brannoc's taken up whistling. It's worse than the dark."],
 ]
 
-static var _sold := {}            ## "who/id" -> bought this village night
-static var _night := -1
-static var _slot := -1            ## the save slot the sold list belongs to
+## Mother Vell's own, from the road and the gate (heard ones are kept as "vell:<index>": add at the END).
+const ROAD_RUMOURS := [
+	["!q:ll_gate", "Coyle's not sleeping. Three knocks at the east gate, slow, past midnight. He won't open and he won't ask. You could ask."],
+	["qd:ll_gate,!q:ll_oil", "Isolde's burning my tallow up in the tower. The oil carters stopped, and she'll not say she's short."],
+	["qd:ll_gate,!q:er_ringers_candle", "Sister Maudlin kneels at the gate shrine listening for somebody. There's a candle wants carrying that she can't carry. She'll only ask once."],
+	["qd:er_ringers_candle,!q:er_halter_bell", "Burl's mare won't leave the rail. Stamps at nothing, same hour every night. He's an errand on his mind and a lame horse to do it on."],
+	["!q:lamp_road", "The carters pass Ned Frane's widow on the Pilgrims' Road, east of Hearthward, with his oil still in her lap. Three hundred lamps, and nobody to light one."],
+	["!q:vow_cell", "Our baker walked bread up the cliff road nine winters, to a woman bricked in a wall. Never saw so much as a hand. The cloth came back folded."],
+	["boss:ascended_warden", "The ones who come in now are coming down. I've had to learn to say welcome back."],
+	["", "The salt carter counts the hollowed on the road and tells me the number with her soup. It goes down. I've stopped asking where they go."],
+]
 
 
-static func _restock(_tree: SceneTree) -> void:
-	var n := Days.current()                        # the saved night (it was the village clock's count of its own 600 s nights)
-	if n != _night or _slot != Travel.slot:
-		_night = n
-		_slot = Travel.slot
-		_sold.clear()
+## "who/id" -> how many were bought this night (the saved night, core/story/days.gd). In the save: a relaunch does not fill the
+## shelves again, and a new game does not start with the last one's empty ones.
+static func _sold() -> Dictionary:
+	var st := Travel.system_state("shops")
+	if int(st.get("night", -1)) != Days.current() or not (st.get("sold") is Dictionary):
+		st["night"] = Days.current()
+		st["sold"] = {}
+	return st.sold
 
 
 ## Rows for the shop: [{id, name, text, price, glyph or item, left (-1 = once), ok, why, group}].
 static func stock(who: String, tree: SceneTree) -> Array:
-	_restock(tree)
 	var out: Array = []
 	var ws := VState.world(tree)
 	var ash := VState.ash()
@@ -154,7 +161,7 @@ static func stock(who: String, tree: SceneTree) -> Array:
 				out.append({"id": String(w.id), "name": String(w.text), "text": String(w.get("info", w.get("say", ""))),
 					"price": int(w.price), "glyph": String(w.get("glyph", w.id)), "left": -1, "group": "For the village"})
 	for g: Dictionary in goods_of(who):
-		var left := int(g.stock) - int(_sold.get("%s/%s" % [who, g.id], 0))
+		var left := int(g.stock) - int(_sold().get("%s/%s" % [who, g.id], 0))
 		var row := {"id": String(g.id), "price": int(g.price), "left": left, "group": "Goods"}
 		if g.has("item"):
 			var def := ItemDB.def(String(g.item))
@@ -178,7 +185,7 @@ static func stock(who: String, tree: SceneTree) -> Array:
 		if r.has("hearth"):
 			continue                                       # the Hearthfire runtime said why already
 		var why := ""
-		if who == "keep" and String(r.id) == "rumour" and int(r.left) != 0 and not has_rumour(tree):
+		if String(r.id) == "rumour" and int(r.left) != 0 and not has_rumour(who, tree):
 			r["left"] = 0
 			why = "The room has nothing new tonight."      # never sell ash for "nothing new"
 		elif int(r.left) == 0:
@@ -213,7 +220,7 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 	if not VState.pay(int(row.price)):
 		return {"ok": false, "say": "Not enough ash."}
 	if int(row.left) > 0:
-		_sold["%s/%s" % [who, id]] = int(_sold.get("%s/%s" % [who, id], 0)) + 1
+		_sold()["%s/%s" % [who, id]] = int(_sold().get("%s/%s" % [who, id], 0)) + 1
 	var say := "Done."
 	if who == "grisel":
 		for w: Dictionary in Cast.WARES:
@@ -225,7 +232,7 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 				say = String(w.get("say", say))
 				var v := tree.get_first_node_in_group(&"village_root") if tree else null
 				if v and v.has_method("refresh"):
-					Phys.at_tick(Callable(v, &"refresh").bind(true))     # (a restoration's rays run on the physics tick)
+					Phys.at_tick(Callable(v, &"refresh").bind(true, false))     # (a restoration's rays run on the physics tick)
 		if row.has("item"):
 			Travel.give(String(row.item), 1)
 			say = _goods_say(who, id, "Here. Don't waste it.")
@@ -251,7 +258,7 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 					ks.call_deferred("play", "round")
 				say = _goods_say(who, id, say)
 			"rumour":
-				say = rumour(tree)
+				say = rumour(who, tree)
 	VState.save()
 	return {"ok": true, "say": say}
 
@@ -282,30 +289,31 @@ static func _goods_say(who: String, id: String, fallback: String) -> String:
 	return fallback
 
 
-## Whether a rumour the wanderer has not heard holds now.
-static func has_rumour(tree: SceneTree) -> bool:
+## The next rumour `who` has that the wanderer has not heard and that holds now: [its key in Travel.story["rumours"], the words], or [].
+static func _next_rumour(who: String, tree: SceneTree) -> Array:
 	var st := Book.st()
 	var heard: Dictionary = st.rumours if st.get("rumours") is Dictionary else {}
 	var ws := VState.world(tree)
-	for i in RUMOURS.size():
-		if not heard.has(str(i)) and VState.test(String(RUMOURS[i][0]), ws, tree):
-			return true
-	return false
+	var list: Array = ROAD_RUMOURS if who == "vell" else RUMOURS
+	for i in list.size():
+		var key := "vell:%d" % i if who == "vell" else str(i)
+		if not heard.has(key) and VState.test(String(list[i][0]), ws, tree):
+			return [key, String(list[i][1])]
+	return []
 
 
-## The next rumour worth telling (remembered in Travel.story["rumours"]).
-static func rumour(tree: SceneTree) -> String:
-	var st := Book.st()
-	if not (st.get("rumours") is Dictionary):
-		st["rumours"] = {}
-	var heard: Dictionary = st.rumours
-	var ws := VState.world(tree)
-	for i in RUMOURS.size():
-		var r: Array = RUMOURS[i]
-		if heard.has(str(i)) or not VState.test(String(r[0]), ws, tree):
-			continue
-		heard[str(i)] = true
-		return String(r[1])
+static func has_rumour(who: String, tree: SceneTree) -> bool:
+	return not _next_rumour(who, tree).is_empty()
+
+
+static func rumour(who: String, tree: SceneTree) -> String:
+	var r := _next_rumour(who, tree)
+	if not r.is_empty():
+		var st := Book.st()
+		if not (st.get("rumours") is Dictionary):
+			st["rumours"] = {}
+		(st.rumours as Dictionary)[r[0]] = true
+		return r[1]
 	return "Nothing new. The dark's quiet tonight. That's the worst kind."
 
 
@@ -322,7 +330,7 @@ static func _hearth_rows(who: String, tree: SceneTree, out: Array) -> void:
 		if String(m.who) != who:
 			continue
 		var why := String(h.call("why_not_eat", String(m.id))) if h else "The fire is out."
-		out.append({"id": "meal:" + String(m.id), "name": String(m.name), "text": String(m.text), "price": int(m.price),
+		out.append({"id": "meal:" + String(m.id), "name": String(m.name), "text": String(m.text) + HearthDB.past_height(m.get("fx", {}), Skill.SpellGrowth.live), "price": int(m.price),
 			"glyph": String(m.glyph), "left": -1, "group": "To eat and drink", "sub": "%s, %s" % [String(HearthDB.KINDS[String(m.kind)]).to_lower(), HearthDB.fmt_secs(float(m.secs))],
 			"ok": why == "", "why": why, "hearth": true})
 	# r33 loot: gathering trades (ash-blooms, grave-iron; hearth.gd trade_rows / trade)
@@ -335,7 +343,7 @@ static func _hearth_rows(who: String, tree: SceneTree, out: Array) -> void:
 		if done:
 			continue
 		var why := String(h.call("why_not_work", String(w.id))) if h else "The forge is cold."
-		var text := String(w.text)
+		var text := String(w.text) + HearthDB.past_height(w.get("fx", {}), Skill.SpellGrowth.live)
 		if int(w.get("frag", 0)) > 0:
 			text += " Takes %d relic fragment." % int(w.frag)
 		out.append({"id": "work:" + String(w.id), "name": String(w.name), "text": text, "price": int(w.price),
