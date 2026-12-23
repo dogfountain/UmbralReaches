@@ -26,7 +26,7 @@ extends Husk
 
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FAN_WINDUP := 0.85
-const FAN_R := 32.0              ## the Radiant Fan's cone, as far as its orbs carry (18 Nov: x1.6 with the deck)
+const FAN_R := 30.0              ## the Radiant Fan's cone, as far as its orbs carry (SpitOrb.SPEED x SpitOrb.LIFE: 30.6 m)
 const HP := 760
 const QuestBook := preload("res://core/story/quest_book.gd")
 var _attuned := false
@@ -52,6 +52,7 @@ var _arena_r := 10.0
 var _arena_sx := 1.0           ## the deck's east-west stretch (an ellipse _arena_r by _arena_r / _arena_sx)
 const ECLIPSE_EVERY := 24.0
 const ECLIPSE_FILL := 2.8
+const ECLIPSE_REACH := 15.0       ## m a wanderer sprints in it, with a beat to look round first
 const POOL_R := 2.3
 const FLARE_EVERY := 19.0
 const FLARE_TIME := 2.0
@@ -149,6 +150,13 @@ func _build() -> void:
 		head.add_child(l)
 		l.position = weak_offset if authored else Vector3(0.0, 0.14, 0.22)
 		LightPolicy.apply_fade(l)                  # (30 Nov) faded with distance like the other arena lights
+
+
+## The fight was held mid-volley or in the gale (BossKit.hold): neither goes on when he turns to you again.
+func on_held() -> void:
+	_fan_t = 99.0
+	_fans_left = 0
+	_gale_left = 0.0
 
 
 ## One of its own moves when the model has it (a clip of that name, timed to the cast), else false.
@@ -398,19 +406,20 @@ func _fan() -> void:
 		_rig.call("strike")
 	var from := global_position + Vector3.UP * (hp_bar_y * 0.7)
 	var aim := (p.global_position + Vector3.UP - from)
+	aim.y += 0.5 * SpitOrb.SAG * pow(aim.length() / SpitOrb.SPEED, 2.0)      # over the orbs' droop: past 12 m every volley burst on the deck short of you
 	var flat := Vector2(aim.x, aim.z).length()
 	var fwd := Basis(Vector3.UP, _fan_yaw) * Vector3.FORWARD           # the locked cone, not where you are now (both volleys)
 	aim = Vector3(fwd.x * flat, aim.y, fwd.z * flat)
 	var second := _fans_left == 1 and phase >= 3                      # the second volley fills the gaps: six between the seven
 	for k in (6 if second else 7):
 		var ang := deg_to_rad((-25.0 if second else -30.0) + 10.0 * float(k))    # inside the cone's 33 degrees (+35 flew outside it)
-		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0 * dmg_mult, second or k != 3)     # (14 Dec: audit 17) its ramp
+		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0 * dmg_mult, second or k != 3, BossKit.HOLY)     # (14 Dec: audit 17) its ramp
 	Vfx.burst(from, Color(2.2, 1.8, 1.0), {"count": 30, "life": 0.4, "speed": Vector2(2.0, 5.0), "size": 0.05, "dir": aim.normalized(), "spread": 40.0, "gravity": 0.0})
 
 
 ## Two lanes of light crossing at the player, 1.2 s to step out of both.
 func _judgement() -> void:
-	var at := _p.global_position
+	var at := BossKit.at_feet(_p)
 	var base := randf() * PI
 	_rite(&"judgement")                         # the right hand raised and brought down across as the lanes land
 	BossKit.cast(self, "Judgement", 1.2)
@@ -485,7 +494,8 @@ func _scatter() -> void:
 
 
 ## Eclipse: the deck fills, but for the lit pylons' rings (the room) or two pillars of its light at
-## blink points away from it (no room). A ring that sheltered you is spent.
+## blink points away from it (none lit). A ring that sheltered you is spent, and with two or fewer left half the deck has none
+## it can run to in the time: then a pillar stands at the blink point nearest you too.
 func _eclipse() -> void:
 	if not _rite(&"eclipse") and _rig and _rig.has_method("howl"):  # the hands rise and cup over the head
 		_rig.call("howl", ECLIPSE_FILL)
@@ -503,6 +513,10 @@ func _eclipse() -> void:
 		picks.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(global_position) > b.distance_to(global_position))
 		for k in 2:
 			pools.append(picks[k])
+	if _p != null and not pools.any(func(at: Vector3) -> bool: return at.distance_to(_p.global_position) - pr <= ECLIPSE_REACH):
+		var near := anchors.duplicate()
+		near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(_p.global_position) < b.distance_squared_to(_p.global_position))
+		pools.push_front(near[0])                 # first: the red draws four holes, and this is the one he can run to
 	BossKit.emote(self, "The light goes out of the deck.", Color(1.0, 0.85, 0.4))
 	for at in pools:
 		holes.append([at, pr])
