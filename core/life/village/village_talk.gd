@@ -3,9 +3,9 @@ extends Node
 ## dialogue box (ui/dialogue.gd, owned by the story director in group "story") through its public
 ## API only: open(), line(), close(), is_open(), typing() and its advanced/chosen/closed signals.
 ## The story director ignores those signals while it is not running a conversation of its own.
-## The box's portrait only knows dwarves, so this driver opens it with no portrait and, if the
-## box exposes its portrait viewport, puts the villager's own rig in it (jaw moving while the line
-## types); without it the box simply shows no portrait.
+## The box's portrait only knows dwarves, so this driver opens it with no portrait. Her face is in the talk's own shot; only
+## where that camera has no room (or is switched off) a bust of her own rig is put in the box's square, its jaw moving
+## while the line types.
 ## The camera (30 Nov: audit CAM-1): every conversation here is staged by core/cine/talk_frame.gd exactly as the story's are:
 ## the shot / reverse-shot over the two shoulders, the two turned to face each other, the villager awake through the box's
 ## pause (her own turn, look and mouth); begin as the box opens, line() as each node shows, end() as it closes (Esc too).
@@ -36,6 +36,7 @@ var player: Node3D
 var _choices: Array = []
 var _syn := {}
 var _portrait: Node3D
+var _busted := false                 ## this talk's bust was made (_process)
 var _t := 0.0
 var _life: Life
 var said: Array[String] = []          ## lines shown (tests)
@@ -68,6 +69,7 @@ func start(v: Node3D, by: Node) -> bool:
 	who = v
 	last_npc = v
 	_shop_after = ""
+	_busted = false
 	player = by as Node3D
 	for sig: Array in [["advanced", _on_advanced], ["chosen", _on_chosen], ["closed", _on_closed]]:
 		if not ui.is_connected(String(sig[0]), sig[1]):
@@ -76,9 +78,13 @@ func start(v: Node3D, by: Node) -> bool:
 	ui.call("set_voice", Voice.for_node(v), String(DB.CONV[cid].name))   # her own voice (family by age/sex)
 	ui.call("set_mood", QuestBook.att(cid))
 	FaceBus.set_talker(v, player)            # a face-rigged villager looks at the wanderer and talks with the voice (dormant otherwise)
-	_portrait_in(v)
 	if player != null:                       # the two framed in shot / reverse-shot (core/cine/talk_frame.gd); the follow camera in a tight spot
+		var stood: Variant = v.get_meta(&"cine_eye") if v.has_meta(&"cine_eye") else null
+		if stood != null and v.has_method("eye_now"):
+			v.set_meta(&"cine_eye", v.call("eye_now"))      # (one who sits stays down: the lens is set for her face where it is)
 		_frame = TalkFrame.begin(self, player, v, ui as Dialogue)
+		if stood != null:
+			v.set_meta(&"cine_eye", stood)
 	_show(_start_node(cid))
 	return true
 
@@ -263,6 +269,12 @@ func _on_closed() -> void:
 
 # --- the portrait ---------------------------------------------------------------------------------
 
+## Is the talk's camera on her face, or still finding out whether it has room to be? (A bust made before it knew was a whole second
+## villager built as the box opened, and thrown away two frames later.)
+func _in_shot() -> bool:
+	return is_instance_valid(_frame) and (_frame._lensed or (_frame._lens_on and not _frame._decided))
+
+
 func _portrait_in(v: Node3D) -> void:
 	var box := ui as Dialogue
 	if box == null:
@@ -270,6 +282,7 @@ func _portrait_in(v: Node3D) -> void:
 	var data: Dictionary = v.get("data") if v.get("data") is Dictionary else {}
 	var opts: Dictionary = (data.get("rig", {}) as Dictionary).duplicate()
 	opts["name"] = String(v.get("id"))
+	opts["unlit"] = v.has_method("lit") and not bool(v.call("lit"))
 	_portrait = Rig.create(opts)
 	var hc: Vector3 = _portrait.get("hc")
 	_portrait.position = Vector3(0, 1.37 - hc.y * Rig.SCALE, 0.02)
@@ -285,6 +298,9 @@ func _process(delta: float) -> void:
 	var typing := bool(ui.call("typing"))
 	if is_instance_valid(who):
 		who.set("speaking", typing)       # her mouth in the world, with the line (the bust may be gone: the framed face is in shot)
+	if not _busted and is_instance_valid(who) and not _in_shot():
+		_busted = true
+		_portrait_in(who)
 	if not is_instance_valid(_portrait):
 		return
 	_t += delta

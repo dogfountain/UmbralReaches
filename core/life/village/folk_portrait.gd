@@ -36,6 +36,11 @@ static func _stronger(tex: Texture2D, alpha: bool) -> Texture2D:
 		var img := tex.get_image()
 		if img == null or img.is_empty():                # (no renderer: the headless tests)
 			return tex
+		# the square is 246 px: these are read there three mip levels down, so the work is done on a smaller one of theirs (the
+		# full pictures, a pixel at a time, stalled the first talk with every new head of hair)
+		for i in (2 if alpha else 1):
+			if img.has_mipmaps():
+				img.shrink_x2()
 		if img.is_compressed():
 			img.decompress()
 		img.clear_mipmaps()                              # (get_data() would carry the chain; it is made again below)
