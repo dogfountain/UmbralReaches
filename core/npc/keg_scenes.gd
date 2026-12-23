@@ -32,6 +32,8 @@ const KEG_DOOR := Vector2(17.6, 23.6)         ## village_cast.gd NODES keg_in: w
 const SONG := [[0, 1], [3, 1], [5, 1], [7, 2], [5, 1], [3, 1], [2, 2], [0, 1], [2, 1], [3, 1], [5, 2], [3, 1], [2, 1], [0, 3],
 	[7, 1], [7, 1], [8, 1], [7, 2], [5, 1], [3, 1], [5, 2], [3, 1], [2, 1], [0, 1], [-2, 1], [0, 3]]
 const BEAT := 0.42
+const DRAG := 0.04                      ## the share of its speed a rolling die keeps after a second
+const ROLL := 3.22                      ## -ln(DRAG): thrown at this times the way to go, it stops there
 const ARGUE := [
 	["\"The bells stopped top first. I heard them go.\"", "\"Everything stops top first. Look at you.\""],
 	["\"Edda never wore boots in her life.\"", "\"She wore my father's. He said so at her burying.\""],
@@ -322,11 +324,11 @@ func _dice_step(delta: float) -> void:
 		# throw on a timer too: dice_out is a one-frame flag and misses when the dwarf poses at 12 Hz
 		get_tree().create_timer(1.55, false).timeout.connect(func() -> void:
 			if is_inside_tree() and scene == "dice" and _dice.is_empty() and is_instance_valid(thrower):
-				_throw(thrower, watcher))
+				_throw(thrower))
 	if bool(thrower.get("dice_out")):
 		thrower.set("dice_out", false)
 		if _dice.is_empty():
-			_throw(thrower, watcher)
+			_throw(thrower)
 	# tumble
 	for i in _dice.size():
 		var m := _dice[i]
@@ -335,7 +337,7 @@ func _dice_step(delta: float) -> void:
 		if v.length() > 0.02:
 			m.global_position += v * delta
 			m.rotate_object_local(Vector3(1, 0.3, 0.2).normalized(), v.length() * delta * 18.0)
-			v *= pow(0.04, delta)
+			v *= pow(DRAG, delta)
 			if m.global_position.y < top + 0.015:
 				m.global_position.y = top + 0.015
 				v.y = 0.0
@@ -350,10 +352,12 @@ func _dice_step(delta: float) -> void:
 			m.global_position.y = top + 0.015
 
 
-func _throw(thrower: Node3D, watcher: Node3D) -> void:
-	var mid := (thrower.global_position + watcher.global_position) * 0.5
-	var top := thrower.global_position.y + float(thrower.get("table_top"))
-	var from := thrower.global_position.lerp(mid, 0.45) + Vector3.UP * (float(thrower.get("table_top")) + 0.12)
+func _throw(thrower: Node3D) -> void:
+	# from his free hand (the "dice" pose's throw_to) onto the board before him, clear of the mug on his right and the candles in the
+	# middle. In his own frame: measured between the two sitters, a pair at a table's corner threw past its edge
+	var top := float(thrower.get("table_top"))
+	var edge := float(thrower.get("table_edge"))
+	var land := thrower.to_global(Vector3(-0.26, top, edge - 0.32))
 	var mat := OssKit.mat("bone")
 	for i in 2:
 		var mi := MeshInstance3D.new()
@@ -363,21 +367,16 @@ func _throw(thrower: Node3D, watcher: Node3D) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		mi.global_position = from + Vector3(_rng.randf_range(-0.03, 0.03), 0, _rng.randf_range(-0.03, 0.03))
-		# beside the candles in the middle of the board, toward the thrower's free hand
-		var across := (watcher.global_position - thrower.global_position)
-		across.y = 0.0
-		var side := across.normalized().cross(Vector3.UP)
-		var to := mid - side * (0.34 + _rng.randf_range(-0.06, 0.08)) + across.normalized() * _rng.randf_range(-0.12, 0.12)
-		to.y = top
-		var v := (to - mi.global_position) * 2.2
+		mi.global_position = thrower.to_global(Vector3(-0.04 - 0.05 * i, top + 0.12, edge - 0.2)) + Vector3(_rng.randf_range(-0.03, 0.03), 0, _rng.randf_range(-0.03, 0.03))
+		var to := land + Vector3(_rng.randf_range(-0.07, 0.07), 0.0, _rng.randf_range(-0.07, 0.07))
+		var v := (to - mi.global_position) * ROLL
 		v.y = 0.6
 		_dice.append(mi)
 		_dice_v.append(v)
-	_play(_sfx.clack, mid + Vector3.UP * (float(thrower.get("table_top"))), -8.0)
+	_play(_sfx.clack, land, -8.0)
 	get_tree().create_timer(0.22, false).timeout.connect(func() -> void:
 		if is_inside_tree():
-			_play(_sfx.clack, mid + Vector3.UP * float(thrower.get("table_top")), -11.0, 1.15))
+			_play(_sfx.clack, land, -11.0, 1.15))
 
 
 # --- an argument -------------------------------------------------------------------------------------
@@ -419,7 +418,6 @@ func _argue() -> void:
 			if _t > 11.4:
 				_cue(a, "laugh", 2.2)
 				_cue(b, "laugh", 2.5)
-				Voice.laugh_at(a, a.get("voice"), -10.0)
 				_step = 5
 		5:
 			if _t > 13.8:

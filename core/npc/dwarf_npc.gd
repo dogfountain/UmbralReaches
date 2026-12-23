@@ -13,8 +13,9 @@ extends Interactable
 ## A patron with `wanders` (chair sitters, Tavern sets the route) now and then gets up: swivels out
 ## of his chair, leans forward over his feet and rises (the seated rig hands over to a standing build
 ## of the same dwarf at the moment the hips pass over the feet), walks to the bar on a heel-toe gait,
-## leans there to be served by the keep, toasts him and drinks, walks back and sits down again.
-## A patron with a `talk_id` can be spoken to (ui/dialogue.gd).
+## leans there to be served by the keep, toasts him and drinks, walks back and sits down again. He waits for a wanderer in his way.
+## A patron with a `talk_id` can be spoken to (ui/dialogue.gd): standing, he turns to the one who speaks (and stops on his way);
+## seated, his back and shoulders turn as far as they go.
 ## Cost: posed every frame up close, at 30/20/12 Hz with distance, 2 Hz off screen, frozen past
 ## Life.FREEZE_R (npc_life.gd); one draw (one skinned surface).
 
@@ -82,6 +83,8 @@ var _walk := 0.0
 var _yaw := 0.0
 var _home_top := 0.8
 var _home_edge := -0.4
+var _toes := 0.0                 ## the seated build's hanging feet (DwarfRig.toes)
+var _twist := 0.0                ## seated and spoken to from behind: how far the back and shoulders are turned (rad)
 
 
 ## A scene or a conversation asked something of a figure (Cine.announce, TalkFrame): see CineListen.
@@ -112,6 +115,7 @@ func _ready() -> void:
 	set_meta(&"cine_h", rig.head_top())               # the conversation's lens and a scene's anchor read his height (audit CAM-18)
 	set_meta(&"cine_eye", rig.head_top() - 0.16)      # ... and his eyes (DwarfRig: the head's centre, H + 0.81)
 	_rig_sit = rig
+	_toes = rig.toes
 	if wanders and seated:
 		_rig_stand = DwarfRig.make({"seated": false, "seed": seed_n if seed_n != 0 else hash(name), "hat": hat})
 		_rig_stand.name = "RigStanding"
@@ -141,7 +145,7 @@ func set_trip_wait(t: float) -> void:
 
 
 func can_interact() -> bool:
-	return talk_id != ""
+	return talk_id != "" and not (_trip in ["rise", "sit"])       # (half out of his chair: a moment later he stops for you)
 
 
 func interact_text() -> String:
@@ -230,10 +234,12 @@ func _process(delta: float) -> void:
 		_act = "attend"
 	elif _act == "attend":
 		_next("talk")
-	elif _act_t >= _act_len:
+	elif _act_t >= _act_len and _trip in ["", "bar"]:         # (no beats on his feet: a laugh's voice came from a walker with a still face)
 		_next(_act)
 	if wanders and _rig_stand:
 		_trip_step(delta)
+	if not seated and _trip in ["", "bar"]:
+		_turn_to(_bar_yaw(), delta)
 	var cam := get_viewport().get_camera_3d()
 	var iv := Life.interval_keg(cam, global_position, true, _trip in ["out", "back"])
 	if iv < 0.0:
@@ -249,7 +255,9 @@ func _process(delta: float) -> void:
 		life.blend_from(rig)
 	animate(dt)
 	if life != null:
-		life.xfade_check(rig, _act if _trip == "" else _trip, 0.28)
+		# (turning from the counter he takes the mug off it; standing still on his way, his feet step round: both change the pose at once)
+		var key := _act if _trip in ["", "bar"] or _held() else _trip + ("" if _walk > 0.05 else "+still")
+		life.xfade_check(rig, key + ("" if _on_board() else "+off"), 0.28)
 		life.xfade_apply(rig, dt)
 		life.blend_to(rig, iv * 1.08)
 
@@ -267,7 +275,7 @@ func animate(delta: float) -> void:
 		Voice.chatter(self, life, voice, -8.0 if _act == "argue" else -13.0)   # the dialogue box voices him in a conversation
 	note = maxf(0.0, note - delta * 3.5)
 	rig.walk = 0.0
-	if _trip in ["out", "back"]:
+	if _trip in ["out", "back"] and not _held():
 		_animate_walk(delta)
 		return
 	if _trip in ["rise", "sit"]:
@@ -289,6 +297,10 @@ func animate(delta: float) -> void:
 			want = want.lerp(_look_at_local(pl.global_position + Vector3.UP * 1.45), 0.75 if _act in ["idle", "look"] else 0.4)
 	if attend:
 		want = _look_at_local(attend.global_position + Vector3.UP * 1.4)
+	if seated and (attend or _twist != 0.0):
+		var turned := _twist_to(attend, delta)
+		if attend:
+			want.x = clampf(turned, -1.0, 1.0)
 	_look = life.gaze(want, delta, 2.5)
 	var k := clampf(_act_t / maxf(_act_len, 0.01), 0.0, 1.0)
 	var br: float = life.breath()
@@ -300,6 +312,9 @@ func animate(delta: float) -> void:
 	var rock := sway_raw * 0.07 if seated else sway * 0.1
 	var spine := Quaternion(Vector3.FORWARD, rock) * Quaternion(Vector3.RIGHT, lean * 0.5 + breathe * 1.6)
 	var chest := Quaternion(Vector3.FORWARD, -rock * 0.8) * Quaternion(Vector3.RIGHT, lean * 0.5 + breathe * 2.5)
+	if _twist != 0.0:
+		spine = Quaternion(Vector3.UP, _twist * 0.25) * spine
+		chest = Quaternion(Vector3.UP, _twist * 0.75) * chest
 	rig.position = Vector3(sway * 0.035, 0, 0) if not seated else Vector3.ZERO
 	var head_yaw := _look.x
 	var head_pitch := _look.y
@@ -307,7 +322,11 @@ func animate(delta: float) -> void:
 	var mug_goal := _mug_rest()
 	var mug_q := Quaternion.IDENTITY
 	var left := _left_rest() + Vector3(0, 0.006 * br, 0)
-	var left_q: Variant = PALM_DOWN_L if (lean_bar or seated) else null      # flat on the board, not on its edge
+	var left_q: Variant = PALM_DOWN_L if _on_board() else null      # flat on the board, not on its edge
+	var off := smoothstep(0.12, 0.45, absf(_twist))
+	if off > 0.0:                                   # turned from the table the arms no longer reach it: the mug comes along, the free hand to the lap
+		mug_goal = mug_goal.lerp(Vector3(0.2, rig.H + 0.26, -0.3), off)
+		left = left.lerp(Vector3(-0.2, rig.H + 0.14, -0.2), off)
 	match _act:
 		"drink":
 			# lean in (0-0.08), raise (to 0.24), swallow two or three times with the head going back
@@ -493,16 +512,26 @@ func _head_q(yaw: float, pitch: float) -> Quaternion:
 	return Quaternion(Vector3.UP, clampf(yaw, -1.0, 1.0)) * Quaternion(Vector3.RIGHT, clampf(pitch, -0.3, 0.5))
 
 
+## Has he a board in front of him: his table, or the counter while he faces it (turned from it, its edge is not in his own frame)?
+func _on_board() -> bool:
+	return seated or (lean_bar and absf(angle_difference(_yaw, _bar_yaw())) < 0.3)
+
+
+## The way he faces standing at the counter.
+func _bar_yaw() -> float:
+	return PI if _trip == "bar" else facing
+
+
 ## Where the mug stands when he isn't drinking: on the table (seated), on the counter (bar).
 func _mug_rest() -> Vector3:
-	if lean_bar or seated:
+	if _on_board():
 		return Vector3(0.2, table_top + 0.003, table_edge - 0.1)
 	return rig.mug_base
 
 
 ## The free (left) wrist at rest: the hand flat on the board (PALM_DOWN_L), the forearm along its edge.
 func _left_rest() -> Vector3:
-	if lean_bar or seated:
+	if _on_board():
 		return Vector3(-0.2, table_top + 0.018, table_edge - 0.08)
 	return rig.rest_of("hand_l")
 
@@ -515,11 +544,49 @@ func _look_at_local(p: Vector3) -> Vector2:
 	return Vector2(clampf(yaw, -1.0, 1.0), clampf(pitch, -0.25, 0.3))
 
 
+## Spoken to on his way: he has stopped, and stands.
+func _held() -> bool:
+	return attend != null and _walk <= 0.0
+
+
+## Standing: the whole body turns to the one he attends to, else to `home`.
+func _turn_to(home: float, delta: float) -> void:
+	var to := attend.global_position - global_position if attend else Vector3.ZERO
+	_ease_yaw(atan2(-to.x, -to.z) if attend else home, delta)
+
+
+## The body's turn, at the keep's rate (a half turn's ease began at 15 rad/s: the feet cannot step that fast).
+func _ease_yaw(want: float, delta: float) -> void:
+	var d := angle_difference(_yaw, want)
+	if absf(d) < 0.002:
+		return
+	_yaw += clampf(d * (1.0 - exp(-delta * 6.0)), -4.5 * delta, 4.5 * delta)
+	rotation.y = _yaw
+
+
+## Seated: he cannot turn his bench, so the back and shoulders take part of the way to someone beside or behind him (null: back to
+## his table). Returns what is left for the neck.
+func _twist_to(who: Node3D, delta: float) -> float:
+	var yaw := 0.0
+	if who:
+		var l := to_local(who.global_position)
+		yaw = atan2(-l.x, -l.z)
+		if absf(yaw) > 2.5 and _twist != 0.0:
+			yaw = absf(yaw) * signf(_twist)              # straight behind: he keeps to the side he turned to
+	var want := clampf((absf(yaw) - 0.6) * 0.6, 0.0, 0.7) * signf(yaw)
+	_twist = lerpf(_twist, want, 1.0 - exp(-delta * 3.5))
+	if want == 0.0 and absf(_twist) < 0.002:
+		_twist = 0.0
+	return yaw - _twist
+
+
 # =====================================================================================================
 # the bar trip: rise, walk out, lean at the bar, walk back, sit
 # =====================================================================================================
 
-const RISE := 1.7
+const RISE := 2.2
+const HAND_OVER := 0.62          ## of the rise: the hips are over the feet, the standing build takes over from the seated
+const CROUCH := 0.075            ## ...with the pelvis this far down (m)
 const WALK_SPEED := 0.75
 const SWING := 0.38
 
@@ -534,16 +601,24 @@ func _trip_step(delta: float) -> void:
 		"":
 			_trip_wait -= delta
 			if _trip_wait <= 0.0 and _act in ["idle", "look"] and not _busy_room() and route.size() >= 1:
+				var to: Vector3 = route[0] - global_position
+				if _player_ahead(to.normalized()):
+					return
 				_seat_pos = global_position
 				_seat_yaw = rotation.y
-				var first: Vector3 = route[0]
-				var to := first - global_position
 				_out_yaw = atan2(-to.x, -to.z)
 				_trip = "rise"
 				_trip_t = 0.0
 				away = true
 		"rise":
 			if _trip_t >= RISE:
+				# the pose may have been skipped (nobody near enough to see it): he goes on his feet all the same
+				if rig != _rig_stand:
+					_swap(false)
+				rig.toes = 0.0
+				global_position = _stand_at()
+				_yaw = _out_yaw
+				rotation.y = _yaw
 				_trip = "out"
 				_trip_t = 0.0
 				_path = route.duplicate()
@@ -562,8 +637,10 @@ func _trip_step(delta: float) -> void:
 				_path = route.duplicate()
 				_path.reverse()
 				_path.remove_at(0)
-				_path.append(_seat_pos + Vector3(-sin(_out_yaw), 0, -cos(_out_yaw)) * 0.3)
+				_path.append(_stand_at())
 				_path_i = 0
+				if keep and keep.has_method("clear_mug"):
+					keep.call("clear_mug", self)
 		"sit":
 			if _trip_t >= RISE:
 				_trip = ""
@@ -571,13 +648,43 @@ func _trip_step(delta: float) -> void:
 				_trip_wait = _rng.randf_range(50.0, 110.0)
 				away = false
 				_swap(true)
+				rig.toes = _toes
 				global_position = _seat_pos
 				rotation.y = _seat_yaw
 				_yaw = _seat_yaw
 				_next("idle")
 
 
+## Where he stands clear of his chair, facing out.
+func _stand_at() -> Vector3:
+	return _seat_pos + Vector3(-sin(_out_yaw), 0, -cos(_out_yaw)) * 0.3
+
+
+## The floor under him at world z: the room's, then up over the front edge of the bar's foot step (0.14 m short of his spot on it).
+func _floor_y(z: float) -> float:
+	var up: Vector3 = route[route.size() - 1]
+	return lerpf(up.y, _seat_pos.y, smoothstep(0.1, 0.32, up.z - z))
+
+
+## Is the wanderer in his way, going `dir`? He is moved by transform: walking on, his body shoved them aside.
+func _player_ahead(dir: Vector3) -> bool:
+	var pl := _player_node()
+	if pl == null:
+		return false
+	var to := pl.global_position - global_position
+	to.y = 0.0
+	var d := to.length()
+	return d < 0.85 and to.dot(dir) > 0.3 * d
+
+
 func _walk_path(delta: float) -> void:
+	if attend != null:
+		# spoken to on his way: he stops, turns to them and waits
+		_walk = move_toward(_walk, 0.0, delta * 3.0)
+		_gait = fposmod(_gait + delta * 0.6 * _walk, 1.0)
+		if _held():
+			_turn_to(_yaw, delta)
+		return
 	if _path_i >= _path.size():
 		# arrived: settle the feet and turn to the counter (out) or away from the chair (back)
 		var face := PI if _trip == "out" else _out_yaw
@@ -606,11 +713,10 @@ func _walk_path(delta: float) -> void:
 	var flat := Vector3(target.x - here.x, 0.0, target.z - here.z)
 	var d := flat.length()
 	var want := atan2(-flat.x, -flat.z) if d > 0.05 else _yaw
-	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-delta * 6.0))
-	rotation.y = _yaw
+	_ease_yaw(want, delta)
 	# turn on the spot before setting off
 	var facing_ok := absf(angle_difference(_yaw, want)) < 0.15       # he sets off facing the way he goes (the feet are not dragged round)
-	_walk = move_toward(_walk, 1.0 if facing_ok else 0.0, delta * 3.0)
+	_walk = move_toward(_walk, 1.0 if facing_ok and (d < 0.01 or not _player_ahead(flat / d)) else 0.0, delta * 3.0)
 	var step := WALK_SPEED * _walk * delta if _walk >= 0.3 else 0.0
 	_gait = fposmod(_gait + step / (Life.calib_stride(rig, SWING, 0.95, 0.022) * maxf(_walk, 0.35)), 1.0)
 	if step >= d:
@@ -618,7 +724,7 @@ func _walk_path(delta: float) -> void:
 		_path_i += 1
 	else:
 		var p := here + flat / d * step
-		p.y = lerpf(here.y, target.y, clampf(step / maxf(d, 0.001) * 1.5, 0.0, 1.0))
+		p.y = _floor_y(p.z)
 		global_position = p
 
 
@@ -628,21 +734,32 @@ func _swap(sit: bool) -> void:
 	rig = _rig_sit if sit else _rig_stand
 	seated = sit
 	rig.position = Vector3.ZERO
-
-
-func _animate_walk(_delta: float) -> void:
-	rig.reset()
 	if life:
-		life.turn_reset(global_rotation.y)
+		life.blend_drop()              # (the last pose is the other build's)
+
+
+func _animate_walk(delta: float) -> void:
+	rig.reset()
 	var w := _walk
 	rig.walk = w                       # (the body's captured stride over the legs: folk_model.gd _carry)
-	var drop := Life.walk_legs(rig, _gait, w, SWING, 0.95, 0.022)
+	var drop := 0.0
+	if w > 0.05:
+		drop = Life.walk_legs(rig, _gait, w, SWING, 0.95, 0.022)
+		life.turn_reset(global_rotation.y)
+	else:
+		drop = life.turn_legs(rig, global_rotation.y, delta)       # turning on the spot, or waiting: the feet step, not skate
+		if drop == INF:
+			drop = 0.0
 	var s := cos(TAU * _gait)          # +1 when the right heel strikes
 	rig.position = Vector3(0, drop + 0.006, 0)
 	rig.q(DwarfRig.B_SPINE, Quaternion(Vector3.UP, -0.07 * s * w) * Quaternion(Vector3.FORWARD, 0.04 * s * w) * Quaternion(Vector3.RIGHT, -0.06 * w))
 	rig.q(DwarfRig.B_CHEST, Quaternion(Vector3.UP, 0.11 * s * w) * Quaternion(Vector3.RIGHT, 0.02))
-	var yaw := sin(_t * 0.6) * 0.15
-	rig.q(DwarfRig.B_HEAD, _head_q(yaw, 0.04 + 0.02 * cos(TAU * 2.0 * _gait)))
+	var pl := _player_node() if w < 0.3 else null
+	var want := Vector2(sin(_t * 0.6) * 0.15, 0.04)
+	if pl and pl.global_position.distance_to(global_position) < 1.5:
+		want = _look_at_local(pl.global_position + Vector3.UP * 1.45)      # waiting for them to step aside
+	_look = life.gaze(want, delta, 2.5)
+	rig.q(DwarfRig.B_HEAD, _head_q(_look.x, _look.y + 0.02 * cos(TAU * 2.0 * _gait)))
 	rig.q(DwarfRig.B_LID, Quaternion(Vector3.RIGHT, life.blink()))
 	rig.fk_all()
 	# mug carried at the belly; the free arm swings against the legs, elbow trailing
@@ -653,52 +770,45 @@ func _animate_walk(_delta: float) -> void:
 	rig.apply()
 
 
-## Seated <-> standing: swivel out of the chair, lean over the feet, hand over to the standing rig
-## as the hips pass over them, straighten (and the reverse to sit).
+## Seated <-> standing: the legs come up over the seat and he swivels out on it, the feet go to the floor, the pelvis slides
+## forward over them, and the standing rig takes over there, in the same place and pose; it straightens (and the reverse to sit).
 func _animate_rise() -> void:
 	var k := clampf(_trip_t / RISE, 0.0, 1.0)
 	if _trip == "sit":
 		k = 1.0 - k
-	var swivel := smoothstep(0.0, 0.32, k)
-	var stand_at := _seat_pos + Vector3(-sin(_out_yaw), 0, -cos(_out_yaw)) * 0.3
-	var y := lerp_angle(_seat_yaw, _out_yaw, swivel)
+	var y := lerp_angle(_seat_yaw, _out_yaw, smoothstep(0.06, 0.4, k))
 	rotation.y = y
 	_yaw = y
-	if k < 0.62:
-		if rig != _rig_sit:
-			_swap(true)
-		global_position = _seat_pos
-		rig.reset()
-		var lean := smoothstep(0.3, 0.62, k)
-		rig.q(DwarfRig.B_SPINE, Quaternion(Vector3.RIGHT, -0.05 - 0.45 * lean))
-		rig.q(DwarfRig.B_CHEST, Quaternion(Vector3.RIGHT, -0.05 - 0.2 * lean))
-		rig.q(DwarfRig.B_HEAD, _head_q(0.0, 0.25 * lean))
-		rig.q(DwarfRig.B_LID, Quaternion(Vector3.RIGHT, life.blink()))
-		rig.position = Vector3(0, 0.02 * lean, -0.08 * lean)
-		rig.fk_all()
-		var H := rig.H
-		rig.arm_to("r", rig.wrist_for("r", rig.mug_base, Vector3(0.2, H + 0.05, -0.3), Quaternion.IDENTITY), Vector3(0.8, -0.5, 0.3), Quaternion.IDENTITY)
-		rig.arm_to("l", Vector3(-0.16, H + 0.02, -0.3), Vector3(-0.8, -0.4, 0.3), null)
-		rig.apply()
-		return
-	if rig != _rig_stand:
-		_swap(false)
-	global_position = stand_at
+	var sit := k < HAND_OVER
+	if rig != (_rig_sit if sit else _rig_stand):
+		_swap(sit)
+	global_position = _seat_pos if sit else _stand_at()
 	rig.reset()
-	# crouched over the feet, straightening: knees and hips unfold, the body comes upright
-	var u := smoothstep(0.62, 1.0, k)
-	var bend := 1.0 - u
-	for side in 2:
-		var bt := DwarfRig.B_THIGH_R if side == 0 else DwarfRig.B_THIGH_L
-		rig.q(bt, Quaternion(Vector3.RIGHT, 0.85 * bend))
-		rig.q(bt + 1, Quaternion(Vector3.RIGHT, -1.25 * bend))
-	rig.position = Vector3(0, -0.075 * bend, 0.04 * bend)
-	rig.q(DwarfRig.B_SPINE, Quaternion(Vector3.RIGHT, -0.5 * bend))
-	rig.q(DwarfRig.B_CHEST, Quaternion(Vector3.RIGHT, -0.2 * bend))
-	rig.q(DwarfRig.B_HEAD, _head_q(0.0, 0.25 * bend))
+	var foot: Vector3 = _rig_stand.foot                    # (its ankle on the floor: z just behind the hip)
+	var H := rig.H
+	var lean := smoothstep(0.4, HAND_OVER, k) if sit else 1.0 - smoothstep(HAND_OVER, 1.0, k)
+	var up := smoothstep(0.0, 0.12, k)
+	var down := smoothstep(0.42, HAND_OVER, k)             # (after the pelvis has begun to slide: sooner, the thighs dropped through the seat's edge)
+	var over := up * (1.0 - down)
+	var mug := Vector3(0.2, H + 0.12 - 0.07 * lean, -0.3)
+	var free := Vector3(-0.28, H + 0.04 - 0.05 * lean, -0.1 - 0.12 * lean)
+	if sit:
+		# on a bench the thighs lay in the plank: level with the seat's top they pass over it, feet and all
+		rig.position = Vector3(0, (_rig_stand.rests[DwarfRig.B_SPINE].y - rig.rests[DwarfRig.B_SPINE].y - CROUCH) * lean * lean, -0.26 * lean)
+		var hang: Vector3 = rig.foot
+		var at := Vector2(hang.y, hang.z).lerp(Vector2(0.58, -0.37), up).lerp(Vector2(foot.y, foot.z - 0.3), down)
+		rig.toes = lerpf(_toes + 0.5 * over, Life.plant_feet(rig, at), down)
+		mug = Vector3(0.2, H + 0.05, -0.3).lerp(Vector3(0.3, H + 0.36, -0.3), over)
+		free = Vector3(-0.16, H + 0.02, -0.3).lerp(Vector3(-0.34, H + 0.24, -0.16), over).lerp(free, lean)
+	else:
+		rig.position = Vector3(0, -CROUCH * lean, 0.04 * lean)
+		rig.toes = Life.plant_feet(rig, Vector2(foot.y, foot.z))
+	var bow := 0.05 if sit else 0.05 * lean                # (he sits a little forward; upright on his feet)
+	rig.q(DwarfRig.B_SPINE, Quaternion(Vector3.RIGHT, -bow - 0.45 * lean + 0.14 * over))
+	rig.q(DwarfRig.B_CHEST, Quaternion(Vector3.RIGHT, -bow - 0.2 * lean))
+	rig.q(DwarfRig.B_HEAD, _head_q(0.0, 0.25 * lean))
 	rig.q(DwarfRig.B_LID, Quaternion(Vector3.RIGHT, life.blink()))
 	rig.fk_all()
-	var H2 := rig.H
-	rig.arm_to("r", rig.wrist_for("r", rig.mug_base, Vector3(0.2, H2 + 0.12, -0.3), Quaternion.IDENTITY), Vector3(0.8, -0.5, 0.3), Quaternion.IDENTITY)
-	rig.arm_to("l", Vector3(-0.28, H2 + 0.04 - 0.05 * bend, -0.1 - 0.12 * bend), Vector3(-0.8, -0.4, 0.3), null)
+	rig.arm_to("r", rig.wrist_for("r", rig.mug_base, mug, Quaternion.IDENTITY), Vector3(0.8, -0.5, 0.3), Quaternion.IDENTITY)
+	rig.arm_to("l", free, Vector3(-0.8, -0.4, 0.3), null)
 	rig.apply()
