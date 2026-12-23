@@ -21,7 +21,7 @@ const GearIcons := preload("res://ui/gear_icons.gd")
 
 const CELL := 74.0
 const SOCKET := 96.0
-const MINI := 58.0
+const MINI := 50.0
 const CAPTION_H := 24.0
 
 var piece := {}                     ## the gear piece shown ({} = empty)

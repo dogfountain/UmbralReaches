@@ -13,6 +13,8 @@ const GearStats := preload("res://core/items/gear_stats.gd")
 const LootDB := preload("res://core/items/loot_db.gd")
 const LootBag := preload("res://core/items/loot_bag.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
+const Card := preload("res://ui/item_card.gd")
+const HandScroll := preload("res://ui/hand_scroll.gd")
 const Icons := preload("res://core/life/progression/icons.gd")
 const GearIcons := preload("res://ui/gear_icons.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
@@ -29,6 +31,7 @@ const QUIET := Med.BONE_DIM
 const LEAVE_R := 5.0
 const PANEL_W := 500.0
 const ROW_H := 66.0
+const TIP_EDGE := 16.0                 ## the card's least distance from the top and the foot of the screen
 
 var bag: Node3D
 var sel := 0
@@ -37,6 +40,7 @@ var _panel: PanelContainer
 var _title: Label
 var _rows_box: VBoxContainer
 var _tip: PanelContainer
+var _tip_scroll: ScrollContainer            ## the card's body
 var _hint: Label
 var _rows: Array[Control] = []
 var _was_captured := false
@@ -93,10 +97,13 @@ func _build() -> void:
 	_feet()
 	Settings.input_device_changed.connect(func(_pad: bool) -> void:
 		if _root.visible:
-			_feet())
-	_tip = Tip.panel(_font, 400.0)
+			_feet()
+			_rebuild())                          # the rows' number badges are the keyboard's
+	_tip = Card.make(400.0, true)                # (its body scrolls when the screen is shorter than the card: _place_tip)
 	_tip.visible = false
 	_root.add_child(_tip)
+	_tip_scroll = (_tip.get_meta(&"body") as Node).get_parent().get_parent() as ScrollContainer
+	HandScroll.attach(_tip_scroll)
 
 
 ## A plaque with its name and its key badge, equal width beside its twin.
@@ -291,8 +298,21 @@ func _mark() -> void:
 	else:
 		Tip.set_text(_tip, Tip.item(String(e.get("id", "")), int(e.get("n", 1)), {"head": false, "blocks": true}), q, LootBag.entry_name(e))
 	_tip.visible = true
-	_tip.reset_size()
-	_tip.position = _panel.position + Vector2(maxf(_panel.size.x, _panel.get_combined_minimum_size().x) + 16.0, 0)
+	_place_tip()
+
+
+## The card stands beside the window, as tall as its text: moved up when it would run off the foot of the screen (the comparison
+## with what is worn is its last lines), and scrolled by hand (HandScroll) when it is taller than the screen itself.
+func _place_tip() -> void:
+	var room := _root.size.y - 2.0 * TIP_EDGE
+	var words := (_tip.get_meta(&"body") as Node).get_parent() as Control
+	var rest := _tip.get_combined_minimum_size().y - _tip_scroll.custom_minimum_size.y          # the frame and the name's band
+	var tall := minf(words.get_combined_minimum_size().y, room - rest)
+	if not is_equal_approx(tall, _tip_scroll.custom_minimum_size.y):
+		_tip_scroll.custom_minimum_size.y = tall
+		_tip.reset_size()
+	var x := _panel.position.x + maxf(_panel.size.x, _panel.get_combined_minimum_size().x) + 16.0
+	_tip.position = Vector2(x, clampf(_panel.position.y, TIP_EDGE, maxf(TIP_EDGE, _root.size.y - TIP_EDGE - _tip.size.y)))
 
 
 # --- taking -------------------------------------------------------------------------------------
@@ -334,8 +354,8 @@ func _after() -> void:
 func _process(_delta: float) -> void:
 	if not _root.visible:
 		return
-	if _tip.visible and _tip.size.y > _tip.get_combined_minimum_size().y + 1.0:
-		_tip.reset_size()                        # the card's wrapped text settles a frame after it is filled: shrink to it
+	if _tip.visible:
+		_place_tip()                             # (the card's wrapped text settles a frame after it is filled)
 	if bag == null or not is_instance_valid(bag) or bag.is_queued_for_deletion():
 		close()
 		return
