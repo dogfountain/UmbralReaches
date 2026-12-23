@@ -91,9 +91,7 @@ func _build() -> void:
 	for g: String in sites:
 		var s: Dictionary = sites[g]
 		for pn: Dictionary in s.pens:
-			var pc: Vector2 = stage.site_pos(pn.c)
-			if pc == Vector2.INF:
-				continue
+			var pc: Vector2 = pn.c                    # (open ground, fenced: folk_stage.gd _add_site)
 			var pi := _pens.size()
 			_pens.append({"c": pc, "r": float(pn.r)})
 			for kn: String in pn.kinds:

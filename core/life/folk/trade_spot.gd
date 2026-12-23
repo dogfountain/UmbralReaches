@@ -9,7 +9,7 @@ const Shop := preload("res://core/life/village/village_shop.gd")
 
 var who := ""                         ## village_shop.gd MERCHANTS / GOODS id
 var npc: Node3D                       ## whose voice the shop speaks in (Voice.for_node reads its `voice`)
-var open := true                      ## false while the person is away (indoors, fled): the prompt goes with them
+var open := true                      ## false while a stall-keeper is away from his counter (folk_stage.gd _trade_step): the prompt goes with him
 
 
 func _ready() -> void:

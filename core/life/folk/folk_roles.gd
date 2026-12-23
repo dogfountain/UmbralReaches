@@ -7,8 +7,8 @@ extends RefCounted
 ##   kid_*       three children: a game of tag round the green (the one who is it chases, the others dodge and flip
 ##               direction; a tag is a cheer) alternating with hide and seek (the seeker counts with eyes covered,
 ##               the others run to the braziers and crouch, the seeker visits each spot and finds them)
-##   watchman    a slow round of the green with a lantern, stopping every 14-19 s on the ring to raise it and peer out
-##               over the dark (30 Nov: the comment said "at the braziers"; the braziers are inside his ring)
+##   watchman    a slow round of the green with a lantern by the villagers' own walks (folk_stage.gd _green_round), stopping at every
+##               second turn to raise it and peer out over the dark
 ##   fiddler     plays a reel on the Keg's step, rests between tunes: heard (village_audio.gd "fiddle", a phrase after
 ##               a phrase while he plays, within FIDDLE_HEAR of the camera; 30 Nov, NPC-1: he played in silence)
 ##   dancer      dances to the fiddle round a small ring, stands and listens when he rests
@@ -25,13 +25,13 @@ const VAudio := preload("res://core/life/village/village_audio.gd")     ## the f
 const FIDDLE_HEAR := 40.0                  ## the reel is played within this of the camera
 
 const GREEN := Vector2(0.0, 33.0)          ## the green round the spawn brazier
-const RING := 4.3                          ## the children's ring
-const ROUND := 6.3                         ## the watchman's
+const RING := 4.7                          ## the children's ring: outside the seat logs (3.7 m) and whoever sits on them
+const TRACK := 0.5                         ## ... each child half a metre further out than the last
 
 
+## A walking node of Hearthward's where it is now (village_cast.gd nodes(): they moved with the houses when those grew).
 static func node_pos(id: String, fallback: Vector2) -> Vector2:
-	var n: Dictionary = Cast.NODES
-	return n.get(id, fallback)
+	return Cast.nodes().get(id, fallback)
 
 
 static func ring_point(r: float, ang: float) -> Vector2:
@@ -86,14 +86,9 @@ static func tick(a: Variant, dt: float) -> void:
 
 ## Everyone runs for the Keg's door when the alarm is up (the Gloom tide); the stage hides whoever arrives.
 static func _flee(a: Variant) -> void:
-	var door: Vector2 = node_pos("keg_in", Vector2(17.6, 23.6))
-	if String(a.data.get("group", "h")) != "h":          # a town's people run for their own door, not Hearthward's Keg
-		door = a.data.get("door", a.data.get("home", door))
-	a.goal = door
-	a.has_goal = true
-	a.speed = 3.4
-	a.act = "run"
-	if Vector2(a.global_position.x, a.global_position.z).distance_to(door) < 1.2:
+	var door := Trades.refuge(a)
+	a.go(door, 3.4, "run")
+	if Vector2(a.global_position.x, a.global_position.z).distance_to(door) < 0.5:
 		a.hold(true)
 
 
@@ -123,8 +118,14 @@ static func _social(a: Variant, dt: float) -> void:
 			else:
 				a.wave_cd = 20.0
 	if float(a.nod_t) <= 0.0:
+		var now := Time.get_ticks_msec()
 		for o: Variant in ctx.get("folk", []):
 			if o != a and o.awake and not o.held and (o as Node3D).global_position.distance_to(me) < 2.6 and (o.spd > 0.3 or a.spd > 0.3):
+				# (one nod to each in half a minute: two who walk side by side nodded at each other without end)
+				var met: Dictionary = a.data.get_or_add("met", {})
+				if now < int(met.get(o.id, 0)):
+					continue
+				met[o.id] = now + 30000
 				a.start_nod()
 				break
 
@@ -150,18 +151,15 @@ static func _shuttle(a: Variant, carry: String) -> void:
 	if wait > 0.0:
 		d["wait"] = wait - get_dt(a)
 		a.has_goal = false
-		a.act = "stand"
+		a.act = carry                         # (he stands holding it as he carries it: at rest the sack hung through his leg)
 		return
 	if here.distance_to(tgt) < 0.25:
 		d["to_other"] = not to_other
 		d["wait"] = 4.0 + float(absi(hash(a.id)) % 5)
 		a.has_goal = false
-		a.act = "stand"
+		a.act = carry
 		return
-	a.goal = tgt
-	a.has_goal = true
-	a.speed = 1.15
-	a.act = carry
+	a.go(tgt, 1.15, carry)
 
 
 static func get_dt(a: Variant) -> float:
@@ -170,26 +168,23 @@ static func get_dt(a: Variant) -> float:
 
 static func _watchman(a: Variant, dt: float) -> void:
 	var d: Dictionary = a.data
-	var here := Vector2(a.global_position.x, a.global_position.z) - GREEN
-	var ang := atan2(here.y, here.x)
+	var pts: Array = d.get("pts", [])
+	var here := Vector2(a.global_position.x, a.global_position.z)
 	var stop: float = float(d.get("stop", 0.0))
-	if stop > 0.0:
-		# at a brazier: the lantern raised and the head sweeping, then on
+	if stop > 0.0 or pts.is_empty():
 		d["stop"] = stop - dt
 		a.has_goal = false
 		a.act = "lantern"
 		d["len"] = 4.4
-		a.face = atan2(-cos(ang), -sin(ang))             # looking outward over the green
+		a.face = Trades.face_to(GREEN, here)             # looking outward over the green
 		return
-	a.act = "walk"
-	a.speed = 0.85
-	a.goal = ring_point(ROUND, ang + 0.35)               # always a little ahead round the ring: a steady circuit
-	a.has_goal = true
-	var until: float = float(d.get("until", 6.0)) - dt
-	d["until"] = until
-	if until <= 0.0:
-		d["until"] = 14.0 + float(absi(hash(a.id)) % 6)
-		d["stop"] = 4.4
+	var i: int = int(d.get("i", 0)) % pts.size()
+	if here.distance_to(pts[i]) < 0.4:
+		d["i"] = i + 1
+		if i % 2 == 0:
+			d["stop"] = 4.4
+		return
+	a.go(pts[i], 0.85, "walk")
 
 
 static func _fiddler(a: Variant, dt: float) -> void:
@@ -299,52 +294,89 @@ static func _pos2(k: Variant) -> Vector2:
 	return Vector2(k.global_position.x, k.global_position.z)
 
 
+## The children's ring runs from one side of the market cross round the green to the other: the cross stands on it.
+const ARC := Vector2(2.95, 7.85)           ## its ends (rad about GREEN, x to z; the cross lies between them, the other way)
+const LEAD := 0.28                         ## a runner heads for a point this far on (rad): it keeps to the ring, not inside it
+const START := 1.6                         ## s the one who is it counts before the chase
+
+
+static func _arc(k: Variant) -> float:
+	var at := _pos2(k) - GREEN
+	var ang := fposmod(at.angle(), TAU)
+	return ang if ang > (ARC.x + ARC.y - TAU) * 0.5 else ang + TAU
+
+
+## A step along the ring of radius `r` from `k`, `dir` way; from inside it (a hiding place by the fire) first straight out to it.
+static func _along(k: Variant, dir: float, r: float) -> Vector2:
+	return ring_point(r, clampf(_arc(k) + (dir * LEAD if _pos2(k).distance_to(GREEN) > RING - 0.6 else 0.0), ARC.x, ARC.y))
+
+
+## Tag: the one who is it runs after the nearest child who did not just tag them; the others run from them along the ring and double
+## back past them at its ends. A tag is a cheer, then the tagged child counts while the rest get away (they stood within reach of
+## each other as the cheer ended, so the next tag came on the same frame, and the three cheered for ever).
 static func _tag(kids: Array, g: Dictionary, dt: float) -> void:
 	var it: int = int(g.get("it", 0))
 	var pause: float = float(g.get("pause", 0.0))
 	if pause > 0.0:
-		# a tag: a cheer, then the one who was tagged is it
 		g["pause"] = pause - dt
-		for i in 3:
-			kids[i].has_goal = false
-			kids[i].act = "caught"
+		for k: Variant in kids:
+			k.has_goal = false
+			k.act = "caught"
+		if pause - dt <= 0.0:
+			g["count_it"] = START
 		return
 	var chaser: Variant = kids[it]
-	# the nearest of the others, and the runners' dodges
-	var best := 1e9
+	var ac := _arc(chaser)
+	var counting: float = float(g.get("count_it", 0.0))
+	g["count_it"] = counting - dt
+	var last: int = int(g.get("last", -1))
+	var best := INF
 	var prey := -1
-	for i in 3:
-		if i == it:
-			continue
-		var d2 := _pos2(chaser).distance_to(_pos2(kids[i]))
-		if d2 < best:
-			best = d2
-			prey = i
-	chaser.goal = _pos2(kids[prey])
-	chaser.has_goal = true
-	chaser.speed = 3.0
-	chaser.act = "run"
-	var flip: float = float(g.get("flip", 0.0)) - dt
-	var dir: float = float(g.get("dir", 1.0))
-	if (best < 1.9 and flip <= 0.0) or flip < -6.0:
-		dir = -dir
-		g["dir"] = dir
-		flip = 1.2
-	g["flip"] = flip
-	for i in 3:
+	for i in kids.size():
 		if i == it:
 			continue
 		var kid: Variant = kids[i]
-		var here := _pos2(kid) - GREEN
-		var ang := atan2(here.y, here.x)
-		var rad := RING + 0.5 * float(i)
-		kid.goal = ring_point(rad, ang + dir * (0.8 if i == 1 else -0.8))
+		var ak := _arc(kid)
+		var gap := absf(ak - ac)
+		var run: Dictionary = kid.data
+		var dir: float = float(run.get("tag_dir", 1.0 if ak >= ac else -1.0))
+		if gap < 1.2 and gap > 0.35 and (ak - ac) * dir < 0.0:
+			dir = -dir                                       # running at the one who is it: about turn
+		if (ak > ARC.y - 0.2 and dir > 0.0) or (ak < ARC.x + 0.2 and dir < 0.0):
+			dir = -dir                                       # the ring's end: back the other way, past them if need be
+		run["tag_dir"] = dir
+		kid.goal = _along(kid, dir, RING + TRACK * float(i))
 		kid.has_goal = true
 		kid.speed = 2.7
 		kid.act = "run"
+		var d2 := _pos2(chaser).distance_to(_pos2(kid))
+		if d2 < best and not (i == last and kids.size() > 2):
+			best = d2
+			prey = i
+	if counting > 0.0:
+		chaser.has_goal = false
+		chaser.act = "count"
+		return
+	var to := _arc(kids[prey]) - ac
+	chaser.goal = _pos2(kids[prey]) if absf(to) < 0.45 else _along(chaser, signf(to), RING + TRACK)
+	chaser.has_goal = true
+	chaser.speed = 3.0
+	chaser.act = "run"
 	if best < 0.9:
 		g["pause"] = 1.8
+		g["last"] = it
 		g["it"] = prey
+
+
+const HIDES := ["brazier_w", "brazier_n", "brazier_e"]                 ## the places by the fire they hide at, each with ...
+const HIDES_FROM := ["green_w", "green_n", "green_e"]                  ## ... the walk that leads there: clear of the seat logs
+
+## The inside of the ring, round the brazier: the next step from `here` to `to` that keeps `r` metres off the fire.
+static func _round_fire(here: Vector2, to: Vector2, r := 2.2) -> Vector2:
+	if Geometry2D.get_closest_point_to_segment(GREEN, here, to).distance_to(GREEN) > 1.4:
+		return to
+	var at := (here - GREEN).angle()
+	return ring_point(r, at + signf(angle_difference(at, (to - GREEN).angle())) * 0.6)
 
 
 static func _seek(kids: Array, g: Dictionary, dt: float) -> void:
@@ -352,9 +384,9 @@ static func _seek(kids: Array, g: Dictionary, dt: float) -> void:
 	var seeker: Variant = kids[it]
 	var stage: String = g.get("stage", "count")
 	var spots: Array = []
-	for b: String in ["brazier_w", "brazier_e", "brazier_n"]:
-		var bp := node_pos(b, GREEN)
-		spots.append(bp + (bp - GREEN).normalized() * 1.1)
+	for i in HIDES.size():
+		var bp := node_pos(HIDES[i], GREEN)
+		spots.append(bp + (node_pos(HIDES_FROM[i], bp) - bp).normalized() * 1.1)
 	var hiders: Array = []
 	for i in 3:
 		if i != it:
@@ -362,23 +394,21 @@ static func _seek(kids: Array, g: Dictionary, dt: float) -> void:
 	match stage:
 		"count":
 			var cp := node_pos("brazier_s", GREEN + Vector2(-0.6, -2.3))
-			seeker.goal = cp + (cp - GREEN).normalized() * 0.8
-			seeker.has_goal = true
-			seeker.speed = 2.2
-			seeker.face = atan2(-(GREEN.x - cp.x), -(GREEN.y - cp.y))
-			var near := _pos2(seeker).distance_to(seeker.goal) < 0.5
-			seeker.act = "count" if near else "run"
-			if near:
+			seeker.face = Trades.face_to(cp, GREEN)
+			if _pos2(seeker).distance_to(cp) < 0.5:
+				seeker.has_goal = false
+				seeker.act = "count"
 				g["count"] = float(g.get("count", 0.0)) + dt
+			else:
+				seeker.go(cp, 2.2, "run")
 			for j in hiders.size():
 				var h: Variant = hiders[j]
-				h.goal = spots[j]
-				h.has_goal = true
-				h.speed = 3.0
-				var there := _pos2(h).distance_to(spots[j]) < 0.35
-				h.act = "hide" if there else "run"
-				if there:
-					h.face = atan2(-(spots[j] as Vector2).x + GREEN.x, -(spots[j] as Vector2).y + GREEN.y)
+				if _pos2(h).distance_to(spots[j]) < 0.35:
+					h.has_goal = false
+					h.act = "hide"
+					h.face = Trades.face_to(spots[j], GREEN)
+				else:
+					h.go(spots[j], 3.0, "run")
 			if float(g.get("count", 0.0)) > 9.0:
 				g["stage"] = "search"
 				g["spot"] = 0
@@ -390,10 +420,11 @@ static func _seek(kids: Array, g: Dictionary, dt: float) -> void:
 				g["wait"] = 0.0
 				return
 			var sp: Vector2 = spots[si]
-			seeker.goal = sp + (GREEN - sp).normalized() * 1.0
+			var beside := sp + (GREEN - sp).normalized() * 1.0
+			seeker.goal = _round_fire(_pos2(seeker), beside)
 			seeker.has_goal = true
 			seeker.speed = 1.5
-			var close := _pos2(seeker).distance_to(seeker.goal) < 0.45
+			var close := _pos2(seeker).distance_to(beside) < 0.45
 			seeker.act = "stand" if close else "walk"
 			if close:
 				var w: float = float(g.get("wait", 0.0)) + dt

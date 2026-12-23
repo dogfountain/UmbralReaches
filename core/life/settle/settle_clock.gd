@@ -69,6 +69,11 @@ static func shift(id: String, role: String, c: float) -> int:
 	return WORK
 
 
+## Does this role come to the fire (or the inn) at the gather hour?
+static func gathers(role: String) -> bool:
+	return not (WATCH.has(role) or MUSIC.has(role) or STAY.has(role))
+
+
 ## Rain enough to send people in: `was` is whether they had already gone in for it (so they do not dither at the threshold).
 static func wet(rain: float, was: bool) -> bool:
 	return rain >= RAIN_IN or (was and rain > RAIN_OUT)
