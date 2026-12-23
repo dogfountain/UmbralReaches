@@ -203,7 +203,7 @@ const CONV_NELLA := {"name": "Nella Crake", "start": [["!met:nella", "meet"], ["
 const MERCHANT_ORRIN := {"name": "Orrin Vail's stall", "greet": "Salt, rope, off-the-road oddities. Ash, no haggling. Take your time; I have all night and no one else is awake."}
 const GOODS_ORRIN := [
 	{"id": "relic_fragment", "item": "relic_fragment", "price": 14, "stock": 3, "say": "Bell-bronze, or a saint. I didn't ask which."},
-	{"id": "ember_shard", "item": "ember_shard", "price": 9, "stock": 4, "say": "Off a slag heap, they say. Still warm in the right hands."},
-	{"id": "grave_iron", "item": "grave_iron", "price": 11, "stock": 2, "say": "Pulled out of a pan bund. Still tastes of the flats."},
+	{"id": "ember_shard", "item": "ember_shard", "price": 7, "stock": 4, "say": "Off a slag heap, they say. Still warm in the right hands."},
+	{"id": "grave_iron", "item": "grave_iron", "price": 6, "stock": 2, "say": "Pulled out of a pan bund. Still tastes of the flats."},
 	{"id": "ash_bloom", "item": "ash_bloom", "price": 6, "stock": 3, "say": "Grew in a bund crack. White as the pans, soft as flour."},
 ]
