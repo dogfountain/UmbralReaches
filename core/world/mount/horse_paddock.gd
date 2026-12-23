@@ -3,7 +3,7 @@ extends RefCounted
 ## metres of its post picks a point now and then, turns its head and body toward it at the breed's easing, walks there
 ## at a walk (the rig's own gait, paced by the ground covered: no skating), grazes a while, and does it again. A wanderer
 ## who comes within 4.5 m (to buy it) stops it and has it turn to face him. A forward ray turns it from fences and
-## walls; the ground is followed with a ray, eased. While it strolls it draws itself every rendered frame (physics
+## walls, and it only picks points it can walk to and turn round on (_room); the ground is followed with a ray, eased. While it strolls it draws itself every rendered frame (physics
 ## interpolation off on the node: moved in _process); when it is bought or ridden the mode is given back. Cost: one ray a
 ## few times a second per horse within 40 m of the camera; asleep beyond. Static; `h` is the Horse, `wd` its state.
 const RANGE := 3.4                         ## how far from its post it strolls
@@ -107,11 +107,57 @@ static func _repick(h: Variant, wd: Dictionary, home: Vector3) -> void:
 
 
 ## A point within the paddock that is not a cliff: the ground there no more than half a metre from the post's.
+## None in six: it stays where it is and grazes on.
 static func _pick(h: Variant, home: Vector3) -> Vector3:
+	var node := h as Node3D
+	var pos := node.global_position
+	var rail := _rail(node, home)
 	for _i in 6:
 		var a := randf() * TAU
 		var p := home + Vector3(cos(a), 0.0, sin(a)) * randf_range(1.2, RANGE)
 		var g: Vector3 = h._ground(p)
-		if absf(g.y - home.y) < 0.5:
+		if absf(g.y - home.y) < 0.5 and _off_rail(rail, pos, g) and _room(node, pos, g, h._scale()):
 			return g
-	return home
+	return pos
+
+
+const TURN := 1.15                         ## m, a horse of scale 1: what its nose and rump sweep when it turns on the spot
+
+
+## Room for the horse at `to` (it turns there to its next point: the whole circle its nose and rump sweep) and along the walk there,
+## a shoulder's width either side. One shape and two rays, on the tick, once a pick.
+static func _room(node: Node3D, from: Vector3, to: Vector3, sc: float) -> bool:
+	var sp := Phys.space(node)
+	if sp == null:
+		return true
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = TURN * sc
+	cyl.height = 0.9
+	q.shape = cyl
+	q.transform = Transform3D(Basis.IDENTITY, to + Vector3.UP * 1.15)
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	if not sp.intersect_shape(q, 1).is_empty():
+		return false
+	var side := (to - from).cross(Vector3.UP).normalized() * 0.4 * sc
+	for s: float in [-1.0, 1.0]:
+		var up := Vector3.UP * 0.9 + side * s
+		if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Layers.WORLD | Layers.PROPS)).is_empty():
+			return false
+	return true
+
+
+## The rail it is tied at (a stables' post beside its home), or null.
+static func _rail(node: Node3D, home: Vector3) -> Node3D:
+	for n in node.get_tree().get_nodes_in_group(&"map_marker"):
+		if n is Node3D and String(n.get_meta(&"map_kind", "")) == "vendor" and (n as Node3D).global_position.distance_to(home) < 2.0:
+			return n as Node3D
+	return null
+
+
+## Does a walk from `from` to `to` keep on the horse's side of its rail (its local +z), a flank's width clear?
+static func _off_rail(rail: Node3D, from: Vector3, to: Vector3) -> bool:
+	if rail == null:
+		return true
+	var side := signf(rail.to_local(from).z)
+	return rail.to_local(to).z * (side if side != 0.0 else 1.0) > TURN
