@@ -30,6 +30,7 @@ const RESORT_M := 8.0                       ## the queue's cell order is redone 
 const LOOK_CHECKS := 24                     ## jobs looked at in a cell before it is given up for this tick
 
 static var active := false                  ## this night streams (set by begin; the placement cache keys on it)
+static var wake := Vector2.ZERO             ## where the first ring lies: the place the wanderer wakes (the placement cache keys on it)
 static var force_on := false                ## a test turns the stream on in a headless run before it builds the night
 
 var rings: Array = []                       ## [Vector2 centre, radius]
@@ -86,6 +87,7 @@ static func begin(root: Node, at: Vector2) -> RealmStream:
 	s = RealmStream.new()
 	s.name = "RealmStream"
 	s.rings.append([at, RING_SPAWN])
+	wake = at
 	for v: Variant in _tour_stops():
 		s.rings.append([v, RING_STOP])
 	root.add_child(s)
