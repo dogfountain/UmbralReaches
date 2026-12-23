@@ -866,10 +866,26 @@ func close() -> void:
 # --- the night pauses by itself (UI-20) ----------------------------------------------------------------
 
 ## The window lost focus (alt-tab mid-fight: the Gloom kept rising): the pause page opens. Not in --dev runs or the tests
-## (_may_auto_pause): their windows are often unfocused.
+## (_may_auto_pause): their windows are often unfocused. Left while the night loads or he is hollowing, when no page may open,
+## it opens as soon as one may: the night began, and the Gloom rose, with nobody at the window.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _may_auto_pause():
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true
+		_pause_away()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = false
+
+
+var _away := false                     ## another window is in front
+
+
+func _pause_away() -> void:
+	if not _away or on_title or not is_inside_tree():
+		return
+	if _may_auto_pause():
 		open_pause()
+	if not _root.visible:
+		get_tree().create_timer(0.5, true).timeout.connect(_pause_away)
 
 
 ## The pad in use was unplugged: the pause page opens until it is back (or the keyboard is used).
