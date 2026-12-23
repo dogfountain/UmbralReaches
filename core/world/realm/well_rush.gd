@@ -1,9 +1,16 @@
 extends RefCounted
 ## (No class_name: const WellRush := preload("res://core/world/realm/well_rush.gd").) The Well of Echoes' fall's sound.
 
+const Loops := preload("res://core/world/realm/landmarks/landmark_sound.gd")
+const SELF := "res://core/world/realm/well_rush.gd"
+
 
 ## A loop of filtered noise: the rush of a fall. 1.6 s at 22.05 kHz, seamless (the ends crossfade).
 static func rush() -> AudioStreamWAV:
+	return Loops.loop("well_rush", _rush, SELF)
+
+
+static func _rush() -> PackedByteArray:
 	var n := 35280
 	var fade := 3000
 	var rng := RandomNumberGenerator.new()
@@ -17,20 +24,4 @@ static func rush() -> AudioStreamWAV:
 		lp1 += (w - lp1) * 0.18
 		lp2 += (lp1 - lp2) * 0.35
 		raw[i] = lp1 * 0.6 + lp2 * 0.7
-	var pcm := PackedByteArray()
-	pcm.resize(n * 2)
-	for i in n:
-		var v := raw[i]
-		if i < fade:
-			var t := float(i) / float(fade)
-			v = raw[i] * t + raw[n + i] * (1.0 - t)
-		pcm.encode_s16(i * 2, clampi(int(v * 9000.0), -32000, 32000))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = 22050
-	wav.stereo = false
-	wav.data = pcm
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
+	return Loops._pcm(raw, n, fade, 9000.0)
