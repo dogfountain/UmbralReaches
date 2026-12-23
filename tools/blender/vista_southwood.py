@@ -210,6 +210,13 @@ def cart():
     # a spill of charcoal off the bed
     for i in range(14):
         box(wood, (rnd.uniform(-2.2, -1.2), rnd.uniform(-0.8, 0.8), 0.0), (0.25, 0.2, 0.1), yaw=rnd.uniform(0, 3), colour=(0.06, 0.06, 0.06, 1))
+    wood.bm.normal_update()
+    for f in wood.bm.faces:                                     # box projection, 0.5 uv a metre: the tubes' own smeared the grain
+        ax = max(range(3), key=lambda i: abs(f.normal[i]))
+        for l in f.loops:
+            w = l.vert.co
+            l[wood.uv].uv = ((w.y, w.z) if ax == 0 else (w.x, w.z) if ax == 1 else (w.x, w.y))
+            l[wood.uv].uv *= 0.5
     return [("Cart", "timber", wood)]
 
 

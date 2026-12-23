@@ -116,7 +116,7 @@ def arcade(P, r, pitch, r_in, T, depth, n, z_bot, z_top, cornice, broken=None, f
         x += w
     for (xa, xb) in cols:
         xm = 0.5 * (xa + xb)
-        top = min(zs_top, cut(xm)) if broken else zs_top
+        top = (min(zs_top, cut(xm)) if broken else zs_top) - 0.03      # under the facing's top, never in its plane
         # which z-spans of the column are solid: above the extrados, and the pier stub below the springing
         spans = []
         ax = max(abs(xa), abs(xb))
