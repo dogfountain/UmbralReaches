@@ -22,8 +22,8 @@ extends RefCounted
 ##   tasks and every path query). 0.45 is the most that still leaves, at every size, the render and physics servers'
 ##   two pump tasks plus one thread for FrameJobs' per-frame group (4 threads: 1 low, 8: 3, 12: 5, 16: 7): that group
 ##   is joined with a plain wait on the main thread (worker_thread_pool.cpp wait_for_group_task_completion), so with
-##   every thread busy on long work the frame would wait for it. Pass `high` only for work the loading screen waits on
-##   (the nav bake): it goes ahead of every low priority task. Keep long work low priority.
+##   every thread busy on long work the frame would wait for it. Pass `high` only for work something waits on: the loading
+##   screen (the nav bake), or a quit (the save, a few ms). It goes ahead of every low priority task. Keep long work low priority.
 ##
 ## Main thread only.
 ##   var id := TaskLedger.add(_work.bind(a, b), "what")       # in place of WorkerThreadPool.add_task(c, high, what)

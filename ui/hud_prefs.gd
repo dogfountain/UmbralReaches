@@ -91,6 +91,7 @@ static func ensure() -> void:
 	_loaded = true
 	var cfg := ConfigFile.new()
 	if cfg.load(SaveDir.path(FILE)) != OK:
+		SaveDir.set_aside(SaveDir.path(FILE))      # (one that is there: the next change wrote the defaults over it)
 		return
 	# (30 Nov: every value type-checked like settings.cfg's, Settings._v: a hand-edited "x" fell to int("x") = 0 and a String
 	# passed bool() unchecked)
