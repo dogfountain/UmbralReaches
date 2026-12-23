@@ -19,6 +19,7 @@ const RipplesScript := preload("res://core/world/reactive/ripples.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const GroundMarks := preload("res://core/world/realm/wonders/r39/ground_marks.gd")
 
 const MAXN := 16
@@ -46,6 +47,7 @@ var _spd := PackedFloat32Array()
 var _rt := PackedFloat32Array()                ## s to this slot's next wading ring
 var _swim := PackedByteArray()                 ## 1 while in water
 var _side := PackedByteArray()
+var _land := PackedByteArray()                 ## 1 on the land, 0 off it, 2 not looked at yet: kept while a slot stands still
 var _n := 0
 var _wet := 0.0
 var _frost := 0.0
@@ -78,6 +80,7 @@ func _ready() -> void:
 	_rt.resize(MAXN)
 	_swim.resize(MAXN)
 	_side.resize(MAXN)
+	_land.resize(MAXN)
 	attached += 1
 	# each periodic clock starts at its own phase (TickPhase): never on the frame other systems tick
 	_refresh = TickPhase.first(self, REFRESH)
@@ -154,9 +157,9 @@ func _look(cp: Vector3) -> void:
 			var d2 := _d2(h as Node3D, cp)
 			if d2 < r2:
 				near.append([d2, h, HORSE])
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if e is Node3D and (e as Node3D).is_inside_tree():
-			var d2 := _d2(e as Node3D, cp)
+	for e in FoeIndex.around(get_tree(), cp, ReactiveQuality.REACH):
+		if e.is_inside_tree():
+			var d2 := _d2(e, cp)
 			if d2 < r2:
 				near.append([d2, e, FOE])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -182,6 +185,7 @@ func _look(cp: Vector3) -> void:
 		var nd := want[i]
 		_node[i] = nd
 		_kind[i] = kinds[i]
+		_land[i] = 2
 		var j := o_node.find(nd)
 		if j >= 0:
 			_last[i] = o_last[j]
@@ -219,22 +223,33 @@ func _slots(dt: float, cp: Vector3) -> void:
 			continue
 		var k := int(_kind[i])
 		var p := nd.global_position
-		var gy := RL.height_at(p.x, p.z)
-		var air := p.y - gy
 		var last := _last[i]
-		var mx := p.x - last.x
-		var mz := p.z - last.z
-		var d := sqrt(mx * mx + mz * mz)
-		if d > 5.0:
-			d = 0.0
-			last = p
-			mx = 0.0
-			mz = 0.0
-		_last[i] = p
-		_spd[i] = lerpf(_spd[i], d / dt, minf(dt * 8.0, 1.0))
-		var spd := _spd[i]
-		var in_w := RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
-		var on_land := air > -2.5 and air < 0.9 and not in_w
+		var on_land := _land[i] == 1
+		var air := 0.0
+		var spd := 0.0
+		var d := 0.0
+		var mx := 0.0
+		var mz := 0.0
+		var in_w := false
+		var still := _land[i] != 2 and _swim[i] == 0 and p.distance_squared_to(last) < 1e-6
+		if still:
+			_spd[i] = lerpf(_spd[i], 0.0, minf(dt * 8.0, 1.0))      # (at rest, or between two physics ticks: the ground under it is what it was)
+		else:
+			air = p.y - RL.height_at(p.x, p.z)
+			mx = p.x - last.x
+			mz = p.z - last.z
+			d = sqrt(mx * mx + mz * mz)
+			if d > 5.0:
+				d = 0.0
+				last = p
+				mx = 0.0
+				mz = 0.0
+			_last[i] = p
+			spd = lerpf(_spd[i], d / dt, minf(dt * 8.0, 1.0))
+			_spd[i] = spd
+			in_w = RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
+			on_land = air > -2.5 and air < 0.9 and not in_w
+			_land[i] = 1 if on_land else 0
 		# grass
 		var near_c := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0      # (past that the field is not read, and its torus would alias)
 		if i < stamp_n and on_land and near_c:
@@ -250,7 +265,8 @@ func _slots(dt: float, cp: Vector3) -> void:
 				_acc[i] = fmod(_acc[i], stride)
 				_print(i, k, p, Vector2(mx, mz) / d, spd)
 		# water
-		_water(i, k, p, air, in_w, spd, dt)
+		if not still:
+			_water(i, k, p, air, in_w, spd, dt)
 
 
 func _print(i: int, k: int, p: Vector3, dir: Vector2, spd: float) -> void:

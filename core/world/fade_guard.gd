@@ -23,8 +23,12 @@ const BAND_MAX := 18.0
 
 
 var _tracked: Array[GeometryInstance3D] = []
+var _due := PackedInt32Array()        ## the ms at which each one's range is settled (beside _tracked)
 var _i := 0
-const CHECK_PER_FRAME := 40           ## tracked meshes re-checked a frame (~8k ranged: each about every 3 s; 400 cost 0.37 ms)
+var _built_ms := -1                   ## when the night was built (realm_done), -1 before
+const CHECK_PER_FRAME := 40           ## tracked meshes re-checked a frame at most (400 cost 0.37 ms)
+const ROUND := 300                    ## frames a round over a short list takes
+const SETTLE_MS := 60000              ## a mesh this long in the night has the range it keeps: looked at once more, then let go
 
 
 static func attach(root: Node) -> void:
@@ -54,43 +58,77 @@ func _on_settings() -> void:
 func _on_added(n: Node) -> void:
 	if n is GeometryInstance3D:
 		_tracked.append(n as GeometryInstance3D)
+		_due.append(Time.get_ticks_msec() + SETTLE_MS)
 		_fix_later.call_deferred(weakref(n))
 
 
 ## A builder may set a range after the mesh entered (FarDetail.near_ends runs once the far stand-in exists): every
 ## tracked mesh is re-checked in turn, and one whose range is no longer what was applied is scaled from its new value.
-## Both halves of a near / far swap so always end up on the same scale.
+## Both halves of a near / far swap so always end up on the same scale. Once the night is built and a mesh has stood in it
+## SETTLE_MS it leaves the list (nothing ranges it again), but for a foe's: those are drawn nearer asleep than awake
+## (enemy_rest.gd). The list held every mesh ever added for the whole session: 40 looks a frame that found nothing.
 func _process(_dt: float) -> void:
 	var n := _tracked.size()
 	if n == 0:
 		return
-	var k := mini(CHECK_PER_FRAME, n)
-	var j := 0
-	while j < k and not _tracked.is_empty():
+	var now := Time.get_ticks_msec()
+	if _built_ms < 0 and get_parent().has_meta(&"realm_done"):
+		_built_ms = now
+	var built := _built_ms >= 0 and now > _built_ms + SETTLE_MS          # (the passes after the build range things too: atmosphere.gd post_build)
+	for j in clampi(ceili(float(n) / ROUND), 1, CHECK_PER_FRAME):
+		if _tracked.is_empty():
+			return
 		if _i >= _tracked.size():
 			_i = 0
 		var g := _tracked[_i]
 		if not is_instance_valid(g):
-			# swap the last one in (the round's order does not matter): remove_at shifted the whole list (~25k) for each
-			# freed mesh, and the post-build pass frees thousands (the merges, StaticDraws)
-			# (the last one may be freed too: never written into the typed list; the next turn pops again)
-			var last: Variant = _tracked[_tracked.size() - 1]
-			_tracked.pop_back()
-			if _i < _tracked.size() and is_instance_valid(last):
-				_tracked[_i] = last
+			_drop(_i)
+			continue
+		if g.is_inside_tree():
+			_fix(g)
+		if built and now > _due[_i] and not _walks(g):
+			_drop(_i)
 		else:
-			if g.is_inside_tree():
-				_fix(g)
 			_i += 1
-		j += 1
+
+
+## Out of the list, the last one swapped in (the round's order does not matter): remove_at shifted the whole list (~25k) for
+## each freed mesh, and the post-build pass frees thousands (the merges, StaticDraws).
+func _drop(i: int) -> void:
+	var last: Variant = _tracked[_tracked.size() - 1]
+	var due := _due[_due.size() - 1]
+	_tracked.pop_back()
+	_due.resize(_due.size() - 1)
+	if i < _tracked.size():
+		_due[i] = due
+		if is_instance_valid(last):                  # (a freed one is never written into the typed list; the next turn drops this slot again)
+			_tracked[i] = last
+
+
+## Is it part of a body that walks (a foe)?
+static func _walks(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p is CharacterBody3D:
+			return true
+		p = p.get_parent()
+	return false
 
 
 ## Drop every freed mesh at once (StaticDraws calls it when it has freed the nodes it now draws itself).
 func purge() -> int:
 	var n := _tracked.size()
-	_tracked = _tracked.filter(func(g: Variant) -> bool: return is_instance_valid(g))   # (Variant: a freed one fails a typed parameter)
+	var kept: Array[GeometryInstance3D] = []
+	var due := PackedInt32Array()
+	for i in n:
+		var g: Variant = _tracked[i]                 # (Variant: a freed one fails a typed variable)
+		if is_instance_valid(g):
+			kept.append(g)
+			due.append(_due[i])
+	_tracked = kept
+	_due = due
 	_i = 0
-	return n - _tracked.size()
+	return n - kept.size()
 
 
 func _fix_later(w: WeakRef) -> void:
