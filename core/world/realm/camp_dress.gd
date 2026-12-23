@@ -14,6 +14,7 @@ extends RefCounted
 ## props baked into one mesh a material: _merge_props, solid to the wanderer and his bolts: _solids), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
 ## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
+const EnemySlam := preload("res://core/enemy/enemy_slam.gd")
 const Breakables := preload("res://core/world/reactive/breakables.gd")
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
@@ -446,6 +447,7 @@ func _fire(f0: Vector2, flames: bool) -> void:
 	k.kit.box("coals" if flames else "dark", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0 if flames else 0.35)
 	if flames:
 		k.fire(Vector3(f.x, g + 0.1, f.y), 0.5, 0.0, false)
+		EnemySlam.fires.append(Vector3(f.x, g, f.y))      # (a foe thrown across it takes light)
 		_fires += 1
 
 

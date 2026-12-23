@@ -2,6 +2,8 @@ extends Node3D
 ## Thrown bodies (core/enemy/enemy_slam.gd): hard into a wall a foe bounces off and reels, softly it does not, into another foe it
 ## carries the blow on, and a ring that throws them all at once throws none at another. World-free.
 ##   godot --headless --path . res://zz/foe_slam_test.tscn
+const Slam := preload("res://core/enemy/enemy_slam.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 var fails := 0
 
 
@@ -42,6 +44,12 @@ func _run() -> void:
 		e.shove((Vector3(-6.0, 0, -8) - e.global_position + Vector3(0.01, 0, 0)).normalized() * 9.0 * e.mass)
 	await _frames(12)
 	_check("pulled in together none is thrown at another", ring.all(func(e: Enemy) -> bool: return e._stagger_cd <= 0.0))
+	var hot := await _foe("res://core/enemy/wretch.gd", Vector3(20.0, 0.05, 6.0))
+	Slam.fires.append(Vector3(20.0, 0.0, 4.0))
+	hot.shove(Vector3(0, 0, -11.0) * hot.mass)
+	await _frames(24)
+	_check("thrown across a cooking fire it takes light", Afflict.is_burning(hot), "z %.1f" % hot.global_position.z)
+	Slam.fires.clear()
 	print("foe_slam_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(fails)
 
