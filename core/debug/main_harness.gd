@@ -58,6 +58,8 @@ func start(args: PackedStringArray) -> void:
 	elif "--test-shade" in _args:
 		_test_shade()
 	elif "--fight-bench" in _args:
+		if not Array(_args).any(func(a: String) -> bool: return a.begins_with("--save-dir=")):
+			Travel.erased = true           # a bench's kills, ash and bags never reach the real slot
 		var fb := FightBench.new()
 		add_child(fb)
 		fb.begin(night)

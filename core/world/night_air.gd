@@ -340,6 +340,9 @@ func _fill_mask(corner: Vector2i) -> void:
 	if changed:
 		_mask_tex.update(_mask_img)
 	_land_age += 1
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_meta(&"realm_streamed"):
+		_land_age = mini(_land_age, 19)      # the land is all in: no more timed rereads (1024 heights in one frame)
 	if moved or _land_age >= 20:            # (each new square, and every ten seconds: the land's heights are read once it has settled)
 		var o := Vector2(corner) * CELL
 		var step := MASK_N * CELL / LAND_N

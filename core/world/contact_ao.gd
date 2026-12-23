@@ -255,7 +255,8 @@ func _feet(at: Vector3, t: int, dt: float) -> void:
 			continue
 		var p := (src as Node3D).global_position
 		var th := RealmLand.height_at(p.x, p.z)
-		var gy := th if absf(p.y - th) < 1.0 else p.y        # on the terrain: its height (a jump leaves its shadow on the ground)
+		var air := src is Player and not (src as Player).is_on_floor()
+		var gy := th if air or absf(p.y - th) < 1.0 else p.y        # on the terrain: its height (a jump leaves its shadow on the ground)
 		var a := FOOT_ALPHA * clampf(1.0 - (p.y - gy) / 1.8, 0.0, 1.0)
 		d.global_position = Vector3(p.x, gy + 0.2, p.z)
 		d.modulate = Color(1.0, 1.0, 1.0, a)
