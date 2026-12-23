@@ -16,6 +16,7 @@ const BY_REGION := {
 	"barrows": Color(0.08, 0.22, 0.85), "ossuary": Color(0.40, 0.62, 0.80), "necropolis": Color(0.1, 0.22, 0.8), "nave": Color(0.0, 0.55, 0.7),
 	"downs": Color(0.42, 0.56, 0.8), "cairns": Color(0.42, 0.56, 0.8), "plinth": Color(0.42, 0.56, 0.8),
 	"thornwood": Color(0.38, 0.16, 0.72), "henge": Color(0.5, 0.16, 0.45), "rift": Color(0.46, 0.38, 0.36), "foundry": Color(0.52, 0.26, 0.14),
+	"fallmtn": Color(0.0, 0.62, 0.66),       # the plunge pool's own hue (fall_water.gd tint_force): the river leaves the pool in it and eases to its own
 }
 
 static var _tex: ImageTexture

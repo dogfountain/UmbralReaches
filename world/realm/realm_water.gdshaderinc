@@ -39,6 +39,13 @@ uniform float clear_depth = 1.5;     // m of water looked through at which the b
 uniform float vortex_path = 1.4;     // the vortex's glint path broken up by the ripples
 uniform float ripple = 0.16;
 uniform float fade_depth = 0.35;
+// one piece of the water stilled and cleared (core/life/secrets/reactivity.gd: the fen, once the Bone Abbot is down): the sheet is one
+// mesh for every pool, lake and river of the Realm, so the calm is a rect of it, eased in over CALM_EDGE m and by calm_k
+uniform float calm_k = 0.0;
+uniform vec4 calm_rect = vec4(0.0, 0.0, 1.0, 1.0);    // x0 z0 width depth (world)
+uniform vec3 calm_shallow : source_color = vec3(0.05, 0.075, 0.085);
+uniform vec3 calm_deep : source_color = vec3(0.012, 0.022, 0.03);
+const float CALM_EDGE = 18.0;
 uniform float wade_gain = 0.7;        // how hard a wader's rings (core/world/reactive/ripples.gd) tip the surface
 uniform float shore_soft = 0.25;     // m of water over which a pool fades in at its shore
 // r34 flora: seen from high above (overviews, the map camera) the pools read as holes: fresnel is ~0
@@ -332,6 +339,11 @@ void vertex() {
 void fragment() {
 	float t = TIME;
 	vec2 p = wpos.xz;
+	float calm = 0.0;
+	if (calm_k > 0.0) {
+		vec2 q = max(calm_rect.xy - p, p - calm_rect.xy - calm_rect.zw);
+		calm = calm_k * (1.0 - smoothstep(0.0, CALM_EDGE, length(max(q, 0.0))));
+	}
 	float e = 0.15;
 	// ripples are sub-pixel past ~100 m and the far field (the river, the lake) is a lot of pixels: still water there
 	float rk = 1.0 - smoothstep(60.0, 120.0, -VERTEX.z);
@@ -340,7 +352,8 @@ void fragment() {
 		float h0 = waves(p, t);
 		float hx = waves(p + vec2(e, 0.0), t);
 		float hz = waves(p + vec2(0.0, e), t);
-		n = normalize(vec3(-(hx - h0) / e * ripple * rk, 1.0, -(hz - h0) / e * ripple * rk));
+		float rip = mix(ripple, 0.08, calm) * rk;
+		n = normalize(vec3(-(hx - h0) / e * rip, 1.0, -(hz - h0) / e * rip));
 	}
 	// ---- WATER AAA (24 Nov): flow, wind, rain, plunge churn: more slope on the same normal ----
 	vec2 fuv = (p - flow_rect.xy) / flow_rect.zw;
@@ -411,7 +424,7 @@ void fragment() {
 	vec4 vp = INV_PROJECTION_MATRIX * ndc;
 	vp.xyz /= vp.w;
 	float thick = max(VERTEX.z - vp.z, 0.0);     // view-ray length through the water (approx)
-	float k = smoothstep(0.0, fade_depth, thick);
+	float k = smoothstep(0.0, mix(fade_depth, 0.6, calm), thick);
 
 	vec3 vw = normalize(CAMERA_POSITION_WORLD - wpos);
 	float ndv = clamp(dot(n, vw), 0.0, 1.0);
@@ -420,7 +433,7 @@ void fragment() {
 	r.y = abs(r.y);                              // a ripple tipping the ray under still sees sky
 
 	float far_k = smoothstep(70.0, 260.0, -VERTEX.z);
-	ALBEDO = mix(shallow_color, deep_color, k);
+	ALBEDO = mix(mix(shallow_color, calm_shallow, calm), mix(deep_color, calm_deep, calm), k);
 	ALBEDO = mix(ALBEDO, vec3(0.05, 0.07, 0.1), far_k * 0.6);
 	vec3 wt = texture(tint_tex, (p - tint_rect.xy) / tint_rect.zw).rgb;
 	wt = mix(wt, tint_force.rgb, tint_force.a);                       // a lone pool (the falls') names its own colour
@@ -437,7 +450,7 @@ void fragment() {
 	// cloud), the body glowed by itself whatever the moon (now x sky_lit), and it was 82 % opaque from 25 cm of water on, so no bed
 	// ever showed (see body_a below))
 	float dye = mirror_dye * (1.0 - 0.6 * sky_cloud_cover);
-	EMISSION = sky_lit * night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, dye) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
+	EMISSION = sky_lit * night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, dye) * mix(sky_strength, 0.3, calm) * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
 		+ sky_lit * sky_horizon * far_sky * 0.3 * far_k
 		+ vec3(0.05, 0.07, 0.1) * clamp(abs(wade.z) * 18.0, 0.0, 1.0) * shore;     // a ring's crest catches a little sky
 	// the body closes with the water the eye looks through (clear over a shallow bed: the stones and the mud show near the shore,
