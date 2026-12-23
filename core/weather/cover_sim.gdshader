@@ -14,7 +14,7 @@ render_mode blend_disabled;
 // ember burns) are laid where they land.
 
 uniform sampler2D prev : filter_nearest;
-uniform sampler2D land : filter_nearest;   // r hollow, g slope, b bank (river and lake shores, low and near the water), a height (0..1 over -10..70 m)
+uniform sampler2D land : filter_nearest;   // r hollow, g 0 a built site, 0.5 level land .. 1 steep, b bank (river and lake shores, low and near the water), a height (0..1 over -10..70 m)
 uniform sampler2D seed_tex : filter_nearest;
 uniform float seeded = 0.0;                // 1 for one step: start from seed_tex (a saved night)
 uniform float wipe = 0.0;                  // 1 for one step: bare ground
@@ -97,7 +97,7 @@ void fragment() {
 	vec2 tex_m = rect.zw / grid;
 	vec2 grad = vec2(hx, hz) * 80.0 / (2.0 * tex_m);          // m per m
 	float hollow = L.r;
-	float slope = L.g;
+	float slope = max(L.g * 2.0 - 1.0, 0.0);
 	float bank = L.b;
 	// the lee: ground falling away down the wind (behind a rise) takes the drift, the windward face is scoured
 	float lee = clamp(-dot(grad, normalize(wind + vec2(0.0001))) * 3.0, 0.0, 1.0);

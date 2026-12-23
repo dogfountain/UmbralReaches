@@ -154,5 +154,5 @@ func _at(p: Vector3, s: float) -> void:
 func _map(x: float, z: float) -> Color:
 	var cx := floori(x / 1.25)
 	var cz := floori(z / 1.25)
-	var c: Color = (sh.get("_img") as Image).get_pixel(posmod(cx, 32), posmod(cz, 32))
+	var c: Color = (sh.get("_img") as Image).get_pixel(posmod(cx, Shelter.N), posmod(cz, Shelter.N))
 	return Color(0, 0, 0, 0) if absf(c.r - cx) > 0.5 or absf(c.g - cz) > 0.5 else Color(c.r, c.g, c.b, c.a)

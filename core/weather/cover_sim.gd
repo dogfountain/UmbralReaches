@@ -76,7 +76,6 @@ var _flip := 0
 var _acc := 0.0
 var _land: ImageTexture
 var _land_task := -1
-var _land_img: Image
 var _rows: Array = []
 var _probe_vp: SubViewport
 var _probe_mat: ShaderMaterial
@@ -128,6 +127,17 @@ static func build(w: Node, d: Node, seed_v: int) -> Node:
 	w.add_child(n)
 	n.setup(w, d, seed_v)
 	return n
+
+
+## Open ground, `margin` m clear of every built site, way, lane, square and water: where the sky may set the grass alight or leave a
+## stone (a fire burned over Hearthward's cobbles and through a cottage, and a meteor's stone lay glowing in a house).
+static func wild(p: Vector2, margin := 1.5) -> bool:
+	if not WorldLanes.site_at(p, margin).is_empty() or RL.in_water(p.x, p.y) or RealmLayout.path_dist(p) < margin or DressZones.lane_dist(p) < margin:
+		return false
+	for s: Dictionary in DressZones.squares():
+		if p.distance_to(s.c) < float(s.r) + margin:
+			return false
+	return true
 
 
 static func mark(at: Vector2, r: float, ch: Dictionary) -> void:
@@ -213,9 +223,6 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 	litter = WxLitter.new()
 	add_child(litter)
 	_restore()
-	_land_img = Image.create(W, H, false, Image.FORMAT_RGBA8)
-	_rows.resize(H)
-	_land_task = WorkerThreadPool.add_group_task(_land_row, H, -1, false, "cover land")
 
 
 func _exit_tree() -> void:
@@ -234,6 +241,7 @@ func _exit_tree() -> void:
 func _publish_static() -> void:
 	RenderingServer.global_shader_parameter_set("cover_rect", Vector4(X0, Z0, 1.0 / (W * TEXEL), 1.0 / (H * TEXEL)))
 	RenderingServer.global_shader_parameter_set("cover_on", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("cover_light", Vector4(1.0, 1.0, 0.0, 1.0))
 	_set_tier()
 
 
@@ -247,8 +255,25 @@ func _set_tier() -> void:
 
 # --- the ground the cover lies on (built once, on worker threads) ------------------------------------------------------------------
 
-## One row of the land texture: r how cupped the ground is (water and drift settle), g slope, b bank (low ground at a river or lake
-## edge), a height (-10 .. 70 m as 0..1). From RealmLand's 2 m height grid directly (no per-texel height_at: an index read).
+## The ground is read once the Realm is up: until then RealmLand has the land as designed, not as built (TerrainStamp.release()
+## hands the cuts and fills over at the end, up to 18 m of them), and a floor cut into a hill counted as underground: no snow, wet or
+## frost on it, a hard edge all round. Without a Realm (a test's bare scene) after a minute.
+func _land_start(delta: float) -> void:
+	_land_wait += delta
+	if not (WorldLanes.sites.is_empty() and _land_wait > 60.0):
+		var n: Node = self
+		while n != null and not n.has_meta("realm_done"):
+			n = n.get_parent()
+		if n == null:
+			return
+	_rows.resize(H)
+	WorldLanes.site_at(Vector2.ZERO)                  # (its index is made here: the rows only read it)
+	_land_task = WorkerThreadPool.add_group_task(_land_row, H, -1, false, "cover land")
+
+
+## One row of the land texture: r how cupped the ground is (water and drift settle), g 0 on a built site (the ground does not rise with
+## the snow there: cover_lift), else 0.5 level .. 1 steep, b bank (low ground at a river or lake edge), a height (-10 .. 70 m as 0..1).
+## From RealmLand's 2 m height grid directly (no per-texel height_at: an index read).
 func _land_row(j: int) -> void:
 	var row := PackedByteArray()
 	row.resize(W * 4)
@@ -286,7 +311,7 @@ func _land_row(j: int) -> void:
 					var wy := RL.water_y_at(x, z)
 					bank = 1.0 - smoothstep(0.15, 1.6, hc - wy)
 		row[i * 4] = int(clampf(cup, 0.0, 1.0) * 255.0)
-		row[i * 4 + 1] = int(clampf(slope, 0.0, 1.0) * 255.0)
+		row[i * 4 + 1] = 128 + int(clampf(slope, 0.0, 1.0) * 127.0) if WorldLanes.site_at(Vector2(x, z), TEXEL).is_empty() else 0
 		row[i * 4 + 2] = int(clampf(bank, 0.0, 1.0) * 255.0)
 		row[i * 4 + 3] = int(clampf((hc + 10.0) / 80.0, 0.0, 1.0) * 255.0)
 	_rows[j] = row
@@ -306,8 +331,7 @@ func _land_done() -> void:
 			data.append_array(z)
 	_rows.clear()
 	_drain(data)
-	_land_img = Image.create_from_data(W, H, false, Image.FORMAT_RGBA8, data)
-	_land = ImageTexture.create_from_image(_land_img)
+	_land = ImageTexture.create_from_image(Image.create_from_data(W, H, false, Image.FORMAT_RGBA8, data))
 	for m in _mat:
 		m.set_shader_parameter("land", _land)
 	RenderingServer.global_shader_parameter_set("cover_land", _land)
@@ -451,10 +475,10 @@ func _process(delta: float) -> void:
 		_room_t = TickPhase.next(_room_t, 0.5)
 		_rooms(cam.global_position)
 	if not land_ready:
-		if _land_task >= 0 and WorkerThreadPool.is_group_task_completed(_land_task):
-			_land_wait += delta
-			if not WorldLanes.sites.is_empty() or _land_wait > 60.0:      # (the drained floors need the Realm's sites: _drain)
-				_land_done()
+		if _land_task < 0:
+			_land_start(delta)
+		elif WorkerThreadPool.is_group_task_completed(_land_task):
+			_land_done()
 		return
 	_acc += delta
 	_snap_t -= delta
@@ -473,15 +497,11 @@ func _process(delta: float) -> void:
 	_step(dt_min, cam)
 
 
-## The light's ask of the surfaces (WxState.light, the weather intensity agent's: docs/world_aaa/weather_lighting.md): wet_spec, sparkle,
-## flash, ember glow. Read with defaults until it is published (0 = the cover's own look); never written here.
+## The light's ask of the surfaces (WxState.light: docs/world_aaa/weather_lighting.md): wet_spec, sparkle and ember glow, multipliers
+## (1 on a clear night, wx_light.gd blends them), and the flash. Never written here.
 func _light() -> void:
-	var wxs: GDScript = WxState
-	var l: Variant = wxs.get(&"light")
-	var v := Vector4(0.0, 0.0, WxState.flash, 0.0)
-	if l is Dictionary:
-		var d := l as Dictionary
-		v = Vector4(float(d.get("wet_spec", 0.0)), float(d.get("sparkle", 0.0)), maxf(float(d.get("flash", 0.0)), WxState.flash), float(d.get("ember", 0.0)))
+	var d: Dictionary = WxState.light
+	var v := Vector4(float(d.wet_spec), float(d.sparkle), maxf(float(d.flash), WxState.flash), float(d.ember))
 	if (v - _light_sent).length_squared() > 0.000001:
 		_light_sent = v
 		RenderingServer.global_shader_parameter_set("cover_light", v)
@@ -572,7 +592,9 @@ func _rooms(cp: Vector3) -> void:
 		RenderingServer.global_shader_parameter_set("cover_rooms%d" % m, pr)
 
 
-## What is falling at the camera now (the eased weights): snow sparkles fresh and fills prints, rain rings the puddles, ash and dust dust the people.
+## What is falling round the camera now (the eased weights): snow sparkles fresh and fills prints, rain rings the puddles, ash and dust dust
+## the people. The shaders get what falls over the open land (cover_character takes out what stands under a roof: with the camera in a
+## room everybody in the street was dry, and the trader under his awning was as white as they); WxState what falls where he is.
 func _falling(delta: float) -> void:
 	var w := WxState.w
 	var snow := float(w.get("blizzard", 0.0)) + 0.35 * float(w.get("freezing_sleet", 0.0)) + 0.3 * float(w.get("hailstorm", 0.0))
@@ -583,15 +605,14 @@ func _falling(delta: float) -> void:
 			rain = maxf(rain, float((st as Dictionary).get("rain", 0.0)))
 	var ash := float(w.get("ash_storm", 0.0)) + 0.5 * float(w.get("ember_hail", 0.0))
 	var dust := float(w.get("dust_storm", 0.0)) + 0.4 * float(w.get("tornado", 0.0))
-	var indoor := clampf(Reg.indoor, 0.0, 1.0)                 # under a roof nothing falls on the people
-	var tgt := Vector4(clampf(snow, 0.0, 1.0), clampf(rain, 0.0, 1.0), clampf(ash, 0.0, 1.0), clampf(dust, 0.0, 1.0)) * (1.0 - indoor)
+	var tgt := Vector4(clampf(snow, 0.0, 1.0), clampf(rain, 0.0, 1.0), clampf(ash, 0.0, 1.0), clampf(dust, 0.0, 1.0))
 	var k := 1.0 - exp(-delta / 0.8)
 	var nf := _fall.lerp(tgt, k)
 	if (nf - _fall).length_squared() > 0.00001 or (tgt.length_squared() == 0.0 and _fall.length_squared() > 0.0):
 		_fall = nf if nf.length_squared() > 0.00001 else Vector4.ZERO
 		RenderingServer.global_shader_parameter_set("cover_fall", _fall)
-	WxState.snowfall = _fall.x
-	WxState.ashfall = _fall.z
+	WxState.snowfall = _fall.x * (1.0 - Reg.indoor)
+	WxState.ashfall = _fall.z * (1.0 - Reg.indoor)
 
 
 func _step(dt_min: float, cam: Camera3D) -> void:
@@ -726,7 +747,7 @@ func _spots(id: String, cov: Dictionary, c: Vector2, r: float, env: float, dt_mi
 			var ang := _rng.randf() * TAU
 			var d := sqrt(_rng.randf()) * 45.0
 			var p := Vector2(cp.x, cp.z) + Vector2(cos(ang), sin(ang)) * d
-			if r > 0.0 and p.distance_to(c) > r:
+			if (r > 0.0 and p.distance_to(c) > r) or not wild(p):
 				continue
 			match kind:
 				"burn":
@@ -834,7 +855,7 @@ func _ground_from(v: PackedFloat32Array) -> void:
 		if g.length() > 0.12:
 			var down := -g.normalized() * smoothstep(0.12, 0.6, g.length()) * smoothstep(0.4, 0.9, ice) * 1.6
 			slip = Vector3(down.x, 0.0, down.y)
-	WxState.slip = slip
+	WxState.slip = slip + WxState.drag
 
 
 # --- the save (small and bounded: one file a slot, the last snapshot, 8 bits a channel, zstd) ----------------------------------------

@@ -4,19 +4,19 @@ extends RefCounted
 ## the camera (weather_kinds.gd) are blended by their weights onto the clear night (WxState.LIGHT_CLEAR) and the result eased into
 ## WxState.light, so the lighting system that renders it never sees a step. The flash fields are not eased (a bolt's light is its own
 ## envelope, weather_bolts.gd); local_lights are kept by WxState.set_local. Blend rules per field: multipliers (key_mul, ambient_mul,
-## shaft_mul, fire_mul, lamp_flicker) multiply each kind's lerp from 1; colours and directions lerp toward each kind by its weight
+## shaft_mul, fire_mul, lamp_flicker, and the surfaces' wet_spec, sparkle and ember) multiply each kind's lerp from 1; colours and directions lerp toward each kind by its weight
 ## (weakest first, so the strongest wins); additive terms (fog_density_add, exposure_bias, fog_aniso, fog_emission, sky_emission) sum by
-## weight; cloud_cover, cloud_speed, wet_spec and sparkle take the strongest. The aurora's ambient rolls slowly between green and violet.
+## weight; cloud_cover and cloud_speed take the strongest. The aurora's ambient rolls slowly between green and violet.
 ## Static; the target dictionary is reused frame to frame.
 
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 
-const MUL := ["key_mul", "ambient_mul", "shaft_mul", "fire_mul", "lamp_flicker"]
+const MUL := ["key_mul", "ambient_mul", "shaft_mul", "fire_mul", "lamp_flicker", "wet_spec", "sparkle", "ember"]
 const LERP := ["key_color", "ambient_tint", "fog_albedo", "sky_dir", "sky_tint"]
 const ADD := ["fog_density_add", "exposure_bias", "fog_aniso", "sky_emission"]
 const ADD_COL := ["fog_emission"]
-const MAX := ["cloud_cover", "cloud_speed", "wet_spec", "sparkle", "ember"]
+const MAX := ["cloud_cover", "cloud_speed"]
 
 static var _t := {}
 static var _order: Array = []
