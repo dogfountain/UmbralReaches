@@ -211,3 +211,5 @@ worst during an old bake, 0.15 ms during a new one (quiet pool 0.11); the bake i
   mother spawned on the way). Widening the ring was tried and reverted (not needed). The Crown has no arena in `--bosses`.
 
 - **The dormant face and hand rigs are removed (23 Dec), for Luke to keep or reverse.** `core/face/` and its three hooks (dialogue, voice, village talk) were fitted to nobody: the folk bodies have no eye bones or face shapes, and speaking faces were already left out of v1 (9 Dec). The design stays in git history if face models ever land.
+
+- **No single claim registry for all placers (23 Dec), for Luke to keep or reverse.** `WorldLanes` sites and lanes stay the one table of claimed ground, with `claim()` calls only where a late builder's footing is fixed (watch and horse posts). Routing all 32 placers through a new call would move seeded placements across the whole land; a new collision is better fixed by registering that one place's site.
