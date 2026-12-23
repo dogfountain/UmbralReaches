@@ -248,6 +248,11 @@ func _build(_hb: Basis) -> void:
 	_key.global_position = C + Vector3(0.0, 42.0, -26.0)
 	_key.look_at(C, Vector3.UP)
 	LightPolicy.apply_fade(_key)
+	# (the policy's fade is measured from the camera to the lamp, and this one hangs 49 m from the deck's middle: at a fill lamp's
+	# 36 m it was drawn from nowhere on the floor, and the fight's moods showed nothing)
+	_key.distance_fade_begin = 120.0
+	_key.distance_fade_length = 30.0
+	_key.set_meta(&"policy_own", true)
 	print("SUMMIT_RAID room r %.1f: %d pylons at r %.1f, broken edges %s" % [R, pylons.size(), PYLON_R, EDGE_ANGLES])
 
 
