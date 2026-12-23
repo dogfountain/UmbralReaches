@@ -2,26 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsg66e3j2gm1w"
-path.bptc="res://.godot/imported/gaunt_gaunt_gear_orm.png-497fc64438767212eda94190a3519e5a.bptc.ctex"
-path.astc="res://.godot/imported/gaunt_gaunt_gear_orm.png-497fc64438767212eda94190a3519e5a.astc.ctex"
+uid="uid://khda7xtbr4hr"
+path="res://.godot/imported/gaunt_Flesh_orm.webp-9a3dcc69d45a3541c40f9974b5af99e0.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "fd750d2933881c13ed51bb102cad8408"
+"md5": "9cbf8be68e6a5ae6db15a8fdf626232d"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/gaunt_gaunt_gear_orm.png"
-dest_files=["res://.godot/imported/gaunt_gaunt_gear_orm.png-497fc64438767212eda94190a3519e5a.bptc.ctex", "res://.godot/imported/gaunt_gaunt_gear_orm.png-497fc64438767212eda94190a3519e5a.astc.ctex"]
+source_file="res://art/models/aaa/gaunt_Flesh_orm.webp"
+dest_files=["res://.godot/imported/gaunt_Flesh_orm.webp-9a3dcc69d45a3541c40f9974b5af99e0.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
