@@ -26,7 +26,7 @@ const ROUTES := {
 	"ridge": ["garron", "draught", "The Ashen Pledge", "a pledge between the moor and the pits, which neither wants to carry"],
 	"long": ["fenpony", "weir_cob", "The Long Way", "a lamp wrapped in a coat, to be set in Weirford's window before it goes out"],
 }
-const SPEED := 9.0                       ## the pace the par times are worked at (m/s over the straight distance, with a quarter added for roads)
+const SPEED := 10.5                      ## a horse's pace: the par times are worked at it (m/s over the straight distance, a quarter added for roads), so silver is past a runner
 const MAX_S := 1500.0
 
 var _label: Label
