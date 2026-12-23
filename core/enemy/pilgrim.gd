@@ -15,6 +15,7 @@ const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const RISE_R := 14.0
 const RISE_T := 1.15
+const LIE_T := 1.4                               ## s to sink back into its grave
 const SUNK := 1.3
 const ARM_OUT := 0.14                            ## rad: the arms this far out from the sides (ClipRig.arm_out), the hands clear of the habit's skirt
 const CLOTH := Color(0.33, 0.29, 0.24)
@@ -23,7 +24,12 @@ const FLAME := Color(2.4, 1.5, 0.45)
 var look_kind := "wretch"          ## Variants dress it as a wretch
 
 var dormant := true                ## lying in its grave (tests and the spawner may clear it)
-var _rising := -1.0                ## seconds into the rise (-1: not rising)
+var _rising := -1.0                ## seconds into the rise (-1: not rising), and into lying down again
+var _sinking := -1.0
+var _buried := false               ## it has a grave to go back to: a named one spawned awake walks its round and never lies down
+var _being_hit := false            ## a blow is landing on it now
+var _cap_full := 0.0               ## the capsule's standing height, and the one last set (an elite's or a rare's growth shows between)
+var _cap_set := 0.0
 var _rig_y := 0.0
 static var _mat: ShaderMaterial
 static var _parts: Dictionary = {}
@@ -63,6 +69,7 @@ func _build() -> void:
 		_rig_y = _rig.position.y
 	_tint()
 	_dress()
+	_buried = dormant
 	if dormant:
 		_sink(1.0)
 
@@ -155,13 +162,26 @@ func _sink(k: float) -> void:
 		return
 	_rig.position.y = _rig_y - SUNK * k
 	_rig.rotation.x = 0.4 * k                    # bowed toward the mountain
+	# what stands out of the ground is what can be struck or walked into (a full-height body stood unseen over every grave)
+	var col := get_node_or_null("Collision") as CollisionShape3D
+	var cap := col.shape as CapsuleShape3D if col != null else null
+	if cap == null:
+		return
+	if _cap_set == 0.0:
+		_cap_full = cap.height
+	elif not is_equal_approx(cap.height, _cap_set):
+		_cap_full *= cap.height / _cap_set
+	_cap_set = maxf(lerpf(_cap_full, 0.7 * _cap_full / CAPSULE_H, k), cap.radius * 2.0)
+	cap.height = _cap_set
+	col.position.y = _cap_set * 0.5
 
 
 ## Rise now (a hit, a pull, you walking in). The ground heaves; RISE_T later it can fight.
 func rise() -> void:
 	if not dormant or _rising >= 0.0 or _state == DEAD:
 		return
-	_rising = 0.0
+	_rising = maxf(0.0, RISE_T * (1.0 - _sinking / LIE_T)) if _sinking >= 0.0 else 0.0      # caught lying down: up from where it was
+	_sinking = -1.0
 	Vfx.burst(global_position + Vector3.UP * 0.2, Color(0.2, 0.16, 0.12, 0.95), {"count": 30, "life": 0.9, "speed": Vector2(1.5, 4.5), "size": 0.12, "gravity": -9.0, "additive": false, "radius": 0.5})
 	Sfx.play_stream(Synth.get_stream("burrow"), global_position, -2.0, 0.8)
 	say("windup", global_position + Vector3.UP, -4.0, _voice_pitch())
@@ -192,6 +212,12 @@ func _physics_process(delta: float) -> void:
 			dormant = false
 			_sink(0.0)
 			_set_state(CHASE if _p != null and _dist <= chase_range * 1.4 else IDLE)
+	elif _sinking >= 0.0 and _state != DEAD:
+		_sinking += delta
+		var d := clampf(_sinking / LIE_T, 0.0, 1.0)
+		_sink(d * d * (3.0 - 2.0 * d))
+		if d >= 1.0:
+			_sinking = -1.0
 	super._physics_process(delta)
 
 
@@ -212,12 +238,15 @@ func alerted(by: Node) -> void:
 func take_hit(dmg: float, from: Node = null) -> void:
 	if dormant:
 		rise()
+	_being_hit = true
 	super.take_hit(dmg, from)
+	_being_hit = false
 
 
-## A rest refills the field: a pilgrim that walked back to its grave lies down again.
+## A rest refills the field: a pilgrim that has walked back to its grave lies down again. Only there, and not at a blow that
+## turned it round on the way (it dropped into the turf wherever it was).
 func _end_evade() -> void:
 	super._end_evade()
-	if not dormant and _rising < 0.0:
+	if _buried and not dormant and not _being_hit and _rising < 0.0 and patrol.is_empty() and _home_planar() < 0.9:
 		dormant = true
-		_sink(1.0)
+		_sinking = 0.0

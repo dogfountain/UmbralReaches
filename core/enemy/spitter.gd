@@ -183,8 +183,51 @@ func _lob_target() -> Vector3:
 	return (hit.position as Vector3) if not hit.is_empty() else _p.global_position
 
 
+## Does it notice him from its post? As far as the melee kinds see and hear (fog, his steps, the Gloom he carries), and never one
+## who shelters in light.
+func _notices() -> bool:
+	return _calm_t <= 0.0 and _lit_t <= 0.0 and _dist <= chase_range * WxState.sight * WxState.heard * PlayerVitals.scent(_p)
+
+
+## Does it let him go? Past the reach and the leash a blow or a bell stretches for every kind, sheltered in any light it is not
+## besieging, or walled off from him for good. (`far`: a kind's own longer leash.)
+func _lets_go(from_home: float, far := 1.0) -> bool:
+	return _dist > _chase_reach() or from_home > _leash_now() * far or (_lit_t > 2.5 and _siege_t <= 0.0) or (_nav != null and _nav.balked())
+
+
+func _go_home(from_home: float) -> void:
+	if _lit_t > 2.5:
+		_calm_t = 3.5                            # sheltered in light: it gives up the chase like a melee body
+	elif _nav != null and _nav.spend_balk():
+		_calm_t = 5.0
+	_set_state(IDLE)
+	_hold_post(from_home)
+
+
+## The cast it was making was broken: the arms come down (a blow too light to stagger it left them up, and then it threw nothing).
+func _on_cast_interrupted(_n: String) -> void:
+	if _rig is AaaClipRig:
+		(_rig as AaaClipRig).release()
+
+
+## Ground it can spring or step to, up to `reach` m along `dir`: dry, level enough, unlit, about as high as here and with no wall
+## on the way; Vector3.INF when there is none.
+func _clear_spot(dir: Vector3, reach: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var p := global_position + dir * reach
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p + Vector3.DOWN * 6.0, Layers.WORLD))
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.78 or absf((hit.position as Vector3).y - global_position.y) > 3.0:
+		return Vector3.INF
+	var at: Vector3 = hit.position
+	if LightGrid.is_lit(at) or StepUp.water_depth(at) > 0.4:
+		return Vector3.INF
+	var up := Vector3.UP * 1.1
+	return at if space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + up, at + up, Layers.WORLD)).is_empty() else Vector3.INF
+
+
 func _think() -> void:
 	_update_separation()
+	_update_detour()
 	var step := 1.0 / think_hz
 	_shot_cd = maxf(0.0, _shot_cd - step)
 	_strafe_t -= step
@@ -201,16 +244,13 @@ func _think() -> void:
 			# a Spitter that gives up on a wanderer in a ward (below) would chase again on the next think and give up on the one
 			# after, ten times a second, each turn a bark and a call to its pack
 			_calm_t = maxf(0.0, _calm_t - step)
-			if _dist <= chase_range and _calm_t <= 0.0 and _lit_t <= 2.5:
+			if _notices():
 				_set_state(CHASE)
 			else:
 				_hold_post(from_home)
 		CHASE:
-			if _dist > chase_range * 1.25 or from_home > hunt_leash or (_lit_t > 2.5 and _ward_lit() and _siege_t <= 0.0):
-				if _lit_t > 2.5:
-					_calm_t = 3.5                   # sheltered in light: it gives up the chase like a melee body
-				_set_state(IDLE)
-				_hold_post(from_home)
+			if _lets_go(from_home):
+				_go_home(from_home)
 			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_on_threat or _strike_clear(_p)) and (has_meta(&"elite_id") or _take_token()):   # (an elite caster fires on its own turn)
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
@@ -264,7 +304,7 @@ func _kite() -> void:
 	if _dist < kite_min:
 		_wish = (-dir * 0.85 + side * 0.4).normalized()
 	elif _dist > kite_max:
-		_wish = (dir * 0.85 + side * 0.3).normalized()
+		_wish = _detour if _detour != Vector3.ZERO else (dir * 0.85 + side * 0.3).normalized()     # (walled off: the way round)
 	else:
 		_wish = side
 	if light_averse and LightGrid.is_lit(global_position):

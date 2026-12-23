@@ -165,7 +165,7 @@ func _think() -> void:
 	var from_home := _home_planar()
 	match _state:
 		IDLE:
-			if _dist <= chase_range and _calm_t <= 0.0 and not LightGrid.is_lit(_p.global_position):
+			if _notices():
 				_run_t = 1.2                      # first it runs a few steps, then it rings
 				_set_state(CHASE)
 			else:
@@ -173,9 +173,8 @@ func _think() -> void:
 				_hold_post(from_home)
 		CHASE:
 			_run_t = maxf(0.0, _run_t - step)
-			if _dist > chase_range * (2.0 if _hunt_t > 0.0 else 1.3) or from_home > hunt_leash * 1.5:
-				_set_state(IDLE)
-				_hold_post(from_home)
+			if _lets_go(from_home, 1.5):
+				_go_home(from_home)
 			elif _clang_cd <= 0.0 and _dist < 2.6 and _take_token():
 				_start_clang()
 			elif _run_t <= 0.0 and _toll_cd <= 0.0 and can_cast() and _dist < chase_range * 1.6:
@@ -252,8 +251,8 @@ func _special_think() -> void:
 		&"clang":
 			if _state_t >= CLANG_TELL:
 				Sfx.play_stream(Synth.get_stream("block"), _bell_at(), 2.0, 0.55)
-				if _rig and _rig.has_method("strike"):
-					_rig.call("strike")
+				if _rig is HunchRig:                    # (a clip rig swings by itself, to land with the disc)
+					(_rig as HunchRig).strike()
 				_set_state(RECOVER)
 				_state_t = -0.2
 		_:
@@ -271,8 +270,8 @@ func _toll_fx(k: int) -> void:
 	Vfx.ring(global_position + Vector3.UP * 0.1, 3.0 + 4.0 * float(k), GOLD, 0.9, 0.08, Vector3.UP, 1.2)
 	Vfx.ring(at, 0.6, GOLD, 0.35, 0.04, Vector3.BACK, 1.0)
 	Vfx.light(at, Color(1.0, 0.7, 0.3), 2.0, 6.0, 0.4)
-	if _rig and _rig.has_method("strike"):
-		_rig.call("strike")
+	if _rig and _rig.has_method("flinch"):
+		_rig.call("flinch", 0.25, 0.6)               # the bell's weight pulls it over at each stroke; the long call goes on under it
 
 
 func _finish_toll() -> void:

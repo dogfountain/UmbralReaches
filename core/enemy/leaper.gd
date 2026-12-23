@@ -93,6 +93,7 @@ func _special_think() -> void:
 ## The spin itself: one full turn in 0.3 s right as the disc lands.
 func _special_frame(delta: float) -> void:
 	if _state_t >= SWEEP_TELL - 0.3 and _spun < TAU and _face:       # the turn ends as the disc lands
+		_face_dir = Vector3.ZERO                                    # (facing him pulled it back every tick: it swung a third of the way and returned)
 		var step := minf(TAU * delta / 0.3, TAU - _spun)
 		_spun += step
 		_face.rotation.y += step
