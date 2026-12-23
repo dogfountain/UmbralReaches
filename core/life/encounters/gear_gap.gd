@@ -2,10 +2,11 @@ extends RefCounted
 ## The gear-gap hint. Item level changes no number in a fight (the Paths, spells, vows and sets are the power; the one thing
 ## that asks for it is a great one's door, Acts.BOSSES through worn_level() below), but a wanderer in
 ## worn-out gear on deep ground is worth a word: the plate says when the average item level of the four slots (an empty slot
-## counts nought) is well behind what a pawn of that ground's level calls for. The curve (opening_systems.md): a piece's
-## item level is 8 + 7 per rarity + 3 per raise (+3 set, +4 named, +6 legend), a common piece 8 and a legend about 36, so the
-## gear to expect at a pawn's level L is 8 + L (level 1: 9, level 30: 38). Behind by BEHIND or more, on ground rated Even or
-## worse, is a hint; never in a town. Pure and static; load by path. Read twice a second at most (the minimap's place scan).
+## counts nought) is well behind what a pawn of that ground's level calls for. A piece's item level is 8 + 7 per rarity +
+## 3 per raise (+3 set, +4 named, +6 legend). Gear to expect at a pawn's level L is 10 + 1.2 L (level 6: 17, 18: 32, 38: 56):
+## what the great ones and the tasks before that ground give, hardly raised. (23 Dec: 8 + L asked for 26 where everybody
+## wears 35, so nobody was ever told.) Behind by BEHIND or more, on ground rated Even or worse, is a hint; never in a town.
+## Pure and static; load by path. Read twice a second at most (the minimap's place scan).
 const GearStats := preload("res://core/items/gear_stats.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
 const BEHIND := 6
@@ -23,7 +24,7 @@ static func worn_level() -> int:
 
 ## The item level a pawn of `level` calls for.
 static func want(level: int) -> int:
-	return 8 + level
+	return 10 + roundi(1.2 * float(level))
 
 
 ## "" or a short note: `level` is the pawn's level where the wanderer stands, `band` Danger.band (0 haven .. 4 deadly).

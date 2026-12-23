@@ -669,13 +669,7 @@ func _on_killed(e: Node) -> void:
 		return                                     # a summoned add teaches nothing and leaves no pinch, as it pays no ash and no loot (rewards.gd, gear_runtime.gd)
 	var src := GearRuntime.source_of(e if is_instance_valid(e) else null)   # r33: XP by the foe
 	if src != "boss":
-		give_memory(LevelDB.xp_for(src), src)
-	if float(_live("glean", 0.0)) <= 0.0 or not (e is Node3D):
-		return
-	var h := hs()
-	h["gleaned"] = int(h.get("gleaned", 0)) + 1
-	if int(h.gleaned) % 5 == 0:
-		Travel.give("grave_ash", 1, false)
+		give_memory(LevelDB.xp_for(src, int(e.get_meta(&"enc_tier", 0)) if is_instance_valid(e) else 0), src)
 
 
 func _on_item(id: String, amount: int, _total: int) -> void:

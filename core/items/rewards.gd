@@ -1,8 +1,11 @@
 extends Node
 ## The night's reward rules, which used to live in Travel: what a boss kill pays (trophy, grave ash,
-## the Thorn Heart's attunement), what an ordinary kill pays, and that a bell keeper's relic arrives
-## attuned to its first variant. Travel keeps the inventory and the save; this node only decides what
+## the Thorn Heart's attunement), what an ordinary kill pays (more on deep ground, more to an Ash-Gleaner), and that a bell
+## keeper's relic arrives attuned to its first variant. Travel keeps the inventory and the save; this node only decides what
 ## to hand it. One instance per night (world/main.gd); a test without a night adds its own.
+
+const UpgradeDB := preload("res://core/life/progression/upgrade_db.gd")
+const DEEP_PINCH := 4          ## a pinch more for every so many tiers of the ground it stood on (Tiers.TIERS): 2 on Hollow Night ground, 3 in the Long Dark
 
 
 func _ready() -> void:
@@ -23,9 +26,19 @@ func _on_boss_slain(id: String) -> void:
 func _on_enemy_killed(e: Node) -> void:
 	# (14 Dec: audit 11) a summoned add (a brood's mites, a boss's wave: BossKit `summoned_by`) pays no ash: a Brood
 	# Mother left to hatch was an ash farm
-	if not e.has_meta(&"boss_id") and not e.has_meta(&"summoned_by"):
-		Travel.give("grave_ash", ItemDB.ASH_PER_ELITE if e.has_meta(&"elite_id") or e.has_meta(&"guardian_id") else ItemDB.ASH_PER_KILL, false, false)
-		Travel.save_lazy()
+	if e.has_meta(&"boss_id") or e.has_meta(&"summoned_by"):
+		return
+	var n := ItemDB.ASH_PER_KILL + int(e.get_meta(&"enc_tier", 0)) / DEEP_PINCH
+	if e.has_meta(&"elite_id") or e.has_meta(&"guardian_id"):
+		n = ItemDB.ASH_PER_ELITE
+	var every := int(UpgradeDB.live.get("pinch_every", 0.0))       # the Ash-Gleaner (paths_db.gd)
+	if every > 0:
+		var h := Travel.system_state("hearth")
+		h["gleaned"] = int(h.get("gleaned", 0)) + 1
+		if int(h.gleaned) % every == 0:
+			n += 1
+	Travel.give("grave_ash", n, false, false)
+	Travel.save_lazy()
 
 
 func _on_item_gained(id: String, amount: int, _total: int) -> void:

@@ -63,7 +63,7 @@ const TIERS: Array[Dictionary] = [
 ## Where each great one's fall is felt: its own country two steps, the countries round it one. The Warden's door is the
 ## whole night's: every country one, his own two more (the summit and the rift are already the hardest ground).
 const BOSS_COUNTRY := {
-	"thornwarden": {"own": ["henge"], "near": ["thornwood", "chapel", "glade", "holds", "quarry"]},
+	"thornwarden": {"own": ["henge"], "near": ["thornwood", "chapel", "glade", "holds"]},     # (23 Dec: not the quarry: it opens two acts later, and stood at level 17 beside the Pits' 12)
 	"bone_abbot": {"own": ["ossuary"], "near": ["necropolis", "orchard", "oak", "downs", "barrows", "fen"]},
 	"r37_anchoress": {"own": ["anchorholds"], "near": ["stillwater", "foundry", "moor", "crags"]},
 	"r37_hierarch": {"own": ["siege"], "near": ["plinth", "sorrow", "weirford", "downs"]},
