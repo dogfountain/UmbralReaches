@@ -4,6 +4,7 @@
 #   tools/run_tests.sh                 # every zz/*_test.tscn
 #   tools/run_tests.sh quest skill     # only zz/quest_test.tscn, zz/skill_test.tscn
 #   tools/run_tests.sh --quick         # only the world-free tier (tools/fast_tests.txt): for every change
+#   tools/run_tests.sh --audits        # the world scanners that exit nonzero: floating parts, flickering faces, placement
 #   (the full run, for a merge, shares one Realm cache across tests: .godot/realm_cache_tests)
 #   JOBS=2 TEST_TIMEOUT=300 tools/run_tests.sh   # JOBS defaults to the performance cores; longest tests run first
 #
@@ -88,7 +89,9 @@ if [ "${1:-}" = "--quick" ]; then
 fi
 
 tests=()
-if [ "$#" -gt 0 ]; then
+if [ "${1:-}" = "--audits" ]; then
+	tests=(zz/building_ground.tscn zz/flicker_scan.tscn zz/placement_audit.tscn)
+elif [ "$#" -gt 0 ]; then
 	for n in "$@"; do
 		n="${n%.tscn}"; n="${n#zz/}"; n="${n%_test}"
 		tests+=("zz/${n}_test.tscn")

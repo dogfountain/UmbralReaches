@@ -127,6 +127,10 @@ func _spawn_glimmers() -> void:
 ## The chasm's baked pieces (its sheet of lava, the haze in it and over the summit, the motes) were made
 ## under Hearthward; they stand where the endgame does now, the far north-east (Endgame), before anything reads them.
 func _move_endgame() -> void:
+	# the green motes over the village were ruled out (core/world/glimmers.gd); the scene is not rebaked, so they go here
+	var motes := get_node_or_null("Zone/Particles/SpiritMotes")
+	if motes != null:
+		motes.free()
 	for path: String in ["Zone/Lava", "Zone/Fog/ChasmHaze", "Zone/Fog/RiftHaze", "Zone/Particles/RiftMotes"]:
 		var n := get_node_or_null(path) as Node3D
 		if n != null:
