@@ -99,11 +99,11 @@ func _try_special(d: float) -> bool:
 	_charge_cd = maxf(0.0, _charge_cd - step)
 	if _p == null or _lit_t > 0.0 or not is_on_floor():
 		return false
-	if can_slam and _slam_cd <= 0.0 and d >= 1.0 and d <= 3.0 and randf() < 0.45 and _take_token():
+	if can_slam and _slam_cd <= 0.0 and d >= 1.0 and d <= 3.0 and randf() < 0.45 and _take_token(slam_windup):
 		_start_slam()
 		return true
 	if can_charge and _charge_cd <= 0.0 and d >= 5.0 and d <= 10.0 and absf(_p.global_position.y - global_position.y) < 1.2 \
-			and _strike_clear(_p) and _take_token():
+			and _strike_clear(_p) and _take_token(charge_windup + (d - 1.0) / CHARGE_SPEED):
 		_start_charge(d)
 		return true
 	return false

@@ -60,6 +60,11 @@ var _balk := 0.0                 ## seconds into the current headway window, whi
 var _balk_pos := Vector3.INF     ## where the window began
 var _balked := false
 var _balk_walled := false
+## A chaser held at a lip (a chasm, deep water, a drop) with him in plain sight over it has no wall to blame and was never balked:
+## it stood there to be shot for as long as he liked. Stalled for this many looks on end with no way round, it gives up the same.
+var gives_up := false            ## (not a great one: its arena has its own answer)
+var _stalls := 0
+const STALLS := 11               ## of the 12 or so in BALK_T
 ## Corners asked on a stall with the chest-high line open: a knee-high wall the ray does not see (a tree's roots, a stone:
 ## the 1 Dec solids). Clear thinks do not drop them; it walks them out (2 Dec, nav_test: a wretch pinned on an oak's roots
 ## asked, dropped the corners three thinks later and stalled again for 40 s).
@@ -129,6 +134,7 @@ func reset() -> void:
 	_prog_pos = Vector3.INF
 	_prog_t = 0.0
 	stalled = false
+	_stalls = 0
 	# (the headway window runs on through a reset: the stuck nudge's hop and a re-path reset this every second at
 	# a shut gate, and the window never filled)
 
@@ -156,6 +162,7 @@ func watch(pos: Vector3, dt: float, expect: float, moving: bool) -> void:
 		_prog_pos = Vector3.INF
 		_prog_t = 0.0
 		stalled = false
+		_stalls = 0
 		return
 	if _prog_pos == Vector3.INF:
 		_prog_pos = pos
@@ -165,6 +172,7 @@ func watch(pos: Vector3, dt: float, expect: float, moving: bool) -> void:
 	if _prog_t >= STALL_T:
 		var moved := Vector2(pos.x - _prog_pos.x, pos.z - _prog_pos.z).length()
 		stalled = moved < expect * 0.3 * _prog_t
+		_stalls = _stalls + 1 if stalled else 0
 		_prog_pos = pos
 		_prog_t = 0.0
 
@@ -180,7 +188,7 @@ func next_point(pos: Vector3, goal: Vector3, blocked: bool, dt: float) -> Vector
 	_balk += dt
 	_balk_walled = _balk_walled or blocked
 	if _balk >= BALK_T:
-		_balked = _balk_walled and Vector2(pos.x - _balk_pos.x, pos.z - _balk_pos.z).length() < 2.5
+		_balked = (_balk_walled or (gives_up and _stalls >= STALLS)) and Vector2(pos.x - _balk_pos.x, pos.z - _balk_pos.z).length() < 2.5
 		_balk_pos = pos
 		_balk = 0.0
 		_balk_walled = false

@@ -103,7 +103,7 @@ func _try_special(d: float) -> bool:
 		_set_state(IDLE)
 		return true
 	if _dart_cd <= 0.0 and d >= 3.0 and d <= 10.0 and is_on_floor() and _lit_t <= 0.0 \
-			and level and _strike_clear(_p) and _take_token():
+			and level and _strike_clear(_p) and _take_token(DART_TELL + (d - 1.15) / DART_SPEED):
 		_start_dart(d)
 		return true
 	if _walled:

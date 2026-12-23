@@ -164,16 +164,16 @@ func _on_state(next: int) -> void:
 
 func _pick_ally() -> bool:
 	_ally = null
-	var best := 81.0
+	var best := INF
 	for node in FoeIndex.around(get_tree(), global_position, 9.0):     # (a lone Chanter asked every think: the foes within its 9 m, not all ~370)
 		var e := node as Enemy
 		if e == null or e == self or not e.is_alive() or e.boss or e.role == &"support" or e._shroud_t > 0.5:
 			continue
-		if e._state == IDLE:
+		if e._state == IDLE or e._dist > 12.0 or e.global_position.distance_squared_to(global_position) > 81.0:
 			continue
-		var d2 := e.global_position.distance_squared_to(global_position)
-		if d2 < best:
-			best = d2
+		var need := e._hp_ratio() + 0.08 * e._dist        # the one hurt, or in the thick of it: not whoever stands beside it
+		if need < best:
+			best = need
 			_ally = e
 	return _ally != null
 

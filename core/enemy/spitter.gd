@@ -19,6 +19,7 @@ const Tiers := preload("res://core/life/encounters/tiers.gd")
 var _shot_cd := 1.0
 var _strafe := 1.0
 var _strafe_t := 0.0
+var _shut_t := 0.0           ## s since something stood in its way, counted down: a wall or a lip at its back
 var _sac: MeshInstance3D
 var _lobbing := false
 @export var lob_windup := 0.7
@@ -183,12 +184,6 @@ func _lob_target() -> Vector3:
 	return (hit.position as Vector3) if not hit.is_empty() else _p.global_position
 
 
-## Does it notice him from its post? As far as the melee kinds see and hear (fog, his steps, the Gloom he carries), and never one
-## who shelters in light.
-func _notices() -> bool:
-	return _calm_t <= 0.0 and _lit_t <= 0.0 and _dist <= chase_range * WxState.sight * WxState.heard * PlayerVitals.scent(_p)
-
-
 ## Does it let him go? Past the reach and the leash a blow or a bell stretches for every kind, sheltered in any light it is not
 ## besieging, or walled off from him for good. (`far`: a kind's own longer leash.)
 func _lets_go(from_home: float, far := 1.0) -> bool:
@@ -251,12 +246,12 @@ func _think() -> void:
 		CHASE:
 			if _lets_go(from_home):
 				_go_home(from_home)
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_on_threat or _strike_clear(_p)) and (has_meta(&"elite_id") or _take_token()):   # (an elite caster fires on its own turn)
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_on_threat or _strike_clear(_p)) and (has_meta(&"elite_id") or _take_token(_lands_in())):   # (an elite caster fires on its own turn)
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
 				_lobbing = _dist > kite_max + 1.5 and randf() < 0.5 and not has_meta(&"elite_id")
 				_set_state(WINDUP)
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and not _on_threat and not has_meta(&"elite_id") and _take_token():
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and not _on_threat and not has_meta(&"elite_id") and _take_token(_lands_in()):
 				# no line on you (cover, a rise): lob over it
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
@@ -282,10 +277,19 @@ func _think() -> void:
 			_set_state(CHASE)
 
 
+## When the shot it is about to tell must be dodged (Enemy._take_token): an orb or a lob is walked out of, at any moment.
+func _lands_in() -> float:
+	return -1.0
+
+
 func _kite() -> void:
 	if _dist < 0.05:
 		_wish = Vector3.ZERO
 		return
+	_shut_t = 0.8 if _at_lip or is_on_wall() else maxf(0.0, _shut_t - 1.0 / think_hz)
+	if _shut_t >= 0.8 and _strafe_t < 1.0:
+		_strafe = -_strafe                       # that way is shut: it tries the other (a second at least each way)
+		_strafe_t = 2.0
 	var dir := _to / _dist
 	var side := Vector3(-dir.z, 0.0, dir.x) * _strafe
 	if _p != null and is_instance_valid(_shield_ally) and _shield_ally.is_alive() and _dist >= kite_min * 0.8:
@@ -301,8 +305,8 @@ func _kite() -> void:
 				if light_averse and LightGrid.is_lit(global_position):
 					_wish *= 0.45
 				return
-	if _dist < kite_min:
-		_wish = (-dir * 0.85 + side * 0.4).normalized()
+	if _dist < kite_min:                         # cornered it slips out along the wall or the edge, not harder back against it
+		_wish = side if _shut_t > 0.0 else (-dir * 0.85 + side * 0.4).normalized()
 	elif _dist > kite_max:
 		_wish = _detour if _detour != Vector3.ZERO else (dir * 0.85 + side * 0.3).normalized()     # (walled off: the way round)
 	else:

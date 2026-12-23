@@ -166,6 +166,10 @@ func _cur_wind() -> float:
 	return DRAW
 
 
+func _lands_in() -> float:
+	return DRAW                                  # the shard is there the moment it is loosed: this one is rolled
+
+
 ## Replaces the spit (Spitter's WINDUP ends in _spit / _lob): the zone resolves the hit itself.
 func _spit() -> void:
 	if _rig is HunchRig:                          # (a clip rig's arm comes through by itself, as the shard leaves)
