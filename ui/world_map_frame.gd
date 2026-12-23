@@ -57,12 +57,13 @@ func _draw() -> void:
 		draw_rect(Rect2(nl.position.x - band, y0, band, y1 - y0), INK, false, 1.4)
 		draw_rect(Rect2(nl.end.x, y0, band, y1 - y0), INK, false, 1.4)
 	# the title
-	_text_c(cinzel, "UMBRAL REACHES", Vector2(w * 0.5, 112.0), 54, INK, 11.0)      # (30 Nov, UI-33: one name, as the title and the loading cover have it)
-	var ly := 128.0
+	# (all of it in the margin over the ruled band, which stands at 142 to 152 px: the last line was written across it)
+	_text_c(cinzel, "UMBRAL REACHES", Vector2(w * 0.5, 92.0), 46, INK, 11.0)      # (30 Nov, UI-33: one name, as the title and the loading cover have it)
+	var ly := 105.0
 	draw_line(Vector2(w * 0.5 - 380.0, ly), Vector2(w * 0.5 - 22.0, ly), INK, 2.0, true)
 	draw_line(Vector2(w * 0.5 + 22.0, ly), Vector2(w * 0.5 + 380.0, ly), INK, 2.0, true)
 	draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5, ly - 9), Vector2(w * 0.5 + 12, ly), Vector2(w * 0.5, ly + 9), Vector2(w * 0.5 - 12, ly)]), INK)
-	_text_c(serif, "set down from what the wanderer has walked, and from what the dark has left her", Vector2(w * 0.5, 156.0), 22, Color(INK, 0.85))
+	_text_c(serif, "set down from what the wanderer has walked, and from what the dark has left her", Vector2(w * 0.5, 129.0), 20, Color(INK, 0.85))
 	# the scale
 	var bx := nl.position.x + 24.0
 	var by := nl.end.y + 60.0
@@ -76,7 +77,7 @@ func _draw() -> void:
 	draw_string(serif, Vector2(bx + 5.0 * u - 22.0, by - 8.0), "100 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 	_text_c(cinzel, "HIC SUNT TENEBRAE", Vector2(w * 0.5, nl.end.y + 78.0), 26, Color(INK, 0.8), 7.0)
 	# the compass rose
-	_rose(Vector2(nl.end.x - 120.0, nl.end.y + 74.0), 56.0)
+	_rose(Vector2(nl.end.x - 120.0, nl.end.y + 66.0), 34.0)       # (between the ruled band, 10 px, and the inner frame line, 115 px below)
 
 func _rose(c: Vector2, r: float) -> void:
 	draw_arc(c, r * 0.5, 0.0, TAU, 40, INK, 2.0, true)
@@ -91,6 +92,6 @@ func _rose(c: Vector2, r: float) -> void:
 		draw_colored_polygon(PackedVector2Array([c, l, tip]), INK if big else Color(0.86, 0.77, 0.59))
 		draw_colored_polygon(PackedVector2Array([c, tip, rr]), Color(0.86, 0.77, 0.59))
 		draw_polyline(PackedVector2Array([l, tip, rr, c, l]), INK, 1.6, true)
-	draw_string(cinzel, c + Vector2(-8.0, -r - 8.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+	draw_string(cinzel, c + Vector2(-6.0, -r - 3.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
 
 

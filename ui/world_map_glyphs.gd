@@ -6,6 +6,7 @@ const INK := Color(0.19, 0.12, 0.075)
 const GOLD := Color(1.0, 0.76, 0.28)
 const CREAM := Color(0.96, 0.92, 0.78)
 const SEAL := Color(0.78, 0.16, 0.12)
+const SURGE := Color(0.62, 0.4, 0.95)
 
 var cinzel: Font
 var pulse := 0.0
@@ -96,6 +97,10 @@ func glyph(c: Control, kind: String, p: Vector2, hot: bool, s := 1.0) -> void:
 			c.draw_arc(p, (10.0 + pr * 2.5) * s, 0.0, TAU, 28, Color(GOLD, 0.95), 3.2 * s, true)
 			c.draw_arc(p, (10.0 + pr * 2.5) * s + 2.0, 0.0, TAU, 28, INK, 1.2 * s, true)
 			c.draw_circle(p, 3.2 * s, GOLD)
+		"surge":
+			c.draw_arc(p, 10.0 * s, 0.0, TAU, 28, INK, 4.6 * s, true)
+			c.draw_arc(p, 10.0 * s, 0.0, TAU, 28, SURGE, 2.6 * s, true)
+			c.draw_circle(p, 3.6 * s, SURGE)
 		"rare":
 			var st := PackedVector2Array()
 			for k in 8:
