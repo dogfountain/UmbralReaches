@@ -66,7 +66,7 @@ def asset_shrine():
     for k in range(5):
         box(P, "ashlar", (rnd.uniform(-2.5, 2.5), -1.5 + k * 1.6, 0.3), (2.4, 0.5, 0.45), yaw=rnd.uniform(-0.1, 0.1));
         box(Pc, "stone", (-2.0 + (k % 2) * 4.0, -1.5 + k * 1.6, 0.25), (1.8, 0.45, 0.5))
-    L.rubble(P, Pc, "ashlar", rnd, (-6, -8, 6, 8), 26, 0.4, 1.4)
+    L.rubble(P, Pc, "ashlar", rnd, (-3.0, -4.6, 3.0, 4.6), 14, 0.35, 0.9)   # inside the walls: the hill falls away outside
     # leaning buttresses on the east side: the Crowns' scree has pushed the wall
     for k in range(3):
         box(P, "stone", (w / 2 + 1.0, -3.0 + k * 3.4, 1.3), (1.6, 1.0, 2.6), yaw=0.0, roll=-0.16); box(Pc, "stone", (w / 2 + 1.0, -3.0 + k * 3.4, 1.3), (1.6, 1.0, 2.6))
