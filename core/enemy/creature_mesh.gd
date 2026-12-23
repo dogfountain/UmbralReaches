@@ -85,9 +85,10 @@ func _tri(a: int, b: int, c: int) -> void:
 
 
 ## Sweep a ring along `pts` with per-point `radii` (0 radius = sharp point: claws, spikes, teeth).
-## `squash` flattens the cross-section (x = along the frame normal, y = binormal).
+## `squash` flattens the cross-section (x = along the frame normal, y = binormal). An end that still has width is rounded
+## out to a tip 0.55 of its radius past the last point (a limb, a horn); `flat` closes it level instead: a sawn log, a floor.
 func tube(pts: PackedVector3Array, radii: PackedFloat32Array, sides := 9, col := Color.WHITE,
-		bone := 0.0, lumps := 0.12, glow := 0.0, squash := Vector2.ONE, rag := 0.0) -> void:
+		bone := 0.0, lumps := 0.12, glow := 0.0, squash := Vector2.ONE, rag := 0.0, flat := false) -> void:
 	var n := pts.size()
 	if n < 2 or radii.size() != n:
 		push_error("CreatureMesh.tube: need >= 2 points and one radius per point")
@@ -127,13 +128,17 @@ func tube(pts: PackedVector3Array, radii: PackedFloat32Array, sides := 9, col :=
 			var b1 := a1 + sides
 			_tri(a0, b0, a1)
 			_tri(a1, b0, b1)
-	# round the ends that still have width
+	# close the ends that still have width
 	for end: int in [0, n - 1]:
 		if radii[end] <= 0.002:
 			continue
 		var t: Vector3 = tans[end] * (-1.0 if end == 0 else 1.0)
-		var tip := _vert(pts[end] + t * radii[end] * 0.55, t, Vector2(0.5, along if end > 0 else 0.0), col, bone, glow, rag)
+		var tip := _vert(pts[end] + t * radii[end] * (0.0 if flat else 0.55), t, Vector2(0.5, along if end > 0 else 0.0), col, bone, glow, rag)
 		var ring: int = start + end * sides
+		if flat:                       # a rim of its own facing along the tube (the ring's vertices face out: the level end shaded round)
+			for s in sides:
+				_vert(_pos[ring + s], t, Vector2(float(s) / float(sides), along if end > 0 else 0.0), col, bone, glow, rag)
+			ring = tip + 1
 		for s in sides:
 			_tri(tip, ring + s, ring + (s + 1) % sides)
 
