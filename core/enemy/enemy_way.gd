@@ -92,6 +92,7 @@ static func nav_point(e: Enemy, home_leg: bool, goal: Vector3, moving: bool, pac
 			e._nav_home = nav
 		else:
 			e._nav = nav
+			nav.gives_up = not e.boss
 	var at := e.global_position
 	var space := e.get_world_3d().direct_space_state
 	var dt := 1.0 / e.think_hz
@@ -152,12 +153,27 @@ static func _no_headway(e: Enemy, d: float) -> bool:
 	return e._evade_t > Enemy.EVADE_MAX
 
 
-## Walking home, nothing else, until it stands there; boxed in, or kept out by a light, it slips home through the dark.
+const LOOK_AFTER := 0.9           ## s it stands and looks after him before it turns for home: the giving up is seen
+
+
+## Walking home, nothing else, until it stands there; boxed in, or kept out by a light, it slips home through the dark. Met on
+## the way by him, near, in plain sight and well inside its own ground, it turns on him again (it walked past as if he were air).
 static func evade(e: Enemy) -> void:
 	var back := e.home - e.global_position
 	back.y = 0.0
 	var d := back.length()
 	var stuck := _no_headway(e, d)
+	if e._p != null and not e._on_threat:
+		if e._state_t < LOOK_AFTER and e._dist < e.chase_range * 2.5:
+			e._wish = Vector3.ZERO
+			e._face_dir = e._to
+			return
+		if e._state_t > 2.0 and d > 1.5 and d < e.hunt_leash * 0.6 and e._dist < e.chase_range * 0.5 \
+				and absf(e._p.global_position.y - e.global_position.y) < Enemy.STRIKE_DY \
+				and not LightGrid.is_lit(e._p.global_position, e._wardproof()) and e._strike_clear(e._p):
+			e._end_evade()
+			e._set_state(Enemy.CHASE)
+			return
 	if d >= 0.9 and not stuck:
 		e._wish = toward(e, e.home)
 		e._face_dir = e._wish
