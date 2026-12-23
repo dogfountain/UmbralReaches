@@ -40,11 +40,4 @@ static func take(dh: Dictionary, x0: float, z0: float, step: float, nx: int, nz:
 static func design_height_at(x: float, z: float) -> float:
 	if _design.is_empty() or _design.size() != Land._h.size() or not is_instance_valid(instance_from_id(_owner)):
 		return Land.height_at(x, z)
-	var nx := Land.GNX
-	var fx := clampf((x - Land.GX0) / Land.STEP, 0.0, nx - 1.001)
-	var fz := clampf((z - Land.GZ0) / Land.STEP, 0.0, Land.GNZ - 1.001)
-	var i := floori(fx)
-	var j := floori(fz)
-	var tx := fx - i
-	var tz := fz - j
-	return lerpf(lerpf(_design[j * nx + i], _design[j * nx + i + 1], tx), lerpf(_design[(j + 1) * nx + i], _design[(j + 1) * nx + i + 1], tx), tz)
+	return Land.GridMesh.tri_height(_design, Land.GNX, Land.GNZ, (x - Land.GX0) / Land.STEP, (z - Land.GZ0) / Land.STEP)

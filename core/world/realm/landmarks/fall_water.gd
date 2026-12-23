@@ -92,8 +92,6 @@ static func _curtains(h: Node3D, xf: Transform3D) -> void:
 static func _pool(h: Node3D, xf: Transform3D) -> void:
 	var xf_foot := xf * FOOT
 	# the surface: the realm's own water (dark, sky-mirroring), sapphire and teal, a livelier ripple than a fen's
-	var water := PlaneMesh.new()
-	water.size = Vector2(POOL_R * 2.0 + 10.0, POOL_R * 2.0 + 10.0)
 	var wm := LM.shader_mat(REALM_WATER, {"deep_color": DEEP, "shallow_color": SHALLOW,
 		"ripple": 0.42, "sky_strength": 0.75, "vortex_tint": Vector3(0.12, 0.45, 0.72), "fade_depth": 0.6,
 		# 24 Nov water AAA: luminous turquoise, a boil at the foot (white water, bubbles, rings going out), plankton, the wind's chop
@@ -102,12 +100,45 @@ static func _pool(h: Node3D, xf: Transform3D) -> void:
 	preload("res://core/world/realm/water_flow.gd").apply_tier(wm)
 	# (30 Nov, the assets audit: card() takes a WORLD point, and Vector3.ZERO put this 36 m plane, its churn, caustics and glints at
 	# the world's origin instead of on the pool)
-	LM.card(h, "PlungePool", water, wm, xf.origin)
+	# (square to the world, not to the fall: its cells are the Realm's own water cells, which are left out under it)
+	LM.card(h, "PlungePool", _sheet(), wm, xf.origin).global_basis = Basis.IDENTITY
 	# the white on it
 	var fm := PlaneMesh.new()
 	fm.size = Vector2((POOL_R + 1.0) * 2.0, (POOL_R + 1.0) * 2.0)
 	var imp := Vector2(FOOT.x, FOOT.z) / (POOL_R + 1.0)
 	LM.card(h, "PoolFoam", fm, LM.shader_mat(FOAM, {"impact": imp}), xf * Vector3(0.0, 0.05, 0.0), 230.0)
+
+
+## The pool's surface, round POOL_C: the cells of the land's grid that RealmLand leaves out of its water sheet for it (the same test),
+## so the two meet edge to edge and neither lies over the other.
+static func _sheet() -> ArrayMesh:
+	var land: GDScript = load("res://core/world/realm/realm_land.gd")
+	var st: float = land.STEP
+	var c := LandmarkSites.POOL_C
+	var i0 := floori((c.x - RealmLayout.FALL_POOL_R - float(land.GX0)) / st)
+	var j0 := floori((c.y - RealmLayout.FALL_POOL_R - float(land.GZ0)) / st)
+	var n := ceili(RealmLayout.FALL_POOL_R * 2.0 / st) + 1
+	var verts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for j in range(j0, j0 + n):
+		for i in range(i0, i0 + n):
+			var at := Vector2(float(land.GX0) + float(i) * st, float(land.GZ0) + float(j) * st) - c
+			if (at + Vector2(st, st) * 0.5).length() >= RealmLayout.FALL_POOL_R:
+				continue
+			var b := verts.size()
+			verts.append_array(PackedVector3Array([Vector3(at.x, 0.0, at.y), Vector3(at.x + st, 0.0, at.y), Vector3(at.x, 0.0, at.y + st), Vector3(at.x + st, 0.0, at.y + st)]))
+			idx.append_array(PackedInt32Array([b, b + 1, b + 2, b + 1, b + 3, b + 2]))
+	var up := PackedVector3Array()
+	up.resize(verts.size())
+	up.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = up
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
 
 
 static func _spray(h: Node3D, xf: Transform3D) -> void:
