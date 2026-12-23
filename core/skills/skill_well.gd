@@ -1,8 +1,8 @@
 extends Skill
 ## Umbral Well (learned at the Kindling, r28): open a well of dark where the crosshair meets the
 ## ground (up to 22 m). The well (umbral_well.gd) drags, slows and Marks for a few seconds, then
-## collapses. Ranks (UpgradeDB.live "well"): I wider (5.5 m), stronger, 4 s; II Hungry Dark (eats
-## spit, throws it back); III Event Horizon (the collapse detonates every Mark inside).
+## collapses; what it holds is Sundered. Ranks (UpgradeDB.live "well"): I wider (5.5 m), stronger, 4 s; II Hungry
+## Dark (eats spit, throws it back); III Event Horizon (the collapse detonates every Mark inside).
 ## An Ember Lance bursting over an open well lights a MAELSTROM. Preload by path (no class_name).
 
 const DB := preload("res://core/life/progression/upgrade_db.gd")
@@ -49,6 +49,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 			(old as Well)._collapse()             # one well at a time: the old one collapses now
 	var w := Well.new()
 	w.radius = 5.5 if r >= 1 else 4.5
+	w.pull = Well.PULL_DEEP if r >= 1 else Well.PULL
 	w.life = (4.0 if r >= 1 else 3.0) + float(DB.get_mod("well_life", 0.0))
 	w.hungry = r >= 2
 	w.horizon = r >= 3
