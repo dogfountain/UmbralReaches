@@ -25,6 +25,8 @@ var _font: Font
 var _build_line := ""
 var _bench_line := ""
 var _bar: GloomBar
+var _plain: Control                    ## the plain bars together (Unit Frames off)
+var _wounds_bar: GloomBar
 var _prompt: Label
 var _prompt_row: HBoxContainer           ## the cap and the words, faded together
 var _prompt_cap: Control
@@ -93,13 +95,14 @@ class Crosshair extends Control:
 class GloomBar extends Control:
 	var value := 0.0
 	var pulse := 0.0
+	var tint := Color.TRANSPARENT      ## one colour whatever it holds (the Wounds' bar); the Gloom's turns to fire as it fills
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, Color(0.03, 0.02, 0.012, 0.85))
 		var t := value
-		var fill := Color("#A98BFF").lerp(Color("#FF5A1F"), smoothstep(0.5, 1.0, t))
-		if t > 0.75:
+		var fill := Color("#A98BFF").lerp(Color("#FF5A1F"), smoothstep(0.5, 1.0, t)) if tint.a <= 0.0 else tint
+		if t > 0.75 and tint.a <= 0.0:
 			fill = fill.lightened(0.25 * (0.5 + 0.5 * sin(pulse * 9.0)))
 		draw_rect(Rect2(Vector2(2, 2), Vector2((size.x - 4.0) * t, size.y - 4.0)), fill)
 		for i in range(1, 4):   # quarter ticks
@@ -143,13 +146,23 @@ func _ready() -> void:
 	root.add_child(dim)
 	_dim = dim
 	_dim.modulate.a = HudPrefs.opacity
-	var gl := _label(dim, "GLOOM", 22, QUIET)
-	gl.position = Vector2(48, 36)
-	_gloom_label = gl
+	# the plain bars, for Unit Frames off: the two that kill you, the Wounds left (the frame's own red) over the Gloom held
+	_plain = Control.new()
+	_plain.position = Vector2(48, 36)
+	_plain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(_plain)
+	_label(_plain, "WOUNDS", 22, QUIET)
+	_wounds_bar = GloomBar.new()
+	_wounds_bar.tint = Color(0.6, 0.09, 0.09)
+	_wounds_bar.position = Vector2(0, 36)
+	_wounds_bar.size = Vector2(380, 16)
+	_plain.add_child(_wounds_bar)
+	_gloom_label = _label(_plain, "GLOOM", 22, QUIET)
+	_gloom_label.position = Vector2(0, 58)
 	_bar = GloomBar.new()
-	_bar.position = Vector2(48, 72)
+	_bar.position = Vector2(0, 94)
 	_bar.size = Vector2(380, 16)
-	dim.add_child(_bar)
+	_plain.add_child(_bar)
 
 	# the world prompt: the key on a painted cap (ui/key_cap.gd), then what it does ("[E]  Talk to the keep")
 	_prompt_row = HBoxContainer.new()
@@ -290,6 +303,7 @@ func _label(parent: Control, text: String, size: int, color: Color, align := HOR
 
 ## What the first-steps line teaches, once each is done it is struck from the line (and from the save).
 var _did := {}
+var _taught := false                   ## tip_move was learned at the last look
 
 
 func _input(event: InputEvent) -> void:
@@ -325,8 +339,15 @@ func _on_device(pad: bool) -> void:
 func _process(delta: float) -> void:
 	var legacy := not HudPrefs.unit_frames     # r33: the frames carry the Gloom; the old bar is the fallback
 	HudPrefs.note_gloom(_bar.value)
+	_plain.visible = legacy
 	_bar.visible = legacy and HudPrefs.gloom_known()
-	_gloom_label.visible = legacy and HudPrefs.gloom_known()
+	_gloom_label.visible = _bar.visible
+	if legacy:
+		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
+		var left := 1.0 - clampf(p.wounds / maxf(p.wounds_max, 0.001), 0.0, 1.0) if p != null else 1.0
+		if not is_equal_approx(left, _wounds_bar.value):
+			_wounds_bar.value = left
+			_wounds_bar.queue_redraw()
 	_stage_tick(delta)
 	if HudPrefs.card_request != _card_req:
 		_card_req = HudPrefs.card_request
@@ -338,8 +359,7 @@ func _process(delta: float) -> void:
 		_inset = inset                              # HUD Width: the gauges and the plain Gloom bar stand in from the edges
 		_gauges.offset_left = inset
 		_gauges.offset_right = -inset
-		_gloom_label.position.x = 48.0 + inset
-		_bar.position.x = 48.0 + inset
+		_plain.position.x = 48.0 + inset
 	_prompt_row.visible = not _loot_open()      # the world prompt belongs to the world: under the loot window it was a ghost behind the hotbar
 	_hold_ring_tick()
 	_bar.pulse += delta
@@ -610,6 +630,10 @@ func _tips_tick(delta: float) -> void:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null or not p.is_inside_tree():
 		return
+	var taught := Hints.seen(&"tip_move")
+	if _taught and not taught:
+		_did.clear()                    # forgotten again (Show Again, a rebound key): the whole line is owed, not what is left of it
+	_taught = taught
 	var v: Vector3 = p.get("velocity") if p.get("velocity") != null else Vector3.ZERO
 	var flat := Vector2(v.x, v.z).length()
 	if flat > 1.0:
