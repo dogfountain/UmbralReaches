@@ -41,7 +41,6 @@ func _build() -> void:
 	rig.body_len = 1.15
 	rig.hip_spread = 0.2
 	rig.upper_len = 0.32
-	rig.stride_len = 1.1                    # a hound covers its own length a stride (0.7 was three frantic cycles a second)
 	# r30: the modelled leaper stands on hound legs, and so does the Thornwarden's skinned body (a Leaper
 	# too); the procedural fallback keeps the spider layout
 	rig.upright = _kind(&"leaper") in [&"leaper", &"thornwarden"] and GruntModel.has(_kind(&"leaper"))
@@ -69,7 +68,7 @@ func _try_special(d: float) -> bool:
 	fwd.y = 0.0
 	var beside := fwd.normalized().dot(_to / maxf(d, 0.001)) <= 0.5
 	# at its flank, or crowding it very close (then sometimes): the jaws cannot reach you there
-	if not (beside or (d < 1.5 and randf() < 0.3)) or not _take_token():
+	if not (beside or (d < 1.5 and randf() < 0.3)) or not _take_token(SWEEP_TELL):
 		return false
 	_sweep_cd = 5.5
 	_spun = 0.0
