@@ -1,7 +1,8 @@
 extends RefCounted
 ## GROUND MARKS (the world pass): what a used road looks like. Two thin meshes per 96 m cell, baked once:
-##   ruts     two dark cart-wheel tracks 0.7 m either side of each way's centreline, broken by a hash so they come and go,
-##            following the ground 4 cm over it (alpha-blended, no depth write), kept out of the towns' paved squares
+##   ruts     two dark cart-wheel tracks 0.7 m either side of each way's worn line (RealmLayout.way_curve), broken by a hash so they come
+##            and go, following the ground 4 cm over it (alpha-blended, no depth write), kept out of the towns' paved squares and
+##            clear of every site whose ground is cut later
 ##   puddles  irregular glassy pools in the dips beside the ways (the ground lower than its surroundings): mirror-dark
 ##            albedo, near-zero roughness, so the moon and the fires show in them
 ## Triangles: each rut segment (1.5 m) is three quads, six triangles: the 6,478 segments of the build log are about 39,000
@@ -50,46 +51,46 @@ func _run(root: Node) -> void:
 	var nr := 0
 	var np := 0
 	for path: Dictionary in RealmLayout.PATHS:
-		var pts: Array = path.pts
 		var width := float(path.get("w", 1.4))
-		for i in range(pts.size() - 1):
-			var a: Vector2 = pts[i]
-			var b: Vector2 = pts[i + 1]
-			var seg := a.distance_to(b)
-			if seg < 0.5:
+		var line := _every(RealmLayout.way_curve(path.pts), 1.5)
+		var last := line.size() - 1
+		for j in last:
+			var p := line[j]
+			var p1 := line[j + 1]
+			if _in_town(p) or Land.in_water(p.x, p.y):
 				continue
-			var t := (b - a) / seg
-			var n := Vector2(-t.y, t.x)
-			var steps := int(seg / 1.5)
-			for j in steps:
-				var p := a + t * (float(j) * 1.5)
-				if _in_town(p) or Land.in_water(p.x, p.y):
-					continue
-				# no ruts through a gate, over a paved terrace or a raid floor, or across a place's own ground (map audit, 18 Nov:
-				# they ran through the March gates and across the Anchoress's flagged terrace)
-				var on_site := not WorldLanes.site_at(p, 1.0).is_empty() or RealmMarch.wall_dist(p) < 6.0
-				var key := Vector2i(floori(p.x / 96.0), floori(p.y / 96.0))
-				# ruts: a pair of strips, broken by a hash of the position
-				var hv := absi(hash(Vector2i(roundi(p.x * 0.7), roundi(p.y * 0.7)))) % 100
-				if hv < 72 and width >= 1.2 and not on_site:
-					if not ruts.has(key):
-						ruts[key] = []
-					for s: float in [-1.0, 1.0]:
-						var c0 := p + n * (s * 0.7)
-						var c1 := p + t * 1.5 + n * (s * 0.7)
-						(ruts[key] as Array).append([c0, c1, t])
-						nr += 1
-				# a puddle beside the way where the ground dips
-				if hv % 11 == 0 and not on_site:
-					var off := n * (rng.randf_range(0.4, 1.6) * (1.0 if hv % 2 == 0 else -1.0))
-					var q := p + off
-					var hq := WK.h(q.x, q.y)
-					var avg := (WK.h(q.x + 2.5, q.y) + WK.h(q.x - 2.5, q.y) + WK.h(q.x, q.y + 2.5) + WK.h(q.x, q.y - 2.5)) * 0.25
-					if hq < avg - 0.03 and not Land.in_water(q.x, q.y):
-						if not pools.has(key):
-							pools[key] = []
-						(pools[key] as Array).append([q, t, rng.randf_range(0.5, 1.4)])
-						np += 1
+			var t := (p1 - p).normalized()
+			var n := _across(line, j)
+			var n1 := _across(line, j + 1)
+			# no ruts through a gate, over a paved terrace or a raid floor, or across a place's own ground (map audit, 18 Nov:
+			# they ran through the March gates and across the Anchoress's flagged terrace), nor where its cut eases back into the land
+			var on_site := not WorldLanes.site_at(p, TerrainStamp.FALLOFF).is_empty() or not WorldLanes.site_at(p1, TerrainStamp.FALLOFF).is_empty() \
+				or RealmMarch.wall_dist(p) < 6.0
+			var key := Vector2i(floori(p.x / 96.0), floori(p.y / 96.0))
+			# ruts: a pair of strips, broken by a hash of the position
+			var hv := absi(hash(Vector2i(roundi(p.x * 0.7), roundi(p.y * 0.7)))) % 100
+			if hv < 72 and width >= 1.2 and not on_site:
+				if not ruts.has(key):
+					ruts[key] = []
+				for s: float in [-1.0, 1.0]:
+					var c0 := p + n * (s * 0.7)
+					var c1 := p1 + n1 * (s * 0.7)
+					var cm := (c0 + c1) * 0.5
+					if (WK.h(c0.x, c0.y) + WK.h(c1.x, c1.y)) * 0.5 - WK.h(cm.x, cm.y) > 0.1:
+						continue                      # a dip between its ends: the strip would bridge it like a plank
+					(ruts[key] as Array).append([c0, c1, n, n1])
+					nr += 1
+			# a puddle beside the way where the ground dips
+			if hv % 11 == 0 and not on_site:
+				var off := n * (rng.randf_range(0.4, 1.6) * (1.0 if hv % 2 == 0 else -1.0))
+				var q := p + off
+				var hq := WK.h(q.x, q.y)
+				var avg := (WK.h(q.x + 2.5, q.y) + WK.h(q.x - 2.5, q.y) + WK.h(q.x, q.y + 2.5) + WK.h(q.x, q.y - 2.5)) * 0.25
+				if hq < avg - 0.03 and not Land.in_water(q.x, q.y):
+					if not pools.has(key):
+						pools[key] = []
+					(pools[key] as Array).append([q, t, rng.randf_range(0.5, 1.4)])
+					np += 1
 	var rut_mat := StandardMaterial3D.new()
 	# pressed damp earth, not paint: a dark loam brown, soft across its width and at its ends (vertex alpha), a little wet
 	# (map audit, 18 Nov: hard 0.26 m black stripes at alpha 0.5 read as tar lines painted on every way)
@@ -109,6 +110,27 @@ func _run(root: Node) -> void:
 	for key: Vector2i in pools:
 		_mesh(host, "Pools_%d_%d" % [key.x, key.y], _pool_mesh(pools[key] as Array, rng), pool_mat, 110.0)
 	print("WONDER ground_marks: %d rut segments, %d puddles" % [nr, np])
+
+
+## The line through `pts`, a point every `step` metres.
+func _every(pts: Array[Vector2], step: float) -> PackedVector2Array:
+	var out := PackedVector2Array([pts[0]])
+	var left := step
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var ln := a.distance_to(pts[i + 1])
+		var at := left
+		while at <= ln:
+			out.append(a.lerp(pts[i + 1], at / ln))
+			at += step
+		left = at - ln
+	return out
+
+
+## The unit vector across the line at its point j: neighbours share it, so a strip turns a corner whole.
+func _across(line: PackedVector2Array, j: int) -> Vector2:
+	var t := line[mini(j + 1, line.size() - 1)] - line[maxi(j - 1, 0)]
+	return Vector2(-t.y, t.x).normalized()
 
 
 func _in_town(p: Vector2) -> bool:
@@ -139,8 +161,6 @@ func _rut_mesh(segs: Array) -> ArrayMesh:
 	for sg: Array in segs:
 		var c0: Vector2 = sg[0]
 		var c1: Vector2 = sg[1]
-		var t: Vector2 = sg[2]
-		var n := Vector2(-t.y, t.x) * 0.2
 		# a hash of the spot sets how deep the wheels pressed here (0.15..0.42): the track comes and goes, never one tone
 		var a0 := 0.15 + 0.27 * float(absi(hash(Vector2i(roundi(c0.x * 2.0), roundi(c0.y * 2.0)))) % 100) / 100.0
 		var a1 := 0.15 + 0.27 * float(absi(hash(Vector2i(roundi(c1.x * 2.0), roundi(c1.y * 2.0)))) % 100) / 100.0
@@ -150,8 +170,9 @@ func _rut_mesh(segs: Array) -> ArrayMesh:
 		var cm := (c0 + c1) * 0.5
 		var bulge := maxf(0.0, WK.h(cm.x, cm.y) - (WK.h(c0.x, c0.y) + WK.h(c1.x, c1.y)) * 0.5)
 		# across: soft edge, core, core, soft edge (four rows; the edges at alpha 0)
-		for e: Array in [[c0, a0], [c1, a1]]:
+		for e: Array in [[c0, a0, sg[2]], [c1, a1, sg[3]]]:
 			var c: Vector2 = e[0]
+			var n: Vector2 = (e[2] as Vector2) * 0.2
 			for k: float in [-1.0, -0.35, 0.35, 1.0]:
 				var q := c + n * k
 				v.append(Vector3(q.x, WK.h(q.x, q.y) + 0.04 + bulge, q.y))
