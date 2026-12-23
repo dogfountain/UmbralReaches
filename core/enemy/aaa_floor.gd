@@ -8,7 +8,7 @@ extends SkeletonModifier3D
 ## has fallen (ClipRig.collapse): a living foe on a slope or a stair has its feet legitimately below its own origin.
 ## No class_name (project rule): const AaaFloor := preload("res://core/enemy/aaa_floor.gd")
 
-const MARGIN := 0.02             ## metres the lower of the ankle and the ball of the foot stays above the floor
+const MARGIN := 0.02             ## metres the lower of the ankle and the ball of the foot stays above the floor (the rig's own y 0)
 const LEG := ["UpperLeg", "LowerLeg", "Foot", "Toes"]
 
 var rig: Node3D                  ## the ClipRig: its origin is the floor
@@ -40,8 +40,9 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null:
 		return
-	var xf := sk.global_transform
-	var floor_y := rig.global_position.y + MARGIN
+	# in the rig's own frame: the floor is the plane the body lies on (a corpse leans onto the slope it fell on: enemy_fall.gd)
+	var xf := rig.global_transform.orthonormalized().affine_inverse() * sk.global_transform
+	var floor_y := MARGIN
 	for i in _legs.size():
 		_untwist(sk, _legs[i], i)
 		_raise(sk, _legs[i], xf, floor_y)

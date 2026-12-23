@@ -108,7 +108,7 @@ func setup(sk: Skeleton3D, side: String, prop: String, keep_off := "") -> void:
 		_hollow = (sk.get_bone_global_rest(_hand).basis.orthonormalized().inverse() * knuckles).normalized()
 
 
-func _process_modification() -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
@@ -129,7 +129,7 @@ func _process_modification() -> void:
 	var pg := sk.get_bone_global_pose(par) if par >= 0 else Transform3D.IDENTITY
 	if not upright_in.is_empty():
 		var on: bool = owner_rig != null and not owner_rig._dead and upright_in.has(owner_rig._state)
-		_up_w = move_toward(_up_w, 1.0 if on else 0.0, 0.12)
+		_up_w = move_toward(_up_w, 1.0 if on else 0.0, delta / 0.14)
 	var up := upright * _up_w
 	if steady and _steady_n == 0:                      # (the turn the idle clip keys, read from its keys: a foe spawned into a chase never idles)
 		_steady_n = 1
