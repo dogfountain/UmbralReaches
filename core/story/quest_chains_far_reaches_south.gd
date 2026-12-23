@@ -109,7 +109,7 @@ const QUESTS := {
 			{"kind": "defend", "at": Vector2(-95.0, 510.0), "time": 40.0, "hp": 22.0, "label": "The water-bell", "noun": "bell", "prop": "bell_bare",
 				"waves": [{"at": 6.0, "kinds": ["crawler", "husk"], "n": 2, "say": "Things come up the dry channel toward the sound."},
 					{"at": 24.0, "kinds": ["husk", "gaunt"], "n": 3, "say": "More, out from under the arches, as if called to a muster."}],
-				"lost": "The bell is knocked from its bracket. The clapper lies in the dust and will have to be hung again.", "held": "The water-bell rings out its dawn and goes quiet.",
+				"lost": "The bell is knocked from its bracket. You set it back on the hook, and the toll begins again from the first stroke.", "held": "The water-bell rings out its dawn and goes quiet.",
 				"text": "Hold the castellum while the water-bell tolls, and keep what answers it off the bell ({t} s)"},
 			{"kind": "turnin", "who": "cobb", "text": "Tell Cobb the clapper has its bell"},
 		],

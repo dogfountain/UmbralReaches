@@ -16,7 +16,7 @@ const SALT_SWEEP := {"name": "Dead Men's Salt", "giver": "marl", "where": "Marl 
 	"offer": true,
 	"text": "The pans don't stop for a night or a Night. Salt comes up white or it comes up wrong, and lately it comes up with footprints in it. They walk out of the flats at dusk, the ones who raked too long. Put six of them down so my people can rake in peace.",
 	"steps": [
-		{"kind": "slay", "of": 6, "region": "saltpans", "label": "Pan-walkers", "at": Vector2(334.0, 235.5),
+		{"kind": "slay", "of": 6, "region": "saltpans", "label": "Pan-walkers", "at": Vector2(315.0, 304.0),
 			"text": "Put down the hollowed walking the White Pans ({n}/{of})"},
 		{"kind": "turnin", "who": "marl", "text": "Tell Marl the pans are quiet"},
 	],
