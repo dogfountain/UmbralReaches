@@ -42,7 +42,7 @@ const WINDOW_N := Vector3(0.7071, 0.0, 0.7071)
 const LAMP := Vector3(1.56, 22.35, 0.0)
 const CHEST := Vector3(-0.03, 20.85, 1.34)
 const TABLE_PAGE := Vector3(2.71, 21.48, -1.0)
-const STAIR_PAGE := Vector3(-0.34, 10.95, 2.02)
+const STAIR_PAGE := Vector3(2.94, 10.72, 0.72)
 const AMBER := Color(1.0, 0.6, 0.2)
 const SHORE_R := 13.5                  ## where the island's rock meets the water on the south: the steps down it end here, the causeway begins
 
