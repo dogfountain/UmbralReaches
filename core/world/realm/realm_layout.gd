@@ -135,21 +135,18 @@ static func _land(kind: int, x: float, z: float, h: float) -> float:
 			if rest == null:
 				rest = [[k1, i1]]
 			rest.append([k, i])
-	if i1 < 0:
-		pass
-	elif rest == null:
-		v = _land_frame(kind, fs[i1], p, v, h)
-	else:
+	if rest != null:
 		rest.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 		for e: Array in rest:
 			v = _land_frame(kind, fs[int(e[1])], p, v, h)
+	elif i1 >= 0:
+		v = _land_frame(kind, fs[i1], p, v, h)
 	return v
 
 
 ## How much of a frame's own ground p has: 1 inside its radius, easing to 0 over the blend.
 static func _frame_w(f: Array, p: Vector2) -> float:
-	var r: float = f[2]
-	return 1.0 - smoothstep(r, r + float(f[3]), p.distance_to(f[1]))
+	return 1.0 - smoothstep(float(f[2]), float(f[2]) + float(f[3]), p.distance_to(f[1]))
 
 
 ## One frame's own ground eased into v at p: inside its radius it is the old ground round the old centre, over the blend a lerp. A
@@ -659,7 +656,6 @@ static func final_shape(x: float, z: float, h: float, river := true) -> float:
 
 
 # --- the Sorrow ----------------------------------------------------------------------------------
-
 static var _rv := PackedVector2Array()           ## the centreline, a Catmull-Rom of RIVER.pts every ~3 m
 static var _rv_s := PackedFloat32Array()         ## arc length at each sample
 static var _rv_w := PackedFloat32Array()         ## the bed's half width at each sample
