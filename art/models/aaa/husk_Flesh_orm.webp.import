@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1xqi45sp4y8l"
-path.s3tc="res://.godot/imported/husk_Skin_orm.webp-98cb330176fce6d7ff4e0a34f5a35df8.s3tc.ctex"
-path.etc2="res://.godot/imported/husk_Skin_orm.webp-98cb330176fce6d7ff4e0a34f5a35df8.etc2.ctex"
+uid="uid://c822gya7ym565"
+path="res://.godot/imported/husk_Flesh_orm.webp-6f10476ec97e95e2fa10d75b2929a6d7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "51a2314b8adb6109611eda0bfab15610"
+"md5": "107d414bc273980902287ad88682e441"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/husk_Skin_orm.webp"
-dest_files=["res://.godot/imported/husk_Skin_orm.webp-98cb330176fce6d7ff4e0a34f5a35df8.s3tc.ctex", "res://.godot/imported/husk_Skin_orm.webp-98cb330176fce6d7ff4e0a34f5a35df8.etc2.ctex"]
+source_file="res://art/models/aaa/husk_Flesh_orm.webp"
+dest_files=["res://.godot/imported/husk_Flesh_orm.webp-6f10476ec97e95e2fa10d75b2929a6d7.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
