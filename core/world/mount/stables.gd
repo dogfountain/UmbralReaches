@@ -12,6 +12,9 @@ const HorseBond := preload("res://core/world/mount/horse_bond.gd")
 const PostSpot := preload("res://core/world/mount/post_spot.gd")
 const RaceField := preload("res://core/world/mount/horse_race_field.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const HorseBody := preload("res://core/world/mount/horse_body.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Footing := preload("res://core/world/footing.gd")
 const UNDER := 6.0               ## metres below the land's surface: underground, where no horse comes
 
 var horses := {}                 ## breed -> horse node
@@ -28,29 +31,94 @@ static func build(host: Node3D) -> void:
 	host.add_child(s)
 
 
+## Where a breed's post was planned, and the way its rail faces (yaw).
+static func _planned(b: String) -> Array:
+	var d: Dictionary = DB.BREEDS[b]
+	var f: Vector2 = ScalePilot.dir(d.at, d.face)
+	return [ScalePilot.hw_xz(ScalePilot.xz(d.at)), atan2(-f.x, -f.y)]      # Weirford's stables stand on a new plot under the scale pilot; Hearthward's post stays south of the Reeds' wider house
+
+
+## The posts' ground kept from the start of the build (RealmBosses, with the raid floors): the posts themselves are built with the
+## camps, long after the wayside's ruins and the wood. No cut: a rail stands on the land as it is.
+static func claim(space: PhysicsDirectSpaceState3D) -> void:
+	if not Slice.full():
+		return
+	for b: String in DB.ORDER:
+		var pl := _planned(b)
+		var c := (pl[0] as Vector2) + _off(float(pl[1]), Vector2(0.0, 0.65))       # between the rail and the horse
+		var y := RealmLayout.ground(space, c.x, c.y)
+		WorldLanes.register_zone("horse_post_" + b, c, 2.6, y, y + 60.0)
+
+
+## A rail's local (x, z) turned by its yaw, as an offset in the world's xz.
+static func _off(yaw: float, v: Vector2) -> Vector2:
+	var w := Basis(Vector3.UP, yaw) * Vector3(v.x, 0.0, v.y)
+	return Vector2(w.x, w.z)
+
+
 func _ready() -> void:
 	add_to_group(&"stables")
 	var host := get_parent() as Node3D
 	var space := host.get_world_3d().direct_space_state
 	for b: String in DB.ORDER:
 		var d: Dictionary = DB.BREEDS[b]
-		var at: Vector2 = ScalePilot.hw_xz(ScalePilot.xz(d.at))      # Weirford's stables stand on a new plot under the scale pilot; Hearthward's post stays south of the Reeds' wider house
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 90.0, at.y), Vector3(at.x, -40.0, at.y), Layers.WORLD))
-		var g: Vector3 = (hit.position as Vector3) if not hit.is_empty() else Vector3(at.x, 0.0, at.y)
-		var f: Vector2 = ScalePilot.dir(d.at, d.face)
-		var yaw := atan2(-f.x, -f.y)
+		var pl := _planned(b)
+		var yaw: float = pl[1]
+		var at := _seat(space, pl[0], yaw)
+		var g := _ground(space, at)
 		_post(host, g, yaw, String(d.name), b)
 		var h: Node3D = Horse.new()
 		h.name = "Horse_" + b
 		h.set("breed", b)
-		h.position = g + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 1.3)   # alongside the rail, tied to it
+		h.position = _ground(space, at + _off(yaw, Vector2(0.0, TIE)))   # alongside the rail, tied to it
 		h.rotation.y = yaw + PI * 0.5
 		host.add_child(h)
+		HorseBody.add(h as Horse)
+		h.add_to_group(TerrainStamp.FOLLOW)
 		horses[b] = h
 		_restore_left(h, b, space)
 		if b == "palfrey":
 			rivals = RaceField.build(host, g)
 	_lastlight(host, space)
+
+
+const TIE := 1.3                 ## a tied horse stands this far behind its rail, along it
+
+
+## Where a post stands: its planned spot, or the nearest round it (rings out to 6 m) where the rail and the horse tied to it both
+## stand clear of everything built, on ground that does not fall away under them.
+func _seat(space: PhysicsDirectSpaceState3D, plan: Vector2, yaw: float) -> Vector2:
+	var q := _body_query()
+	for ring: float in [0.0, 1.0, 2.0, 3.0, 4.5, 6.0]:
+		for k in (12 if ring > 0.0 else 1):
+			var at := plan + Vector2.from_angle(TAU * float(k) / 12.0) * ring
+			var lo := INF
+			var hi := -INF
+			for v: Vector2 in [Vector2(-0.7, 0.0), Vector2(0.7, 0.0), Vector2(-0.9, TIE), Vector2(0.0, TIE), Vector2(0.9, TIE)]:
+				var g := _clear_at(space, q, at + _off(yaw, v))
+				if g == Vector3.INF or absf(g.y - _ground(space, at + _off(yaw, v)).y) > 0.4:        # (or on a roof)
+					hi = INF
+					break
+				lo = minf(lo, g.y)
+				hi = maxf(hi, g.y)
+			if hi - lo < 0.8 and (ring == 0.0 or RealmLayout.path_dist(at) > 1.0):
+				return at
+	return plan
+
+
+func _ground(space: PhysicsDirectSpaceState3D, p: Vector2) -> Vector3:
+	return Vector3(p.x, Footing.terrain_y(space, p.x, p.y, 0.0), p.y)
+
+
+## A person's or a horse's end's room, against everything solid.
+func _body_query() -> PhysicsShapeQueryParameters3D:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.55
+	shape.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	return q
 
 
 ## Lastlight's stable (30 Nov, NPC-10): Burl talked of a mare in the stall and the Far Reaches had no rail at all. A rail in
@@ -70,18 +138,13 @@ func _lastlight(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for e: Array in Towns.EDGES:
 		if String(e[0]).begins_with("ll_") and nodes.has(e[0]) and nodes.has(e[1]):
 			walks.append([nodes[e[0]] as Vector2, nodes[e[1]] as Vector2])
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.55
-	shape.height = 1.6
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.collision_mask = Layers.WORLD | Layers.PROPS
+	var q := _body_query()
 	for ring: float in [3.0, 4.5, 6.0, 7.5]:
 		for k in 10:
 			var a := TAU * float(k) / 10.0 + ring
 			var at := door + Vector2(cos(a), sin(a)) * ring
 			var yaw := atan2(-(door - at).x, -(door - at).y)            # the rail's front toward the stable's door
-			var tie := at + Vector2(-sin(yaw), -cos(yaw)) * -1.3        # where the mare stands, on the rail's far side
+			var tie := at + _off(yaw, Vector2(0.0, TIE))                # where the mare stands, on the rail's far side
 			var near_walk := false
 			for w: Array in walks:
 				for p: Vector2 in [at, tie]:
@@ -101,6 +164,7 @@ func _lastlight(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			host.add_child(h)
 			h.global_position = gt
 			(h as Horse).face(yaw + PI * 0.5)
+			HorseBody.add(h as Horse)
 			h.remove_from_group(Groups.INTERACTABLE)                   # (not to buy or ride: Burl's)
 			h.remove_from_group(&"horse")                              # (not one of yours on the map)
 			return
@@ -117,6 +181,26 @@ func _clear_at(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3
 	return g if space.intersect_shape(q, 1).is_empty() else Vector3.INF
 
 
+## The rail's two posts, each driven into the ground at its own foot, the bar from one to the other, and what stops a walker: one
+## upright panel over the three, on the props' layer. `n` stands on the ground at the rail's middle, turned.
+func _timbers(n: Node3D) -> void:
+	var space := n.get_world_3d().direct_space_state
+	var k := OssKit.new()
+	k.keep_lanes = false
+	var tops: Array[Vector3] = []
+	for sx: float in [-0.9, 0.9]:
+		var w := n.to_global(Vector3(sx, 0.0, 0.0))
+		var y := Footing.terrain_y(space, w.x, w.z, w.y) - w.y
+		k.box("wood", Vector3(sx, y + 0.4, 0.0), Vector3(0.14, 1.6, 0.14), Basis.IDENTITY, false, 0.7)
+		tops.append(Vector3(sx, y + 1.05, 0.0))
+	var along := (tops[1] - tops[0]).normalized()
+	var b := Basis(along, Vector3.BACK.cross(along), Vector3.BACK)
+	var mid := (tops[0] + tops[1]) * 0.5
+	k.box("wood", mid, Vector3(tops[0].distance_to(tops[1]) + 0.2, 0.1, 0.1), b, false, 0.7)
+	k.commit(n, "Rail")
+	PropSolids.add(n, AABB(Vector3(-1.1, -1.3, -0.08), Vector3(2.2, 1.45, 0.16)), [Transform3D(b, mid)], "RailBody")
+
+
 ## A rail where any horse you own is tended (not a post that sells: no hitching_post group, so the map does not call it one).
 func _rail(host: Node3D, at: Vector3, yaw: float) -> void:
 	var n := Node3D.new()
@@ -124,12 +208,7 @@ func _rail(host: Node3D, at: Vector3, yaw: float) -> void:
 	host.add_child(n)
 	n.global_position = at
 	n.rotation.y = yaw
-	var k := OssKit.new()
-	k.keep_lanes = false
-	for sx: float in [-0.9, 0.9]:
-		k.box("wood", Vector3(sx, 0.6, 0.0), Vector3(0.14, 1.2, 0.14), Basis.IDENTITY, false, 0.7)
-	k.box("wood", Vector3(0.0, 1.05, 0.0), Vector3(2.0, 0.1, 0.1), Basis.IDENTITY, false, 0.7)
-	k.commit(n, "Rail")
+	_timbers(n)
 	n.set_meta(&"map_kind", "vendor")
 	n.set_meta(&"map_label", "Lastlight's stable: your horse tended")
 	n.add_to_group("map_marker")
@@ -146,12 +225,8 @@ func _post(host: Node3D, at: Vector3, yaw: float, label: String, breed := "") ->
 	host.add_child(n)
 	n.global_position = at
 	n.rotation.y = yaw
-	var k := OssKit.new()
-	k.keep_lanes = false
-	for sx: float in [-0.9, 0.9]:
-		k.box("wood", Vector3(sx, 0.6, 0.0), Vector3(0.14, 1.2, 0.14), Basis.IDENTITY, false, 0.7)
-	k.box("wood", Vector3(0.0, 1.05, 0.0), Vector3(2.0, 0.1, 0.1), Basis.IDENTITY, false, 0.7)
-	k.commit(n, "Rail")
+	_timbers(n)
+	n.add_to_group(TerrainStamp.FOLLOW)           # (built before the land is settled under the floors: it goes down with it)
 	n.set_meta(&"map_kind", "vendor")
 	n.set_meta(&"map_label", label)
 	n.add_to_group("map_marker")
