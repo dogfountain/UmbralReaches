@@ -119,6 +119,11 @@ static func _src_salt(script_path: String) -> int:
 
 
 static var _preload_re: RegEx = null
+## The mesh kits reached by class_name, not by a preload: a generator that names one draws with it, so its salt covers the kit too (an
+## edit to CreatureMesh shipped yesterday's roots and brambles). Only these: following every class_name would hang each entry on the whole game.
+const KITS := ["CreatureMesh", "ProcMesh", "OssKit"]
+static var _kit_re: RegEx = null
+static var _kit_path := {}               ## kit -> its script
 
 
 static func _deps(path: String, seen: Dictionary) -> void:
@@ -129,8 +134,17 @@ static func _deps(path: String, seen: Dictionary) -> void:
 	seen[path] = _text[path]
 	if _preload_re == null:
 		_preload_re = RegEx.create_from_string("preload\\(\\s*\"(res://[^\"]+\\.gd)\"")
-	for m in _preload_re.search_all(FileAccess.get_file_as_string(path)):
+		_kit_re = RegEx.create_from_string("\\b(%s)\\." % "|".join(KITS))
+		for c: Dictionary in ProjectSettings.get_global_class_list():
+			if String(c["class"]) in KITS:
+				_kit_path[String(c["class"])] = String(c.path)
+	var src := FileAccess.get_file_as_string(path)
+	for m in _preload_re.search_all(src):
 		_deps(m.get_string(1), seen)
+	for m in _kit_re.search_all(src):
+		var kp := String(_kit_path.get(m.get_string(1), ""))
+		if kp != "" and not seen.has("kit:" + kp):      # (its own text alone: OssKit preloads the village's cast, and no line of theirs may cost the trees a rebuild)
+			seen["kit:" + kp] = FileAccess.get_file_as_string(kp).hash()
 
 
 static func _read_manifest() -> Dictionary:
