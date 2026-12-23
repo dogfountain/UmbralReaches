@@ -4,9 +4,10 @@ extends Node
 ## wind, a Wardens' tower hums with wind in its iron and a fire's tick, the Chain Span's links tick and groan in the draught, a Titan
 ## Gate holds one great stone chord, a hermit's pole lets a few chimes fall from its lantern. The beds are twenty-second loops, rendered
 ## once on a worker thread and cached (the same way as the score's stems); a landmark's bed fades in as the wanderer comes within
-## ~85 m (hermit caches 40 m), and at most three play at once. The Wardens' towers also register their hall as a room for the
-## reverb (acoustic_zones.gd). Landmarks are found as the group "world_poi" (wonders/wonder_kit.gd poi()); their position is the
-## centre of their meshes' bounds. No class_name.
+## ~85 m (hermit caches 40 m), and at most three play at once. (Their halls are rooms for the reverb by their own builders:
+## wonder_kit.gd acoustic().) Landmarks are found as the group "world_poi" (wonders/wonder_kit.gd poi()); their position is the "centre"
+## the builder leaves on them, never their meshes: the still ones are drawn without nodes (static_draws.gd), and a landmark measured
+## by them after that pass had none and fell silent. No class_name.
 ## 30 Nov (WX-7): every bed's air stopped dead at 11.5 s, half a second of silence, then swelled back over 2 s, every 12 s, and the Sleeper's
 ## last breath was cut at a fifth of its level by the loop's end. The air now runs over the whole loop with a crossfaded seam
 ## (synth_kit.loop_seam), tremolos and hums are fitted to the loop, and the loop's head is no longer faded each turn.
@@ -17,7 +18,7 @@ const TaskLedger := preload("res://core/util/task_ledger.gd")
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const SELF := "res://core/audio/landmark_voices.gd"
-const VERSION := 2
+const VERSION := 3
 const LEN := 20.0
 const SEAM := 1.5                       ## s of air rendered past the loop and crossfaded into its head
 const BEDS := ["sleeper", "hollow_king", "salt_ship", "wardens", "chain_span", "titan_gates", "hermit"]
@@ -218,27 +219,5 @@ func _rescan() -> void:
 				bed = String(PREFIX[pre])
 		if bed == "":
 			continue
-		var box := _bounds(n)
-		if box.size == Vector3.ZERO:
-			continue
-		_hosts.append([n, bed, box.get_center()])
-		if bed == "wardens" and not n.has_meta("acoustic"):
-			n.set_meta("acoustic", true)
-			AcousticZones.register(AABB(box.position, Vector3(box.size.x, minf(box.size.y, 9.0), box.size.z)), "hall", "tower", true)   # (its door: WX-15)
-		elif bed == "hollow_king" and not n.has_meta("acoustic"):
-			n.set_meta("acoustic", true)          # the hollow hall at the oak's root: the trunk is 16 m round
-			var c := box.get_center()
-			AcousticZones.register(AABB(Vector3(c.x - 7.0, box.position.y - 0.5, c.z - 7.0), Vector3(14.0, 6.0, 14.0)), "cave", "hollow")
-
-
-## The bounds of every mesh under a landmark, in world space.
-static func _bounds(n: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	for c: Node in n.get_children():
-		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
-			var mi := c as MeshInstance3D
-			var b := mi.global_transform * mi.get_aabb()
-			box = b if first else box.merge(b)
-			first = false
-	return box
+		if n.has_meta("centre"):                       # (set as its kit is committed; one still building is heard at the next scan)
+			_hosts.append([n, bed, n.get_meta("centre")])

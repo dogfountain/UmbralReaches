@@ -4,10 +4,10 @@ extends Node
 ## registered zone, the zone's named loop fades in (non-positional, on the Ambience bus, so the outdoor layers' indoor muffle does not touch it) and fades out
 ## on leaving. Eight beds, twenty seconds each, rendered once on a worker thread and cached (the same way as the landmarks'):
 ##   hall     stone hum and a far drip          cave     drips and a draught             crypt    a cold hum and bones settling
-##   tower    wind in iron and a fire's tick    hollow   wood groaning, leaves far up    heart    a furnace's slow pulse and breath
-##   hold     a ship's timbers and slopping water    nave   a choir's held chord and dripping water
+##   tower    wind in iron and a fire's tick    hollow   wood groaning, leaves far up    heart-hall   a furnace's slow pulse and breath
+##   ship's hold   a ship's timbers and slopping water    nave   a choir's held chord and dripping water
 ## A builder registers a zone with `AcousticZones.register(aabb, room, label)` (label = one of the names above, else the room's); a zone with no bed of its
-## own gets its room's. Polled twice a second; two players that crossfade (walking from one zone into the next eases one bed out under the other); nothing
+## own gets its room's (a cottage and the taproom have none: their fire is the sound). Polled twice a second; two players that crossfade (walking from one zone into the next eases one bed out under the other); nothing
 ## runs while the wanderer is outdoors. No class_name.
 ## 30 Nov (WX-6, WX-7): a bed played the first time only (on re-entry the cached stream was "already set", so play() never ran; a bed not rendered yet
 ## was never asked for again that visit); the air of every bed stopped dead at 11.5 s with half a second of silence; and the loop's first 2 ms were faded
@@ -20,10 +20,10 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
 const SELF := "res://core/audio/interior_beds.gd"
-const VERSION := 2
+const VERSION := 3
 const LEN := 20.0
 const SEAM := 1.5                       ## s of air rendered past the loop and crossfaded into its head
-const BEDS := ["hall", "cave", "crypt", "tower", "hollow", "heart", "hold", "nave"]
+const BEDS := ["hall", "cave", "crypt", "tower", "hollow", "heart-hall", "ship's hold", "nave"]      ## as the builders name them
 const DB := -14.0
 const FADE := 2.0
 
@@ -152,14 +152,14 @@ static func build(id: String) -> PackedFloat32Array:
 			Kit.partial(o, 3.0, 1.6, 90.0, 0.25, 0.2, 0.8, 140.0)
 			Kit.partial(o, 8.5, 1.8, 120.0, 0.22, 0.2, 0.9, 80.0)
 			Kit.partial(o, 15.2, 2.0, 100.0, 0.2, 0.25, 0.9, 72.0)
-		"heart":
+		"heart-hall":
 			hum = [[42.0, 0.45]]
 			for k in int(LEN / 1.25):
 				Kit.thud(o, 0.2 + 1.25 * float(k), 60.0, 40.0, 0.3, 0.45, k)                  # a slow pulse: the furnace, or what is in it
 			Kit.noise(o, 0.0, full, 0.06, 80.0, 500.0, 0.0, 1.0e6, 360, _fit(0.1))
 			for b in 4:
 				Kit.noise(o, 5.0 * float(b) + 0.4, 4.6, 0.15, 80.0, 600.0, 2.0, 1.2, 361 + b)
-		"hold":
+		"ship's hold":
 			Kit.noise(o, 0.0, full, 0.18, 200.0, 1200.0, 0.0, 1.0e6, 371, _fit(0.35))
 			for t: float in [1.4, 5.0, 9.2, 13.1, 17.0]:
 				Kit.creak(o, t, 0.9, 30.0, 70.0, 0.2, 380.0, int(t * 10.0) + 372)              # a timber works
@@ -183,7 +183,9 @@ func _process(dt: float) -> void:
 		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		var want := AcousticZones.label_at(pl.global_position) if pl != null else ""
 		if want != "" and not BEDS.has(want):
-			want = _room_bed(want)
+			want = AcousticZones.at(pl.global_position)
+			if not BEDS.has(want):
+				want = ""
 		if want != current:
 			current = want
 			_switch(want)
@@ -228,11 +230,3 @@ func _switch(id: String) -> void:
 	_sent[j] = -1.0
 	p.play(randf() * LEN)
 	_on = j
-
-
-## A zone whose label is not one of the beds (a room name, or nothing): its room's bed.
-static func _room_bed(room: String) -> String:
-	match room:
-		"tavern", "ossuary", "rift", "":
-			return ""
-	return room if BEDS.has(room) else ""
