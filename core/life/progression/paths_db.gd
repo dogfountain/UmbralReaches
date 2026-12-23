@@ -92,7 +92,7 @@ const NODES: Array[Dictionary] = [
 		"text": "Rift Step reaches 1 m further.", "fx": {"step_range": 1.0},
 		"lore": "Measure the valley in steps you did not take."},
 	{"id": "w_glean", "path": "road", "depth": 2, "cost": 1, "glyph": "mound", "name": "Ash-Gleaner",
-		"text": "Every 5th kill leaves a second pinch of grave ash.", "fx": {"glean": 1.0},
+		"text": "Every other kill leaves a second pinch of grave ash.", "fx": {"pinch_every": 2.0},     # (core/items/rewards.gd)
 		"lore": "Grisel sifts what others sweep away. You learned it from watching her cart."},
 	{"id": "w_slip", "path": "road", "depth": 3, "cost": 2, "glyph": "door", "name": "Slip the Hand",
 		"text": "Untouchable 0.1 s longer after a Rift Step.", "fx": {"step_evade_add": 0.1},
@@ -141,7 +141,8 @@ static func on_path(path_id: String) -> Array[Dictionary]:
 
 ## Memory needed to go from Remembrance `lv` to `lv + 1`. 100 + 40 L (22 Nov, docs/progression_critique.md; was 60 + 20 L,
 ## which gave level 10 before either keeper): level 5 at 900, 9 at 2,340, 13 at 4,420, 18 at 7,920, 30 at 20,400. The acts'
-## great ones wake at 5, 9, 13, 15 and 18 (core/story/acts.gd); a whole night pays about level 25, the cap is the Deeper Night's.
+## great ones wake at their act's level (core/story/acts.gd); a night pays about level 18 to one who only follows the story, 23
+## to a wanderer and 28 to one who does everything; the cap is the Deeper Night's.
 static func need(lv: int) -> int:
 	return 100 + 40 * lv
 

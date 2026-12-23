@@ -115,7 +115,7 @@ func _on_killed(e: Node) -> void:
 	if src == "rare":
 		drop_rare(String(e.get_meta(&"rare_id")), at, {"name": String(e.get_meta(&"rare_name", ""))})
 		return
-	var piece := roll_drop(src)
+	var piece := roll_drop(src, int(e.get_meta(&"enc_tier", 0)))
 	if piece.is_empty():
 		return
 	if src == "elite" or src == "umbral":
@@ -127,8 +127,7 @@ func _on_killed(e: Node) -> void:
 
 ## The Deeper Night's cycle (0 on the first night).
 static func ng() -> int:
-	var enc: Variant = Travel.systems.get("encounters", {})
-	return int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
+	return GearDB.ng()
 
 
 ## A great one's hoard, once a cycle. (30 Nov, SYS-2: boss_drops was never cleared, so the Deeper Night's great ones
@@ -292,7 +291,7 @@ func drop_bag(entries: Array, at: Vector3, title := "the remains", auto_open := 
 ## Roll a drop for a source, or {} for nothing. Elites and bosses always drop; Hallowed and better
 ## are set pieces half the time (bosses: always), favouring a set piece you do not have yet; an
 ## Umbral roll is a legend you have not found while any remain.
-func roll_drop(src: String) -> Dictionary:
+func roll_drop(src: String, tier := 0) -> Dictionary:
 	var st := state()
 	var chance := GearDB.drop_chance(src)
 	if chance < 1.0:
@@ -301,7 +300,7 @@ func roll_drop(src: String) -> Dictionary:
 			st["pity"] = int(st.get("pity", 0)) + 1
 			return {}
 		st["pity"] = 0
-	var rarity := GearDB.drop_rarity(src, rng.randf())
+	var rarity := GearDB.drop_rarity(src, rng.randf(), tier)
 	var opts := {"rarity": rarity, "uid": _next_uid()}
 	if rarity == 4:
 		_umbral(st, opts)
@@ -520,7 +519,7 @@ func why_not_upgrade(uid: int, at_fire: bool) -> String:
 		return "That is not in the satchel."
 	var c := GearDB.upgrade_cost(p)
 	if c.is_empty():
-		return "It will take no more. (%s pieces stop at +%d.)" % [GearDB.rarity_name(int(p.rarity)), GearDB.max_level(p)]
+		return "It will take no more%s. (%s pieces stop at +%d.)" % ["" if GearDB.ng() >= 3 else " tonight", GearDB.rarity_name(int(p.rarity)), GearDB.max_level(p)]
 	if Travel.count("grave_ash") < int(c.ash):
 		return "Needs %d grave ash (you carry %d)." % [c.ash, Travel.count("grave_ash")]
 	if Travel.count("ember_shard") < int(c.shards):
