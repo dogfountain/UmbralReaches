@@ -16,6 +16,7 @@ const REACH := 20.0
 const MAX := 4
 const SIZE := 58.0                        ## 44 read as a speck at the edge in the flank strips
 const EDGE := Vector2(0.42, 0.38)       ## the ellipse the marks ride on, as a share of the screen's width and height
+const FOOT := 244.0                       ## px at the screen's foot its lower half keeps off: the spell bar and the cast bar over it
 const MELEE_COL := Color(1.0, 0.86, 0.78)
 const RANGED_COL := Color(0.86, 1.0, 0.96)
 
@@ -80,7 +81,10 @@ func _gather(p: Player, cam: Camera3D) -> void:
 		if dir.length_squared() < 0.0001:
 			continue
 		dir = dir.normalized()
-		_add(view * 0.5 + dir * Vector2(view.x - 2.0 * HudPrefs.safe_inset(view), view.y) * EDGE, atan2(dir.y, dir.x) + PI * 0.5, k, e.strike_range <= 0.0)
+		var half := Vector2(view.x - 2.0 * HudPrefs.safe_inset(view), view.y) * EDGE
+		if dir.y > 0.0:
+			half.y = minf(half.y, view.y * 0.5 - FOOT)      # dead behind lay on the spell bar's middle icon and read as part of it
+		_add(view * 0.5 + dir * half, atan2(dir.y, dir.x) + PI * 0.5, k, e.strike_range <= 0.0)
 
 
 ## How far a foe's tell aimed at the wanderer has filled (0..1), or -1 when it has none: a windup, a coiled pounce or
