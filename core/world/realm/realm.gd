@@ -119,6 +119,9 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
 	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],
+	"res://core/world/realm/tree_body.gd": ["_shapes", "_cyls", "_boxes"],
+	"res://core/world/realm/flora_emit.gd": ["_full_hull"],
+	"res://core/world/footing.gd": ["_cache"],                     # (keyed by Mesh: last night's rocks and trees stayed alive)
 	"res://core/world/realm/flora/flora_assets.gd": ["_kinds", "_ground_read", "_mats", "_ranged"],
 	"res://core/world/mesh_chunks.gd": ["_lod_cache"],
 	"res://core/world/realm/gen_cache.gd": ["_shapes", "_primed"],
