@@ -266,6 +266,10 @@ func _stair(k: OssKit) -> void:
 			k.box("glow", Vector3(SX1 - 0.5, bot + 2.15, bz), Vector3(0.2, 0.28, 0.2), Basis.IDENTITY, false, 0.6)
 	# the top landing (lane A only, at the pit's floor)
 	k.block("floor", Vector3(LANE_A.x, TOP_Y - 0.6, ZS_OUT), Vector3(LANE_A.y, TOP_Y, ZS))
+	# straight ahead of the door the landing ended in the open: 9 m down to the second flight's foot. The spine wall is carried past it,
+	# as high as the pit's parapet
+	k.block("stone", Vector3(LANE_A.y, TOP_Y - 0.6, ZS), Vector3(LANE_B.x, TOP_Y + 1.3, ZS_OUT), true, 0.86)
+	k.block("stone", Vector3(LANE_A.y - 0.06, TOP_Y + 1.3, ZS), Vector3(LANE_B.x + 0.06, TOP_Y + 1.42, ZS_OUT), false, 0.95)
 	k.candle_cluster(Vector3(LANE_A.x + 0.5, TOP_Y, ZS_OUT - 0.5), 6, 0.3, _rng)
 	# under the last lane-A flight: solid (no cranny under the stair at the foot)
 	k.block("stone", Vector3(LANE_A.x, FLOOR_Y - 0.6, ZN), Vector3(LANE_A.y, _flight_y(7) - 0.5, ZS), true, 0.8)
@@ -357,7 +361,7 @@ func _floor_and_deep(k: OssKit) -> void:
 		var a1 := TAU * float(i + 1) / float(n)
 		var p0 := C + Vector3(cos(a0), 0, sin(a0)) * INNER_R
 		var p1 := C + Vector3(cos(a1), 0, sin(a1)) * INNER_R
-		k.quad("floor", C, p0, p1, C, Vector3.UP)
+		k.flag_bed_quad(C, p0, p1, C)
 		# the inner disc's drum, bare stone down to the deep (seen when the sectors fall)
 		var out := (Vector3(cos(a0), 0, sin(a0)) + Vector3(cos(a1), 0, sin(a1))).normalized()
 		k.quad("stone", p0, p1, p1 + Vector3.DOWN * (FLOOR_Y - DEEP_Y), p0 + Vector3.DOWN * (FLOOR_Y - DEEP_Y), out, true, 0.75)
@@ -368,7 +372,7 @@ func _floor_and_deep(k: OssKit) -> void:
 		var d1 := p1 + Vector3.UP * (DEEP_Y - FLOOR_Y)
 		k.quad("dark", d0, q0, q1, d1, Vector3.UP, true, 0.9)
 		k.quad("stone", q0, q1, q1 + Vector3.UP * (FLOOR_Y - DEEP_Y), q0 + Vector3.UP * (FLOOR_Y - DEEP_Y), -out, true, 0.7)
-	Bays.flag_annulus(k, C, 0.0, INNER_R - 1.0)
+	k.pave(Bays.module("FloorFlag"), C, 0.0, INNER_R)
 	for i in 24:                                 # the band course on the drum: where the floor broke away
 		var a := TAU * float(i) / 24.0
 		var p := C + Vector3(cos(a), 0, sin(a)) * (INNER_R + 0.12) + Vector3.DOWN * 1.15
@@ -774,7 +778,7 @@ func _chapels(k: OssKit) -> void:
 			var cnt := int(w / 0.24)
 			for j in cnt:
 				var q := ew - radial * ((r1 - APSE_END) * 0.5 + 0.06) + side * (-w * 0.5 + 0.12 + 0.24 * float(j)) + Vector3.UP * (0.12 + 0.23 * float(row))
-				(k.skulls[(j + row) % 2] as Array).append(Transform3D(Basis(Vector3.UP, atan2(-radial.x, -radial.z) + srng.randf_range(-0.12, 0.12)), q))
+				(k.skulls[(j + row) % 2] as Array).append(Transform3D(Basis(Vector3.UP, OssKit.facing(-radial) + srng.randf_range(-0.12, 0.12)), q))
 
 
 # --- the mound ------------------------------------------------------------------------------------
@@ -849,7 +853,7 @@ func _sector(k: OssKit, i: int) -> void:
 		for q in radii.size() - 1:
 			var r0: float = radii[q]
 			var r1: float = radii[q + 1]
-			k.quad("floor", C + d0 * r0, C + d1 * r0, C + d1 * r1, C + d0 * r1, Vector3.UP, true, 0.96 + 0.04 * float((j + q) % 2))
+			k.flag_bed_quad(C + d0 * r0, C + d1 * r0, C + d1 * r1, C + d0 * r1)
 			k.quad("stone", C + d0 * r0 + Vector3.DOWN * th, C + d0 * r1 + Vector3.DOWN * th, C + d1 * r1 + Vector3.DOWN * th, C + d1 * r0 + Vector3.DOWN * th, Vector3.DOWN, false, 0.6)
 		# rim faces, inner and outer (seen when it falls)
 		var o := (d0 + d1).normalized()
@@ -861,7 +865,7 @@ func _sector(k: OssKit, i: int) -> void:
 		k.quad("stone", C + d * INNER_R, C + d * FLOOR_R, C + d * FLOOR_R + Vector3.DOWN * th, C + d * INNER_R + Vector3.DOWN * th, nrm, false, 0.7)
 		# the seam between sectors: a dark joint the eye can follow (where it will break)
 		k.box("dark", C + d * ((INNER_R + FLOOR_R) * 0.5) + Vector3.UP * 0.006, Vector3(FLOOR_R - INNER_R, 0.012, 0.09), Basis(Vector3.UP, -e), false, 0.6)
-	Bays.flag_annulus(k, C, INNER_R + 1.0, FLOOR_R - 1.0, a0, a1)
+	k.pave(Bays.module("FloorFlag"), C, INNER_R, FLOOR_R, a0, a1)
 	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count): on the falling stone (30 Nov: were on the safe disc)
 	var am := (a0 + a1) * 0.5
 	for g in 3:
