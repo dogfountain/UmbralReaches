@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://deyf5bao76h17"
-path.s3tc="res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.s3tc.ctex"
-path.etc2="res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.etc2.ctex"
+uid="uid://cchoalwyb65sg"
+path="res://.godot/imported/quiller_Husk_normal.webp-62b5d5d08886e18cf87ce835568cf52c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "d7abfb28a269441ae356929212245169"
+"md5": "a86d26421548f49d9532ede005c6c3ff"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/quiller_Skin_emit.webp"
-dest_files=["res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.s3tc.ctex", "res://.godot/imported/quiller_Skin_emit.webp-27fbc2b0786bcb2e6ae30fa18c895a07.etc2.ctex"]
+source_file="res://art/models/aaa/quiller_Husk_normal.webp"
+dest_files=["res://.godot/imported/quiller_Husk_normal.webp-62b5d5d08886e18cf87ce835568cf52c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
