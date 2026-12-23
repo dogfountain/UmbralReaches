@@ -56,7 +56,8 @@ static func build(parent: Node) -> void:
 			var zf := (Z0 if side == 0 else Z1) + out * 0.65
 			var broken := (i + side) % 3 == 1
 			var h1 := 3.6 if not broken else rng.randf_range(1.4, 2.4)
-			k.box(KEY, Vector3(bxx, fy + h1 * 0.5 - 0.3, zf), Vector3(0.9, h1 + 0.6, 1.3), Basis.IDENTITY, true, 0.9)
+			var base := (L.g_range(Rect2(bxx - 0.45, zf - 0.65, 0.9, 1.3)) as Vector2).x - 0.4      # down to the land: it falls a metre away from the floor on the south side
+			k.box(KEY, Vector3(bxx, (fy + h1 + base) * 0.5, zf), Vector3(0.9, fy + h1 - base, 1.3), Basis.IDENTITY, true, 0.9)
 			if not broken:
 				k.box(KEY, Vector3(bxx, fy + h1 + 0.9, zf - out * 0.2), Vector3(0.75, 1.8, 0.9), Basis.IDENTITY, true, 0.95)
 				k.box(KEY, Vector3(bxx, fy + h1 + 1.9, zf - out * 0.32), Vector3(0.8, 0.3, 0.85), Basis(Vector3.RIGHT, out * 0.6), false, 0.82)
@@ -87,12 +88,12 @@ static func build(parent: Node) -> void:
 	var alt := Vector3(X0 - 1.6, fy + 0.3, zc)
 	k.box(KEY, alt + Vector3.UP * 0.5, Vector3(1.0, 1.0, 2.2), Basis.IDENTITY, true, 0.9)
 	k.box(KEY, alt + Vector3.UP * 1.04, Vector3(1.2, 0.1, 2.4), Basis.IDENTITY, true, 0.8)
-	var basin := CreatureMesh.new(77)
-	basin.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.16, 0), Vector3(0, 0.26, 0)]), PackedFloat32Array([0.28, 0.42, 0.48]), 14, Color(0.8, 0.78, 0.76), 0.0, 0.05)
-	LK.organic(k, "lore_tstone", basin.commit(), Transform3D(Basis.IDENTITY, alt + Vector3.UP * 1.09))
-	k.box("lore_char", alt + Vector3.UP * 1.33, Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, 0.4), false, 0.4)
-	k.box("lore_ember", alt + Vector3.UP * 1.36, Vector3(0.36, 0.04, 0.3), Basis(Vector3.UP, 1.1), false, 0.8)
-	k.box("lore_ember", alt + Vector3(0.08, 1.37, 0.1), Vector3(0.18, 0.04, 0.2), Basis(Vector3.UP, 0.2), false, 1.0)
+	# the fire bowl, open: the coals lie a hand under its rim
+	var basin := LK.vessel(PackedVector2Array([Vector2(0.28, 0.0), Vector2(0.42, 0.16), Vector2(0.48, 0.26), Vector2(0.42, 0.26), Vector2(0.38, 0.17), Vector2(0.0, 0.17)]), 16, Color(0.8, 0.78, 0.76))
+	LK.organic(k, "lore_tstone", basin, Transform3D(Basis.IDENTITY, alt + Vector3.UP * 1.09))
+	k.box("lore_char", alt + Vector3.UP * 1.28, Vector3(0.52, 0.06, 0.52), Basis(Vector3.UP, 0.4), false, 0.4)
+	k.box("lore_ember", alt + Vector3.UP * 1.31, Vector3(0.36, 0.04, 0.3), Basis(Vector3.UP, 1.1), false, 0.8)
+	k.box("lore_ember", alt + Vector3(0.08, 1.32, 0.1), Vector3(0.18, 0.04, 0.2), Basis(Vector3.UP, 0.2), false, 1.0)
 	for o: Vector3 in [Vector3(0, 1.09, -0.95), Vector3(0, 1.09, 0.95)]:
 		k.candle_cluster(alt + o, 4, 0.16, rng)
 	L.letters(alt + Vector3(0.505, 0.65, 0), Vector3.RIGHT, 0.9, 3)
@@ -129,8 +130,8 @@ static func build(parent: Node) -> void:
 	# --- pews, thrown about ---------------------------------------------------------------------
 	for row in 4:
 		for col: float in [-1.0, 1.0]:
-			var px := X0 + 4.2 + float(row) * 2.2
-			var pz := zc + col * 2.1
+			var px: float = X0 + [4.2, 7.5, 8.6, 12.0][row]        # clear of the saints' plinths at X0 + 5.9 and + 10.9
+			var pz := zc + col * 1.9
 			var r := rng.randf()
 			if r < 0.2:
 				continue
@@ -138,7 +139,7 @@ static func build(parent: Node) -> void:
 			var tip := 0.0
 			if r > 0.7:
 				tip = PI * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
-				yaw += rng.randf_range(-0.5, 0.5)
+				yaw += rng.randf_range(-0.5, 0.5) * 0.4
 			_pew(L, Vector3(px, fy, pz), yaw, tip)
 	L.page(Vector3(X0 + 8.6, fy + 0.5, zc - 2.1), Vector3(0.1, 1, 0).normalized())
 	L.scrap("jn_3", Vector3(X0 + 8.6, fy + 0.3, zc - 2.9))
@@ -149,14 +150,18 @@ static func build(parent: Node) -> void:
 	L.page(lz + Vector3(0.6, 0.02, 0.4), Vector3.UP)
 	L.scrap("ch_litany_2", lz + Vector3(0.6, 0.3, 0.4))
 	L.scrap("ch_litany_3", L.lectern(Vector3(X1 - T - 1.6, fy, zc + 2.6), PI * 0.5) + Vector3(-1.0, -0.6, 0))
-	# fallen roof timbers and rubble
-	for i in 4:
-		var c0 := Vector3(X0 + 2.5 + float(i) * 3.0 + rng.randf_range(-0.5, 0.5), fy, zc + rng.randf_range(-1.0, 1.0))
-		var dirv := Vector3(rng.randf_range(-0.5, 0.5), 0.0, 1.0).normalized()
-		var lift := rng.randf_range(0.1, 0.45)
-		k.box("lore_beam", c0 + Vector3.UP * (0.25 + lift * 1.5), Vector3(0.28, 0.3, 6.5), Basis.looking_at(Vector3(dirv.x, lift, dirv.z).normalized(), Vector3.UP), true, 0.7)
-	for q: Vector3 in [Vector3(X0 + 2.0, 0, Z0 + 1.6), Vector3(X1 - 2.5, 0, Z0 + 1.5), Vector3(X0 + 12.0, 0, Z1 - 1.6)]:
-		L.rubble(k, Vector3(q.x, fy, q.z), 1.3, 12, KEY, true)
+	# fallen roof timbers: one end on the floor, the other against a pier of the wall where it stands high enough, each down a gap
+	# between two rows of pews (x, the high end's side: -1 north, 1 south)
+	for tb: Vector2 in [Vector2(X0 + 2.0, -1.0), Vector2(X0 + 4.9, -1.0), Vector2(X0 + 9.4, -1.0), Vector2(X0 + 10.0, 1.0)]:
+		var slant := rng.randf_range(-0.12, 0.12)
+		rng.randf_range(-1.0, 1.0)
+		rng.randf_range(-0.5, 0.5)
+		var foot := Vector3(tb.x + slant, fy + 0.14, zc - tb.y * 3.1)
+		var head := Vector3(tb.x, fy + 4.1 + rng.randf_range(-0.2, 0.2), zc + tb.y * 3.5)
+		k.box("lore_beam", (foot + head) * 0.5, Vector3(0.28, 0.3, foot.distance_to(head)), Basis.looking_at(head - foot, Vector3.UP), true, 0.7)
+	# and what came down with them, heaped on the floor clear of the lecterns
+	for q: Vector3 in [Vector3(X0 + 2.0, 1.2, Z1 - 1.9), Vector3(X1 - 2.5, 1.2, Z0 + 1.6), Vector3(X0 + 9.6, 0.7, Z1 - 1.6)]:
+		L.rubble(k, Vector3(q.x, fy, q.z), q.y, 12, KEY, true, fy)
 	# --- east front: door, broken gable, bellcote ------------------------------------------------
 	var door_w := 2.2
 	k.arch_panel(KEY, Vector3(X1 - T * 0.5, fy, zc), Vector3.BACK, door_w, 2.5, H + 0.2, T, (Z1 - Z0 - door_w) * 0.5, 0.8, 0.0, "lore_ashlar")
@@ -219,11 +224,11 @@ static func _pew(L: RefCounted, at: Vector3, yaw: float, tip: float) -> void:
 	var k: OssKit = L.k
 	var b := Basis(Vector3.UP, yaw)
 	if tip != 0.0:
-		b = b * Basis(Vector3.RIGHT, tip)
+		b = b * Basis(Vector3.BACK, tip)            # over on its face or its back (about its length: about its width it stood on end, half through the floor)
 	var o := at + (Vector3.UP * 0.25 if tip != 0.0 else Vector3.ZERO)
-	k.box("lore_beam", o + b * Vector3(0, 0.45, 0), Vector3(0.42, 0.07, 3.0), b, true, 0.78)
-	k.box("lore_beam", o + b * Vector3(-0.2, 0.8, 0), Vector3(0.06, 0.6, 3.0), b, false, 0.72)
-	for z: float in [-1.3, 0.0, 1.3]:
+	k.box("lore_beam", o + b * Vector3(0, 0.45, 0), Vector3(0.42, 0.07, 2.6), b, true, 0.78)
+	k.box("lore_beam", o + b * Vector3(-0.2, 0.8, 0), Vector3(0.06, 0.6, 2.6), b, false, 0.72)
+	for z: float in [-1.1, 0.0, 1.1]:
 		k.box("lore_beam", o + b * Vector3(0, 0.22, z), Vector3(0.38, 0.45, 0.08), b, false, 0.68)
 
 
@@ -244,7 +249,7 @@ static func _yard(parent: Node) -> void:
 	for row in 3:
 		var z := yard.position.y + 4.2 + float(row) * 2.8
 		for i in 8:
-			if rng.randf() < 0.18 and not named.has(Vector2i(row, i)):
+			if (rng.randf() < 0.18 and not named.has(Vector2i(row, i))) or (row == 2 and i == 0):       # (that one is Edda's)
 				continue
 			var x := yard.position.x + 2.2 + float(i) * 2.7 + rng.randf_range(-0.3, 0.3)
 			var at: Vector3 = L.gv(x, z)
@@ -256,29 +261,25 @@ static func _yard(parent: Node) -> void:
 				L.scrap(named[Vector2i(row, i)], fp + Vector3(0, -0.3, 0.6), fp)
 	# the pilgrims' row: nine small markers along the north wall, facing the chapel
 	for i in 9:
-		var at2: Vector3 = L.gv(yard.position.x + 3.0 + float(i) * 2.2, yard.position.y + 1.5)
+		var at2: Vector3 = L.gv(yard.position.x + 3.0 + float(i) * 2.2, yard.position.y + 3.0)        # (off the bank under the wall)
 		var fp2: Vector3 = L.headstone(at2, PI, 1, 0.6, Vector2(rng.randf_range(-0.1, 0.1), rng.randf_range(-0.1, 0.1)), "lore_tstone", false)
 		if i == 4:
 			L.scrap("ch_yard", fp2 + Vector3(0, -0.2, 0.7))
 	# Edda: a plain rough stone by the apse end, candles, a worn path of offerings
-	var ed: Vector3 = L.gv(-121.2, 53.5)             # (the spread: rigid with the chapel, -36 / +9.5)
+	var ed: Vector3 = L.gv(-121.2, 52.4)             # (her plot ends short of the wall at z 55.1)
 	var efp: Vector3 = L.headstone(ed, PI, 4, 0.9, Vector2.ZERO, "lore_moss", true)
-	L.p.candle_cluster(ed + Vector3(0.5, 0.0, 0.5), 5, 0.22, rng)
-	L.p.candle_cluster(ed + Vector3(-0.5, 0.0, 0.4), 3, 0.15, rng)
+	L.p.candle_cluster(L.gv(ed.x + 0.75, ed.z + 0.5), 5, 0.22, rng)
+	L.p.candle_cluster(L.gv(ed.x - 0.75, ed.z + 0.4), 3, 0.15, rng)
 	L.cairn(L.p, ed + Vector3(0.0, 0.0, 0.7), 0.35)
 	L.letters(efp + Vector3(0, 0.05, 0.06), Vector3.BACK, 0.2, 2)
 	L.scrap("ch_edda_grave", efp + Vector3(0, -0.3, 0.9), efp)
 	L.light("EddasStone", ed + Vector3(0.3, 0.9, 0.9), Color(1.0, 0.55, 0.25), 0.45, 4.0)
-	# the keeper's bench by the gate, a pot of banked coals, Ansel's second leaf under it
-	var kb: Vector3 = L.gv(-100.7, 54.2)
-	L.bench(kb, PI * 0.5)
-	var potm: ArrayMesh = LK.pooled("coal_pot", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(14)
-		cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.12, 0), Vector3(0, 0.22, 0)]), PackedFloat32Array([0.11, 0.16, 0.14]), 10, Color(0.45, 0.32, 0.26), 0.0, 0.06)
-		return cm.commit())
-	LK.organic(L.p, "lore_rock", potm, Transform3D(Basis.IDENTITY, kb + Vector3(0.0, 0.48, 0.45)))
-	L.p.box("lore_ember", kb + Vector3(0.0, 0.7, 0.45), Vector3(0.16, 0.03, 0.16), Basis(Vector3.UP, 0.5), false, 0.6)
-	L.page(kb + Vector3(-0.1, 0.49, -0.35), Vector3.UP, 0.4)
-	L.scrap("ch_ansel_2", kb + Vector3(-0.9, 0.25, 0.0), kb + Vector3(-0.1, 0.5, -0.35))
+	# the keeper's bench by the gate, along the slope's foot, a pot of banked coals and Ansel's second leaf on it
+	var kb: Transform3D = L.bench(L.gv(-100.7, 54.2), 0.0)
+	var pot := LK.vessel(PackedVector2Array([Vector2(0.11, 0.0), Vector2(0.16, 0.12), Vector2(0.14, 0.22), Vector2(0.11, 0.22), Vector2(0.12, 0.15), Vector2(0.0, 0.15)]), 10, Color(0.45, 0.32, 0.26))
+	LK.organic(L.p, "lore_rock", pot, Transform3D(kb.basis, kb * Vector3(0.45, 0.48, 0.0)))
+	L.p.box("lore_ember", kb * Vector3(0.45, 0.65, 0.0), Vector3(0.15, 0.03, 0.15), kb.basis * Basis(Vector3.UP, 0.5), false, 0.6)
+	L.page(kb * Vector3(-0.35, 0.487, 0.0), kb.basis.y, 0.4)
+	L.scrap("ch_ansel_2", kb * Vector3(-0.35, 0.25, -0.9), kb * Vector3(-0.35, 0.5, 0.0))
 	L.finish()
 	L.note("The Kindlers' Yard", Vector3(yard.get_center().x, gr.x, yard.get_center().y))
