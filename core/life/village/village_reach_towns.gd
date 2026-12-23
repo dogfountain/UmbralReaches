@@ -459,7 +459,7 @@ const CONV := {
 			["qd:er_inn_slate", "The slate says what it says now. I look at it more than I used to. Not for the names. For what is written beside them."],
 			["qat:er_inn_slate:2", "Lay the tokens out on my counter and read them. All of them, if you can bear it. I never have. Somebody of mine is among them, and I have never looked."],
 			["q:er_inn_slate", "The turned-back on the north cairns hold the tokens. The One Who Counted keeps their count. Put him down before you set the tokens on my counter, or he will count them again."],
-			["", "Ale's warm, the beds are cold, and the rumours are free if you're drinking. Sit near the fire. The other end of the room listens."],
+			["", "Ale's warm, the beds are cold, and the rumours are two ash, drinking or not. Sit near the fire. The other end of the room listens."],
 		], "choices": [
 			{"text": "What's on the slate?", "to": "shop", "do": "shop:vell"},
 			{"text": "Why is the east gate shut?", "to": "gate", "once": true},
@@ -474,6 +474,7 @@ const CONV := {
 		"hub": {"say_if": [
 			["qd:lamp_road", "Odile Frane's road. You can see it from the tower now, a long string of small lamps down the whole heath. Her Ned would be insufferable."],
 			["qat:lamp_road:6", "A coal, in a lantern, the whole way from the Chapel? And not out? Come up. Tell me where the nearest post is. I will tell you what the tower sees.", "qa:lamp_road"],
+			["qat:lamp_road:7", "The flame's at my door. Take your coal from it, and don't run."],
 			["qp:ll_oil:lit,qd:ll_oil", "Three wicks, all burning, the east one leaning at the gate. Fenn says it's looked back at. Let it. A lamp's for whoever's on the other side too. I'm too old to choose."],
 			["qp:ll_oil:dark,qd:ll_oil", "Two wicks and a dark one. The gate gets nothing from me. The road gets all I have. It's a hard thing, a lamp. It's only ever for some of them."],
 			["qd:ll_oil", "Full reservoir, first time since the carters stopped. She's burning white. You can read by her from the Bellfall's lip, they say."],
@@ -557,7 +558,7 @@ const CONV := {
 
 const MERCHANTS := {
 	"gorse": {"name": "Gorse's smokehouse", "greet": "Eel, smoked. Things out of the nets, dried. Ash, and no haggling: the smoke doesn't haggle."},
-	"vell": {"name": "The Last Lamp", "greet": "Ale's one. Rumours are free to drinkers. What's under the counter costs what it cost the pilgrim who left it."},
+	"vell": {"name": "The Last Lamp", "greet": "Ale's four. A rumour's two, drinking or not. What's under the counter costs what it cost the pilgrim who left it."},
 }
 
 const GOODS := {

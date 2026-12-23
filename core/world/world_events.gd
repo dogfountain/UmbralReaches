@@ -34,6 +34,7 @@ var _away := 0.0
 const WAVES := 3
 const WAVE_GAP := 32.0                  ## a wave comes anyway after this long
 const EncDirector := preload("res://core/life/encounters/director.gd")
+const Acts := preload("res://core/story/acts.gd")
 const SURGE := Color(0.62, 0.42, 1.0)
 const SID := "world_events"
 const REWARD_ASH := 24
@@ -175,6 +176,8 @@ func _physics_process(delta: float) -> void:
 func _quiet_time() -> bool:
 	if not bool((Travel.story.get("flags", {}) as Dictionary).get("met_keep", false)):
 		return false                       # not before a new player has met the keep
+	if not Acts.valley_fire_lit():
+		return false                       # nor before there is a valley fire to hold
 	if Player.boss_fight_active(get_tree()):
 		return false
 	var enc := get_parent().get_node_or_null("Encounters") if get_parent() else null
