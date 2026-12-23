@@ -21,6 +21,9 @@ def labelweights(P,v,soft=.0035):
         elif r[0]==3:
             cy,sy,c_,s_,cr,sr=np.cos(r[12]),np.sin(r[12]),np.cos(r[13]),np.sin(r[13]),np.cos(r[11]),np.sin(r[11]); x=v-a; x1=cy*x[:,0]+sy*x[:,1]; y1=-sy*x[:,0]+cy*x[:,1]; y2=c_*y1+s_*x[:,2]; z2=-s_*y1+c_*x[:,2]; g_=np.abs(np.stack([cr*x1-sr*z2,y2,sr*x1+cr*z2],1))-b; q=np.linalg.norm(np.maximum(g_,0),axis=1)+np.minimum(g_.max(1),0)
         elif r[0]==4: ba=b-a; L_=np.linalg.norm(ba); h=(v-a)@ba/L_; q=np.maximum(np.sqrt(np.maximum(((v-a)**2).sum(1)-h*h,0))-(r[10]+(r[11]-r[10])*np.clip(h/L_,0,1)),np.maximum(-h,h-L_))
+        elif r[0]==5:
+            cy,sy,c_,s_,cr,sr=np.cos(r[12]),np.sin(r[12]),np.cos(r[13]),np.sin(r[13]),np.cos(r[14]),np.sin(r[14]); x=v-a; x1=cy*x[:,0]+sy*x[:,1]; y1=-sy*x[:,0]+cy*x[:,1]; y2=c_*y1+s_*x[:,2]; z2=-s_*y1+c_*x[:,2]; g_=np.abs(np.stack([cr*x1-sr*z2,y2,sr*x1+cr*z2],1))-b; q=np.linalg.norm(np.maximum(g_,0),axis=1)+np.minimum(g_.max(1),0)
+        elif r[0]==6: q=np.linalg.norm(v-a,axis=1)-b.max()
         else: x=v-a; hh=x@b; q=np.sqrt((np.sqrt(np.maximum((x*x).sum(1)-hh*hh,0))-r[10])**2+hh*hh)-r[11]
         D[:,k]=np.minimum(D[:,k],q)
     e=np.exp(-(D-D.min(1,keepdims=True))/soft); e/=e.sum(1,keepdims=True); w=np.zeros((len(v),NB),F)
@@ -32,9 +35,13 @@ def wsmooth(w,f,n):                                     # flesh: weights eased o
     N=len(w); i=np.r_[f[:,0],f[:,1],f[:,2],f[:,1],f[:,2],f[:,0]]; j=np.r_[f[:,1],f[:,2],f[:,0],f[:,0],f[:,1],f[:,2]]; M=coo_matrix((np.ones(len(i)),(i,j)),shape=(N,N)).tocsr(); M=diags(1/np.maximum(np.asarray(M.sum(1)).ravel(),1))@M
     for _ in range(n): w=.5*w+.5*(M@w)
     return w.astype(F)
+def keepf(k,v,f):                                      # KEEP={'body':fn(v)->bool}: faces buried under another piece for good are dropped (their triangles and texels go to what is seen)
+    q=getattr(foe,'KEEP',{}).get(k)
+    if q is None: return v,f
+    f=f[q(v)[f].any(1)]; u,i=np.unique(f,return_inverse=True); return v[u],i.reshape(-1,3).astype(np.int32)
 for k,(fn,lo,hi,h,tr) in PARTS.items():
-    pc=Piece(); pc.name=k; P=fn(); pc.f=Field(P,lo,hi,cs=.02); pc.vol=pc.f.dirvol(.008); v,f=clean(*pc.f.mesh(h,0.)); _,m=pc.f.pts(v,mat=True); hh,_=height(pc,v,wts(m)); v=(v+pc.f.grad(v)*hh[:,None]).astype(F)
-    v2,f2=fs.simplify(v,f,target_count=tr,agg=3); v2,f2=clean2=(np.asarray(v2,F),np.asarray(f2,np.int32)); low[k]=(v2,f2); W[k]=wsmooth(labelweights(P,v2,getattr(foe,'WBLEND',{}).get(k,.0035)),f2,getattr(foe,'WSMOOTH',{}).get(k,0)); PC.append(pc); log(k,len(f),'->',len(f2))
+    pc=Piece(); pc.name=k; P=fn(); pc.f=Field(P,lo,hi,cs=.02); pc.vol=pc.f.dirvol(.008); v,f=clean(*pc.f.mesh(h,0.)); v,f=keepf(k,v,f); _,m=pc.f.pts(v,mat=True); hh,_=height(pc,v,wts(m)); v=(v+pc.f.grad(v)*hh[:,None]).astype(F)
+    v2,f2=fs.simplify(v,f,target_count=tr,agg=getattr(foe,'AGG',{}).get(k,3)); v2,f2=clean2=(np.asarray(v2,F),np.asarray(f2,np.int32)); low[k]=(v2,f2); W[k]=wsmooth(labelweights(P,v2,getattr(foe,'WBLEND',{}).get(k,.0035)),f2,getattr(foe,'WSMOOTH',{}).get(k,0)); PC.append(pc); log(k,len(f),'->',len(f2))
 for _k,_s in getattr(foe,'WFROM',{}).items():             # a piece that lies on another one bends with it: WFROM={'gear':'body'}
     from scipy.spatial import cKDTree; _d,_i=cKDTree(low[_s][0]).query(low[_k][0],k=4); _q=1/(_d+1e-4); W[_k]=((W[_s][_i]*(_q/_q.sum(1,keepdims=True))[...,None]).sum(1)).astype(F)
 # -------------------------------------------------------- cloth: torn burial linen, open sheets
@@ -76,10 +83,10 @@ for k in range(3):
 T-=n*(T*n).sum(1,keepdims=True); T/=np.linalg.norm(T,axis=1,keepdims=True)+1e-12; sg=np.where((np.cross(n,T)*-Bt).sum(1)<0,-1.,1.).astype(F)
 import bpy
 from mathutils.bvhtree import BVHTree; from mathutils import Vector
-hard=(part<len(out)-1) if CLOTH else np.ones(len(part),bool); bvh=BVHTree.FromPolygons(v.tolist(),f[hard].tolist()); K=24; ph=np.arange(K)*2.39996; ct=np.sqrt(1-(np.arange(K)+.5)/K); st=np.sqrt(1-ct**2); u,inv=np.unique(np.round(np.c_[v,n*.5],3),axis=0,return_inverse=True); inv=inv.ravel(); ao=np.zeros(len(u),F)
+hard=(part<len(out)-1) if CLOTH else np.ones(len(part),bool); al_=[i for i,o_ in enumerate(out) if o_['name'] in getattr(foe,'ALONE',())]; bvh=BVHTree.FromPolygons(v.tolist(),f[hard&~np.isin(part,al_)].tolist()); own_={i:BVHTree.FromPolygons(v.tolist(),f[part==i].tolist()) for i in al_}; vp_=np.repeat(np.arange(len(out)),[len(o_['v']) for o_ in out]); K=24; ph=np.arange(K)*2.39996; ct=np.sqrt(1-(np.arange(K)+.5)/K); st=np.sqrt(1-ct**2); u,fi_,inv=np.unique(np.round(np.c_[v,n*.5],3),axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); ao=np.zeros(len(u),F)      # ALONE: pieces carried clear of the body in play but lying on it at rest (a shield): they shade nothing and nothing shades them
 for i in range(len(u)):
-    p=u[i,:3]; nn=u[i,3:]*2; nn=nn/(np.linalg.norm(nn)+1e-9); a=np.cross(nn,(1,0,0) if abs(nn[0])<.8 else (0,1,0)); a/=np.linalg.norm(a)+1e-9; b=np.cross(nn,a); q=Vector(p+nn*.004); s_=0
-    for dd in (a[None]*(st*np.cos(ph))[:,None]+b[None]*(st*np.sin(ph))[:,None]+nn[None]*ct[:,None]): h=bvh.ray_cast(q,dd,.22)[3]; s_+=1. if h is None else min(1,h/.22)**.6
+    bv_=own_.get(vp_[fi_[i]],bvh); p=u[i,:3]; nn=u[i,3:]*2; nn=nn/(np.linalg.norm(nn)+1e-9); a=np.cross(nn,(1,0,0) if abs(nn[0])<.8 else (0,1,0)); a/=np.linalg.norm(a)+1e-9; b=np.cross(nn,a); q=Vector(p+nn*.004); s_=0
+    for dd in (a[None]*(st*np.cos(ph))[:,None]+b[None]*(st*np.sin(ph))[:,None]+nn[None]*ct[:,None]): h=bv_.ray_cast(q,dd,.22)[3]; s_+=1. if h is None else min(1,h/.22)**.6
     ao[i]=s_/K
 ao=np.nan_to_num(ao[inv],nan=.5); log('ao',ao.mean()); idm=np.full(S*S,-1,np.int32); bc=np.zeros((S*S,2),F); R.rast(P_(np.ascontiguousarray(uv)),I_(np.ascontiguousarray(f)),len(f),S,I_(idm),P_(bc)); px=np.where(idm>=0)[0]; log('texels',len(px)/S/S)
 alb=np.zeros((S*S,3),F); orm=np.zeros((S*S,3),F); emi=np.zeros((S*S,3),F); nrm=np.zeros((S*S,3),F); nrm[:]=(.5,.5,1); alpha=np.ones(S*S,F)
@@ -111,7 +118,7 @@ have=(idm>=0).reshape(S,S); have[y0:]=True; _,lab=cv2.distanceTransformWithLabel
 srgb=lambda x:np.where(x<=.0031308,12.92*x,1.055*np.clip(x,0,None)**(1/2.4)-.055); os.makedirs('tex',exist_ok=True); U8=lambda im:(im[src].reshape(S,S,-1)*255+.5).clip(0,255).astype(np.uint8)
 imgs={}
 for nm,im in (('albedo',srgb(alb.clip(0,1))),('orm',orm),('emit',srgb(emi.clip(0,1))),('normal',nrm)):
-    x=U8(im)[:,:,::-1]; x=np.dstack([x,(alpha.reshape(S,S)*255).astype(np.uint8)]) if nm=='albedo' else x; ok,b=cv2.imencode('.webp',x,[cv2.IMWRITE_WEBP_QUALITY,101 if nm=='normal' else 92]); imgs[nm]=b.tobytes(); open(f'tex/{nm}.webp','wb').write(imgs[nm]); print(nm,len(b)//1024,'KB')
+    x=U8(im)[:,:,::-1]; x=np.dstack([x,(alpha.reshape(S,S)*255).astype(np.uint8)]) if nm=='albedo' else x; ok,b=cv2.imencode('.webp',x,[cv2.IMWRITE_WEBP_QUALITY,101 if nm=='normal' else 92]); imgs[nm]=b.tobytes(); open(f'tex/{nm}.webp','wb').write(imgs[nm]); getattr(foe,'EXTERNAL',False) and open(f'tex/{foe.NAME}_{nm}.webp','wb').write(imgs[nm]); print(nm,len(b)//1024,'KB')
 # ---------------------------------------------------------- glb: the shipped nodes, skin and clips kept, the meshes replaced
 NAME=getattr(foe,'NAME',os.path.basename(os.getcwd())); EXT=getattr(foe,'EXTERNAL',False); MN=getattr(foe,'MESH_NODE',None); M1,M2=getattr(foe,'MATERIALS',('Bones','Shroud')); ALPHA=CLOTH
 g=lambda a:np.stack([a[:,0],a[:,2],-a[:,1]],1).astype('<f4'); w=np.concatenate([o['w'] for o in out]); w[w<.02]=0; top=np.argsort(-w,1)[:,:4]; ww=np.take_along_axis(w,top,1); print('unweighted',(ww.sum(1)<1e-6).sum()); assert (ww.sum(1)>1e-6).all(),'a vertex follows no bone'; ww/=ww.sum(1,keepdims=True); top=np.where(ww>0,top,0)

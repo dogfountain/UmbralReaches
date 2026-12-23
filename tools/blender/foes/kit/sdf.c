@@ -6,6 +6,7 @@ typedef float f;
 // prim: type,op,k,mat, a[3], b[3], ra, rb, r3, rot(pitch) , dir[3], dw  => 18 floats
 #define NP 19
 static inline f dot3(const f*a,const f*b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+static inline f vn(f x,f y,f z);
 static f sd(const f*q,const f*p){
   const f*a=q+4,*b=q+7; int t=(int)q[0];
   if(t==0){ // round cone (cheap: lerped radius along segment)
@@ -22,6 +23,28 @@ static f sd(const f*q,const f*p){
     f k1=sqrtf(x1*x1/(b[0]*b[0]*b[0]*b[0])+y2*y2/(b[1]*b[1]*b[1]*b[1])+z2*z2/(b[2]*b[2]*b[2]*b[2]))+1e-9f;
     return k0*(k0-1)/k1;
   }
+  if(t==3){ // box: centre a, half sizes b, edge radius ra, turned yaw (z) then pitch (x) then rb = roll (y)
+    f x=p[0]-a[0],y=p[1]-a[1],z=p[2]-a[2]; f cy=cosf(q[12]),sy=sinf(q[12]); f x1=cy*x+sy*y,y1=-sy*x+cy*y;
+    f c=cosf(q[13]),s=sinf(q[13]); f y2=c*y1+s*z,z2=-s*y1+c*z; f cr=cosf(q[11]),sr=sinf(q[11]); f x3=cr*x1-sr*z2,z3=sr*x1+cr*z2;
+    f u=fabsf(x3)-b[0]+q[10],v=fabsf(y2)-b[1]+q[10],w=fabsf(z3)-b[2]+q[10]; f m=fmaxf(u,fmaxf(v,w)); f ou=fmaxf(u,0),ov=fmaxf(v,0),ow=fmaxf(w,0);
+    return sqrtf(ou*ou+ov*ov+ow*ow)+fminf(m,0)-q[10];
+  }
+  if(t==4){ // flat-ended cone from a (radius ra) to b (radius rb), edge radius yaw
+    f ba[3]={b[0]-a[0],b[1]-a[1],b[2]-a[2]},pa[3]={p[0]-a[0],p[1]-a[1],p[2]-a[2]}; f e=q[12],ra=q[10]-e,rb=q[11]-e,L=sqrtf(dot3(ba,ba)),y=dot3(pa,ba)/L; f r2=dot3(pa,pa)-y*y,x=sqrtf(r2>0?r2:0); y-=e; L-=2*e;
+    f k2x=rb-ra,k2y=L; f cx=x-fminf(x,y<L*0.5f?ra:rb),cyy=fabsf(y-L*0.5f)-L*0.5f; f tt=((rb-x)*k2x+(L-y)*k2y)/(k2x*k2x+k2y*k2y); tt=tt<0?0:tt>1?1:tt; f dx=x-rb+k2x*tt,dy=y-L+k2y*tt;
+    f sg=(dx<0&&cyy<0)?-1.f:1.f; f d1=cx*cx+cyy*cyy,d2=dx*dx+dy*dy; return sg*sqrtf(d1<d2?d1:d2)-e;
+  }
+  if(t==5){ // rough box: centre a, half sizes b, corner ra, broken surface rb (noise, about 14 lumps a metre * 1/size), yaw about z, pitch about x, roll about y (slot 14); slot 15 bends the x ends inward over what it lies on
+    f x=p[0]-a[0],y=p[1]-a[1],z=p[2]-a[2]; f cy=cosf(q[12]),sy=sinf(q[12]); f x1=cy*x+sy*y,y1=-sy*x+cy*y; f c=cosf(q[13]),s=sinf(q[13]); f y2=c*y1+s*z,z2=-s*y1+c*z; f cr=cosf(q[14]),sr=sinf(q[14]); f x3=cr*x1-sr*z2,z3=sr*x1+cr*z2;
+    f u=x3/b[0]; y2+=q[15]*u*u; f n=q[11]>0?(vn(p[0]*30+a[0]*91,p[1]*30,p[2]*30+a[2]*57)-.5f)*1.4f+(vn(p[0]*75,p[1]*75+a[1]*33,p[2]*75)-.5f)*.7f:0;
+    f d[3]={fabsf(x3)-b[0]+q[10],fabsf(y2)-b[1]+q[10],fabsf(z3)-b[2]+q[10]}; f m=fmaxf(d[0],fmaxf(d[1],d[2])); f o=0; for(int i=0;i<3;i++) if(d[i]>0)o+=d[i]*d[i]; return (sqrtf(o)+(m<0?m:0)-q[10]+q[11]*n)*.88f;
+  }
+  if(t==6){ // hat brim: centre a, reach front, side, back b, half thickness ra, wave rb, yaw, pitch, slots 14 side droop, 15 lift at the back, 16 droop at the front (below 0: a flap turned up)
+    f x=p[0]-a[0],y=p[1]-a[1],z=p[2]-a[2]; f cy=cosf(q[12]),sy=sinf(q[12]); f x1=cy*x+sy*y,y1=-sy*x+cy*y; f c=cosf(q[13]),s=sinf(q[13]); f y2=c*y1+s*z,z2=-s*y1+c*z;
+    f r=sqrtf(x1*x1+y2*y2)+1e-6f,ca=-y2/r,sa=x1/r,c2=ca*ca; f R=ca>0?b[1]+(b[0]-b[1])*c2:b[1]+(b[2]-b[1])*c2; f an=atan2f(sa,ca); R+=(vn(ca*3+7,sa*3+3,1.5f)-.5f)*.040f+(vn(ca*11+7,sa*11+3,4.5f)-.5f)*.016f;
+    f t_=r/R; f t2=t_*t_; f z0=-q[14]*sa*sa*t2*(sa>0?1.25f:.70f)+(ca<0?q[15]*c2*t2:-q[16]*c2*c2*c2*t2)+q[11]*(sinf(3*an+1.1f)*.6f+sinf(5*an-.7f)*.4f)*t2; f th=q[10]*(1+.55f*expf(-(t_-.96f)*(t_-.96f)*260));
+    f dz=fabsf(z2-z0)-th*.55f,dr=r-R+th*.45f; f o1=dz>0?dz:0,o2=dr>0?dr:0,mx=fmaxf(dz,dr); return (sqrtf(o1*o1+o2*o2)+(mx<0?mx:0)-th*.45f)*.72f;
+  }
   // torus: centre a, axis b, major ra, minor rb
   f pa[3]={p[0]-a[0],p[1]-a[1],p[2]-a[2]}; f h=dot3(pa,b); f r2=dot3(pa,pa)-h*h; f r=sqrtf(r2>0?r2:0)-q[10];
   return sqrtf(r*r+h*h)-q[11];
@@ -30,6 +53,10 @@ void bbox(const f*q,f m,f*lo,f*hi){
   int t=(int)q[0]; const f*a=q+4,*b=q+7;
   if(t==0){f r=fmaxf(q[10],q[11])+m; for(int i=0;i<3;i++){lo[i]=fminf(a[i],b[i])-r;hi[i]=fmaxf(a[i],b[i])+r;}}
   else if(t==1){f r=fmaxf(b[0],fmaxf(b[1],b[2]))+m; for(int i=0;i<3;i++){lo[i]=a[i]-r;hi[i]=a[i]+r;}}
+  else if(t==3){f r=sqrtf(dot3(b,b))+m; for(int i=0;i<3;i++){lo[i]=a[i]-r;hi[i]=a[i]+r;}}
+  else if(t==4){f r=fmaxf(q[10],q[11])+m; for(int i=0;i<3;i++){lo[i]=fminf(a[i],b[i])-r;hi[i]=fmaxf(a[i],b[i])+r;}}
+  else if(t==5){f r=sqrtf(dot3(b,b))+fabsf(q[15])+q[11]+m; for(int i=0;i<3;i++){lo[i]=a[i]-r;hi[i]=a[i]+r;}}
+  else if(t==6){f r=fmaxf(b[0],fmaxf(b[1],b[2]))+.06f+m; for(int i=0;i<3;i++){lo[i]=a[i]-r;hi[i]=a[i]+r;}}
   else {f r=q[10]+q[11]+m; for(int i=0;i<3;i++){lo[i]=a[i]-r;hi[i]=a[i]+r;}}
 }
 typedef struct{f o[3],cs;int n[3];int*start;int*list;const f*P;int np;f far;}Cells;
