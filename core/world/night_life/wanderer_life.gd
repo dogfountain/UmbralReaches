@@ -13,6 +13,8 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
+
 const WARM_RANGE := 5.0
 
 var _player: CharacterBody3D
@@ -52,7 +54,7 @@ func _find() -> void:
 	_halo.set_meta("light_class", "player_orb")
 	_halo.visible = false
 	_halo.position = Vector3(-0.3, 1.2, -0.2)
-	_player.add_child(_halo)
+	(_rig as Node3D if _rig != null else _player as Node3D).add_child(_halo)      # (on the body that turns: the root never does)
 
 
 func _process(delta: float) -> void:
@@ -65,8 +67,7 @@ func _process(delta: float) -> void:
 	if not Reg.enabled or _rig == null:
 		return
 	_context(delta)
-	var moving := _player.velocity.length() > 0.5 or not _player.is_on_floor() or get_tree().paused
-	if moving:
+	if _player.velocity.length() > 0.5 or not _player.is_on_floor() or get_tree().paused or _taken_up():
 		_still = 0.0
 		return
 	_still += delta
@@ -83,6 +84,16 @@ func _process(delta: float) -> void:
 	if _still >= 9.0 and _next_moth <= 0.0:
 		_next_moth = randf_range(13.0, 19.0)
 		_rig.cast_pose(&"reach")
+
+
+## His hands are his own: not in a cast or a gesture, a talk or a scene (the input is locked), a fight or the saddle.
+func _taken_up() -> bool:
+	var p := _player as Player
+	return _rig._cast_t >= 0.0 or _rig.charge > 0.0 or _rig._gesture_t >= 0.0 or _rig.ride > 0.0 \
+			or (p != null and (p.skills_locked() or p._combat_t > 0.0 or Player.boss_fight_active(get_tree()))) or _foe_near
+
+
+var _foe_near := false                 ## a waking foe within 14 m (looked at with the rest of _context)
 
 
 ## The nearest lit fire within reach, or INF.
@@ -115,7 +126,12 @@ func _context(delta: float) -> void:
 		var best := 25.0 * 25.0
 		var look_at := Vector3.INF
 		var look_d := 80.0 * 80.0
-		var fwd := -_player.global_basis.z
+		var fwd := -_rig.global_basis.z
+		_foe_near = false
+		for f: Node3D in FoeIndex.around(get_tree(), pp, 14.0):
+			if f is Enemy and (f as Enemy).is_alive() and f.global_position.distance_to(pp) < 14.0 and f.can_process():
+				_foe_near = true
+				break
 		for i in Reg.size():
 			if Reg.on[i] == 0 or int(Reg.kind[i]) == Reg.Kind.COLD:
 				continue
