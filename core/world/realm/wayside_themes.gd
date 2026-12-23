@@ -158,7 +158,7 @@ const TOWNS := [
 ## The named places each region keeps: a discovery (its name and line show on the first visit), a writing at it
 ## (wayside_texts.gd id, its carrier picked from the kind), a box sometimes. Matched to a planned place of one of
 ## `kinds` in the region (the nearest to `near` when given); unmatched ones are left out of the night. `so`: how its line and its
-## writing say it stands (realm_wayside.gd _make_so).
+## writing say it stands (wayside_names.gd make_so).
 const NAMED := {
 	"greyfell": [
 		{"id": "gf_muster", "name": "The Muster Stones", "line": "the garrison was counted here every dawn", "kinds": ["circle", "stones"], "lore": "wy_gf_muster", "box": true},

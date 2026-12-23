@@ -8,6 +8,7 @@ extends RefCounted
 ##   halt      where a patrol rests: the fire, two seats, a bedroll, a store
 ##   den       the beasts' (mites, crawlers, burrowers, leapers, gaunts, spitters): a den of branches and ribs, a second for a big pack
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
+##   cold      a camp no one stands at any more: its spit over dead coals, a log, a bedroll left behind (a den and a vigil stand as they were)
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
 ## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (flames and halos with no light, its
 ## props baked into one mesh a material: _merge_props, solid to the wanderer and his bolts: _solids), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
@@ -60,7 +61,7 @@ var _prop_draws := 0                    ## the props' draws over every kit (afte
 var _fire_batches := 0                  ## the fires' batches over every kit (KitBatches.batch_ranged_fires)
 
 
-## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3]}] (EnemySpawner._camp_view)
+## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3], empty: bool}] (EnemySpawner._camp_view)
 static func build(host: Node3D, camps: Array) -> void:
 	var cd := new()
 	await cd._run(host, camps)
@@ -161,8 +162,8 @@ static func _add_fires(out: Array, kind: String, card: QuadMesh, mat: Material, 
 		out.append([kind, card, mat, gx * xf, c])
 
 
-## The props' bodies (prop_solids.gd: each model's own -colonly, else a box of it; on PROPS, which stops the wanderer, his horse and
-## the bolts and never a foe: the camps' nav is baked before they are dressed). The spit is its frame, not its model's box: that one
+## The props' bodies (prop_solids.gd: each model's own -colonly, else a box of it): they stop the wanderer, his horse, the bolts and the
+## foes, who feel their way round them (the camps' nav is baked before they are dressed). The spit is its frame, not its model's box: that one
 ## stood 2 m square round the fire.
 func _solids(host: Node3D, props: Array) -> void:
 	var by_file := {}
@@ -300,10 +301,12 @@ func _dress(c: Dictionary) -> bool:
 		style = "den"
 	elif not route.is_empty():
 		style = "halt"
+	if bool(c.get("empty", false)) and not style in ["den", "vigil"]:
+		style = "cold"
 	var fwd := _toward_way(ctr)
 	var fa := fwd.angle()
 	var fire := ctr
-	if style in ["bivouac", "post", "halt"]:
+	if style in ["bivouac", "post", "halt", "cold"]:
 		fire = _hearth(ctr)
 		if is_nan(fire.x):                                      # no dry, flat, free ground for a fire within 5 m (a mere, a reed bed): nothing is built, a lone crate would be the scatter again
 			_skipped += 1
@@ -321,6 +324,10 @@ func _dress(c: Dictionary) -> bool:
 				_one("camp_log.glb", fire, fa + PI + a, 2.0, 0.8, false, true)
 			_one("camp_bedroll.glb", fire, fa + PI, 3.4, 0.7, true)
 			_store(fire, fa + PI + 1.1, 5.2, 2)
+		"cold":
+			_fire(fire, false)
+			_one("camp_log.glb", fire, fa + PI + 1.9, 2.0, 0.8, false, true)
+			_one("camp_bedroll.glb", fire, fa + PI, 3.4, 0.7, true)
 		"den":
 			var base_a := fa + PI
 			_one("camp_den.glb", fire, base_a + _rng.randf_range(-0.3, 0.3), 4.6, 1.6, true)
@@ -417,7 +424,7 @@ func _fire(f0: Vector2, flames: bool) -> void:
 	var g: float = chk.g
 	_place("camp_spit.glb", f, yaw, 1.2, chk)
 	var k := _kit(f)
-	k.kit.box("coals", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0)
+	k.kit.box("coals" if flames else "dark", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0 if flames else 0.35)
 	if flames:
 		k.fire(Vector3(f.x, g + 0.1, f.y), 0.5, 0.0, false)
 		_fires += 1

@@ -181,10 +181,15 @@ static func _buried(at: Vector3, r: float, h: float) -> bool:
 	q.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (h + 0.35) * 0.5)
 	q.collision_mask = Layers.WORLD | Layers.PROPS
 	for hit: Dictionary in _space.intersect_shape(q, 16):
-		if not String((hit.collider as Node).name).begins_with("Terrain"):
+		if _built(hit.collider):
 			return true
 	var down := _ray(at + Vector3.UP * h, at + Vector3.UP * 0.35)
-	return not down.is_empty() and not String((down.collider as Node).name).begins_with("Terrain")
+	return not down.is_empty() and _built(down.collider)
+
+
+## Something that stands there: not the land, nor a body that walks (folk and horses are on PROPS too).
+static func _built(n: Object) -> bool:
+	return n is StaticBody3D and not String((n as Node).name).begins_with("Terrain")
 
 
 static func _open(p: Vector2, wall := false) -> bool:
@@ -370,7 +375,7 @@ static func _pillar(lamp: Node3D, r: float, h: float) -> void:
 	h *= k
 	var body := StaticBody3D.new()
 	body.name = "Solid"
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
