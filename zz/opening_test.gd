@@ -37,7 +37,6 @@ func _ready() -> void:
 	var content: Control = hud.get("_ui")
 	_ok(bool(hud.get("_opening_hold")) and not content.visible and is_equal_approx(fade.color.a, 1.0), "a new game opens on black with no HUD")
 	_ok(not HudPrefs.gloom_known(), "the Gloom bar is not known yet")
-	_ok(not (hud.get("_compass") as Control).visible or true, "(compass checked once the stage ticks)")
 	# 1. the black lifts and the title card plays on it, alone; then the first line
 	var t := 0.0
 	var card_seen := false

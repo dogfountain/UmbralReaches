@@ -125,7 +125,7 @@ func _run() -> void:
 	ok(String(h.call("take_path", "w_feet")) == "", "Light Feet remembered")
 	ok(is_equal_approx(p.walk_speed, base_walk * 1.05), "Light Feet: walk %.2f -> %.2f" % [base_walk, p.walk_speed])
 	ok(String(h.call("take_path", "r_will")) == "" and is_equal_approx(float(DB.live.power), 1.05 + _level_power()), "Splinter of Sky: power %.2f (%.2f from the level)" % [float(DB.live.power), _level_power()])
-	ok(p.skills().slots[0].get_script() != p.skills().slots[0].get_script().get_base_script() or true, "skills tuned")
+	ok(String((p.skills().slots[0].get_script() as Script).resource_path).contains("life/progression/skills/"), "skills tuned")
 	ok(int(h.call("free_points")) == free - 3, "three points spent")
 	ok(String(h.call("why_not_unremember", false)) == "Only at Hearthward's fire.", "Unremember only at home")
 	Travel.give("grave_ash", 200, false)

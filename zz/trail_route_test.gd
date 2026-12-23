@@ -92,7 +92,7 @@ func _probe(label: String, from: Vector3, foot: Vector3) -> int:
 	if rp.size() < 2:
 		print("ROUTE %s: none (%.0f m straight)" % [label, Vector2(foot.x - from.x, foot.z - from.z).length()])
 		tr.queue_free()
-		return 0
+		return 1                       # a place with no route at all is the worst failure, not a pass
 	var total := rs[rs.size() - 1]
 	if not r.is_empty():
 		var wp: PackedVector2Array = r.pts

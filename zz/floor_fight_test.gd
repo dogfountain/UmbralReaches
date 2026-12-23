@@ -9,7 +9,7 @@ const MIN_GAP := 0.02
 const STEP := 0.5
 const BAND := 0.35            ## a surface within this of the site's floor counts as that site's floor
 const MAX_LIST := 80
-const BURIED := 0.02         ## terrain this far over a floor or less is the ground fighting it
+const BURIED := TerrainStamp.SETTLE_BURIED   ## ground up to this far over a floor is a fault settle should have fixed (deeper: a cellar, a sunk boathouse)
 const SEAM := 20             ## fewer overlapping samples than this (5 m2) is a seam or a decal, a warning; more is a floor
 const COPLANAR := 0.012       ## two walkable tops this close, from different bodies, z-fight
 
@@ -140,7 +140,7 @@ func _run() -> int:
 					continue        # no ground here, or no floor surface at this site's height
 				n_floor += 1
 				var gap: float = float(pr[1]) - float(pr[0])
-				if gap < MIN_GAP and -gap <= BURIED:     # deeper is a floor in the hillside (settle leaves it), not a fight
+				if gap < MIN_GAP and -gap <= BURIED:     # deeper is a floor in the hillside (settle leaves it)
 					n_bad += 1
 					if -gap > worst:
 						worst = -gap
