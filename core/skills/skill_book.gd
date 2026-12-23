@@ -12,6 +12,7 @@ const CAST_ROOT := 0.3           ## ... and during a rooted cast's grace
 const HARD_HIT := 20.0           ## r33: a blow of this many Wounds (after the guard) interrupts a cast
 const PUSHBACK := 0.3            ## a lighter blow sets the cast back this much
 const LOCKOUT := 1.5             ## an interrupted spell's slot is locked this long
+const MISS_CD := 1.0             ## the recovery of a spell thrown at nothing (the Tether, the Storm)
 const SPENDERS: Array[StringName] = [&"lance", &"nova"]
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Access := preload("res://ui/access.gd")
@@ -51,13 +52,15 @@ var boost_until := 0.0           ## Lantern Ward II: until this game time (s, Pl
 var last_overcharge := 0.0       ## a CHARGE release: seconds it was held past full (the Lance's Perfect)
 var combat: Node                 ## r33: CombatState (statuses, crits, Resonance, Rift Surge, target)
 var cast_power := 1.0            ## r33: set while a spell's cast() runs: spender + Surge damage multiplier
-var cast_spent := 0              ## r33: Resonance the running cast() spends (Lance: Ember Scar x2 at 3+)
+var cast_spent := 0              ## r33: Resonance the running cast() spends (Lance: Ember Scar x2 at RES_BIG)
 var cast_surged := false         ## r33: the running cast() spends a Rift Surge
+var cast_missed := false         ## the running cast() found nothing to strike and says so: MISS_CD, and no Gloom
 var _cd_total := PackedFloat32Array()
 var _lock := 0.0
 var _casting := -1
 var _cast_t := 0.0
 var _cast_total := 0.0
+var _least := PackedFloat64Array() ## per slot: the game time before which nothing readies it (Skill.min_recovery)
 var _buf := PackedFloat32Array()  ## per slot: seconds a refused press is still held (PRESS_BUFFER)
 
 
@@ -74,6 +77,7 @@ func _ready() -> void:
 	_deny_why.resize(n)
 	_deny_why.fill("")
 	_cd_total.resize(n)
+	_least.resize(n)
 	_buf.resize(n)
 	combat = CombatState.new()
 	combat.name = "Combat"
@@ -94,11 +98,14 @@ func _physics_process(delta: float) -> void:
 	_lock = maxf(0.0, _lock - delta)
 	var boosted := boost_until > (player.now() if player != null else Time.get_ticks_msec() * 0.001)      # the game clock (Player.now(): slowed and paused with the world; WAN-19), as ward_aura.gd writes it
 	for i in slots.size():
-		_cd[i] = maxf(0.0, _cd[i] - delta * (BOOST if boosted and slots[i].id != &"ward" else 1.0))
+		_cd[i] = _held(i, _cd[i] - delta * (BOOST if boosted and slots[i].id != &"ward" else 1.0))
 		_flash[i] = maxf(0.0, _flash[i] - delta * 3.0)
 		_deny[i] = maxf(0.0, _deny[i] - delta * 2.5)
 	if _swallow and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		_swallow = false
+	if player != null and _charging >= 0 and player._step_t > 0.0 and not player._hollowing and not player.input_locked:
+		_hold_presses(delta)                    # a Rift Step answers a tell mid-charge: the Lance waits in the staff for the tenth of a second it takes
+		return
 	if player == null or player.skills_locked():
 		_cancel_charge()
 		_stop_cast(&"cancel", "broken off")
@@ -122,7 +129,7 @@ func _physics_process(delta: float) -> void:
 			continue                     # r31: a foe in your face takes the staff, not a bolt (StaffArts)
 		match s.trigger:
 			Skill.Trigger.PRESS:
-				if Input.is_action_just_pressed(s.action):
+				if InputSetup.just(s.action):
 					press(i)
 			Skill.Trigger.HOLD_REPEAT:
 				if Input.is_action_pressed(s.action) and _charging < 0 and _casting < 0:
@@ -191,7 +198,7 @@ func _tick_charge(i: int, s: Skill, delta: float) -> void:
 			Events.cast_stopped.emit(s.id, &"done")
 			try_cast(i, c, false, true)      # the charge was the commitment: the release goes off at once
 		return
-	if _charging < 0 and Input.is_action_just_pressed(s.action):
+	if _charging < 0 and InputSetup.just(s.action):
 		press(i)
 
 
@@ -234,30 +241,34 @@ func try_cast(i: int, charge: float, quiet: bool, _released := false) -> bool:
 		if not quiet:
 			_refuse(i, why)
 		return false
-	# r33: a spender spends every Resonance stack; a Rift Surge empowers the spell that uses it
-	var spender := SPENDERS.has(s.id)
-	var me: Node = player
-	var spent: int = combat.stacks(me, &"resonance") if spender and combat else 0
-	var surged: bool = combat != null and surge_fits(s) and combat.has(me, &"surge")
+	# r33: a spender spends Resonance (spends()); a Rift Surge empowers the spell that uses it
+	var surged: bool = combat != null and surge_fits(s) and combat.has(player, &"surge")
+	if surged and s.trigger == Skill.Trigger.CHARGE:
+		charge = 1.0
+	var spent := spends(s, combat.stacks(player, &"resonance"), charge) if combat else 0
+	cast_missed = false
 	cast_spent = spent
 	cast_surged = surged
 	cast_power = 1.0 + CombatState.RES_PER * float(spent)
 	if surged and s.id == &"lance":
 		cast_power *= CombatState.SURGE_LANCE
-	var ok := s.cast(self, 1.0 if surged and s.trigger == Skill.Trigger.CHARGE else charge)
+	var ok := s.cast(self, charge)
 	cast_power = 1.0
 	cast_spent = 0
 	cast_surged = false
 	if not ok:
 		return false
 	_cd[i] = maxf(s.cooldown * (HEAT_SLOW if s.trigger == Skill.Trigger.HOLD_REPEAT and is_hot() else 1.0), s.min_recovery(self))
-	var door := _door_kept(s)
+	var door := not cast_missed and _door_kept(s)
 	if door:
 		_cd[i] = maxf(_cd[i] * 0.5, s.min_recovery(self))
+	if cast_missed:
+		_cd[i] = minf(_cd[i], MISS_CD)
 	_cd_total[i] = _cd[i]
+	_least[i] = player.now() + minf(s.min_recovery(self), _cd[i])
 	_flash[i] = 1.0
 	_buf[i] = 0.0
-	if s.gloom_cost > 0.0 and not door:
+	if s.gloom_cost > 0.0 and not door and not cast_missed:
 		player.add_gloom(s.gloom_cost * (ARENA_GLOOM if player.in_boss_fight() else 1.0))
 	if combat:
 		_spend(s, spent, surged)
@@ -315,7 +326,7 @@ func _hold_presses(delta: float) -> void:
 		return
 	for i in slots.size():
 		var s := slots[i]
-		if s != null and s.trigger == Skill.Trigger.PRESS and InputMap.has_action(s.action) and Input.is_action_just_pressed(s.action):
+		if s != null and s.trigger == Skill.Trigger.PRESS and InputMap.has_action(s.action) and InputSetup.just(s.action):
 			_buf[i] = ARTS_BUFFER
 
 
@@ -338,6 +349,7 @@ func _tick_buffer(delta: float) -> void:
 ## Every spell ready again (the loading screen's warm-up casts each one once, then clears them).
 func reset_cooldowns() -> void:
 	_cd.fill(0.0)
+	_least.fill(0.0)
 
 
 func cancel_lock() -> void:
@@ -449,44 +461,27 @@ func surge_fits(s: Skill) -> bool:
 	return s != null and (s.id == &"lance" or s.id == &"nova" or s.cast_time > 0.0)
 
 
+## Of `held` Resonance stacks, those `s` spends: the Nova all of them, the Lance as many as its charge `c` is worth.
+static func spends(s: Skill, held: int, c: float) -> int:
+	if not SPENDERS.has(s.id):
+		return 0
+	return mini(held, maxi(1, ceili(c * CombatState.RES_MAX))) if s.trigger == Skill.Trigger.CHARGE else held
+
+
 ## After a spell went off: the spender's Resonance, the Surge, the Nova's resonant burst.
 func _spend(s: Skill, spent: int, surged: bool) -> void:
 	if surged:
 		combat.consume(player, &"surge")
+	if not SPENDERS.has(s.id):
+		return
 	if spent > 0:
-		combat.consume(player, &"resonance")
-		var closed := minf(CombatState.RES_MEND * float(spent), maxf(0.0, player.wounds))
-		player.mend(CombatState.RES_MEND * float(spent))     # spent Resonance mends Wounds
-		_heat_hold = 0.0                                  # spending vents the staff's heat
-		var breath := 0.0
-		if spent >= 3:
-			var st: Node = player.stamina() if player.has_method("stamina") else null
-			if st != null:
-				breath = CombatState.RES_BREATH * float(spent)
-				st.refund(breath)
-		var word := "RESONANCE x%d" % spent if spent >= 3 else ""
-		var gain := ""                                   # under the word, a line of its own: one long line ran off the screen
-		if closed > 0.0:
-			gain = "mends %s" % _num(closed)
-		if breath > 0.0:
-			gain += ("  " if gain != "" else "") + "breath %s" % _num(breath)
-		if gain != "":
-			word += ("\n" if word != "" else "") + gain
-		if word != "" and player.is_inside_tree():
-			# beside the wanderer on the screen's left, small and muted: centred at the shoulder it sat big and pink over the
-			# foe for its whole life (combat V1/warden_s41; 19 Nov, the visual pass)
-			var side := Vector3.ZERO
-			var cam := player.get_viewport().get_camera_3d()
-			if cam != null:
-				side = -cam.global_basis.x * 0.9
-			HitText.pop(player.global_position + Vector3.UP * 1.6 + side, word, Color(0.92, 0.66, 1.55), false)
-	if s.id == &"nova":
+		combat.consume(player, &"resonance", spent)
+	if spent >= CombatState.RES_BIG:
+		_heat_hold = 0.0                                  # a big spend vents the staff's heat
+	combat.owe(spent)                                     # it mends when it strikes (CombatState._pay)
+	if s.id == &"nova" and s.get("bursts_later") != true:     # (an Implosion's goes with its ring, when they are in)
 		var r: float = float(s.call("radius")) if s.has_method("radius") else SkillNova.RADIUS
 		combat.nova_burst(r, spent, surged)
-
-
-static func _num(v: float) -> String:
-	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
 
 
 ## Put `s` in slot `i` (the Kindling's loadout): it listens to the slot's key. A new spell in the
@@ -499,6 +494,7 @@ func set_slot(i: int, s: Skill) -> void:
 	s.action = SLOT_ACTIONS[i] if i < SLOT_ACTIONS.size() else s.action
 	if not same:
 		_cd[i] = 0.0
+		_least[i] = 0.0
 		if _charging == i:
 			_cancel_charge()
 		if _casting == i:
@@ -508,7 +504,12 @@ func set_slot(i: int, s: Skill) -> void:
 ## Take `secs` off slot `i`'s recovery (The Count, combos).
 func refund(i: int, secs: float) -> void:
 	if i >= 0 and i < _cd.size():
-		_cd[i] = maxf(0.0, _cd[i] - secs)
+		_cd[i] = _held(i, _cd[i] - secs)
+
+
+## Slot `i`'s recovery at `left` seconds, no sooner than its spell allows, whatever hurries it (a refund, a ward's light).
+func _held(i: int, left: float) -> float:
+	return maxf(0.0, maxf(left, _least[i] - player.now()) if player != null else left)
 
 
 func slot_of(id: StringName) -> int:
