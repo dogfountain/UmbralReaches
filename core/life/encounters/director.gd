@@ -173,6 +173,7 @@ func setup(world: Node3D) -> void:
 	guardians.refresh_sites()
 	_plan_ambushes()
 	_place_posts()
+	Events.quest_changed.connect(_on_quest)
 	ready_done = true
 	print("ENCOUNTERS ready: ng %d, depth %d, %d ambush sites, %d elites (%s), %d posts" % [ng(), Tiers.night_depth(),
 		ambushes.size(), haunts.size(), ", ".join(haunts.keys()), posts.size()])
@@ -597,6 +598,17 @@ func _place_elites() -> void:
 ## Put down, or (Hobb) let in at his mother's door and never on the road again.
 func slain(id: String) -> bool:
 	return (state.slain as Dictionary).has(id) or (id == "hobb" and (load("res://core/story/quest_book.gd") as GDScript).pick("three_knocks") == "open")
+
+
+## Hobb let in by his mother's fire is gone from the road, also where he already stood waiting on it.
+func _on_quest(id: String, _step: int, _done: bool) -> void:
+	if id != "three_knocks" or not slain("hobb"):
+		return
+	var h: Variant = elite_nodes.get("hobb")
+	if h != null and is_instance_valid(h) and (h as Enemy).is_alive():
+		_unmake(h as Enemy, false)
+		_unmake_summons("hobb")
+		elite_nodes.erase("hobb")
 
 
 func _elite_tick(pos: Vector3, may_build := true) -> void:
