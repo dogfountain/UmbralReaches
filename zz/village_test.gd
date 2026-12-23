@@ -23,6 +23,7 @@ const VState := preload("res://core/life/village/village_state.gd")
 const TalkDB := preload("res://core/life/village/village_talk_db.gd")
 const Props := preload("res://core/life/village/village_props.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const VillagerScript := preload("res://core/life/village/villager.gd")
 
 var fails := 0
 var t := 0.0
@@ -272,7 +273,9 @@ func _sample(vs: Dictionary) -> void:
 				var under := village.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p - Vector3.UP * 2.0, 0xFFFF, ex))
 				print("    off floor: %s at %s (floor %.2f; under the feet %s)" % [vid2, p, fy, String((under.collider as Node).get_path()) + " y %.2f" % (under.position as Vector3).y if under else "nothing"])
 		# (30 Nov) a wall or a prop: people passing (a walking folk figure, another villager) are not that
-		if String(v.get("state")) == "walk" and not bool(nav.call("clear", Vector3(p.x, fy, p.z), true)):
+		# walking or standing (on a seat or the knees she is at her prop by design)
+		var low := String(v.get("state")) == "act" and String(v.get("act")) in VillagerScript.LOW
+		if not low and not bool(nav.call("clear", Vector3(p.x, fy, p.z), true)):
 			bad_clear += 1
 			if bad_clear < 6:
 				print("    in a wall or prop: %s at %s (goal %s), in %s; path %s at %d" % [vid2, p, (v.call("info") as Dictionary).get("goal", ""), String(nav.get("blocker")), str(v.get("path")), int(v.get("path_i"))])

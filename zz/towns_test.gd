@@ -17,6 +17,8 @@ const Chains := preload("res://core/story/quest_chains.gd")
 const Shop := preload("res://core/life/village/village_shop.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const Footing := preload("res://core/world/footing.gd")
+const Kit := preload("res://core/world/realm/south_marches_kit.gd")
+const FLOAT_MAX := 0.1
 
 var fails := 0
 var t := 0.0
@@ -94,9 +96,13 @@ func _pieces() -> void:
 			continue
 		var xf: Transform3D = p.xf
 		var g := Footing.terrain_y(space, xf.origin.x, xf.origin.z, RealmLayout.ground(space, xf.origin.x, xf.origin.z))
-		# a building's plinth and a wall's footing go well under its origin; a small thing must touch
-		if xf.origin.y > g + (0.25 if kind in props else 0.6):      # (0.25: a pole's foot in a mere's bed, under the reeds)
-			floating.append("%s at %s (ground %.2f)" % [kind, xf.origin, g])
+		# every point of the footing, not the origin alone: a corner over a slope hangs while the middle stands
+		for v: Vector3 in Footing.base_points(Kit.mesh(Plan.GLB, kind)):
+			var w := xf * v
+			var gw := Footing.terrain_y(space, w.x, w.z, w.y)
+			if w.y > gw + (0.25 if kind in props else FLOAT_MAX):   # (0.25: a pole's foot in a mere's bed, under the reeds)
+				floating.append("%s at %s (footing %.2f over the ground at %s)" % [kind, xf.origin, w.y - gw, w])
+				break
 		if xf.origin.y < g - 2.6:
 			sunk.append("%s at %s (ground %.2f)" % [kind, xf.origin, g])
 	ok(floating.is_empty(), "no building stands over its ground %s" % [floating])

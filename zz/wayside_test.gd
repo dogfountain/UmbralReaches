@@ -98,7 +98,7 @@ func _ground(plan: Array) -> void:
 		if not wet and Land.in_water(a.x, a.z):
 			bad.append("%s %s in the water" % [v.kind, v.id])
 		var g := Footing.terrain_y(space, a.x, a.z, a.y)          # (the terrain itself: the place stands on its own middle)
-		if absf(g - a.y) > 0.8:
+		if (not wet and a.y - g > 0.1) or g - a.y > 0.8:
 			bad.append("%s %s floats or sinks %.2f m" % [v.kind, v.id, a.y - g])
 		for r: Rect2 in v.feet:
 			if RealmLayout.path_dist(r.get_center()) < maxf(r.size.x, r.size.y) * 0.5 + 0.3 and v.kind != "milestone":
