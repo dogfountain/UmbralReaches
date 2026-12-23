@@ -166,7 +166,10 @@ func _add(key: String, w: Array) -> void:
 	holder.global_position = at
 	var prop := String(d.get("prop", ""))
 	if prop != "":
-		QProps.make(holder, "Look", prop, Transform3D(Basis(Vector3.UP, float(hash(key) % 628) * 0.01), at))
+		if kind == "thing" and bool(w[2]):
+			prop = String(QProps.DONE.get(prop, prop))        # its lamp lit, its stones raised
+		# (turned by its place: the stone a later step comes back to stands as it stood)
+		QProps.make(holder, "Look", prop, Transform3D(Basis(Vector3.UP, float(hash(Vector2i(roundi(at.x * 4.0), roundi(at.z * 4.0))) % 628) * 0.01), at))
 	if kind != "leave" and not bool(w[2]):
 		QProps.glint(holder, true)
 	holder.set_meta("lit", str(w[2]))

@@ -102,7 +102,7 @@ const SPIRE_LAMPS := {"name": "A Lamp on the Spire", "giver": "fennick", "where"
 	"alt": {"burning": {4: "Tell Old Fennick the lamp is burning"}, "out": {4: "Tell Old Fennick the lamp is out"}},
 	"reward": {"ash": 14},
 	"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 2}],
-	"leaves": {"burning": {"at": Vector2(-78.0, -168.9), "prop": "lantern_lit"}, "out": {"at": Vector2(-78.0, -168.9), "prop": "lantern"}},
+	"leaves": {"burning": {"at": Vector2(-78.0, -168.9), "prop": "lantern_lit"}, "out": {"at": Vector2(-78.0, -168.9), "prop": "lantern_cold"}},
 	"outcome": {"burning": "Fennick listened with his eyes shut. \"Burning,\" he said, and went out to the green's edge with his pole and stood looking north until his own lamp guttered. The Spire is too far to see from there. He looked anyway.",
 		"out": "Fennick listened with his eyes shut. \"Out,\" he said. \"It would be.\" He lit the next lamp on his round from his own pole and did not look north."}}
 

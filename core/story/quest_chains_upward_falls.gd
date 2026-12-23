@@ -24,6 +24,6 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wf_gauge": {"quest": "wf_upward", "step": 1, "near": Vector2(-307.2, -32.0), "kind": "mark", "name": "the hydrographers' gauge", "verb": "Take",
+	"wf_gauge": {"quest": "wf_upward", "step": 1, "near": Vector2(-307.2, -32.0), "kind": "gauge", "name": "the hydrographers' gauge", "verb": "Take",
 		"say": "A brass staff scored in hands and fingers, laid in the shallows below the weir as if set down for a moment. The top mark reads WATER, and under it, in a surveyor's cramped hand: NOT FALLING. RISING. DO NOT CHART."},
 }

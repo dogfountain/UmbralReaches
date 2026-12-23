@@ -67,7 +67,7 @@ func _stand_posts() -> void:
 	var pts: Array = step.get("posts", [])
 	for i in pts.size():
 		var xz: Vector2 = pts[i]
-		var at: Vector3 = VerbWorld.spots.get(post_key(quest, Book.step(quest), i), Vector3(xz.x, RealmLayout.macro_height(xz.x, xz.y), xz.y))
+		var at: Vector3 = VerbWorld.spots.get(post_key(quest, Book.step(quest), i), Vector3(xz.x, RealmLayout.land_y(xz.x, xz.y), xz.y))
 		var holder := Node3D.new()
 		holder.name = "LampPost%d" % i
 		add_child(holder)
@@ -80,7 +80,7 @@ func _dress_post(i: int, lit: bool) -> void:
 	var holder := _posts[i]
 	for c in holder.get_children():
 		c.queue_free()
-	QProps.make(holder, "Lamp", "lantern_lit" if lit else "lantern", Transform3D(Basis.IDENTITY, holder.global_position))
+	QProps.make(holder, "Lamp", "lantern_lit" if lit else "lantern_cold", Transform3D(Basis.IDENTITY, holder.global_position))
 
 
 ## The key a post's floor is found under (VerbWorld.prepare).
