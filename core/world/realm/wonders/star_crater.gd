@@ -73,6 +73,7 @@ func _run(root: Node) -> void:
 	# flora and camps keep out; the land is NOT cut (1 Dec): cut to g0 + 0.05 (the stamp runs after the wonders) it sliced the pans'
 	# dunes and the west hill's foot flat under a sheet laid on the land as it was, which then stood off the ground as a lip
 	WorldLanes.register_site("star_crater_ground", Rect2(233.0, 176.5, 58.0, 60.0), g0 + 0.05, g0 + 60.0)
+	WorldLanes.register_zone("star_crater_glass", C, 28.5, g0 + 0.05, g0 + 60.0)      # (the rect is not centred on the crater: its glass reaches 3.5 m past the east side)
 	_stand_ins(root)
 	await root.get_tree().physics_frame
 	var glass := _glass()
@@ -148,14 +149,13 @@ func _surface(x: float, z: float) -> float:
 	# on a flat base out to r 14 and on the ground by ray beyond (clamped to 2.5 m), and then the terrain stamp, which runs after
 	# the wonders, cut the whole site rect flat to the centre's level: the pans' dunes (0.5-1.4 m) and the west hill's foot
 	# (3-6 m) sliced away under the skirt, which stood off the salt as a wavy lip with a hard seam. Now the site does not cut
-	# (_run), only the terrace (r 14, + 4 m falloff) levels the ground under the bowl, and from the floor's edge the sheet rides
+	# (_run), only the terrace (r 14, + 4 m falloff) levels the ground under the bowl, and past the terrace the sheet rides
 	# the land (RealmLand: the ground as it stays out there, no rock or roof in the way), never under it: the rim rises off it,
 	# the skirt comes down onto it tangentially by r 19.5 (_profile), lies 5 cm over it out to r 27 while the shader breaks it
 	# into flakes and salt (GLASS), and only past r 27, where nothing is drawn, drops under.
 	var land := RealmLand.height_at(x, z) + 0.05
-	var base := lerpf(g0 + 0.06, land, smoothstep(FLOOR_R, 13.0, r))
-	if r > FLOOR_R:
-		base = maxf(base, land)
+	# (inside the terrace the ground IS g0: riding the land there, the sheet stepped up a metre over mounds that are cut away)
+	var base := maxf(lerpf(g0 + 0.06, land, smoothstep(13.0, 17.0, r)), lerpf(g0 + 0.06, land, smoothstep(14.0, 18.0, r)))
 	base -= 0.4 * smoothstep(27.0, 28.5, r)
 	return base + _profile(x, z)
 
@@ -379,7 +379,18 @@ func _put(file: String, node: String, xf: Transform3D, mat: Material, label: Str
 	host.add_child(mi)
 	_far(file, node, mi, mat)
 	if solid:
-		var sh := _hull(file, node, sy)
+		# a cluster and a ray are many points: their own faces (one hull held only the main spire, and he walked through the rest)
+		var sh: Shape3D = null
+		if label.begins_with("shard_great") or label.begins_with("shard_ray"):
+			var tri := ConcavePolygonShape3D.new()
+			tri.backface_collision = true
+			tri.set_faces(mesh.get_faces())
+			sh = tri
+			if label.begins_with("shard_ray"):                    # it lies far outside the glass: ground of its own
+				var over := (xf * bb).abs()
+				WorldLanes.register_site("star_crater_" + label, Rect2(over.position.x, over.position.z, over.size.x, over.size.z).grow(0.5), over.position.y, over.end.y + 60.0)
+		else:
+			sh = _hull(file, node, sy)
 		if sh != null:
 			var body := StaticBody3D.new()
 			body.name = mi.name + "_Body"

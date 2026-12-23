@@ -67,10 +67,11 @@ func _build(root: Node) -> void:
 	host.name = "RealmSkyChain"
 	root.add_child(host)
 	_sites()
-	await _collect_instances(root)
-	_stand_ins(root)
-	await root.get_tree().physics_frame
-	_audit_footprint()
+	if OS.get_cmdline_user_args().has("--wonder-audit"):      # what the chain's masses touch: a printed line, and seconds of every load
+		await _collect_instances(root)
+		_stand_ins(root)
+		await root.get_tree().physics_frame
+		_audit_footprint()
 	_model()
 	_crag()
 	_collision()
@@ -377,6 +378,7 @@ func _collision() -> void:
 	var zout := zs - 0.9
 	var base := -2.0
 	_box(Vector3(xs, base, zn), Vector3(x1, deck - 0.03, zw))                  # the court and its mass
+	_box(Vector3(xs, base, zn - 1.2), Vector3(x1, deck + 14.0, zn - 0.05))     # the hewn face behind it (open, he walked through it into the crag's hollow)
 	_box(Vector3(xt, base, zw), Vector3(x1, deck - 0.03, zout))                # the landing
 	_box(Vector3(xs, base, zw), Vector3(xt, deck, zin))                        # the stair's north wall
 	for s: Dictionary in geo.segs:
@@ -399,14 +401,15 @@ func _collision() -> void:
 		x = xb
 	_box(Vector3(xs, deck, zw - 0.55), Vector3(xt, deck + 1.0, zw - 0.05))      # the parapet over the stair
 	_box(Vector3(x1 - 0.5, deck, zw), Vector3(x1, deck + 1.0, zout))            # the landing's east rail
-	# the ribs: three boxes each, wide and deep at the foot
+	# the ribs, in six steps that follow the model's batter (rib() in tools/blender/wonder_sky_chain.py)
 	for rx: float in [xs + 4.0, xs + 12.0, xs + 20.0, xs + 28.0, x1 - 2.0]:
 		var gl := RealmLayout.ground(space, rx, zs + 1.0)
 		var top2 := (_stair_line(rx) + 0.95 if rx < xt else deck + 0.95) - 0.25
 		var h := top2 - (gl - 1.4)
-		_box(Vector3(rx - 2.4, gl - 1.4, zs), Vector3(rx + 2.4, gl - 1.4 + h * 0.42, zs + 5.3))
-		_box(Vector3(rx - 1.7, gl - 1.4, zs), Vector3(rx + 1.7, gl - 1.4 + h * 0.75, zs + 2.6))
-		_box(Vector3(rx - 1.1, gl - 1.4, zs), Vector3(rx + 1.1, top2, zs + 1.0))
+		for i in 6:
+			var u := 1.0 - (float(i) + 0.5) / 6.0
+			var hw := 0.95 + 1.5 * pow(u, 1.2)
+			_box(Vector3(rx - hw, gl - 1.4 + h * float(i) / 6.0, zs), Vector3(rx + hw, gl - 1.4 + h * float(i + 1) / 6.0, zs + 0.9 + 5.0 * pow(u, 1.8)))
 	# the lodge (walls to the eaves, the roof as two boxes), the tally and kneeling stones
 	var lg: Array = geo.lodge
 	var lh: float = geo.lodge_h
@@ -420,6 +423,7 @@ func _collision() -> void:
 	var rx2: float = rg[0]
 	var ry: float = rg[1]
 	var rz: float = rg[2]
+	_box(Vector3(rx2 - 3.2, ry - 2.7, rz - 1.8), Vector3(rx2 + 3.2, ry + 3.5, rz - 0.5))      # the boss it hangs on
 	_box(Vector3(rx2 - 2.2, ry - 2.8, rz - 0.5), Vector3(rx2 + 2.2, ry - 1.8, rz + 0.5))
 	_box(Vector3(rx2 - 2.2, ry + 1.8, rz - 0.5), Vector3(rx2 + 2.2, ry + 2.8, rz + 0.5))
 	_box(Vector3(rx2 - 2.2, ry - 2.8, rz - 0.5), Vector3(rx2 - 1.2, ry + 2.8, rz + 0.5))
@@ -632,7 +636,7 @@ func _offerings() -> void:
 			var ci := rng.randi() % cols.size()
 			if not by.has(ci):
 				by[ci] = []
-			(by[ci] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(nx, top, float(geo.zs) - 0.4)))
+			(by[ci] as Array).append(Transform3D(Basis(Vector3.UP, (rng.randf() - 0.5) * 0.5), Vector3(nx, top, float(geo.zs) - 0.8)))      # on the post's face to the stair (its shaft is 0.62 m square about zs - 0.4)
 	for ci: int in by:
 		var list: Array = by[ci]
 		var mm := MultiMesh.new()
