@@ -144,17 +144,12 @@ var _buf := PackedFloat32Array()
 func _put(i: int, sz: float, q: Vector3, c: Color) -> void:
 	if _buf.size() != MAX * 16:
 		_buf.resize(MAX * 16)
+		_buf.fill(0.0)                   # (the six of the basis that never change)
 	var o := i * 16
 	_buf[o] = sz
-	_buf[o + 1] = 0.0
-	_buf[o + 2] = 0.0
 	_buf[o + 3] = q.x
-	_buf[o + 4] = 0.0
 	_buf[o + 5] = sz
-	_buf[o + 6] = 0.0
 	_buf[o + 7] = q.y
-	_buf[o + 8] = 0.0
-	_buf[o + 9] = 0.0
 	_buf[o + 10] = sz
 	_buf[o + 11] = q.z
 	_buf[o + 12] = c.r

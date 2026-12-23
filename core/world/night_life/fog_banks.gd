@@ -86,6 +86,8 @@ var _wind_goal := Vector2(0.45, 0.15)
 var _wind_t := 0.0
 var _t := 0.0
 var _gy := 0.0
+var _beat := 0
+var _under: PackedFloat32Array = PackedFloat32Array()  ## the ground under each bank at its last look
 var _tick := 0.0
 static var _tex: ImageTexture
 static var _shader: Shader
@@ -103,6 +105,7 @@ func _ready() -> void:
 		_size.append(rng.randf_range(30.0, 50.0))
 		_lift.append(rng.randf_range(0.5, 1.7))
 		_y.append(0.0)
+		_under.append(0.0)
 		_at.append(Vector2.INF)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
@@ -175,6 +178,7 @@ func _process(delta: float) -> void:
 			var ddz := q0.z - pp.z
 			if ddx * ddx + ddz * ddz < lim:
 				_near.append(r)
+	_beat += 1
 	var n := 0
 	for i in N:
 		# wrap round the wanderer
@@ -188,8 +192,11 @@ func _process(delta: float) -> void:
 		# (the mean of four points a quarter of its width out, followed at half a metre a second: on its middle alone a bank dropped a
 		# cliff's whole height in one step as it drifted over the edge; one that came round to the other side starts there, unseen)
 		var arm := _size[i] * 0.25
-		var under := maxf((_bed(bx - arm, bz) + _bed(bx + arm, bz) + _bed(bx, bz - arm) + _bed(bx, bz + arm)) * 0.25, _gy - 30.0)
 		var here := Vector2(bx, bz)
+		# the ground under it (four looks at the land) five times a second, two banks a step; at once when it has come round the field
+		if (_beat + i) % 4 == 0 or _at[i].distance_to(here) > 8.0:
+			_under[i] = (_bed(bx - arm, bz) + _bed(bx + arm, bz) + _bed(bx, bz - arm) + _bed(bx, bz + arm)) * 0.25
+		var under := maxf(_under[i], _gy - 30.0)
 		_y[i] = under if _at[i].distance_to(here) > 8.0 else move_toward(_y[i], under, 0.5 * 0.05)
 		_at[i] = here
 		var w := Vector3(bx, _y[i] + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
