@@ -57,7 +57,8 @@ const BURN_AT := 0.12
 const INTER_TIME := 45.0
 const WAVE_EVERY := 10.0
 const TALLY_HEAL := 0.06
-const TOLL_TIME := 3.6
+const TOLL_TIME := 4.6           ## the hall grew 1.6x and the bell kept its 3.6 s: from under it the mound's foot (25 m off) could not be run to
+const TOLL_CONTACT := 3.62       ## seconds into the "toll" clip the crozier is driven down
 const TOLL_WOUNDS := 45.0
 const SHADOW_AT := 6.6           ## the sound-shadow's centre, metres behind the mound's centre
 const SHADOW_R := 3.2
@@ -65,6 +66,7 @@ const RAIN_TIME := 2.0
 const RAIN_R := 4.0
 const RECKON_TIME := 9.5
 const PLATE_R := 1.5
+const PLATE_STEP := 11.0         ## metres from one plate to the next at most: laid anywhere in the hall, the four of phase III could not all be run to in 9.5 s
 const SHORT_WOUNDS := 14.0        ## per plate the Reckoning misses
 const CHOIR_HP := 4
 const BURN_TAKEN := 1.2
@@ -95,6 +97,7 @@ var _tallies: Array[Enemy] = []
 var _plates: Array = []         ## the Reckoning: [{at: Vector3, done: bool}]
 var _reckon_n := 0
 var _hymn := false
+var _choir_foes: Array[Enemy] = []   ## the Choir's chanters as they were called up
 var _hymn_fx := 0.0
 var _falls: Array = []          ## pending sector falls: [sector, seconds]
 var _attuned := false           ## Sister Agathe's chain done (QuestBook.attuned): his count comes up short
@@ -196,11 +199,12 @@ func _build() -> void:
 
 
 ## One of his own moves when the model has it (the clip of that name), else the shared pose `fallback` (with `arg`).
-## True when his own move played (it carries its own blow, so the fight skips the shared strike).
+## True when his own move played (it carries its own blow, so the fight skips the shared strike). He stands for all of it.
 func _rite(clip: StringName, dur: float, fallback := "", arg := -1.0) -> bool:
 	if _rig == null:
 		return false
-	if _rig.has_method("boss_move") and bool(_rig.call("boss_move", clip, dur)):
+	if _rig is ClipRig and (_rig as ClipRig).boss_move(clip, dur):
+		BossKit.plant(self, (_rig as ClipRig)._lock_t)
 		return true
 	if fallback != "" and _rig.has_method(fallback):
 		if arg >= 0.0:
@@ -208,6 +212,12 @@ func _rite(clip: StringName, dur: float, fallback := "", arg := -1.0) -> bool:
 		else:
 			_rig.call(fallback)
 	return false
+
+
+## The fight was held mid-rite (BossKit.hold): no song is left to break, and the hall is free.
+func on_held() -> void:
+	_reliq_t = 0.0
+	_busy = 0.0
 
 
 func _hit_sound() -> String:
@@ -237,6 +247,8 @@ func _hall_ok() -> bool:
 func _physics_process(delta: float) -> void:
 	if _inter == 1:
 		_tick_cast(delta)                       # the intermission's own bar
+		if _rig != null and _visual != null and _visual.visible:
+			_rig.animate(Vector3.ZERO, true, delta)      # he reels, then goes down into the mound (he stood like a statue for both)
 		_intermission(delta)
 		return
 	super._physics_process(delta)
@@ -257,8 +269,8 @@ func _physics_process(delta: float) -> void:
 	if _ward_t > 0.0:
 		return                              # reeling between phases: nothing new starts
 	_busy = maxf(0.0, _busy - delta)
-	for k: String in ["_tithe_t", "_spike_t", "_grave_t", "_sweep_t", "_requiem_t", "_cage_t", "_raise_t", "_toll_t", "_rain_t", "_reckon_t", "_choir_t"]:
-		set(k, float(get(k)) - delta)
+	_tithe_t -= delta; _spike_t -= delta; _grave_t -= delta; _sweep_t -= delta; _requiem_t -= delta; _cage_t -= delta
+	_raise_t -= delta; _toll_t -= delta; _rain_t -= delta; _reckon_t -= delta; _choir_t -= delta
 	if _busy > 0.0 or _p == null:
 		return
 	# the great rites, one at a time
@@ -302,8 +314,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if phase == 1 and _spike_t <= 0.0:
 		_spike_t = 9.0
-		if _rig and _rig.has_method("telegraph"):
-			_rig.call("telegraph", 1.0)
+		BossKit.tell(self, 1.1)
 		BossKit.cast(self, "Ossuary Ring", 1.1)
 		BossKit.zone(get_parent(), global_position, 1.1, 28.0, {"by": self, "radius": 6.5, "color": BossKit.BONE, "spikes": "bone"})
 		_grave_t = maxf(_grave_t, 2.0)
@@ -404,6 +415,7 @@ func _sink() -> void:
 	global_position = top
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
+	_rite(&"requiem", 2.0)                       # arms wide, head back, as he goes down
 	if _visual:
 		var tw := create_tween()
 		tw.tween_property(_visual, "position:y", -7.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -516,9 +528,8 @@ func _rise_phase_two(fed: int) -> void:
 
 func _choir() -> Array[Enemy]:
 	var out: Array[Enemy] = []
-	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var e := n as Enemy
-		if e and e.has_meta(&"abbot_choir") and e.is_alive() and e.get_meta(&"summoned_by", "") == get_meta(&"boss_id", "-"):
+	for e in _choir_foes:
+		if is_instance_valid(e) and e.is_alive():
 			out.append(e)
 	return out
 
@@ -533,6 +544,7 @@ func _summon_choir() -> void:
 	_choir_calls += 1
 	BossKit.cast(self, "Hymn of the Choir", 1.4)
 	if _rig and _rig.has_method("howl"):
+		BossKit.plant(self, 1.4)
 		_rig.call("howl", 1.2)
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 3.0, 4.0, 0.8)
 	var bid := String(get_meta(&"boss_id", ""))
@@ -564,6 +576,7 @@ func _summon_choir() -> void:
 			e.hp = float(CHOIR_HP)
 			e.set_meta(&"display_name", "Choir of the Count")
 			e.set_meta(&"abbot_choir", true)
+			_choir_foes.append(e)
 			e._refresh_hp(false)
 			if e._hp_bar:
 				e._hp_bar.set_instance_shader_parameter(&"segments", Enemy.hp_segments(CHOIR_HP))
@@ -573,8 +586,11 @@ func _summon_choir() -> void:
 
 
 func _tick_choir(delta: float) -> void:
+	if _choir_foes.is_empty() and not _hymn:
+		return                                  # (every foe in the Realm was asked, each tick of the fight)
 	var was := _hymn
 	var ch := _choir()
+	_choir_foes = ch
 	_hymn = not ch.is_empty()
 	if _hymn:
 		_shroud_t = maxf(_shroud_t, 0.3)        # Enemy.take_hit: half damage while shrouded
@@ -615,17 +631,16 @@ func _tolling() -> void:
 		_hall.call("toll", bi)
 	BossKit.cast(self, "The Tolling", TOLL_TIME)
 	BossKit.emote(self, "He raises his crozier to the %s bell." % ["south", "west", "north", "east"][bi])
-	BossKit.zone(get_parent(), Vector3(c.x, c.y, c.z), TOLL_TIME, TOLL_WOUNDS, {"by": self, "radius": 27.5, "color": BossKit.BONE,
+	BossKit.zone(get_parent(), Vector3(c.x, c.y, c.z), TOLL_TIME, TOLL_WOUNDS, {"by": self, "radius": Hall.FLOOR_R + 0.5, "color": BossKit.BONE,
 		"holes": [[hole, SHADOW_R], [Vector3(c.x, c.y, c.z), Hall.MOUND_R + 0.4]], "h": 3.0})
 	SpellFx.column(hole, SHADOW_R * 0.8, 6.0, TOLL_TIME + 0.3)
 	Vfx.ring(hole + Vector3.UP * 0.1, SHADOW_R, GRAVE, TOLL_TIME, 0.14, Vector3.UP, 1.4)
 	Vfx.light(hole + Vector3.UP * 2.0, Color(GRAVE.r * 0.6, GRAVE.g * 0.6, GRAVE.b * 0.6), 2.4, SHADOW_R * 1.25, TOLL_TIME + 0.3)   # reaches the ring and stops
 	Vfx.ring(Vector3(c.x, c.y + 0.1, c.z), Hall.MOUND_R + 0.4, GRAVE, TOLL_TIME, 0.14, Vector3.UP, 1.4)   # the mound's foot is safe too
 	_glint = 1.0
-	_rite(&"toll", 0.0, "howl", TOLL_TIME * 0.8)          # raised to the bell, driven down as it rings
-	if _state != DEAD:
-		_set_state(RECOVER)
-		_state_t = -(TOLL_TIME - recover_time)
+	BossKit.plant(self, TOLL_TIME)
+	var clip := (_rig as ClipRig)._len(&"toll") if _rig is ClipRig else 0.0
+	_rite(&"toll", clip * TOLL_TIME / TOLL_CONTACT, "howl", TOLL_TIME * 0.8)          # raised to the bell, driven down as it rings
 	if _hall_ok():
 		var hall_id := _hall.get_instance_id()
 		get_tree().create_timer(TOLL_TIME, false, true).timeout.connect(func() -> void:
@@ -659,6 +674,7 @@ func _bone_rain() -> void:
 		var f := _floor_at(q) if ok else Vector3.INF
 		if f != Vector3.INF:
 			spots.append(f)
+	var serial := move_serial
 	for s in spots:
 		var land := s
 		BossKit.zone(get_parent(), land, RAIN_TIME, 26.0, {"by": self, "radius": RAIN_R, "color": BossKit.BONE})
@@ -667,10 +683,18 @@ func _bone_rain() -> void:
 			var off := Vector3(randf_range(-RAIN_R, RAIN_R) * 0.6, 0.0, randf_range(-RAIN_R, RAIN_R) * 0.6)
 			AttackKit.lob(land + off + Vector3.UP * 14.0, land + off + Vector3.UP * 0.3, RAIN_TIME, BossKit.BONE)
 		get_tree().create_timer(RAIN_TIME, false, true).timeout.connect(func() -> void:
-			if not is_instance_valid(self) or not is_alive():
-				return
+			if not is_instance_valid(self) or not is_alive() or move_serial != serial:
+				return                               # (taken back: nothing fell, so no dust settles)
 			Vfx.burst(land + Vector3.UP * 0.4, Color(0.85, 0.8, 0.7), {"count": 50, "life": 0.9, "speed": Vector2(2.0, 6.5), "size": 0.08, "gravity": -9.0, "radius": RAIN_R * 0.7, "additive": false})
-			AttackKit.linger(land, RAIN_R - 0.6, 5.0, 4.0 * dmg_mult, 0.5, DUST))     # (14 Dec: audit 17) its ramp
+			_pool(land, RAIN_R - 0.6, 5.0, DUST))
+
+
+## Ground left foul (the Rain's dust, the Requiem's fire): his, so it goes with what else he had down when he is broken, moves
+## on a phase or is left.
+func _pool(at: Vector3, r: float, life: float, col: Color) -> void:
+	var mi := AttackKit.linger(at, r, life, 4.0 * dmg_mult, 0.5, col)     # (14 Dec: audit 17) its ramp
+	if mi != null:
+		track_move(mi)
 
 
 # --- the Reckoning -----------------------------------------------------------------------------------
@@ -690,13 +714,19 @@ func _reckoning(n: int) -> void:
 		lo = Hall.MOUND_R + 2.4
 		hi = Hall.FLOOR_R - 1.8
 	var pp := _p.global_position
-	for tries in 60:
+	# each a short run from the last, the first from where he stands, so there is always a way round them in the time
+	var from := pp
+	for tries in 120:
 		if _plates.size() >= n:
 			break
 		var a := randf() * TAU
-		var q := c + Vector3(cos(a), 0.0, sin(a)) * randf_range(lo, hi)
-		if Vector2(q.x - pp.x, q.z - pp.z).length() < 4.0:
+		var q := from + Vector3(cos(a), 0.0, sin(a)) * randf_range(5.0 if _plates.is_empty() else 7.0, PLATE_STEP if tries < 90 else 24.0)
+		var out := Vector2(q.x - c.x, q.z - c.z).length()
+		if out < lo or out > hi or Vector2(q.x - pp.x, q.z - pp.z).length() < 4.0:
 			continue
+		var way := Geometry2D.get_closest_point_to_segment(Vector2(c.x, c.z), Vector2(from.x, from.z), Vector2(q.x, q.z))
+		if _hall_ok() and way.distance_to(Vector2(c.x, c.z)) < Hall.MOUND_R + 0.6:
+			continue                                 # the mound is in the way
 		var ok := true
 		for pl: Dictionary in _plates:
 			if Vector2((pl.at as Vector3).x - q.x, (pl.at as Vector3).z - q.z).length() < 7.0:
@@ -706,6 +736,7 @@ func _reckoning(n: int) -> void:
 		var f := _floor_at(q)
 		if f != Vector3.INF:
 			_plates.append({"at": f, "done": false})
+			from = f
 	if _plates.is_empty():
 		return
 	BossKit.cast(self, _reckon_label(), RECKON_TIME, false, _reckoned)
@@ -810,7 +841,7 @@ func _keep_on_floor() -> void:
 # --- r29-r33 moves (scaled to the hall) -------------------------------------------------------------
 
 func _grave_spikes() -> void:
-	var at := _p.global_position
+	var at := BossKit.at_feet(_p)
 	var run := Vector3(_p.velocity.x, 0.0, _p.velocity.z)
 	var spots: Array[Vector3] = [at]
 	if phase >= 2:
@@ -819,7 +850,10 @@ func _grave_spikes() -> void:
 		spots.append(at + ahead.rotated(Vector3.UP, 1.9) * 0.9)
 	BossKit.cast(self, "Grave Spikes", 1.1)
 	_rite(&"grave_spikes", 0.0)                           # the crozier driven down as they burst
-	for s in spots:
+	for q in spots:
+		var s := _floor_at(q)
+		if s == Vector3.INF:
+			continue
 		BossKit.zone(get_parent(), s, 1.1, 22.0, {"by": self, "radius": 2.0, "color": BossKit.BONE, "spikes": "bone"})
 	Vfx.burst(global_position + Vector3.UP * hp_bar_y * 0.6, Color(1.4, 0.6, 2.6), {"count": 20, "life": 0.5, "speed": Vector2(1.0, 3.0), "size": 0.05, "gravity": 1.0})
 
@@ -857,19 +891,14 @@ func _requiem() -> void:
 	_glint = 1.0
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 2.5, 3.0, 0.6)
 	var c := global_position
-	var radii := [3.4, 6.5, 9.6]
-	var counts := [7, 12, 18]
-	var delays := [1.0, 1.6, 2.2]
 	var base := randf() * TAU
-	for k in 3:
-		var n: int = counts[k]
-		var off := base + (PI / float(n)) * float(k % 2)
-		for i in n:
-			var a := off + TAU * float(i) / float(n)
-			var at := _floor_at(c + Vector3(cos(a), 0.0, sin(a)) * float(radii[k]))
-			if at == Vector3.INF:
-				continue
-			BossKit.zone(get_parent(), at, float(delays[k]), 24.0, {"by": self, "radius": 1.5, "color": BossKit.BONE, "spikes": "bone" if k < 2 or i % 2 == 0 else ""})
+	var serial := move_serial
+	var id := get_instance_id()
+	for k in 3:                                           # 37 discs: a ring a tick
+		get_tree().create_timer(0.017 * float(k), false, true).timeout.connect(func() -> void:
+			var me := instance_from_id(id) as BoneAbbot
+			if me != null and me.is_alive() and me.move_serial == serial:
+				me._requiem_ring(c, k, base))
 	for i in 2:
 		var a := randf() * TAU
 		var spot := _floor_at(c + Vector3(cos(a), 0.0, sin(a)) * randf_range(4.5, 9.0))
@@ -877,10 +906,25 @@ func _requiem() -> void:
 			continue
 		var land := spot
 		get_tree().create_timer(2.5 + 0.3 * float(i), false, true).timeout.connect(func() -> void:
-			if not is_instance_valid(self) or not is_alive():
-				return
+			if not is_instance_valid(self) or not is_alive() or move_serial != serial:
+				return                               # (the song was broken: nothing drips)
 			Vfx.burst(land + Vector3.UP * 0.3, GRAVE_FIRE, {"count": 24, "life": 0.6, "speed": Vector2(1.0, 3.0), "size": 0.06, "gravity": 2.0})
-			AttackKit.linger(land, 1.8, 4.0, 4.0 * dmg_mult, 0.5, GRAVE_FIRE))     # (14 Dec: audit 17) its ramp
+			_pool(land, 1.8, 4.0, GRAVE_FIRE))
+
+
+func _requiem_ring(c: Vector3, k: int, base: float) -> void:
+	var r: float = [3.4, 6.5, 9.6][k]
+	var n: int = [7, 12, 18][k]
+	var delay: float = [1.0, 1.6, 2.2][k] - 0.017 * float(k)
+	var pts: Array[Vector3] = []
+	for i in n:
+		var a := base + (PI / float(n)) * float(k % 2) + TAU * float(i) / float(n)
+		var at := _floor_at(c + Vector3(cos(a), 0.0, sin(a)) * r)
+		if at == Vector3.INF:
+			continue
+		pts.append(at)
+		BossKit.zone(get_parent(), at, delay, 24.0, {"by": self, "radius": 1.5, "color": BossKit.BONE, "quiet": true})
+	BossKit.ring_land(self, c, pts, r, 1.5, delay, "bone", BossKit.BONE)
 
 
 ## The tithe: a line of discs walks out from it toward where you stand (and a step past).
@@ -945,6 +989,7 @@ func _raise_faithful() -> void:
 	_reliq_hits = 0
 	_glint = 1.0
 	if _rig and _rig.has_method("howl"):
+		BossKit.plant(self, RAISE_TIME)
 		_rig.call("howl", RAISE_TIME)
 	BossKit.cast(self, "Raise the Faithful", RAISE_TIME, true, _raised)
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 2.5, 0.0, 0.75)
@@ -971,12 +1016,11 @@ func _break_song() -> void:
 
 ## The cage: eight small discs round you with one gap, then the middle.
 func _cage() -> void:
-	var c := _p.global_position
+	var c := BossKit.at_feet(_p)
 	var gap := randi() % 8
 	var base := randf() * TAU
 	BossKit.cast(self, "Bone Cage", 1.6)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", 1.0)
+	BossKit.tell(self, 1.6)
 	for i in 8:
 		if i == gap:
 			continue
