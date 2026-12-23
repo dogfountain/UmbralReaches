@@ -14,8 +14,8 @@ const Tiers := preload("res://core/life/encounters/tiers.gd")
 const LevelDB := preload("res://core/life/progression/level.gd")
 const GearGap := preload("res://core/life/encounters/gear_gap.gd")
 const Acts := preload("res://core/story/acts.gd")
+const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 
-const HAVENS := ["hearth", "weirford", "saltmarket", "lastlight", "fallow"]      ## the towns' own ground: the dark does not come in
 const NAMES := ["Haven", "Gentle", "Even", "Perilous", "Deadly"]
 const COLORS := [Color(0.72, 0.9, 0.72), Color(0.66, 0.88, 0.62), Color(0.96, 0.86, 0.5), Color(1.0, 0.62, 0.34), Color(1.0, 0.36, 0.3)]
 const BOSS_RANK := 2                               ## a great one stands this far above a pawn of its ground
@@ -39,8 +39,9 @@ static func pawn_level(at: Vector3) -> int:
 	return Tiers.level_for(Tiers.tier_at(at), at)
 
 
+## (a haven is the ring the spawners keep out of, not the region named after the town: that is wild country with packs in it)
 static func band(at: Vector3) -> int:
-	if Tiers.region_id(at) in HAVENS:
+	if SpawnRules.safe_at(Vector2(at.x, at.z)) != "":
 		return 0
 	return rate(pawn_level(at))
 

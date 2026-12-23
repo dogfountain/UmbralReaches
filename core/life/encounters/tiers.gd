@@ -27,6 +27,10 @@ const REGION_BASE := {
 ## The Pilgrims' Road is Hearthward's gentle road only inside the March Wall: past its gates the road's own
 ## strip takes this tier (the Marches' country on either side is 2).
 const ROAD_OUTSIDE := 1
+## A border eases: this near ground two or more tiers gentler, a place is a tier gentler itself, so no track goes from the hub's
+## foes to the Siege Lines' in one step. Not the night's end: the rift and the summit are meant to be a wall.
+const EASE := 48.0                 ## m from the gentler region's own ground (its edge blends over the first ~18 of them)
+const ABRUPT := ["rift", "summit"]
 
 ## The level a plain pawn shows (Enemy.level(), the name plate): the first level of each tier's band, so the number
 ## always reads the danger it stands for (tier 0 levels 1-3 ... tier 6 levels 28-31), and within a band a place
@@ -94,6 +98,9 @@ const REGION_POOL := {
 	"fallow": ["wretch", "crawler", "burrower"], "arches": ["husk", "leaper", "gaunt", "quiller", "chanter"],
 	"southwood": ["gaunt", "leaper", "crawler", "mite", "spitter"], "bellfall": ["cinder", "bulwark", "husk", "cinder", "tollman"],
 	"lastlight": ["wretch", "crawler"], "nave": ["husk", "ossuant", "chanter", "spitter", "pilgrim"], "cairns": ["gaunt", "pilgrim", "husk", "quiller", "leaper"],
+	# --- the landmarks (LandmarkSites.REGIONS): each its country's roster
+	"fallmtn": ["husk", "bulwark", "chanter", "leaper", "husk"], "drowned_tower": ["husk", "spitter", "wretch", "gaunt", "husk"],
+	"moonbridge": ["gaunt", "gaunt", "wretch", "crawler", "leaper"],
 }
 
 ## r34: a region's own look for some kinds (Variants.REGIONAL): what the quarry and the mere make of
@@ -112,6 +119,9 @@ const REGION_VARIANT := {
 	"greyfell": {"husk": "stonebound", "bulwark": "stonebound", "leaper": "stonebound"},
 	"reedmere": {"husk": "drowned", "wretch": "drowned"},
 	"nave": {"husk": "drowned", "wretch": "drowned", "ossuant": "drowned"},
+	# --- the landmarks ---
+	"fallmtn": {"husk": "stonebound", "bulwark": "stonebound", "leaper": "stonebound"},
+	"drowned_tower": {"husk": "drowned", "wretch": "drowned"},
 }
 
 const KIND_PATHS := {
@@ -127,8 +137,57 @@ const KIND_PATHS := {
 
 
 static func region_id(at: Vector3) -> String:
+	return String(region(at).id)
+
+
+## The region `at` belongs to: the one it stands in, else the nearest. A twenty-fifth of the land lies between the regions' edges
+## (the old meadow north of the village, the shelf east of the Anchorholds); it read as Hearthward, so the ground beside the rift
+## fell to the hub's tier and pool.
+static func region(at: Vector3) -> Dictionary:
 	var r := RealmLayout.region_at(at.x, at.z)
-	return String(r.get("id", "hearth"))
+	if not r.is_empty():
+		return r
+	var p := Vector2(at.x, at.z)
+	var cell := Vector2i((p / CELL).floor())
+	if not _nearest.has(cell):
+		var best := INF
+		for q: Dictionary in RealmLayout.REGIONS:
+			var d := _off(q, p)
+			if d < best:
+				best = d
+				_nearest[cell] = q
+	return _nearest[cell]
+
+
+const CELL := 8.0                  ## m: the two answers below are kept a cell (a region never moves)
+static var _nearest := {}          ## Vector2i -> the region nearest a cell that is in none
+static var _by_gentle := {}        ## Vector3i(cell, tier) -> whether ground of that tier or gentler lies within EASE
+
+
+## How far `p` is outside a region's own ground (0 in it): its rect or circle (0.8 r, place_weight's plateau), or a blob of it.
+static func _off(r: Dictionary, p: Vector2) -> float:
+	var d := INF
+	if r.has("rect"):
+		var b: Rect2 = r.rect
+		d = p.distance_to(p.clamp(b.position, b.end))
+	else:
+		d = maxf(0.0, p.distance_to(r.c) - 0.8 * float(r.get("name_r", r.r)))
+	for o: Dictionary in r.get("blobs", []):
+		d = minf(d, maxf(0.0, p.distance_to(o.c) - 0.8 * float(o.r)))
+	return d
+
+
+## Is there ground of base tier `tier` or gentler within EASE of `p`?
+static func _gentle_near(p: Vector2, tier: int) -> bool:
+	var c := (p / CELL).floor()
+	var k := Vector3i(int(c.x), int(c.y), tier)
+	if not _by_gentle.has(k):
+		_by_gentle[k] = RealmLayout.REGIONS.any(func(r: Dictionary) -> bool:
+			var t := region_base(String(r.id))
+			if String(r.id) == "road" and absf(p.x) > RealmLayout.MARCH_WALL_X:
+				t = ROAD_OUTSIDE
+			return t <= tier and _off(r, p) < EASE)
+	return _by_gentle[k]
 
 
 ## How many steps the WHOLE night has deepened: the Warden's door (one) and the Deeper Night's floor (every great one
@@ -176,12 +235,14 @@ static func top() -> int:
 	return (TIERS.size() - 1) if ng_level() > 0 else NIGHT_ONE_TOP
 
 
-## The base danger where `at` stands (its region's, but the road beyond the March Wall is not Hearthward's road).
+## The base danger where `at` stands: its region's, but the road beyond the March Wall is not Hearthward's road, and a border with
+## much gentler ground is eased (EASE).
 static func base_at(at: Vector3) -> int:
 	var id := region_id(at)
 	if id == "road" and absf(at.x) > RealmLayout.MARCH_WALL_X:
 		return ROAD_OUTSIDE
-	return region_base(id)
+	var t := region_base(id)
+	return t - 1 if t >= 2 and not (id in ABRUPT) and _gentle_near(Vector2(at.x, at.z), t - 2) else t
 
 
 ## How far into its band a place at `at` reads: a step a STEP_M ring out from the hub (0 .. STEPS).
