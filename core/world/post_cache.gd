@@ -68,6 +68,10 @@ static func _fingerprint(root: Node, roots: Array) -> String:
 	var models: Array = []
 	_scan_models(MODEL_ROOT, models)
 	models.sort()
+	# a pack lists no glTF (only their imports), so a remade model changed nothing above: the app's pack itself names the build
+	var pck := OS.get_executable_path().get_base_dir().path_join("../Resources/Umbral Reaches.pck")
+	if FileAccess.file_exists(pck):
+		models.append([pck.get_file(), FileAccess.get_modified_time(pck)])
 	ctx.update(var_to_bytes(models))
 	var flags: Array = []
 	for a: String in OS.get_cmdline_user_args():
@@ -93,7 +97,7 @@ static func _scan_shaders(dir: String, out: Array) -> void:
 		_scan_shaders(dir + sub + "/", out)
 
 
-## [path, modified time] of every glTF under art/models (in an export the pack is the version: the times stand still).
+## [path, modified time] of every glTF under art/models (empty in a pack: _fingerprint adds the pack's own time).
 static func _scan_models(dir: String, out: Array) -> void:
 	var d := DirAccess.open(dir)
 	if d == null:
