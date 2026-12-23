@@ -726,6 +726,10 @@ func _process(dt: float) -> void:
 			_tilt = _tilt.lerp(lie.clamp(Vector2(-TILT_MAX, -TILT_MAX), Vector2(TILT_MAX, TILT_MAX)), 1.0 - exp(-3.0 * dt))
 			_tilt_prev = _tilt
 			tl = _tilt
+			# its hooves stand on their own ground too, standing or running to a whistle (not strolling stock or rivals: rays)
+			_ik_free = not rival and not _air and not bool(_wd.get("moving", false)) and _near_camera()
+			if _ik_free and _call_who == null and speed <= 0.0:
+				_gnd.rest(self)
 		_rig.global_transform = get_global_transform_interpolated() * Transform3D(_tilt_basis(tl), Vector3.ZERO)
 	# a rider that died, was hollowed or was moved off (a respawn, travel) is no longer riding
 	if rider != null and (not is_instance_valid(rider) or rider.get("riding") != self):
@@ -756,6 +760,7 @@ func _process(dt: float) -> void:
 
 
 var _pose_acc := 0.0
+var _ik_free := false                   ## a riderless horse's legs are on the ground under each hoof
 
 
 func _pose_gap() -> float:
@@ -782,7 +787,7 @@ func _seat_clock(v: Node3D, ph: float) -> void:
 func _write(ph := NAN, dt := 0.0, spd := -1.0) -> void:
 	if _rig == null:
 		return
-	_rig.ik_on = rider != null                      # hoof IK probes the ground under a ridden horse only (4 rays a tick)
+	_rig.ik_on = rider != null or _ik_free
 	if is_nan(ph):
 		ph = _phase
 	_rig.air = 1.0 if _air else 0.0
@@ -966,6 +971,8 @@ func _stop_call() -> void:
 ## The run to a whistle, on the physics tick (horse_call.gd: kept out of this file, which the lint holds under 1000 lines).
 func _physics_process(dt: float) -> void:
 	Call.run(self, dt)
+	if _call_who != null and _ik_free:
+		_gnd.hooves(self)
 
 
 func _arrive_beside() -> void:              # (gave up on the way: horse_call.gd)
