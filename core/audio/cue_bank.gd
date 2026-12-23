@@ -225,6 +225,9 @@ static func warm() -> void:
 	FamilyVoices.recipes()                      # built here, on the main thread, before the worker reads it through ids()
 	_stop = false
 	_task = TaskLedger.add(_work, "cue_bank")
+	for id: String in MusicBank.Manifest.PIECES:                 # the composed stingers, on the loader's thread: each was read on the frame it rang in
+		if id.begins_with("stinger_"):
+			MusicBank.preload_async(id)
 
 
 static func ready() -> bool:
