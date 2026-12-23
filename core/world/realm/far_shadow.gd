@@ -2,7 +2,7 @@ extends Node
 ## FAR MOON SHADOWS (30 Nov, the visuals audit VIS-4). The moon's shadow map reaches 22-44 m (LightPolicy.MOON_FAR, cut for cost on
 ## 14 Nov, not to be widened): past it nothing shaded anything, so ridges and woods at 60 m and 300 m had one value and distance read
 ## as a flat plane. This bakes, once per moon move, a mask over the whole Realm at 4 m a texel from the terrain's own height grid and
-## the tall trees' crowns (FarDetail.crown_tops, the canopy shells' list), marched toward the moon, and the ground shader takes the
+## the tall trees' crowns (FarDetail.crown_tops, the canopy shells' list), with the horizon ring round it, marched toward the moon, and the ground shader takes the
 ## moon's light off by it past the map's reach (realm_ground.gdshaderinc light(), crossfaded as the map fades out).
 ##
 ## The mask is a shadow HEIGHT, not lit/unlit: per texel R = how high over the ground (m) the shadow of everything up-moon reaches
@@ -19,6 +19,7 @@ const FarDetail := preload("res://core/world/far_detail.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const EVERY := 2                         ## every second grid vertex: the 2 m grid read at 4 m
 const MAX_STEPS := 64                    ## 256 m of march at 4 m a step
+const RING := 32                         ## texels of the horizon ring kept round the grid as occluders only (RealmLand's ring is 128 m wide)
 const TURN_DOT := 0.9999                 ## re-bake when the moon has turned more than ~0.8 deg
 const LOOK := 1.0                        ## s between looks at the moon
 const R_LO := -64.0                      ## the stored shadow height is clamped to this range (m over the ground)
@@ -33,7 +34,7 @@ var _h := 0
 var _x0 := 0.0
 var _z0 := 0.0
 var _cell := 4.0
-var _occ := PackedFloat32Array()         ## occluder tops: the ground, raised to the crowns' tops under them
+var _occ := PackedFloat32Array()         ## occluder tops, the grid with RING more texels on every side: the ground, raised to the crowns' tops under them
 var _gnd := PackedFloat32Array()         ## the bare ground
 var _occ_max := 0.0
 var _tex: ImageTexture
@@ -47,8 +48,9 @@ var _on := false
 var moon: DirectionalLight3D             ## the zone's Moon (terrain_tiles.gd sets it): toward the moon is its +z, as light_director reads it
 
 
-## The terrain's grid (terrain space = world: the Realm's terrain is not moved) and its vertices, row-major nx x nz.
-func setup(verts: PackedVector3Array, nx: int, nz: int, x0: float, z0: float, step: float) -> void:
+## The terrain's grid (terrain space = world: the Realm's terrain is not moved) and its vertices, row-major nx x nz. `ring`: the horizon
+## ring's meshes round it (4 m lattice): its range stands 30-90 m over the land's edge and shades it.
+func setup(verts: PackedVector3Array, nx: int, nz: int, x0: float, z0: float, step: float, ring: Array) -> void:
 	name = "FarShadow"
 	_w = (nx - 1) / EVERY + 1
 	_h = (nz - 1) / EVERY + 1
@@ -56,10 +58,21 @@ func setup(verts: PackedVector3Array, nx: int, nz: int, x0: float, z0: float, st
 	_z0 = z0
 	_cell = step * EVERY
 	_gnd.resize(_w * _h)
+	var ow := _w + RING * 2
+	var oh := _h + RING * 2
+	_occ.resize(ow * oh)
+	_occ.fill(-1.0e6)
+	for mi: MeshInstance3D in ring:
+		for v: Vector3 in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var ri := roundi((v.x - _x0) / _cell) + RING
+			var rj := roundi((v.z - _z0) / _cell) + RING
+			if ri >= 0 and rj >= 0 and ri < ow and rj < oh:
+				_occ[rj * ow + ri] = v.y
 	for j in _h:
 		for i in _w:
-			_gnd[j * _w + i] = verts[(j * EVERY) * nx + i * EVERY].y
-	_occ = _gnd.duplicate()
+			var y := verts[(j * EVERY) * nx + i * EVERY].y
+			_gnd[j * _w + i] = y
+			_occ[(j + RING) * ow + i + RING] = y
 	# the crowns: [base, height, radius, conifer] (FarDetail.note_crowns); a tree is a column up to its top over its crown's spread
 	for e: Array in FarDetail.crown_tops:
 		var base: Vector3 = e[0]
@@ -71,7 +84,7 @@ func setup(verts: PackedVector3Array, nx: int, nz: int, x0: float, z0: float, st
 		for j in range(maxi(int(floor(cj - rc)), 0), mini(int(ceil(cj + rc)), _h - 1) + 1):
 			for i in range(maxi(int(floor(ci - rc)), 0), mini(int(ceil(ci + rc)), _w - 1) + 1):
 				if Vector2(float(i) - ci, float(j) - cj).length() <= rc:
-					var k := j * _w + i
+					var k := (j + RING) * ow + i + RING
 					_occ[k] = maxf(_occ[k], top)
 	_occ_max = -INF
 	for v in _occ:
@@ -129,7 +142,8 @@ func _bake(d: Vector3) -> void:
 	_rows = []
 	_rows.resize(_h)
 	var w := _w
-	var hh := _h
+	var ow := _w + RING * 2
+	var oh := _h + RING * 2
 	var occ := _occ
 	var gnd := _gnd
 	var top := _occ_max
@@ -144,8 +158,8 @@ func _bake(d: Vector3) -> void:
 		for i in w:
 			var h0: float = gnd[j * w + i]
 			var s := R_LO + h0
-			var fx := float(i)
-			var fz := float(j)
+			var fx := float(i + RING)
+			var fz := float(j + RING)
 			for k in range(1, MAX_STEPS + 1):
 				var climb := rise * float(k)
 				if top - climb < h0 - 4.0:
@@ -155,9 +169,9 @@ func _bake(d: Vector3) -> void:
 				fz += dir.y
 				var ii := roundi(fx)
 				var jj := roundi(fz)
-				if ii < 0 or jj < 0 or ii >= w or jj >= hh:
+				if ii < 0 or jj < 0 or ii >= ow or jj >= oh:
 					break
-				s = maxf(s, occ[jj * w + ii] - climb)
+				s = maxf(s, occ[jj * ow + ii] - climb)
 			row[i * 2] = clampf(s - h0, R_LO, R_HI)
 			row[i * 2 + 1] = h0
 		rows[j] = row, _h, BAKE_THREADS, false, "far moon shadow")
