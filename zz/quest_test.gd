@@ -10,7 +10,7 @@ extends Node
 ##             by their words), pickups, Joram's walk, the hollowed man; both endings where they
 ##             differ; rewards paid, attitudes moved, outcome props built, objective lines shown
 ##   save      Travel.story survives the save file's encoding; a fresh world side rebuilds the same
-##             outcomes; Joram's vigil / departure survive a reload
+##             outcomes; Joram's vigil / his place at the road's rest survive a reload
 ##   shops     Grisel's projects and goods (stock, sold out, too poor), the keep's slate (ale, a
 ##             rumour, a round that sets the room cheering)
 ##   keg       songs, dice and an argument play with their acts; every new beat poses without NaNs
@@ -26,6 +26,7 @@ const DialogueDB := preload("res://core/story/dialogue_db.gd")
 const TalkDB := preload("res://core/life/village/village_talk_db.gd")
 const VState := preload("res://core/life/village/village_state.gd")
 const Shop := preload("res://core/life/village/village_shop.gd")
+const VCast := preload("res://core/life/village/village_cast.gd")
 
 var fails := 0
 var t := 0.0
@@ -454,7 +455,7 @@ func _forty_first() -> void:
 	await _frames(3)
 	ok(String(oswin.get("routine")) == "vigil" and (oswin.global_position - QWorld.spots.stair).length() < 1.0, "vigil at the waystone (%s)" % oswin.get("routine"))
 	ok(Travel.count("charm_waystone") == 1 or Travel.count("relic_fragment") >= 1, "his chip of stone given")
-	# the other ending: he goes home
+	# the other ending: he turns for home, and gets as far as the road's rest
 	_reset("forty_first")
 	Book.start("forty_first")
 	oswin.set("follow", lead)
@@ -463,18 +464,13 @@ func _forty_first() -> void:
 		await Phys.frame(get_tree())
 	ok(Book.step("forty_first") == 1, "(again) at the stone")
 	await converse(oswin, ["The Stair is broken"])
-	ok(Book.pick("forty_first") == "truth", "truth: he goes home")
-	Book.advance("forty_first", 4)                           # the lamp walked: done, and he leaves
-	var gone := false
+	ok(Book.pick("forty_first") == "truth", "truth: he turns for home")
+	Book.advance("forty_first", 4)                           # the lamp walked: done
 	village.set("time_scale", 1.0)
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 32000:
-		await Phys.frame(get_tree())
-		if _v("oswin") == null:
-			gone = true
-			break
-	ok(gone, "Joram takes the west road and is gone")
-	ok(QWorld.override("oswin", {"home": "x"}).is_empty(), "and stays gone on a reload")
+	await _frames(3)
+	ok(_v("oswin") == oswin and String(oswin.get("routine")) == "west" and String(oswin.get("state")) in ["walk", "wait", "act"], "Joram sets off for the road's rest (%s)" % oswin.get("routine"))
+	var back := QWorld.override("oswin", VCast.CAST["oswin"])
+	ok((back.get("routines", {}) as Dictionary).has("west"), "and is there on a reload: he has the Pilgrims' Chapel to give yet")
 	await _frames(2)
 	ok((quests.get("props") as Dictionary).has("staff"), "his staff is left on the west road")
 	lead.queue_free()
