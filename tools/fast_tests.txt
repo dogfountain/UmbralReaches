@@ -6,6 +6,7 @@ escort_defend
 foley
 hearth_tithe
 horse_slide
+foot_slide
 interp_audit
 opening
 rebind

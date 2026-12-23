@@ -2,6 +2,8 @@ extends Node
 ## Skipped placements (core/world/realm/placement_log.gd): after the Realm is built, every skip that is
 ## not listed in tools/placement_baseline.txt fails. A baseline key that no longer skips is only an info line
 ## (delete it from the baseline when you fix that spot). A line starting with "#" is a comment: the reason for the key below it.
+## Only skips are read here: what was placed wrongly (FLOAT, SUNK, DUP) is zz/placement_audit's, gated by the suite on
+## tools/audit_baseline.txt.
 ## Run: SCRATCH=<dir> JOBS=1 tools/run_tests.sh placement
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const BASELINE := "res://tools/placement_baseline.txt"
