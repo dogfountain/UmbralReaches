@@ -500,7 +500,7 @@ static func _grow(e: Enemy, s: float) -> void:
 ## Region tier: health climbs half as fast as a camp pawn's (as the named elites'), damage the same.
 static func _scale(e: Enemy, tier: int, base_hp: int) -> void:
 	var t := Tiers.info(tier)
-	e.max_hp = roundi(float(base_hp) * (0.5 + 0.5 * float(t.hp)))
+	e.max_hp = roundi(float(base_hp) * Tiers.NAMED_HP * (0.5 + 0.5 * float(t.hp)))
 	e.hp = float(e.max_hp)
 	e.strike_gloom *= float(t.dmg)
 	if "spit_gloom" in e:
