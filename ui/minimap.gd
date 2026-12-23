@@ -1,11 +1,12 @@
 extends Control
 ## The minimap (r32): a round, painted map of the Realm in the HUD's bottom-right corner, turned so
 ## up is where the camera looks, the wanderer's arrow at its centre. N switches between near
-## (55 m) and wide (120 m); a third press hides it.
+## (55 m) and wide (120 m); a third press hides it. The choice is kept (HudPrefs.minimap_range).
 ##
 ## The ground is painted once from RealmLand's heightfield (hillshade, biome colours, worn paths,
-## pools, the rift's lava, molten to crusted, faint contours) on a worker thread as soon as the land exists: about
-## 0.4 s off the main thread, then it is one texture and a canvas shader.
+## pools, the rift's lava, molten to crusted, faint contours) on a worker thread as soon as the land exists: 3.6 million
+## pixels of script, seconds of a core, so the picture is kept on disk (GenCache) and read back in under a tenth of one. Then
+## it is one texture and a canvas shader.
 ##
 ## Markers (re-read twice a second, drawn every frame):
 ##   - seal guards still standing (red rings: kill these to open a seal; clamped to the rim when far)
@@ -47,6 +48,8 @@ const CHEST_NEAR := 45.0
 const CHEST_SPOT := 9.0
 const ACTION := "minimap"                ## N (M is the whole map: ui/world_map.gd)
 const Land := preload("res://core/world/realm/realm_land.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://ui/minimap.gd"
 const RiftWay := preload("res://core/world/realm/realm_rift.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const TextDirector := preload("res://ui/text_director.gd")
@@ -117,6 +120,7 @@ var _seeded := false                     ## the first scan's markers were alread
 func _ready() -> void:
 	_scan = TickPhase.first(self, 0.5)
 	_load_t = TickPhase.first(self, 0.25)           # its own phase (perf audit PERF-9)
+	_glance = TickPhase.first(self, 0.5)
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -132,6 +136,9 @@ func _ready() -> void:
 	Events.enemy_killed.connect(_mark_changed)
 	Events.quest_changed.connect(_mark_changed)
 	Events.world_event.connect(_mark_changed)
+	HudPrefs.ensure()
+	_hidden_by_key = HudPrefs.minimap_range == RANGES.size()
+	_range_i = HudPrefs.minimap_range % RANGES.size()
 	_ground = ColorRect.new()
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ground.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -157,6 +164,12 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(ACTION) and not event.is_echo():
+		# the gauges at rest: the first press brings them back, and the dial with them; the next changes it
+		var resting := not (get_parent() as CanvasItem).is_visible_in_tree()
+		get_tree().call_group(&"hud_rest", &"wake", 6.0)
+		get_viewport().set_input_as_handled()
+		if resting and not _hidden_by_key:
+			return
 		if _hidden_by_key:
 			_hidden_by_key = false
 			_range_i = 0
@@ -164,7 +177,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_range_i += 1
 		else:
 			_hidden_by_key = true
-		get_viewport().set_input_as_handled()
+		HudPrefs.minimap_range = RANGES.size() if _hidden_by_key else _range_i
+		HudPrefs.save()
 
 
 func _process(delta: float) -> void:
@@ -196,8 +210,17 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("right_uv", _right * rad / _size_m)
 	_mat.set_shader_parameter("fwd_uv", _fwd * rad / _size_m)
 	# the group walk runs when a mark can have changed (a fire, a seal, a kill, a task: _mark_changed), every
-	# half second while something moving is marked (foes), and only as a slow backstop otherwise
+	# half second while something moving is marked (foes), and only as a slow backstop otherwise; between walks a half-second
+	# look at what cannot wait for it: the first foe within earshot, and the place's name once the wanderer has moved on
 	_scan -= delta
+	_glance -= delta
+	if _glance <= 0.0:
+		_glance = TickPhase.next(_glance, 0.5)
+		if not _moving_marks and _foe_in_earshot():
+			_scan = 0.0
+		elif _you.distance_squared_to(_named_at) > 16.0:
+			_scan_place()
+			_dirty = true
 	if _scan <= 0.0:
 		_scan = TickPhase.next(_scan, 0.5) if _moving_marks else 4.0
 		_rescan()
@@ -218,6 +241,7 @@ func _process(delta: float) -> void:
 		_sig = sig
 		_sig2 = sig2
 		_dirty = false
+		_follow()
 		queue_redraw()
 
 
@@ -234,6 +258,31 @@ var _moving_marks := false              ## foes are marked: they walk, so the sc
 var _seen_chests := {}                   ## chest instance id -> true: chests the wanderer has seen (CHEST_SPOT)
 static var _oss_region := {}             ## RealmLayout's "ossuary" region (the dial's name anywhere in the Ossuary)
 var _pulsing := false                   ## a guard ring or a task pin pulses: the disc redraws with it
+
+
+var _glance := 0.0
+var _named_at := Vector3.INF             ## where _scan_place last looked
+
+
+## A foe the dial would show has come within earshot since the last walk (asked only while such dots are tracked).
+func _foe_in_earshot() -> bool:
+	if not HudPrefs.tracks("foe"):
+		return false
+	for e in FoeIndex.around(get_tree(), _you, ENEMY_NEAR):
+		var e3 := e as Node3D
+		if e3 != null and e3.global_position.distance_squared_to(_you) < ENEMY_NEAR * ENEMY_NEAR and not e3.has_meta(&"boss_id"):
+			return true
+	return false
+
+
+## The marks that walk stand where their bodies are now (they were drawn where the last group walk had found them, up to four
+## seconds behind a guard on your heels).
+func _follow() -> void:
+	for list: Array in [_marks, _guards]:
+		for m: Dictionary in list:
+			var n: Variant = m.get("node")
+			if is_instance_valid(n) and (n as Node3D).is_inside_tree():
+				m.pos = (n as Node3D).global_position
 
 
 ## Something a mark depends on changed: look again at the next frame.
@@ -271,7 +320,7 @@ func _rescan() -> void:
 			continue
 		if guard_set.has(Vector3i(e3.global_position.round())):
 			continue
-		_marks.append({"pos": e3.global_position, "kind": "foe", "col": Color(0.75, 0.3, 0.26)})
+		_marks.append({"pos": e3.global_position, "kind": "foe", "col": Color(0.75, 0.3, 0.26), "node": e3})
 	for c in get_tree().get_nodes_in_group(&"loot_chest"):
 		var c3 := c as Node3D
 		if c3 == null or bool(c3.get("_opened")):
@@ -346,7 +395,7 @@ func _scan_markers() -> void:
 		var id := m.get_instance_id()
 		live[id] = float(_new_marks.get(id, 0.0 if _seeded else 9.0))
 		_marks.append({"pos": m.global_position, "kind": "m:" + kind, "col": m.get_meta(&"map_color", _kind_col(kind)),
-			"label": String(m.get_meta(&"map_label", "")), "id": id, "radius": float(m.get_meta(&"map_radius", 0.0))})
+			"label": String(m.get_meta(&"map_label", "")), "id": id, "radius": float(m.get_meta(&"map_radius", 0.0)), "node": m})
 	_new_marks = live
 	_seeded = true
 
@@ -370,9 +419,10 @@ func _kind_col(kind: String) -> Color:
 
 ## r33: the place under you, its tier, a clock if anything keeps one, and the moon.
 func _scan_place() -> void:
+	_named_at = _you
 	# (30 Nov, MAP-6) anywhere in the Ossuary, the pit hall under the downs included, the dial names the Ossuary, as the area card
 	# and the discovery plate do (realm_discovery.gd ossuary_point): region_at named the Southern Downs in the Abbot's hall
-	var r: Dictionary = _ossuary_region() if RealmLayout.in_ossuary(_you) else RealmLayout.region_at(_you.x, _you.z)
+	var r: Dictionary = _ossuary_region() if RealmLayout.in_ossuary(_you) else Tiers.region(_you)
 	_region = String(r.get("name", ""))
 	_tier_i = Danger.band(_you) if _region != "" else 0
 	_tier = Danger.plate(_you) if _region != "" else ""
@@ -780,10 +830,27 @@ const BIOME_COL := {
 }
 
 
+## The painting is kept on disk, one of it, with what it was painted from: the ground and its pools, the worn paths, and the
+## layout's code (the biomes and the rift are read from it; GenCache adds this script's own).
+const PICTURE := "minimap|picture"
+
+
+func _painted_from() -> String:
+	return "%s|%d|%d" % [Land.ground_digest(), hash(Land._wear_g), GenCache.salt("res://core/world/realm/realm_layout.gd")]
+
+
 ## Worker thread: reads RealmLand's finished static arrays only (nothing writes them after build).
 func _paint() -> void:
 	var w := int(_size_m.x * PPM)
 	var h := int(_size_m.y * PPM)
+	var from := _painted_from()
+	for kept: Variant in GenCache.load_vars(PICTURE, SELF):
+		if not kept is Dictionary or (kept as Dictionary).get("from") != from:
+			continue
+		var old := Image.new()
+		if old.load_png_from_buffer((kept as Dictionary).png) == OK and old.get_size() == Vector2i(w, h):
+			_img = old
+			return
 	var step := 1.0 / PPM
 	# biome colours on a 2 m lattice, blended per pixel (biome_at is the costly call)
 	var bs := 2.0
@@ -861,6 +928,8 @@ func _paint() -> void:
 			img.set_pixel(x, y, col)
 	_paint_crossing(img)
 	_img = img
+	if not _stop:
+		GenCache.save_var(PICTURE, SELF, {"from": from, "png": img.save_png_to_buffer()})
 
 
 ## The Crossing is not in the heightfield (it stands over the lava, on its own rock): its walk as a stone line (rift/crossing.gd's layout).
