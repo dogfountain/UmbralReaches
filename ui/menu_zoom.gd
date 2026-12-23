@@ -20,7 +20,11 @@ static func fit(root: Control) -> void:
 		return
 	var vs := root.get_viewport().get_visible_rect().size
 	var z := zoom(vs.y)
-	if is_equal_approx(z, 1.0) and is_equal_approx(root.scale.x, 1.0):
+	if is_equal_approx(z, 1.0):
+		if root.has_meta(&"menu_zoom"):          # back from another size: laid over the screen by its anchors again, so it follows a new window
+			root.remove_meta(&"menu_zoom")
+			root.scale = Vector2.ONE
+			root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return                                   # (the default: the root keeps its full-rect anchors untouched)
 	root.set_meta(&"menu_zoom", true)
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)

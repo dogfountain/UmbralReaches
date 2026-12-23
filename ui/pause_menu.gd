@@ -23,7 +23,6 @@ var _photo_btn: Button
 var _quit_btn: Button
 var _line: Label                       ## the slot, what it holds, and when it was last saved
 var _foot: Label
-var _saved_ms := -1
 
 
 func build(center: Control) -> PanelContainer:
@@ -99,9 +98,9 @@ func _refresh_line() -> void:
 	var info: Dictionary = Travel.slot_summary(Travel.slot)
 	var held := String(info.get("text", "")) if bool(info.get("exists", false)) else "not yet saved"
 	var when := ""
-	if _saved_ms >= 0:
-		var mins := (Time.get_ticks_msec() - _saved_ms) / 60000
-		when = "  ·  saved just now" if mins < 1 else "  ·  saved %d min ago" % mins
+	if FileAccess.file_exists(Travel.SAVE_PATH):      # the file's own time: fires, tasks and kills write it too, not this page alone
+		var mins := (int(Time.get_unix_time_from_system()) - int(FileAccess.get_modified_time(Travel.SAVE_PATH))) / 60
+		when = "  ·  saved just now" if mins < 1 else ("  ·  saved %d min ago" % mins if mins < 60 else "  ·  saved %d h ago" % (mins / 60))
 	_line.text = "Slot %d  ·  %s%s" % [Travel.slot, held, when]
 
 
@@ -110,7 +109,6 @@ func _save() -> void:
 		Events.toast.emit("Not saved: the night is busy. Try again in a moment.")
 		return
 	Travel.save_now()
-	_saved_ms = Time.get_ticks_msec()
 	_refresh_line()
 	Events.toast.emit("Saved to slot %d." % Travel.slot)
 
