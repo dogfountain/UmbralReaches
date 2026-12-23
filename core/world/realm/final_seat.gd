@@ -7,6 +7,7 @@ extends RefCounted
 
 const SeatProps := preload("res://core/world/seat_props.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Flora := preload("res://core/world/realm/realm_flora.gd")
 const MAX_MOVE := 1.3
 const FLOAT_OVER := 0.07
 const BURIED := 0.45
@@ -31,11 +32,17 @@ static func settle(root: Node) -> int:
 		var gx := mmi.global_transform
 		var inv := gx.affine_inverse()
 		var changed := 0
+		var rest: PackedByteArray = mmi.multimesh.get_meta(&"rest") if mmi.multimesh.has_meta(&"rest") else PackedByteArray()
 		for i in mm.instance_count:
 			var o := i * stride
 			var xf := gx * SeatProps._xf_at(buf, o)
 			var p := xf.origin
 			seen += 1
+			# how a kit's piece rests (WonderKit's meta `rest`): 0 on the land, 1 where it was put, 2 on another piece (a crate on a crate, the
+			# crocks on a stall): that one goes with the land, it is not put down on it
+			var how := rest[i] if i < rest.size() else 0
+			if how == 1:
+				continue
 			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * (MAX_MOVE + 0.3), Layers.WORLD))
 			var g := NAN
 			if h.is_empty():
@@ -44,13 +51,16 @@ static func settle(root: Node) -> int:
 					g = (h.position as Vector3).y
 			elif String((h.collider as Node).name).begins_with("Terrain"):
 				g = (h.position as Vector3).y
-			if is_nan(g):
+			if is_nan(g) and (how == 0 or not h.is_empty()):
 				continue
 			var dy := g - p.y
 			var ny := p.y
-			if dy < -FLOAT_OVER and dy >= -MAX_MOVE:
+			if how == 2:
+				var went := TerrainStamp.settle_delta_at(p.x, p.z)
+				ny = p.y + went if absf(went) > FLOAT_OVER else p.y
+			elif dy < -FLOAT_OVER and dy >= -MAX_MOVE:
 				ny = g - 0.02
-			elif dy > BURIED and dy <= MAX_MOVE:
+			elif dy > BURIED and dy <= MAX_MOVE and not _sunk(p):
 				ny = g - 0.1
 			if ny != p.y:
 				SeatProps._put_xf(buf, o, inv * Transform3D(xf.basis, Vector3(p.x, ny, p.z)))
@@ -64,6 +74,19 @@ static func settle(root: Node) -> int:
 	last = "%d of %d instances put on the settled ground" % [moved, seen]
 	print("FINAL_SEAT ", last)
 	return moved
+
+
+## A piece sunk into a slope on purpose: a builder sets a wide one on the lowest ground under its footprint, so the land at its middle
+## covers its foot (the hidden caches' stumps and slabs were lifted half a metre out from under their chests). The ground there has not
+## risen since, and the lowest of it a step round is no higher than its foot.
+static func _sunk(p: Vector3) -> bool:
+	if TerrainStamp.delta_at(p.x, p.z) > 0.1:
+		return false
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		if TerrainStamp.ground_at(p.x + cos(a) * 1.3, p.z + sin(a) * 1.3) - p.y <= BURIED:
+			return true
+	return false
 
 
 ## The flora's ground cover on the settled ground (W105, 2 Dec). RealmFlora (and flora_layers, ground_detail into its chunks) grows
@@ -112,5 +135,42 @@ static func flora(root: Node) -> int:
 			SeatProps._commit(mm, buf)
 			mmi.multimesh = mm
 			moved += changed
-	print("FINAL_SEAT flora %d instances follow the settled ground" % moved)
+	print("FINAL_SEAT flora %d instances and %d solids follow the settled ground" % [moved, _flora_solids(host, cells)])
 	return moved
+
+
+## The flora's solids (each chunk's FloraBody: trunks, limbs, logs, stones) and RealmFlora.trees moved as the plants they belong to: a
+## limb's shape hangs metres off its trunk, so a shape within a tree's reach takes the change at that tree's foot, any other its own.
+static func _flora_solids(host: Node, cells: Dictionary) -> int:
+	var feet := {}                                 # 4 m cell -> [[foot (xz), the change there], ..]: the trees in the settled squares
+	for t: Array in Flora.trees:
+		var b: Vector3 = t[0]
+		if not cells.has(Vector2i(floori(b.x / FOLLOW_CELL), floori(b.z / FOLLOW_CELL))):
+			continue
+		var dy := TerrainStamp.settle_delta_at(b.x, b.z)
+		t[0] = b + Vector3(0.0, dy, 0.0)
+		var c := Vector2i(floori(b.x / 4.0), floori(b.z / 4.0))
+		if not feet.has(c):
+			feet[c] = []
+		(feet[c] as Array).append([Vector2(b.x, b.z), dy])
+	var n := 0
+	for body in host.find_children("FloraBody", "StaticBody3D", true, false):
+		for cs: Node in body.get_children():
+			var p := (cs as Node3D).global_position
+			if not cells.has(Vector2i(floori(p.x / FOLLOW_CELL), floori(p.z / FOLLOW_CELL))):
+				continue
+			var dy := TerrainStamp.settle_delta_at(p.x, p.z)
+			var sh := (cs as CollisionShape3D).shape
+			if sh is CapsuleShape3D or sh is CylinderShape3D:                # (a tree's wood; the logs' and stones' own are boxes and hulls)
+				var best := 4.0
+				for i in range(-1, 2):
+					for j in range(-1, 2):
+						for f: Array in feet.get(Vector2i(floori(p.x / 4.0) + i, floori(p.z / 4.0) + j), []):
+							var d := (f[0] as Vector2).distance_to(Vector2(p.x, p.z))
+							if d < best:
+								best = d
+								dy = float(f[1])
+			if absf(dy) >= 0.02:
+				(cs as Node3D).global_position.y = p.y + dy
+				n += 1
+	return n
