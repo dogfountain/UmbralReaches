@@ -148,22 +148,24 @@ func _cache(root: Node, i: int, p: Vector2, level: float) -> void:
 				k.kit.candle_cluster(c + rz * -1.2 + Vector3.UP * 0.9, 4, 0.2, k.rng)
 				k.chest("hermit_%d" % i, "iron", c + rx * 1.2 + rz * -0.6 + Vector3.UP * 0.12, yaw + PI * 0.5, loot)
 			_:
-				# the ring: five menhirs, a capstone table with the fire on it, a chest just outside the ring (4.5 m out)
+				# the ring: five menhirs, a capstone table with the fire on it, a chest between two of them, on the pad
 				for q in 5:
 					var a := TAU * float(q) / 5.0 + 0.3
-					var mp := c + Vector3(cos(a) * 3.0, 0.0, sin(a) * 3.0)
-					k.kit.box("stone_big", mp + Vector3.UP * 2.0, Vector3(1.0, 4.0 + 0.5 * float(q % 3), 0.8), Basis(Vector3.UP, a + PI * 0.5) * Basis(Vector3.RIGHT, 0.05 * float(q - 2)), true, 0.92)
+					var mp := c + b * Vector3(cos(a) * 3.0, 0.0, sin(a) * 3.0)      # (in the ring's own frame, as the model has them)
+					k.kit.box("stone_big", mp + Vector3.UP * 2.0, Vector3(1.0, 4.0 + 0.5 * float(q % 3), 0.8), b * Basis(Vector3.UP, -a - PI * 0.5) * Basis(Vector3.RIGHT, 0.05 * float(q - 2)), true, 0.92)
 				k.kit.box("stone_big", c + rx * 0.0 + Vector3.UP * 0.45, Vector3(2.6, 0.9, 2.6), b, true, 0.9)
 				k.kit.visual = true
 				k.fire(c + Vector3.UP * 1.0, 0.9, 1.8)
-				k.chest("hermit_%d" % i, "iron", c + rx * 4.5 + Vector3.UP * 0.12, yaw, loot)
+				k.chest("hermit_%d" % i, "iron", c + rx * 3.9 + Vector3.UP * 0.12, yaw, loot)
 		# secondary forms: stores, rope, rubble, a bedroll or cairn, strands on the pole
-		Dress.rubble(k, c + rx * -3.2 + rz * 2.8, 2.4, 9, "stone")
+		# (the pad is 9.5 m across and stands 0.12 m over the ground: what lies on the ground lies clear of it)
+		Dress.rubble(k, c + rx * -6.6 + rz * 1.5, 1.6, 9, "stone")
 		Dress.barrel(k, c + rx * -3.4 + rz * -2.6, yaw, 0.95)
-		Dress.crate(k, c + rx * 3.0 + rz * 3.0, yaw + 0.5, 0.75)
-		Dress.rope(k, pole + Vector3.UP * 5.0, c + rx * 0.5 + rz * -2.4 + Vector3.UP * 2.2, 0.7, 0.05)
+		Dress.crate(k, c + rx * -2.4 + rz * 5.5, yaw + 0.5, 0.75)
+		if kind != 2:                                       # to the lean-to's roof or the cell's wall (the ring has neither there)
+			Dress.rope(k, pole + Vector3.UP * 5.0, c + rx * 0.5 + rz * -2.4 + Vector3.UP * 2.2, 0.7, 0.05)
 		Dress.strands(k, pole + Vector3.UP * 6.8, pole + Vector3.UP * 6.8 + rx * -1.1, 3, 1.2)
 		if kind != 0:
-			Dress.camp(k, c + rx * 2.2 + rz * 4.2, yaw, false, kind == 1)       # (the stone ring has its own hearth: no second ring beside it)
+			Dress.camp(k, c + rx * 1.2 + rz * 6.6, yaw, false, kind == 1)       # (the stone ring has its own hearth: no second ring beside it)
 	k.model(["hermit_leanto.glb", "hermit_cell.glb", "hermit_ring.glb"][kind], Transform3D(b, c))
 	k.commit(150.0)

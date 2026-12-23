@@ -217,7 +217,7 @@ func _gibbet(k, o: Vector3, b: Basis, yaw: float) -> void:
 	k.tube("wood_big", g + Vector3.DOWN * 0.6, g + Vector3.UP * 6.0, 0.22, 0.18, 6, true, 0.7)
 	k.beam("wood_big", g + Vector3.UP * 5.8, g + b * Vector3(2.4, 5.8, 0.0), 0.2, 0.2, false, 0.7)
 	k.beam("wood_big", g + b * Vector3(0.0, 4.6, 0.0), g + b * Vector3(1.6, 5.6, 0.0), 0.14, 0.14, false, 0.7)
-	Dress.chain(k, g + b * Vector3(2.2, 5.8, 0.0), g + b * Vector3(2.2, 4.4, 0.0), 0.05, 0.12, 4)
+	Dress.chain(k, g + b * Vector3(2.2, 5.8, 0.0), g + b * Vector3(2.2, 4.4, 0.0), 0.05, 0.12)
 	var cc := g + b * Vector3(2.2, 3.6, 0.0)
 	for i in 6:
 		var a := TAU * float(i) / 6.0
