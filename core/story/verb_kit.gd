@@ -87,6 +87,8 @@ static func audit(id: String, si: int, stp: Dictionary) -> Array[String]:
 				seen[k] = true
 				if not (c.get("at") is Vector2) or String(c.get("text", "")) == "":
 					bad.append("%s: clue '%s' needs an `at` and its `text`" % [tag, k])
+				elif stp.get("at") is Vector2 and (c.at as Vector2).distance_to(stp.at as Vector2) > float(stp.get("r", AREA_R)):
+					bad.append("%s: clue '%s' lies %d m off, outside the circle the map draws" % [tag, k, roundi((c.at as Vector2).distance_to(stp.at as Vector2))])
 			var need := int(stp.get("need", clues.size()))
 			if need < 1 or need > clues.size():
 				bad.append("%s: `need` %d of %d clues" % [tag, need, clues.size()])
