@@ -109,6 +109,19 @@ class _Keeps:
         return best
 
 
+def _smooth_normals(bm, rounds=8):
+    """The vertex normals averaged over their neighbours `rounds` times, so they turn gradually over an edge of the mass."""
+    import numpy as np
+    n = np.array([tuple(v.normal) for v in bm.verts])
+    e = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges])
+    for _ in range(rounds):
+        s = n.copy()
+        np.add.at(s, e[:, 0], n[e[:, 1]])
+        np.add.at(s, e[:, 1], n[e[:, 0]])
+        n = s / np.maximum(np.linalg.norm(s, axis=1), 1e-9)[:, None]
+    return n
+
+
 def rock_mass(name, blocks, voxel=0.45, cuts=(), disp=0.55, freq=0.16, facet=9.0, seed=1, keep=(), flat=(), tris=None, strata=0.0,
               cut_cyls=(), calm=None):
     """One natural rock from overlapping blocks: fused (voxel remesh), the cuts taken out (each a block like `blocks`; `cut_cyls` round
@@ -147,7 +160,9 @@ def rock_mass(name, blocks, voxel=0.45, cuts=(), disp=0.55, freq=0.16, facet=9.0
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bm.normal_update()
-    off = Vector((seed * 13.1, seed * 7.7, seed * 3.3))
+    bm.verts.index_update()
+    way = _smooth_normals(bm)            # the skin moves along these: along its own normals a face sunk past the one round the corner,
+    off = Vector((seed * 13.1, seed * 7.7, seed * 3.3))              # and the crest came out as torn ribbons, inside out
     K = _Keeps(list(keep) + list(flat))
     moves = []
     for v in bm.verts:
@@ -170,11 +185,16 @@ def rock_mass(name, blocks, voxel=0.45, cuts=(), disp=0.55, freq=0.16, facet=9.0
             lim = calm(gm(co))
             if lim is not None:
                 d = max(-lim, min(lim, d))
-        moves.append(v.normal * d)
+        moves.append(Vector(way[v.index]) * d)
     for v, m in zip(bm.verts, moves):
         v.co += m
     bm.to_mesh(ob.data)
     bm.free()
+    rm = ob.modifiers.new("skin", 'REMESH')            # one closed skin again, every face outward, whatever still crossed
+    rm.mode = 'VOXEL'
+    rm.voxel_size = voxel * 0.8
+    rm.use_smooth_shade = False
+    _apply(ob, rm)
     tri = ob.modifiers.new("tri", 'TRIANGULATE')
     _apply(ob, tri)
     if tris and len(ob.data.polygons) > tris:          # collapsed to a low count: broad angular facets, chunky (a dissolve left box faces)
