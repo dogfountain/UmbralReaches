@@ -17,7 +17,8 @@ extends Node
 ## lens never ends up inside a wall: a sphere (0.2 m) cast from its subject (the nearer of what it looks at and the figure it is
 ## placed by) to where it wants to be, asked 20 times a second (PhysLate: the physics thread's late answer), and the lens drawn
 ## in short of what it meets, eased (30 Nov: audit CAM-13, the old single ray with a 20 % floor could leave the lens past a near
-## wall). Letterbox bars slide in, a veil fades, the subtitle plate sits in the lower bar (CineStage). Skip: hold `interact`.
+## wall). A shot's first answer is asked just before it begins, so a cut lands clear of the wall and not in it; the glide home casts from the
+## wanderer's head, and cuts home where there is no room to pass him. Letterbox bars slide in, a veil fades, the subtitle plate sits in the lower bar (CineStage). Skip: hold `interact`.
 ##
 ## The world runs under a scene unless `paused` (a boss rises, a fire catches, the sky turns). A world-running scene pauses with
 ## the world (the settings menu, CAM-9); a paused one runs always. The wanderer stands deaf to input (Player.input_locked when the
@@ -59,6 +60,12 @@ const Access := preload("res://ui/access.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const WALL_R := 0.2                 ## the wall cast's radius (the lens's own clearance)
+const WALL_AHEAD := 0.12            ## seconds before a shot begins that its first pose is cast (the physics thread answers a tick or two late)
+const WALL_LEAD := 0.25             ## ... and how far ahead of a moving lens the walls are asked: the spring trails the pose by this, so it is drawn in before the wall's edge
+const HOME := 0.15                  ## the wanderer has his hands and the HUD back once the lens is this near the follow camera (m) ...
+const HOME_HURRY := 1.6             ## ... or this near, when the player is already moving or looking; what is left fades out (TAIL)
+const TAIL := 0.3
+const LET_GO := 0.5                 ## seconds a great one stays warded and still after the wanderer has his hands back
 
 static var _active: Cine = null
 
@@ -78,8 +85,6 @@ var _si := -1
 var _s0 := 0.0
 var _slen := 1.0
 var _ease_id := 0
-var _curve: Curve3D
-var _lcurve: Curve3D                 ## the shot's look spline (`look_path`) or null
 var _cue_i := 0
 var _sub_i := 0
 var _sub_until := 0.0
@@ -102,17 +107,29 @@ var _back_look := Vector3.ZERO
 var _back_len := 1.0
 var _back_fov := 60.0
 var _back_set := false
+var _back_cut := false               ## the walls left the glide home no room: it cut
 var _out := -1.0                     ## after a skip or the end: the veil lifting, seconds left (the scene is over, its screen is not)
 var _skipping := -1.0
 var _wall := 1.0
 var _wall_goal := 1.0
 var _wall_t := 0.0
 var _from_body := -1                    ## the shot's lens is drawn in toward its figure (1) or its look point (0); -1 not chosen yet
+var _pp := Vector3.ZERO                 ## the pose _pose() worked out: the lens and what it looks at
+var _pl := Vector3.ZERO
+var _tail := -1.0                       ## the hand-back's last centimetres: seconds since he was let go (-1: not yet), and what was left then
+var _tail_len := TAIL
+var _tail_p := Vector3.ZERO
+var _tail_l := Vector3.ZERO
+var _tail_f := 0.0
+var _face := ""                         ## the anchor the scene shows him looking at: his body is turned to it as the scene opens
+var _ducks: Array = []                  ## the mix's requests this scene made (a skip lets them go) ...
+var _quiet_until := 0                   ## ... and the end of the silence it asked of the score
 var _dof := false
 var _prev_mode := Node.PROCESS_MODE_INHERIT
 var _was_paused := false
 var _hud: CanvasLayer
 var _tasks: Array[Dictionary] = []
+var _voice: AudioStreamPlayer
 var _lights := {}                    ## name -> OmniLight3D
 var _fades: Array[Dictionary] = []   ## light easings in flight: {node, to, rate}
 var _wq := PhysicsShapeQueryParameters3D.new()   ## the wall cast (one query, reused)
@@ -247,7 +264,7 @@ func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 	if sc.duck != Vector2.ZERO:                       # the music and the beds step back for the scene (a cue may go further)
 		var md := tree.get_first_node_in_group(&"mix_director") as MixDirector
 		if md != null:
-			md.stinger(sc.duck.x, sc.duck.y, sc.length() + 0.5, 2.0)
+			_ducks += md.stinger(sc.duck.x, sc.duck.y, sc.length() + 0.5, 2.0)
 	_was_paused = tree.paused
 	if sc.paused:
 		tree.paused = true
@@ -256,9 +273,8 @@ func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 	var story := tree.get_first_node_in_group(Groups.STORY) as StoryDirector
 	if sc.flag != "" and story != null:
 		story.set_flag(sc.flag)
-	if sc.hold_boss and ctx.get("boss") is Enemy:
-		_hold_boss(ctx.boss as Enemy, sc.length() + sc.give_back + 0.3)
 	_end_t = sc.length()
+	_face = _facing(sc)
 	_make_curves()
 	# the first shot is glided into on an arc round the wanderer (never a straight line through him); a first pose far from him
 	# (a boss's rise at the far side of its arena) is cut to, the way a film cuts into a scene (1 Dec, Luke: "all the panning shots are bad")
@@ -277,8 +293,39 @@ func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 	_active = self
 	_enter_shot(0)
 	_cut_pending = _cut_pending or cut_in
+	if _cut_pending:
+		_turn_him(1.0)                                # (under the cut)
 	_process(0.0)
 	return true
+
+
+## Whom or what the scene has the wanderer look at: the boss that rises, else the anchor the first shot placed by him faces.
+func _facing(sc: CineScene) -> String:
+	if sc.hold_boss and rig.has("boss"):
+		return "boss"
+	for s: Dictionary in sc.shots:
+		for p: Variant in [s.get("pos")] + s.get("path", []):
+			if p is Dictionary and String((p as Dictionary).get("a", "")) == "player" and rig.has(String((p as Dictionary).get("f", ""))):
+				return String((p as Dictionary).f)
+	return ""
+
+
+## His body turned to it, `k` of the way (every reveal is framed as if he faced the place, and he kept the heading he walked in with).
+func _turn_him(k: float) -> void:
+	var v := _player.get_node_or_null("Visual") as Node3D
+	var to := rig.where(_face) - _player.global_position if _face != "" else Vector3.ZERO
+	if v == null or Vector2(to.x, to.z).length() < 0.3:
+		return
+	v.rotation.y = lerp_angle(v.rotation.y, atan2(-to.x, -to.z), k)
+	if k >= 1.0:
+		v.reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	if _done or _t > BLEND_IN:
+		set_physics_process(false)
+		return
+	_turn_him(1.0 - exp(-6.0 * delta))
 
 
 func _fov_default() -> float:
@@ -359,13 +406,17 @@ func _make_light(n: String, d: Dictionary) -> void:
 	_lights[n] = l
 
 
-## The boss stays where it rose, warded and still, for the whole scene (BossKit.intro only holds BossFrame.HOLD).
-func _hold_boss(boss: Enemy, secs: float) -> void:
-	if boss._ward_t < secs:
-		var extra := secs - boss._ward_t
-		boss._ward_t = secs
-		if boss._state == Enemy.RECOVER:
-			boss._state_t -= extra
+## The boss stays where it rose, warded and still, until the wanderer has his hands back: held a frame at a time, however long the
+## scene and its glide home turn out to be (a length worked out at the start let him go 1.4 s early, or left him standing for six
+## seconds after a skip). Let go, he keeps both for LET_GO more.
+func _hold_boss(on: bool) -> void:
+	var bv: Variant = ctx.get("boss")
+	if not scene.hold_boss or not is_instance_valid(bv) or not bv is Enemy:
+		return
+	var b := bv as Enemy
+	b._ward_t = maxf(b._ward_t, LET_GO) if on else LET_GO
+	if b._state == Enemy.RECOVER:
+		b._state_t = minf(b._state_t, -LET_GO) if on else b.recover_time - LET_GO
 
 
 ## End it now: dips through black (0.3 s), then puts everything back under it. Cues marked `must` that have not run yet are run (a
@@ -380,6 +431,7 @@ func skip() -> void:
 			_do(c)
 	_skipping = 0.3
 	_stage.fade_to(1.0, 0.3)
+	_stage.hush()
 
 
 func _process(delta: float) -> void:
@@ -393,14 +445,18 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_lock_tick(delta)
+	if _tail < 0.0:
+		_hold_boss(true)
 	if _skipping >= 0.0:
 		_skipping -= delta
 		if _skipping <= 0.0:
+			if scene.hold_boss and not _viewed:
+				_view_boss()                         # under the black: he comes up out of it facing the fight
 			_finish(true)
 		return
 	_bars()
 	# skip: hold interact after the first moments
-	if scene.skippable and _t > SKIP_AFTER:
+	if scene.skippable and _t > SKIP_AFTER and _tail < 0.0:
 		_stage.show_hint(_t < _end_t)
 		if Input.is_action_pressed("interact"):
 			_hold += delta
@@ -419,9 +475,14 @@ func _process(delta: float) -> void:
 		# the hand-back: the spring is driven to the follow camera's pose; the scene ends when it has arrived (never a snap)
 		if scene.hold_boss and not _viewed:
 			_view_boss()
+		if _tail >= 0.0:
+			if _tail_home(delta):
+				_finish(false)
+			return
 		var back := _t - _end_t
-		if (_arrived(delta) and back > 0.4) or back > scene.give_back * 3.0 + 1.0:
-			_finish(false)
+		_go_home(delta)
+		if (back > 0.4 and _near_home()) or back > scene.give_back * 3.0 + 1.0:
+			_let_go()
 		return
 	while _si < scene.shots.size() - 1 and _t >= _s0 + _slen:
 		_enter_shot(_si + 1)
@@ -434,7 +495,7 @@ var _cut_pending := false
 
 func _bars() -> void:
 	var back := maxf(_t - _end_t, 0.0)
-	_stage_k = smoothstep(0.0, 1.4, _t) * (1.0 - smoothstep(0.0, scene.give_back + 0.3, back))
+	_stage_k = smoothstep(0.0, 1.4, _t) * (1.0 - smoothstep(0.0, _back_len + 0.2 if _back_set else scene.give_back + 0.3, back))      # (shut as he is let go, not before)
 	_stage.set_bars(_stage_k)
 	if scene.fade_out > 0.0 and not _fo_sent and _t >= _end_t - scene.fade_out:
 		_fo_sent = true
@@ -478,8 +539,6 @@ func _enter_shot(i: int) -> void:
 			_ease_id = E_INOUT
 		_:
 			_ease_id = E_SMOOTH
-	_curve = _curves[i] as Curve3D
-	_lcurve = _lcurves[i] as Curve3D
 	_cut_pending = bool(s.get("cut", false))
 	shot_started.emit(i)
 
@@ -548,51 +607,94 @@ func _ease(k: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 
+## Shot `i`'s authored pose at `e` (0..1) of its move, into _pp and _pl (members: nothing is made per frame).
+func _pose(i: int, e: float) -> void:
+	var s: Dictionary = scene.shots[i]
+	var cv := _curves[i] as Curve3D
+	var lcv := _lcurves[i] as Curve3D
+	_pl = rig.eval(s.look) if lcv == null else _at(lcv, e)
+	if s.has("look_to") and lcv == null:
+		_pl = _pl.lerp(rig.eval(s.look_to), e)
+	if cv != null:
+		_pp = _at(cv, e)
+	else:
+		_pp = rig.eval(s.pos)
+		if s.has("pos_to"):
+			_pp = _pp.lerp(rig.eval(s.pos_to), e)
+
+
+## The body of the figure shot `i` is placed by (null: it is placed by nothing known).
+func _shot_body(i: int) -> Variant:
+	var s: Dictionary = scene.shots[i]
+	var an := String((s.path[0] if _curves[i] != null else s.pos).get("a", ""))
+	return rig.where(an) + Vector3.UP * rig.height_of(an) * 0.6 if an != "" and rig.has(an) else null
+
+
+## The next shot's first pose cast against the walls before it begins (each shot has a key of its own), so its first frame has its answer.
+func _ask_ahead(i: int) -> void:
+	if not (scene.shots[i] as Dictionary).get("clear", true):
+		return
+	_pose(i, 0.0)
+	var body: Variant = _shot_body(i)
+	_wall_share(10 + i, body if body is Vector3 and (body as Vector3).distance_squared_to(_pp) < _pl.distance_squared_to(_pp) else _pl, _pp)
+
+
+## How much of the way from `from` to `pos` is open to the lens (1: all of it): it stops short of what the sphere meets, however near
+## that is to the subject (no floor that could put it past the wall).
+func _wall_share(key: int, from: Vector3, pos: Vector3) -> float:
+	var full := from.distance_to(pos)
+	_wq.transform = Transform3D(Basis.IDENTITY, from)
+	_wq.motion = pos - from
+	var frac := _late.cast(key, _wq)
+	var safe := full * (frac[0] if frac.size() > 0 else 1.0)
+	return 1.0 if full < 0.1 or safe >= full - 0.01 else clampf(maxf(safe - 0.15, minf(0.3, safe * 0.5)) / full, 0.0, 1.0)
+
+
+## `pos` drawn in toward `from` out of a wall, there and at `lead` (where the lens will be WALL_LEAD from now: drawn in only once it was behind
+## a wall's edge, it went home through the wall): cast 20 times a second, eased; `now` (a cut) takes the answer as it is.
+func _off_walls(key: int, from: Vector3, pos: Vector3, lead: Vector3, delta: float, now := false) -> Vector3:
+	_wall_t -= delta
+	if now or _wall_t <= 0.0:
+		_wall_t = TickPhase.next(_wall_t, WALL_HZ) if not now else WALL_HZ
+		_wall_goal = minf(_wall_share(key, from, pos), _wall_share(key + 100, from, lead))
+	_wall = _wall_goal if now else lerpf(_wall, _wall_goal, 1.0 - exp(-(10.0 if _wall_goal < _wall else 2.5) * delta))
+	return from + (pos - from) * _wall
+
+
 func _frame(delta: float) -> void:
 	var s: Dictionary = scene.shots[_si]
 	var st := _t - _s0
+	if _si < scene.shots.size() - 1 and _slen - st < WALL_AHEAD:
+		_ask_ahead(_si + 1)
+	if _cut_pending and _si == 0 and _t < WALL_AHEAD and s.get("clear", true) and not _late.answered(10):
+		_ask_ahead(0)                                 # the scene opens on a cut: the picture stands for the tick or two its wall takes to answer
+		return
 	var e := _ease(clampf(st / _slen, 0.0, 1.0))
-	var look := rig.eval(s.look) if _lcurve == null else _at(_lcurve, e)
-	if s.has("look_to") and _lcurve == null:
-		look = look.lerp(rig.eval(s.look_to), e)
-	var pos: Vector3
-	if _curve != null:
-		pos = _at(_curve, e)
-	else:
-		pos = rig.eval(s.pos)
-		if s.has("pos_to"):
-			pos = pos.lerp(rig.eval(s.pos_to), e)
+	_pose(_si, _ease(clampf((st + WALL_LEAD) / _slen, 0.0, 1.0)))
+	var lead := _pp
+	_pose(_si, e)
+	var look := _pl
+	var pos := _pp
 	if _in_t >= 0.0:                                  # the blend in: from the follow camera, round the wanderer, into the shot (before the wall cast: the arc is kept out of walls too)
 		_in_t += delta
 		var k := smoothstep(0.0, 1.0, minf(_in_t / BLEND_IN, 1.0))
 		pos = _orbit(_pivot(), _in_pos, pos, k)
+		lead = _orbit(_pivot(), _in_pos, lead, smoothstep(0.0, 1.0, minf((_in_t + WALL_LEAD) / BLEND_IN, 1.0)))
 		look = _in_look.lerp(look, k)
 		if _in_t >= BLEND_IN:
 			_in_t = -1.0
-	# the lens is drawn in from a wall (a sphere cast from its subject, 20 times a second, eased): it stops short of what the
-	# sphere meets, however near that is to the subject (no floor that could put it past the wall). The subject is the nearer of
+	# the lens is drawn in from a wall (a sphere cast from its subject). The subject is the nearer of
 	# what it looks at and the figure it is placed against (1 Dec, Luke: the Rift's crane looked at the sky over the summit 90 m
 	# off, so the cast from there met the mountain and drew the lens through it to the far side, framing nothing)
 	if s.get("clear", true):
 		var from := look
-		var an := String((s.path[0] if _curve != null else s.pos).get("a", ""))
-		if an != "" and rig.has(an):
-			var body := rig.where(an) + Vector3.UP * rig.height_of(an) * 0.6
+		var body: Variant = _shot_body(_si)
+		if body is Vector3:
 			if _from_body < 0:                        # chosen once a shot: a flip mid-shot jumped the drawn-in lens (1 Dec audit 8)
-				_from_body = 1 if body.distance_squared_to(pos) < look.distance_squared_to(pos) else 0
+				_from_body = 1 if (body as Vector3).distance_squared_to(pos) < look.distance_squared_to(pos) else 0
 			if _from_body == 1:
 				from = body
-		_wall_t -= delta
-		if _wall_t <= 0.0:
-			_wall_t = TickPhase.next(_wall_t, WALL_HZ)
-			var full := from.distance_to(pos)
-			_wq.transform = Transform3D(Basis.IDENTITY, from)
-			_wq.motion = pos - from
-			var frac := _late.cast(1, _wq)
-			var safe := full * (frac[0] if frac.size() > 0 else 1.0)
-			_wall_goal = 1.0 if full < 0.1 or safe >= full - 0.01 else clampf(maxf(safe - 0.15, minf(0.3, safe * 0.5)) / full, 0.0, 1.0)
-		_wall = lerpf(_wall, _wall_goal, 1.0 - exp(-(10.0 if _wall_goal < _wall else 2.5) * delta))
-		pos = from + (pos - from) * _wall
+		pos = _off_walls(10 + _si, from, pos, lead, delta, _cut_pending)
 	var fov := float(s.get("fov", 0.0))
 	if fov <= 0.0:
 		fov = Settings.fov
@@ -695,29 +797,73 @@ func _focus(s: Dictionary, e: float, cam_pos: Vector3, dt: float) -> void:
 
 
 ## The hand-back: an eased arc round the wanderer from the last pose to the follow camera (never a straight line through him or the
-## ground), then the same spring settles on it. True once the lens has arrived (position, direction, field of view).
-func _arrived(delta: float) -> bool:
+## ground), drawn in out of walls toward his head, then the same spring settles on it. Where the walls leave no room to pass him (the
+## lens would go through his hood) it cuts home.
+func _go_home(delta: float) -> void:
 	var tp := _pcam.global_position
 	var tl := tp - _pcam.global_basis.z * 8.0
+	var c := _pivot()
 	if not _back_set:
 		_back_set = true
 		_back_pos = _sp
 		_back_look = _sl
 		_back_fov = _sf
-		var c := _pivot()
 		var ang := (_sp - c).angle_to(tp - c)
 		_back_len = maxf(scene.give_back, 0.7 + ang / PI * 1.1)
+		_wall = 1.0
+		_wall_goal = 1.0
 	var k := smoothstep(0.0, 1.0, minf((_t - _end_t) / _back_len, 1.0))
-	if k < 1.0:
-		_spring(_orbit(_pivot(), _back_pos, tp, k), _back_look.lerp(tl, k), lerpf(_back_fov, _pcam.fov, k), OMEGA, delta)
+	if k < 1.0 and not _back_cut:
+		var pos := _orbit(c, _back_pos, tp, k)
+		var clear := _off_walls(9, c, pos, _orbit(c, _back_pos, tp, smoothstep(0.0, 1.0, minf((_t - _end_t + WALL_LEAD) / _back_len, 1.0))), delta)
+		if _wall_goal < 1.0 and clear.distance_to(c) < 0.8 and pos.distance_to(c) > 1.2:
+			_sp = tp
+			_sl = tl
+			_sf = _pcam.fov
+			_sp_v = Vector3.ZERO
+			_sl_v = Vector3.ZERO
+			_sf_v = 0.0
+			_back_cut = true
+		else:
+			_spring(clear.lerp(pos, smoothstep(0.7, 1.0, k)), _back_look.lerp(tl, k), lerpf(_back_fov, _pcam.fov, k), OMEGA, delta)      # (the follow camera's own boom keeps it off the walls: the cast lets go toward it)
 	else:
 		_spring(tp, tl, _pcam.fov, OMEGA_BACK, delta)
 	_lens(0.0, 0.0)
 	if _dof:
 		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.48 * delta)   # (per second: it was 0.004 a frame, CAM-25)
-	var still := _sp_v.length() < 0.02 and _sl_v.length() < 0.1 and absf(_sf_v) < 0.2
-	# the blur only counts when this scene turned it on: a scene with no DoF shot never touched the follow camera's amount (CAM-24)
-	return still and _sp.distance_to(tp) < 0.03 and _sl.distance_to(tl) < 0.15 and absf(_sf - _pcam.fov) < 0.1 and (not _dof or _attrs.dof_blur_amount < 0.0305)
+
+
+## The lens is home but for what the tail fades out: a hand's width, or a stride when the player is already on the move.
+func _near_home() -> bool:
+	var tp := _pcam.global_position
+	var d := _sp.distance_to(tp)
+	if d < HOME_HURRY and (Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3 \
+			or Input.get_vector("look_left", "look_right", "look_up", "look_down").length() > 0.3 or Input.get_last_mouse_velocity().length() > 60.0):
+		return true
+	return d < HOME and _sl.distance_to(tp - _pcam.global_basis.z * 8.0) < 0.6 and absf(_sf - _pcam.fov) < 1.5
+
+
+## The wanderer has his hands, the HUD and the fight back now; the lens rides the live follow camera from here, its last offset fading out
+## (a spring still settling held the keys dead for a second after the bars had gone, and would trail a wanderer who runs).
+func _let_go() -> void:
+	_tail = 0.0
+	_tail_p = _sp - _pcam.global_position
+	_tail_l = _sl - (_pcam.global_position - _pcam.global_basis.z * 8.0)
+	_tail_f = _sf - _pcam.fov
+	_tail_len = TAIL + 0.25 * minf(_tail_p.length(), 2.0)
+	_release()
+
+
+func _tail_home(delta: float) -> bool:
+	_tail += delta
+	var k := 1.0 - smoothstep(0.0, 1.0, minf(_tail / _tail_len, 1.0))
+	_sp = _pcam.global_position + _tail_p * k
+	_sl = _pcam.global_position - _pcam.global_basis.z * 8.0 + _tail_l * k
+	_sf = _pcam.fov + _tail_f * k
+	_lens(0.0, 0.0)
+	if _dof:
+		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.48 * delta)
+	return k <= 0.0
 
 
 ## The end of a boss's rise: the follow view is turned to the boss (a little left of him, so he stands right of the wanderer, as
@@ -788,11 +934,14 @@ func _do(c: Dictionary) -> void:
 		"stinger":
 			var md := get_tree().get_first_node_in_group(&"mix_director") as MixDirector
 			if md != null:
-				md.stinger(float(c.get("music", -10.0)), float(c.get("amb", -6.0)), float(c.get("hold", 3.0)), float(c.get("release", 2.5)))
+				_ducks += md.stinger(float(c.get("music", -10.0)), float(c.get("amb", -6.0)), float(c.get("hold", 3.0)), float(c.get("release", 2.5)))
 		"silence":
 			var sd := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
 			if sd != null:
-				sd.silence(float(c.get("secs", 4.0)))
+				var was := sd.silence_until
+				_ducks += sd.silence(float(c.get("secs", 4.0)))
+				if sd.silence_until != was:
+					_quiet_until = sd.silence_until
 		"music":                       # a music cue: {"do": "music", "kind": "bed" | "dread" | "grief", "secs": 12.0} (ScoreDirector.cue)
 			var sc := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
 			if sc != null:
@@ -834,6 +983,19 @@ func add_task(t: Dictionary) -> void:
 	_tasks.append(t)
 
 
+func end_tasks(kind: StringName, node: Node3D) -> void:
+	for i in range(_tasks.size() - 1, -1, -1):
+		if _tasks[i].kind == kind and _tasks[i].node == node:
+			_tasks.remove_at(i)
+
+
+## The player a speaking figure's babble goes through (made at the first line said aloud).
+func voice() -> AudioStreamPlayer:
+	if _voice == null:
+		_voice = CineActor.NpcVoice.speaker2d(self)
+	return _voice
+
+
 func _run_tasks(delta: float) -> void:
 	var i := _tasks.size() - 1
 	while i >= 0:
@@ -866,18 +1028,37 @@ func _finish(skipped: bool) -> void:
 	var tree := get_tree()
 	if is_instance_valid(_pcam):
 		_pcam.current = true                          # (a normal end: the lens is already on the follow camera's pose; a skip is under black)
+	if _tail < 0.0:
+		_release()                                    # (a skip; a normal end let him go as the lens came near)
+	if skipped and tree != null:                      # the music and the beds come back with him, not when the scene would have ended
+		var md := tree.get_first_node_in_group(&"mix_director") as MixDirector
+		if md != null:
+			md.let_go(_ducks)
+		var sd := tree.get_first_node_in_group(&"score_director") as ScoreDirector
+		if sd != null:
+			sd.cue_over(_quiet_until)
+	for t: Dictionary in _tasks:                      # (a line cut short: the mouth shuts with it)
+		if t.kind == &"unspeak" and is_instance_valid(t.node):
+			(t.node as Node).set("speaking", false)
+	_tasks.clear()
+	remove_from_group(&"cine")
+	_stage.fade_to(0.0, 0.35)                         # a skip comes up out of black
+	_stage.hush()
+	_out = 0.4
+	finished.emit(skipped)
+
+
+## Everything the scene held of the game, given back: the keys, the HUD, the boss, the world's clock.
+func _release() -> void:
 	if is_instance_valid(_player):
 		if scene.lock_player:
 			_lock(false)
 		_player.reset_physics_interpolation()
-	if scene.paused and tree != null:
-		tree.paused = _was_paused
+	_hold_boss(false)
+	if scene.paused and is_inside_tree():
+		get_tree().paused = _was_paused
 	if _hud != null and is_instance_valid(_hud):
 		_hud.visible = true
-	remove_from_group(&"cine")
-	_stage.fade_to(0.0, 0.35)                         # a skip comes up out of black
-	_out = 0.4
-	finished.emit(skipped)
 
 
 func _exit_tree() -> void:

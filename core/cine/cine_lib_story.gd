@@ -30,6 +30,7 @@ const WONDERS := {
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 const TownPlan := preload("res://core/world/realm/reach_towns_plan.gd")
 const Crossing := preload("res://core/world/realm/rift/crossing.gd")
+const WanderCast := preload("res://core/life/village/village_cast_wanderer.gd")
 
 
 static func has(id: String) -> bool:
@@ -204,22 +205,27 @@ static func _ending_sky(_ctx: Dictionary) -> Dictionary:
 	}
 
 
-## The keep's last night: the wanderer's face, a dolly back to the door and the fire of Hearthward through it, the focus pulled
-## out to it (near DoF: the wanderer in the foreground softens as the fire sharpens; nothing past the fire is ever blurred). 12 s.
+## The keep's last night: the wanderer's face, a dolly round him to the Keg's open door and the night past it, the focus pulled
+## out to it (near DoF: the wanderer in the foreground softens as the door sharpens; nothing past it is ever blurred). 12 s.
+## (It looked for Hearthward's fire, which stands west of the inn: the shot ended on the inside of the west wall. The door is the thing.)
 ## (The card THE DOOR IS SHUT is the story's own, shown when this ends. It starts from the conversation's lens: TalkFrame.release_now.)
 static func _ending_door(_ctx: Dictionary) -> Dictionary:
+	var way := {"group": "brazier", "h": 1.2}                       # (a world with no Keg, a test's: its fire)
+	for p: Dictionary in WorldLanes.portals:
+		if String(p.name) == "tavern_door":
+			way = {"point": p.at, "h": 1.0}
 	return {
 		"id": "ending_door", "bars": 0.115, "give_back": 1.4, "life": ["player"],
-		"anchors": {"hearth": {"group": "brazier", "h": 1.2}},
+		"anchors": {"door": way},
 		"shots": [
-			S(3.8, P("player", Vector3(-0.45, 1.62, 1.35), "hearth"), P("player", Vector3(0.0, 1.43, 0.0)), 36.0,
-				{"pos_to": P("player", Vector3(-0.38, 1.6, 1.1), "hearth"), "fov_to": 32.0, "dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "ease": "in"}),
+			S(3.8, P("player", Vector3(-0.45, 1.62, 1.35), "door"), P("player", Vector3(0.0, 1.43, 0.0)), 36.0,
+				{"pos_to": P("player", Vector3(-0.38, 1.6, 1.1), "door"), "fov_to": 32.0, "dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "ease": "in"}),
 			# (1 Dec: the dolly went straight from before his face to behind him, through his hood; it swings round his left side now)
-			{"len": 4.6, "ease": "inout", "fov": 32.0, "fov_to": 44.0, "look": P("player", Vector3(0.0, 1.43, 0.0)), "look_to": P("hearth", Vector3(0.0, 1.4, 0.0)),
-				"path": [P("player", Vector3(-0.38, 1.6, 1.1), "hearth"), P("player", Vector3(-1.3, 1.68, -0.2), "hearth"), P("player", Vector3(-0.2, 1.7, -1.6), "hearth")],
-				"dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "focus_to": P("hearth", Vector3(0.0, 1.2, 0.0))},
-			S(3.6, P("player", Vector3(-0.2, 1.7, -1.6), "hearth"), P("hearth", Vector3(0.0, 1.4, 0.0)), 44.0,
-				{"pos_to": P("player", Vector3(-0.1, 1.75, -1.0), "hearth"), "fov_to": 40.0, "dof": 0.6, "focus": P("hearth", Vector3(0.0, 1.2, 0.0)), "ease": "out"}),
+			{"len": 4.6, "ease": "inout", "fov": 32.0, "fov_to": 44.0, "look": P("player", Vector3(0.0, 1.43, 0.0)), "look_to": P("door", Vector3(0.0, 1.4, 0.0)),
+				"path": [P("player", Vector3(-0.38, 1.6, 1.1), "door"), P("player", Vector3(-1.3, 1.68, -0.2), "door"), P("player", Vector3(-0.2, 1.7, -1.6), "door")],
+				"dof": 0.8, "focus": P("player", Vector3(0.0, 1.43, 0.0)), "focus_to": P("door", Vector3(0.0, 1.2, 0.0))},
+			S(3.6, P("player", Vector3(-0.2, 1.7, -1.6), "door"), P("door", Vector3(0.0, 1.4, 0.0)), 44.0,
+				{"pos_to": P("player", Vector3(-0.1, 1.75, -1.0), "door"), "fov_to": 40.0, "dof": 0.6, "focus": P("door", Vector3(0.0, 1.2, 0.0)), "ease": "out"}),
 		],
 		"cues": [{"t": 0.0, "do": "silence", "secs": 5.0}, {"t": 5.0, "do": "music", "kind": "bed", "secs": 8.0}],
 		"subs": [],
@@ -228,10 +234,11 @@ static func _ending_door(_ctx: Dictionary) -> Dictionary:
 
 # --- the great ones' falls (CineTriggers: Events.boss_slain, the Warden's is the ending's) ----------------------------------
 
-## A keeper falls: low on the body as it settles, the crane up off it to the sky, the sky held while Aurel speaks of it. 9.4 s.
+## A keeper falls: low on the body as it settles, the crane back and up off it until the place it kept stands over it, held while Aurel
+## speaks of it (it tilted to a point 40 m up and held there: black sky, or the pit hall's vault). 9.4 s.
 ## ctx: "boss" (the node, if it still stands), "boss_at" (where it fell) and "boss_h" (its height, measured as it fell). The
 ## great one's last words are the arena's own line at the top of the screen (boss_arena.gd emote), not repeated here. The
-## Anchoress's opens on her face ("I can stop"); the Crown's holds longer on the empty throat of the horn.
+## Anchoress's opens on her face ("I can stop"); the Crown's holds longer.
 static func _fall(ctx: Dictionary) -> Dictionary:
 	var id := String(ctx.get("scene_id", "fall_thornwarden"))
 	var boss_id := id.trim_prefix("fall_")
@@ -242,22 +249,23 @@ static func _fall(ctx: Dictionary) -> Dictionary:
 		at = (bn as Node3D).global_position
 	var au := _aurel("boss_" + boss_id, 4.6, 4.8, ctx)
 	var first: Dictionary
+	var from := Vector3(-0.06, 0.76, 0.5) if boss_id == "r37_anchoress" else Vector3(-0.45, 0.16, 0.55)      # where the first shot leaves the lens
 	if boss_id == "r37_anchoress":
 		first = S(2.8, P("fell", Vector3(-0.12, 0.78, 0.62), "player", true), P("fell", Vector3(0.0, 0.78, 0.0), "", true), 34.0,
-			{"pos_to": P("fell", Vector3(-0.06, 0.76, 0.5), "player", true), "fov_to": 30.0, "dof": 0.6, "focus": P("fell", Vector3(0.0, 0.78, 0.0), "", true), "shake": 0.02})
+			{"pos_to": P("fell", from, "player", true), "fov_to": 30.0, "dof": 0.6, "focus": P("fell", Vector3(0.0, 0.78, 0.0), "", true), "shake": 0.02})
 	else:
 		first = S(2.8, P("fell", Vector3(-0.55, 0.12, 0.7), "player", true), P("fell", Vector3(0.0, 0.15, 0.0), "", true), 46.0,
-			{"pos_to": P("fell", Vector3(-0.45, 0.16, 0.55), "player", true), "fov_to": 42.0, "dof": 0.5, "focus": P("fell", Vector3(0.0, 0.15, 0.0), "", true)})
+			{"pos_to": P("fell", from, "player", true), "fov_to": 42.0, "dof": 0.5, "focus": P("fell", Vector3(0.0, 0.15, 0.0), "", true)})
 	var hold := 3.8 if boss_id != "r37_hierarch" else 4.6
 	return {
 		"id": id, "bars": 0.11, "flag": "cine_" + id, "give_back": 1.3, "hold_boss": false, "life": ["player"],
-		"anchors": {"fell": {"point": at, "h": h}, "sky": {"above": "fell", "up": 60.0}},
+		"anchors": {"fell": {"point": at, "h": h}},
 		"shots": [
 			first,
-			S(2.8, P("fell", Vector3(0.5, 0.3, 1.1), "player", true), P("fell", Vector3(0.0, 0.3, 0.0), "", true), 50.0,
-				{"pos_to": P("fell", Vector3(0.3, 1.5, 1.5), "player", true), "look_to": P("sky", Vector3(0.0, -20.0, 0.0)), "fov_to": 58.0, "ease": "inout"}),
-			S(hold, P("fell", Vector3(0.3, 1.5, 1.5), "player", true), P("sky", Vector3(0.0, -20.0, 0.0)), 58.0,
-				{"pos_to": P("fell", Vector3(0.24, 1.62, 1.7), "player", true), "fov_to": 54.0, "shake": 0.0}),
+			S(2.8, P("fell", from, "player", true), P("fell", Vector3(0.0, 0.2, 0.0), "", true), 46.0,
+				{"pos_to": P("fell", Vector3(-0.5, 0.85, 1.75), "player", true), "fov_to": 56.0, "third": Vector2.ZERO, "third_to": Vector2(0.4, -0.9), "ease": "inout"}),
+			S(hold, P("fell", Vector3(-0.5, 0.85, 1.75), "player", true), P("fell", Vector3(0.0, 0.2, 0.0), "", true), 56.0,
+				{"pos_to": P("fell", Vector3(-0.52, 0.95, 2.0), "player", true), "fov_to": 53.0, "third": Vector2(0.4, -0.9), "shake": 0.0}),
 		],
 		"cues": au.cues + [{"t": 0.0, "do": "music", "kind": "grief", "secs": 9.0}],
 		"subs": au.subs,
@@ -408,9 +416,10 @@ static func _maud_door(ctx: Dictionary) -> Dictionary:
 	}
 
 
-## Iorweth goes home (quest last_ringer done): him in the road, the lens holding behind the wanderer as he goes (his own routine
-## walks him; the world runs), the rise to the road and its lamps. 10 s, wordless. ctx "npc": the pilgrim.
+## Iorweth goes home (quest last_ringer done): a look back at the wanderer, then he sets off for his daughter's fire in the Glade, the lens
+## holding behind the wanderer as he goes, the rise to the road and its lamps. 10 s, wordless. ctx "npc": the pilgrim.
 static func _iorweth_home(_ctx: Dictionary) -> Dictionary:
+	var home: Vector2 = (WanderCast.NODES["iw5_a"] as Vector2).lerp(WanderCast.NODES["iw6_a"], 0.3)      # as far as the green's west side: open ground (the stalls stand past it)
 	return {
 		"id": "iorweth_home", "bars": 0.11, "flag": "cine_iorweth_home", "give_back": 1.3, "life": ["player", "npc"],
 		"anchors": {},
@@ -422,7 +431,8 @@ static func _iorweth_home(_ctx: Dictionary) -> Dictionary:
 			S(3.2, P("player", Vector3(-0.3, 3.2, -3.5), "npc"), P("npc", Vector3(0.0, 1.0, 0.0)), 44.0,
 				{"pos_to": P("player", Vector3(0.0, 4.5, -5.0), "npc"), "shake": 0.0, "ease": "out", "third": Vector2(0.4, 0.0)}),
 		],
-		"cues": [{"t": 0.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 2.0}, {"t": 0.5, "do": "music", "kind": "bed", "secs": 10.0}],
+		"cues": [{"t": 0.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 1.8}, {"t": 0.5, "do": "music", "kind": "bed", "secs": 10.0},
+			{"t": 2.0, "do": "move", "actor": "npc", "to": P("", Vector3(home.x, 0.0, home.y)), "speed": 1.1}],
 		"subs": [],
 	}
 
@@ -469,7 +479,8 @@ static func _brannoc_bell(ctx: Dictionary) -> Dictionary:
 			S(4.0, P("face", Vector3(1.6, 0.9, 1.8), "player"), P("face", Vector3(0.0, -0.2, 0.0)), 40.0,
 				{"pos_to": P("face", Vector3(2.2, 1.3, 2.6), "player"), "fov_to": 46.0, "cut": true}),
 		],
-		"cues": [{"t": 0.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 4.0}, {"t": 0.8, "do": "speak", "actor": "npc", "secs": 3.0},
-			{"t": 4.0, "do": "music", "kind": "bed", "secs": 8.0}],
+		"cues": [{"t": 0.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 3.9}, {"t": 4.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 3.9},
+			{"t": 8.0, "do": "look_at", "actor": "npc", "at": "player", "secs": 3.9}, {"t": 4.0, "do": "music", "kind": "bed", "secs": 8.0}] \
+			+ subs.map(func(l: Dictionary) -> Dictionary: return {"t": l.t, "do": "speak", "actor": "npc", "text": l.text, "secs": l.len}),       # his mouth and his voice with every line of it
 		"subs": subs,
 	}
