@@ -24,6 +24,7 @@ var _applied := -1.0
 
 
 func setup(gauges: Control, compass: Control) -> void:
+	add_to_group(&"hud_rest")
 	_poll = TickPhase.first(self, 0.6)
 	_gauges = gauges
 	_compass = compass
@@ -33,6 +34,12 @@ func setup(gauges: Control, compass: Control) -> void:
 		if t != null:
 			_need = QUIET_S)
 	Events.boss_engaged.connect(func(_b: Node, _t: String) -> void: _need = QUIET_S * 2.0)
+
+
+## Something on the gauges is worth a look (an XP gain, the minimap's key): they come back for `seconds` at least.
+## get_tree().call_group(&"hud_rest", &"wake", 4.0)
+func wake(seconds: float) -> void:
+	_need = maxf(_need, seconds)
 
 
 func _process(delta: float) -> void:

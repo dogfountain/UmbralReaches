@@ -47,6 +47,7 @@ func _ready() -> void:
 	_font = load("res://ui/fonts/Cinzel.ttf")
 	HudPrefs.ensure()
 	Events.player_hurt.connect(_on_hurt)                      # (14 Dec: typed, no has_signal guards)
+	Events.respawned.connect(func(_at: Vector3) -> void: _lose_count())      # waking at the fire closes every Wound at once
 	Events.combat_damage.connect(_on_damage)
 
 
@@ -78,8 +79,15 @@ func _on_hurt(amount: float, _from: Vector3) -> void:
 	if amount < 0.5 or _player == null:
 		return
 	pop(_player.global_position + Vector3.UP * 1.9, "−" + amount_text(amount), "hurt_big" if amount >= 20.0 else "hurt")
-	# the blow lands on the Wounds just after this signal: count it as already there
-	_last_wounds = float(_player.get("wounds")) + amount if "wounds" in _player else -1.0
+	_lose_count()
+
+
+## Mending is counted from the next frame's Wounds. Some blows land before their signal (lava, the pit's catch), some after, and
+## one that hollows you stops at the bar's end: a baseline worked out here called the difference mending, in gold.
+func _lose_count() -> void:
+	_last_wounds = -1.0
+	_mended = 0.0
+	_mend_t = 0.0
 
 
 func _process(delta: float) -> void:

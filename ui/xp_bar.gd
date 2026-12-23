@@ -69,6 +69,7 @@ func _process(delta: float) -> void:
 	if _last_xp >= 0.0 and xp > _last_xp + 0.001:
 		_gain = float(_info.get("last_gain", xp - _last_xp))
 		_num_t = 3.0
+		get_tree().call_group(&"hud_rest", &"wake", 4.0)          # the strip rests with the gauges: a gain on a quiet walk ran out unseen
 	_last_xp = xp
 	_num_t = maxf(0.0, _num_t - delta)
 	var want := 1.0 if bool(_info.get("capped", false)) else clampf(float(_info.xp) / maxf(float(_info.next), 0.001), 0.0, 1.0)
