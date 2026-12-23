@@ -139,6 +139,7 @@ func _start_hang(pos: Vector3, nf: Vector3, top: float) -> void:
 	player._kicks = 0
 	player.targeting.swing_to(atan2(nf.x, nf.z))
 	player._visual.hang = 1.0
+	player._visual.hang_gap = Player.WALL_GAP / Player.BODY_SCALE
 	Sfx.play("res://art/audio/step_%d.wav" % randi_range(0, 7), pos + Vector3.UP * Player.HANG_DROP, -6.0, 0.8, 0.03)
 	StaffSfx.play("tap", pos + Vector3.UP * Player.HANG_DROP, -12.0, 0.85)
 	player.camera_ctl.kick(0.2)
