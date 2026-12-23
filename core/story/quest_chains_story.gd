@@ -276,7 +276,7 @@ const PICKUPS := {
 		"say": "Hild's forge. You draw a coal in the lantern's cage and she watches you do it, and says nothing, and then says: 'Edda's tongs would be proud. Don't run.'"},
 	"lr_coal2": {"quest": "lamp_road", "step": 4, "near": Vector2(-111.0, 69.5), "kind": "lantern_lit", "name": "the first lamp", "verb": "Draw a coal from",
 		"say": "The first post's lamp burns steady. You lift a coal out of its basket into your lantern, and the flame inside gives a small, grateful flicker."},
-	"lr_coal3": {"quest": "lamp_road", "step": 7, "near": Vector2(512.25, 70.25), "kind": "lantern_lit", "name": "the lamp tower's flame", "verb": "Draw a coal from",
+	"lr_coal3": {"quest": "lamp_road", "step": 7, "near": Vector2(508.4, 61.6), "kind": "lantern_lit", "name": "the lamp tower's flame", "verb": "Draw a coal from",
 		"say": "The tower's flame is the tallest light on the whole road. You draw a coal and Isolde, from the stair above, says: 'Take it home. Tell them the east end is lit.'"},
 	"lr_last": {"quest": "lamp_road", "step": 9, "near": Vector2(-2.5, 18.5), "kind": "place", "name": "the lamp-post at the forty-first stone", "verb": "Light", "conv": "story_lamp",
 		"say": "The lamp-post at the forty-first stone."},
