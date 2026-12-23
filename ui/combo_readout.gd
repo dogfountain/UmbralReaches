@@ -25,6 +25,14 @@ func _ready() -> void:
 	add_child(_draw)
 
 
+## Paused (a talk's framed shot, the photo mode, a menu) its last picture stayed over the view.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		hide()
+	elif what == NOTIFICATION_UNPAUSED:
+		show()
+
+
 func _process(_d: float) -> void:
 	var now := Combo.now()
 	var live := Combo.chain_left() > 0.0
