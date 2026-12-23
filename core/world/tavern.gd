@@ -140,7 +140,14 @@ func _dress_room() -> void:
 	taken.append(wr.call(X1 - 1.6, 28.6, X1, 31.8) as Rect2)               # the hearth and its slab (the ledger, the firewood and the pot stand round it)
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		taken.append(wr.call(tc.x - 1.75, tc.y - 1.3, tc.x + 1.75, tc.y + 1.3) as Rect2)
-	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr, "yaw": -PI * 0.5,
+	# the set's small things that its own rules find no room for between the bar and the fire: put by hand at free spots
+	# (world x, z -> [room x, z], yaw, height over the floor)
+	var at := func(x: float, z: float, yaw := 0.0, up := 0.0) -> Array:
+		return [Vector2(z - ctr.z, -(x - ctr.x)), yaw, up]
+	var spots := {"lectern": at.call(X1 - 0.95, 26.75, PI), "firewood": at.call(X1 - 1.02, 28.0, PI),
+		"pot": at.call(X1 - T - 0.65, 30.95, 0.0, 0.3),                                  # (on the hearthstone)
+		"crate": at.call(X1 - 1.0, Z1 - 1.0), "sack_open": at.call(X1 - 1.75, Z1 - 0.95, 0.7)}
+	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr + Vector3.UP * (0.001 + OssKit.FLOOR_LIFT), "yaw": -PI * 0.5, "spots": spots,
 		"half": Vector2((Z1 - Z0) * 0.5 - T, (X1 - X0) * 0.5 - T), "s": 1.0, "height": H1, "hearth_x": CHIM.get_center().y - ctr.z,
 		"lane": wr.call(DOOR_X - 1.0, Z0, DOOR_X + 1.0, 28.6) as Rect2, "taken": taken, "lit": true,
 		"skip": ["chandelier", "bed"], "mount_walls": ["front"],
@@ -287,7 +294,7 @@ func _occ_quad(verts: PackedVector3Array, idx: PackedInt32Array, mid: Vector3, a
 
 
 func _interior(k: OssKit) -> void:
-	var y := FY
+	var y := FY + 0.001 + OssKit.FLOOR_LIFT          # the drawn boards: the kit lifts its floor slabs
 	# hearth against the east wall
 	var hx := X1 - T
 	var hz := CHIM.get_center().y
@@ -410,7 +417,7 @@ const KEEP_IN := 0.575
 
 
 func _patrons() -> void:
-	var y := FY
+	var y := FY + 0.001 + OssKit.FLOOR_LIFT
 	var bz := Z1 - T
 	var npcs: Array[DwarfNpc] = []
 	for i in PATRONS.size():
