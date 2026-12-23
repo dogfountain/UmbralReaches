@@ -21,6 +21,7 @@ static func run(story: Dictionary, systems: Dictionary) -> void:
 	if v > VERSION:
 		return                       # a newer save: leave it alone
 	_story(story)
+	_quests(story)
 	_stable(systems)
 	QuestMigrate.run(story)          # per task, marked by the task's own "v": safe to run on every load
 	story["save_ver"] = VERSION
@@ -81,6 +82,19 @@ static func _story(st: Dictionary) -> void:
 	var c: Dictionary = st.courier
 	if not c.is_empty() and (String(c.get("route", "")) == "" or not (c.get("t") is int or c.get("t") is float)):
 		c.clear()
+
+
+## The tasks: an entry that is not one is dropped, its step is a number from 0, its finds a table.
+static func _quests(st: Dictionary) -> void:
+	var qs := _dict(st, "quests")
+	for id: Variant in qs.keys():
+		if not (qs[id] is Dictionary):
+			qs.erase(id)
+			continue
+		var e := qs[id] as Dictionary
+		e["s"] = maxi(0, int(e.s)) if (e.get("s") is int or e.get("s") is float) else 0
+		if e.has("f"):
+			_dict(e, "f")
 
 
 ## The Long Ledger: counts non-negative, each posting a known bounty with numbers and a state of 0, 1 or 2; anything else dropped.
