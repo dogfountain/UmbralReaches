@@ -1,14 +1,14 @@
 extends RefCounted
 ## The props a room can be dressed with (no class_name: preload by path). A LOGICAL name ("bed", "pot") maps to the glbs that
-## can stand for it, best first: the first one that exists in art/models/props wins, so a prop the Blender pass has not made yet
+## can stand for it, best first: the first one that exists in art/models/props wins (`vary`: any of them), so a prop the Blender pass has not made yet
 ## (prop_bed_straw.glb, prop_pot_hearth.glb ...) is a quiet gap today and fills in the day its file lands, with no code change.
 ## Only Blender-made models are listed (Luke: never code-built boxes). Every name that had no file is remembered in `missing`
 ## (docs/world_aaa/interiors.md lists them for the Blender queue).
 ##
-## An entry: files (candidates), part (only that part of the model, "" = all), also (more files at the same transform), col
-## (collider height, 0 none), top (surface height things can stand on), dy (lift), mount (hangs on a wall at that height),
+## An entry: files (candidates; `vary`: they are equals, one is drawn), part (only that part of the model, "" = all), also (more
+## files at the same transform), col (collider height, 0 none: things a foot moves or steps over), top (surface height things can stand on), dy (lift), mount (hangs on a wall at that height),
 ## plus (its model's front is +z, the back plate at the origin: lamps and hangings), light (a warm light at that height over
-## the origin: {e, r, y}), hang (hung from the ceiling, that far below it), cloth/paint (takes jewel tints).
+## the origin: {e, r, y}), hang (hung from the ceiling, that far below it), xs (its x stretch), cloth/paint (takes jewel tints).
 
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 const DIR := "res://art/models/props/"
@@ -18,22 +18,23 @@ static var _tints: Dictionary = {}
 
 const CAT := {
 	# --- made today ---
-	"bed": {"files": ["prop_bed_straw.glb", "camp_bedroll.glb"], "cloth": true},
+	"bed": {"files": ["prop_bed_straw.glb", "camp_bedroll.glb"], "col": 0.5, "cloth": true},
 	"table": {"files": ["tavern_table.glb"], "col": 0.8, "top": 0.8, "paint": true, "candles": true},
-	"chair": {"files": ["tavern_chair.glb"], "paint": true},
+	"table_small": {"files": ["tavern_table.glb"], "xs": 0.75, "col": 0.8, "top": 0.8, "paint": true, "candles": true},
+	"chair": {"files": ["tavern_chair.glb"], "col": 0.47, "paint": true},
 	"chair_tipped": {"files": ["tavern_chair.glb"], "tipped": true, "paint": true},
-	"bench": {"files": ["bench.glb"], "paint": true},
-	"shelf": {"files": ["bar_shelf.glb", "bar_shelf_b.glb"], "mount": 0.0, "paint": true},
+	"bench": {"files": ["bench.glb"], "col": 0.47, "paint": true},
+	"shelf": {"files": ["bar_shelf.glb", "bar_shelf_b.glb"], "vary": true, "mount": 0.0, "paint": true},
 	"barrel": {"files": ["barrel.glb"], "col": 0.85, "top": 0.85},
-	"barrel_tipped": {"files": ["barrel_tipped.glb"]},
+	"barrel_tipped": {"files": ["barrel_tipped.glb"], "col": 0.6},
 	"crate": {"files": ["crate.glb"], "col": 0.68, "top": 0.68, "paint": true},
 	"crate_broken": {"files": ["crate_broken.glb"]},
-	"sack": {"files": ["sack.glb"], "cloth": true},
+	"sack": {"files": ["sack.glb"], "col": 0.5, "cloth": true},
 	"sack_open": {"files": ["sack_open.glb"], "cloth": true},
-	"firewood": {"files": ["firewood.glb"]},
+	"firewood": {"files": ["firewood.glb"], "col": 0.6},
 	"tub": {"files": ["trough.glb"], "col": 0.46},
 	"rack": {"files": ["camp_rack.glb"], "cloth": true, "col": 1.0},
-	"hanging": {"files": ["camp_hides.glb"], "mount": 0.35, "plus": true, "cloth": true},
+	"hanging": {"files": ["banner_cloth.glb"], "mount": 2.1, "plus": true, "cloth": true},      # (a cloth nailed up over the furniture: the camps' hide frame hung there with its legs in the air)
 	"lectern": {"files": ["lore_lectern.glb"], "also": ["lore_lectern_book.glb"], "col": 1.2, "cloth": true},
 	"book": {"files": ["lore_lectern_book.glb"], "dy": -1.09, "cloth": true},
 	"chandelier": {"files": ["chandelier.glb"], "hang": 0.9, "light": {"e": 1.3, "r": 6.5, "y": 0.0}},
@@ -41,9 +42,9 @@ const CAT := {
 	"niche_lamp": {"files": ["lamp_niche.glb"], "mount": 1.05, "plus": true, "light": {"e": 0.55, "r": 3.8, "y": 0.35}},
 	"pews": {"files": ["sig_pews.glb"], "paint": true},
 	"bier": {"files": ["lore_plinth_block.glb"], "col": 1.0, "top": 1.0},
-	"saint": {"files": ["lore_saint_0.glb", "lore_saint_1.glb", "lore_saint_2.glb", "lore_saint_3.glb"], "col": 1.5},
+	"saint": {"files": ["lore_saint_0.glb", "lore_saint_1.glb", "lore_saint_2.glb", "lore_saint_3.glb"], "vary": true, "col": 1.5},
 	"tablet": {"files": ["lore_tablet_leaning.glb"]},
-	"rubble": {"files": ["lore_rubble_c_p.glb", "lore_rubble_a_p.glb", "lore_rubble_b_p.glb"]},
+	"rubble": {"files": ["lore_rubble_c_p.glb", "lore_rubble_a_p.glb", "lore_rubble_b_p.glb"], "vary": true},
 	"anvil": {"files": ["works_smithy.glb"], "part": "Anvil", "col": 0.8},
 	"forge": {"files": ["works_smithy.glb"], "part": "Hearth", "col": 1.4},
 	# --- wanted, not made yet (the Blender queue): each falls back to something near, or to nothing ---
@@ -84,7 +85,7 @@ static func resolve(key: String, pick := 0) -> Dictionary:
 	if avail.is_empty():
 		missing[key] = e.files
 		return {}
-	e["file"] = avail[pick % avail.size()]
+	e["file"] = avail[pick % avail.size()] if e.get("vary", false) else avail[0]
 	e["key"] = key
 	return e
 
@@ -112,6 +113,8 @@ static func aabb(e: Dictionary) -> AABB:
 		var a := (p.mesh as Mesh).get_aabb()
 		box = a if first else box.merge(a)
 		first = false
+	box.position.x *= float(e.get("xs", 1.0))
+	box.size.x *= float(e.get("xs", 1.0))
 	return box
 
 
