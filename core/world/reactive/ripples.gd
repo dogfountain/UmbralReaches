@@ -1,10 +1,11 @@
 extends RefCounted
 ## The ring pool the water shaders read: a 16 x 1 RGBAF image (x, z, born, amplitude), re-uploaded when a ring is added (a few
 ## times a second at most). The shader (ripples.gdshaderinc) does the waves; this only says where and when. Globals set here:
-## `ripple_ev` (the texture, once), `ripple_n` (live slot count, the tier's), `ripple_now` (the reactive clock, every frame).
+## `ripple_ev` (the texture, once), `ripple_n` (live slot count, the tier's), `ripple_now` (the reactive clock, while a ring runs).
 ## Load by path (no class_name).
 
 const SIZE := 16
+const LIFE := 3.0                   ## s a ring runs (ripples.gdshaderinc)
 
 var now := 0.0
 var added := 0                      ## rings added (tests)
@@ -12,6 +13,8 @@ var _img: Image
 var _tex: ImageTexture
 var _n := 0
 var _dirty := false
+var _until := 0.0                   ## the clock when the last ring is over
+var _runs := false                  ## was a ring running at the last step?
 
 
 func _init() -> void:
@@ -40,6 +43,7 @@ func add(x: float, z: float, amp: float) -> void:
 			slot = i
 	_img.set_pixel(slot, 0, Color(x, z, now, amp))
 	added += 1
+	_until = now + LIFE + 0.1
 	_dirty = true
 
 
@@ -49,7 +53,9 @@ func step(dt: float) -> void:
 	if n != _n:
 		_n = n
 		RenderingServer.global_shader_parameter_set("ripple_n", float(n))
-	RenderingServer.global_shader_parameter_set("ripple_now", now)
+	if now <= _until or _runs:                       # (one send past the last ring's end, then none until the next: nothing reads it)
+		RenderingServer.global_shader_parameter_set(&"ripple_now", now)
+	_runs = now <= _until
 	if _dirty:
 		_dirty = false
 		_tex.update(_img.duplicate() as Image)       # a copy: the render thread uploads it later, and add() writing _img meanwhile emptied it there (W41)
