@@ -27,6 +27,9 @@ const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Texts := preload("res://core/world/realm/lore/waymark_texts.gd")
+const Explore := preload("res://core/world/realm/explore/explore_sites.gd")
+const Signposts := preload("res://core/world/realm/signposts.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 
 const STEP := 5.0
 const GAP_MIN := 70.0
@@ -124,19 +127,6 @@ static func _collect_places() -> void:
 		if c == Vector2.INF:
 			continue
 		_places.append([String(r.name), c, String(r.id)])
-
-
-static func _nearest_place(p: Vector2, skip_within := 0.0) -> Array:
-	var best: Array = []
-	var bd := INF
-	for pl: Array in _places:
-		var d := p.distance_to(pl[1] as Vector2)
-		if d < skip_within:
-			continue
-		if d < bd:
-			bd = d
-			best = pl
-	return best
 
 
 static func _collect_slots() -> void:
@@ -237,7 +227,7 @@ static func _try(L: RefCounted, rng: RandomNumberGenerator, pts: Array, hw: floa
 		var t: Vector2 = a[1]
 		var nrm := Vector2(-t.y, t.x)
 		var biome := RealmLayout.biome_at(c.x, c.y)
-		var kind := _pick(rng, biome, count == 0 or _border(pts, s2, total), c)
+		var kind := _pick(rng, biome, count == 0 or _border(pts, s2, total), c, String(_last_kind.get(pid, "")))
 		var half: float = float((KINDS[kind] as Array)[0])
 		for side: float in [side0, -side0]:
 			for ofs: float in [hw + half + 1.6, hw + half + 3.6, hw + half + 6.5]:
@@ -259,8 +249,8 @@ static func _try(L: RefCounted, rng: RandomNumberGenerator, pts: Array, hw: floa
 ## (30 Nov, the world audit's MAP-5: the marks went up by quota, a waystone every third, a warning post anywhere) A kind for a
 ## reason: a waystone at a way's start and where the way crosses into another place (it names what is ahead, _border); a
 ## warning post where a camp is near, hardly elsewhere; lamps toward a fire; a dead camp not beside a live fire; graves by the
-## fights. The biome's own leaning (BIOME) stays.
-static func _pick(rng: RandomNumberGenerator, biome: String, want_stone: bool, c := Vector2.INF) -> String:
+## fights. The biome's own leaning (BIOME) stays. Only a waystone follows its own kind along a way.
+static func _pick(rng: RandomNumberGenerator, biome: String, want_stone: bool, c := Vector2.INF, last := "") -> String:
 	if want_stone:
 		return "waystone"
 	var fac: Dictionary = BIOME.get(biome, {})
@@ -272,6 +262,8 @@ static func _pick(rng: RandomNumberGenerator, biome: String, want_stone: bool, c
 	var w := {}
 	for k: String in KINDS:
 		var x := float((KINDS[k] as Array)[1]) * float(fac.get(k, 1.0)) * float(ctx.get(k, 1.0))
+		if k == last:
+			x = 0.0
 		w[k] = x
 		tot += x
 	var r := rng.randf() * tot
@@ -305,8 +297,20 @@ static func _glb(L: RefCounted, file: String, at: Vector3, yaw: float, s := 1.0,
 	var pxf := Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt)).scaled(Vector3.ONE * s), at + Vector3.DOWN * 0.04)
 	L.prop(file, pxf, false)
 	if col:
-		var sz := PropModels.size_of(file) * s
-		LK.col_box(L.k, at + Vector3.UP * sz.y * 0.5, sz * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
+		Explore.prop_solid(L.k, file, pxf)
+
+
+## A roadside stele: ruin_marker.glb holds two on one origin (the whole file shimmered), so one of them is placed.
+static func _stele(L: RefCounted, at: Vector3, yaw: float, s: float) -> void:
+	var part: String = ["SteleA", "SteleB"][_n % 2]
+	var xf := GroundSeat.seat_file(GroundSeat.fast_fn(), "ruin_marker.glb", Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), at), 1.0)
+	xf.origin.y -= 0.09
+	var pm := PropModels.new()
+	pm.add("ruin_marker.glb", xf, part)
+	for mi: MeshInstance3D in pm.commit(L.holder, "Stele_%d" % _n):
+		mi.visibility_range_end = 150.0
+		mi.visibility_range_end_margin = 15.0
+	PropModels.collide(L.k, "ruin_marker.glb", xf, part)
 
 
 static func _off(at: Vector3, yaw: float, x: float, z: float) -> Vector3:
@@ -333,27 +337,30 @@ static func _build(L: RefCounted, rng: RandomNumberGenerator, kind: String, at: 
 			# (30 Nov, MAP-26) each place with the wind it lies in from the stone and the paces to it, not "on" and "behind": the stone
 			# is turned to the road, not along it, so "on" was wrong for anyone walking the way against its authored order, and the
 			# paces were the way's length left, not the distance to the place named
-			var ahead := _nearest_place(pts[pts.size() - 1] as Vector2)
-			var behind := _nearest_place(pts[0] as Vector2)
+			var ahead := Signposts.way_end(pid, pts, true)
+			var behind := Signposts.way_end(pid, pts, false)
 			var body := ""
-			if not ahead.is_empty():
-				body = "%s. " % _bearing(String(ahead[0]).to_upper(), ahead[1] as Vector2, at)
-			if not behind.is_empty() and behind != ahead:
-				body += "%s. " % _bearing(String(behind[0]), behind[1] as Vector2, at)
+			if ahead != "":
+				body = "%s. " % _bearing(ahead.to_upper(), pts[pts.size() - 1] as Vector2, at)
+			if behind != "" and behind != ahead:
+				body += "%s. " % _bearing(behind, pts[0] as Vector2, at)
 			body += Texts.scratch(rng)
 			_text(L, at, id, "waystone", "A waystone", body, fp)
 		"shrine":
 			var main := rng.randi() % 3
 			if main == 0:
-				_glb(L, "ruin_marker.glb", at, yaw + PI, rng.randf_range(1.0, 1.2))
+				_stele(L, at, yaw + PI, rng.randf_range(1.0, 1.2))
 			elif main == 1:
 				_glb(L, "market_cross.glb", at, yaw, 0.55)
 			else:
 				L.saint(at, yaw, rng.randi_range(0, 3), 0.45, 0.8)
-			L.scatter("lore_flag_a.glb" if rng.randf() < 0.5 else "lore_flag2_a.glb", Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.3, 0.3)), _pt(L, _off(at, yaw, 0.9, -0.7))))
-			L.scatter("lore_flag_b.glb", Transform3D(Basis(Vector3.UP, yaw + 0.7), _pt(L, _off(at, yaw, -1.0, -0.5))))
-			L.cairn(L.p, _pt(L, _off(at, yaw, 0.8, 0.3)), 0.45)
-			_glb(L, "sack_open.glb", _pt(L, _off(at, yaw, -0.9, -1.0)), rng.randf() * TAU, 0.8, 0.0, false)
+			# what lies about it, clear of the market cross's steps (1.1 m to a side)
+			var lie: Array = [Vector2(1.55, -1.0), Vector2(-1.6, -0.7), Vector2(1.6, 0.5), Vector2(-1.4, -1.5)] if main == 1 \
+				else [Vector2(0.9, -0.7), Vector2(-1.0, -0.5), Vector2(0.8, 0.3), Vector2(-0.9, -1.0)]
+			L.scatter("lore_flag_a.glb" if rng.randf() < 0.5 else "lore_flag2_a.glb", Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.3, 0.3)), _pt(L, _off(at, yaw, lie[0].x, lie[0].y))))
+			L.scatter("lore_flag_b.glb", Transform3D(Basis(Vector3.UP, yaw + 0.7), _pt(L, _off(at, yaw, lie[1].x, lie[1].y))))
+			L.cairn(L.p, _pt(L, _off(at, yaw, lie[2].x, lie[2].y)), 0.45)
+			_glb(L, "sack_open.glb", _pt(L, _off(at, yaw, lie[3].x, lie[3].y)), rng.randf() * TAU, 0.8, 0.0, false)
 			_light(L, id, at + Vector3(0, 0.9, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.7), AMBER, 0.9, 5.5, Reg.Kind.FIRE, 0.6, true)
 			_text(L, at, id, "rune", "A roadside shrine", Texts.shrine(rng), _off(at, yaw, 0, -0.9) + Vector3.UP * 0.7)
 		"lamp":
@@ -398,9 +405,11 @@ static func _build(L: RefCounted, rng: RandomNumberGenerator, kind: String, at: 
 				_light(L, id, at + Vector3(0, 0.15, 0), CRIMSON.lerp(Color(1.0, 0.4, 0.05), 0.5), 0.35, 2.6, Reg.Kind.FIRE, 0.25, false)
 		"sign":
 			_glb(L, "fingerpost.glb", at, yaw, 1.0, rng.randf_range(0.28, 0.4), true)
-			_glb(L, "fingerpost_arm.glb", _pt(L, _off(at, yaw, 0.9, -0.8)), yaw + rng.randf_range(-0.8, 0.8), 1.0, 0.0, false)
-			var nxt := _nearest_place(pts[pts.size() - 1] as Vector2)
-			var where := ("%s, to the %s" % [String(nxt[0]), _wind(nxt[1] as Vector2 - Vector2(at.x, at.z))]) if not nxt.is_empty() else "the next place"
+			# the arm lies flat on the turf (stood on its edge it was buried)
+			var flat := Basis(Vector3.UP, yaw + rng.randf_range(-0.8, 0.8)) * Basis(Vector3.RIGHT, PI * 0.5)
+			L.prop("fingerpost_arm.glb", Transform3D(flat, _pt(L, _off(at, yaw, 0.9, -0.8))), false, -0.07)
+			var end := Signposts.way_end(pid, pts, true)
+			var where := ("%s, to the %s" % [end, _wind((pts[pts.size() - 1] as Vector2) - Vector2(at.x, at.z))]) if end != "" else "the next place"
 			_text(L, at, id, "notice", "A broken signpost", Texts.sign(rng, where), at + Vector3.UP * 0.9)
 		"hut":
 			var w := rng.randf_range(4.0, 5.0)
