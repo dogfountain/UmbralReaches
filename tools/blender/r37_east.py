@@ -750,20 +750,21 @@ def cell_slit():
     return mb.build()
 
 
-def walk_span():
-    """A timber walkway bay, 3 m long (along z), 1.6 wide, deck top at y 0, posts hung below, rails."""
-    CURRENT[0] = "walk_span"
-    mb = MB("Walk_Span")
+def walk_span(name="Walk_Span", rails=(-1, 1)):
+    """A timber walkway bay, 3 m long (along z), 1.6 wide, deck top at y 0, posts hung below, rails. Walk_Bay: a rail on +x only."""
+    CURRENT[0] = name.lower()
+    mb = MB(name)
     for i in range(8):
-        mb.box((0, -0.06, -1.5 + 0.375 + i * 0.375), (1.6, 0.12, 0.34), "timber_old")
+        mb.box((0, -0.06, -1.5 + 0.1875 + i * 0.375), (1.6, 0.12, 0.34), "timber_old")
     for sx in (-1, 1):
         mb.box((sx * 0.6, -0.3, 0), (0.18, 0.3, 3.1), "timber")
+    for sx in rails:
         mb.box((sx * 0.8, 0.55, -1.45), (0.14, 1.1, 0.14), "timber")
         mb.box((sx * 0.8, 0.55, 1.45), (0.14, 1.1, 0.14), "timber")
         mb.box((sx * 0.8, 1.05, 0), (0.08, 0.1, 3.0), "timber")
         mb.box((sx * 0.8, 0.55, 0), (0.06, 0.06, 3.0), "timber")
     mb.box((0, -0.62, -1.45), (1.0, 0.1, 0.1), "iron", rot=(0, 0, 0.0))
-    COL["walk_span"] = [[0, -0.06, 0, 1.6, 0.12, 3.0, 0, 0, 0], [-0.8, 0.5, 0, 0.1, 1.0, 3.0, 0, 0, 0], [0.8, 0.5, 0, 0.1, 1.0, 3.0, 0, 0, 0]]
+    COL[name.lower()] = [[0, -0.06, 0, 1.6, 0.12, 3.0, 0, 0, 0]] + [[sx * 0.8, 0.5, 0, 0.1, 1.0, 3.0, 0, 0, 0] for sx in rails]
     return mb.build()
 
 
@@ -779,16 +780,6 @@ def walk_stair():
     COL["walk_stair"] = []
     for sx in (-1, 1):
         COL["walk_stair"].append([round(v, 3) for v in (sx * 0.8, 1.7, 0, 0.1, 1.0, math.hypot(4.0, 2.4), -math.atan2(2.4, 4.0), 0, 0)])
-    return mb.build()
-
-
-def ladder():
-    CURRENT[0] = "ladder"
-    mb = MB("Ladder_4m")
-    for sx in (-1, 1):
-        mb.box((sx * 0.32, 2.0, 0), (0.07, 4.2, 0.09), "timber")
-    for i in range(14):
-        mb.box((0, 0.25 + i * 0.29, 0), (0.64, 0.05, 0.07), "timber")
     return mb.build()
 
 
@@ -834,7 +825,9 @@ def works_hall():
     CURRENT[0] = "works_hall"
     mb = MB("Works_Hall")
     L, Wd = 14.0, 8.0
-    mb.box((0, -0.2, 0), (L + 0.6, 1.6, Wd + 0.6), "stone", col=False)                       # footing carried 1 m down: no slope shows a gap
+    mb.box((0, -0.2, 0), (L + 0.6, 1.6, Wd + 0.6), "stone", col=True)                        # footing carried 1 m down: no slope shows a gap; its top is the floor
+    for i in range(2):                                                                   # two steps up to the door's sill (0.3 m each at the works' 1.5x)
+        mb.box((-3.0, -0.4 + i * 0.1, Wd / 2 + 0.3 + 0.6 - i * 0.3), (4.0 - i * 0.4, 1.2 + i * 0.2, 1.2 - i * 0.6), "stone", col=True)
     # stone footings walls to 1.6, timber-framed plaster above with doors
     wall(mb, 'x', (0, Wd / 2), L, 0.6, 0.6, 4.6, "plaster", holes=[(-3.0, 3.2, 0.6, 3.6), (4.0, 1.4, 1.6, 3.0)])
     wall(mb, 'x', (0, -Wd / 2), L, 0.6, 0.6, 4.6, "plaster", holes=[(-4.0, 1.4, 1.6, 3.0), (3.0, 1.4, 1.6, 3.0)])
@@ -877,10 +870,11 @@ def works_hall():
     mb.box((5.0, 11.1, -1.0), (2.1, 0.3, 2.1), "stone")
     mb.box((5.0, 11.0, -1.0), (1.2, 0.04, 1.2), "void")
     # pan irons inside by the door, a big salt heap, barrels
-    mb.box((-1.0, 0.7, -1.0), (5.0, 0.3, 2.4), "iron")
+    mb.box((-1.0, 0.7, -1.0), (5.0, 0.3, 2.4), "iron", col=True)
     mb.cone((3.5, 0.0, 1.6), 1.6, 1.5, 10, "salt") if False else mb.cyl((-5.0, 0.4, 1.5), 1.6, 0.2, 1.4, 10, "salt", cap=True)
     for i in range(4):
         mb.cyl((-5.8 + i * 0.7, 0.4, -2.8), 0.32, 0.32, 0.85, 10, "timber_old")
+    COL["works_hall"] += [[-5.0, 0.9, 1.5, 2.2, 1.0, 2.2, 0, 0, 0], [-4.75, 0.82, -2.8, 2.74, 0.85, 0.64, 0, 0, 0]]     # the heap's core, the barrels
     # a hoist beam jutting from the gable with a rope and hook
     # (out of the east gable, 1 Dec: it was laid along z off the long wall, 4 m clear of the building)
     mb.box((L / 2 + 0.9, 5.6, 0), (2.6, 0.22, 0.22), "timber")
@@ -966,30 +960,40 @@ def house(name, w, d, wall_h, roof_h, door_x=0.0, lit=True):
     PL = 0.45                                           # plinth top
     mb.box((0, PL / 2 - 0.9, 0), (w + 0.7, PL + 1.8, d + 0.7), "stone", col=False)          # buried 1.35 m below, so a slope never shows a gap
     sill = 1.25
-    wall(mb, 'x', (0, d / 2), w, 0.55, PL, sill, "stone", holes=[(door_x, 1.15, PL, sill)], col=False)
-    wall(mb, 'x', (0, -d / 2), w, 0.55, PL, sill, "stone", col=False)
-    wall(mb, 'z', (w / 2, 0), d, 0.55, PL, sill, "stone", col=False)
-    wall(mb, 'z', (-w / 2, 0), d, 0.55, PL, sill, "stone", col=False)
-    win = [(-w / 3, 0.9, sill + 0.25, sill + 1.15), (w / 3.4, 0.9, sill + 0.25, sill + 1.15)]
-    wall(mb, 'x', (0, d / 2), w, 0.5, sill, wall_h, "plaster", holes=[(door_x, 1.15, sill, sill + 1.0)] + [h for h in win if abs(h[0] - door_x) > 1.2], col=False)
-    wall(mb, 'x', (0, -d / 2), w, 0.5, sill, wall_h, "plaster", holes=[(w / 4, 0.9, sill + 0.25, sill + 1.15)], col=False)
-    wall(mb, 'z', (w / 2, 0), d, 0.5, sill, wall_h, "plaster", col=False)
-    wall(mb, 'z', (-w / 2, 0), d, 0.5, sill, wall_h, "plaster", holes=[(0.6, 0.9, sill + 0.25, sill + 1.15)], col=False)
+    # each course starts LAP inside the one below it: set edge on edge they stood up to 4 cm apart once the export had nudged their
+    # shared planes (flicker_lib), a slit round the whole house
+    LAP = 0.1
+    st0, pl0, top = PL - LAP, sill - LAP, wall_h + 0.05
+    wall(mb, 'x', (0, d / 2), w, 0.55, st0, sill, "stone", holes=[(door_x, 1.15, st0, sill)], col=False)
+    wall(mb, 'x', (0, -d / 2), w, 0.55, st0, sill, "stone", col=False)
+    wall(mb, 'z', (w / 2, 0), d, 0.55, st0, sill, "stone", col=False)
+    wall(mb, 'z', (-w / 2, 0), d, 0.55, st0, sill, "stone", col=False)
+    win = [h for h in ((-w / 3, 0.9, sill + 0.25, sill + 1.15), (w / 3.4, 0.9, sill + 0.25, sill + 1.15)) if abs(h[0] - door_x) > 1.2]
+    wall(mb, 'x', (0, d / 2), w, 0.5, pl0, top, "plaster", holes=[(door_x, 1.15, pl0, sill + 1.0)] + win, col=False)
+    wall(mb, 'x', (0, -d / 2), w, 0.5, pl0, top, "plaster", holes=[(w / 4, 0.9, sill + 0.25, sill + 1.15)], col=False)
+    wall(mb, 'z', (w / 2, 0), d, 0.5, pl0, top, "plaster", col=False)
+    wall(mb, 'z', (-w / 2, 0), d, 0.5, pl0, top, "plaster", holes=[(0.6, 0.9, sill + 0.25, sill + 1.15)], col=False)
     mb.box((0, (PL + wall_h) / 2, 0), (w - 0.5, wall_h - PL, d - 0.5), "void")                # the dark inside
     mb.box((0, PL + 0.05, 0), (w - 0.5, 0.1, d - 0.5), "timber_old")
-    # the timber frame on the plaster: posts, a rail at the sill and a wall plate, braces in the end bays
-    nb = max(int(w // 1.7), 2)
-    for face in (1, -1):
+    # the timber frame on the plaster: a post at each corner and one between openings, a rail at the sill (it stops at the door's jambs)
+    # and a wall plate, a brace in an end bay that has no opening in it
+    xc = w / 2 - 0.12
+    for face, holes in ((1, sorted([(door_x - 0.69, door_x + 0.69)] + [(h[0] - 0.76, h[0] + 0.76) for h in win])), (-1, [(w / 4 - 0.76, w / 4 + 0.76)])):
         zf = face * (d / 2 + 0.3)
-        for i in range(nb + 1):
-            x = -w / 2 + 0.12 + i * (w - 0.24) / nb
+        gaps = list(zip([-xc] + [b for a, b in holes], [a for a, b in holes] + [xc]))     # the plain wall between the corners and the openings
+        posts = [-xc, xc] + [(a + b) / 2 for a, b in gaps[1:-1] if b - a > 0.5]
+        for a, b in (gaps[0], gaps[-1]):
+            if b - a > 2.4:
+                posts.append((a + b) / 2)
+        for x in posts:
             mb.box((x, (sill + wall_h) / 2, zf), (0.16, wall_h - sill, 0.12), "timber")
-        mb.box((0, sill, zf), (w + 0.3, 0.16, 0.14), "timber")
+        for a, b in ([(-w / 2 - 0.15, door_x - 0.69), (door_x + 0.69, w / 2 + 0.15)] if face == 1 else [(-w / 2 - 0.15, w / 2 + 0.15)]):
+            mb.box(((a + b) / 2, sill, zf), (b - a, 0.16, 0.14), "timber")
         mb.box((0, wall_h - 0.1, zf), (w + 0.4, 0.22, 0.16), "timber")
-        xa = -w / 2 + 0.12
-        xb = xa + (w - 0.24) / nb
-        beam(mb, (xa, sill + 0.1, zf), (xb, wall_h - 0.2, zf), 0.1, 0.12, "timber")
-        beam(mb, (w / 2 - 0.12, sill + 0.1, zf), (w / 2 - 0.12 - (w - 0.24) / nb, wall_h - 0.2, zf), 0.1, 0.12, "timber")
+        for sg, (a, b) in ((-1, gaps[0]), (1, gaps[-1])):
+            reach = min((b - a) if b - a <= 2.4 else (b - a) / 2, 1.7)
+            if reach > 0.9:
+                beam(mb, (sg * xc, sill + 0.1, zf), (sg * (xc - reach + 0.08), wall_h - 0.2, zf), 0.1, 0.12, "timber")
     for face in (1, -1):
         xf_ = face * (w / 2 + 0.3)
         for z in (-d / 2 + 0.12, 0.0, d / 2 - 0.12):
@@ -1006,7 +1010,7 @@ def house(name, w, d, wall_h, roof_h, door_x=0.0, lit=True):
     mb.box((door_x, 0.2, zd + 0.85), (1.5, 0.3, 0.9), "stone", col=True)
     mb.box((door_x, 0.35, zd + 0.45), (1.3, 0.1, 0.6), "stone")
     # windows: sills, lintels, glass, open shutters
-    wins = [(h[0], 'f') for h in win if abs(h[0] - door_x) > 1.2] + [(w / 4, 'b')]
+    wins = [(h[0], 'f') for h in win] + [(w / 4, 'b')]
     for (x, side) in wins:
         z = (d / 2 + 0.28) if side == 'f' else (-d / 2 - 0.28)
         sg = 1 if side == 'f' else -1
@@ -1149,7 +1153,7 @@ def main():
     s2 = spire(2)
     export([s0, s1, s2], os.path.join(models, "r37e_spire.glb"))
     wipe_keep = [s0, s1, s2]
-    cells = [cell_portal(), cell_slit(), walk_span(), walk_stair(), ladder(), chapel_front()]
+    cells = [cell_portal(), cell_slit(), walk_span(), walk_span("Walk_Bay", (1,)), walk_stair(), chapel_front()]
     # lay the kit out apart so one scene holds them (names are what Godot reads)
     export(cells, os.path.join(models, "r37e_cells.glb"))
     sw = [works_hall(), derrick(), pan_unit(), crystal("Crystal_A", 3), crystal("Crystal_B", 9), salt_heap()]

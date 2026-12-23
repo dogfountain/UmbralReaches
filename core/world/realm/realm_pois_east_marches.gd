@@ -8,8 +8,8 @@ extends RefCounted
 ##                RealmLayout.SPIRE_C. A stair inside climbs to the lamp room; the great lamp is DARK
 ##                until the wanderer lights it (pillar: warmth is earned), then a beacon is seen across
 ##                the Marches (a soft column + one fill light; the glow budget is untouched).
-##   cells        The hermits' cells (Anchorholds): portals cut into the Crowns' face round the raid
-##                terrace, a timber walk with stairs over its rim, the cliff chapel at the north.
+##   cells        The hermits' cells (Anchorholds): portals cut into the Crowns' face north of the raid
+##                terrace, a timber walk before their doors with a stair at each end, the cliff chapel at the north-east.
 ##   anchorhold   The Anchoress's room: four hermits' cairns on the terrace (the lee of the Undertow),
 ##                the arena (BossArena, core/enemy/anchoress.gd), a boss beacon.
 ##   saltmarket   The salt-workers' hamlet: three houses, a drying shed, the trader's stall, barrels.
@@ -270,7 +270,7 @@ static func cols(host: Node3D, name: String, rows: Array, xf: Transform3D) -> vo
 	k.keep_lanes = false
 	for r: Array in rows:
 		var b := Basis(Quaternion(float(r[6]), float(r[7]), float(r[8]), float(r[9])))
-		LK.col_box(k, xf * Vector3(float(r[0]), float(r[1]), float(r[2])), Vector3(float(r[3]), float(r[4]), float(r[5])), xf.basis * b)
+		LK.col_box(k, xf * Vector3(float(r[0]), float(r[1]), float(r[2])), Vector3(float(r[3]), float(r[4]), float(r[5])) * xf.basis.get_scale(), xf.basis.orthonormalized() * b)
 	k.commit(host, name)
 
 
@@ -753,6 +753,7 @@ static func _crust(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 	var c: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 37401
+	var hatch := Vector2(c.x + 3.4, c.z - 3.8)           # the Brine-Clerk's vault (site_east_marches.gd _vault): its lid slides 2 m east
 	for i in 15:
 		var a := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * 7.0
@@ -760,6 +761,8 @@ static func _crust(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		q.y = _gy(space, q.x, q.z) - 0.05
 		var big := i == 0
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * (2.6 if big else rng.randf_range(0.7, 1.5))), q if not big else Vector3(c.x, _gy(space, c.x, c.z) - 0.05, c.z))
+		if not big and minf(hatch.distance_to(Vector2(q.x, q.z)), (hatch + Vector2(2.0, 0.2)).distance_to(Vector2(q.x, q.z))) < 2.4:
+			continue
 		var cmi := piece(host, WORKS, "Crystal_A" if i % 2 == 0 else "Crystal_B", xf, Vector2(0, 190))
 		if cmi != null:
 			cmi.material_override = _crystal(cmi.mesh)
@@ -847,8 +850,9 @@ static func _anchorholds(holder: Node3D, space: PhysicsDirectSpaceState3D) -> vo
 		WestKit.place(room, "anchor_cairn.glb", Transform3D(Basis(Vector3.UP, yaw), q + Vector3.DOWN * 0.04))
 	k.commit(room, "CairnBody")
 	room.set_meta("cairns", cairns.duplicate())
-	# the cliff: portals cut into its face, the timber walk over the rim, the chapel at the north
-	_cells(host, space, C, float(raid.r))
+	# the cliff: portals cut into its face, the timber walk before them, the chapel at the north-east
+	var cells := _cells(host, space, C, raid)
+	_chapel(host, space, C, float(raid.r))
 	# the boss: the arena on the floor, its beacon, the room, what it leaves
 	var script := load(ANCHORESS) as GDScript
 	var arena := BossArena.make(host, "r37_anchoress", "The Anchoress", C, float(raid.get("rx", raid.r)) - 1.0, script, C + _toward(C, raid.gate) * 7.0 + Vector3(0, 0.1, 0))   # rises on the entry axis
@@ -866,15 +870,12 @@ static func _anchorholds(holder: Node3D, space: PhysicsDirectSpaceState3D) -> vo
 	var bc: Variant = Wayfinding.beacon(host, C, "r37_anchoress", Color(1.0, 0.66, 0.36), 46.0, 0.4, 14.0, false, 260.0)
 	if bc is Node:
 		(bc as Node).name = "Beacon_r37_anchoress"
-	# a chest in the first cell, a page at the gate
+	# a chest on a cell's sill, a page at the gate
 	var gate: Vector2 = raid.gate
 	var gy := _gy(space, gate.x, gate.y)
 	P._lore(host, "r37e_anchor_gate", Vector3(gate.x + 1.6, gy + 1.0, gate.y + 0.6))
-	var cell_y := fy + 0.4
-	var ch := P._chest(host, "anchorhold_cell", Vector3(C.x + 12.0 * cos(deg_to_rad(-60.0)), cell_y, C.z + 12.0 * sin(deg_to_rad(-60.0))), deg_to_rad(120.0))
-	if ch:
-		ch.set("tier", "iron")
-		ch.set("loot", {"grave_ash": 16, "relic_fragment": 1, "ember_shard": 1})
+	var cx := cells[CELL_CHEST]
+	DoubledPois._chest(host, "anchorhold_cell", cx * Vector3(0, 0.2, 0.62), cx.basis.get_euler().y, ["iron", {"grave_ash": 16, "relic_fragment": 1, "ember_shard": 1}])
 	built.append("anchorholds")
 	print("REALM_POI r37e anchorholds arena at %s r %.1f cairns %s" % [C.snapped(Vector3.ONE * 0.1), float(raid.r) - 1.0, cairns.size()])
 
@@ -912,86 +913,127 @@ static func _face(space: PhysicsDirectSpaceState3D, C: Vector3, ang: float, y: f
 	return []
 
 
-static func _cells(host: Node3D, space: PhysicsDirectSpaceState3D, C: Vector3, r: float) -> void:
-	var made := 0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 37601
-	# the lower cells, on the floor against the face; the upper cells and the timber walk 4.6 m over it
-	for lvl in 2:
-		var y := C.y + (0.2 if lvl == 0 else TERRACE_UP)
-		# (18 Nov) all on the north face: the terrace now runs east-west along the cliff, so rays at -160 / -20 met its
-		# open ends (or a cairn) instead of rock; and clear of the cairns at -125 and -35
-		for deg: float in [-150.0, -138.0, -108.0, -78.0, -55.0]:
-			var ang := deg_to_rad(deg + (rng.randf_range(-4.0, 4.0)))
-			var f := _face(space, C, ang, y + 1.6, r - 4.0)
-			if f.is_empty():
-				continue
-			var p: Vector3 = f[0]
-			var n: Vector3 = f[1]
-			var xf := Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), Vector3(p.x, y - (0.0 if lvl == 0 else 0.0), p.z) + n * 0.3)
-			if lvl == 0:
-				xf.origin.y = _gy(space, xf.origin.x, xf.origin.z)
-			PropSolids.trimesh(piece(host, CELLS, "Cell_Portal" if (made + lvl) % 3 != 2 else "Cell_Slit", xf, Vector2(0, 160)), "CellSolid", null, Layers.PROPS)   # (the slit had no body, the portal's boxes missed its jambs: 1 Dec)
-			if (made + lvl) % 3 != 2:
-				cols(host, "CellBody", _tbl("CELL_PORTAL_BOXES"), xf)
-			made += 1
-			if made == 2:
-				P._lore(host, "r37e_cell_scratch", xf * Vector3(-2.0, 1.2, 1.0))
-			if made == 5:
-				P._lore(host, "r37e_cell_ledger", xf * Vector3(2.0, 1.2, 1.0))
-	print("REALM_POI r37e cells: %d portals/slits" % made)
-	# the chapel: at the north-east (the north rim is the world's edge), on the floor, its face to the arena
-	var cf := _face(space, C, deg_to_rad(-40.0), C.y + 2.0, r - 8.0)
-	if not cf.is_empty():
-		var cn: Vector3 = cf[1]
-		var cp: Vector3 = cf[0] + cn * 0.7
-		cp.y = _gy(space, cp.x, cp.z)
-		var cxf := Transform3D(Basis(Vector3.UP, atan2(cn.x, cn.z)), cp)
-		print("REALM_POI r37e chapel at %s" % [cxf.origin.snapped(Vector3.ONE * 0.1)])
-		piece(host, CELLS, "Chapel_Front", cxf, Vector2(0, 260))
-		FarDetail.register(host, FarDetail.hull(AABB(Vector3(-4.0, 0.0, -1.0), Vector3(8.0, 9.5, 2.0)), 0.3), cxf, 250.0, null, false)
-		cols(host, "ChapelBody", _tbl("CHAPEL_BOXES"), cxf)
-		P._lore(host, "r37e_chapel_lintel", cxf * Vector3(2.4, 1.0, 2.2))
-		P._light(host, cxf * Vector3(0, 2.4, 1.6), Color(1.0, 0.7, 0.4), 0.7, 7.0)
-	# the timber walk over the rim: spans on posts along r - 1.4, a stair up at the west end
-	var wr := r - 1.0
-	var ws := 2.4
-	var a0 := deg_to_rad(-150.0)            # (18 Nov: the north face only; the terrace's ends are open now)
-	var a1 := deg_to_rad(-30.0)
-	var steps := int((a1 - a0) * wr / 3.0)
+## Where the rock climbs to height `y` on bearing `a`, going out from the terrace's rim.
+static func _ledge(space: PhysicsDirectSpaceState3D, C: Vector3, raid: Dictionary, a: float, y: float) -> Vector3:
+	var r := 1.0 / sqrt(pow(cos(a) / float(raid.get("rx", raid.r)), 2.0) + pow(sin(a) / float(raid.r), 2.0))
+	var end := r + 26.0
+	for step: float in [1.0, 0.25]:
+		while r < end and _gy(space, C.x + cos(a) * r, C.z + sin(a) * r) < y:
+			r += step
+		r -= 1.0 if step == 1.0 else 0.0
+	return Vector3(C.x + cos(a) * r, y, C.z + sin(a) * r)
+
+
+## The way out of the rock there (unit, level).
+static func _ledge_out(space: PhysicsDirectSpaceState3D, C: Vector3, raid: Dictionary, a: float, y: float) -> Vector3:
+	return (_ledge(space, C, raid, a + 0.07, y) - _ledge(space, C, raid, a - 0.07, y)).normalized().cross(Vector3.UP)
+
+
+## A walk piece's frame at `at`: x out over the floor, z along the rock.
+static func _along(at: Vector3, out: Vector3) -> Transform3D:
+	return Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), at)
+
+
+const CELLS_AT := [-128.0, -113.0, -98.0, -83.0, -68.0]      ## the cells' bearings on the north face (degrees), west to east, clear of the chapel at -40
+const CELL_CHEST := 3                                        ## the cell with the chest on its sill
+
+## The cells and the timber walk before their doors. The rock begins 8-10 m past the terrace's rim and rises as a slope: one row of
+## cells stands where it reaches the walk's height, and the walk follows that line on its posts, a bay before each door and a
+## stair down to the floor from a landing at each end. (Until 23 Dec there were two rows, which met on the slope and stood in one
+## another, and the walk ran a circle over the boss's floor that touched neither.) Returns the cells' frames.
+static func _cells(host: Node3D, space: PhysicsDirectSpaceState3D, C: Vector3, raid: Dictionary) -> Array[Transform3D]:
+	var deck := C.y + TERRACE_UP
+	var k := P._gk(space)
+	k.keep_lanes = false
+	var cells: Array[Transform3D] = []
+	var ends: Array = []                       # each bay's two ends, west first
+	for i in CELLS_AT.size():
+		var a := deg_to_rad(CELLS_AT[i])
+		var out := _ledge_out(space, C, raid, a, deck - 0.1)
+		var at := _ledge(space, C, raid, a, deck - 0.1) - out * 0.18      # the door's plane where the land meets the sill
+		at.y = deck
+		var xf := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at)
+		cells.append(xf)
+		var slit := i == 2
+		PropSolids.trimesh(piece(host, CELLS, "Cell_Slit" if slit else "Cell_Portal", xf, Vector2(0, 160)), "CellSolid", null, Layers.PROPS)   # (the slit had no body, the portal's boxes missed its jambs: 1 Dec)
+		if not slit:
+			cols(host, "CellBody", _tbl("CELL_PORTAL_BOXES"), xf)
+		k.box("stone", xf * Vector3(0, -0.55, 0.25 if slit else 0.45), Vector3(1.1 if slit else 2.9, 1.1, 0.66 if slit else 1.0), xf.basis, true, 0.8)
+		var bay := _along(at + out * 1.8, out)
+		_walk_piece(host, space, k, "Walk_Span" if slit else "Walk_Bay", bay)
+		ends.append([bay * Vector3(0, 0, 1.5), bay * Vector3(0, 0, -1.5)])
+	P._lore(host, "r37e_cell_scratch", cells[1] * Vector3(-0.9, 1.2, 1.5), cells[1] * Vector3(-1.15, 2.0, 0.85))
+	P._lore(host, "r37e_cell_ledger", cells[4] * Vector3(0.9, 1.2, 1.5), cells[4] * Vector3(0.4, 1.3, 0.3))
+	print("REALM_POI r37e cells: %d portals/slits" % cells.size())
 	var spans := 0
-	for i in steps:
-		var a := a0 + (a1 - a0) * (float(i) + 0.5) / float(steps)
-		var pos := Vector3(C.x + cos(a) * wr, C.y + TERRACE_UP, C.z + sin(a) * wr)
-		var tang := Vector3(-sin(a), 0, cos(a))
-		var xf := Transform3D(Basis(Vector3.UP, atan2(tang.x, tang.z)), pos)
-		# only where the walk has ground beneath it to stand on, or a cliff behind to hang from
-		var back := _face(space, C, a, C.y + TERRACE_UP, wr)
-		if back.is_empty():
-			continue
-		piece(host, CELLS, "Walk_Span", xf, Vector2(0, 150))
-		cols(host, "WalkBody", _tbl("WALK_SPAN_BOXES"), xf)
-		spans += 1
-		var k := P._gk(space)
-		k.keep_lanes = false
-		var ground_y := _gy(space, pos.x, pos.z)
-		for sx: float in [-0.7, 0.7]:
-			var pp := pos + xf.basis * Vector3(sx, 0, 0)
-			k.box("wood", Vector3(pp.x, (pos.y - 0.2 + ground_y) * 0.5, pp.z), Vector3(0.22, maxf(pos.y - 0.2 - ground_y, 0.2), 0.22), Basis.IDENTITY, false, 0.7)
-		k.commit(host, "WalkPosts")
-		if i == steps / 2:
-			P._lore(host, "r37e_walk_plate", xf * Vector3(0.9, 1.1, 0.0))
-	print("REALM_POI r37e walk: %d spans over %d steps" % [spans, steps])
-	# the stair at the walk's west end: its head meets the first span, its foot on the floor
-	if steps > 0:
-		var fa := a0 + (a1 - a0) * 0.5 / float(steps)
-		var fp := Vector3(C.x + cos(fa) * wr, C.y, C.z + sin(fa) * wr)
-		var ft := Vector3(-sin(fa), 0, cos(fa))
-		var sxf := Transform3D(Basis(Vector3.UP, atan2(ft.x, ft.z)), fp - ft * 3.5)
-		sxf.origin.y = _gy(space, sxf.origin.x, sxf.origin.z)
+	for i in ends.size() - 1:
+		var from: Vector3 = ends[i][1]
+		var to: Vector3 = ends[i + 1][0]
+		var n := maxi(1, ceili(from.distance_to(to) / 3.6))
+		var prev := from
+		for j in range(1, n + 1):
+			var a := deg_to_rad(lerpf(CELLS_AT[i], CELLS_AT[i + 1], float(j) / float(n)))
+			var next := to
+			if j < n:
+				next = _ledge(space, C, raid, a, deck - 0.1) + _ledge_out(space, C, raid, a, deck - 0.1) * 1.62
+				next.y = deck
+			var t := _along((prev + next) * 0.5, (next - prev).normalized().cross(Vector3.UP))
+			t.basis.z *= prev.distance_to(next) / 3.0
+			_walk_piece(host, space, k, "Walk_Span", t)
+			if i == 1 and j == 1:
+				P._lore(host, "r37e_walk_plate", t * Vector3(0.3, 1.0, 0.0), t * Vector3(0.8, 1.05, 0.0))
+			prev = next
+			spans += 1
+	# a landing past the last bay at each end, open to the front, and the stair down from it
+	for e: Array in [[ends[0][0], ends[0][1]], [ends[-1][1], ends[-1][0]]]:
+		var dir := ((e[0] as Vector3) - (e[1] as Vector3)).normalized()
+		var mid := (e[0] as Vector3) + dir * 1.5
+		var out := dir.cross(Vector3.UP)
+		if out.dot(C - mid) < 0.0:
+			out = -out
+		_walk_piece(host, space, k, "Walk_Bay", _along(mid, -out))            # (its rail to the rock)
+		var sxf := Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), mid + out * 2.8 + Vector3.DOWN * TERRACE_UP)
 		piece(host, CELLS, "Walk_Stair", sxf, Vector2(0, 150))
 		ramps(host, "WalkStair", _tbl("WALK_STAIR_RAMPS"), sxf)
 		cols(host, "WalkStairRails", _tbl("WALK_STAIR_BOXES"), sxf)
-		var lxf := Transform3D(Basis(Vector3.UP, atan2(ft.x, ft.z) + PI * 0.5), fp - ft * 3.5 + Vector3(0, 0, 0) + Basis(Vector3.UP, atan2(ft.x, ft.z)) * Vector3(1.6, 0, 1.0))
-		lxf.origin.y = sxf.origin.y
-		piece(host, CELLS, "Ladder_4m", lxf, Vector2(0, 120), false)
+	k.commit(host, "WalkPosts")
+	print("REALM_POI r37e walk: %d spans between %d cells" % [spans, cells.size()])
+	return cells
+
+
+## One piece of the walk, its collision and the two posts it stands on.
+static func _walk_piece(host: Node3D, space: PhysicsDirectSpaceState3D, k: OssKit, nm: String, xf: Transform3D) -> void:
+	piece(host, CELLS, nm, xf, Vector2(0, 150))
+	cols(host, "WalkBody", _tbl(nm.to_upper() + "_BOXES"), xf)
+	for sx: float in [-0.7, 0.7]:
+		var top := xf * Vector3(sx, -0.14, 0.0)
+		var foot := _gy(space, top.x, top.z) - 0.25
+		k.box("wood", Vector3(top.x, (top.y + foot) * 0.5, top.z), Vector3(0.22, top.y - foot, 0.22), xf.basis.orthonormalized(), true, 0.7)
+
+
+## The chapel at the north-east, its face to the arena: it is let into the rock's foot, so its plinth stands a metre and a half over
+## the turf before it and a flight of steps climbs to the door.
+static func _chapel(host: Node3D, space: PhysicsDirectSpaceState3D, C: Vector3, r: float) -> void:
+	var cf := _face(space, C, deg_to_rad(-40.0), C.y + 2.0, r - 8.0)
+	if cf.is_empty():
+		return
+	var cn: Vector3 = cf[1]
+	var cp: Vector3 = cf[0] + cn * 0.7
+	cp.y = _gy(space, cp.x, cp.z)
+	var cxf := Transform3D(Basis(Vector3.UP, atan2(cn.x, cn.z)), cp)
+	print("REALM_POI r37e chapel at %s" % [cxf.origin.snapped(Vector3.ONE * 0.1)])
+	piece(host, CELLS, "Chapel_Front", cxf, Vector2(0, 260))
+	FarDetail.register(host, FarDetail.hull(AABB(Vector3(-4.0, 0.0, -1.0), Vector3(8.0, 9.5, 2.0)), 0.3), cxf, 250.0, null, false)
+	cols(host, "ChapelBody", _tbl("CHAPEL_BOXES"), cxf)
+	var head := cxf * Vector3(0, 0.4, 1.9)                      # the plinth's top, at its front edge
+	var foot := head
+	for _i in 3:                                                # (the ground falls away as the flight runs out)
+		foot = head + cn * (head.y - foot.y) * 1.3
+		foot.y = _gy(space, foot.x, foot.z)
+	if head.y - foot.y > 0.45:
+		var k := P._gk(space)
+		k.keep_lanes = false
+		k.stairs("stone", foot, head, 3.4, ceili((head.y - foot.y) / 0.3))
+		k.commit(host, "ChapelSteps")
+	P._lore(host, "r37e_chapel_lintel", cxf * Vector3(0.8, 1.5, 1.5), cxf * Vector3(0, 4.7, 0.85))
+	P._light(host, cxf * Vector3(0, 2.4, 1.6), Color(1.0, 0.7, 0.4), 0.7, 7.0)

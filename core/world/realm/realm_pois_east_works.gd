@@ -25,6 +25,16 @@ const P := preload("res://core/world/realm/realm_pois.gd")
 const W := "res://art/models/r37e_works.glb"
 const H := "res://art/models/r37e_saltworks.glb"
 
+## The flume's plumbing, metres: a cistern's lip from its middle, a trestle's feet along the flume and out to its sides, where the
+## first and the last pans' cisterns stand past their channel, and the west yard's from the spine (its lip under the Gantry's mouth).
+const TANK := 2.05
+const BENT_ALONG := 0.45
+const BENT_SIDE := 2.07
+const CISTERN_A := 1.0
+const CISTERN_B := 0.9
+const WEST_TANK := 16.2
+const HALL_FLOOR := 0.6                  ## the boiling house's floor over its foot, in the model's metres
+
 static var _tbl_map := {}
 static var _old_map := {}
 
@@ -57,6 +67,20 @@ static func reserve(space: PhysicsDirectSpaceState3D) -> void:
 	for sh: Vector3 in Pilot.WORKS_SHEDS:
 		var rr := Rect2(sh.x - 8.0, sh.y - 6.0, 21.0, 12.0) if sin(sh.z) > 0.0 else Rect2(sh.x - 13.0, sh.y - 6.0, 21.0, 12.0)
 		WorldLanes.register_site("poi_shed_%d" % int(sh.y), rr, RealmLayout.ground(space, sh.x, sh.y) + 0.05, 60.0)
+	# the spine, the west yard's cistern and everything that stands in the yards claim their ground too (the wayside put a broken
+	# cart scene inside the cistern)
+	var z0 := Pilot.FIELD_A_Z + CISTERN_A - TANK
+	_keep(space, "spine", Rect2(Pilot.SPINE_X - BENT_SIDE, z0, BENT_SIDE * 2.0, Pilot.FIELD_B_Z + CISTERN_B + TANK - z0))
+	_keep(space, "cistern", Rect2(Pilot.SPINE_X - WEST_TANK - TANK, Pilot.TOWER.y - BENT_SIDE, 8.8, BENT_SIDE * 2.0))
+	var things := _placed(space)
+	for kind: String in things:
+		for t: Transform3D in things[kind]:
+			_keep(space, "%s_%d_%d" % [kind.to_lower(), int(t.origin.x), int(t.origin.z)], K.foot(W, kind, t))
+
+
+## Ground nothing else is set on; the land is not cut.
+static func _keep(space: PhysicsDirectSpaceState3D, nm: String, r: Rect2) -> void:
+	WorldLanes.register_site("poi_works_" + nm, r, _g(space, r.get_center().x, r.get_center().y) + 0.05, 60.0)
 
 
 static func _g(space: PhysicsDirectSpaceState3D, x: float, z: float) -> float:
@@ -71,8 +95,6 @@ static func _at(space: PhysicsDirectSpaceState3D, x: float, z: float) -> Vector3
 static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	if not Pilot.on():
 		return _legacy(host, space)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 37501
 	var road_x := Pilot.ROAD_X
 	var spine_x := Pilot.SPINE_X
 	# --- the Brine Road's kerbs: cut stone both sides, open at the forecourt ---
@@ -87,6 +109,8 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 		for side: float in [-1.0, 1.0]:
 			if side > 0.0 and z > Pilot.FORECOURT.x and z < Pilot.FORECOURT.y:
 				continue
+			if side > 0.0 and z > Pilot.FIELD_A_Z + CISTERN_A - TANK - 1.6 and rx + 2.45 + 0.31 > spine_x - BENT_SIDE:
+				continue                              # the road runs in beside the spine: its trestles' feet are the edge there
 			kerbs.append(K.xf(_at(space, rx + side * 2.45, z), PI * 0.5))
 		z += 3.0
 	K.multi(host, "Kerbs", W, "Kerb_3", kerbs, 200.0)
@@ -101,19 +125,23 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	var bents: Array = []
 	var gz := Pilot.TOWER.y                                                # the penstock's mouth
 	var north := PI * 0.5                                                  # the spine runs along z: turn the pieces' x
+	var tank_a := Pilot.FIELD_A_Z + CISTERN_A
+	var tank_b := Pilot.FIELD_B_Z + CISTERN_B
+	var clear := TANK + BENT_ALONG + 0.1                                   # the last trestle stands beside its cistern, the flume's mouth reaching over it
 	for i in 10:                                                           # north to the first pans' cistern
 		flumes.append(K.xf(_at(space, spine_x, gz - 2.5 - 5.0 * i), north))
-	for i in 11:
 		bents.append(K.xf(_at(space, spine_x, gz - 5.0 * i), north))
+	bents.append(K.xf(_at(space, spine_x, tank_a + clear), north))
 	for i in 4:                                                            # south to the last pans'
 		flumes.append(K.xf(_at(space, spine_x, gz + 2.5 + 5.0 * i), north))
-	for i in 4:
+	for i in 3:
 		bents.append(K.xf(_at(space, spine_x, gz + 5.0 + 5.0 * i), north))
+	bents.append(K.xf(_at(space, spine_x, tank_b - clear), north))
 	K.piece(host, W, "Flume_10", K.xf(_at(space, spine_x - 5.0, gz), 0.0), Vector2(0, 300))        # the Gantry: 10 m over the Road
 	bents.append(K.xf(_at(space, spine_x - 10.0, gz), 0.0))
 	flumes.append(K.xf(_at(space, spine_x - 12.5, gz), 0.0))
-	bents.append(K.xf(_at(space, spine_x - 15.0, gz), 0.0))
-	var cis: Array = [K.xf(_at(space, spine_x - 17.0, gz), 0.0), K.xf(_at(space, spine_x, Pilot.FIELD_A_Z + 1.0), 0.0), K.xf(_at(space, spine_x, Pilot.FIELD_B_Z + 0.9), 0.0)]
+	bents.append(K.xf(_at(space, spine_x - WEST_TANK + clear, gz), 0.0))
+	var cis: Array = [K.xf(_at(space, spine_x - WEST_TANK, gz), 0.0), K.xf(_at(space, spine_x, tank_a), 0.0), K.xf(_at(space, spine_x, tank_b), 0.0)]
 	K.many(host, "Flumes", W, "Flume_5", flumes, 300.0)
 	K.many(host, "Bents", W, "Flume_Bent", bents, 300.0, true)          # (their own triangles, not FLUME_BENT_BOXES: 1 Dec, the collide audit)
 	K.many(host, "Cisterns", W, "Flume_End", cis, 240.0)
@@ -135,10 +163,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	K.piece(host, H, "Works_Hall", hx, Vector2(0, 330))
 	K.cols(host, "HallBody", _old("WORKS_HALL_BOXES"), [hx])
 	FarDetail.register(host, FarDetail.hull(AABB(Vector3(-8.0, 0.0, -5.0), Vector3(16.0, 11.0, 10.0)), 0.25), hx, 300.0, null, false)
-	_smoke(host, hx * Vector3(5.0, 11.4, -1.0))
-	P._light(host, hx * Vector3(-3.0, 3.4, 4.6), Color(1.0, 0.6, 0.3), 1.0, 9.0)
-	P._lore(host, "r37e_works_ledger", hx * Vector3(1.6, 1.3, 4.0))
-	P._lore(host, "r37e_works_gate", hx * Vector3(-5.5, 1.1, 5.2))
+	_hall_things(host, space, hx)
 	# --- the derricks reach over the pans' near rows ---
 	var derricks: Array[Vector3] = []
 	var dts: Array = []
@@ -149,7 +174,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	for t: Transform3D in dts:
 		PropSolids.trimesh(K.piece(host, H, "Derrick", t, Vector2(0, 300)), "DerrickSolid", null, Layers.PROPS)   # (not DERRICK_BOXES: they missed the frame)
 	# --- the forecourt and the yards: carts, sledges, stacks, heaps, bins, racks, sheds ---
-	_things(host, space, rng)
+	_things(host, space)
 	return {"derricks": derricks, "approach": hx * Vector3(-3.0, 0.0, 7.0)}
 
 
@@ -167,27 +192,41 @@ static func _road_x(z: float, fallback: float) -> float:
 	return fallback
 
 
-## Placed things by kind: "kind": [[x, z, yaw], ...] (Pilot.WORKS_PROPS).
-static func _things(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator) -> void:
+## The boiling house's smoke and door light, its ledger on a lectern inside by the door, the gate's notice on a board beside the steps.
+static func _hall_things(host: Node3D, space: PhysicsDirectSpaceState3D, hx: Transform3D) -> void:
+	_smoke(host, hx * Vector3(5.0, 11.4, -1.0))
+	P._light(host, hx * Vector3(-3.0, 3.4, 4.6), Color(1.0, 0.6, 0.3), 1.0, 9.0)
+	var b := hx.basis.orthonormalized()
+	var lec := K.lectern(host, Transform3D(b, hx * Vector3(-0.4, HALL_FLOOR, 3.1)))
+	P._lore(host, "r37e_works_ledger", lec[0], lec[1])
+	var gp := hx * Vector3(-0.3, 0.0, 4.9)
+	var gate := K.notice(host, _at(space, gp.x, gp.z), b.get_euler().y)
+	P._lore(host, "r37e_works_gate", gate[0], gate[1])
+
+
+## The yards' things where they stand, by kind (Pilot.WORKS_PROPS), off the Road.
+static func _placed(space: PhysicsDirectSpaceState3D) -> Dictionary:
+	var all := {}
+	for kind: String in Pilot.WORKS_PROPS:
+		var ts: Array = []
+		for r: Vector3 in Pilot.WORKS_PROPS[kind]:
+			if RealmLayout.path_dist(Vector2(r.x, r.y)) >= 3.0:
+				ts.append(K.xf(_at(space, r.x, r.y), r.z))
+		all[kind] = ts
+	return all
+
+
+static func _things(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for sh: Vector3 in Pilot.WORKS_SHEDS:
 		var t := K.xf(_at(space, sh.x, sh.y), sh.z)
 		K.piece(host, W, "Salt_Shed", t, Vector2(0, 300))
 		FarDetail.register(host, FarDetail.hull(AABB(Vector3(-5.5, 0.0, -8.0), Vector3(11.0, 8.6, 16.0)), 0.3), t, 260.0, null, false)
 		K.cols(host, "ShedBody", _tbl("SALT_SHED_BOXES"), [t])
-	var all := {}
-	for kind: String in Pilot.WORKS_PROPS:
-		var rows: Array = Pilot.WORKS_PROPS[kind]
-		var ts: Array = []
-		for r: Vector3 in rows:
-			var p := _at(space, r.x, r.y)
-			if RealmLayout.path_dist(Vector2(r.x, r.y)) < 3.0:
-				continue
-			ts.append(K.xf(p, r.z))
-		all[kind] = ts
+	var all := _placed(space)
 	for kind: String in all:
 		var ts: Array = all[kind]
 		if kind == "Drying_Rack":
-			K.multi(host, "Racks", W, kind, ts, 260.0)
+			K.multi(host, "Racks", W, kind, ts, 260.0, K.RACK_SIDES)
 		else:
 			K.many(host, kind + "s", W, kind, ts, 200.0)
 		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES"), ts)
@@ -198,10 +237,7 @@ static func _legacy(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionar
 	var hx := K.xf(_at(space, Pilot.WORKS_HALL_OLD.x, Pilot.WORKS_HALL_OLD.y), -PI * 0.5)
 	K.piece(host, H, "Works_Hall", hx, Vector2(0, 260))
 	K.cols(host, "HallBody", _old("WORKS_HALL_BOXES"), [hx])
-	_smoke(host, hx * Vector3(5.0, 11.4, -1.0))
-	P._light(host, hx * Vector3(-3.0, 3.4, 4.6), Color(1.0, 0.6, 0.3), 1.0, 9.0)
-	P._lore(host, "r37e_works_ledger", hx * Vector3(1.6, 1.3, 4.0))
-	P._lore(host, "r37e_works_gate", hx * Vector3(-5.5, 1.1, 5.2))
+	_hall_things(host, space, hx)
 	var derricks: Array[Vector3] = []
 	var dts: Array = []
 	for d: Vector3 in Pilot.DERRICK_OLD:

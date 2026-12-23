@@ -93,8 +93,14 @@ static func piece(host: Node3D, path: String, nm: String, t: Transform3D, lod :=
 	return mi
 
 
-## Many instances of one piece as one MultiMesh (kerbs, trestle bents, racks): one draw.
-static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0) -> void:
+## A drying rack's lowest rail along each long side and the salted cloths hung on it: what stops the wanderer between the posts
+## (DRYING_RACK_BOXES). The ends and the aisle between the rows stay open.
+const RACK_SIDES: Array[AABB] = [AABB(Vector3(-5.9, 0.35, -1.3), Vector3(11.8, 1.25, 0.2)), AABB(Vector3(-5.9, 0.35, 1.1), Vector3(11.8, 1.25, 0.2))]
+
+
+## Many instances of one piece as one MultiMesh (kerbs, racks): one draw. Each is solid as its whole drawn box, or as `boxes`
+## (in the piece's frame) where that box holds more air than wood.
+static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0, boxes: Array[AABB] = []) -> void:
 	var m := mesh(path, nm)
 	if m == null or xfs.is_empty():
 		return
@@ -112,7 +118,54 @@ static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs
 	mmi.visibility_range_end_margin = view_end * 0.12
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	host.add_child(mmi)
-	PropSolids.add(host, m.get_aabb(), xfs, node_name + "Solids")     # (1 Dec, the collide audit: the pans' kerbs and racks had none)
+	if boxes.is_empty():
+		boxes = [m.get_aabb()]
+	for box in boxes:
+		PropSolids.add(host, box, xfs, node_name + "Solids")     # (1 Dec, the collide audit: the pans' kerbs and racks had none)
+
+
+## The ground a piece covers when it stands at `t` (xz).
+static func foot(path: String, nm: String, t: Transform3D) -> Rect2:
+	var m := mesh(path, nm)
+	var b := t * (m.get_aabb() if m else AABB())
+	return Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+
+
+## The board, lectern or stone that carries a reading (a model of art/models/props) at `t`; `box` is its solid where the model
+## brings none of its own (none at all: a book).
+static func carrier(host: Node3D, file: String, t: Transform3D, box := AABB()) -> void:
+	var ps := SiteProps.parts(file)
+	for pr: Dictionary in ps:
+		var mi := MeshInstance3D.new()
+		mi.name = file.to_pascal_case()
+		mi.mesh = pr.mesh
+		mi.material_override = pr.mat
+		mi.visibility_range_end = 120.0
+		mi.visibility_range_end_margin = 12.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		host.add_child(mi)
+		mi.global_transform = t
+	if box.size != Vector3.ZERO:
+		PropSolids.add(host, box, [t], file.to_pascal_case() + "Solid")
+	elif file != "lore_lectern_book":
+		PropSolids.add_file(host, file, ps, [t], file.to_pascal_case() + "Solid")
+
+
+const BOARD := AABB(Vector3(-1.0, 0.0, -0.12), Vector3(2.0, 2.0, 0.22))      ## sig_notice_board's posts and panel (its little roof overhangs them)
+
+
+## A notice board standing on `at`, its papers toward `yaw`'s +z. Returns [where it is read from, the papers' middle].
+static func notice(host: Node3D, at: Vector3, yaw: float) -> Array[Vector3]:
+	var b := Basis(Vector3.UP, yaw)
+	carrier(host, "sig_notice_board", Transform3D(b * Basis(Vector3.UP, PI), at), BOARD)
+	return [at + b * Vector3(0.0, 1.1, 0.7), at + b * Vector3(0.0, 1.45, 0.06)]
+
+
+## A stone lectern with an open book at `t`, read from its -z side. Returns the same pair.
+static func lectern(host: Node3D, t: Transform3D) -> Array[Vector3]:
+	carrier(host, "lore_lectern", t)
+	carrier(host, "lore_lectern_book", t)
+	return [t * Vector3(0.0, 1.0, -0.8), t * Vector3(0.0, 1.2, 0.0)]
 
 
 ## Many instances of one piece as separate nodes under one parent (a few dozen, each with its own range): for pieces the
