@@ -351,7 +351,7 @@ static func wild(x: float, z: float) -> float:
 ## which got a ring of fallen ruin stones round a lived-in farm. The towns and the working salt sheds are skipped below.)
 const RUIN_WORDS := ["ruin", "keep", "castellum", "tower", "nave", "plinth", "treb", "hut", "shed", "watchtower", "_arm", "body", "hand"]
 const CAMP_WORDS := ["outpost", "brazier", "yard"]
-const BURN_WORDS := ["bellfall", "burners", "choir", "star_crater", "pit", "summit"]
+const BURN_WORDS := ["bellfall", "burners", "choir", "star_crater", "foundry_pit", "summit"]      # ("pit" alone took the Ossuary's too)
 const SHRINE_WORDS := ["shrine", "milestone", "signpost", "watcher", "beacon", "cairn", "lych", "coffin", "caps"]
 
 
