@@ -79,7 +79,7 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 				if Phys.open():
 					var fwd := Vector3(-sin(node.global_rotation.y), 0.0, -cos(node.global_rotation.y))
 					var sp := Phys.space(node)
-					var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.9, pos + Vector3.UP * 0.9 + fwd * 1.8, Layers.WORLD | Layers.PROPS)
+					var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.9, pos + Vector3.UP * 0.9 + fwd * 1.8, Layers.WORLD | Layers.PROPS, _own(node))
 					if not sp.intersect_ray(q).is_empty():
 						wd["goal"] = _pick(h, home)
 						want = 0.0
@@ -137,14 +137,24 @@ static func _room(node: Node3D, from: Vector3, to: Vector3, sc: float) -> bool:
 	q.shape = cyl
 	q.transform = Transform3D(Basis.IDENTITY, to + Vector3.UP * 1.15)
 	q.collision_mask = Layers.WORLD | Layers.PROPS
+	q.exclude = _own(node)
 	if not sp.intersect_shape(q, 1).is_empty():
 		return false
 	var side := (to - from).cross(Vector3.UP).normalized() * 0.4 * sc
 	for s: float in [-1.0, 1.0]:
 		var up := Vector3.UP * 0.9 + side * s
-		if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Layers.WORLD | Layers.PROPS)).is_empty():
+		if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Layers.WORLD | Layers.PROPS, q.exclude)).is_empty():
 			return false
 	return true
+
+
+## The horse's own body (horse_body.gd), which is never in its way.
+static func _own(node: Node3D) -> Array[RID]:
+	var out: Array[RID] = []
+	var body := node.get_node_or_null("HorseBody") as CollisionObject3D
+	if body != null:
+		out.append(body.get_rid())
+	return out
 
 
 ## The rail it is tied at (a stables' post beside its home), or null.
