@@ -47,6 +47,12 @@ const BOSS_REACH := 70.0
 ## skittering -35.8): a bulwark's tread drowned the fight and a crawler's skitter was lost under it. Heavy down 6 dB, the chitin
 ## and the skittering up 6, the bony matched to the bare.
 const STEP_TRIM := {"heavy": -6.0, "chitin": 6.0, "skittering": 6.0, "bony": 3.0}
+## ... and the light bodies' takes on stone are fainter still than on turf (loudest 50 ms: skittering -38.5 against -30, chitin -33
+## against -27, bony -29 against -25): a crawler came over a crypt's flags, where most of them live, with no skitter to warn of it.
+const STEP_TRIM_STONE := {"skittering": 15.0, "chitin": 11.0, "bony": 6.0}
+## what a creature stops saying when it dies, reels or turns to run: a wind-up take runs up to 1.9 s and roared on over its own death cry
+const CUT_BY := ["die", "stagger", "flee"]
+const CUT := ["windup", "attack", "idle"]
 ## how a body of each voice set walks (enemy.gd step_body() overrides per kind)
 const BODY := {"hollow": "bare", "gaunt": "shuffling", "husk": "heavy", "bulwark": "heavy", "gurgle": "bare", "leaper": "bare",
 	"chanter": "shuffling", "tollman": "heavy", "quiller": "bony", "ossuant": "bony", "crawler": "skittering", "burrower": "chitin",
@@ -60,7 +66,7 @@ const SURF_MAP := {&"grass": "grass", &"leaves": "grass", &"mud": "grass", &"fen
 static var _streams := {}                  ## path -> AudioStream
 static var _last := {}                     ## "set/act" -> index of the take played last
 static var _voices: Array[AudioStreamPlayer3D] = []
-static var _meta: Array = []               ## per voice: [started msec, score, act]
+static var _meta: Array = []               ## per voice: [started msec, score, act, owner id]
 static var _steps: Array[AudioStreamPlayer3D] = []
 static var _step_started := PackedInt64Array()
 static var _owner_t := {}                  ## "owner/act" -> msec it may speak again
@@ -122,6 +128,10 @@ static func say(voice_set: String, act: String, at: Vector3, owner_id: int, db :
 	var reach := BOSS_REACH if boss else REACH
 	if dist > reach or (act == "idle" and dist > IDLE_RANGE):
 		return false
+	if CUT_BY.has(act):
+		for i in _voices.size():
+			if is_instance_valid(_voices[i]) and _voices[i].playing and int(_meta[i][3]) == owner_id and CUT.has(_meta[i][2]):
+				_fall(_voices[i])
 	var score := float(PRIORITY.get(act, 1)) * 10.0 + (30.0 if boss else 0.0) - dist * 0.5
 	var slot := _slot(tree.current_scene, now, score, act)
 	if slot < 0:
@@ -142,7 +152,7 @@ static func say(voice_set: String, act: String, at: Vector3, owner_id: int, db :
 	var occ := _occ(tree, at)
 	p.attenuation_filter_cutoff_hz = (6800.0 if boss else 4800.0) if occ <= 0.0 else 1600.0
 	p.global_position = at
-	_meta[slot] = [now, score, act]
+	_meta[slot] = [now, score, act, owner_id]
 	var lvl := db + TRIM_DB + randf_range(-1.2, 0.6) - occ + Sfx.edge_db(dist, reach)
 	_rise(p, lvl)
 	p.play()
@@ -171,22 +181,23 @@ static func _slot(host: Node, now: int, score: float, act: String) -> int:
 		p.area_mask = 0                             # no Area3D in the game overrides a bus or adds reverb: no area lookup each tick it plays
 		host.add_child(p)
 		_voices.append(p)
-		_meta.append([0, -1000.0, ""])
-	var idles := 0
+		_meta.append([0, -1000.0, "", 0])
+	if act == "idle":                               # (counted before a free slot is taken: a sleeping camp mutters by one or two, not all at once)
+		var idles := 0
+		for i in POOL:
+			if _voices[i].playing and String((_meta[i] as Array)[2]) == "idle":
+				idles += 1
+		if idles >= MAX_IDLE:
+			return -1
 	var worst := -1
 	var worst_score := 1.0e9
 	for i in POOL:
-		var busy := _voices[i].playing
-		if not busy:
+		if not _voices[i].playing:
 			return i
-		if String((_meta[i] as Array)[2]) == "idle":
-			idles += 1
 		var sc := float((_meta[i] as Array)[1])
 		if sc < worst_score or (sc == worst_score and int((_meta[i] as Array)[0]) < int((_meta[worst] as Array)[0])):
 			worst_score = sc
 			worst = i
-	if act == "idle" and idles >= MAX_IDLE:
-		return -1
 	return worst if score > worst_score else -1
 
 
@@ -259,7 +270,10 @@ static func step(body: String, surface: StringName, at: Vector3, db := 0.0, pitc
 	_step_started[slot] = now
 	var occ := _occ(tree, at)
 	pl.attenuation_filter_cutoff_hz = 3600.0 if occ <= 0.0 else 1600.0
-	var lvl := db + float(STEP_TRIM.get(body, 0.0)) + randf_range(-1.2, 0.6) - occ + Sfx.edge_db(dist, STEP_RANGE)
+	var trim := float(STEP_TRIM.get(body, 0.0))
+	if surf == "stone":
+		trim = float(STEP_TRIM_STONE.get(body, trim))
+	var lvl := db + trim + randf_range(-1.2, 0.6) - occ + Sfx.edge_db(dist, STEP_RANGE)
 	_rise(pl, lvl)
 	pl.play()
 	_late(tree, pl, at, lvl)
@@ -350,6 +364,8 @@ static func player(kind: String, at: Vector3, db := 0.0, pitch := 1.0) -> bool:
 	if s == null:
 		return false
 	Sfx.play_stream(s, at, db, pitch, 0.04)
+	if kind == "block":
+		CueBank.play_at("block_thud", at, db)          # the weight under the take: a blow stopped by the staff
 	return true
 
 
@@ -386,6 +402,17 @@ static func _rise(p: AudioStreamPlayer3D, db: float) -> void:
 	p.volume_db = db - 7.0
 	var tw := p.create_tween()
 	tw.tween_property(p, "volume_db", db, 0.016).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	p.set_meta(&"rise", tw)
+
+
+## A voice cut short: down over 60 ms (no click), then free. A take started in its slot meanwhile kills this with its own rise.
+static func _fall(p: AudioStreamPlayer3D) -> void:
+	var old: Variant = p.get_meta(&"rise") if p.has_meta(&"rise") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	var tw := p.create_tween()
+	tw.tween_property(p, "volume_db", p.volume_db - 40.0, 0.06)
+	tw.tween_callback(p.stop)
 	p.set_meta(&"rise", tw)
 
 
