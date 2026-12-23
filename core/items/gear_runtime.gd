@@ -409,7 +409,7 @@ static func _keepsake(q: Dictionary, bag: Array) -> int:
 
 
 ## Put a piece in the bag (from a drop, a test or a reward). A full bag salvages the least of them into shards: the cheapest
-## unworn piece that is no legend, keepsakes last (_keepsake), or the new one if it is worth no more than that (never a legend: salvage()'s own rule;
+## unworn piece that is no legend and not marked to keep, keepsakes last (_keepsake), or the new one if it is worth no more than that (never a legend: salvage()'s own rule;
 ## a full satchel burned whatever arrived, a hoard's legend and a chosen quest reward with it).
 ## A piece for an empty slot is worn at once. Returns a line for the toast.
 static func store(piece: Dictionary) -> String:
@@ -436,7 +436,7 @@ static func store(piece: Dictionary) -> String:
 		var k := _keepsake(piece, bag)
 		var on: Array = (st.worn as Dictionary).values().map(func(u: Variant) -> int: return int(u))
 		for q: Dictionary in bag:
-			if String(q.get("legend", "")) != "" or on.has(int(q.get("uid", 0))):
+			if String(q.get("legend", "")) != "" or on.has(int(q.get("uid", 0))) or q.get("keep", false):
 				continue
 			var qk := _keepsake(q, bag)
 			if keep or qk < k or (qk == k and GearDB.salvage_value(q) < v):
@@ -588,6 +588,17 @@ func reforge(uid: int, idx: int, at_fire: bool) -> String:
 
 ## Break a piece into shards (the gear panel asks twice; a worn piece comes off first). A legend is refused: there are
 ## four in the world, and the fire will not break the only one of its name (30 Nov, L-33: there was no guard at all).
+func toggle_keep(uid: int) -> void:
+	var p := GearStats.find(state(), uid)
+	if p.is_empty():
+		return
+	if p.get("keep", false):
+		p.erase("keep")
+	else:
+		p["keep"] = true
+	_changed()
+
+
 func salvage(uid: int) -> String:
 	var st := state()
 	var p := GearStats.find(st, uid)
@@ -595,6 +606,8 @@ func salvage(uid: int) -> String:
 		return "That is not in the satchel."
 	if GearStats.only_legend(p):
 		return "The fire will not break a legend."
+	if p.get("keep", false):
+		return "You are keeping that. Let it go first."
 	var w: Dictionary = st.worn
 	for slot: String in w.keys():
 		if int(w[slot]) == uid:

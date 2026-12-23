@@ -23,7 +23,7 @@ const QUESTS := {
 				"text": "Walk the rim east to the last of the three ({n}/{of})",
 				"marks": [
 					{"at": Vector2(-29.0, -200.3), "by": "rim_vigil", "off": Vector2(0.0, 2.2), "text": "Vigil hangs in a frame of black iron, and the wind moves it a finger's breadth and back, and it does not sound. It has been learning the trick of not sounding for nine winters. The wool on its clapper is not tied. It is held by a pebble."},
-					{"at": Vector2(31.0, -203.6), "text": "A line of cairns along the rim, one for every bellringer who came up here and rang for the Night, a bell's width apart. Each has a bell-rope's end set in it like a flag. The ropes are all cut."},
+					{"prop": "cairn_up", "at": Vector2(31.0, -203.6), "text": "A line of cairns along the rim, one for every bellringer who came up here and rang for the Night, a bell's width apart. Each has a bell-rope's end set in it like a flag. The ropes are all cut."},
 					{"at": Vector2(82.5, -199.5), "by": "rim_fallen", "off": Vector2(0.0, 2.0), "text": "A fallen frame, its bell on its side in the heather, ringing very slightly when the wind catches the lip: not a note, a hum, a held breath. This was the one that fell. Someone has put a stone under the lip to keep it from the ground."},
 					{"at": Vector2(138.0, -194.0), "by": "rim_ascent", "off": Vector2(0.0, 2.5), "text": "Ascent. The last, the largest, hung in a cage of iron facing the village. Its clapper is not tied. It has been left free, to ring if it is ever moved. The wind goes round it and does not touch it, as if the wind knew."},
 				]},
@@ -65,10 +65,10 @@ const QUESTS := {
 			{"kind": "tracks", "r": 12.0, "label": "The cutters' bench-road",
 				"text": "Follow the cutters' bench-road up to the quarry's last bench ({n}/{of})",
 				"marks": [
-					{"at": Vector2(-201.5, -172.5), "text": "A bench, cut to a hand's precision, steps rising to the next, each tread dressed flat as a table. Four thousand of them were cut here, one at a time, and not one of them was ever used for what it was meant."},
-					{"at": Vector2(-195.5, -180.5), "text": "A dressed step abandoned halfway through the quarry, perfectly cut, never hauled. Beside it, a drawing in charcoal on the wall: a stair, going up into a sky that has no ceiling, and at the top a very small, very patient door."},
-					{"at": Vector2(-189.5, -188.5), "text": "A stack of cut steps, numbered in the Order's square hand, 3998, 3999, 4000. The numbers stop. The next, in a different chisel, has been cut and then scored through, and cut again lower: 4001, and below it, small, THE ONE MORE."},
-					{"at": Vector2(-193.5, -194.5), "text": "The last bench. A forge, cold, with a bed of coals in it that the cutters never put out, only banked. A coal, when you hold your lantern to it, wakes, red, and steady. The brothers kept a fire to the end of the work."},
+					{"prop": "step", "at": Vector2(-201.5, -172.5), "text": "A bench, cut to a hand's precision, steps rising to the next, each tread dressed flat as a table. Four thousand of them were cut here, one at a time, and not one of them was ever used for what it was meant."},
+					{"prop": "step", "at": Vector2(-195.5, -180.5), "text": "A dressed step abandoned halfway through the quarry, perfectly cut, never hauled. Beside it, a drawing in charcoal on the wall: a stair, going up into a sky that has no ceiling, and at the top a very small, very patient door."},
+					{"prop": "step", "at": Vector2(-189.5, -188.5), "text": "A stack of cut steps, numbered in the Order's square hand, 3998, 3999, 4000. The numbers stop. The next, in a different chisel, has been cut and then scored through, and cut again lower: 4001, and below it, small, THE ONE MORE."},
+					{"prop": "coal", "at": Vector2(-193.5, -194.5), "text": "The last bench. A forge, cold, with a bed of coals in it that the cutters never put out, only banked. A coal, when you hold your lantern to it, wakes, red, and steady. The brothers kept a fire to the end of the work."},
 				]},
 			{"kind": "slay", "of": 4, "region": "quarry", "label": "The cutters at the last bench", "at": Vector2(-193.5, -192.5),
 				"text": "Put down the hollowed cutters still working the last bench, between you and the brothers' forge ({n}/{of})"},
@@ -98,7 +98,7 @@ const QUESTS := {
 				"marks": [
 					{"at": Vector2(60.0, 28.5), "text": "A cart-road, clean, a hand's breadth deep: bronze was carted this way, tons of it, a lifetime of tenors. The ruts are glazed with nine winters' frost, and not one has a fresh print."},
 					{"at": Vector2(105.0, -31.5), "text": "A waymark with a bell cut on it, and an arrow, and a number: 40. Forty stone, the weight of the smallest of the Founder's bells. She marked the road with the weight of what it carried."},
-					{"at": Vector2(134.0, -87.5), "text": "A halted cart, its axle snapped, a bell-mould tipped out of it onto the road: a bell the size of a washtub, half poured, solid, with a thumb-print in it. A boy's. Brannoc's, at nine, the first time she let him."},
+					{"prop": "mould", "at": Vector2(134.0, -87.5), "text": "A halted cart, its axle snapped, a bell-mould tipped out of it onto the road: a bell the size of a washtub, half poured, solid, with a thumb-print in it. A boy's. Brannoc's, at nine, the first time she let him."},
 					{"at": Vector2(176.5, -132.5), "text": "The pits' rim. Below, the great round furnace, black, and beyond it the mould-pit, a round hole with a lid of iron, and on the lid, in a woman's hand, in chalk: DO NOT LIFT UNTIL IT IS NEEDED. Nobody has lifted it."},
 				]},
 			{"kind": "find", "text": "Take a coal from the Founder's cold furnace, in the lantern"},

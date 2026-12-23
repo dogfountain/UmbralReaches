@@ -122,9 +122,9 @@ const QUESTS := {
 				"text": "Follow the ringers' boot-nails from the fire at the crater's west lip round to its south side ({n}/{of})",
 				"marks": [
 					{"at": RealmReaches.CRATER_C + Vector2(-26.0, -3.5), "text": "Nail-marks in the lip's stone, six men in step. They walked as a team walks to a tower, in their order, without talking."},
-					{"at": RealmReaches.CRATER_C + Vector2(-20.0, 8.0), "text": "A bell-rope's tail, burned through, coiled the way a ringer coils it when the peal is over. The marks go on round."},
+					{"prop": "rope", "at": RealmReaches.CRATER_C + Vector2(-20.0, 8.0), "text": "A bell-rope's tail, burned through, coiled the way a ringer coils it when the peal is over. The marks go on round."},
 					{"at": RealmReaches.CRATER_C + Vector2(-14.0, 15.5), "text": "The six become five, and the fifth set drags a heel. Someone was carried from here."},
-					{"at": RealmReaches.CRATER_C + Vector2(-4.0, 21.0), "text": "The marks stop on the apron, facing the bell. Six cairn stones in a row, one for each, and the fourth fallen over."},
+					{"prop": "cairn_up", "at": RealmReaches.CRATER_C + Vector2(-4.0, 21.0), "text": "The marks stop on the apron, facing the bell. Six cairn stones in a row, one for each, and the fourth fallen over."},
 				]},
 			{"kind": "vigil", "at": RealmReaches.CRATER_C + Vector2(-5.0, 22.5), "r": 8.0, "time": 50.0, "gloom": 0.6, "label": "The ringers' apron", "noun": "cairns", "prop": "cairn_up",
 				"waves": [{"at": 14.0, "kinds": ["wretch"], "n": 2, "say": "The crater gives up what it has, one at a time, up the scree."},

@@ -56,7 +56,7 @@ static func sell_rows() -> Array:
 			return GearDB.item_level(a) > GearDB.item_level(b)
 		return int(a.get("uid", 0)) < int(b.get("uid", 0)))
 	for p: Dictionary in bag:
-		if worn.has(int(p.get("uid", -1))):
+		if worn.has(int(p.get("uid", -1))) or p.get("keep", false):
 			continue
 		var legend := GearStats.only_legend(p)
 		out.append({"id": "gear:%d" % int(p.uid), "name": String(p.get("name", "gear")), "piece": p, "quality": int(p.get("rarity", 0)),
