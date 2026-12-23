@@ -427,7 +427,7 @@ func _hint_text() -> String:
 		parts.append(Foot.pick("[Up / Down] choose", "[D-pad] choose"))
 	if Book.active(sel) or sel == Book.MAIN:
 		parts.append(Foot.pick("[T] track", "[Y] track"))
-	if Book.active(sel):
+	if Book.can_drop(sel):
 		parts.append(Foot.pick("[X] abandon", "[X] abandon"))
 	parts.append(Foot.pick("[%s] close" % InputSetup.live_label(ACTION, false, "L"), "[B] close"))
 	return "      ".join(parts)
@@ -604,9 +604,10 @@ func _fill_detail() -> void:
 		var trk := _button("Untrack" if Book.tracked(sel) else "Track")
 		trk.pressed.connect(toggle_track)
 		row.add_child(trk)
-		var ab := _button("Abandon?  (again)" if _abandon_armed == sel else "Abandon")
-		ab.pressed.connect(abandon)
-		row.add_child(ab)
+		if Book.can_drop(sel):
+			var ab := _button("Abandon?  (again)" if _abandon_armed == sel else "Abandon")
+			ab.pressed.connect(abandon)
+			row.add_child(ab)
 
 
 func _button(t: String) -> Button:
@@ -633,7 +634,7 @@ func toggle_track() -> void:
 ## Abandon the chosen task: the first press arms it, the second sets it aside (the giver can offer
 ## it again; a finished task is never dropped).
 func abandon() -> void:
-	if not Book.active(sel):
+	if not Book.can_drop(sel):
 		return
 	if _abandon_armed != sel:
 		_abandon_armed = sel

@@ -594,8 +594,9 @@ func _place_elites() -> void:
 			PlacementLog.skip("encounters", "haunt_" + id, Vector3(hc.x, 0, hc.y), "no clear haunt")
 
 
+## Put down, or (Hobb) let in at his mother's door and never on the road again.
 func slain(id: String) -> bool:
-	return (state.slain as Dictionary).has(id)
+	return (state.slain as Dictionary).has(id) or (id == "hobb" and (load("res://core/story/quest_book.gd") as GDScript).pick("three_knocks") == "open")
 
 
 func _elite_tick(pos: Vector3, may_build := true) -> void:

@@ -34,6 +34,7 @@ extends RefCounted
 const Chains := preload("res://core/story/quest_chains.gd")
 const Days := preload("res://core/story/days.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
+const Acts := preload("res://core/story/acts.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
 const GearStats := preload("res://core/items/gear_stats.gd")
 const LevelDB := preload("res://core/life/progression/level.gd")
@@ -355,6 +356,10 @@ static func turn_in(id: String, choice := -1) -> bool:
 	return true
 
 
+## The plainest gear a task offers, by the stage its country opens at (Acts.ZONE_STAGE).
+const GEAR_FLOOR := [0, 0, 0, 2, 2, 3, 3, 3]
+
+
 ## The gear a task offers at its turn-in: the accepted roll, else a fresh one (same for the same
 ## task on the same day and round, so the accept screen and the turn-in agree).
 static func offered_gear(id: String) -> Array:
@@ -372,8 +377,8 @@ static func offered_gear(id: String) -> Array:
 		if lg != "" and (GearStats.state().get("bag", []) as Array).any(func(p: Variant) -> bool: return p is Dictionary and String((p as Dictionary).get("legend", "")) == lg):
 			var sets: Array = GearDB.SETS.keys()
 			o = {"slot": String(GearDB.LEGENDS[lg].slot), "set": String(sets[rng.randi_range(0, sets.size() - 1)]), "rarity": 3}
-		var r := int(o.get("rarity", 0))
-		out.append(GearDB.make(rng, o.merged({"rarity": r - 1}, true) if again and r > 1 else o))
+		var r := maxi(int(o.get("rarity", 0)), int(GEAR_FLOOR[Acts.quest_stage(id)]))
+		out.append(GearDB.make(rng, o.merged({"rarity": r - 1 if again and r > 1 else r}, true)))
 	return out
 
 
