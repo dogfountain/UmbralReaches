@@ -185,7 +185,14 @@ static func _lookouts(root: Node, host: Node3D) -> void:
 		var b := Basis(Vector3.UP, yaw)
 		pm.add("lore_cairn_stack.glb", Transform3D(b.scaled(Vector3.ONE * 1.6), Vector3(q.x, y - 0.1, q.y)))
 		var seat := q - f * 2.6 + Vector2(f.y, -f.x) * 1.4
-		pm.add("bench.glb", Transform3D(b, Vector3(seat.x, Kit.low(sp, seat, 0.8) - 0.05, seat.y)))
+		# the bench lies along the contour (its long side across the fall), its front to the view: laid level across a slope it had one
+		# end in the hill and a leg in the air
+		var downhill := Vector2(RealmLayout.ground(sp, seat.x - 0.8, seat.y) - RealmLayout.ground(sp, seat.x + 0.8, seat.y),
+			RealmLayout.ground(sp, seat.x, seat.y - 0.8) - RealmLayout.ground(sp, seat.x, seat.y + 0.8))
+		var facing := f
+		if downhill.length() > 0.2:
+			facing = downhill.normalized() * (1.0 if downhill.dot(f) >= 0.0 else -1.0)
+		pm.add("bench.glb", Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.y)), Vector3(seat.x, RealmLayout.ground(sp, seat.x, seat.y) - 0.05, seat.y)))
 		var drop := y - RealmLayout.ground(sp, q.x + f.x * 8.0, q.y + f.y * 8.0)
 		if drop > 5.5:                                  # a perch only where the ground really falls away below it
 			P._perch(host, Vector3(q.x + f.x * 1.2, y + 0.3, q.y + f.y * 1.2), Vector3(f.x, 0.0, f.y), drop)
