@@ -272,8 +272,8 @@ func note_shade_passed() -> void:
 ## Two strikes inside HURT_GRACE count once; a held guard turns most of a blow from the front.
 
 func take_wound(amount: float, from_pos := Vector3.INF) -> void:
-	if player._hollowing or player.input_locked:
-		return                                   # (a scene holds him: the hail and a seek strike fell on a wanderer who could not step aside)
+	if player._hollowing or player.input_locked or player.process_mode == Node.PROCESS_MODE_DISABLED:
+		return                                   # (a scene holds him: the hail and a seek strike fell on a wanderer who could not step aside; or he is on the Ember Road, his body already at the far fire)
 	var now := player.now()                          # (game seconds: WAN-19, 30 Nov)
 	var inside := now < player._hurt_grace_until
 	if inside and amount <= _grace_amount:
