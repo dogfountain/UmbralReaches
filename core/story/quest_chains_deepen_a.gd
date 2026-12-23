@@ -42,7 +42,7 @@ const FORTY_FIRST := {"name": "The Forty-First Stone", "giver": "oswin", "where"
 		"truth": {2: "Light a lamp at the green's fire to see Joram off",
 			3: "Carry the lit lamp to the forty-first stone, for Joram's road home"}},
 	"reward": {"ash": 12, "charm": "charm_waystone", "else": {"relic_fragment": 1}},
-	"leaves": {"faith": {"at": Vector2(-3.9, 15.4), "prop": "lantern_lit"}, "truth": {"at": Vector2(-3.9, 15.4), "prop": "lantern"}},      # (Joram keeps the near side)
+	"leaves": {"faith": {"at": Vector2(-3.9, 15.4), "prop": "lantern_lit"}, "truth": {"at": Vector2(-3.9, 15.4), "prop": "lantern_cold"}},      # (Joram keeps the near side)
 	"outcome": {"truth": "You told Joram the Stair is gone. He stopped counting waystones, and set his staff against the wall of the road's rest. The lamp you lit stands cold at the forty-first, and his chalk arrows point west.",
 		"faith": "Joram keeps his vigil at the forty-first stone, waiting for a bell. The lamp you lit burns at its foot, so the ones coming up the lane can tell it is kept."}}
 
@@ -101,11 +101,11 @@ const UNPAID_TOLL := {"name": "The Toll Unpaid", "giver": "hesk", "where": "Hesk
 		{"kind": "clues", "at": Vector2(-113.0, 5.5), "r": 10.0, "need": 2, "label": "The bell-post",
 			"text": "Read the signs round the tollmen's bell-post ({n}/{of} read)",
 			"clues": [
-				{"key": "haft", "at": Vector2(-114.0, 7.0), "prop": "mark", "name": "a split haft", "verb": "Look at",
+				{"key": "haft", "at": Vector2(-114.0, 7.0), "prop": "haft", "name": "a split haft", "verb": "Look at",
 					"text": "An axe-haft end, split, left standing in the ground like a stake. The butt is burned with a mark you know: Hesk's family's. The head has been taken off it."},
 				{"key": "bite", "at": Vector2(-111.5, 7.7), "name": "an oak's bark", "verb": "Look at",
 					"text": "A bite in an oak at head height. An axe, swung once at the tree and once, a hand's breadth lower, at a man. The bark is brown with it."},
-				{"key": "hook", "at": Vector2(-115.2, 4.1), "name": "a tollman's belt-hook", "verb": "Look at",
+				{"key": "hook", "at": Vector2(-115.2, 4.1), "prop": "nail", "name": "a tollman's belt-hook", "verb": "Look at",
 					"text": "A belt-hook with a thread of grey wool still caught in it. The bell hung here, and the axe hung by the bell. They kept it sharp. They did not know whose it was."},
 			]},
 		{"kind": "slay", "of": 1, "kinds": ["tollman"], "label": "A tollman", "at": Vector2(-228.0, -73.5),
@@ -116,7 +116,7 @@ const UNPAID_TOLL := {"name": "The Toll Unpaid", "giver": "hesk", "where": "Hesk
 	"alt": {"hild": {4: "Tell Hesk the axe is at Hild's forge"}, "cairn": {4: "Tell Hesk the axe lies on his brother's cairn"}},
 	"reward": {"ash": 12},
 	"choose": [{"slot": "girdle", "rarity": 1}, {"slot": "focus", "rarity": 1}],
-	"leaves": {"cairn": {"at": Vector2(-105.0, 1.0), "prop": "cairn"}},
+	"leaves": {"cairn": {"at": Vector2(-105.0, 1.0), "prop": "cairn_up"}},
 	"outcome": {"hild": "Hesk drank to his brother, twice. The second was for the axe, which Hild has reground, bright on both sides now.",
 		"cairn": "Hesk drank to his brother, twice. The second was for the cairn, and the axe lying on it, and the stone somebody left beside it that was not his.",
 		"": "Hesk drank to his brother, twice. The second was for the axe."}}
@@ -144,7 +144,7 @@ const BEAD_COUNT := {"name": "The Lay Brothers' Beads", "giver": "abel", "where"
 		"stand": {3: "Bring the beads to Abel: the count as written"}},
 	"reward": {"ash": 12},
 	"choose": [{"set": "tally", "slot": "vestment", "rarity": 1}, {"set": "tally", "slot": "girdle", "rarity": 1}, {"set": "tally", "slot": "lantern", "rarity": 1}],
-	"leaves": {"add": {"at": Vector2(-115.0, 57.5), "prop": "slabs"}, "strike": {"at": Vector2(98.0, -99.4), "by": "lore:br_tally_4", "off": Vector2(-1.1, -1.0), "prop": "page"}},
+	"leaves": {"add": {"at": Vector2(-115.0, 57.5), "prop": "headstone"}, "strike": {"at": Vector2(98.0, -99.4), "by": "lore:br_tally_4", "off": Vector2(-1.1, -1.0), "prop": "page"}},
 	"outcome": {"add": "Abel buried the beads loose, so nobody can count them again, and cut one more name in the Yard under the three: Lisle's, who went down to count and was counted.",
 		"strike": "Abel buried the beads loose, so nobody can count them again, and struck Lisle from the Tally on the post. 1,089. The Abbot's number is wrong, and the post says so now.",
 		"stand": "Abel buried the beads loose, so nobody can count them again. He left the Tally as it was written. \"Not my sum,\" he said, and went on digging.",
@@ -177,7 +177,7 @@ const THREE_KNOCKS := {"name": "Three Knocks", "giver": "nan", "where": "Nan Wri
 	"alt": {"open": {3: "Tell Nan the door is open"}, "shut": {3: "Tell Nan the bar stayed down"}, "answer": {3: "Tell Nan you answered in Maud's voice"}, "gone": {3: "Tell Nan nothing knocked"}},
 	"reward": {"ash": 14, "items": {"ember_shard": 1}},
 	"choose": [{"slot": "lantern", "rarity": 1}, {"slot": "vestment", "rarity": 1}],
-	"leaves": {"open": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "slabs"}, "shut": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "lantern"}, "answer": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "lantern_lit"}},
+	"leaves": {"open": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "boots"}, "shut": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "lantern_cold"}, "answer": {"at": Vector2(-17.6, 39.5), "by": "hw_maud", "off": Vector2(2.9, -4.5), "prop": "lantern_lit"}},
 	"outcome": {"open": "Maud lifted the bar. Hobb came in and sat down by her fire like a cold dog, coat over his face, and she covered his shoulders, and nobody at the Keg has asked since. He will lie down when the door is shut.",
 		"gone": "Nan chalked the step in the morning and nothing rubbed it out. \"It stopped,\" she said. \"Somebody stopped it. Maud sat up all night anyway.\"",
 		"shut": "The bar stayed down. The knocking stops at dawn and comes back at dusk. Maud says the candle is for him, and the bar is for what he is.",
@@ -198,13 +198,13 @@ const FORTY_DAYS := {"name": "Forty Days Late", "giver": "wyck", "where": "Wyck,
 		{"kind": "clues", "at": Vector2(-58.1, -78.0), "by": "nc_camp", "r": 12.0, "need": 3, "label": "The Ninth Company's camp",
 			"text": "Search the Ninth Company's camp for what they burned, and what they did not ({n}/{of} read)",
 			"clues": [
-				{"key": "seren", "at": Vector2(-58.9, -76.9), "by": "nc_camp", "off": Vector2(-0.8, 1.1), "prop": "mark", "name": "a flattened token", "verb": "Look at",
+				{"key": "seren", "at": Vector2(-58.9, -76.9), "by": "nc_camp", "off": Vector2(-0.8, 1.1), "prop": "token", "name": "a flattened token", "verb": "Look at",
 					"text": "A tin Open Door on a cord, hammered flat on the fire-stones, slowly, all the way round. A letter S is scratched on the back with a nail. Mother Seren's."},
 				{"key": "aldo", "at": Vector2(-57.4, -79.1), "by": "nc_camp", "off": Vector2(0.7, -1.1), "name": "ash in the ring", "verb": "Look at",
 					"text": "Ash, and in the ash a ring of black where a cord burned. This one was Brother Aldo's. They put it in the fire for him, because he could not."},
-				{"key": "child", "at": Vector2(-60.4, -79.6), "by": "nc_camp", "off": Vector2(-2.3, -1.6), "name": "a small burnt token", "verb": "Look at",
+				{"key": "child", "at": Vector2(-60.4, -79.6), "by": "nc_camp", "off": Vector2(-2.3, -1.6), "prop": "token", "name": "a small burnt token", "verb": "Look at",
 					"text": "A very small token, burned black. Somebody scratched a name on the back and did not finish it. The scratch stops at the third letter."},
-				{"key": "whole", "at": Vector2(-55.5, -79.6), "by": "nc_camp", "off": Vector2(2.6, -1.6), "name": "a whole token", "verb": "Look at",
+				{"key": "whole", "at": Vector2(-55.5, -79.6), "by": "nc_camp", "off": Vector2(2.6, -1.6), "prop": "token", "name": "a whole token", "verb": "Look at",
 					"text": "A tin Open Door on a cord hung on a lean-to pole, not burned, not flattened. The face is worn smooth by a thumb. Whoever hung it here did not mean it to be found, or did not mean it to be left."},
 			]},
 		{"kind": "find", "text": "Lay the Ninth Company to rest at Aldo's root, and decide the whole token"},
@@ -213,7 +213,7 @@ const FORTY_DAYS := {"name": "Forty Days Late", "giver": "wyck", "where": "Wyck,
 	"alt": {"buried": {3: "Tell Wyck the Ninth Company is buried with Aldo"}, "carried": {3: "Tell Wyck you are carrying the whole token"}},
 	"reward": {"ash": 20, "items": {"relic_fragment": 1}},
 	"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "girdle", "rarity": 2}],
-	"leaves": {"buried": {"at": Vector2(-93.6, -114.4), "by": "nc_grave", "off": Vector2(2.3, -2.1), "prop": "cairn"}},
+	"leaves": {"buried": {"at": Vector2(-93.6, -114.4), "by": "nc_grave", "off": Vector2(2.3, -2.1), "prop": "cairn_up"}},
 	"outcome": {"buried": "Wyck cut a bird's burial for the Ninth Company, face down, and said they had all gone home by way of the wood. He did not say it was true.",
 		"carried": "Wyck turned the whole token over once and gave it back. \"They burned the rest so as not to go hollow. This one wouldn't burn, or wasn't let. Take it up or don't. Don't tell me which.\""}}
 
@@ -231,7 +231,7 @@ const PICKUPS := {
 		"say": "The last Tally post. Brother Lisle's name is the last line on it."},
 	"maud_door": {"quest": "three_knocks", "step": 2, "near": Vector2(-16.9, 40.6), "by": "hw_maud", "off": Vector2(3.6, -3.4), "kind": "page", "name": "Maud's door", "verb": "Answer", "conv": "maud_door",
 		"say": "The bar is down. Something breathes on the other side."},
-	"ninth_grave": {"quest": "forty_days", "step": 2, "near": Vector2(-94.6, -111.3), "by": "nc_grave", "off": Vector2(1.3, 1.0), "kind": "mark", "name": "Aldo's root", "verb": "Kneel at", "conv": "ninth_token",
+	"ninth_grave": {"quest": "forty_days", "step": 2, "near": Vector2(-94.6, -111.3), "by": "nc_grave", "off": Vector2(1.3, 1.0), "kind": "place", "name": "Aldo's root", "verb": "Kneel at", "conv": "ninth_token",
 		"say": "A long mound under an oak's root, a name cut in the wood: ALDO OF THE NINTH."},
 }
 

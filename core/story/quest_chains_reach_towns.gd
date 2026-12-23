@@ -42,7 +42,7 @@ const QUESTS := {
 				"clues": [
 					{"key": "page", "at": Vector2(-504.0, 508.5), "prop": "page", "name": "a page nailed to a stone", "text": "A page of the lamp book, nailed to the lowest slab with a boat-nail: T. WADE. PUNT. ONE LAMP, LIT. NOT HOME. In another hand under it, smaller: lit when he left. Lit for whom?"},
 					{"key": "notches", "at": Vector2(-492.0, 512.5), "name": "notches on a gunwale", "text": "A gunwale snag at the waterline, notched like a tally. Pike, pike, pike. The last notch is cut half through, as if the knife was taken from him."},
-					{"key": "hook", "at": Vector2(-498.0, 520.5), "name": "the heron's beak", "text": "The heron on the nearest stone points its beak straight down at a lamp-hook wedged between two slabs. The hook is bright. Somebody has wiped it, long ago, and not the drowned."},
+					{"key": "hook", "at": Vector2(-498.0, 520.5), "prop": "nail", "name": "the heron's beak", "text": "The heron on the nearest stone points its beak straight down at a lamp-hook wedged between two slabs. The hook is bright. Somebody has wiped it, long ago, and not the drowned."},
 				]},
 			{"kind": "find", "text": "Take Tam Wade's lamp from the heron stones in the south mere"},
 			{"kind": "talk", "who": "siany", "text": "Hang Tam's lamp at the jetty with Siany, and say whether he is home"},
@@ -51,7 +51,7 @@ const QUESTS := {
 		"alt": {"home": {5: "Tell Aud Corle to write him home"}, "lost": {5: "Tell Aud Corle to write him lost"}},
 		"reward": {"ash": 18, "items": {"grave_iron": 1}},
 		"choose": [{"slot": "lantern", "rarity": 1}, {"slot": "girdle", "rarity": 1}],
-		"leaves": {"home": {"at": Vector2(-487.2, 444.4), "prop": "lantern_lit"}, "lost": {"at": Vector2(-487.2, 444.4), "prop": "lantern"}},
+		"leaves": {"home": {"at": Vector2(-487.2, 444.4), "prop": "lantern_lit"}, "lost": {"at": Vector2(-487.2, 444.4), "prop": "lantern_cold"}},
 		"outcome": {
 			"home": "Siany lit Tam's lamp from her own and hung it at the jetty's end. Aud wrote one line under his: brought home. Then she counted thirty-one, and let the lamp burn, and did not ask what it burned for.",
 			"lost": "Siany hung Tam's lamp at the jetty's end and did not light it. Aud wrote one line under his: lost, and found. 'It is a different thing,' she said. 'The book can hold both.' The thirty-first hangs dark among the lit ones, and nobody has trimmed it.",
@@ -66,7 +66,7 @@ const QUESTS := {
 				"text": "Read the sticks on the porch's board: who owed, and what ({n}/{of} read)",
 				"clues": [
 					{"key": "lark", "at": Vector2(-247.0, 420.5), "prop": "page", "name": "a stick cut LARK", "text": "A stick cut LARK, the notches thin: Cobb's father paid short eleven winters running. Under it, in the Order's clerk-hand: forgiven by the reeve, not by the Order."},
-					{"key": "strips", "at": Vector2(-252.5, 420.0), "name": "a stick of the far strips", "text": "A stick with no name, only a strip's number. Each year's notch is a little deeper than the last, as if somebody pressed harder to keep the count from sliding off. The last is cut through the wood."},
+					{"key": "strips", "at": Vector2(-252.5, 420.0), "prop": "board", "name": "a stick of the far strips", "text": "A stick with no name, only a strip's number. Each year's notch is a little deeper than the last, as if somebody pressed harder to keep the count from sliding off. The last is cut through the wood."},
 					{"key": "penn", "at": Vector2(-250.5, 425.0), "prop": "page", "name": "a stick cut PENN", "text": "A stick cut PENN, ALDOUS. Eleven winters of tithe paid in full, and a twelfth in a different hand, the reeve's own, a little crooked: OWED. Seed corn, nine bushels, lent to the far strips against a harvest that did not come. His own line, in his own hand."},
 				]},
 			{"kind": "place", "text": "Read the roll out at the tithe board, and decide whether Penn's own line is read with it"},
@@ -94,8 +94,8 @@ const QUESTS := {
 				"text": "Read what the gate's foot keeps: scratches and the things thrown over ({n}/{of} read)",
 				"clues": [
 					{"key": "scratch", "at": Vector2(506.25, 72.25), "name": "scratches on the gate", "text": "Tally scratches low on the inside planks, in fives. Whoever made them stood on the inside. They are older than the Night by three years, and the bar is newer than the scratches."},
-					{"key": "token", "at": Vector2(506.75, 77.75), "prop": "mark", "name": "a pewter token", "text": "A Last Lamp token, pewter, thrown over the gate from outside and landed in the gutter. A night's bed, owed, never claimed. Somebody has been paying the inn by throwing it back."},
-					{"key": "shoe", "at": Vector2(510.25, 77.25), "name": "a child's shoe", "text": "A child's shoe, on its side against the gate's foot. No child here is small enough to be its owner. The sole is worn through on the left, as by a long walk toward a closed door."},
+					{"key": "token", "at": Vector2(506.75, 77.75), "prop": "token", "name": "a pewter token", "text": "A Last Lamp token, pewter, thrown over the gate from outside and landed in the gutter. A night's bed, owed, never claimed. Somebody has been paying the inn by throwing it back."},
+					{"key": "shoe", "at": Vector2(510.25, 77.25), "prop": "shoe", "name": "a child's shoe", "text": "A child's shoe, on its side against the gate's foot. No child here is small enough to be its owner. The sole is worn through on the left, as by a long walk toward a closed door."},
 				]},
 			{"kind": "slay", "of": 6, "region": "lastlight,bellfall", "label": "Whatever knocks", "at": Vector2(450.0, -31.5),
 				"text": "Put down what prowls round Lastlight's walls and up the Bellfall track ({n}/{of})"},
@@ -105,7 +105,7 @@ const QUESTS := {
 		"alt": {"open": {4: "Tell Serjeant Coyle the postern was opened"}, "hold": {4: "Tell Serjeant Coyle the bar held"}, "answer": {4: "Tell Serjeant Coyle you answered"}},
 		"reward": {"ash": 20},
 		"choose": [{"slot": "girdle", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
-		"leaves": {"open": {"at": Vector2(507.75, 77.75), "prop": "lantern"}, "hold": {"at": Vector2(507.75, 77.75), "prop": "cairn"}, "answer": {"at": Vector2(507.75, 77.75), "prop": "slate"}},
+		"leaves": {"open": {"at": Vector2(507.75, 77.75), "prop": "lantern_cold"}, "hold": {"at": Vector2(507.75, 77.75), "prop": "cairn_up"}, "answer": {"at": Vector2(507.75, 77.75), "prop": "slate"}},
 		"outcome": {
 			"open": "You lifted the postern's latch for the length of a breath and let the dark come to the sill. Nothing stepped over it. A cold lamp stands on the step where it stopped. Coyle checked the bars, the chain and the portcullis, and then he did it again, and left the postern's latch off its hook for the rest of the night.",
 			"hold": "You held the bar and the knocking stopped at the fourth knock, in the middle of it, like a hand lifted off. Coyle sat on the gate's step with his back to it, which nobody in Lastlight had seen him do. A cairn stands at the gate's foot now, and nobody has asked who built it.",
@@ -125,9 +125,9 @@ const QUESTS := {
 			{"kind": "order", "at": Vector2(506.65, 67.25), "label": "The tower's three wicks",
 				"text": "Light the tower's three wicks in the order the road comes, as Isolde taught: west, south, east",
 				"things": [
-					{"key": "west", "at": Vector2(502.65, 65.25), "prop": "lantern", "name": "the west wick", "verb": "Light", "text": "The west wick takes. The road to the pans, and the carters who will not come, light up under it."},
-					{"key": "south", "at": Vector2(506.65, 70.75), "prop": "lantern", "name": "the south wick", "verb": "Light", "text": "The south wick takes, a low yellow. For the Nave, and everyone who held a candle in it."},
-					{"key": "east", "at": Vector2(508.75, 68.25), "prop": "lantern", "name": "the east wick", "verb": "Light", "text": "The east wick takes, and leans hard toward the shut gate, as if something on the other side were drawing on it."},
+					{"key": "west", "at": Vector2(502.65, 65.25), "prop": "lantern_cold", "name": "the west wick", "verb": "Light", "text": "The west wick takes. The road to the pans, and the carters who will not come, light up under it."},
+					{"key": "south", "at": Vector2(506.65, 70.75), "prop": "lantern_cold", "name": "the south wick", "verb": "Light", "text": "The south wick takes, a low yellow. For the Nave, and everyone who held a candle in it."},
+					{"key": "east", "at": Vector2(508.75, 68.25), "prop": "lantern_cold", "name": "the east wick", "verb": "Light", "text": "The east wick takes, and leans hard toward the shut gate, as if something on the other side were drawing on it."},
 				],
 				"order": ["west", "south", "east"],
 				"wrong": "The wick gutters and the whole tower dims a breath. Isolde's voice, from above and a long way off: 'The road comes from the west.' Begin again.",
@@ -138,7 +138,7 @@ const QUESTS := {
 		"alt": {"lit": {5: "Tell Old Isolde all three wicks are lit"}, "dark": {5: "Tell Old Isolde the east wick is dark"}},
 		"reward": {"ash": 18, "items": {"ember_shard": 2}},
 		"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 1}],
-		"leaves": {"lit": {"at": Vector2(512.75, 70.75), "prop": "lantern_lit"}, "dark": {"at": Vector2(512.75, 70.75), "prop": "lantern"}},
+		"leaves": {"lit": {"at": Vector2(512.75, 70.75), "prop": "lantern_lit"}, "dark": {"at": Vector2(512.75, 70.75), "prop": "lantern_cold"}},
 		"outcome": {
 			"lit": "Isolde rendered the tallow in the tower's own kettle and climbed with it, all hundred and twelve steps, without stopping. The lamp went white for an hour, and the east wick burned with it, leaning at the gate. Fenn on the road gate swore he could see his shadow on the Crowns, and then, a little later, that something on the far side of the gate could see it too.",
 			"dark": "Isolde rendered the tallow in the tower's own kettle and climbed with it, all hundred and twelve steps, without stopping. She trimmed the east wick low and left it unlit, and the lamp went white on two sides only. 'It is a light for the road,' she said. 'The gate has had its share.' Fenn on the road gate swore he could see his shadow on the Crowns, and nothing at all on the gate's side.",

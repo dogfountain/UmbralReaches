@@ -35,7 +35,7 @@ const HOLDS_TURF := {"name": "The Kin-Taker", "giver": "ruan", "where": "Gammer 
 	"alt": {"shut": {3: "Tell Gammer Ruan the roof is shut"}, "open": {3: "Tell Gammer Ruan you left the roof's eye open"}},
 	"reward": {"ash": 14},
 	"choose": [{"slot": "vestment", "rarity": 1}, {"slot": "girdle", "rarity": 1}],
-	"leaves": {"shut": {"at": Vector2(-247.0, -2.0), "prop": "slabs"}, "open": {"at": Vector2(-247.0, -2.0), "prop": "lantern_lit"}},
+	"leaves": {"shut": {"at": Vector2(-247.0, -2.0), "prop": "sods"}, "open": {"at": Vector2(-247.0, -2.0), "prop": "lantern_lit"}},
 	"outcome": {"shut": "Ruan had you lay the turf grass-down and sang the roof shut. In the morning she turned the empty beds face down again, one by one.",
 		"open": "You left a hand's width of the roof open. Ruan looked at it a long while, then sat under it that night with the door wide, and looked up, which the Rooted do not do."}}
 
@@ -46,9 +46,9 @@ const KEEPER_WARDS := {"name": "The Keeper's Wards", "giver": "ruan", "where": "
 		{"kind": "clues", "at": Vector2(-107.0, 2.5), "r": 10.0, "need": 2, "label": "Where the wards were dug",
 			"text": "Search the spoil under the Thornwood's oaks for who dug up the ward-stones ({n}/{of} read)",
 			"clues": [
-				{"key": "spoil", "at": Vector2(-105.0, 5.5), "name": "the spoil heap",
+				{"key": "spoil", "at": Vector2(-105.0, 5.5), "prop": "sods", "name": "the spoil heap",
 					"text": "Three neat holes, a spade's width each, the turf cut in squares and stacked. The abbey dug like clerks. Somebody else filled in after, badly, by hand."},
-				{"key": "rut", "at": Vector2(-112.0, -0.5), "prop": "mark", "name": "a cart-rut",
+				{"key": "rut", "at": Vector2(-112.0, -0.5), "prop": "board", "name": "a cart-rut",
 					"text": "A cart's rut into the wood, and a board lying in it with a tally notched along the edge: a hand and an axe. A toll-keeper's mark. The cart was a Rooted one, drawn by Rooted hands."},
 				{"key": "chalk", "at": Vector2(-108.0, -2.5), "name": "chalk on a root",
 					"text": "The Order's chalk on an oak root, in the square hand: THREE. TO THE WOOD. Under it, small, in charcoal, somebody has crossed out WOOD and written DEEPER."},
@@ -59,7 +59,7 @@ const KEEPER_WARDS := {"name": "The Keeper's Wards", "giver": "ruan", "where": "
 	],
 	"alt": {"kin": {3: "Tell Gammer Ruan her own kin carried them"}, "abbey": {3: "Tell Gammer Ruan the abbey did it all"}},
 	"reward": {"ash": 15, "items": {"relic_fragment": 1}},
-	"leaves": {"kin": {"at": Vector2(-109.0, 2.5), "prop": "mark"}, "abbey": {"at": Vector2(-109.0, 2.5), "prop": "ward"}},
+	"leaves": {"kin": {"at": Vector2(-109.0, 2.5), "prop": "board"}, "abbey": {"at": Vector2(-109.0, 2.5), "prop": "ward"}},
 	"outcome": {"kin": "Ruan set the three wards round her fire, face down, and did not sing the keeper's verse. She sat with the cart's tally-board across her knees until the fire burned low.",
 		"abbey": "Ruan set the three wards round her fire, face down, and sang the keeper's verse to them. Not the last verse."}}
 
@@ -117,7 +117,7 @@ const QUARRY_LAST := {"name": "The Last Step", "giver": "jory", "where": "Jory Q
 	"alt": {"prayer": {3: "Tell Jory Quell what the Order cut on the last step"}, "mark": {3: "Tell Jory Quell what his brother cut under it"}},
 	"reward": {"ash": 18},
 	"choose": [{"slot": "vestment", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
-	"leaves": {"prayer": {"at": Vector2(-189.5, -174.5), "prop": "slabs"}, "mark": {"at": Vector2(-189.5, -174.5), "prop": "mark"}},
+	"leaves": {"prayer": {"at": Vector2(-189.5, -174.5), "prop": "tablet"}, "mark": {"at": Vector2(-189.5, -174.5), "prop": "mark"}},
 	"outcome": {"prayer": "\"Here the faithful step off.\" You read it in the Order's voice, deep and whole. Jory laughed till he coughed. Then he asked you to say it again, and did not ask about the line under it.",
 		"mark": "You read him the line under the prayer, and the Q with a tail. Jory stopped laughing. \"He stopped mid-stroke,\" he said. That night he went down to the pit with a lantern and finished the tail himself."}}
 
@@ -143,7 +143,7 @@ const MOOR_SHRINE := {"name": "No Lantern", "giver": "ysolt", "where": "Ysolt, a
 	"alt": {"burn": {5: "Tell Ysolt the shrine has a light in its lap"}, "wick": {5: "Bring Ysolt the wick, and tell her the shrine is dark"}},
 	"reward": {"ash": 18},
 	"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 2}],
-	"leaves": {"burn": {"at": Vector2(208.4, 5.7), "by": "poi_moor_shrine", "off": Vector2(-2.0, -1.3), "prop": "lantern_lit"}, "wick": {"at": Vector2(208.4, 5.7), "by": "poi_moor_shrine", "off": Vector2(-2.0, -1.3), "prop": "lantern"}},
+	"leaves": {"burn": {"at": Vector2(208.4, 5.7), "by": "poi_moor_shrine", "off": Vector2(-2.0, -1.3), "prop": "lantern_lit"}, "wick": {"at": Vector2(208.4, 5.7), "by": "poi_moor_shrine", "off": Vector2(-2.0, -1.3), "prop": "lantern_cold"}},
 	"outcome": {"burn": "A flame burns in the lap of the first edict's shrine. From the tor it is the only light on the moor.",
 		"wick": "You snuffed the flame in the shrine's lap and carried the wick home. Ysolt turned it in her fingers. \"Now I know it can be lit,\" she said. \"That's all I wanted to know.\""}}
 
@@ -179,9 +179,9 @@ const ORCHARD_PRESS := {"name": "The Press-House", "giver": "linnet", "where": "
 		{"kind": "clues", "at": Vector2(-188.0, 178.5), "r": 9.0, "need": 2, "label": "What the fire left",
 			"text": "Search the press-house yard for who burned it ({n}/{of} read)",
 			"clues": [
-				{"key": "wax", "at": Vector2(-185.0, 176.5), "prop": "mark", "name": "a burnt cask",
+				{"key": "wax", "at": Vector2(-185.0, 176.5), "prop": "keg", "name": "a burnt cask",
 					"text": "Casks charred black, the bungs still sealed in the Order's green wax. Whoever burned the press burned the cider with it, sealed. A thief doesn't waste cider."},
-				{"key": "initials", "at": Vector2(-190.0, 174.5), "name": "a branded stave",
+				{"key": "initials", "at": Vector2(-190.0, 174.5), "prop": "peg", "name": "a branded stave",
 					"text": "A stave branded A.L. with a small bird beside it, half burned through. A Kindler's cask. Linnet's grandmother kept the press, and her mark was a linnet."},
 				{"key": "pot", "at": Vector2(-187.0, 181.5), "prop": "coal", "name": "a pot of coals",
 					"text": "A clay fire-pot under the screw-press, the coals long dead. It was set down, not dropped, and set down beside the casks. Kindlers carried their fire in pots like this one."},
@@ -193,7 +193,7 @@ const ORCHARD_PRESS := {"name": "The Press-House", "giver": "linnet", "where": "
 	],
 	"alt": {"order": {4: "Tell Linnet the Order burned it"}, "coal": {4: "Tell Linnet it was her grandmother's coal"}},
 	"reward": {"ash": 15, "items": {"relic_fragment": 1}},
-	"leaves": {"order": {"at": Vector2(-189.0, 184.5), "prop": "cairn"}, "coal": {"at": Vector2(-129.0, 164.0), "prop": "lantern_lit"}},
+	"leaves": {"order": {"at": Vector2(-189.0, 184.5), "prop": "cairn_up"}, "coal": {"at": Vector2(-129.0, 164.0), "prop": "lantern_lit"}},
 	"outcome": {"order": "Linnet nodded as if she had been told the weather. \"I know,\" she said. \"I wanted somebody else to say it.\" Nothing lives in the press-house now. She says she'll press something in it next autumn, if there is one.",
 		"coal": "Linnet was quiet a long time. \"She banked it,\" she said. \"So the fire wouldn't be lost. And the press was.\" She carried the pot to the old tree and set it under the roots, lit."}}
 
@@ -207,7 +207,7 @@ const FIELD_RANKS := {"name": "Facing the Mountain", "giver": "agathe", "where":
 		{"kind": "slay", "of": 5, "region": "necropolis,ossuary", "label": "Walkers in the ranks", "at": Vector2(-64.0, 200.0),
 			"text": "Put down the hollowed walking the Waiting Field ({n}/{of})"},
 		{"kind": "vigil", "at": Vector2(-55.0, 173.0), "r": 9.0, "time": 50.0, "gloom": 0.8, "label": "The ranks turn", "noun": "rank",
-			"prop": "waystone",
+			"prop": "headstone",
 			"waves": [{"at": 12.0, "kinds": ["wretch"], "n": 2, "say": "Something rises at the far end of the rank."},
 				{"at": 30.0, "kinds": ["wretch", "wretch"], "n": 2, "say": "The stones grind round on their footings, all together, toward the Stair."}],
 			"held": "The stones stop. The whole field is still, facing one way.", "away": "Go back to the head of the ranks: the stones are turning.",
@@ -218,7 +218,7 @@ const FIELD_RANKS := {"name": "Facing the Mountain", "giver": "agathe", "where":
 	"alt": {"mountain": {4: "Tell Sister Agathe the ranks face the mountain"}, "gate": {4: "Tell Sister Agathe the ranks face the gate"}},
 	"reward": {"ash": 14},
 	"choose": [{"slot": "vestment", "rarity": 1}, {"slot": "lantern", "rarity": 1}],
-	"leaves": {"mountain": {"at": Vector2(-52.5, 170.5), "prop": "waystone"}, "gate": {"at": Vector2(-57.5, 170.5), "prop": "lantern_lit"}},
+	"leaves": {"mountain": {"at": Vector2(-52.5, 170.5), "prop": "headstone"}, "gate": {"at": Vector2(-57.5, 170.5), "prop": "lantern_lit"}},
 	"outcome": {"mountain": "Agathe walked the ranks with you after, and turned three stones back to face the mountain. Then, after a while, one away from it.",
 		"gate": "Agathe watched the first rank face the village a long time. \"First through the gate,\" she said, \"not the sky.\" She did not turn one of them back."}}
 
@@ -236,11 +236,11 @@ const MERE_LIGHT := {"name": "Light for the Sunk", "giver": "cadoc", "where": "C
 		{"kind": "order", "at": Vector2(124.0, 151.5), "by": "poi_mere_chapel", "off": Vector2(5.5, 0.0), "label": "Corvin's three lights",
 			"text": "Light the chapel's three niches in Corvin's order: the eyes, then the mouth, then the heart",
 			"things": [
-				{"key": "eyes", "at": Vector2(122.7, 149.8), "by": "poi_mere_chapel", "off": Vector2(4.2, -1.7), "prop": "lantern", "verb": "Light", "name": "the eyes' niche",
+				{"key": "eyes", "at": Vector2(122.7, 149.8), "by": "poi_mere_chapel", "off": Vector2(4.2, -1.7), "prop": "lantern_cold", "verb": "Light", "name": "the eyes' niche",
 					"text": "The eyes' niche takes the flame. The nave's water goes still, as water does when it is looked at."},
-				{"key": "heart", "at": Vector2(122.7, 153.2), "by": "poi_mere_chapel", "off": Vector2(4.2, 1.7), "prop": "lantern", "verb": "Light", "name": "the heart's niche",
+				{"key": "heart", "at": Vector2(122.7, 153.2), "by": "poi_mere_chapel", "off": Vector2(4.2, 1.7), "prop": "lantern_cold", "verb": "Light", "name": "the heart's niche",
 					"text": "The heart's niche takes the flame at the first touch, and gives it back a size larger. Something deep in the mere breathes in."},
-				{"key": "mouth", "at": Vector2(122.7, 151.5), "by": "poi_mere_chapel", "off": Vector2(4.2, 0.0), "prop": "lantern", "verb": "Light", "name": "the mouth's niche",
+				{"key": "mouth", "at": Vector2(122.7, 151.5), "by": "poi_mere_chapel", "off": Vector2(4.2, 0.0), "prop": "lantern_cold", "verb": "Light", "name": "the mouth's niche",
 					"text": "The mouth's niche, a notch in the sill. The flame stands in it like a word nobody has said in nine years."},
 			],
 			"order": ["eyes", "mouth", "heart"],
@@ -269,7 +269,7 @@ const MERE_FERRYMAN := {"name": "The Other Oar", "giver": "cadoc", "where": "Cad
 	"alt": {"coins": {2: "Tell Cadoc the two coins are on the water"}, "named": {2: "Tell Cadoc you said Amos's name"}},
 	"reward": {"ash": 18, "items": {"relic_fragment": 1}},
 	"choose": [{"set": "ferryman", "slot": "girdle", "rarity": 2}, {"set": "ferryman", "slot": "focus", "rarity": 2}],
-	"leaves": {"coins": {"at": Vector2(197.0, 165.5), "prop": "mark"}, "named": {"at": Vector2(197.0, 165.5), "prop": "slate"}},
+	"leaves": {"coins": {"at": Vector2(197.0, 165.5), "prop": "token"}, "named": {"at": Vector2(197.0, 165.5), "prop": "slate"}},
 	"outcome": {"coins": "Cadoc put two coins on the water by the east bank. They didn't sink straight away.",
 		"named": "Cadoc said the name himself, twice, to the east bank, the second time as a question. Nothing answered. He put the oars across his knees and did not seem to mind."}}
 
@@ -281,7 +281,7 @@ const WELL_ANSWER := {"name": "What Answers", "giver": "cadoc", "where": "Cadoc 
 		{"kind": "clues", "at": Vector2(108.0, 276.0), "r": 14.0, "need": 2, "label": "Marks on the rim",
 			"text": "Read the marks the Well has left along its rim ({n}/{of} read)",
 			"clues": [
-				{"key": "marks", "at": Vector2(96.0, 276.0), "prop": "mark", "name": "three scored marks",
+				{"key": "marks", "at": Vector2(96.0, 276.0), "prop": "tablet", "name": "three scored marks",
 					"text": "Three marks scored on the rim-stone, a hand apart. Beside each a name scratched from below, as a man would who had climbed. The third is CADOC."},
 				{"key": "rope", "at": Vector2(120.0, 275.5), "name": "a rope-groove",
 					"text": "A rope-groove worn deep in the lip, the old drawing-rope's. The groove is wet. The rope isn't there. Whatever draws on it draws from underneath."},
@@ -301,7 +301,7 @@ const WELL_ANSWER := {"name": "What Answers", "giver": "cadoc", "where": "Cadoc 
 	"alt": {"silence": {6: "Tell Cadoc the Well is silenced"}, "name": {6: "Tell Cadoc what the Well calls now"}},
 	"reward": {"ash": 30, "items": {"relic_fragment": 1, "ember_shard": 1}},
 	"choose": [{"slot": "vestment", "rarity": 2}, {"slot": "girdle", "rarity": 2}, {"slot": "focus", "rarity": 2}],
-	"leaves": {"silence": {"at": Vector2(102.0, 276.0), "prop": "cairn"}, "name": {"at": Vector2(102.0, 276.0), "prop": "slate"}},
+	"leaves": {"silence": {"at": Vector2(102.0, 276.0), "prop": "cairn_up"}, "name": {"at": Vector2(102.0, 276.0), "prop": "slate"}},
 	"outcome": {"silence": "Cadoc listened to all of it with the oar across his knees. \"Then it's quiet,\" he said. \"I'd thought I would mind. I hear it anyway. I've learned the shape.\"",
 		"name": "Cadoc listened to all of it with the oar across his knees. \"Then it was never the dead calling me,\" he said. \"It was only practising. And now it practises someone else's. I think I can sleep. Don't tell the lamps.\""}}
 
@@ -324,7 +324,7 @@ const SALT_WIDOW := {"name": "The Salt-Widow", "giver": "marl", "where": "Marl P
 			"clues": [
 				{"key": "rake", "at": Vector2(342.0, 199.5), "prop": "staff", "name": "a salt-rake",
 					"text": "COOP. VANE scored in the rake's haft. The teeth are worn to nubs by a long raking. It is the husband's rake. It has been raised and set down, over and over, in the same place."},
-				{"key": "ring", "at": Vector2(346.0, 200.5), "name": "a ring in the salt",
+				{"key": "ring", "at": Vector2(346.0, 200.5), "prop": "post", "name": "a ring in the salt",
 					"text": "A wedding ring on a thread, hung from a bund-post, white with salt to the knuckle. Someone has kissed it, again and again, until the salt wore smooth."},
 				{"key": "bones", "at": Vector2(345.0, 203.5), "prop": "slate", "name": "a salted bundle",
 					"text": "A bundle of sacking, salted stiff, laid out as a man is laid out. It is not very large. She brought him in. He has been in a long time, and she has not noticed."},
@@ -337,7 +337,7 @@ const SALT_WIDOW := {"name": "The Salt-Widow", "giver": "marl", "where": "Marl P
 	"alt": {"rake": {4: "Tell Marl the widow has her rake"}, "down": {4: "Tell Marl the widow has stopped"}},
 	"reward": {"ash": 18, "items": {"relic_fragment": 1}},
 	"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "vestment", "rarity": 2}],
-	"leaves": {"rake": {"at": Vector2(342.0, 198.5), "prop": "staff"}, "down": {"at": Vector2(342.0, 198.5), "prop": "slabs"}},
+	"leaves": {"rake": {"at": Vector2(342.0, 198.5), "prop": "staff"}, "down": {"at": Vector2(342.0, 198.5), "prop": "graves"}},
 	"outcome": {"rake": "You laid the rake across the hollow and walked away, and she did not follow. Marl put salt on Corra Vane's stone, and left the rake by it. \"She'll walk,\" she said. \"But she'll be walking home.\"",
 		"down": "Marl set a stone on Corra Vane's grave and a second one beside it, a little smaller."}}
 
@@ -379,7 +379,7 @@ const SEVENTH_DAY := {"name": "The Seventh Day", "giver": "teasel", "where": "Te
 					"text": "Seven strokes on the wall, in a bundle, struck through. Then a gap. Then one stroke more, much lower, where a person sits. That one is not struck through."},
 				{"key": "slot", "at": Vector2(332.0, -185.5), "name": "the food slot",
 					"text": "The food-slot on the wall side. The tray is still in it. On the sixth day's bread, nothing; on the seventh's, one bite gone. She ate on the seventh day. Whoever fed her did not stop feeding her."},
-				{"key": "door", "at": Vector2(328.0, -185.5), "prop": "mark", "name": "the walled door",
+				{"key": "door", "at": Vector2(328.0, -185.5), "prop": "place", "name": "the walled door",
 					"text": "The cell's door was bricked up from outside, and unbricked. The mortar is newer than the rest. The bricks were taken out from the inside of the wall, with a spoon, in the night."},
 			]},
 		{"kind": "vigil", "at": Vector2(329.0, -182.5), "r": 5.0, "time": 90.0, "label": "The seventh day", "noun": "cell", "prop": "lantern_lit",
@@ -436,7 +436,7 @@ const SHEPHERD_STRAYS := {"name": "The Flock's Road", "giver": "dunstan", "where
 	"alt": {"down": {4: "Tell Dunstan the Bell-Wether is down for good"}, "ring": {4: "Tell Dunstan you rang the flock home"}},
 	"reward": {"ash": 22, "items": {"relic_fragment": 1}},
 	"choose": [{"slot": "focus", "rarity": 2}, {"slot": "vestment", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
-	"leaves": {"down": {"at": Vector2(-70.0, 284.0), "prop": "cairn"}, "ring": {"at": Vector2(-29.6, 274.3), "by": "lore:poi_r37s_fold", "off": Vector2(1.4, 0.2), "prop": "bell"}},
+	"leaves": {"down": {"at": Vector2(-70.0, 284.0), "prop": "cairn_up"}, "ring": {"at": Vector2(-29.6, 274.3), "by": "lore:poi_r37s_fold", "off": Vector2(1.4, 0.2), "prop": "bell"}},
 	"outcome": {"down": "Dunstan stood a long while at the fold gate, looking south along the cairns. \"There,\" he said. \"Now if any of them are coming home they know which way.\" He did not go out to the bell.",
 		"ring": "Dunstan stood at the fold gate while the bell rang once, over the downs, and out of the fog three thin sheep walked in and stood at the hurdle, waiting to be counted. He counted them. \"Three,\" he said."}}
 
@@ -466,7 +466,7 @@ const WF_LIGHTS := {"name": "Lights on the Sorrow", "giver": "ennis", "where": "
 	"alt": {"named": {5: "Tell Sister Ennis the three have their names"}, "nameless": {5: "Tell Sister Ennis the three are counted, nameless"}},
 	"reward": {"ash": 18, "items": {"relic_fragment": 1}},
 	"choose": [{"slot": "lantern", "rarity": 1}, {"slot": "focus", "rarity": 1}],
-	"leaves": {"named": {"at": Vector2(-313.0, -64.0), "by": "r37w_shrine", "off": Vector2(-1.5, 1.5), "prop": "lantern_lit"}, "nameless": {"at": Vector2(-313.0, -64.0), "by": "r37w_shrine", "off": Vector2(-1.5, 1.5), "prop": "lantern"}},
+	"leaves": {"named": {"at": Vector2(-313.0, -64.0), "by": "r37w_shrine", "off": Vector2(-1.5, 1.5), "prop": "lantern_lit"}, "nameless": {"at": Vector2(-313.0, -64.0), "by": "r37w_shrine", "off": Vector2(-1.5, 1.5), "prop": "lantern_cold"}},
 	"outcome": {"named": "Ennis counted aloud to thirty, and then said the three names after it, and her voice did not catch. Then she sat down on the parapet and did not say anything for a long while.",
 		"nameless": "Ennis counted aloud to thirty and her voice did not catch. She did not ask what the keels said. Then she sat down on the parapet and did not say anything for a long while."}}
 
@@ -479,11 +479,11 @@ const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where"
 		{"kind": "clues", "at": Vector2(-286.8, 215.9), "r": 9.0, "need": 2, "label": "Where the boy sat",      # (in the mouth, short of the 20 m the Crown wakes at)
 			"text": "Search the mouth of the skull for the boy who held the note ({n}/{of} read)",
 			"clues": [
-				{"key": "stool", "at": Vector2(-287.3, 213.4), "name": "a cut-down stool",
+				{"key": "stool", "at": Vector2(-287.3, 213.4), "prop": "stool", "name": "a cut-down stool",
 					"text": "A stool sawn down to a child's height and bolted to the bone, so he would sit where the throat was. The seat is polished. The bolts have been replaced, once, with bigger ones: he grew."},
 				{"key": "days", "at": Vector2(-284.0, 213.4), "prop": "slate", "name": "scratched days",
 					"text": "Days scratched on the bone, thousands, in a small hand that gets longer-legged as it goes. The last of them are a man's reach. The last of all are very slow."},
-				{"key": "cup", "at": Vector2(-289.0, 218.2), "name": "a wax-sealed cup",
+				{"key": "cup", "at": Vector2(-289.0, 218.2), "prop": "cup", "name": "a wax-sealed cup",
 					"text": "A cup of honey-water, the wax thumbed shut, set in a slot beside the stool. Someone fed him. Someone still does. The cup is full. The note does not need him to drink."},
 			]},
 		{"kind": "find", "text": "Judge the boy's note: should the Crown be silenced by force, or the note let end"},
@@ -519,13 +519,13 @@ const PICKUPS := {
 		"say": "The shrine's lap."},
 	"press_hearth": {"quest": "orchard_press", "step": 3, "near": Vector2(-190.0, 177.5), "kind": "place", "name": "the press-house hearth", "verb": "Speak at", "conv": "qb_orchard_press",
 		"say": "The hearth."},
-	"ranks_turn": {"quest": "field_ranks", "step": 3, "near": Vector2(-52.1, 175.4), "kind": "waystone", "name": "the first stone of the ranks", "verb": "Turn", "conv": "qb_field_ranks",
+	"ranks_turn": {"quest": "field_ranks", "step": 3, "near": Vector2(-52.1, 175.4), "kind": "headstone", "name": "the first stone of the ranks", "verb": "Turn", "conv": "qb_field_ranks",
 		"say": "The first stone."},
 	"mere_third": {"quest": "mere_light", "step": 3, "near": Vector2(124.1, 152.5), "by": "poi_mere_chapel", "off": Vector2(5.6, 1.0), "kind": "lantern_lit", "name": "the last light", "verb": "Take", "conv": "qb_mere_light",
 		"say": "The last light."},
-	"mere_fare": {"quest": "mere_ferryman", "step": 1, "near": Vector2(196.0, 163.5), "kind": "mark", "name": "the east landing's fare-post", "verb": "Pay at", "conv": "qb_mere_ferryman",
+	"mere_fare": {"quest": "mere_ferryman", "step": 1, "near": Vector2(196.0, 163.5), "kind": "post", "name": "the east landing's fare-post", "verb": "Pay at", "conv": "qb_mere_ferryman",
 		"say": "The fare-post."},
-	"well_call": {"quest": "well_answer", "step": 5, "near": Vector2(102.0, 276.0), "kind": "cairn", "name": "the rim above the Well", "verb": "Call from", "conv": "qb_well_answer",
+	"well_call": {"quest": "well_answer", "step": 5, "near": Vector2(102.0, 276.0), "kind": "place", "name": "the rim above the Well", "verb": "Call from", "conv": "qb_well_answer",
 		"say": "The rim."},
 	"oak_voice": {"quest": "oak_song", "step": 4, "near": Vector2(-107.0, 251.5), "kind": "ward", "name": "the oak's foot", "verb": "Sing at", "conv": "qb_oak_song",
 		"say": "The oak's foot."},

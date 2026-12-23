@@ -5,7 +5,7 @@ extends Node3D
 ##     Keg's mugs, Father Harrow's lantern; taking one reads it out (subtitles) and moves the task on
 ##   - Joram's walk to the forty-first waystone (head of the north lane): he follows the wanderer (villager.gd `follow`) off
 ##     the walking network, waits when left behind, kneels at the stone; after the choice he keeps a
-##     vigil there for good, or takes the west road and is gone
+##     vigil there for good, or turns for home as far as the road's rest
 ##   - Father Harrow: a hollowed man who wakes over his lantern in the fen and falls on step 1
 ##   - outcomes left standing in the village: the tongs at the forge or back on Edda's stone, three
 ##     carved names in the Kindlers' Yard, a mug of ale by the green's fire, the lantern on the
@@ -36,8 +36,6 @@ var pickups := {}                 ## key -> pickup node
 var props := {}                   ## outcome id -> holder
 var hollow: Node3D                ## Father Harrow while he stands
 var _tick := 0.0
-var _leaving: Node3D              ## Joram taking the west road
-var _leave_t := 0.0
 
 
 # --- before the people spawn ------------------------------------------------------------------------
@@ -130,11 +128,11 @@ static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
 	return Vector3.INF
 
 
-## The villager data to spawn with after the tasks' outcomes ({} = not here any more).
+## The villager data to spawn with after the tasks' outcomes.
 static func override(id: String, d: Dictionary) -> Dictionary:
 	if id == "oswin" and Book.done("forty_first"):
 		if Book.pick("forty_first") == "truth":
-			return {}
+			return at_rest(d)
 		return vigil(d)
 	return d
 
@@ -151,6 +149,21 @@ static func vigil(d: Dictionary) -> Dictionary:
 		{"act": "look_up", "at": "q_stair", "face": Vector2(0.0, -95.0) + Endgame.O2, "t": [8.0, 12.0]},
 		{"act": "sit", "at": "q_stair", "face": stone, "t": [30.0, 50.0], "seat": 0.0},
 	]}
+	return o
+
+
+## Joram turned for home (told the truth): he got as far as the road's rest, his staff against its wall, and sits facing west.
+static func at_rest(d: Dictionary) -> Dictionary:
+	var o := d.duplicate(true)
+	(o.rig as Dictionary)["r"] = ""                  # (the staff is the prop on the west road)
+	o["schedule"] = {"dusk": "west", "work": "west", "midnight": "west", "late": "west"}
+	var r := {"west": [
+		{"act": "sit", "at": "pilgrim_rest", "face": Vector2(-60.0, 52.4), "t": [40.0, 60.0], "seat": 0.0},
+		{"act": "watch", "at": "road_w2", "face": Vector2(-60.0, 55.2), "t": [8.0, 12.0]},
+		{"act": "warm", "at": "brazier_w", "face": Vector2(0.0, 33.0), "t": [14.0, 20.0]}]}
+	if (d.get("routines", {}) as Dictionary).has("flee"):
+		r["flee"] = d.routines.flee
+	o["routines"] = r
 	return o
 
 
@@ -195,7 +208,7 @@ func sync() -> void:
 	for k: String in Chains.PICKUPS:
 		var p: Dictionary = Chains.PICKUPS[k]
 		var qid := String(p.quest)
-		if not Book.active(qid) or spots.get(k, Vector3.INF) == Vector3.INF:
+		if not Book.active(qid):
 			continue
 		var s := Book.step(qid)
 		if s == int(p.step) and not Book.found(qid).has(k):
@@ -204,8 +217,8 @@ func sync() -> void:
 			want[k] = false          # shown, not yet takeable: he stands over it
 	for k2: String in pickups.keys():
 		if not want.has(k2):
-			if String(Chains.PICKUPS[k2].kind) == "bell":
-				_bell_taken[k2] = true            # the choice was just made here: its outcome prop swings once
+			if String(Chains.PICKUPS[k2].kind) == "bell" and Book.pick(String(Chains.PICKUPS[k2].quest)) == "rung":
+				QProps.ring_bell(props.get("bell:" + k2), 1.0)      # rung on the choice, once, where you are looking
 			(pickups[k2] as Node).queue_free()
 			pickups.erase(k2)
 	for k3: String in want:
@@ -214,9 +227,6 @@ func sync() -> void:
 		(pickups[k3] as Node).set("live", bool(want[k3]))
 	_sync_oswin()
 	_sync_props()
-
-
-var _bell_taken := {}              ## bell pickup key -> true: it was answered this session
 
 
 func _add_pickup(k: String) -> void:
@@ -228,7 +238,7 @@ func _add_pickup(k: String) -> void:
 	p.set("label", String(d.name))
 	p.set("verb", String(d.verb))
 	add_child(p)
-	var at: Vector3 = spots[k]
+	var at: Vector3 = spots.get(k, Vector3.INF)
 	if at == Vector3.INF:
 		# nav never found a floor: still stand the thing on the designed land, not at y=0 in the void
 		var near: Vector2 = d.near
@@ -236,7 +246,7 @@ func _add_pickup(k: String) -> void:
 		spots[k] = at
 	p.global_position = at
 	var yaw := float(hash(k) % 628) * 0.01
-	QProps.make(p, "Look", String(d.kind), Transform3D(Basis(Vector3.UP, yaw), at))
+	QProps.make(p, "Look", "place" if String(d.kind) == "bell" else String(d.kind), Transform3D(Basis(Vector3.UP, yaw), at))      # (a bell hangs there already: _sync_props)
 	QProps.glint(p, String(d.kind) != "slate")
 	# r33: the minimap's quest pin (ui/minimap.gd draws group "map_marker")
 	p.add_to_group("map_marker")
@@ -310,21 +320,17 @@ func _sync_oswin() -> void:
 		o.call("release")
 		if village and village.has_method("routine_for"):
 			o.call("begin", String(village.call("routine_for", "oswin")))
-	elif Book.done("forty_first") and o != _leaving:
+	elif Book.done("forty_first"):
 		var vig := Book.pick("forty_first") != "truth"
 		if vig and String(o.get("routine")) != "vigil":
 			o.call("release")
 			o.set("data", vigil(o.get("data")))
 			o.set("at_node", "q_stair")
 			o.call("begin", "vigil", true)          # place at the stone: he was already kneeling there
-		elif not vig:
-			# he takes the west road, and is gone
+		elif not vig and not ((o.get("data") as Dictionary).get("routines", {}) as Dictionary).has("west"):
 			o.call("release")
-			o.set("pinned", true)
-			var away := (o.global_position + Vector3(-1.0, 0.0, 0.35).normalized() * 30.0)
-			o.set("follow", away)
-			_leaving = o
-			_leave_t = 0.0
+			o.set("data", at_rest(o.get("data")))
+			o.call("begin", "west")
 
 
 const KNEEL_R := 0.8          ## m from the stone (xz) at which Joram kneels
@@ -353,14 +359,6 @@ func _stone3() -> Vector3:
 
 
 func _process(delta: float) -> void:
-	if _leaving and is_instance_valid(_leaving):
-		_leave_t += delta
-		var cam := get_viewport().get_camera_3d()
-		var seen := cam != null and cam.is_position_in_frustum(_leaving.global_position + Vector3.UP) and cam.global_position.distance_to(_leaving.global_position) < 40.0
-		if _leave_t > 26.0 or (_leave_t > 8.0 and not seen):
-			(village.get("villagers") as Dictionary).erase("oswin")
-			_leaving.queue_free()
-			_leaving = null
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -422,6 +420,14 @@ func _process(delta: float) -> void:
 					_narrate("A man stands over a cold lantern in the reeds. He turns. His face is a hole.")
 
 
+## May found task `id` be found now? (what lies there and the finding ask the same: a body answered nobody before its act)
+func _findable(id: String) -> bool:
+	if Book.started(id) or not Acts.quest_open(id):
+		return false
+	var cond := Chains.avail_cond(id)
+	return cond == "" or VState.test(cond, VState.world(get_tree()), get_tree())
+
+
 ## a task found in the world (`found_at`, `found_r`: nobody offers it) starts when the wanderer comes close, once the keep has spoken,
 ## its country's act is open (core/story/acts.gd: a West Reach task is not found in the first act) and its own `avail` holds.
 func _found(pl: Node3D) -> void:
@@ -429,14 +435,22 @@ func _found(pl: Node3D) -> void:
 		return
 	for id: String in Chains.ORDER:
 		var qd: Dictionary = Chains.QUESTS[id]
-		if not qd.has("found_at") or Book.started(id) or not Acts.quest_open(id):
+		if not qd.has("found_at") or not _findable(id):
 			continue
-		var cond := Chains.avail_cond(id)
-		if cond != "" and not VState.test(cond, VState.world(get_tree()), get_tree()):
-			continue
+		if qd.has("found_prop") and not props.has("found:" + id) and spots.get("found_" + id, Vector3.INF) != Vector3.INF:
+			_sync_props()                              # its country has just opened: what it starts at lies there now
 		var at: Vector2 = qd.found_at
-		if Vector2(pl.global_position.x - at.x, pl.global_position.z - at.y).length() < float(qd.get("found_r", 7.0)) and Book.start(id):
+		var d := Vector2(pl.global_position.x - at.x, pl.global_position.z - at.y).length()
+		var r := float(qd.get("found_r", 7.0))
+		if _found_here.has(id):                    # set aside where it was found: not found again before she has walked off from it
+			if d > r + 10.0:
+				_found_here.erase(id)
+		elif d < r and Book.start(id):
+			_found_here[id] = true
 			_narrate(String(qd.get("found_say", "")))
+
+
+var _found_here := {}              ## found task -> true: it was taken up and she has not left the place since
 
 
 const HOLLOW_STAND_R := 70.0   ## the body stands this far out, in view on a gallop; it wakes at Chains.HOLLOW.wake
@@ -488,14 +502,17 @@ func _sync_props() -> void:
 		want["lantern"] = "lit" if Book.pick("slow_way") == "truth" else "cold"
 	if Book.done("forty_first") and Book.pick("forty_first") == "truth":
 		want["staff"] = "staff"
-	# the Founder's bells stay where they hang: rung (tongue still in) or carried (the loop empty)
-	for bk: String in Chains.PICKUPS:
-		var bd: Dictionary = Chains.PICKUPS[bk]
-		if String(bd.kind) == "bell" and Book.started(String(bd.quest)) and not pickups.has(bk) and Book.pick(String(bd.quest)) in ["rung", "carried"]:
-			want["bell:" + bk] = Book.pick(String(bd.quest))
+	for pk: String in Chains.PICKUPS:
+		var pd: Dictionary = Chains.PICKUPS[pk]
+		var pq := String(pd.quest)
+		if String(pd.kind) == "bell":
+			# the Founder's bells hang where they always have, their keepers under them; one whose tongue was carried off hangs empty
+			want["bell:" + pk] = "carried" if Book.pick(pq) == "carried" else "hung"
+		elif String(pd.kind) in QProps.STAYS and not String(pd.verb) in ["Take", "Lift"] and not pickups.has(pk) and Book.started(pq) and (Book.found(pq).has(pk) or Book.done(pq) or Book.step(pq) > int(pd.step)):
+			want["stays:" + pk] = String(QProps.DONE.get(String(pd.kind), pd.kind))      # raised, read, knelt at: it is still there
 	for qid: String in Chains.ORDER:       # the body or grave a found task starts at; the light a finished one leaves
 		var qd: Dictionary = Chains.QUESTS[qid]
-		if qd.has("found_prop") and not Book.started(qid):
+		if qd.has("found_prop") and _findable(qid):
 			want["found:" + qid] = String(qd.found_prop)
 		elif qd.has("stands") and Book.done(qid):
 			want["stand:" + qid] = String(qd.stands.kind)
@@ -510,28 +527,29 @@ func _sync_props() -> void:
 	for id2: String in want:
 		if props.has(id2):
 			continue
-		var xf: Variant = _prop_xf(id2, String(want[id2]))
-		if xf == null:
-			continue
 		if id2.begins_with("bell:"):
 			var bkey := id2.trim_prefix("bell:")
 			var bat: Vector3 = spots.get(bkey, Vector3.INF)
 			if bat == Vector3.INF:
 				continue
-			var bh := QProps.make(self, "Outcome_" + bkey, "bell" if want[id2] == "rung" else "bell_bare", Transform3D(Basis(Vector3.UP, float(hash(bkey) % 628) * 0.01), bat))
+			var bh := QProps.make(self, "Outcome_" + bkey, "bell" if want[id2] == "hung" else "bell_bare", Transform3D(Basis(Vector3.UP, float(hash(bkey) % 628) * 0.01), bat))
 			bh.set_meta("v", String(want[id2]))
 			props[id2] = bh
-			if want[id2] == "rung" and _bell_taken.has(bkey):
-				QProps.ring_bell(bh, 1.0)            # rung on the choice, once, where you are looking
-			_bell_taken.erase(bkey)
 			continue
-		var kind: String = String(want[id2]) if id2.begins_with("found:") or id2.begins_with("stand:") else {"tongs": "tongs", "names": "slabs", "mug": "mug_full", "staff": "staff", "loaf": "loaf_circle", "thorn": "thorn"}.get(id2, "lantern_lit" if want[id2] == "lit" else "lantern")
+		var xf: Variant = _prop_xf(id2, String(want[id2]))
+		if xf == null:
+			continue
+		var kind: String = String(want[id2]) if id2.contains(":") else {"tongs": "tongs", "names": "slabs", "mug": "mug_full", "staff": "staff", "loaf": "loaf_circle", "thorn": "thorn"}.get(id2, "lantern_lit" if want[id2] == "lit" else "lantern")
 		var h := QProps.make(self, "Outcome_" + id2, kind, xf as Transform3D)
 		h.set_meta("v", String(want[id2]))
 		props[id2] = h
 
 
 func _prop_xf(id: String, v: String) -> Variant:
+	if id.begins_with("stays:"):
+		var k := id.trim_prefix("stays:")                # turned as it lay (_add_pickup)
+		var on: Vector3 = spots.get(k, Vector3.INF)
+		return null if on == Vector3.INF else Transform3D(Basis(Vector3.UP, float(hash(k) % 628) * 0.01), on)
 	if id.begins_with("found:") or id.begins_with("stand:"):
 		var sp: Vector3 = spots.get(("found_" if id.begins_with("found:") else "stand_") + id.substr(6), Vector3.INF)
 		return null if sp == Vector3.INF else Transform3D(Basis(Vector3.UP, float(hash(id) % 628) * 0.01), sp)
