@@ -134,16 +134,11 @@ static func _hand_placed(dir: Node3D) -> void:
 		if not _clear(s, 16.0, 5.0):
 			continue
 		var n := 6 + (i % 3) * 2                     # 24 Nov: a few to a cluster, not a cloud of green
-		var mmi := LifeKit.group("firefly", n)
+		var mmi := LifePlace.fireflies(s, n, 2.5, rng)
 		mmi.name = "FirefliesR"
-		for k in n:
-			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))))
-			mmi.multimesh.set_instance_custom_data(k, Color(rng.randf_range(2.0, 4.5), rng.randf_range(0.12, 0.3), rng.randf_range(0.5, 1.7), rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-7, -0.5, -7), Vector3(14, 4, 14))
 		mmi.visibility_range_end = 55.0
 		mmi.visibility_range_end_margin = 6.0
 		dir.add_child(mmi)
-		mmi.global_position = Vector3(s.x, RL.height_at(s.x, s.y), s.y)
 		flies.append(mmi)
 		_note(dir, "firefly", n)
 	var swarms: Array = dir.get("bats")
@@ -615,19 +610,11 @@ static func _ponds(dir: Node3D, space: PhysicsDirectSpaceState3D, add: Callable,
 			continue
 		var edge: Array = (p.edge as Array).duplicate()
 		LifePlace.shuffle(edge, rng)
-		var spots: Array[Vector3] = []
-		for e: Vector2 in edge:
-			if spots.size() >= clampi(int(p.n) / 4 + 3, 3, 7):
-				break
-			var ok := true
-			for s in spots:
-				if Vector2(s.x, s.z).distance_to(e) < 1.3:
-					ok = false
-			var gy := LifePlace.ground(space, e.x, e.y)
-			var wy := RL.water_y_at(e.x, e.y)
-			if ok and gy <= wy + 1.2 and gy >= wy - 0.05:
-				spots.append(Vector3(e.x, gy, e.y))
-		if spots.size() < 3:
+		var banks := LifePlace.frog_banks(space, edge, clampi(int(p.n) / 4 + 3, 3, 7), 1)
+		if banks.is_empty() or (banks[0] as Array).size() < 3:
+			continue
+		var spots: Array[Vector3] = banks[0]
+		if _taken(dir, Vector2(spots[0].x, spots[0].z), "pond", 40.0):
 			continue
 		var g := Pond.new()
 		g.name = "PondR_%s_%d" % [String(reg.id), made]
@@ -773,16 +760,11 @@ static func _fireflies(dir: Node3D, reg: Dictionary, rng: RandomNumberGenerator,
 		if not spaced:
 			continue
 		var cnt := 6 + (made % 3) * 2
-		var mmi := LifeKit.group("firefly", cnt)
+		var mmi := LifePlace.fireflies(c, cnt, 2.5, rng)
 		mmi.name = "FirefliesR"
-		for k in cnt:
-			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))))
-			mmi.multimesh.set_instance_custom_data(k, Color(rng.randf_range(2.0, 4.5), rng.randf_range(0.12, 0.3), rng.randf_range(0.5, 1.7), rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-7, -0.5, -7), Vector3(14, 4, 14))
 		mmi.visibility_range_end = 55.0
 		mmi.visibility_range_end_margin = 6.0
 		dir.add_child(mmi)
-		mmi.global_position = Vector3(c.x, RL.height_at(c.x, c.y), c.y)
 		flies.append(mmi)
 		_note(dir, "firefly", cnt)
 		placed.append(c)

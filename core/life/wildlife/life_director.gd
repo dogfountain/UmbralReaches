@@ -41,6 +41,7 @@ var phenomena: Node3D                   ## meteors, rift surges, wisps, the whit
 var off := false                        ## --scape-off: the r23 wildlife only (perf A/B)
 var groups: Array = []                   ## life_group.gd nodes
 var moths := {}                          ## OmniLight3D -> MultiMeshInstance3D
+var lamp_moths: Array = []               ## [the village's lamp row, its MultiMeshInstance3D] (life_settle.gd; those lamps have no light node)
 var fireflies: Array[MultiMeshInstance3D] = []
 var bats: Array[MultiMeshInstance3D] = []
 var rats: Node3D                         ## the Ossuary's rats (built while the crypt is loaded)
@@ -67,7 +68,7 @@ var _ctx := {}
 var _last_player := Vector3.INF
 var _player_speed := 0.0
 var _acc := PackedFloat32Array()         ## per group (index in `groups`): accumulated dt (far groups)
-var _gc := PackedVector3Array()          ## per group: center (fixed after placement), cached:
+var _gc := PackedVector3Array()          ## per group: center (a herd's own follows it), cached:
 var _gr := PackedFloat32Array()          ## per group: active_r   a by-name get() per group per frame cost more
 var _rescan_t := 3.0
 var _act := PackedInt32Array()          ## groups within their reach (visited every frame)
@@ -230,27 +231,16 @@ func _place_pools(space: PhysicsDirectSpaceState3D, new_ground := false) -> void
 			continue
 		var edge: Array = (p.edge as Array).duplicate()
 		LifePlace.shuffle(edge, pr)
-		var spots: Array[Vector3] = []
-		for e: Vector2 in edge:
-			if spots.size() >= clampi(int(p.n) / 4 + 3, 3, 8):
-				break
-			var ok := true
-			for s in spots:
-				if Vector2(s.x, s.z).distance_to(e) < 1.3:
-					ok = false
-					break
-			if not ok:
-				continue
-			var gy := LifePlace.ground(space, e.x, e.y)
-			var wy := RL.water_y_at(e.x, e.y)                 # the river's reaches stand at their own levels
-			if gy > wy + 1.2 or gy < wy - 0.05:
-				continue
-			spots.append(Vector3(e.x, gy, e.y))
-		var g := Pond.new()
-		g.name = ("PondM%d" if new_ground else "Pond%d") % made
-		g.setup(p, spots, BUILD_SEED + 31 * pi)
-		_add_group(g)
-		counts["frog"] = int(counts.get("frog", 0)) + spots.size()
+		var banks := LifePlace.frog_banks(space, edge, clampi(int(p.n) / 4 + 3, 3, 8), 2 if int(p.n) > 200 else 1)
+		if banks.is_empty():
+			banks.append([] as Array[Vector3])         # (nowhere for a frog: its fish and rain rings all the same)
+		for bi in banks.size():
+			var spots: Array[Vector3] = banks[bi]
+			var g := Pond.new()
+			g.name = (("PondM%d" if new_ground else "Pond%d") % made) + ("" if bi == 0 else "b")
+			g.setup(p, spots, BUILD_SEED + 31 * pi + 7 * bi)
+			_add_group(g)
+			counts["frog"] = int(counts.get("frog", 0)) + spots.size()
 		made += 1
 		# herons: two spots on each of the bigger pools' banks, facing the water
 		if pi < (3 if new_ground else 6) and edge.size() >= 4:
@@ -259,13 +249,17 @@ func _place_pools(space: PhysicsDirectSpaceState3D, new_ground := false) -> void
 				var w := LifePlace.nearest_water(p, e)
 				var gy := LifePlace.ground(space, e.x, e.y)
 				if gy < RL.WATER_Y + 0.9:
-					heron_perches.append([Vector3(e.x, gy, e.y), Birds.yaw_to(Vector3(w.x - e.x, 0, w.y - e.y))])
+					heron_perches.append([Vector3(e.x, gy, e.y), Birds.yaw_to(Vector3(w.x - e.x, 0, w.y - e.y)), p])
 	if heron_perches.size() >= 3:
 		LifePlace.shuffle(heron_perches, pr)
-		var h := Birds.new()
-		h.name = "HeronsM" if new_ground else "Herons"
-		h.setup("heron", heron_perches, 2, BUILD_SEED + (8 if new_ground else 7))
-		_add_group(h)
+		# two herons, each a group on its own water: the pools lie up to 860 m apart, and one group for both was shown and
+		# ticked by the middle of them all, where neither stands
+		for hi in 2:
+			var home: Array = heron_perches[hi]
+			var h := Birds.new()
+			h.name = ("HeronM%d" if new_ground else "Heron%d") % hi
+			h.setup("heron", LifePlace.heron_stands(space, home[2], home), 1, BUILD_SEED + (8 if new_ground else 7) + 40 * hi)
+			_add_group(h)
 
 
 func _place_crows(space: PhysicsDirectSpaceState3D) -> void:
@@ -640,7 +634,7 @@ func _place_fireflies() -> void:
 			var q: Vector2 = e[e.size() / 3]
 			spots.append(Vector3(q.x, 0.0, q.y))
 	# r34 flora: + the Rooted Holds' clearing, the mere's east bank, the orchard rows, the quarry mouth
-	for q: Vector2 in [Vector2(-116.0, 55.5), Vector2(-14.0, 50.0), Vector2(42.0, 58.5), Vector2(-105.0, -6.5), Vector2(-131.0, -68.5), Vector2(-93.0, -74.5), Vector2(-139.0, -18.5), Vector2(90.0, -1.5),
+	for q: Vector2 in [Vector2(-116.0, 55.5), Vector2(-14.0, 50.0), Vector2(42.0, 58.5), Vector2(-105.0, -6.5), Vector2(-190.0, -38.0), Vector2(-75.0, -86.0), Vector2(-186.0, -2.0), Vector2(90.0, -1.5),     # (the Thornwood's three round the henge's floor, not on it)
 			Vector2(-243.0, -12.0), Vector2(192.0, 157.5), Vector2(-184.0, 165.5), Vector2(-175.5, -146.5),
 			# the Sorrow's banks, Stillwater's north shore and the downs' hollows
 			Vector2(-320.0, 50.5), Vector2(-300.0, -70.5), Vector2(-321.0, 157.5), Vector2(274.0, -41.5), Vector2(294.0, 64.5), Vector2(-77.0, 273.0)]:
@@ -648,16 +642,11 @@ func _place_fireflies() -> void:
 	var i := 0
 	for s in spots:
 		var n := maxi(1, roundi(float(6 + (i % 3) * 2) * LifeThin.KEEP))         # 22 Nov: 20 % less life; 24 Nov: a few to a cluster, not a cloud
-		var mmi := LifeKit.group("firefly", n)
+		var mmi := LifePlace.fireflies(Vector2(s.x, s.z), n, 2.0, _rng)
 		mmi.name = "Fireflies"
-		for k in n:
-			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2))))
-			mmi.multimesh.set_instance_custom_data(k, Color(_rng.randf_range(2.0, 4.5), _rng.randf_range(0.12, 0.3), _rng.randf_range(0.5, 1.7), _rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-7, -0.5, -7), Vector3(14, 4, 14))
 		mmi.visibility_range_end = 50.0
 		mmi.visibility_range_end_margin = 5.0
 		add_child(mmi)
-		mmi.global_position = Vector3(s.x, RL.height_at(s.x, s.z), s.z)
 		fireflies.append(mmi)
 		counts["firefly"] = int(counts.get("firefly", 0)) + n
 		i += 1
@@ -711,6 +700,21 @@ static func _above(p: Vector3, clear: float) -> Vector3:
 ## Rats live in the Ossuary only while the crypt is streamed in. Looked at on the physics tick (their floors are found by ray).
 func _physics_process(dt: float) -> void:
 	_rats_step(dt)
+	if _reseat_i < groups.size() and root.has_meta(&"realm_done"):
+		_reseat()
+
+
+## The Realm is finished: every group is stood on the ground and the props as they are now, four a tick (the wildlife is placed
+## before the secrets, the camps, the towns' clutter and lamps, and before the ground settles to the floors as built).
+var _reseat_i := 0
+
+
+func _reseat() -> void:
+	var space := get_world_3d().direct_space_state
+	for k in range(_reseat_i, mini(_reseat_i + 4, groups.size())):
+		if is_instance_valid(groups[k]):
+			groups[k].reseat(space)
+	_reseat_i += 4
 
 
 func _rats_step(dt: float) -> void:
@@ -766,6 +770,7 @@ func _rats_step(dt: float) -> void:
 		g.name = "Rats_" + nm
 		g.floor_y = fy
 		g.setup("rat", spots, BUILD_SEED + hash(nm) % 1000)
+		g.holes = g.find_holes(space, Vector3(lp.x, fy, lp.z))
 		rats.add_child(g)
 		groups.append(g)
 		_gc.resize(0)
@@ -941,6 +946,8 @@ func _scan_groups(cp: Vector3) -> void:
 		var g: Node3D = groups[k]
 		if not is_instance_valid(g):
 			continue
+		if _herd[k] == 1:
+			_gc[k] = g.center                       # (a herd goes where it goes)
 		var on: bool = _gc[k].distance_to(cp) < _gr[k]
 		# a group's first show walks it for its fade (_fade_group): after a camera jump (the load, a respawn, the Ember
 		# Road) every group in reach did it in one frame (read as the 20 ms wildlife frames of hitch_warm.md). A few a
@@ -1049,18 +1056,28 @@ func _fireflies_danger() -> void:
 			f.set_instance_shader_parameter("cluster_on", on)
 
 
-## Lights other systems add after us (village lamps, secrets, encounters' braziers) get moths too.
+## Lights other systems add after us (village lamps, secrets, encounters' braziers) get moths too, once; and twice a second
+## the swarms are looked over: one whose light is gone goes, one whose brazier or lamp is out is not there until it burns.
 func _rescan(dt: float) -> void:
-	if _rescan_t < 0.0:
-		return
 	_rescan_t -= dt
-	if _rescan_t <= 0.0:
-		_rescan_t = -1.0
+	if _rescan_t > 0.0:
+		return
+	_rescan_t = TickPhase.next(_rescan_t, 0.5)
+	if not _rescanned:
+		_rescanned = true
 		_place_moths()
-	for l in moths.keys():
+	for l: Variant in moths.keys():
+		var g := moths[l] as MultiMeshInstance3D
 		if not is_instance_valid(l):
-			(moths[l] as Node).queue_free()
+			g.queue_free()
 			moths.erase(l)
+		else:
+			g.visible = not _unlit(l as Node)
+	for e: Array in lamp_moths:
+		(e[1] as Node3D).visible = float((e[0] as Dictionary).get("lit", 1.0)) > 0.15
+
+
+var _rescanned := false
 
 
 # --- loading-screen warm-up ------------------------------------------------------------------------

@@ -27,15 +27,23 @@ var _moving := 1               ## frogs leaping or under: tick them every time
 var _close := false            ## someone near enough to the bank to send frogs leaping
 var _still := false
 var _reach := 0.0              ## centre to the farthest frog + 7.5 m: closer than this, check each frog
-const WATER := -0.9
+const RING_R := 24.0           ## fish and rain rings lie within this of the chorus: past 45 m none is drawn anyway
 
 
+## `p` the pool, `frog_spots` one chorus' stretch of its bank (LifePlace.frog_banks): the group stands there.
 func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 	kind = "pond"
 	pool = p
 	rng.seed = seed_v
 	var c2: Vector2 = p.center
-	center = Vector3(c2.x, WATER, c2.y)
+	if not frog_spots.is_empty():
+		var mid := Vector3.ZERO
+		for fp in frog_spots:
+			mid += fp
+		mid /= float(frog_spots.size())
+		c2 = Vector2(mid.x, mid.z)
+	var near := LifePlace.nearest_water(p, c2)
+	center = Vector3(c2.x, RL.water_y_at(near.x, near.y), c2.y)
 	position = center
 	active_r = 70.0
 	if not frog_spots.is_empty():
@@ -46,7 +54,7 @@ func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 			var fp := frog_spots[i]
 			var w := LifePlace.nearest_water(p, Vector2(fp.x, fp.z))
 			var face := yaw_to(Vector3(fp.x - w.x, 0, fp.z - w.y)) + rng.randf_range(-0.6, 0.6)   # back to the water
-			frogs.append({"home": fp, "pos": fp, "yaw": face, "state": SIT, "t": 0.0, "water": Vector3(w.x, WATER, w.y),
+			frogs.append({"home": fp, "pos": fp, "yaw": face, "state": SIT, "t": 0.0, "water": Vector3(w.x, RL.water_y_at(w.x, w.y), w.y),
 				"rate": rng.randf_range(4.5, 7.0), "phase": rng.randf_range(0.0, TAU), "pulse": 0.0, "start": rng.randf_range(0.0, 6.0)})
 		for fp2 in frog_spots:
 			_reach = maxf(_reach, Vector2(fp2.x - center.x, fp2.z - center.z).length() + 7.5)
@@ -54,7 +62,9 @@ func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 		chorus.position = Vector3(0, 0.3, 0)
 		_plop = voice("plop", -14.0, 3.0, 25.0)
 	# fish rings over the deeper cells, drizzle rings everywhere
-	var cells: Array = (p.cells as Array).duplicate()
+	var cells: Array = (p.cells as Array).filter(func(c: Vector2) -> bool: return c.distance_to(c2) < RING_R)
+	if cells.is_empty():
+		cells = [near]
 	LifePlace.shuffle(cells, rng)
 	var nf := clampi(cells.size() / 6, 1, 8)
 	var nr := clampi(cells.size(), 2, 18)
@@ -67,7 +77,7 @@ func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 	var hi := Vector3(-INF, 0, -INF)
 	for i in nf + nr:
 		var cell: Vector2 = cells[i % cells.size()]
-		var at := Vector3(cell.x, WATER + 0.015, cell.y) - center
+		var at := Vector3(cell.x, RL.water_y_at(cell.x, cell.y) + 0.015, cell.y) - center
 		lo = lo.min(at)
 		hi = hi.max(at)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
@@ -105,6 +115,14 @@ func positions() -> Array[Vector3]:
 		if int(f.state) == SIT:
 			out.append(f.pos)
 	return out
+
+
+func reseat(sp: PhysicsDirectSpaceState3D) -> void:
+	for f in frogs:
+		f.home = stand_on(sp, f.home, 0.8)
+		if int(f.state) == SIT:
+			f.pos = f.home
+	_write()
 
 
 func rest() -> void:
@@ -232,7 +250,7 @@ func _no_leap() -> bool:
 
 
 func _splash(at: Vector3) -> void:
-	splash.global_position = Vector3(at.x, WATER + 0.02, at.z)
+	splash.global_position = Vector3(at.x, at.y + 0.02, at.z)
 	splash.visible = true
 	splash_age = 0.0
 	splash.set_instance_shader_parameter("splash_age", 0.0)

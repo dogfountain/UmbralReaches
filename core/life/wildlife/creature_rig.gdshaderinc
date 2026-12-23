@@ -13,7 +13,7 @@ uniform float wing_amp = 0.9;
 uniform float wing_fold = 1.4;          // folded: swept back along the body...
 uniform float wing_roll = 1.2;          // ...and rolled so the trailing edge hangs down the flank
 uniform float wing_glide = 0.15;
-uniform float flap_hz = 7.0;
+uniform float flap_hz = 4.0;             // wingbeats a second
 uniform vec2 hip_front = vec2(0.6, -0.3);           // (y, z) of the front shoulder joint
 uniform vec2 hip_back = vec2(0.6, 0.3);
 uniform float leg_amp = 0.45;
@@ -48,7 +48,7 @@ void rig_vertex(inout vec3 VERT, inout vec3 NORM, vec4 c, vec2 uv2, int iid, flo
 		n = r * n;
 	} else if (part == 2 || part == 3) {
 		float side = part == 2 ? 1.0 : -1.0;
-		float beat = sin(time * flap_hz * (0.9 + 0.2 * seed) + seed * 6.2831);
+		float beat = sin((time * flap_hz * (0.9 + 0.2 * seed) + seed) * TAU);
 		// folded: the spread wing swings back along the body (about Y) and droops a little;
 		// flying: it beats about the body's long axis
 		float fl = clamp(c.x, 0.0, 1.0);
@@ -81,7 +81,13 @@ void rig_vertex(inout vec3 VERT, inout vec3 NORM, vec4 c, vec2 uv2, int iid, flo
 			p = k + rk * (p - k);
 			n = rk * n;
 		}
-		mat3 r = rot_x(sin(ph) * leg_amp);
+		// swinging forward (cos > 0) the leg eases out and in; planted, it goes back at an even rate, as the ground does under a
+		// body walking evenly (a sine there slid the foot one way and then the other)
+		float sw = sin(ph);
+		if (cos(ph) < 0.0) {
+			sw = asin(clamp(sw, -1.0, 1.0)) * 0.63662;
+		}
+		mat3 r = rot_x(sw * leg_amp);
 		p = h + r * (p - h);
 		n = r * n;
 	} else if (part == 8) {

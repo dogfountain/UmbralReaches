@@ -199,15 +199,20 @@ func _run() -> void:
 	await _secs(1.0)
 	var low := 0
 	var vis := 0
+	var near := 0
+	var wx_cam := get_viewport().get_camera_3d().global_position
 	var p0 := {}
 	for b: Dictionary in wx._banks:
 		var fv: FogVolume = b.node
 		p0[fv] = fv.position
-		if fv.visible:
-			vis += 1
-		if absf(fv.position.y - (RL.height_at(fv.position.x, fv.position.z) + 1.3)) < 1.0:
+		if Vector2(fv.position.x - wx_cam.x, fv.position.z - wx_cam.z).length() < 145.0:
+			near += 1
+		if not fv.visible:                       # (only the banks round the camera are drawn, eased and moved)
+			continue
+		vis += 1
+		if absf(fv.position.y - (wx._bank_bed(fv.position.x, fv.position.z) + 1.3)) < 1.0:
 			low += 1
-	check(vis == wx.bank_count() and vis >= 9, "mist banks out (%d)" % vis)
+	check(vis >= near and vis >= 2 and vis < wx.bank_count(), "the mist banks round the camera are out (%d of %d)" % [vis, wx.bank_count()])
 	check(low >= vis - 2, "lying low over the ground (%d of %d)" % [low, vis])
 	await _secs(4.0)
 	var moved := 0
