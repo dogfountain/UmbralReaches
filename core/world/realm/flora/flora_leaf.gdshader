@@ -120,11 +120,18 @@ void vertex() {
 	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12), abs(vhue) * hue_var * 2.0) * (1.0 + wind_sheen * vsheen);
 	vcamd = distance(wpos, CAMERA_POSITION_WORLD);
 	vpulse = 0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7);
-	Cover c = cover_at(wpos);
-	cv_a = c.a;
-	cv_b = c.b;
-	cv_c = c.c;
-	cv_d = c.d;
+	cv_a = vec4(0.0);
+	cv_b = vec4(0.0);
+	cv_c = vec4(0.0);
+	cv_d = vec4(0.0);
+	if (!collapsed) {
+		// (up to ten texture reads a vertex while any weather lies: not for a card that draws nothing, as flora_grass has it)
+		Cover c = cover_at(wpos);
+		cv_a = c.a;
+		cv_b = c.b;
+		cv_c = c.c;
+		cv_d = c.d;
+	}
 }
 
 void fragment() {
@@ -163,9 +170,8 @@ void fragment() {
 		float n = fract(sin(col * 12.9898 + floor(COLOR.r * 97.0)) * 43758.5453);
 		a0 *= smoothstep(0.0, 0.12, cf.y - 0.06 - n * n * 0.38);
 	}
-	bool clear = !cover_any();
-	if (clear && a0 < alpha_cut) {
-		discard;                            // (the scissor's own test, taken first: the empty texels of a card skip every fetch and the cover below)
+	if (a0 < alpha_cut) {
+		discard;                            // (the scissor's own test, taken first: the empty texels of a card skip every fetch and the cover below. The cover only ever thins a leaf, alpha_k <= 1, so in weather too)
 	}
 	vec3 tr = textureGrad(trans_tex, UV, uv_dx, uv_dy).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul * (moss ? 0.62 : 1.0);   // (the moss was the palest thing in the fen at night)
