@@ -869,7 +869,8 @@ static func count_of(id: String, s: int, d: Dictionary) -> Array:
 	var n := 0
 	if String(st.kind) == "gather":
 		var f: Variant = d.get("f", {})
-		n = (f as Dictionary).size() if f is Dictionary else 0
+		if f is Dictionary:                # (its own things: the clues of the steps before are kept in the same table)
+			n = gather_keys(id, s).filter(func(k: String) -> bool: return (f as Dictionary).has(k)).size()
 	else:
 		n = int(d.get("n", 0))
 		if String(st.kind) == "seal":
