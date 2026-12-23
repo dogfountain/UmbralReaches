@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://skopupq4fv5j"
-path.s3tc="res://.godot/imported/gaunt_Skin_albedo.webp-26c264abb1705fd520c859c9a542c4d5.s3tc.ctex"
-path.etc2="res://.godot/imported/gaunt_Skin_albedo.webp-26c264abb1705fd520c859c9a542c4d5.etc2.ctex"
+uid="uid://cw3qdlb75axql"
+path="res://.godot/imported/gaunt_Flesh_normal.webp-1ba1c10db0fa5e1e352438d47abcd97b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "ad8a505fae74968a13c1974db711668e"
+"md5": "5b77ad1a34475ffb08710774648915e4"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/gaunt_Skin_albedo.webp"
-dest_files=["res://.godot/imported/gaunt_Skin_albedo.webp-26c264abb1705fd520c859c9a542c4d5.s3tc.ctex", "res://.godot/imported/gaunt_Skin_albedo.webp-26c264abb1705fd520c859c9a542c4d5.etc2.ctex"]
+source_file="res://art/models/aaa/gaunt_Flesh_normal.webp"
+dest_files=["res://.godot/imported/gaunt_Flesh_normal.webp-1ba1c10db0fa5e1e352438d47abcd97b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
