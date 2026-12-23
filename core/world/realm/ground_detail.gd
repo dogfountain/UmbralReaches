@@ -226,7 +226,7 @@ static func _trunks() -> void:
 		if _rng.randf() > 0.34:
 			continue
 		var p: Vector3 = tr[0]
-		var r := float(tr[2])
+		var r := maxf(float(tr[2]), float(tr[4]) - 0.2)      # (outside the root flare, as flora_layers _feet)
 		var c := Vector2(p.x, p.z)
 		for i in _rng.randi_range(2, 4):
 			_litter(c + _ring(r + 0.3, r + 2.0), 0.6)
