@@ -217,7 +217,11 @@ def road_gate():
     GW, GD, GH = ROAD_GATE_W, 8.0, 10.6
     hw, hd = GW / 2, GD / 2
     PW, SP = 5.0, 3.9
-    b.rect_solid(-hw, hw, -hd, hd, -1.8, 1.2, bat=(0.0,) * 4, foot=(0.4, 0.4, 0.4, 0.4), mat="stone", tint=TINT["damp"], jit=0.035, seed=1)
+    # a footing under each pier; between them the passage is paved a hand under the ground's level (one footing ran right across it, a
+    # stone block chest high in the town's only open gate)
+    b.rect_solid(-hw, -PW / 2, -hd, hd, -1.8, 1.2, foot=(0.4, 0.0, 0.4, 0.4), mat="stone", tint=TINT["damp"], jit=0.035, seed=1)
+    b.rect_solid(PW / 2, hw, -hd, hd, -1.8, 1.2, foot=(0.0, 0.4, 0.4, 0.4), mat="stone", tint=TINT["damp"], jit=0.035, seed=11)
+    b.rect_solid(-PW / 2 - 0.05, PW / 2 + 0.05, -hd - 0.2, hd + 0.2, -1.8, -0.05, mat="stone", tint=TINT["damp"], jit=0.0, seed=12)
     for sx in (-1, 1):
         b.rect_solid(sx * PW / 2 if sx > 0 else -hw, hw if sx > 0 else -PW / 2, -hd, hd, 1.1, GH, bat=(0.0,) * 4, mat="stone", tint=TINT["plain"], jit=0.03, seed=2 + sx)
     b.rect_solid(-PW / 2 - 0.05, PW / 2 + 0.05, -hd, hd, SP + PW * 0.87 + 0.2, GH, mat="stone", tint=TINT["plain"], jit=0.03, seed=4)
@@ -269,8 +273,22 @@ def lamp_tower():
     b = T("LL_LampTower", seed=10501, damp=1.0)
     n = 8
     H = 20.0
-    lathe_at(b, 0.0, 0.0, -1.8, [(5.0, 0.0), (4.7, 2.6), (4.25, 3.5)], "stone", sides=n, jit=0.0, seed=1)
-    b.frustum(0.0, 0.0, 4.25 / math.cos(math.pi / n), 3.6 / math.cos(math.pi / n), 1.6, H, "stone", round_n=n, levels=12, jit=0.02, seed=2)
+    # the octagon: a flat face to the town (+z), where the door is, and one behind each buttress. Drawn from angle 0 it had a corner
+    # there, and that corner's quoins ran down the middle of the doorway
+    def shell():
+        lathe_at(b, 0.0, 0.0, -1.8, [(5.0, 0.0), (4.7, 2.6), (4.25, 3.5)], "stone", sides=n, jit=0.0, seed=1)
+        b.frustum(0.0, 0.0, 4.25 / math.cos(math.pi / n), 3.6 / math.cos(math.pi / n), 1.6, H, "stone", round_n=n, levels=12, jit=0.02, seed=2)
+        for yy in (6.2, 11.4, 16.2):
+            r = lerp(4.25, 3.6, (yy - 1.6) / (H - 1.6)) / math.cos(math.pi / n) + 0.15
+            b.frustum(0.0, 0.0, r, r - 0.02, yy, yy + 0.32, "stone", round_n=n, levels=2, jit=0.006, tint=TINT["pale"])
+        # angle shafts at the corners (the octagon's edges dressed in ashlar of another tone)
+        for i in range(n):
+            a = math.tau * i / n
+            for k in range(14):
+                y = 1.6 + k * (H - 1.6) / 14
+                r = lerp(4.25, 3.6, (y - 1.6) / (H - 1.6)) / math.cos(math.pi / n)
+                b.box((math.cos(a) * (r - 0.12), y + 0.6, math.sin(a) * (r - 0.12)), (0.62 if k % 2 else 0.44, 1.2, 0.44 if k % 2 else 0.62), "stone", yaw=-a, uv=1.5, tint=TINT["pale"], cuts=0, jit=0.01)
+    grouped(b, shell, math.pi / n, (0.0, 0.0, 0.0))
     # four battered buttresses on the diagonals, stepping in twice (the tower stands on the yard like a keep)
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
@@ -279,23 +297,13 @@ def lamp_tower():
                 b.rect_solid(-wd / 2, wd / 2, 0.0, dep, y0, y1, bat=(0.05, 0.05, 0.0, 0.35), mat="stone", tint=TINT["plain"], jit=0.02, seed=60 + i)
                 b.box((0.0, y1 + 0.1, dep - 0.25), (wd + 0.08, 0.18, 0.6), "stone", pitch=-0.6, uv=1.4, tint=TINT["pale"], cuts=0, jit=0.006)
         grouped(b, butt, a, (math.sin(a) * 3.9, 0.0, math.cos(a) * 3.9))
-    for yy in (6.2, 11.4, 16.2):
-        r = lerp(4.25, 3.6, (yy - 1.6) / (H - 1.6)) / math.cos(math.pi / n) + 0.15
-        b.frustum(0.0, 0.0, r, r - 0.02, yy, yy + 0.32, "stone", round_n=n, levels=2, jit=0.006, tint=TINT["pale"])
-    # angle shafts at the corners (the octagon's edges dressed in ashlar of another tone)
-    for i in range(n):
-        a = math.tau * i / n
-        for k in range(14):
-            y = 1.6 + k * (H - 1.6) / 14
-            r = lerp(4.25, 3.6, (y - 1.6) / (H - 1.6)) / math.cos(math.pi / n)
-            b.box((math.cos(a) * (r - 0.12), y + 0.6, math.sin(a) * (r - 0.12)), (0.62 if k % 2 else 0.44, 1.2, 0.44 if k % 2 else 0.62), "stone", yaw=-a, uv=1.5, tint=TINT["pale"], cuts=0, jit=0.01)
-    # slit windows climbing round with the stair; a door on the town side (+z)
-    for k in range(9):
-        a = 0.5 + k * 0.95
-        y = 3.5 + k * 1.75
+    # slit windows climbing round with the stair, each in the middle of a face and clear of the string courses (the stair turret has
+    # the east side); a door on the town side (+z), over the plinth's slope
+    for (q, y) in ((2, 3.6), (3, 5.1), (1, 8.9), (2, 10.2), (3, 12.8), (1, 14.5), (2, 17.6)):
+        a = q * math.pi / 2
         r = lerp(4.25, 3.6, (y - 1.6) / (H - 1.6)) - 0.02
         b.box((math.cos(a) * r, y, math.sin(a) * r), (0.18, 1.3, 0.3), "dark", yaw=-a + math.pi / 2, cuts=0, jit=0.0)
-    b.door(0.0, 4.2, w=1.6, h=2.9, face=1, step=0.5, frame="stone", studs=True)
+    b.door(0.0, 4.4, w=1.6, h=2.9, face=1, step=0.5, frame="stone", studs=True)
     # the gallery: a ring of corbels, a slab, an iron rail
     for i in range(16):
         a = math.tau * i / 16
@@ -444,6 +452,7 @@ def stable():
     Ln, D = 18.0, 8.0
     hl, hd = Ln / 2, D / 2
     E, R = 4.0, 8.6
+    solid = []                    # the posts, partitions, half-doors, floor and steps: after the walls (the walls' box stays the first)
     b.rect_solid(-hl - 0.3, hl + 0.3, -hd - 0.3, hd + 0.3, -1.4, 0.35, mat="stone", tint=TINT["damp"], jit=0.03, seed=1)
     b.rect_solid(-hl, hl, -hd, -hd + 0.8, 0.3, E, mat="rubble", jit=0.03, seed=2)
     for sx in (-1, 1):
@@ -456,10 +465,12 @@ def stable():
         x = -hl + 0.8 + (Ln - 1.6) * k / nb
         b.box((x, -0.35, hd - 0.2), (0.45, 1.7, 0.45), "stone", cuts=0, jit=0.01)      # the pad runs down into the ground
         b.log((x, 0.4, hd - 0.2), (x, E, hd - 0.2), 0.16, 0.14, "beam", seed=10 + k, crook=0.02)
+        solid.append(((x, E / 2, hd - 0.2), (0.4, E, 0.4), 0.0))
         if 0 < k < nb:
             for sg in (-1, 1):
                 b.beam((x, E - 0.9, hd - 0.2), (x + sg * 0.9, E - 0.1, hd - 0.2), 0.12, 0.12, "beam")
             b.box((x, 1.2, 0.0), (0.14, 1.8, D - 1.4), "plank", cuts=1, jit=0.0)
+            solid.append(((x, 1.2, 0.0), (0.2, 1.8, D - 1.4), 0.0))
     b.beam((-hl, E - 0.05, hd - 0.2), (hl, E - 0.05, hd - 0.2), 0.24, 0.3, "beam")
     for k in range(nb):
         x = -hl + 0.8 + (Ln - 1.6) * (k + 0.5) / nb
@@ -467,6 +478,7 @@ def stable():
             continue
         a = 0.0 if k % 2 == 0 else 1.2
         b.box((x - 0.62 + math.cos(a) * 0.62, 0.95, hd - 0.2 + math.sin(a) * 0.62), (1.24, 1.3, 0.08), "plank", yaw=-a, cuts=0, jit=0.0)
+        solid.append(((x - 0.62 + math.cos(a) * 0.62, 0.95, hd - 0.2 + math.sin(a) * 0.62), (1.24, 1.3, 0.14), -a))
     # inside: a back rail with hay racks, a dark rear
     b.box((0.0, 2.0, -hd + 0.85), (Ln - 1.6, 2.4, 0.06), "dark", cuts=0, jit=0.0)
     b.box((0.0, 1.9, -hd + 1.1), (Ln - 1.8, 0.12, 0.5), "beam", cuts=2, jit=0.0)
@@ -484,6 +496,11 @@ def stable():
         b.box((0.0, E + 2.55, 1.25), (0.06, 0.5, 0.06), "iron", cuts=0, jit=0.0)
     grouped(b, loft, math.pi / 2, (hl, 0.0, 0.0))
     b.gable(-hl - 0.1, hl + 0.1, hd, E, R, mat="slate", over=0.8, thick=0.3, sag=0.12, seed=20, barge=False)
+    # the flagged floor is solid (he waded in it to the knee), two steps up to it along the open front
+    solid.append(((0.0, -0.525, 0.0), (Ln + 0.6, 1.75, D + 0.6), 0.0))
+    for (yt, zc) in ((0.2, hd + 0.45), (0.05, hd + 0.75)):
+        b.box((0.0, (yt - 0.9) / 2, zc), (Ln + 0.2, yt + 0.9, 0.32), "stone", cuts=0, jit=0.01, tint=TINT["damp"])
+        solid.append(((0.0, (yt - 0.9) / 2, zc), (Ln + 0.2, yt + 0.9, 0.32), 0.0))
     # a trough before it, a mounting block
     b.box((4.0, -0.1, hd + 1.4), (2.6, 1.7, 0.7), "plank", cuts=1, jit=0.0)
     b.box((4.0, 0.72, hd + 1.4), (2.4, 0.04, 0.5), "dark", cuts=0, jit=0.0)
@@ -494,6 +511,8 @@ def stable():
         b.colbox((sx * (hl - 0.4), E / 2, 0.0), (0.8, E, D))
     b.colbox((0.0, (E + R) / 2 + 0.3, 0.0), (Ln, R - E, D * 0.65))
     b.colbox((4.0, 0.4, hd + 1.4), (2.6, 0.8, 0.7))
+    for (c, size, yaw) in solid:
+        b.colbox(c, size, yaw)
     return b.finish()
 
 
