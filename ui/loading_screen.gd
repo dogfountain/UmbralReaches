@@ -43,6 +43,7 @@ const VIEWS := [
 ## r28 additions to the combat set (by path: no class_name). Missing files are skipped.
 const MORE_KIN := ["res://core/enemy/bulwark.gd", "res://core/enemy/chanter.gd", "res://core/enemy/burrower.gd", "res://core/enemy/mite.gd",
 	"res://core/enemy/gaunt.gd", "res://core/enemy/quiller.gd", "res://core/enemy/pilgrim.gd", "res://core/enemy/tollman.gd",
+	"res://core/enemy/brood_mother.gd",      # (a guardian's body, no camp's: her first rise beside a boss's arena was a 20 ms frame)
 	"res://core/enemy/cinder_caster.gd"]
 ## The great ones: their own materials (boss_pbr) and parts, shown once so a pull compiles nothing.
 const PanelWarm := preload("res://ui/panel_warm.gd")
