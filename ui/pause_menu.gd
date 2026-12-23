@@ -13,6 +13,7 @@ const UiSound := preload("res://ui/ui_sound.gd")
 const Foot := preload("res://ui/foot_hint.gd")
 const QUIT_TEXT := "Quit Game"
 const QUIT_ASK := "Quit the game? (it saves first)"
+const QUIT_LOST := "Not saved. Quit all the same?"
 
 var host: Variant                      ## the settings menu
 var panel: PanelContainer
@@ -95,10 +96,10 @@ func refresh_foot() -> void:
 
 
 func _refresh_line() -> void:
-	var info: Dictionary = Travel.slot_summary(Travel.slot)
-	var held := String(info.get("text", "")) if bool(info.get("exists", false)) else "not yet saved"
+	var held := "not yet saved"
 	var when := ""
 	if FileAccess.file_exists(Travel.SAVE_PATH):      # the file's own time: fires, tasks and kills write it too, not this page alone
+		held = String(Travel.night_summary().text)
 		var mins := (int(Time.get_unix_time_from_system()) - int(FileAccess.get_modified_time(Travel.SAVE_PATH))) / 60
 		when = "  ·  saved just now" if mins < 1 else ("  ·  saved %d min ago" % mins if mins < 60 else "  ·  saved %d h ago" % (mins / 60))
 	_line.text = "Slot %d  ·  %s%s" % [Travel.slot, held, when]
@@ -108,7 +109,8 @@ func _save() -> void:
 	if Travel.erased or Travel.busy():               # save_game() returns without writing in both: it said "Saved" all the same
 		Events.toast.emit("Not saved: the night is busy. Try again in a moment.")
 		return
-	Travel.save_now()
+	if not Travel.save_now():
+		return                                        # (Travel says why)
 	_refresh_line()
 	Events.toast.emit("Saved to slot %d." % Travel.slot)
 
@@ -120,17 +122,20 @@ func _to_title(page: String) -> void:
 		Events.toast.emit("Not now: the night is busy. Try again in a moment.")
 		return
 	Settings.flush()
-	if page != "continue":
-		Travel.save_now()
+	if page != "continue" and not Travel.save_now():
+		return                                        # the disk refused it, and Travel said so: Load Game and Quit still lead out
 	Travel.title_page = page
 	Travel.to_title()
 
 
 func _quit() -> void:
-	if _quit_btn.text == QUIT_ASK:
+	if _quit_btn.text != QUIT_TEXT:
 		Settings.flush()
-		Travel.save_now()
-		Travel.leaving = true
+		Travel.leaving = true                         # before the save: in the dark between two nights only a game that is closing may write
+		if not Travel.save_now() and _quit_btn.text != QUIT_LOST:
+			Travel.leaving = false
+			_quit_btn.text = QUIT_LOST                # a full disk: the night is lost by quitting, so it is asked once more
+			return
 		host.get_tree().quit()
 		return
 	_quit_btn.text = QUIT_ASK
