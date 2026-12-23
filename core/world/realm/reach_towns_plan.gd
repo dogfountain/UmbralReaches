@@ -3,8 +3,8 @@ extends RefCounted
 ## front (+z in the model) to face (sin yaw, cos yaw): 0 = south (+z), PI = north, PI/2 = east, -PI/2 = west.
 ## The models are tools/blender/reach_town_*.py (art/models/reach_towns.glb); their collision and numbers are
 ## reach_towns_boxes.gd. Laid on the ground as surveyed with zz/town_map.gd (heights, pools, the ways).
-##   Reedholm    the fishers' stilt town on the pools between the end of barrow_track and the Sorrow; the landing and
-##               its fire where the track meets reed_ford; the ford's footbridge over the river
+##   Reedholm    the fishers' stilt town on the pools between the end of barrow_track and the Sorrow; its fire where
+##               the track meets reed_ford, the landing on the pool south-west of it; the ford's footbridge over the river
 ##   Fallowmere  the hamlet round the meeting of reed_ford, fallow_way and arches_way under the downs' scarp: the
 ##               tithe barn, the farmhouse, two cottages, the dovecote, the green and its fire; the fold, ricks, and
 ##               the drowned strips with the scarecrows to the south
@@ -33,6 +33,7 @@ const CLEAR := [
 	[Vector2(-223.0, 395.5), 9.0], [Vector2(-269.0, 428.5), 9.0], [Vector2(-191.0, 437.5), 9.0],
 	[Vector2(-464.0, 366.5), 12.0], [Vector2(-458.0, 380.5), 10.0], [Vector2(-476.0, 370.5), 8.0],   # Reedholm seen down barrow_track
 	[Vector2(409.25, 87.25), 10.0], [Vector2(399.25, 85.25), 8.0],                                        # Lastlight's walls down the road
+	[Vector2(-487.5, 448.0), 10.5],                                                                      # Reedholm's landing on its pool
 ]
 
 ## Piece kinds: the local footprint (for the ground under it and the site it reserves), its far silhouette and where
@@ -83,21 +84,21 @@ const PIECES := [
 	["reedholm", "RH_House", -460.0, 424.1, -PI * 0.5],
 	["reedholm", "RH_HouseLong", -457.0, 391.5, -PI * 0.5],
 	["reedholm", "RH_HouseB", -485.0, 426.0, PI * 0.5],
-	["reedholm", "RH_Landing", -481.0, 438.1, PI * 0.5],
+	["reedholm", "RH_Landing", -489.8, 447.5, PI * 0.5],      # its steps on the bank, its far half and the boats over the pool
 	["reedholm", "RH_Smokehouse", -483.5, 413.5, PI * 0.5],
-	["reedholm", "RH_HeronPole", -476.6, 432.1, PI],
+	["reedholm", "RH_HeronPole", -484.9, 441.2, 2.6],
 	["reedholm", "RH_Rack", -483.0, 402.5, PI * 0.5 + 0.2],
 	["reedholm", "RH_Rack", -488.5, 407.5, PI * 0.5 - 0.1],
 	["reedholm", "RH_NetFrame", -485.0, 396.0, 0.3],
-	["reedholm", "RH_NetFrame", -467.5, 429.3, 0.1],
+	["reedholm", "RH_NetFrame", -480.6, 452.6, 0.9],
 	["reedholm", "RH_ReedStack", -479.4, 419.1, 0.0],
-	["reedholm", "RH_ReedStack", -478.6, 392.9, 1.0],
-	["reedholm", "RH_ReedStack", -490.8, 415.5, 2.0],
-	["reedholm", "RH_Punt", -485.9, 435.1, 0.05],
-	["reedholm", "RH_Punt", -486.2, 440.9, -0.08],
+	["reedholm", "RH_ReedStack", -481.0, 393.5, 1.0],
+	["reedholm", "RH_ReedStack", -479.6, 421.4, 2.0],
+	["reedholm", "RH_Punt", -494.1, 450.2, 1.55],             # alongside the landing
+	["reedholm", "RH_Punt", -490.3, 425.3, 1.5],              # and under the boat-side house
 	["reedholm", "RH_Punt", -450.6, 412.5, 1.62],
 	["reedholm", "RH_Punt", -471.6, 400.5, 1.2],
-	["reedholm", "RH_Trap", -479.6, 433.5, 0.4],
+	["reedholm", "RH_Trap", -487.2, 453.4, 0.4],
 	["reedholm", "RH_Trap", -471.4, 415.1, 2.1],
 	["reedholm", "RH_Trap", -478.4, 405.5, -0.6],
 	["reedholm", "RH_Bridge", -442.8, 439.0, -0.077],
@@ -111,7 +112,7 @@ const PIECES := [
 	["fallowmere", "FM_Wain", -260.0, 422.1, 0.2],
 	["fallowmere", "FM_Rick", -263.0, 436.0, 0.0],
 	["fallowmere", "FM_Rick", -270.5, 440.5, 1.0],
-	["fallowmere", "FM_Rick", -273.0, 433.5, 2.0],
+	["fallowmere", "FM_Rick", -277.0, 437.5, 2.0],
 	["fallowmere", "FM_Scarecrow", -195.0, 479.5, 0.6],
 	["fallowmere", "FM_Scarecrow", -186.0, 491.5, -0.3],
 	["fallowmere", "FM_Scarecrow", -204.0, 496.5, 0.2],
@@ -126,7 +127,7 @@ const PIECES := [
 	["lastlight", "LL_Store", 459.05, 55.25, PI * 0.5],
 	["lastlight", "LL_Shrine", 509.85, 66.85, -PI * 0.5],
 	["lastlight", "FM_Well", 484.25, 69.45, 0.0],
-	["lastlight", "FM_Wain", 482.25, 85.85, PI + 0.2],
+	["lastlight", "FM_Wain", 482.6, 85.85, 0.2],              # its shafts away from the stable's end wall
 ]
 
 ## Reedholm's boardwalks: polylines of xz at "walk" height (a house's front steps come down to it) or "deck" height

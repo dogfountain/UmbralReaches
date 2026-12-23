@@ -16,7 +16,7 @@ extends RefCounted
 const NODES := {
 	# --- Reedholm (the bank by the fire is raised clear of the water: reach_towns.gd BANKS) ----------------------------
 	"rh_fire": Vector2(-475.4, 433.1), "rh_bank": Vector2(-472.6, 431.5), "rh_stall": Vector2(-470.8, 438.5),
-	"rh_land_in": Vector2(-479.2, 436.9), "rh_land_w": Vector2(-483.0, 437.7), "rh_land_n": Vector2(-481.6, 434.9),
+	"rh_land_in": Vector2(-488.0, 446.3), "rh_land_w": Vector2(-491.8, 447.1), "rh_land_n": Vector2(-490.4, 444.3),
 	"rh_b_step": Vector2(-473.6, 427.0), "rh_b_walk": Vector2(-478.4, 427.0), "rh_b_door": Vector2(-482.9, 427.0),
 	"rh_smoke": Vector2(-479.6, 413.7), "rh_rack": Vector2(-479.2, 404.5), "rh_punt": Vector2(-474.4, 399.9),
 	"rh_hall_step": Vector2(-473.6, 408.5), "rh_hall_walk": Vector2(-467.6, 408.5), "rh_hall_front": Vector2(-462.6, 408.5),
@@ -41,7 +41,7 @@ const NODES := {
 	"ll_inn_in": Vector2(487.25, 59.45), "ll_well": Vector2(484.25, 72.05), "ll_road_mid": Vector2(491.25, 76.05),
 	"ll_tower": Vector2(506.25, 61.65), "ll_tower_s": Vector2(506.65, 66.25), "ll_shrine": Vector2(508.05, 66.85),
 	"ll_gate_in": Vector2(509.45, 74.05), "ll_watch_door": Vector2(500.65, 81.25), "ll_post": Vector2(491.65, 82.25),
-	"ll_stable": Vector2(473.25, 80.85), "ll_stall_in": Vector2(468.85, 83.85), "ll_road_w": Vector2(465.25, 79.45),
+	"ll_stable": Vector2(468.5, 80.2), "ll_stall_in": Vector2(468.4, 83.85), "ll_road_w": Vector2(465.25, 79.45),
 	"ll_road_gate": Vector2(458.05, 80.85), "ll_store": Vector2(463.25, 55.25), "ll_wall_n": Vector2(477.25, 41.85),
 }
 
@@ -90,7 +90,7 @@ const CAST_SRC := {
 			"nets": [{"act": "tend", "at": "rh_hall_front", "face": Vector2(-470.0, 408.5), "t": [14.0, 20.0]},
 				{"act": "look_up", "at": "rh_hall_sw", "face": Vector2(-498.0, 494.5), "t": [5.0, 8.0]}, {"go": "rh_hall_front"}],
 			"book": [{"hide": "rh_hall_door", "t": [24.0, 36.0]}, {"act": "read", "at": "rh_hall_front", "face": Vector2(-460.0, 408.5), "t": [8.0, 12.0]}],
-			"watch": [{"go": "rh_hall_walk"}, {"act": "watch", "at": "rh_hall_walk", "face": Vector2(-480.0, 436.5), "t": [10.0, 14.0]}, {"go": "rh_hall_front"}],
+			"watch": [{"go": "rh_hall_walk"}, {"act": "watch", "at": "rh_hall_walk", "face": Vector2(-489.0, 446.5), "t": [10.0, 14.0]}, {"go": "rh_hall_front"}],
 		}},
 	"hobb": {"name": "Hodge", "title": "Hodge Wade, the eel-man", "rig": [7602, "m", "adult", {"garment": "coat", "hat": "cap", "beard": "short", "r": "pole",
 			"girth": 1.12, "cloth": Color(0.3, 0.3, 0.26), "cloth2": Color(0.26, 0.24, 0.2), "hair_c": Color(0.24, 0.16, 0.1)}],
@@ -99,7 +99,7 @@ const CAST_SRC := {
 		"routines": {
 			"traps": [{"go": "rh_long_walk"}, {"act": "kneel", "at": "rh_punt", "face": Vector2(-471.6, 400.5), "t": [10.0, 14.0]},
 				{"act": "tend", "at": "rh_rack", "face": Vector2(-483.0, 402.5), "t": [10.0, 14.0]},
-				{"act": "kneel", "at": "rh_land_w", "face": Vector2(-486.0, 437.5), "t": [12.0, 16.0]},
+				{"act": "kneel", "at": "rh_land_w", "face": Vector2(-494.8, 447.0), "t": [12.0, 16.0]},
 				{"act": "look_up", "at": "rh_land_w", "face": Vector2(-456.0, 460.5), "t": [6.0, 9.0]}, {"go": "rh_long_door"}],
 			"home": [{"hide": "rh_long_door", "t": [30.0, 45.0]}, {"act": "lean", "at": "rh_long_front", "face": Vector2(-468.0, 396.5), "t": [6.0, 9.0]}],
 		}},
@@ -108,7 +108,7 @@ const CAST_SRC := {
 		"home": "rh_land_in", "speed": 1.05,
 		"schedule": {"dusk": "lamps", "work": "lamps", "midnight": "fire", "late": "lamps"},
 		"routines": {
-			"lamps": [{"act": "tend", "at": "rh_land_n", "face": Vector2(-478.5, 434.1), "t": [8.0, 12.0]},
+			"lamps": [{"act": "tend", "at": "rh_land_n", "face": Vector2(-487.3, 443.5), "t": [8.0, 12.0]},
 				{"act": "look_up", "at": "rh_land_w", "face": Vector2(-503.0, 464.5), "t": [8.0, 12.0]},
 				{"act": "idle", "at": "rh_land_in", "face": Vector2(-474.0, 436.5), "t": [5.0, 8.0]},
 				{"act": "watch", "at": "rh_bank", "face": Vector2(-450.0, 438.5), "t": [8.0, 12.0]}],
@@ -473,7 +473,7 @@ const CONV := {
 		"meet2": {"say": "Isolde. I keep the last lamp. Sixty years. My mother kept it before me. It's been out once. That was the Night. It came back on its own, the next dark, and I've never asked it why.", "do": "met:isolde", "next": "hub"},
 		"hub": {"say_if": [
 			["qd:lamp_road", "Odile Frane's road. You can see it from the tower now, a long string of small lamps down the whole heath. Her Ned would be insufferable."],
-			["qat:lamp_road:6", "A coal, in a lantern, the whole way from the Chapel? And not out? Come up. Tell me where the nearest post is. I will tell you what the tower sees."],
+			["qat:lamp_road:6", "A coal, in a lantern, the whole way from the Chapel? And not out? Come up. Tell me where the nearest post is. I will tell you what the tower sees.", "qa:lamp_road"],
 			["qp:ll_oil:lit,qd:ll_oil", "Three wicks, all burning, the east one leaning at the gate. Fenn says it's looked back at. Let it. A lamp's for whoever's on the other side too. I'm too old to choose."],
 			["qp:ll_oil:dark,qd:ll_oil", "Two wicks and a dark one. The gate gets nothing from me. The road gets all I have. It's a hard thing, a lamp. It's only ever for some of them."],
 			["qd:ll_oil", "Full reservoir, first time since the carters stopped. She's burning white. You can read by her from the Bellfall's lip, they say."],
