@@ -8,6 +8,7 @@ extends Node3D
 ## loading cover. Each is bedded in the ground under it and is solid. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const ROCKS := ["res://art/models/props/lore_rubble_a_m.glb", "res://art/models/props/lore_rubble_c_m.glb", "res://art/models/props/lore_rubble_d_m.glb"]      ## (the old rock_a / rock_b read as white low-poly balls)
 const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/props/lore_rubble_b_p.glb", "res://art/models/props/lore_rubble_c_p.glb"]
@@ -114,21 +115,23 @@ func _body(path: String, size: float, n: Node3D, rot: Vector3) -> StaticBody3D:
 func _physics_process(_dt: float) -> void:
 	if Engine.get_physics_frames() % 12 != 0:
 		return
-	var who := get_tree().get_nodes_in_group(Groups.ENEMY)
-	who.append_array(get_tree().get_nodes_in_group(Groups.PLAYER))
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	for i in range(_solid.size() - 1, -1, -1):
 		if not is_instance_valid(_solid[i]):
 			_solid.remove_at(i)
-		elif _clear(_solid[i], who):
+		elif _clear(_solid[i], pl):
 			_solid[i].collision_layer = Layers.PROPS | Layers.SOLID
 			_solid.remove_at(i)
 	set_physics_process(not _solid.is_empty())
 
 
-static func _clear(b: StaticBody3D, who: Array[Node]) -> bool:
+static func _clear(b: StaticBody3D, pl: Node3D) -> bool:
 	var r := float(b.get_meta(&"r")) + 0.6
+	var who := FoeIndex.around(b.get_tree(), b.global_position, r)
+	if pl != null:
+		who.append(pl)
 	for n in who:
-		var at := (n as Node3D).global_position if n is Node3D else Vector3.INF
+		var at := n.global_position
 		if Vector2(at.x - b.global_position.x, at.z - b.global_position.z).length() < r:
 			return false
 	return true

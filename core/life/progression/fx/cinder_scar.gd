@@ -10,6 +10,7 @@ const DMG := 0.5
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 var _t := 0.0
 var _tick := 0.0
@@ -73,7 +74,7 @@ func _light_up() -> void:
 func _scorch() -> void:
 	var hurt := false
 	var rosary := bool(DB.get_mod("rosary", false))      # a foe that burns takes a Mark a second more: here, one on every tick
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, RADIUS):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue

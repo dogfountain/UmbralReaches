@@ -588,8 +588,7 @@ func _targets() -> void:
 
 func _pools_step(cam: Camera3D, delta: float) -> void:
 	var cp := cam.global_position
-	var fwd := -cam.global_basis.z
-	fwd.y = 0.0
+	var fwd := -cam.global_basis.z * Vector3(1.0, 0.0, 1.0)
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var wv := Vector3(WxState.dir.x, 0.0, WxState.dir.y) * WxState.strength * WIND_MS
 	var al := _air_light + Color(0.8, 0.85, 1.0) * WxState.flash * 0.8
@@ -597,6 +596,8 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 		var pl: Dictionary = _pools[p]
 		var want: Dictionary = _dens.get(p, {"id": "", "dens": 0.0})
 		var g: GPUParticles3D = pl.node
+		if float(pl.ratio) == 0.0 and float(want.dens) <= 0.0 and not g.emitting:
+			continue                                    # (nothing falls and nothing is asked for: most of the pools, most of the night)
 		var want_id := String(want.id)
 		var shape := float((PROFILES[want_id] as Dictionary).get("shape", 0.0)) if want_id != "" else 0.0
 		var dens := float(want.dens) * (_drops if shape < 1.5 else _open)      # (the shelter map takes no leaf or insect out: mote_vertex)

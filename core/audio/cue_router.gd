@@ -458,9 +458,7 @@ func _moths(dt: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 8.0
 		_braziers.clear()
-		for n: Node in get_tree().get_nodes_in_group(Groups.INTERACTABLE):
-			if n is Brazier:
-				_braziers.append(n)
+		_braziers.append_array(get_tree().get_nodes_in_group(Groups.BRAZIER))
 	for b: Variant in _braziers:
 		if is_instance_valid(b) and bool((b as Brazier).lit) and (b as Node3D).global_position.distance_to(pl.global_position) < 10.0:
 			var off := Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.8, 1.8), _rng.randf_range(-0.8, 0.8))

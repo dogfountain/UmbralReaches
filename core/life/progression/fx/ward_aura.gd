@@ -13,6 +13,7 @@ const RADIUS := 7.0                 ## LanternWard.RADIUS
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const PULSE := 2.0
@@ -72,7 +73,7 @@ func _physics_process(delta: float) -> void:
 	_root_cd -= delta
 	if bramble and _root_cd <= 0.0:
 		_root_cd = 0.25
-		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+		for node in FoeIndex.around(get_tree(), at, RADIUS):
 			var e := node as Enemy
 			if e == null or not e.is_alive():
 				continue
@@ -86,7 +87,7 @@ func _physics_process(delta: float) -> void:
 func _pulse(at: Vector3) -> void:
 	pulses += 1
 	var hit := 0
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, RADIUS + 1.0):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
@@ -106,7 +107,7 @@ func _pulse(at: Vector3) -> void:
 func _return_fire(from: Vector3) -> void:
 	var best: Enemy = null
 	var best_d := INF
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), from, 24.0):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue

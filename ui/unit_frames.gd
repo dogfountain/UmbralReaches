@@ -178,7 +178,7 @@ func _process(delta: float) -> void:
 	_now = Time.get_ticks_msec() * 0.001
 	var zone := get_tree().current_scene
 	var hidden := get_tree().paused or not HudPrefs.unit_frames \
-		or (zone != null and zone.get_node_or_null("LoadingScreen") != null)
+		or (zone != null and zone.has_node(^"LoadingScreen"))
 	_alpha = move_toward(_alpha, 0.0 if hidden else 1.0, delta * 5.0)
 	modulate.a = _alpha
 	if not is_instance_valid(_player) or not _player.is_inside_tree():

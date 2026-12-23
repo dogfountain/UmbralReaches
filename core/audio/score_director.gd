@@ -80,6 +80,7 @@ var _rng := RandomNumberGenerator.new()
 var _hits: Array[int] = []          ## msec of each blow dealt or taken, last six seconds
 var _near_d := 999.0
 var _sense_t := 0.0
+var _acc := 0.0                        ## s since the last step of the fades
 var _act_n := 0                     ## sense ticks since the act was last read
 var _after_until := 0
 var _was_fight := false
@@ -210,6 +211,11 @@ func _theme_playing() -> bool:
 
 
 func _process(dt: float) -> void:
+	_acc += dt
+	if _acc < 1.0 / 30.0:                       # (its fastest fade is a second long: thirty steps of it, not one for every frame)
+		return
+	dt = _acc
+	_acc = 0.0
 	var now := Time.get_ticks_msec()
 	_sense_t -= dt
 	if _sense_t <= 0.0:

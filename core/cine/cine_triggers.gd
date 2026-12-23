@@ -22,6 +22,7 @@ extends Node
 ## once per save (its `cine_<id>` flag). Cinematics off (Cine.enabled): nothing is owed, the lines stay the queue's.
 
 const StoryDirector := preload("res://core/story/story.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const AurelVoice := preload("res://core/story/aurel_voice.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const QuestDB := preload("res://core/story/quest_db.gd")
@@ -331,7 +332,7 @@ func _quiet() -> bool:
 	if get_tree().paused or get_tree().get_first_node_in_group(&"boss_title") != null or get_tree().get_first_node_in_group(&"dialogue_open") != null \
 			or get_tree().get_first_node_in_group(&"opening_shot") != null:
 		return false
-	for e: Node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for e in FoeIndex.around(get_tree(), (p as Node3D).global_position, HUNT_R):
 		var foe := e as Enemy
 		if foe != null and foe.is_alive() and foe.global_position.distance_to((p as Node3D).global_position) < (HUNT_R if foe.is_alert() else FOE_R):
 			return false

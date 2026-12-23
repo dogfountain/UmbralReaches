@@ -65,7 +65,7 @@ func _on_added(n: Node) -> void:
 ## A builder may set a range after the mesh entered (FarDetail.near_ends runs once the far stand-in exists): every
 ## tracked mesh is re-checked in turn, and one whose range is no longer what was applied is scaled from its new value.
 ## Both halves of a near / far swap so always end up on the same scale. Once the night is built and a mesh has stood in it
-## SETTLE_MS it leaves the list (nothing ranges it again), but for a foe's: those are drawn nearer asleep than awake
+## SETTLE_MS it leaves the list: nothing ranges it again but a foe's rest, and that writes the final range itself
 ## (enemy_rest.gd). The list held every mesh ever added for the whole session: 40 looks a frame that found nothing.
 func _process(_dt: float) -> void:
 	var n := _tracked.size()
@@ -86,7 +86,7 @@ func _process(_dt: float) -> void:
 			continue
 		if g.is_inside_tree():
 			_fix(g)
-		if built and now > _due[_i] and not _walks(g):
+		if built and now > _due[_i]:
 			_drop(_i)
 		else:
 			_i += 1
@@ -103,16 +103,6 @@ func _drop(i: int) -> void:
 		_due[i] = due
 		if is_instance_valid(last):                  # (a freed one is never written into the typed list; the next turn drops this slot again)
 			_tracked[i] = last
-
-
-## Is it part of a body that walks (a foe)?
-static func _walks(n: Node) -> bool:
-	var p := n.get_parent()
-	while p != null:
-		if p is CharacterBody3D:
-			return true
-		p = p.get_parent()
-	return false
 
 
 ## Drop every freed mesh at once (StaticDraws calls it when it has freed the nodes it now draws itself).
