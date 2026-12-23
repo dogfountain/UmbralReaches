@@ -453,7 +453,7 @@ func _read_light(dt: float) -> void:
 	# (weather_light.gd: a fog bank's air pale 0.3, a blizzard's 0.5, a dust storm's amber; blended by the kinds' weights at the
 	# camera): the published multipliers are tints near 1, and on the night's near-black air alone a fog bank was only a darker
 	# night (a still of it, 28 Nov).
-	WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
+	WeatherLight.medium(WxState.w, _derived, _base_aniso)
 	var med := _base_albedo.lerp(_derived["fog_albedo"], float(_derived["fog_albedo_w"]))
 	if fa is Color:
 		fog_albedo = Color(med.r * (fa as Color).r, med.g * (fa as Color).g, med.b * (fa as Color).b)
