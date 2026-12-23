@@ -17,6 +17,7 @@ extends Node3D
 ## State: Travel.system_state("encounters") = {ng, slain, looted, trophies, tides, ambushes}.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Variants := preload("res://core/life/encounters/variants.gd")
 const Elites := preload("res://core/life/encounters/elites.gd")
@@ -883,8 +884,11 @@ func room(pos: Vector3) -> int:
 
 
 func near_count(pos: Vector3, r := CAP_R) -> int:
-	return get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e: Node) -> bool:
-		return e is Enemy and (e as Enemy).is_alive() and (e as Node3D).global_position.distance_to(pos) < r).size()
+	var n := 0
+	for e in FoeIndex.around(get_tree(), pos, r):
+		if e is Enemy and (e as Enemy).is_alive() and e.global_position.distance_to(pos) < r:
+			n += 1
+	return n
 
 
 ## Ground a foe may appear on, for every spawner: out of the havens and the towns (SpawnRules.SAFE), in bounds, never

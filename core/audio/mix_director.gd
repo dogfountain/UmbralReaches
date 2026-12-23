@@ -137,6 +137,8 @@ func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	for b: String in _reqs:
 		var list: Array = _reqs[b]
+		if list.is_empty() and float(_cur[b]) == 0.0:
+			continue                             # nothing asked and back at rest: its gain is what was last sent
 		var goal := 0.0
 		var rel := 2.0
 		var back := 0.0
