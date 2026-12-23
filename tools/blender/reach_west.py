@@ -144,6 +144,8 @@ def build_gatehouse(P, Pc, rnd):
     for sgn in (-1, 1):
         box(P, "timber", (sgn * 1.85, -17.2 - sgn * 0.0, 1.9), (0.22, 0.12, 3.6), yaw=0.0)
         L.box(P, "timber", (sgn * 2.6, -18.7, 1.8), (2.2, 0.22, 3.5), yaw=sgn * 1.15)
+        box(Pc, "stone", (sgn * 2.6, -18.7, 1.8), (2.2, 0.3, 3.5), yaw=sgn * 1.15)    # the open leaf is solid
+        box(Pc, "stone", (sgn * 1.85, -17.2, 1.9), (0.22, 0.2, 3.6))
         for k in range(4):
             box(P, "iron", (sgn * 2.6 + math.cos(sgn * 1.15) * 0.0, -18.7, 0.7 + k * 0.9), (2.2, 0.26, 0.09), yaw=sgn * 1.15)
     # a second storey: the guard room, narrower, taller, ragged
@@ -386,6 +388,8 @@ def build_bailey_bits(P, Pc, rnd):
         y = -9.0 + k * 3.0
         beam(P, "timber", (x, y, -1.5), (x, y, 3.0), 0.24)
         beam(P, "timber", (x + 2.2, y, -1.5), (x + 2.2, y, 2.2), 0.24)
+        beam(Pc, "stone", (x, y, -1.5), (x, y, 3.0), 0.3)
+        beam(Pc, "stone", (x + 2.2, y, -1.5), (x + 2.2, y, 2.2), 0.3)
         beam(P, "timber", (x - 0.2, y, 3.0), (x + 2.4, y, 2.3), 0.2, 0.2)
     for k in range(3):
         box(P, "timber", (15.0 + 0.1, -7.5 + k * 3.2, 2.9 - k * 0.25), (2.6, 2.6, 0.12), pitch=0.12, yaw=0.0)
