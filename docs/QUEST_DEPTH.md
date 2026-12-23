@@ -121,7 +121,7 @@ turn-in: their separate payoff tasks are folded in. Old saves are moved once by 
 2. **The Realm, "Forty Days Late"** (the Ninth Company): T their stakes from the rim edict to the Thornwood camp;
    C the burned tokens, one unburned. Bury it or carry it, never explained; carried, the ending has a line ("One is
    still on the Stair").
-3. **The Marches, "The Seventh Day"** (Teasel, Wren's cell): C Wren's slate and cell; V seven minutes at night in
+3. **The Marches, "The Seventh Day"** (Teasel, Wren's cell): C Wren's slate and cell; V a minute and a half in
    the cell, door shut; a bell. Tell Teasel it was the Shut-Out Bell or the door: she walks to the Spire or stays.
 4. **West Reach, "Relief"** (after wr_stand_down): V the Sentry's watch at the Signal Cairn; he sits down at dawn.
    Salute and stand down, or keep the watch: the Greyfell's camps go quiet or stay. Corle writes his name.
