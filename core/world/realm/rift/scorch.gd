@@ -30,6 +30,7 @@ const WIND := Vector2(0.8, 0.6)                          ## ash carries this way
 const MOUTH_Z := Vector2(-36.0, -6.0)                    ## the crusted south mouth: the burn dies back over these z
 const RING := 30.0                                       ## metres of dying wood and dry turf round the burn
 const HERMIT := Vector2(-36.0, -50.0) + O                ## the Ash-Hermit's Perch's rim spot (a secret): no snags on it
+const BELLS := Vector2(-34.6, -27.0) + O                 ## the Fallen Bells' tower, built later (site_rim.gd TOWER): no rock in its walls
 const SPILL := Vector2(-36.5, -34.0) + O                 ## the Founder's Spill's way to its stair head (site_rim.gd route): no logs across it
 
 ## The flows. The rift's lips are berms 11-15 m high (heaved up when it tore open); the night the rift brimmed the

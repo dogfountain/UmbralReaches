@@ -1,28 +1,31 @@
 extends RefCounted
-## The rift's breath: a column of smoke out of the lava in the chasm's north-east corner (the Ashen Rift, at the Realm's
-## far north-east since the endgame moved there: Endgame), standing straight up inside the chasm past the summit's dais
-## and leaning away downwind (east-south-east, over the east berm and out past the Realm's edge) once it is above the
-## Crowns' foot. Its foot is lit by the lava under it; seen from Lastlight and the East Reach it marks where the night
-## ends, and it fades out before Hearthward's country (a column there read as smoke in a random place: Luke, 16 Nov).
+## The rift's breath: a column of smoke out of the lava on the chasm's east side (the Ashen Rift, at the Realm's far
+## north-east since the endgame moved there: Endgame), standing straight up inside the chasm, clear of the Crossing to its
+## west and of the summit's raid deck to its north, and leaning away downwind (east-south-east, over the east berm and out
+## past the Realm's edge) once it is above the Crowns' foot. Its foot is lit by the lava under it; seen from Lastlight and
+## the East Reach it marks where the night ends, and it fades out before Hearthward's country (a column there read as smoke
+## in a random place: Luke, 16 Nov).
 ## Three nested shells of a bent tube (plume.gdshader, ~4 k triangles in all, at most three layers of overdraw), and a
 ## few slow puffs where it leaves the lava for the near view.
 
 const SHADER := preload("res://core/world/realm/rift/plume.gdshader")
 const RINGS := 30
 const SIDES := 22
-## The spine, from the lava up: [x, y, z, radius], in the world. Rises steeply out of the chasm, then leans with the wind.
+## The spine, from the lava up: [x, y, z, radius], in the builders' own coordinates (the chasm's middle on x 0; build() adds Endgame.O,
+## so it goes with the rift: written in the world's, it was left smoking on a hillside 154 m west when the rift moved east).
+## Rises steeply out of the chasm, then leans with the wind.
 const SPINE := [
-	[328.5, -16.5, -117.5, 3.5], [329.0, -5.0, -117.5, 4.5], [329.5, 8.0, -117.5, 5.5], [330.5, 22.0, -117.0, 7.0],
-	[333.0, 36.0, -115.5, 9.5], [338.5, 50.0, -112.0, 13.0], [348.0, 63.0, -106.0, 17.0], [363.0, 76.0, -98.0, 21.5],
-	[382.0, 88.0, -88.0, 27.0], [406.0, 99.0, -76.0, 33.0], [432.0, 108.0, -64.0, 39.0],
+	[22.0, -16.5, -74.0, 3.5], [22.5, -5.0, -74.0, 4.5], [23.0, 8.0, -74.0, 5.5], [24.0, 22.0, -73.5, 7.0],
+	[26.5, 36.0, -72.0, 9.5], [32.0, 50.0, -68.5, 13.0], [41.5, 63.0, -62.5, 17.0], [56.5, 76.0, -54.5, 21.5],
+	[75.5, 88.0, -44.5, 27.0], [99.5, 99.0, -32.5, 33.0], [125.5, 108.0, -20.5, 39.0],
 ]
-## Seen to here (m), from the column's middle (its box's centre, ~(387, 67, -77)). FadeGuard pushes every range out
+## Seen to here (m), from the column's middle (its box's centre, ~(545, 67, -34)). FadeGuard pushes every range out
 ## x1.5, so it goes at 285 m and is gone at 325: Lastlight (150 m), the Bellfall and the Anchorholds' way (~200 m) see
 ## it, Hearthward and its country (340 m and more) do not.
 ## And only from the rift's own side of the east March Wall (camera x, m: gone west of the first, whole east of the second). The
-## column leans east-south-east, so from the Lanternless Moor (x 160-240, 200 m off: inside SEEN) it was seen end-on with its foot
-## behind the moor's rise: not a column but a dark blurred mass hung in the sky (the visual audit of 14 Dec, item 15; the same
-## reading Luke gave it from Hearthward's country on 16 Nov).
+## column leans east-south-east, so from the Lanternless Moor (x 160-240) it is seen end-on with its foot behind the moor's rise: not a
+## column but a dark blurred mass hung in the sky (the visual audit of 14 Dec, item 15; the same reading Luke gave it from
+## Hearthward's country on 16 Nov). The rift where it stands now is 310 m from the moor, so little of it would reach there anyway.
 const SEEN_WEST := Vector2(205.0, 245.0)
 const SEEN := 190.0
 const SEEN_FADE := 40.0
@@ -33,6 +36,7 @@ static func build(host: Node3D) -> void:
 	var root := Node3D.new()
 	root.name = "RiftPlume"
 	root.add_to_group(Groups.CULL_SKIP)
+	root.position = Endgame.O
 	host.add_child(root)
 	for k in SHELLS.size():
 		var s: Array = SHELLS[k]
