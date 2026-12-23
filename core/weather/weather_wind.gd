@@ -4,8 +4,10 @@ extends Node
 ## frame, EASED, so nothing steps and nothing pops when the weather changes:
 ##   wind_dir         eased by angle (about 3 s), so a veering wind turns the whole field smoothly
 ##   wind_strength    0 calm .. 1 gale: rises with a 1.6 s time constant, falls with 3 s (a gust arrives faster than it leaves)
-##   wind_gust        x = the gust field's travel in metres, INTEGRATED here from the eased speed (so the waves never jump when the
-##                    speed changes); y = the speed now. The foliage reads dot(pos, wind_dir) - x.
+##   wind_gust        y = the gusts' travel in metres, INTEGRATED here from the eased speed (so nothing jumps when the speed changes):
+##                    the clock a limb or a blade swings by; x = the same for the waves that run over the land, whose phase is
+##                    dot(pos, wind_dir) - x: as the wind veers it takes up what the turn adds at the camera (metres from the map's
+##                    middle x the turn: at 600 m a slow veer ran the waves upwind, a storm's threw them at 19 m/s).
 ##   wind_turbulence  0..1, eased
 ##   wx_shear         0..1, eased (a hard crest running down the wind)
 ## Also publishes the eased values in WxState (dir, strength) for the particles, the fires and the cloth. A global is written only on a frame
@@ -20,6 +22,7 @@ var _str := 0.2
 var _turb := 0.1
 var _shear := 0.0
 var _clock := 0.0
+var _veer := 0.0                           ## what the wind's turns have added to a wave's phase at the camera (m)
 var _sent_dir := Vector2(9.0, 9.0)
 var _sent_str := -1.0
 var _sent_turb := -1.0
@@ -49,6 +52,9 @@ func _process(delta: float) -> void:
 	var speed := 2.4 * (0.6 + 2.0 * _str) * (1.0 + 0.5 * _shear)
 	_clock = fposmod(_clock + speed * delta, 100000.0)
 	var dir := Vector2(cos(_ang), sin(_ang))
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		_veer += Vector2(cam.global_position.x, cam.global_position.z).dot(dir - WxState.dir)
 	WxState.dir = dir
 	WxState.strength = _str
 	WxState.turbulence = _turb
@@ -64,7 +70,7 @@ func _process(delta: float) -> void:
 	if absf(_shear - _sent_shear) > 1e-5:
 		_sent_shear = _shear
 		RenderingServer.global_shader_parameter_set("wx_shear", _shear)
-	RenderingServer.global_shader_parameter_set("wind_gust", Vector2(_clock, speed))
+	RenderingServer.global_shader_parameter_set("wind_gust", Vector2(_clock + _veer, _clock))
 
 
 func _exit_tree() -> void:
@@ -73,4 +79,4 @@ func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("wind_strength", 0.2)
 	RenderingServer.global_shader_parameter_set("wind_turbulence", 0.1)
 	RenderingServer.global_shader_parameter_set("wx_shear", 0.0)
-	RenderingServer.global_shader_parameter_set("wind_gust", Vector2(0.0, 2.4))
+	RenderingServer.global_shader_parameter_set("wind_gust", Vector2.ZERO)

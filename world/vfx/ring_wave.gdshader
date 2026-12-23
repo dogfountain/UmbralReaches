@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Expanding shockwave ring on a flat quad (Nova, double jump, ward plant, lance impact).
 // progress 0→1 drives radius and fade per instance, so one material serves every ring.
 
@@ -27,4 +28,5 @@ void fragment() {
 	// three metres before the camera
 	float lens = smoothstep(2.0, 6.0, -VERTEX.z);
 	ALPHA = clamp((ring + disc) * fade * lens, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/weather/wind.gdshaderinc"
 // Crossed fire card. Always draws from both sides so a glance does not eat the flame.
 // Unshaded + additive: the colour is ALBEDO * ALPHA. (Until r29 only EMISSION was written, so
@@ -44,4 +45,5 @@ void fragment() {
 	col = mix(col, fire_hot, smoothstep(0.3, 0.85, core));
 	ALBEDO = col * intensity;
 	ALPHA = clamp(body * 1.3, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

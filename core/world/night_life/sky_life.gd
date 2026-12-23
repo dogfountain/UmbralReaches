@@ -1,6 +1,6 @@
 extends Node
-## THE LIVING SKY (the vortex sky shader's new terms, world/sky/vortex.gdshader). Set once or twice a second, nothing per
-## frame:
+## THE LIVING SKY (the vortex sky shader's new terms, world/sky/vortex.gdshader). Set once or twice a second; per frame only the
+## cloud deck's drift (one global):
 ##   MOON PHASE      eight nights to a cycle, tied to the saved night count (Days.current()): night 0 is a full moon, then it
 ##                   wanes to a new moon on night 4 and waxes again. The disc is drawn as a lit sphere (the terminator by
 ##                   a dot product) and the moon's light scales with it (0.6 of the full at a new moon): the dark nights
@@ -40,6 +40,7 @@ var _tex: ImageTexture
 var _tick := 0.0
 var _cloud := 0.0
 var _cloud_goal := 0.0
+var _cloud_off := Vector2.ZERO            ## how far the deck has drifted, down the wind
 var _weather: Variant
 var _fire := PackedVector4Array()
 var _night := -1
@@ -64,6 +65,9 @@ func _process(delta: float) -> void:
 	if _mat == null:
 		return
 	_clock += delta
+	if Reg.enabled:
+		_cloud_off += WxState.dir * 0.0043 * (1.0 + 4.0 * float(Reg.fx.windstorm)) * delta       # a gale scuds the cloud
+		_g("cloud_off", _cloud_off)
 	_tick -= delta
 	if _tick > 0.0:
 		_cloud = lerpf(_cloud, _cloud_goal, 1.0 - exp(-0.15 * delta))
@@ -112,7 +116,6 @@ func _process(delta: float) -> void:
 	# 0.8 against a clear night's 0.2) never reached the sky's own deck
 	deck = maxf(deck, (float(WxState.light.get("cloud_cover", 0.2)) - 0.2) / 0.8)
 	_cloud_goal = clampf(maxf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), deck), 0.0, 1.0)
-	_g("cloud_speed", 1.0 + 4.0 * float(Reg.fx.windstorm))
 	_g("cloud_cover", _cloud)
 	_fires()
 

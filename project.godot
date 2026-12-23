@@ -55,6 +55,7 @@ brazier="Every Brazier. Lookup with Groups.BRAZIER (Travel reads lit fires from 
 3d_physics/layer_3="hurtbox"
 3d_physics/layer_4="interact"
 3d_physics/layer_5="props"
+3d_physics/layer_6="solid"
 
 [physics]
 
@@ -168,9 +169,9 @@ sky_dawn={
 "type": "float",
 "value": 0.0
 }
-sky_cloud_speed={
-"type": "float",
-"value": 1.0
+sky_cloud_off={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 sky_cloud_cover={
 "type": "float",
@@ -246,7 +247,7 @@ cover_q={
 }
 cover_light={
 "type": "vec4",
-"value": Vector4(0, 0, 0, 0)
+"value": Vector4(1, 1, 0, 1)
 }
 cover_eye={
 "type": "vec3",
@@ -286,7 +287,7 @@ wind_strength={
 }
 wind_gust={
 "type": "vec2",
-"value": Vector2(0, 2.4)
+"value": Vector2(0, 0)
 }
 wind_turbulence={
 "type": "float",
@@ -295,6 +296,10 @@ wind_turbulence={
 wx_shear={
 "type": "float",
 "value": 0.0
+}
+wx_haze={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 frost={
 "type": "float",

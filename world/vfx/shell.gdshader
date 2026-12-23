@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Expanding energy dome (Nova burst, Lance blast, rift-step arrival, bolt impact). Bright at the
 // silhouette, rippled by scrolling noise, fades as it grows.
 // r36: soft where it meets the world. The dome used to cut the ground and walls with a hard line;
@@ -38,4 +39,5 @@ void fragment() {
 	float m = ((fres * 1.6 + rip * 0.25 * fres) * s + ring * (0.6 + 0.4 * rip)) * fade;
 	ALBEDO = color * m;
 	ALPHA = clamp(m * smoothstep(0.8, 3.0, -VERTEX.z) * (1.0 - 0.8 * cam_in), 0.0, 1.0);     // a dome swelling past the lens fades, not a white sheet
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

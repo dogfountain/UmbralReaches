@@ -3,6 +3,7 @@ shader_type spatial;
 // Cheap enough for hundreds in one MultiMesh; emission tuned under the 1.15 glow threshold
 // for most of the body so only the hot core blooms.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 
 uniform vec3 core = vec3(2.4, 1.5, 0.7);
 uniform vec3 outer = vec3(1.0, 0.32, 0.06);
@@ -45,4 +46,5 @@ void fragment() {
 	float flick = 0.85 + 0.15 * sin(TIME * 23.0 + seed * 91.0);
 	ALBEDO = (outer * body + core * hot) * flick * far_fade;
 	ALPHA = body;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

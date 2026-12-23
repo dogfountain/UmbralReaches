@@ -55,9 +55,7 @@ global uniform float sky_aurora;
 global uniform float sky_dawn;
 #define dawn sky_dawn
 //           // the grey before the morning, low in the east (the last tenth of the night)
-global uniform float sky_cloud_speed;
-#define cloud_speed sky_cloud_speed
-//      // a gale scuds the cloud
+global uniform vec2 sky_cloud_off;       // how far the cloud deck has drifted, SUMMED by sky_life.gd (time x speed jumped the whole deck at every change of speed)
 global uniform float sky_cloud_cover;
 #define cloud_cover sky_cloud_cover
 //    // 0 clear .. 1 a deck of cloud (the weather's fronts raise it)
@@ -120,7 +118,7 @@ vec4 cloud_layer(vec3 d, vec3 col) {
     if (cloud_cover < 0.01 || d.y < 0.02) {
         return vec4(col, 1.0);
     }
-    vec2 p = d.xz / (d.y + 0.3) * 1.5 + vec2(sky_time * 0.004, sky_time * 0.0017) * cloud_speed;
+    vec2 p = d.xz / (d.y + 0.3) * 1.5 - sky_cloud_off;
     float c = fbm(p * 1.4) * 0.7 + fbm(p * 3.1 + 7.0) * 0.3;
     float edge = 1.0 - cloud_cover * 0.85;
     float m = smoothstep(edge, edge + 0.22, c) * smoothstep(0.02, 0.22, d.y);
@@ -237,9 +235,12 @@ void sky() {
             float ghosts = exp(-dm * dm * 720.0) * 0.6;
             // the moon and its flare toned down about 30 % (Luke, 7 Nov: the moon read too bright), with its light
             // and halved twice more (the moon's glow washed the sky pale and the land with it)
-            col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 + corona * 0.075 * bright) * moon_glow;
-            col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow;
-            col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow;
+            // behind the cloud, as the stars are (HALF_RES_COLOR.a: 1 clear .. 0.1 the thick of a deck): the disc and its rays go
+            // out, a third of the halo stays, the cloud's glow where the moon is
+            float clear = smoothstep(0.1, 1.0, HALF_RES_COLOR.a);
+            col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 * clear + corona * 0.075 * bright * mix(0.3, 1.0, clear)) * moon_glow;
+            col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow * clear;
+            col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow * mix(0.3, 1.0, clear);
         }
         // the constellations: baked once into an equirect texture (a texture fetch per sky pixel, nothing computed)
         vec2 cuv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);

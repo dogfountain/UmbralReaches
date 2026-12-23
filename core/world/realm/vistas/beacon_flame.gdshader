@@ -6,6 +6,7 @@
 // threshold: a beacon is the brightest fire on the land, but it must not turn into a fog bank (umbral-donts).
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/world/realm/far_fog.gdshaderinc"
 
 uniform float energy = 1.0;          // 0 cold .. 1 burning (beacon_fire.gd eases it; a flare goes over 1)
@@ -80,4 +81,5 @@ void fragment() {
 		ALBEDO = c * a * (0.75 + 0.45 * core) * energy * mix(1.0, 0.8, v_far) * v_near * v_fog;
 		ALPHA = 1.0;
 	}
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

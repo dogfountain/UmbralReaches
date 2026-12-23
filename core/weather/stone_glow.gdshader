@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // A fallen star's stone still hot in its crater (weather_litter.gd crater(): the overlay on the dark basalt rock). Glowing cracks in the
 // stone's own space, brightest low down where it sits in the burnt ground, cooling with `heat` (1 -> 0 over the stone's minute,
 // a tween). It adds light only: the rock under it stays the world's dark stone.
@@ -27,4 +28,5 @@ void fragment() {
 	float h = heat * heat;
 	vec3 hot = mix(vec3(0.9, 0.18, 0.03), vec3(1.0, 0.55, 0.16), h);   // deep red cooling from orange
 	ALBEDO = hot * (crack * (0.35 + 0.65 * low) + 0.06 * low) * h * pulse * 1.4;
+	ALBEDO *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }
