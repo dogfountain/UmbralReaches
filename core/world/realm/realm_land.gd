@@ -140,6 +140,7 @@ static func build(root: Node) -> void:
 	var t3 := Time.get_ticks_msec()
 	var pools := _pools(zone, md.p)
 	_bounds(zone)
+	load("res://core/world/realm/pit_face.gd").build(zone, height_at)      # the Ossuary quarry's worked face over the raw cells of its cut
 	if old_mi != null:
 		old_mi.queue_free()
 	if old_body != null:
