@@ -20,6 +20,8 @@ const SOURCES := ["res://core/world/realm/realm_land.gd", "res://core/world/real
 const STEP := 4.0
 const CELL := 64.0
 const SPACING := 3.5
+const BAND := [-2.8, -1.5, 0.0, 1.5, 2.8]   ## m along the shore: a wet patch's columns
+const BANK := 0.8                        ## m: the ground 1 m inland higher than this over the water is a bank's wall, not a shore
 const MAX_POINTS := 2400                ## (the old valley's shores are in the scan since 30 Nov: room for them)
 
 static var stones_at := PackedVector2Array()      ## where the shore stones stand (they have no body: the wayside's boats are drawn up clear of them)
@@ -73,7 +75,7 @@ func _scan() -> Array:
 							var key := Vector2i(floori(r.x / SPACING), floori(r.y / SPACING))
 							# (the old valley too: 30 Nov, the assets audit: it was skipped whole, so the river and the fen round Hearthward,
 							# which the player sees first, had no stones or wet band; the towns' own banks are left as built)
-							if not taken.has(key) and not WK.in_town(r, 2.0) and RealmLayout.path_dist(r) > 2.5 and not WK.site_hit(Rect2(r - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), 0.5):
+							if not taken.has(key) and not WK.in_town(r, 2.0) and RealmLayout.path_dist(r) > 2.5 and WK.h(r.x + d.x, r.y + d.y) - Land.water_y_at(r.x - d.x, r.y - d.y) <= BANK and not WK.site_hit(Rect2(r - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), 0.5):
 								taken[key] = true
 								out.append([r + d * 0.3, -d])
 							break
@@ -132,19 +134,19 @@ func _run(root: Node) -> void:
 				var s := 0.7 + 0.05 * float(hv % 9)
 				stones.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * 0.8, s)), Vector3(q.x, WK.h(q.x, q.y) - 0.1 * s, q.y)))
 				stones_at.append(q)
-			# the wet patch: 2.6 x 1.8 m as a 3 x 3 grid on the ground (a convex bank no longer cuts through its middle), opaque at its
-			# middle and clear at its rim (the patches 3.5 m apart overlap softly instead of doubling the dark). (30 Nov, the assets audit)
+			# the wet patch: 5.6 x 1.8 m as a 5 x 3 grid on the ground (a convex bank no longer cuts through its middle), opaque along its
+			# middle line and clear at its rim. Long enough to run into the next one, 3.5 to 5 m on: a band, not a row of spots.
 			var t := Vector2(-o.y, o.x)
 			var i0 := v.size()
 			for gj in 3:
-				for gi in 3:
-					var cp := p + t * (1.3 * float(gi - 1)) + o * (0.9 * float(gj - 1))
+				for gi in 5:
+					var cp := p + t * float(BAND[gi]) + o * (0.9 * float(gj - 1))
 					v.append(Vector3(cp.x, WK.h(cp.x, cp.y) + 0.035, cp.y))
-					vc.append(Color(1.0, 1.0, 1.0, 1.0 if (gi == 1 and gj == 1) else 0.0))
+					vc.append(Color(1.0, 1.0, 1.0, 1.0 if (gj == 1 and gi > 0 and gi < 4) else 0.0))
 			for gj in 2:
-				for gi in 2:
-					var a := i0 + gj * 3 + gi
-					idx.append_array([a, a + 1, a + 4, a, a + 4, a + 3])
+				for gi in 4:
+					var a := i0 + gj * 5 + gi
+					idx.append_array([a, a + 1, a + 6, a, a + 6, a + 5])
 		var cx := (float(key.x) + 0.5) * CELL
 		var cz := (float(key.y) + 0.5) * CELL
 		var origin := Vector3(cx, 0.0, cz)
