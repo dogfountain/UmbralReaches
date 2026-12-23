@@ -294,6 +294,7 @@ static func shell_node(host: Node3D, c: Vector3, arrays: Array, nm: String) -> M
 	mi.name = nm
 	mi.mesh = m
 	mi.position = c
+	mi.set_meta(&"shell_arrays", arrays)     # (flora_clear.gd takes a felled crown out of it without reading the mesh back)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_begin = StreamingQuality.canopy_begin()
 	mi.visibility_range_begin_margin = 30.0
