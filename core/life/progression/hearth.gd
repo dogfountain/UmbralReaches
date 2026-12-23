@@ -464,7 +464,7 @@ func tithe(id: String, at_home_fire: bool) -> String:
 		var h := hs()
 		h["ward"] = true
 		h["ward_night"] = Days.current()
-		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night turns at your next camp.")
+		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night turns at your next camp." + HearthDB.past_height(HearthDB.WARD_FX, DB.live))
 	_refresh()
 	Travel.save_next()
 	return ""
@@ -665,6 +665,8 @@ func hang_bells() -> String:
 # --- events -------------------------------------------------------------------------------------------
 
 func _on_killed(e: Node) -> void:
+	if is_instance_valid(e) and e.has_meta(&"summoned_by"):
+		return                                     # a summoned add teaches nothing and leaves no pinch, as it pays no ash and no loot (rewards.gd, gear_runtime.gd)
 	var src := GearRuntime.source_of(e if is_instance_valid(e) else null)   # r33: XP by the foe
 	if src != "boss":
 		give_memory(LevelDB.xp_for(src), src)

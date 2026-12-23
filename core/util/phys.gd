@@ -12,6 +12,7 @@ extends RefCounted
 ##   Phys.try_space(node)          the same, quiet: for code that keeps an answer for outside the window
 ##   await Phys.window(tree)       a coroutine resumes inside the window (at once when already there)
 ##   await Phys.frame(tree)        the next frame, then inside the window (a build step that lets the screen draw)
+##   Phys.floor_under(node, at)    the floor, deck or prop under a point, foes looked through ({} for none)
 ##   Phys.at_tick(method)          in place of a direct call: now when a query may run, else on the next physics frame
 ##   Phys.deferred(method)         in place of call_deferred: deferred, into the physics window
 ##   Phys.timer(tree, s)           a SceneTree timer that fires inside the window
@@ -60,6 +61,23 @@ static func try_space(n: Node) -> PhysicsDirectSpaceState3D:
 		return null
 	var w := world_of(n)
 	return w.direct_space_state if w != null else null
+
+
+## The surface under `at` (from `up` above it to `down` below, floors, decks and props), looking through any foe: where loot
+## lies, where a burst's fire burns. The ray's own answer; {} outside the physics window or over a drop.
+static func floor_under(n: Node, at: Vector3, up := 0.6, down := 3.5) -> Dictionary:
+	var sp := try_space(n)
+	if sp == null:
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * down, Layers.WORLD | Layers.PROPS)
+	var skip: Array[RID] = []
+	for i in 6:
+		var hit := sp.intersect_ray(q)
+		if hit.is_empty() or not (hit.collider as Node).is_in_group(Groups.ENEMY):
+			return hit
+		skip.append(hit.rid)
+		q.exclude = skip
+	return {}
 
 
 static var _traced := {}

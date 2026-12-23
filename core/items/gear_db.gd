@@ -297,6 +297,8 @@ static func affix_tier(a: Array) -> int:
 	if is_zero_approx(span):
 		return TIERS
 	var f := clampf((float(a[1]) - float(r[0])) / span, 0.0, 1.0)
+	if float(r[0]) < 0.0:
+		f = 1.0 - f                        # a "sooner" / "slower" line is stored as a cut, its best roll first
 	return clampi(int(f * float(TIERS)) + 1, 1, TIERS)
 
 

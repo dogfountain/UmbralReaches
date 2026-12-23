@@ -99,6 +99,17 @@ const TITHES: Array[Dictionary] = [
 const WARD_FX := {"gloom_add": 15.0, "dark_mult": 0.92, "ward_life": 2.0}
 
 
+## What a buyer of `fx` should hear when the wanderer is already at an end of the Gloom (kindling.gd refresh(): what is
+## bought past the cap turns into Wounds, past the floor into a fire's relief); "" while it all counts. `live`: UpgradeDB.live.
+static func past_height(fx: Dictionary, live: Dictionary) -> String:
+	var out := ""
+	if float(fx.get("gloom_add", 0.0)) > 0.0 and bool(live.get("gloom_full", false)):
+		out += " You hold all the Gloom you can: this goes to your Wounds, one for every two."
+	if float(fx.get("dark_mult", 1.0)) < 1.0 and bool(live.get("dark_full", false)):
+		out += " The dark gathers on you as slowly as it will: this makes a fire's relief stronger instead."
+	return out
+
+
 static func tithe(id: String) -> Dictionary:
 	for t: Dictionary in TITHES:
 		if t.id == id:

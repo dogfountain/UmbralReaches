@@ -32,6 +32,9 @@ static func _worn_uids() -> Dictionary:
 const COST_NOTE := {"ember_shard": 6, "relic_fragment": 14}
 
 
+const NO_LEGEND := "No one will price a legend."
+
+
 ## A piece worth a second thought: named, or Hallowed and better. Selling it asks once.
 static func asks(p: Dictionary) -> bool:
 	return String(p.get("named", "")) != "" or int(p.get("rarity", 0)) >= 2
@@ -55,9 +58,10 @@ static func sell_rows() -> Array:
 	for p: Dictionary in bag:
 		if worn.has(int(p.get("uid", -1))):
 			continue
+		var legend := GearStats.only_legend(p)
 		out.append({"id": "gear:%d" % int(p.uid), "name": String(p.get("name", "gear")), "piece": p, "quality": int(p.get("rarity", 0)),
 			"text": "%s %s, item level %d." % [LootDB.quality_name(int(p.get("rarity", 0))), String(GearDB.SLOT_NAMES.get(String(p.slot), "")), GearDB.item_level(p)],
-			"price": LootDB.sell_price_piece(p), "left": -1, "group": "Gear", "ask": asks(p), "ok": true, "why": "", "sub": "ilvl %d" % GearDB.item_level(p)})
+			"price": 0 if legend else LootDB.sell_price_piece(p), "left": -1, "group": "Gear", "ask": asks(p) and not legend, "ok": not legend, "why": NO_LEGEND if legend else "", "sub": "ilvl %d" % GearDB.item_level(p)})
 	for id: String in LootDB.SELL_ITEM:
 		var n := Travel.count(id)
 		if n <= 0:
@@ -81,8 +85,8 @@ static func sell(row_id: String) -> Dictionary:
 			return {"ok": false, "say": "That is not in the satchel."}
 		if _worn_uids().has(uid):
 			return {"ok": false, "say": "Take it off first."}
-		if String(p.get("legend", "")) != "":
-			return {"ok": false, "say": "No one will price a legend."}      # (salvage()'s rule: the fire refused one and any trader took it)
+		if GearStats.only_legend(p):
+			return {"ok": false, "say": NO_LEGEND}      # (salvage()'s rule: the fire refused one and any trader took it)
 		price = LootDB.sell_price_piece(p)
 		(st.bag as Array).erase(p)
 		entry = {"kind": "gear", "piece": p, "price": price}

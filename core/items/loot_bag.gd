@@ -29,10 +29,7 @@ var _motes: GPUParticles3D
 const LIVE_CAP := 24                  ## bags on the ground at once: past it the oldest is poured into the satchel
 const NAP_R := 60.0                   ## farther than this from the wanderer a bag sleeps (no particles, no _process)
 const NAP_CHECK_S := 0.5
-var kept := false:             ## the last save wrote this bag: while the game closes it is not poured (Continue lays it back)
-	set(v):
-		kept = v
-		set_meta("pinned", v)         # the live cap leaves a saved bag alone
+var kept := false              ## the last save wrote this bag: while the game or the run closes it is not poured (Continue lays it back)
 
 
 func _ready() -> void:
@@ -96,6 +93,8 @@ func _nap_check() -> void:
 
 ## Over LIVE_CAP, the oldest bags are poured into the satchel (_exit_tree stores what is left, and says so).
 ## (30 Nov: "oldest" was group order, not age, when bags had different parents; instance ids rise with creation.)
+## Saved bags count: every kill saves within seconds, so with them left out the cap was never reached. One that is poured
+## leaves the save's record too (_sync_record).
 func _cap_live() -> void:
 	var live: Array[Node] = []
 	for n: Node in get_tree().get_nodes_in_group("loot_bag"):
@@ -282,8 +281,8 @@ func _finish() -> void:
 
 
 func _exit_tree() -> void:
-	if kept and Travel.leaving:
-		return                                       # the save holds this bag: pouring it too would grant it twice
+	if kept and (Travel.leaving or Travel.forced_title):
+		return                                       # the save holds this bag (a quit, or back to the title): pouring it too would grant it twice, and a full satchel would burn a piece of it
 	if not entries.is_empty():
 		# not culled = the night is going with the bag (a quit, a rebuild): no pickup motes or level rings, as the scene being
 		# torn down refuses their nodes and each refused GPUParticles3D / ring leaked its RIDs past the renderer (W46)
