@@ -40,9 +40,10 @@ def _fbm(p, octaves=3):
 
 
 def hero_mass(name, blocks, voxel=0.45, cuts=(), disp=1.0, freq=0.09, seed=1, keep=(), calm=None, strata=2.6, strata_amp=0.55,
-              joints=0.4):
+              joints=0.4, reskin=0.0):
     """The landmark's fused rock, its skin shaped (see the module notes). `strata`: the mean bed thickness (m), `strata_amp` the
-    ledge's reach (m); `joints` the vertical joints' depth. Returns the object (the skin before the fine relief)."""
+    ledge's reach (m); `joints` the vertical joints' depth; `reskin` > 0 remeshes the shaped skin at that voxel (m), where a lip
+    pushed past its own back would otherwise leave faces seen from inside. Returns the object (the skin before the fine relief)."""
     t0 = time.time()
     ob = R.blocks_obj(name, blocks)
     rm = ob.modifiers.new("vox", 'REMESH')
@@ -110,6 +111,12 @@ def hero_mass(name, blocks, voxel=0.45, cuts=(), disp=1.0, freq=0.09, seed=1, ke
         v.co += m
     bm.to_mesh(ob.data)
     bm.free()
+    if reskin > 0.0:
+        rm = ob.modifiers.new("vox3", 'REMESH')
+        rm.mode = 'VOXEL'
+        rm.voxel_size = reskin
+        rm.use_smooth_shade = True
+        R._apply(ob, rm)
     for poly in ob.data.polygons:
         poly.use_smooth = True
     print("HERO %s mass: %d verts, %d faces in %.1f s" % (name, len(ob.data.vertices), len(ob.data.polygons), time.time() - t0))
