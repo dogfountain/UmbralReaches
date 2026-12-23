@@ -18,6 +18,8 @@ extends RefCounted
 ##               between each, then onto the crest
 ##   the crest   a walk along the top from x -8.6 to +8.6, 3.5 m wide and humped (30 m at the middle, 29 at its ends); the highest point
 ##               a flat block 2 x 2 m (the tablet stands there: CREST_TOP); at the east end a hollow for the chest (CHEST: its floor 29.39)
+##   the foot    the first landing (STAIR_FOOT) is level with the arch's middle; the downs fall 2 m to it, so a kit flight (_foot) comes
+##               down from its north edge to the turf, on a pier of the same stone
 ##   collision   `moonbridge-colonly`: the stair, the landings, the crest walk (all walkable); `Arch-colonly`: the rock (coarse)
 ## THE RING MODEL art/models/landmarks/moonbridge_ring.glb: origin at the ring's middle (the beam lands here: it is placed at local
 ##   (0, 0, t) of the arch, t about 13 m south, computed from the beam's slope), nine standing stones on a circle of radius 6.2 m, 3.2-4.6 m
@@ -35,6 +37,7 @@ const BEAM := "res://core/world/realm/landmarks/moon_beam.gdshader"
 const APERTURE := Vector3(0.0, 21.0, 0.0)
 const CREST_TOP := Vector3(0.0, 31.2, 0.0)           ## the tablet on the highest block
 const CHEST := Vector3(5.5, 29.39, 0.6)          ## the hollow's floor (tools/blender/landmark_moonbridge.py prints it: the crest is humped)
+const STAIR_FOOT := Rect2(-22.4, -7.7, 2.5, 2.0)      ## the stair's first landing (x, z), its top at y 0.12
 const MOON_DIR := Vector3(0.0, -0.85, 0.52)          ## the beam's way: down and south (the moon keeps this key: it does not follow the sky)
 const SILVER := Color(0.62, 0.56, 1.0)
 const ROCK_ATLAS := "res://art/models/landmarks/moonbridge_rock"      ## the arch's baked atlas (_n.png, _m.png)
@@ -57,7 +60,9 @@ func _run(root: Node) -> void:
 	ring.y = maxf(WK.h(ring.x, ring.z), g - 1.5) + 0.15
 	# (1 Dec, the tour: the ring's flat paved disc, 7 m round, stood on the crest's slope, its downhill slabs hung over the grass with
 	# the sky under them) the ground under the disc is levelled to its foot (the stamp cuts and fills a terrace, easing out round it)
-	WorldLanes.register_terrace("moonbridge_ring_pad", Vector2(ring.x, ring.z), 7.6, ring.y + 0.03)
+	# (its flags lie tilted, their tops 0 to 0.15 over the model's zero: a pad at 0.03 stood through half of them. The stamp cuts 5 cm
+	# under the terrace, so the grass ends 12 cm under the zero, in the flags' own thickness)
+	WorldLanes.register_terrace("moonbridge_ring_pad", Vector2(ring.x, ring.z), 7.6, ring.y - 0.07)
 
 	var k := WK.new()
 	k.setup(root, "MoonbridgeRing", 4301)
@@ -85,8 +90,24 @@ func _run(root: Node) -> void:
 		tab.position = xf * CREST_TOP
 		host.add_child(tab)
 		k.chest("moonbridge_crest_chest", "iron", xf * CHEST, PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 1})
+		_foot(k, xf)
 	k.commit(0.0)
 	print("WONDER moonbridge: arch %s, ring %s, beam %.1f m" % [base, ring, drop])
+
+
+## The stair's way up from the turf: a pier under the first landing (the rock under it stops short of its outer half) and a straight
+## flight down from its north edge, the visitors' side.
+func _foot(k: WK, xf: Transform3D) -> void:
+	var top := xf.origin.y + 0.12
+	var c := STAIR_FOOT.get_center()
+	var x := xf.origin.x + c.x
+	var edge := xf.origin.z + STAIR_FOOT.position.y
+	var lo := WK.h(x, edge - 4.4)
+	for q: Vector2 in [Vector2(-1.3, 0.0), Vector2(1.3, 0.0), Vector2(-1.3, -2.0), Vector2(-1.3, -4.4)]:
+		lo = minf(lo, WK.h(x + q.x, edge + q.y))
+	k.kit.box(WK.HEWN, Vector3(x, (lo - 0.6 + top - 0.3) * 0.5, xf.origin.z + c.y), Vector3(STAIR_FOOT.size.x - 0.1, top - 0.3 - lo + 0.6, STAIR_FOOT.size.y - 0.1))
+	var foot := Vector3(x, WK.h(x, edge - 4.4), edge - 4.4)
+	k.kit.stairs(WK.HEWN, foot, Vector3(x, top, edge), STAIR_FOOT.size.x - 0.2, ceili((top - foot.y) / WK.RISER), lo - 0.6)
 
 
 ## The shaft: two crossed cards along the beam from above the arch to the ring, the lit ground where it lands, a soft spot.

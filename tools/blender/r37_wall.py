@@ -14,7 +14,8 @@ centred on the line of the wall.
   TowerRuin  the same tower broken
   Gatehouse  twin drum towers, a deep pointed passage of voussoirs and ribs, a portcullis in its slot, a machicolated
              gallery over the arch, a crest
-  BreachStub the standing end of a breach (the gap end is +x): the wall stepping down through its core to rubble
+  BreachStub the standing end of a breach (the gap end is +x): the wall stepping down through its core to rubble. On sloping ground the
+             game takes BreachStubBare (no fallen blocks) and lays BreachHeapOut / BreachHeapIn (the same blocks) on the land
   Rubble     a tumbled fan of ashlar, merlons and corbels
   WallStair  Weirford's stair up the wall's face to the landing of WallSeg_D (the top at x = 0, descending to +x)
   WallShed   a timber lean-to against the wall's foot
@@ -353,7 +354,8 @@ def tower(name, ruin, seed, mats):
         pointed_door(b, 0.0, y_door, 1.6, 1.5, T, seed + 12, depth=0.5, steps=False)
         for i in range(4):
             top = y_door - 0.72 * (i + 1) + 0.72
-            b.box((0.0, (top - 1.0) / 2, 0.16 + 0.35 + i * 0.62), (2.3, top + 1.0, 0.62), "stone", uv=1.4, tint=T["pale"], jit=0.01, cuts=0)
+            # footed 3 m down, as the tower is (4.1): the steps reach 2 m past its footing, and on a slope their feet hung over the turf
+            b.box((0.0, (top - 3.0) / 2, 0.16 + 0.35 + i * 0.62), (2.3, top + 3.0, 0.62), "stone", uv=1.4, tint=T["pale"], jit=0.01, cuts=0)
     grouped(b, ground_door, math.pi, (0.0, 0.0, cz - hz0))
     return b.finish()
 
@@ -375,10 +377,16 @@ def broken_top(b, cz, H, seed, T):
 # the breach
 # =================================================================================================
 
-def stub(mats):
+def stub(mats, part="BreachStub"):
     T = tints()
-    b = W("BreachStub", mats, 700)
+    b = W(part, mats, 700)
     seed = 700
+    if part == "BreachHeapOut":
+        heap(b, 3.4, 3.1, 14, 3.1, 1.25, seed + 40, T)
+        return b.finish()
+    if part == "BreachHeapIn":
+        heap(b, 3.0, -2.7, 7, 2.0, 0.9, seed + 41, T)
+        return b.finish()
     r = rng(seed)
     x0 = -3.2
     # the standing end: full wall at x0, then stepping down through its core to the foundation at the gap end (+x)
@@ -401,8 +409,9 @@ def stub(mats):
         prof = [(zi, ty), (zo, ty), (zo - r.uniform(0.2, 0.7), ty + r.uniform(0.25, 0.6)), (zi + r.uniform(0.3, 0.8), ty + r.uniform(0.2, 0.7))]
         b.prism_x(prof, xa, xb, "stone", uv=1.0, tint=T["core"], jit=0.12, seed=seed + 30 + i, xstep=0.6, dens=0.6)
     # loose stones on the steps, the collapsed outer facing
-    heap(b, 3.4, 3.1, 14, 3.1, 1.25, seed + 40, T)
-    heap(b, 3.0, -2.7, 7, 2.0, 0.9, seed + 41, T)
+    if part == "BreachStub":
+        heap(b, 3.4, 3.1, 14, 3.1, 1.25, seed + 40, T)
+        heap(b, 3.0, -2.7, 7, 2.0, 0.9, seed + 41, T)
     # the arrow loop in the standing part
     loop(b, -1.9, 3.9, T, seed)
     return b.finish()
@@ -456,7 +465,8 @@ def build(mats, objs, DATA, preview_dir=""):
         objs.append(bay("WallSeg_" + kind, kind, seed, mats))
     objs.append(tower("Tower", False, 400, mats))
     objs.append(tower("TowerRuin", True, 500, mats))
-    objs.append(stub(mats))
+    for part in ("BreachStub", "BreachStubBare", "BreachHeapOut", "BreachHeapIn"):
+        objs.append(stub(mats, part))
     objs.append(rubble(mats))
     objs.extend(far(mats))
     import r37_wall_gate as G
@@ -497,7 +507,7 @@ def build(mats, objs, DATA, preview_dir=""):
 
 def previews(objs, out):
     """Stills of the kit laid out in a row: textured and clay, several sides."""
-    order = ["WallSeg_A", "WallSeg_E", "WallSeg_B", "WallSeg_C", "WallSeg_D", "Tower", "TowerRuin", "BreachStub", "Rubble", "Gatehouse", "WallStair", "WallShed"]
+    order = ["WallSeg_A", "WallSeg_E", "WallSeg_B", "WallSeg_C", "WallSeg_D", "Tower", "TowerRuin", "BreachStub", "BreachStubBare", "BreachHeapOut", "BreachHeapIn", "Rubble", "Gatehouse", "WallStair", "WallShed"]
     x = 0.0
     pos = {}
     for name in order:

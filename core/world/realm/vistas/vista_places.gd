@@ -34,7 +34,9 @@ const NEAR_END := 120.0                ## the far mesh takes over here
 const BEACONS := [
 	{"id": "arches", "title": "the Arches Beacon", "at": Vector2(60.0, 357.0), "from": Vector2(120.0, 320.5)},
 	{"id": "fallow", "title": "the Fallow Beacon", "at": Vector2(-189.0, 379.5), "from": Vector2(-223.0, 369.5)},
-	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-402.5, -204.5), "from": Vector2(-360.0, -166.5), "no_surge": true},     # (it stands on the Falling Mountain's flank: no ground for the Gloom's wave)
+	# on the crest of the spur south of the Falling Mountain, 17 m up, 47 of 55 bearings clear from the platform (its old place, (-402.5,
+	# -204.5), went into the mountain's side when the cone was raised: a 17 m bank at the stair's foot and the east shut off)
+	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-386.0, -132.0), "from": Vector2(-374.0, -148.0), "no_surge": true},     # (a narrow crest: no ground for the Gloom's wave)
 ]
 ## Sightlines kept free of trees: [from, toward, reach m, half width at the far end]
 const SIGHTS := [
@@ -52,17 +54,21 @@ const MISTS := [
 	[Vector2(477.0, 228.5), Vector2(70.0, 98.0), 2.4, 0.5],          # the Drowned Nave's basin
 	[Vector2(260.5, 482.5), Vector2(150.0, 110.0), 2.6, 0.42],       # the Southwood's hollows
 	[Vector2(-447.0, 223.5), Vector2(56.0, 150.0), 2.4, 0.4],        # the Kings' Barrows' vale
-	[Vector2(-321.0, -180.5), Vector2(64.0, 56.0), 2.0, 0.38],      # the Empty Plinth's valley head, under the fall
+	[Vector2(-306.0, -180.5), Vector2(64.0, 56.0), 2.0, 0.38],      # the Empty Plinth's valley head, under the fall
 ]
 ## High falls down the Crowns' face: [x, the z it breaks out of the rock, the z it may run to at most, width at the
 ## lip, width at the foot]. The Sorrow is born here: it falls into the Empty Plinth's moss, sinks, and rises again at
 ## its spring (RealmLayout.RIVER's head) south down the valley.
 const FALLS := [
-	[-214.0, -159.0, -112.0, 7.0, 17.0],
+	[-313.0, -235.0, -190.0, 7.0, 17.0],      # down the gully over the plinth's valley head, 37 m to 2 m (it was left in the frame from before the spread, flat on a wood track)
 ]
+## The downs' scarp: where its face is looked for (z; relief_q.gd's line and its wander, spread) and the drop over 2 m that counts as one.
+const SCARP_SCAN := Vector2(345.0, 400.0)
+const SCARP_STEEP := 1.8
 
 static var built := {}                 ## what the last build made (tests, the shots)
 static var _spots := {}                ## beacon id -> {at: Vector3, yaw}
+static var _faces: Array[Dictionary] = []      ## the scarp's rock faces: {p, out, along, w, foot, drop, hgt, style, seed, lean, roll} (reserve)
 
 
 static func off() -> bool:
@@ -91,6 +97,7 @@ static func reserve(root: Node) -> void:
 			var w := lerpf(5.0, float(s[3]), d / reach)
 			Flora.tree_clear.append([a + dir * d, w])
 			d += maxf(5.0, w * 0.8)
+	_plan_scarp()
 
 
 ## The tiling set at the beacon's scale: its stones are geometry, so the set is only their grain (a gentler normal).
@@ -215,9 +222,10 @@ static func _beacon(host: Node3D, b: Dictionary) -> bool:
 	return true
 
 
-## Rock faces on the downs' scarp where it is steep, a talus of boulders at their feet. Off the ways and the sites.
-static func _scarp_cliffs(host: Node3D, space: PhysicsDirectSpaceState3D) -> int:
-	var made := 0
+## Where the downs' scarp is steep enough for a rock face, off the ways and the sites. Each claims its ground, so no tree, stone or
+## wayside place stands in it.
+static func _plan_scarp() -> void:
+	_faces.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4141
 	var x := -170.0
@@ -225,30 +233,46 @@ static func _scarp_cliffs(host: Node3D, space: PhysicsDirectSpaceState3D) -> int
 		var step := rng.randf_range(7.0, 10.5)
 		var face := _steepest(x)
 		x += step
-		if face.z < 2.4:
+		if face.z < SCARP_STEEP:
 			continue                          # not steep here (a combe where a way goes down)
 		var p := Vector2(face.x, face.y)
-		if RealmLayout.path_dist(p) < 12.0 or WorldLanes.site_at(p, 4.0).size() > 0 or rng.randf() < 0.18:
+		if RealmLayout.path_dist(p) < 12.0 or WorldLanes.site_at(p, 8.0).size() > 0 or rng.randf() < 0.18:
 			continue
-		# the face's run: the scarp's line wanders, so the rock faces along it
-		var a := _steepest(face.x - 3.0)
-		var c := _steepest(face.x + 3.0)
-		var along := Vector2(c.x - a.x, c.y - a.y).normalized()
-		var out := Vector2(along.y, -along.x)
-		if out.y < 0.0:
-			out = -out                         # the face looks down, south
+		# the scarp's line wanders: the rock faces straight down the slope it stands in
+		var out := Vector2(Land.height_at(p.x - 3.0, p.y) - Land.height_at(p.x + 3.0, p.y), Land.height_at(p.x, p.y - 3.0) - Land.height_at(p.x, p.y + 3.0)).normalized()
+		var along := Vector2(out.y, -out.x)
 		var top := Land.height_at(p.x - out.x * 6.0, p.y - out.y * 6.0)
 		var foot := Land.height_at(p.x + out.x * 6.0, p.y + out.y * 6.0)
 		var drop := top - foot
 		if drop < 4.0:
 			continue
 		var w := rng.randf_range(8.0, 11.5)
+		var c2 := p + out * 1.0
+		var lo := foot + drop * 0.12
+		for s: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:          # its foot reaches the lowest ground along it: the scarp wanders and falls away at an end
+			var e := c2 + along * w * s + out * 1.7
+			lo = minf(lo, Land.height_at(e.x, e.y) - 0.3)
 		var hgt := clampf(drop * rng.randf_range(0.62, 0.8), 3.5, 11.0)
-		var style := "mossy" if rng.randf() < 0.35 else "granite"
-		var mesh := RockKit.cliff(rng.randi(), Vector3(w, hgt, 3.4), style)
-		var base := Vector3(p.x + out.x * 2.2, foot + drop * 0.12, p.y + out.y * 2.2)
-		var b := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(-14.0, -4.0))) * Basis(Vector3.FORWARD, deg_to_rad(rng.randf_range(-7.0, 7.0)))
-		RockKit.spawn(host, mesh, Transform3D(b, base))
+		_faces.append({"p": p, "out": out, "along": along, "w": w, "hgt": minf(hgt, top - lo - 0.4), "base": Vector3(c2.x, lo, c2.y),
+			"style": "mossy" if rng.randf() < 0.35 else "granite", "seed": rng.randi(),
+			"lean": deg_to_rad(rng.randf_range(-14.0, -4.0)), "roll": deg_to_rad(rng.randf_range(-7.0, 7.0))})
+		WorldLanes.register_site("vista_scarp_%d" % _faces.size(), Rect2(c2 - Vector2(w, w) * 0.45, Vector2(w, w) * 0.9), lo, 160.0)
+
+
+## The planned faces in rock, a talus of boulders at their feet.
+static func _scarp_cliffs(host: Node3D, space: PhysicsDirectSpaceState3D) -> int:
+	var made := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4142
+	for f: Dictionary in _faces:
+		var p: Vector2 = f.p
+		var out: Vector2 = f.out
+		var along: Vector2 = f.along
+		var w: float = f.w
+		var style: String = f.style
+		var mesh := RockKit.cliff(int(f.seed), Vector3(w, float(f.hgt), 3.4), style)
+		var b := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis(Vector3.RIGHT, float(f.lean)) * Basis(Vector3.FORWARD, float(f.roll))
+		RockKit.spawn(host, mesh, Transform3D(b, f.base))
 		made += 1
 		# talus: a few fallen blocks out on the floor below the face
 		for k in rng.randi_range(2, 4):
@@ -262,11 +286,11 @@ static func _scarp_cliffs(host: Node3D, space: PhysicsDirectSpaceState3D) -> int
 	return made
 
 
-## Where the scarp is steepest at x (z 236..296): Vector3(x, z, drop over 2 m).
+## Where the scarp is steepest at x: Vector3(x, z, drop over 2 m).
 static func _steepest(x: float) -> Vector3:
-	var best := Vector3(x, 262.0, 0.0)
-	var z := 236.0
-	while z <= 296.0:
+	var best := Vector3(x, 378.0, 0.0)
+	var z := SCARP_SCAN.x
+	while z <= SCARP_SCAN.y:
 		var d := Land.height_at(x, z - 1.0) - Land.height_at(x, z + 1.0)
 		if d > best.z:
 			best = Vector3(x, z, d)
@@ -344,9 +368,12 @@ static func _falls(host: Node3D) -> int:
 			var v := acc / length
 			var w := lerpf(float(f[3]), float(f[4]), pow(v, 0.7)) * 0.5
 			for side: float in [-1.0, 1.0]:
+				# each edge rides its own ground: a level strip 17 m wide cut into the gully's one flank and hung over the other
+				var ex := pts[i].x + side * w
+				var ey := pts[i].y + (Land.height_at(ex, pts[i].z) - Land.height_at(pts[i].x, pts[i].z)) * 0.8
 				st.set_uv(Vector2(0.5 + side * 0.5, v))
 				st.set_normal(Vector3(0, 0.2, 1).normalized())
-				st.add_vertex(pts[i] + Vector3(side * w, 0.0, 0.0))
+				st.add_vertex(Vector3(ex, ey, pts[i].z))
 		for i in pts.size() - 1:
 			var a := i * 2
 			st.add_index(a)

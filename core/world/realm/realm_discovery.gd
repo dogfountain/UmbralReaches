@@ -139,15 +139,17 @@ func region_for(at: Vector3) -> String:
 	return best
 
 
-## The named spot at `at`: inside 0.8 of its shape to enter; you stay in it until 1.15 of it.
+## The named spot at `at`: inside 0.8 of its shape to enter, the smallest wins; you stay in it until 1.15 of it, or until you
+## stand in a smaller one inside it (the Trebuchet Line within the Outer Earthwork was never found from the Earthwork's side).
 func subzone_for(at: Vector3) -> String:
 	var q := Vector2(at.x, at.z)
+	var best := ""
+	var best_area := INF
 	if subzone != "":
 		var cur := _spot(subzone)
 		if not cur.is_empty() and _inside(cur, q, 1.15):
-			return subzone
-	var best := ""
-	var best_area := INF
+			best = subzone
+			best_area = _area(cur)
 	for s in _all_spots():
 		if _inside(s, q, 0.8):
 			var a := _area(s)
