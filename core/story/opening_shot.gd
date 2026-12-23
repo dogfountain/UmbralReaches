@@ -74,13 +74,14 @@ func begin(player: Node3D, again := false) -> bool:
 	_cam.current = true
 	_player.process_mode = Node.PROCESS_MODE_DISABLED       # still, and deaf to input, until the lens is given back
 	_bars()
+	process_mode = Node.PROCESS_MODE_PAUSABLE      # its parent (the story) runs through a pause: Esc is a pause here too, as in a cutscene
 	set_process(true)
 	return true
 
 
 func _bars() -> void:
 	_layer = CanvasLayer.new()
-	_layer.layer = 70
+	_layer.layer = 69                              # under Settings (70)
 	add_child(_layer)
 	_top = ColorRect.new()
 	_bot = ColorRect.new()
@@ -215,10 +216,9 @@ func _pose() -> void:
 	var k3 := smoothstep(33.0, LEN - 0.4, _t)
 	var a: Vector3 = o + north.rotated(Vector3.UP, -1.45) * 4.6 + Vector3.UP * 2.1
 	var pos := a.lerp(_home.origin, k3)
-	var look3 := head.lerp(_home.origin - _home.basis.z * 8.0, k3)
+	var look3 := (head + Vector3.UP * 0.1).lerp(_home.origin - _home.basis.z * 8.0, k3)
 	_apply(_clear(head, pos), look3)
-	if k3 > 0.98:
-		_cam.global_transform = _home
+	_cam.global_transform = _cam.global_transform.interpolate_with(_home, smoothstep(0.9, 1.0, k3))      # (home's own roll and place, eased in: no snap at the end)
 
 
 func _apply(pos: Vector3, look: Vector3) -> void:

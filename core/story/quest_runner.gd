@@ -191,8 +191,8 @@ func check() -> void:
 				var d := Book.q(id)
 				var tot := EnemySpawner.seal_total(sid)
 				if tot > 0:
-					# the guards down now, whatever the save says: they count from before the task was taken, and a loaded night
-					# plants every guard of an unbroken seal again
+					# the guards down now, whatever the save says: they count from before the task was taken, and the
+					# fallen ones are kept in the save (EnemySpawner)
 					d["of"] = tot
 					d["n"] = (EnemySpawner._seal_kills.get(sid, {}) as Dictionary).size()
 				if Travel.seals_broken.has(sid):

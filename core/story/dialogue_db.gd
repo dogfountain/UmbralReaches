@@ -45,7 +45,7 @@ const _CONV := {
 			"lore_2": {"say": "Edda put coals from her forge on a bare altar and the dark stopped at the door. Every fire since is hers. Yours too, now.", "next": "meet_hub"},
 			"three_1": {"say": "Two that keep it. Something in the Ring on the western hill that keeps the oaks; the Rooted call it the Thornwarden. And the Abbot in the Ossuary, south under the Waiting Field, still counting his dead.", "next": "three_2"},
 			"three_2": {"say": "And whatever stands at the top of what was the Stair, far east past Lastlight, with the door open. The ward on the Crossing won't let you near it while the two below stand: a heart out of the Ring, a crown out of the crypt. And by what comes down the far roads, they are not all that holds it open.", "next": "meet_hub"},
-			"start_1": {"say": "First: the braziers. Four of them — the north meadow, glade shrine, Barrow Field, the fen below it. Kindle them. Light is somewhere to stand when the dark leans on you.", "next": "start_2"},
+			"start_1": {"say": "First: the braziers. Four of them — the north meadow, the henge stair, Barrow Field, the fen below it. Kindle them. Light is somewhere to stand when the dark leans on you.", "next": "start_2"},
 			"start_2": {"say": "Not the doors. Not yet. Nobody here walks a stranger to the Ring: do the yard a turn or three first, anyone with a mark over them, and come back with a fire lit. Then the thorn seal, west on the Thornwood edge. Then the gallery seal in the Ossuary, south under the Waiting Field. Then the door's own price, which Brannoc knows, and whatever else is holding it open. Then the long road east, past Lastlight, and the Crossing up to shut the sky's door.", "do": "flag:met_keep,teach:ward", "choices": [
 				{"text": "Another question.", "to": "meet_hub"},
 				{"text": "I'll go.", "to": "meet_end"},
@@ -587,7 +587,7 @@ const _CONV := {
 		"name": "The Mason's Bell",
 		"start": [["!qat:bell_quarry:1", "gone"], ["", "at"]],
 		"nodes": {
-			"at": {"say": "An iron bell slung from the crane's arm, the rope tied off at the stop stroke and cut above the knot. The block under it carries every cutter's mark in the quarry.", "who": "", "choices": [
+			"at": {"say": "An iron bell in a timber frame on the north bench, the rope tied off at the stop stroke and cut above the knot. The block under it carries every cutter's mark in the quarry.", "who": "", "choices": [
 				{"text": "Ring it here, for the cutters.", "to": "rung"},
 				{"text": "Lift the tongue out, for Hearthward.", "to": "carried"},
 				{"text": "Leave it for now.", "to": ""},

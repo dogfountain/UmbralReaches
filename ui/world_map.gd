@@ -469,7 +469,7 @@ func _collect() -> void:
 			continue
 		var gate := Acts.note(ba.boss_id)              # the great ones' order and checks (core/story/acts.gd)
 		_marks.append({"at": bat, "kind": "boss_down" if down else "boss", "name": ba.title,
-			"note": "Slain" if down else (gate if gate != "" else "Its seal holds. Suggested level %d" % Danger.boss_level(tree, ba.boss_id))})
+			"note": "Slain" if down else (gate if gate != "" else "Its seal holds. It wakes at level %d" % Danger.boss_level(tree, ba.boss_id))})
 	for w in tree.get_nodes_in_group(&"watch_post"):
 		var w3 := w as Node3D
 		if w3 and fog_at(w3.global_position.x, w3.global_position.z) >= 0.5:

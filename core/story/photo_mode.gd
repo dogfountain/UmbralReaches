@@ -18,6 +18,7 @@ const Access := preload("res://ui/access.gd")
 const SaveDir := preload("res://core/util/save_dir.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const Tally := preload("res://core/story/tally.gd")
+const Kit := preload("res://core/story/encounter_kit.gd")
 const Chronicle := preload("res://core/story/chronicle.gd")
 const Days := preload("res://core/story/days.gd")
 const MenuGate := preload("res://ui/menu_gate.gd")
@@ -92,8 +93,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
 		var sens := Settings.mouse_sensitivity
-		_yaw -= mm.relative.x * sens
-		_pitch = clampf(_pitch - mm.relative.y * sens * (-1.0 if Settings.invert_y else 1.0), -1.45, 1.45)
+		_yaw -= mm.screen_relative.x * Player.LOOK_RAW * sens
+		_pitch = clampf(_pitch - mm.screen_relative.y * Player.LOOK_RAW * sens * (-1.0 if Settings.invert_y else 1.0), -1.45, 1.45)
 	elif event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -140,6 +141,8 @@ func _enter() -> void:
 	_hud = tree.get_first_node_in_group(&"hud") as CanvasLayer
 	if _hud != null:
 		_hud.visible = false
+	for f: Node in tree.get_nodes_in_group(Kit.FRAMES):       # a vigil's or an escort's bar: it shows itself again when the night runs on
+		(f as CanvasLayer).visible = false
 	_was_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_fast = false
