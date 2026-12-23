@@ -12,11 +12,12 @@ const NODES := {
 	"tr_w0": Vector2(-168.0, 81.9), "tr_w1": Vector2(-150.0, 79.8), "tr_w2": Vector2(-124.0, 72.1),
 	"tr_w3": Vector2(-112.0, 70.6), "tr_w4": Vector2(-99.0, 69.3),
 	"tr_e0": Vector2(323.0, 109.9), "tr_e1": Vector2(341.0, 108.1), "tr_e2": Vector2(375.0, 93.6),
-	"tr_e3": Vector2(429.25, 83.85), "tr_e4": Vector2(447.25, 83.65),
+	"tr_e3": Vector2(429.25, 87.6), "tr_e4": Vector2(445.5, 82.2),
+	"tr_w2v": Vector2(-123.4, 75.0), "tr_e1v": Vector2(341.9, 111.1),        # the verge, where they sit down for the night
 }
 
 const EDGES := [["tr_w0", "tr_w1"], ["tr_w1", "tr_w2"], ["tr_w2", "tr_w3"], ["tr_w3", "tr_w4"],
-	["tr_e0", "tr_e1"], ["tr_e1", "tr_e2"], ["tr_e2", "tr_e3"], ["tr_e3", "tr_e4"]]
+	["tr_e0", "tr_e1"], ["tr_e1", "tr_e2"], ["tr_e2", "tr_e3"], ["tr_e3", "tr_e4"], ["tr_w2", "tr_w2v"], ["tr_e1", "tr_e1v"]]
 
 const CAST := {
 	"tansy": {"name": "Tansy", "title": "Ansel Tansy, walking home", "when": "", "camp": "outpost",
@@ -33,7 +34,7 @@ const CAST := {
 				{"act": "look_up", "at": "tr_w3", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [6.0, 9.0]},
 				{"act": "idle", "at": "tr_w1", "face": Vector2(-258.0, 87.5), "t": [5.0, 8.0]},
 			],
-			"rest": [{"act": "sit", "at": "tr_w2", "face": Vector2(-144.0, 88.5), "t": [30.0, 45.0]},
+			"rest": [{"act": "sit", "at": "tr_w2v", "face": Vector2(-126.0, 65.0), "t": [30.0, 45.0], "seat": 0.0},
 				{"act": "look_up", "at": "tr_w2", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [8.0, 12.0]}],
 		}},
 	"marra": {"name": "Marra", "title": "Marra Quill, salt carter", "when": "", "camp": "outpost",
@@ -50,7 +51,7 @@ const CAST := {
 				{"act": "idle", "at": "tr_e3", "face": Vector2(375.0, 93.0), "t": [4.0, 6.0]},
 				{"act": "idle", "at": "tr_e1", "face": Vector2(321.0, 124.5), "t": [5.0, 8.0]},
 			],
-			"rest": [{"act": "sit", "at": "tr_e1", "face": Vector2(341.0, 114.5), "t": [30.0, 45.0]}],
+			"rest": [{"act": "sit", "at": "tr_e1v", "face": Vector2(339.0, 101.0), "t": [40.0, 60.0], "seat": 0.0}, {"act": "look_up", "at": "tr_e1", "face": Vector2(481.25, 55.25), "t": [8.0, 12.0]}],
 		}},
 }
 

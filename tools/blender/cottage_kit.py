@@ -5,7 +5,9 @@
                                                and <name>-colonly (wall boxes with the door gap, roof slabs).
   art/models/cottages/cottage_<name>_far.glb   far mesh (< 400 tris): FarBody, FarRoof, FarGlow.
 
-  tools/blender/run.sh cottage_kit.py -- [--only maud,harrow,reed,cobb,south] [--preview DIR] [--no-export]
+  tools/blender/run.sh cottage_kit.py -- [--only maud,harrow,reed,cobb,south] [--lit] [--preview DIR] [--no-export]
+  --lit: the shuttered ones as they stand once their people are home (shutters back, lit panes, the door unbarred):
+  cottage_<name>_lit.glb and its far mesh, which village_props.gd windows() puts in the shuttered one's place.
 
 Frame: the cottage's own frame as in cottage.gd. Origin = footprint centre at floor level, local -z (front, door) is
 Godot -z. Blender is Z up and the glTF exporter maps Blender (x, y, z) -> Godot (x, z, -y), so the front (Godot -z) is
@@ -29,6 +31,7 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY = args[args.index("--only") + 1].split(",") if "--only" in args else []
 PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
 NOEXPORT = "--no-export" in args
+LIT = "--lit" in args
 
 T = 0.5            # wall thickness (cottage.gd)
 H = 2.6            # eave height
@@ -1371,7 +1374,8 @@ def reset():
 
 
 def build_one(name):
-    spec = SPECS[name]
+    spec = dict(SPECS[name], state="lived") if LIT else SPECS[name]
+    file = name + ("_lit" if LIT else "")
     reset()
     M, frames = build_near(name, spec)
     rz = H + SLOPE * spec["d"] * 0.5
@@ -1398,8 +1402,8 @@ def build_one(name):
     far = finish(far_M, name + "_far", {"glow": "FarGlow"}, rz=rz)
     print(name, "far tris", tri_count(list(far.values())))
     if not NOEXPORT:
-        export(nobjs + colobjs, os.path.join(OUT, "cottage_%s.glb" % name))
-        export(list(far.values()), os.path.join(OUT, "cottage_%s_far.glb" % name))
+        export(nobjs + colobjs, os.path.join(OUT, "cottage_%s.glb" % file))
+        export(list(far.values()), os.path.join(OUT, "cottage_%s_far.glb" % file))
     if PREVIEW:
         for o in far.values():
             o.hide_render = True
@@ -1407,7 +1411,7 @@ def build_one(name):
         for o in colobjs:
             o.hide_render = True
         texture_mats()
-        preview(name, spec, frames)
+        preview(file, spec, frames)
     return near, far, colobjs
 
 
@@ -1510,7 +1514,7 @@ def preview(name, spec, frames):
 
 
 def main():
-    names = ONLY or list(SPECS)
+    names = ONLY or [n for n in SPECS if not LIT or SPECS[n]["state"] == "shuttered"]
     for n in names:
         build_one(n)
 
