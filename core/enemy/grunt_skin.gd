@@ -153,7 +153,8 @@ func setup(s: Skeleton3D, rig: CharacterRig, mesh: MeshInstance3D) -> void:
 	body = mesh
 	_rig = rig
 	for i in skel.get_bone_count():
-		var sock := rig.socket(skel.get_bone_name(i))
+		# a mesh node called "body" makes the importer name the bone beside it "body_2": the beasts' trunk found no socket and stayed behind in every leap
+		var sock := rig.socket(skel.get_bone_name(i).trim_suffix("_2"))
 		if sock == null:
 			continue
 		_bones.append(i)
