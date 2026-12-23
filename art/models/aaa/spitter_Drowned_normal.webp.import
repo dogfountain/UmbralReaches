@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bow5x6k4gtnxx"
-path.s3tc="res://.godot/imported/spitter_Skin_orm.webp-f1f80cd11448959fc9e520b240eb4ff3.s3tc.ctex"
-path.etc2="res://.godot/imported/spitter_Skin_orm.webp-f1f80cd11448959fc9e520b240eb4ff3.etc2.ctex"
+uid="uid://d0bu1y6v12wcg"
+path="res://.godot/imported/spitter_Drowned_normal.webp-2d4d75dfe52b313caacf736282939cf6.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "676fb17483aeac72ff76bf8a6ba879cc"
+"md5": "0fc25bb0915ce43d6115dffb09c2794e"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/spitter_Skin_orm.webp"
-dest_files=["res://.godot/imported/spitter_Skin_orm.webp-f1f80cd11448959fc9e520b240eb4ff3.s3tc.ctex", "res://.godot/imported/spitter_Skin_orm.webp-f1f80cd11448959fc9e520b240eb4ff3.etc2.ctex"]
+source_file="res://art/models/aaa/spitter_Drowned_normal.webp"
+dest_files=["res://.godot/imported/spitter_Drowned_normal.webp-2d4d75dfe52b313caacf736282939cf6.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
