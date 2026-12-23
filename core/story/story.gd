@@ -63,6 +63,7 @@ func _ready() -> void:
 	add_to_group(Groups.STORY)
 	process_mode = Node.PROCESS_MODE_ALWAYS      # the dialogue pauses the tree; the portrait lives on
 	_state()
+	QuestBook.mend()
 	ui = DialogueUI.new()
 	ui.name = "Dialogue"
 	get_tree().root.add_child.call_deferred(ui)      # last in the tree: first to see input

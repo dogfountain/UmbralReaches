@@ -62,6 +62,13 @@ static func q(id: String) -> Dictionary:
 	return qs.get(id, {}) if qs.get(id) is Dictionary else {}
 
 
+## A save whose task stands past its last step (the task lost one since) is put back on the last: it could never be handed in.
+static func mend() -> void:
+	for id: String in (st().quests as Dictionary):
+		if Chains.QUESTS.has(id) and active(id):
+			q(id)["s"] = mini(step(id), (Chains.QUESTS[id].steps as Array).size() - 1)
+
+
 static func started(id: String) -> bool:
 	return not q(id).is_empty()
 
