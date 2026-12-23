@@ -929,7 +929,8 @@ func _ground(at: Vector3) -> Vector3:
 
 var _call_who: Node3D = null            ## the wanderer it is running to (null: standing)
 var _call_t := 0.0                      ## seconds it has been running
-var _stuck_t := 0.0                     ## seconds without getting anywhere
+var _stuck_t := 0.0                     ## seconds into the window the ground covered is measured over
+var _stuck_from := Vector3.ZERO          ## where that window began
 const CALL_STOP := 3.2                  ## it halts this far from the wanderer
 const CALL_GIVE_UP := 45.0              ## a run longer than this ends where the old whistle did: beside the wanderer
 const CALL_FAR := 320.0                 ## farther than this it is too far to hear: the whistle brings it beside her at once
@@ -943,6 +944,7 @@ func call_to(who: Node3D) -> bool:
 	set_physics_process(true)
 	_call_t = 0.0
 	_stuck_t = 0.0
+	_stuck_from = global_position
 	at_post = false
 	_gather = 0.0
 	Foley.horse_sfx("snort", global_position + Vector3.UP * 1.3, -8.0, pow(float(_d.get("heft", 1.0)), -0.3))
