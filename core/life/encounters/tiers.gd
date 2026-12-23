@@ -290,6 +290,11 @@ static func pick_variant(at: Vector3, key: String, salt := 0) -> String:
 	return String(pool[int(roll(key, 23 + salt) * float(pool.size())) % pool.size()])
 
 
+## A named elite's and a guardian's health over its table's (rares.gd HP_K is the same): at the table's own they fell in 2 to 5 s of the
+## usual fire, before their second move.
+const NAMED_HP := 2.5
+
+
 ## Scale a fresh pawn (before it enters the tree: _ready sets hp from max_hp).
 static func scale_stats(e: Node, tier: int) -> void:
 	var t := info(tier)

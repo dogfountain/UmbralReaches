@@ -9,7 +9,7 @@ const Synth := preload("res://core/vfx/synth.gd")
 
 static func stats(e: Enemy, id: String) -> void:
 	var d: Dictionary = Elites.ELITES.get(id, {})
-	e.max_hp = int(d.get("hp", 12))
+	e.max_hp = roundi(float(d.get("hp", 12)) * Tiers.NAMED_HP)
 	e.hp = float(e.max_hp)
 	e.chase_range = maxf(e.chase_range, 16.0)
 	e.hunt_leash = maxf(e.hunt_leash, 22.0)
