@@ -57,6 +57,8 @@ static func stirrups(wc: Variant, w: float) -> void:
 	var r: Variant = wc.rig
 	var sad: Vector3 = r.saddle
 	var m: float = r.mount
+	if m >= 0.0 and m < 1.0 and w >= 0.005 and bool(r.mount_mirror):
+		_mirror_climb(wc.mx, wc.skel)
 	if m >= 0.0 and m < 1.0:
 		w *= smoothstep(0.86, 1.0, m)      # (the climb's own clip poses the body; the last of it hands over)
 	if w < 0.005:
@@ -113,6 +115,29 @@ static func stirrups(wc: Variant, w: float) -> void:
 			mx.rot[hip] = q0.slerp(mx.rot[hip], w)
 			mx.rot[shin] = q1.slerp(mx.rot[shin], w)
 			mx.rot[foot] = q2.slerp(mx.rot[foot], w)
+
+
+## The climb from the horse's off side: the one climb clip, mirrored in the trunk and legs (the arms and what they carry
+## stay as keyed). Each bone takes its partner's turn from rest, mirrored across the body's middle plane.
+const MIRRORED: Array[String] = ["Hips", "Spine", "Chest", "Neck", "Head", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg",
+	"RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes"]      # (parents first)
+
+
+static func _mirror_climb(mx: Variant, sk: Skeleton3D) -> void:
+	var to := {}                                       # bone -> the global turn it is to have
+	for nm: String in MIRRORED:
+		var i: int = mx.bone(nm)
+		var j: int = mx.bone(nm.replace("Left", "Right") if nm.begins_with("Left") else nm.replace("Right", "Left"))
+		if i < 0 or j < 0:
+			continue
+		var d := _pose_xf(mx, j).basis.get_rotation_quaternion() * sk.get_bone_global_rest(j).basis.get_rotation_quaternion().inverse()
+		to[i] = Quaternion(d.x, -d.y, -d.z, d.w) * sk.get_bone_global_rest(i).basis.get_rotation_quaternion()
+	var hips: int = mx.bone("Hips")
+	if hips >= 0:
+		var at := _pose_xf(mx, hips).origin
+		mx.pos[hips] = _pose_xf(mx, mx.parent[hips]).affine_inverse() * Vector3(-at.x, at.y, at.z)
+	for i: int in to:
+		mx.rot[i] = _pose_xf(mx, mx.parent[i]).basis.get_rotation_quaternion().inverse() * (to[i] as Quaternion)
 
 
 ## A bone's place in the skeleton's space as the mixer has it this tick.

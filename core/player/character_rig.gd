@@ -1624,6 +1624,7 @@ var _saddle_sent := 0.0
 ## right leg pushes off and swings over the rump, the body leans over the withers.
 var mount := -1.0
 var mount_off := Vector3.ZERO
+var mount_mirror := false           ## the climb is from the horse's off side: the left and right legs change parts
 var hang := 0.0                     ## hanging from a ledge by the hands
 var hang_shimmy := 0.0              ## -1..1 moving sideways along the ledge
 var hang_gap := 0.38                ## (the rig's metres) from his middle to the wall he hangs on
@@ -2258,7 +2259,7 @@ func _ride_legs(k: float) -> void:
 		# leaning over the withers to swing the leg across, then sitting up
 		var lean := sin(PI * clampf((m - 0.3) / 0.6, 0.0, 1.0))
 		_torso.rotation.x += 0.42 * lean
-		_torso.rotation.z += -0.12 * lean
+		_torso.rotation.z += (0.12 if mount_mirror else -0.12) * lean
 		_head.rotation.x += -0.25 * lean
 		_pelvis.position.y = lerpf(py, H_PELVIS, 1.0 - smoothstep(0.7, 1.0, m))
 		py = _pelvis.position.y
@@ -2268,14 +2269,14 @@ func _ride_legs(k: float) -> void:
 		var w := k
 		var ank := stir
 		if climbing:
-			if i == 0:
-				w = smoothstep(0.08, 0.3, m)                  # the left foot up into its stirrup
+			if i == (1 if mount_mirror else 0):
+				w = smoothstep(0.08, 0.3, m)                  # the near foot up into its stirrup
 			else:
 				# the right leg: pushes off the ground, then sweeps up and back over the rump
 				# and down into the far stirrup (a curve through a point behind and above the seat)
 				var e := smoothstep(0.42, 0.86, m)
-				var p0 := Vector3(0.12, py - 0.9, 0.06)
-				var p1 := Vector3(lerpf(0.12, stir.x, 0.5), py + 0.32 - off.y * 0.5, 0.62)
+				var p0 := Vector3(0.12 * sd2, py - 0.9, 0.06)
+				var p1 := Vector3(lerpf(0.12 * sd2, stir.x, 0.5), py + 0.32 - off.y * 0.5, 0.62)
 				ank = p0.lerp(p1, e).lerp(p1.lerp(stir, e), e)
 				w = smoothstep(0.3, 0.45, m)
 		_leg_ik(i, ank, Basis(Vector3.RIGHT, -0.2), Basis(Vector3.UP, -sd2 * 1.0), w)
