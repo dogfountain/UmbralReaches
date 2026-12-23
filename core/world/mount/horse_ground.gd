@@ -37,6 +37,9 @@ var _hoof_d: Array[float] = [NAN, NAN, NAN, NAN]                                
 var _lie := Vector2.ZERO           ## lie(): the last reading, where it was taken, and the frames still to read
 var _lie_at := Vector3.INF
 var _lie_left := 0
+var _rest_at := Vector3.INF        ## rest(): the place and tilt the hooves were last read for, and the readings still due
+var _rest_tilt := Vector2.ZERO
+var _rest_left := 0
 
 
 ## The tick's standing, after the Horse `h` (heading `f`) has moved: on the ground its height is set from the two supports;
@@ -110,6 +113,24 @@ func lie(h: Variant) -> Vector2:
 		var b := node.global_basis.orthonormalized()
 		_lie = Vector2(atan2(n.dot(b.z), n.y), atan2(-n.dot(b.x), n.y))
 	return _lie
+
+
+## A horse nobody rides, standing: its hooves' ground is read while it moves or settles to the slope, a few times more,
+## and then held (no rays).
+func rest(h: Variant) -> void:
+	var node := h as Node3D
+	if node.global_position.distance_squared_to(_rest_at) > 0.0001 or (h._tilt as Vector2).distance_squared_to(_rest_tilt) > 0.00001:
+		_rest_at = node.global_position
+		_rest_tilt = h._tilt
+		_rest_left = 8             # (the legs are posed after the first reading: the later ones are of where they are drawn)
+	if _rest_left > 0:
+		Phys.at_tick(_read.bind(h))
+
+
+func _read(h: Variant) -> void:
+	if is_instance_valid(h):
+		_rest_left -= 1
+		hooves(h)
 
 
 ## The pitch the two supports stand at (rad, + nose up), `base` metres apart.
