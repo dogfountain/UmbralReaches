@@ -564,14 +564,13 @@ func _slot_pressed(n: int) -> void:
 				_rebuild_slots(n))
 
 
-## The save a New Game is about to wipe, kept beside it (Travel.use_slot removes the save, its backup and its Journal).
+## The save a New Game is about to wipe, kept beside it (Travel.use_slot removes the save, its backup and its Journal). Renamed,
+## not copied: on a full disk a copy comes out cut short with no error, and the whole one was then wiped.
 func _keep_old(n: int) -> void:
 	for f: String in ["savegame.cfg", "savegame.cfg.bak", "codex.cfg"]:
 		var path := SaveDir.dir() + f if n == 1 and f == "codex.cfg" else SaveDir.slot_path(n, f)
 		if FileAccess.file_exists(path):
-			var err := DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".erased"))
-			if err != OK:
-				push_error("Title: could not keep %s (error %d)" % [path, err])
+			SaveDir.move(path, path + ".erased")
 
 
 func _choose(n: int, fresh: bool) -> void:

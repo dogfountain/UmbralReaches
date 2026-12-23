@@ -149,13 +149,13 @@ func interact(_by: Node) -> void:
 	tw.tween_callback(queue_free)
 
 
-## Go round (or first set) a relic's variants and quiet, save immediately, announce it.
+## Go round (or first set) a relic's variants and quiet, save a breath later (a quit inside it still saves), announce it.
 static func attune(id: String) -> void:
 	if not VARIANTS.has(id):
 		return
 	var next := next_variant(id)
 	Travel.relics[id] = next
-	Travel.save_now()
+	Travel.save_next()
 	var line := words(id, next)
 	if next == &"implosion" and bool(DB.get_mod("deep", false)):
 		line = line.replace("9.5 m", "13 m")        # the Deep Reliquary rite widens the drag
