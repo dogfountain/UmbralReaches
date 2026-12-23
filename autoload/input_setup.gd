@@ -30,11 +30,12 @@ const LAYER_HOLD := "show_objective"
 var _layer_on := false
 ## The presses a menu closes on (A / Space ends a talk, B backs out of a page, a click on Close) are the menu's: a menu closes
 ## and unpauses inside the press, and the wanderer's next tick read it again as a hop, a roll or a bolt (the probe of 14 Dec
-## showed the hop and the roll). On the first physics tick after any pause these let go if they were pressed just then; this
-## autoload ticks before the night's nodes, so nothing reads them.
+## showed the hop and the roll). On the first physics tick after any pause these let go if they were pressed just then, and
+## just() answers no for that whole tick; this autoload ticks before the night's nodes, so nothing reads them.
 const UNPAUSE_SWALLOW := ["jump", "dodge", "slide", "staff_strike", "interact", "lock_on", "target_next", "mount", "guard",
 	"skill_bolt", "skill_lance", "skill_nova", "skill_ward", "skill_step"]
 var _was_paused := false
+var _swallow_tick := -1                             ## the physics tick a menu's closing press is swallowed on
 var _layer_stripped: Array = []                     ## [action, event] taken out of the InputMap while the hold is down
 
 
@@ -250,11 +251,29 @@ static func slot_of(ev: InputEvent) -> String:
 	return ""
 
 
+## The gameplay's Input.is_action_just_pressed(): no on the tick a menu's closing press is swallowed. action_release() lets the held
+## state go, but the engine's own answer goes by the tick of the press and stays yes until that tick is over.
+func just(action: StringName) -> bool:
+	return Engine.get_physics_frames() != _swallow_tick and Input.is_action_just_pressed(action)
+
+
+## `action`'s events as bound: with those the pad's hold (_layer_set) or a Mac's Ctrl + click (_mac_click) has set aside for the moment.
+## What a prompt or a label names is read from here, so it does not lose its button while the hold is down.
+func events_of(action: String) -> Array[InputEvent]:
+	if _mac_was.has(action):
+		return _mac_was[action]
+	var out: Array[InputEvent] = []
+	if InputMap.has_action(action):
+		out.assign(InputMap.action_get_events(action))
+	for s: Array in _layer_stripped:
+		if s[0] == action:
+			out.append(s[1])
+	return out
+
+
 ## The first event of `action` in `slot`, or null.
 func first_event(action: String, slot: String) -> InputEvent:
-	if not InputMap.has_action(action):
-		return null
-	for ev in InputMap.action_get_events(action):
+	for ev in events_of(action):
 		if slot_of(ev) == slot:
 			return ev
 	return null
@@ -287,13 +306,17 @@ func refusal(action: String, ev: InputEvent, giving_up := {}) -> String:
 			continue
 		for e in InputMap.action_get_events(other):
 			if _same(e, ev):
+				if _default_has(action, ev) and _default_has(other, ev):
+					continue                               # B ships as both the dodge and the slide: either may have it back
 				var es := slot_of(e)
-				if giving_up.has(other + "|" + es) and _same(e, first_event(other, es)):
+				if giving_up.has(other + "|" + es) and (not _keeps_rest(other, es) or _same(e, first_event(other, es))):
 					continue
 				return "%s is already %s." % [event_name(ev), String(r[0])]
 	# (a chord under the hold is never read inside a menu: the layer only sends while the world runs)
 	if ev is InputEventJoypadButton and int(d.c) in MENU_PAD and not d.has("l") and not _default_has(action, ev):
 		return "%s pages and moves inside the menus." % event_name(ev)
+	if action == LAYER_HOLD and ev is InputEventJoypadMotion:
+		return "%s cannot hold the menus open." % event_name(ev)      # (the hold is read as a button: _hold_button)
 	if action == LAYER_HOLD and ev is InputEventJoypadButton and _layer_buttons().has(int(d.c)):
 		return "%s opens a menu under the hold." % event_name(ev)
 	# (after the clash check: a key another action holds says which one)
@@ -317,6 +340,7 @@ func _default_has(action: String, ev: InputEvent) -> bool:
 ## prompts name the first one). Returns "" or the refusal. Saved in settings.cfg through Settings.bindings.
 func rebind(action: String, slot: String, ev: InputEvent) -> String:
 	_layer_set(false)
+	_mac_click(false)
 	if action in LAYER_ACTIONS and ev is InputEventJoypadButton:
 		# a menu's pad binding is always the hold plus a button: the button pressed on the Controls page becomes that chord
 		var jb := (ev as InputEventJoypadButton).duplicate() as InputEventJoypadButton
@@ -367,15 +391,19 @@ func _replace(action: String, slot: String, ev: InputEvent) -> void:
 		evs[at] = ev
 	else:
 		evs.append(ev)
-	if slot == "pad":
-		# a pad button bound here replaces the default trigger too: the skill's LT would still fire it after being rebound
-		# to a button (and show in the Controls page as nothing). Only triggers: a stick is the move and the look, and
-		# is not a binding (30 Nov, UI-21: Move Forward rebound to a paddle lost the left stick, saved and re-applied at boot).
-		evs = evs.filter(func(e: InputEvent) -> bool:
-			return e == ev or not (e is InputEventJoypadMotion and is_trigger(e as InputEventJoypadMotion)))
+	if not _keeps_rest(action, slot):
+		# the Controls page shows a slot's first binding, so that is all a rebound slot keeps: the Character's I still opened it after
+		# Tab was moved, and a skill's LT still fired it. A stick is in no slot: it is the move and the look, not a binding (30 Nov,
+		# UI-21: Move Forward rebound to a paddle lost the left stick, saved and re-applied at boot).
+		evs = evs.filter(func(e: InputEvent) -> bool: return e == ev or slot_of(e) != slot)
 	InputMap.action_erase_events(action)
 	for e in evs:
 		InputMap.action_add_event(action, e)
+
+
+## The move keys keep their arrows when they are rebound: no other action may take an arrow anyway (MENU_KEYS).
+static func _keeps_rest(action: String, slot: String) -> bool:
+	return slot == "key" and action.begins_with("move_")
 
 
 ## Lay the player's saved bindings over the defaults (boot, after Settings has read settings.cfg).
@@ -384,6 +412,7 @@ func _replace(action: String, slot: String, ev: InputEvent) -> void:
 ## "already" its old action's. Both went back to the defaults at every boot while settings.cfg still held them.
 func apply_overrides(b: Dictionary) -> void:
 	_layer_set(false)
+	_mac_click(false)
 	var want: Array = []                               # [action, slot, event]
 	for action: Variant in b:
 		if not (action is String) or not InputMap.has_action(action) or not (b[action] is Dictionary):
@@ -415,6 +444,7 @@ func apply_overrides(b: Dictionary) -> void:
 ## Every rebindable action back to what InputSetup defined; the saved bindings are cleared.
 func reset_bindings() -> void:
 	_layer_set(false)
+	_mac_click(false)
 	for r: Array in REBINDABLE:
 		var action: String = r[1]
 		if _defaults.has(action) and InputMap.has_action(action):
@@ -513,6 +543,9 @@ static func _layer_buttons() -> Dictionary:
 ## the polling code cannot see a jump or a Nova under the hold) and each press is sent again as a chord. Up: all back.
 ## Inside a paused menu the hold does nothing (the menus read their own buttons), but a release there still ends it.
 func _input(event: InputEvent) -> void:
+	if _mac and (event is InputEventKey or event is InputEventMouseButton) \
+			and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_mac_click(Input.is_physical_key_pressed(KEY_CTRL))
 	if not (event is InputEventJoypadButton):
 		return
 	var jb := event as InputEventJoypadButton
@@ -543,6 +576,7 @@ func _input(event: InputEvent) -> void:
 func _physics_process(_dt: float) -> void:
 	var paused := get_tree().paused
 	if _was_paused and not paused:
+		_swallow_tick = Engine.get_physics_frames()
 		for a: String in UNPAUSE_SWALLOW:
 			if InputMap.has_action(a) and Input.is_action_just_pressed(a):
 				Input.action_release(a)
@@ -574,6 +608,44 @@ func _layer_set(on: bool) -> void:
 	for a: String in LAYER_ACTIONS:
 		if InputMap.has_action(a):
 			Input.action_release(a)
+
+
+## A Mac turns Ctrl + left click into a RIGHT press before the game sees it, and Ctrl is the slide: firing out of a slide charged the
+## Lance. While Ctrl is down a right press is the left button's there (the two cannot be told apart from here). Only changed with
+## both buttons up (_input): a button already down is let go as what it was pressed as.
+var _mac := OS.get_name() == "macOS"
+var _mac_was := {}                                  ## action -> its own events, while the right button stands in for the left
+
+
+func _mac_click(on: bool) -> void:
+	if on != _mac_was.is_empty():
+		return
+	if not on:
+		for a: String in _mac_was:
+			_set_events(a, _mac_was[a])
+		_mac_was.clear()
+		return
+	for act: StringName in InputMap.get_actions():
+		var was := InputMap.action_get_events(act)
+		var now: Array[InputEvent] = []
+		var stand_in: InputEventMouseButton = null
+		for ev in was:
+			var b := (ev as InputEventMouseButton).button_index if ev is InputEventMouseButton else MOUSE_BUTTON_NONE
+			if b == MOUSE_BUTTON_LEFT:
+				stand_in = InputEventMouseButton.new()
+				stand_in.button_index = MOUSE_BUTTON_RIGHT
+			now.append(InputEventMouseButton.new() if b == MOUSE_BUTTON_RIGHT else ev)      # (no button in its place: the engine counts a held key by its event's place in the list)
+		if stand_in != null:
+			now.append(stand_in)
+		if now != was:
+			_mac_was[String(act)] = was
+			_set_events(String(act), now)
+
+
+func _set_events(action: String, evs: Array[InputEvent]) -> void:
+	InputMap.action_erase_events(action)
+	for e in evs:
+		InputMap.action_add_event(action, e)
 
 
 func _layer(action: String, button: JoyButton) -> void:
