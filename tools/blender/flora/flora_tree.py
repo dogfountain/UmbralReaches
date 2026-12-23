@@ -759,29 +759,40 @@ def impostor_mesh(T, frame):
 
 def capsules(T):
     """Collision capsules [a, b, r] (Blender space) for every wood tube between COL_Y0 and COL_Y1: trunk, roots, low limbs,
-    pieces up to COL_SEG m at the widest radius there (trunk flare and buttresses included)."""
-    COL_Y0, COL_Y1, COL_SEG, COL_MIN_R, COL_MIN_TRUNK_R = 0.15, 3.4, 1.2, 0.07, 0.03
+    pieces up to COL_SEG m at the widest radius there. The trunk is cut finer (TRUNK_SEG m) and takes the radius of each
+    piece's middle, flare included: one radius from the foot for the whole height stopped the walker 0.5-0.9 m off the bark."""
+    COL_Y0, COL_Y1, COL_SEG, COL_MIN_R, COL_MIN_TRUNK_R, TRUNK_SEG = 0.15, 3.4, 1.2, 0.07, 0.03, 0.6
     out = []
     for br in T.branches:
         is_trunk = getattr(br, "trunk", False)
         min_r = COL_MIN_TRUNK_R if is_trunk else COL_MIN_R
+        pts, radii = list(br.pts), list(br.radii)
+        if is_trunk:                                      # points at most half a piece apart
+            pts, radii = [br.pts[0]], [br.radii[0]]
+            for i in range(1, len(br.pts)):
+                p0, p1 = br.pts[i - 1], br.pts[i]
+                n = max(1, math.ceil((p1 - p0).length / (TRUNK_SEG * 0.5)))
+                for j in range(1, n + 1):
+                    pts.append(p0.lerp(p1, j / n))
+                    radii.append(br.radii[i - 1] + (br.radii[i] - br.radii[i - 1]) * j / n)
+            for k, p in enumerate(pts):
+                y = max(p.z, 0.0)
+                radii[k] *= 1.0 + T.flare * math.exp(-y / T.flare_h) + T.buttress * 0.5 * math.exp(-y / (T.flare_h * 1.3))
+        seg = TRUNK_SEG - 0.01 if is_trunk else COL_SEG
         a = -1
         r = 0.0
-        for k, p in enumerate(br.pts):
-            rk = br.radii[k]
-            if is_trunk:
-                y = max(p.z, 0.0)
-                rk *= (1.0 + T.flare * math.exp(-y / T.flare_h)) + T.buttress * 0.5 * math.exp(-y / (T.flare_h * 1.3))
+        for k, p in enumerate(pts):
+            rk = radii[k]
             inside = p.z + rk > COL_Y0 and p.z - rk < COL_Y1 and rk >= min_r
             if a >= 0:
-                closes = (not inside) or (br.pts[a] - p).length >= COL_SEG or k == len(br.pts) - 1
+                closes = (not inside) or (pts[a] - p).length >= seg or k == len(pts) - 1
                 if inside:
                     r = max(r, rk)
                 if closes:
                     b = k if inside else k - 1
                     if b > a:
-                        out.append((br.pts[a].copy(), br.pts[b].copy(), r))
-                    a = k if inside and k < len(br.pts) - 1 else -1
+                        out.append((pts[a].copy(), pts[b].copy(), radii[(a + b) // 2] if is_trunk else r))
+                    a = k if inside and k < len(pts) - 1 else -1
                     r = rk if a >= 0 else 0.0
             elif inside:
                 a = k
