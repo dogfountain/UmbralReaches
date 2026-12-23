@@ -125,7 +125,7 @@ func _quests() -> void:
 	ws.bosses["ascended_warden"] = true
 	ok(_ids(ws) == ["return"], "Warden slain -> return to the Keg  %s" % [_ids(ws)])
 	for b: String in Chains.BELLS.slice(0, Chains.BELLS_NEEDED):   # the four test bells: not tracked tasks later on
-		Book.drop(b)
+		(Book.st().quests as Dictionary).erase(b)                  # (a bell once rung cannot be dropped any more: it counts for the peal)
 	ws.flags["ending_told"] = true
 	ok(_ids(ws) == ["walk"], "ending told: the keep's one favour, the Long Walk  %s" % [_ids(ws)])      # (fix_01: after ending_told, walk)
 	ws.flags["credits_told"] = true
