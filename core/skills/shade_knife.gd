@@ -11,24 +11,25 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const SPEED := 24.0
 const LIFE := 0.8
-const HIT_R := 0.55
+const HIT_R := 0.45                ## the blade's own width: it lands on the whole of a body, feet to crown
 const VOID := Color(1.2, 0.5, 3.0)
 
 var dir := Vector3.FORWARD
 var dmg := 0.6
 var marks := 1
-var seek := 1.5
+var seek := 2.5
 var blast := 0.0                 ## rank III: burst radius (0 = none)
 var by: Node3D
 var wake := 0                    ## 0 none, 1 an ember stream, 2 stream and a wisp of smoke (set by the cast: seven blades stay light)
 var lead := false                ## carries the impact's light, shock and soot mark
+var scan := 0                    ## ticks to its next look for a foe (the cast spreads the fan's: one look a tick, not seven)
 var _age := 0.0
 var _target: Node3D
-var _scan := 0
 var _mesh: Node3D
 var _stream: RealHost.Slot
 var _wisp := 0.0
 var _done := false
+static var _ball: SphereShape3D
 
 
 func _ready() -> void:
@@ -45,12 +46,12 @@ func _physics_process(delta: float) -> void:
 	if _age >= LIFE:
 		_burst(global_position, null)
 		return
-	_scan -= 1
-	if _scan <= 0:
-		_scan = 6
-		_target = Aim.nearest(get_tree(), global_position + dir * 4.0, 5.0)
+	scan -= 1
+	if scan <= 0:
+		scan = 6
+		_target = Aim.nearest(get_tree(), global_position + dir * 4.0, 5.0, {}, global_position)
 	if _target != null and is_instance_valid(_target) and seek > 0.0:
-		var want := (Aim.chest(_target) - global_position).normalized()
+		var want := (Aim.on_body(_target, global_position) - global_position).normalized()
 		if want.dot(dir) > 0.3:
 			dir = dir.slerp(want, clampf(seek * delta, 0.0, 1.0)).normalized()
 	var step := dir * SPEED * delta
@@ -68,13 +69,28 @@ func _physics_process(delta: float) -> void:
 			_wisp = TickPhase.next(_wisp, 0.16)
 			KnifeFx.wisp(global_position, dir)
 	look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
-	for node in FoeIndex.around(get_tree(), global_position, HIT_R + 2.5):
-		var e := node as Enemy
-		if e == null or not e.is_alive():
-			continue
-		if Aim.chest(e).distance_to(global_position) <= HIT_R + 0.35:
-			_burst(global_position, e)
-			return
+	var foe := _touched(space)
+	if foe != null:
+		_burst(global_position, foe)
+
+
+## The living foe whose body the blade is in now (the bolt's own test, on the hurtbox layer; one point at the chest let
+## every blade through the great ones, whose chest is 3 to 6 m up).
+func _touched(space: PhysicsDirectSpaceState3D) -> Enemy:
+	if space == null:
+		return null
+	if _ball == null:
+		_ball = SphereShape3D.new()
+		_ball.radius = HIT_R
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _ball
+	q.transform = Transform3D(Basis.IDENTITY, global_position)
+	q.collision_mask = Layers.HURTBOX
+	for hit in space.intersect_shape(q, 4):
+		var e := hit.collider as Enemy
+		if e != null and e.is_alive():
+			return e
+	return null
 
 
 func _burst(at: Vector3, e: Enemy, n := Vector3.ZERO) -> void:
