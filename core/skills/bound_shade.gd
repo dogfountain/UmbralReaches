@@ -1,8 +1,8 @@
 extends Node3D
 ## A Bound Shade (r28): a small hooded wisp that circles the wanderer's shoulder for `life`
-## seconds and looses a dart at the foe nearest the crosshair every `rate` seconds (0.5 x power
-## and a Mark). Keen Eyes (seek) makes the darts curve home from further off; Last Breath dives at
-## the nearest foe when its time runs out and detonates the Marks around it; the Sexton's Wisp-Jar
+## seconds and looses a dart at the foe nearest the crosshair every `rate` seconds (DART_DMG x power
+## and a Mark). Keen Eyes (seek) looses faster, and the darts are drawn curving home; Last Breath dives at
+## the nearest foe when its time runs out (or it is bound again) and detonates the Marks around it; the Sexton's Wisp-Jar
 ## makes a dart that strikes a Marked foe burst on its neighbours. Never collides with anything.
 
 const Aim := preload("res://core/skills/aim.gd")
@@ -17,6 +17,7 @@ const JAR_DMG := 1.0
 const DIVE_DMG := 3.0
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const REACH := 16.0
+const WATCH_R := 9.0             ## a Vigil shade's own reach, from where it was left
 const DIVE_R := 3.0
 
 static var _body_mesh: SphereMesh
@@ -148,27 +149,25 @@ func _physics_process(delta: float) -> void:
 			_fade()
 
 
-## The foe nearest the crosshair within REACH of the wanderer. An empty cone holds the dart. (A
-## Vigil shade keeps watch where it was left: there is no crosshair, so it takes the nearest.)
+## The locked foe, else the one nearest the crosshair, within REACH of the wanderer. An empty cone holds the dart. (A
+## Vigil shade keeps watch where it was left: there is no crosshair there, so it takes the nearest it can see.)
 func _target() -> Node3D:
-	var t := Aim.pick(owner_p, REACH, 0.8)
-	if t == null and not owner_p is Player:
-		t = Aim.nearest(get_tree(), owner_p.global_position, 9.0)
-	return t
+	if owner_p is Player:
+		return Aim.pick(owner_p, REACH, 0.8)
+	return Aim.nearest(get_tree(), owner_p.global_position, WATCH_R, {}, global_position)
 
 
 func _loose(t: Node3D) -> void:
 	darts += 1
 	var from := global_position
 	var to := Aim.chest(t)
-	var pts := PackedVector3Array()
-	var bend := Vector3.UP * 0.6 + (to - from).cross(Vector3.UP).normalized() * (0.8 if darts % 2 == 0 else -0.8)
-	if not seek:
-		bend *= 0.15
-	for i in 10:
-		var u := float(i) / 9.0
-		pts.append(from.lerp(to, u) + bend * sin(u * PI))
-	ShadeFx.dart(from, to)
+	if seek:
+		# Keen Eyes: it leaves wide, this side and that by turns, and turns home on the foe
+		var knee := from.lerp(to, 0.45) + ((to - from).cross(Vector3.UP).normalized() * (0.8 if darts % 2 == 0 else -0.8) + Vector3.UP * 0.5) * clampf(from.distance_to(to) / 6.0, 0.3, 1.0)
+		ShadeFx.dart(from, knee)
+		ShadeFx.dart(knee, to)
+	else:
+		ShadeFx.dart(from, to)
 	StaffSfx.play("dart", from, -3.0)
 	_vis.scale = Vector3.ONE * 1.25
 	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.2)
@@ -194,10 +193,10 @@ func _strike(t: Node3D, at: Vector3) -> void:
 		ShadeFx.jar(at, 1.5)
 
 
-## Last Breath: it dives at the nearest foe and bursts, detonating every Mark within DIVE_R.
+## Last Breath: it dives at the nearest foe it can see and bursts, detonating every Mark within DIVE_R.
 func _dive() -> void:
 	_gone = true
-	var t := Aim.nearest(get_tree(), global_position, 14.0)
+	var t := Aim.nearest(get_tree(), global_position, 14.0, {}, global_position)
 	if t == null:
 		_fade()
 		return

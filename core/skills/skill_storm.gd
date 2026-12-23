@@ -5,7 +5,7 @@ extends Skill
 ## chain lightning: a white-hot beam with jagged arcs wrapped round it, a flash and sparks on every body, the air
 ## cracking at each link a beat after the last.
 ## Ranks (UpgradeDB "storm"): I Forked Sky: four links, leaping 9 m (was 7); II Overcharge: every link Marks twice;
-## III Thunderhead: the last foe struck bursts, a blow to all within 3 m.
+## III Thunderhead: the last foe struck bursts, a blow to it and all within 3 m.
 ## Preload by path (no class_name).
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
@@ -17,11 +17,10 @@ const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const RANGE := 16.0
 const LINK := 7.0
 const LINK_WIDE := 9.0
-## (30 Nov, WAN-4: 0.8 -> 3.0) a cast was about 2 damage in all against the held bolt's 22-33 in its 7 s; now the three
-## links are 3.0 / 2.55 / 2.2 (about 1.6 s of a cold bolt on the first foe alone, 7.7 over a pack), x power, a gaunt's
-## life from one link at tier 0 with a little power
-const DMG := 3.0
-const BURST_DMG := 1.5           ## Thunderhead: each foe round the last one struck (was 0.6, from nobody)
+## (30 Nov, WAN-4: 0.8 -> 3.0; 23 Dec: 3.0 -> 8.0) at 3.0 the Crown's own trophy added 3 % to a wanderer who weaves bolt and
+## Lance; the three links are 8.0 / 6.8 / 5.8 x power now, about a tenth more on a great one (the Nova adds a quarter)
+const DMG := 8.0
+const BURST_DMG := 1.5           ## Thunderhead: every foe round the last one struck, and that one too (alone, a great one took nothing)
 const FALLOFF := 0.85            ## each leap strikes this much softer
 const LEAP_GAP := 0.07           ## seconds between links: the chain reads as a run, not one flash
 const BURST_R := 3.0
@@ -58,6 +57,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	StaffSfx.play("lance_fire", from, -3.0, 1.6)
 	p.kick(0.3)
 	if first == null:
+		book.cast_missed = true                 # into the ground: a miss costs a second, as the Tether's does
 		var ground := Aim.ground_at_aim(p, RANGE)
 		_bolt(from, ground + Vector3.UP * 0.05)
 		StormFx.strike(from, ground + Vector3.UP * 0.05, 0.8)
@@ -67,7 +67,8 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var chain: Array[Node3D] = [first]
 	var skip := {first.get_instance_id(): true}
 	while chain.size() < links:
-		var nxt := Aim.nearest(p.get_tree(), chain[chain.size() - 1].global_position, reach, skip)
+		var prev := chain[chain.size() - 1]
+		var nxt := Aim.nearest(p.get_tree(), prev.global_position, reach, skip, Aim.chest(prev))      # (seen from the last: it does not leap through a wall)
 		if nxt == null:
 			break
 		skip[nxt.get_instance_id()] = true
@@ -112,7 +113,7 @@ func _bolt(a: Vector3, b: Vector3) -> void:
 	CastFx.lightning(a, b, ARC, 0.26, 4, 3)
 
 
-## Rank III: the last foe struck bursts.
+## Rank III: the last foe struck bursts, itself and all round it.
 func _thunderhead(tree: SceneTree, e: Node3D, power: float, by: Node) -> void:
 	var at := e.global_position + Vector3.UP * 0.9
 	StormFx.thunderhead(at, BURST_R)
@@ -121,8 +122,9 @@ func _thunderhead(tree: SceneTree, e: Node3D, power: float, by: Node) -> void:
 		CastFx.lightning(at, at + out * BURST_R * randf_range(0.7, 1.0), ARC, 0.18, 2, 1)
 	for node in FoeIndex.around(tree, e.global_position, BURST_R + 1.0):
 		var o := node as Enemy
-		if o == null or o == e or not o.is_alive():
+		if o == null or not o.is_alive():
 			continue
 		if o.global_position.distance_to(e.global_position) <= BURST_R:
 			CombatState.strike(o, BURST_DMG * power, &"umbral", by)     # from the wanderer: the foe turns on him (L-7)
-			CastFx.lightning(at, Aim.chest(o), ARC, 0.2, 3, 1)
+			if o != e:
+				CastFx.lightning(at, Aim.chest(o), ARC, 0.2, 3, 1)

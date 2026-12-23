@@ -43,7 +43,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	if host == null:
 		return false
 	var from := Aim.muzzle(p)
-	var fwd := Aim.forward(p)
+	var fwd := Aim.throw_dir(p, from)          # as the bolt flies: at the lock, else at what the crosshair rests on
 	var n := 7 if r >= 1 else 5
 	var spread := deg_to_rad(50.0 if r >= 1 else 40.0)
 	# the sweep the blades leave from: a crescent across the body, the flash at the staff head
@@ -58,11 +58,12 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		k.dir = (Basis(Vector3.UP, a) * fwd).normalized()
 		k.dmg = DMG * power
 		k.marks = 1
-		k.seek = 5.0 if r >= 2 else 1.5
+		k.seek = 5.0 if r >= 2 else 2.5
 		k.blast = 2.0 if r >= 3 else 0.0
 		k.by = p
 		k.wake = 2 if i == n / 2 else (1 if i % 2 == 0 else 0)
 		k.lead = i % 2 == 0
+		k.scan = i
 		k.position = from + k.dir * 0.3
 		host.add_child(k)
 		thrown += 1

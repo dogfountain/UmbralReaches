@@ -1,7 +1,7 @@
 extends Skill
 ## Rift Tether (learned at the Kindling, r28). A rift chain thrown at the foe nearest the
 ## crosshair: it is Marked, takes a pinch of damage and is dragged through the air to land in
-## front of you. A boss is too heavy: the chain drags you to it instead. A miss costs a second.
+## front of you. A boss (or anything else too heavy to drag) drags you to it instead. A miss costs a second.
 ## Ranks (UpgradeDB.live "tether"): I reach 24 m and the foe arrives staggered; II the chain forks
 ## to a second foe within 6 m of the first; III Reel: a foe that had Marks before the hook bursts
 ## them on arrival (1 per Mark, within 2.5 m). Ferryman's Hook (charm): every foe along the chain
@@ -10,6 +10,7 @@ extends Skill
 
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Chain := preload("res://core/skills/tether_chain.gd")
 const Drag := preload("res://core/skills/tether_drag.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
@@ -25,7 +26,7 @@ const REEL_R := 2.5
 const HOOK_DMG := 2.0          ## (30 Nov, WAN-4: 0.5 -> 2.0, x power, through CombatState)
 const HAUL_DMG := 1.5          ## the Unpaid Fare's Haul shock (was 0.5)
 const LAND := 2.3              ## metres in front of you the foe lands
-const MISS_CD := 1.0
+const HEAVY := 50.0            ## a foe of this mass, or one that never walks (the Abbot's Tallies), is not dragged off its place
 const DRAG_SPEED := 22.0       ## m/s a hooked foe is hauled in
 
 var hooked := 0                ## foes hooked by the last cast (tests)
@@ -50,29 +51,15 @@ func reach() -> float:
 	return (RANGE_LONG if rank() >= 1 else RANGE) + float(DB.get_mod("tether_reach", 0.0))
 
 
-## A locked foe inside the chain's reach and in sight is the hook, wherever the crosshair is (the
-## bolt already flies to a lock; the chain used to need the crosshair on the chest).
-func _locked_in_reach(p: Player, from: Vector3) -> Node3D:
-	var lk := p.targeting.lock_target()
-	if lk == null or not lk.is_alive():
-		return null
-	var chest := Aim.chest(lk)
-	var d := from.distance_to(chest)
-	if d < 0.6 or d > reach() or not Aim.clear(p, from, chest):
-		return null
-	return lk
-
-
 func cast(book: SkillBook, _charge: float) -> bool:
 	var p := book.player
 	var r := rank()
 	var power := float(DB.get_mod("power", 1.0))
 	var from := Aim.muzzle(p)
-	var first := _locked_in_reach(p, from)
-	if first == null:
-		first = Aim.pick(p, reach(), CONE)
+	var first := Aim.pick(p, reach(), CONE)          # (the lock first, wherever the crosshair is)
 	hooked = 0
 	if first == null:
+		book.cast_missed = true
 		# a miss: the chain flies out to the crosshair and snaps back; costs only a second
 		var to := from + Aim.forward(p) * reach()
 		var space := p.get_world_3d().direct_space_state
@@ -86,12 +73,10 @@ func cast(book: SkillBook, _charge: float) -> bool:
 			ch.set("on_stone", space != null and not hit_stone.is_empty())
 		TetherFx.muzzle(from, (to - from).normalized())
 		StaffSfx.play("tether", from, -4.0, 1.1)
-		var i := book.slots.find(self)
-		(func() -> void: book.refund(i, cooldown - MISS_CD)).call_deferred()
 		return true
 	var targets: Array[Node3D] = [first]
 	if r >= 2:
-		var second := Aim.nearest(p.get_tree(), first.global_position, FORK_R, {first.get_instance_id(): true})
+		var second := Aim.nearest(p.get_tree(), first.global_position, FORK_R, {first.get_instance_id(): true}, from)     # (seen from the staff: it is dragged straight to you, through nothing)
 		if second:
 			targets.append(second)
 	StaffSfx.play("tether", from, -1.0)
@@ -114,25 +99,28 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 		return
 	StaffSfx.play("tether_hit", at, -2.0)
 	TetherFx.hook(at, (from - at).normalized())
-	if bool(e.get("boss")):
+	# r36 Unpaid Fare: Anchor pins the foe where it stands; Haul drags you to it instead. Both keep what the ranks give a
+	# drag (the stagger, Reel): the foe has "arrived" when it is pinned, or when you land by it
+	var foe := e as Enemy
+	var heavy := foe != null and (foe.boss or foe.mass >= HEAVY or foe.walk_speed <= 0.0)
+	var v := Reliquary.variant("coin")
+	if heavy or v == &"haul":
 		if k == 0:
-			_drag_self(p, e)
+			var landed := Callable()
+			if v == &"haul":
+				var eid := e.get_instance_id()
+				landed = func(p2: Player) -> void:
+					var e2 := instance_from_id(eid) as Node3D
+					if not heavy and e2 != null and e2.is_inside_tree():
+						_arrive(p2, e2, r, had, power)
+					_haul_shock(p2, power)
+			_drag_self(p, e, landed)
 		return
-	# r36 Unpaid Fare: Anchor pins the foe where it stands; Haul drags you to it instead
-	match Reliquary.variant("coin"):
-		&"anchor":
-			Chain.throw(p, e, 0.15)
-			_anchor(e)
-			return
-		&"haul":
-			if k == 0:
-				_drag_self(p, e)
-				var pid := p.get_instance_id()
-				p.get_tree().create_timer(0.45, false, true).timeout.connect(func() -> void:
-					var p2 := instance_from_id(pid) as Player
-					if p2 != null and p2.is_inside_tree():
-						_haul_shock(p2, power))
-			return
+	if v == &"anchor":
+		Chain.throw(p, e, 0.15)
+		_arrive(p, e, r, had, power)
+		_anchor(e)
+		return
 	var flat := Vector3(p.global_position.x - e.global_position.x, 0.0, p.global_position.z - e.global_position.z)
 	if flat.length() < LAND + 0.4:
 		Chain.throw(p, e, 0.15)
@@ -140,12 +128,10 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 		return
 	var fwd := -flat.normalized()
 	var side := fwd.cross(Vector3.UP) * (0.0 if k == 0 else (1.1 if k == 1 else -1.1))
-	var land := p.global_position + fwd * LAND + side
-	var space := p.get_world_3d().direct_space_state
-	if space:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(land + Vector3.UP * 2.5, land + Vector3.DOWN * 4.0, Layers.WORLD | Layers.PROPS, [p.get_rid()]))
-		if not hit.is_empty():
-			land = (hit.position as Vector3) + Vector3.UP * 0.05
+	var land := _free_spot(e, p.global_position + fwd * LAND + side, fwd.cross(Vector3.UP))
+	var hit := Aim.ground_ray(p.get_world_3d().direct_space_state, land + Vector3.UP * 2.5, land + Vector3.DOWN * 4.0, [p.get_rid()])
+	if not hit.is_empty():
+		land = (hit.position as Vector3) + Vector3.UP * 0.05
 	var t := clampf(e.global_position.distance_to(land) / DRAG_SPEED, 0.18, 1.15)
 	Chain.throw(p, e, t)
 	Drag.start(e, land, t, func() -> void:
@@ -153,7 +139,21 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 			_arrive(p, e, r, had, power))
 
 
-## The foe has landed at your feet.
+## `at`, or a step to the side where another foe stands on it already (they do not push each other out).
+func _free_spot(e: Node3D, at: Vector3, side: Vector3) -> Vector3:
+	for off: float in [0.0, 0.9, -0.9, 1.8, -1.8]:
+		var to := at + side * off
+		var free := off == 0.0 or Aim.clear(e, at + Vector3.UP, to + Vector3.UP)       # (nor into a wall)
+		for o in FoeIndex.around(e.get_tree(), to, 1.0):
+			if o != e and Vector2(o.global_position.x - to.x, o.global_position.z - to.z).length() < 0.8:
+				free = false
+				break
+		if free:
+			return to
+	return at
+
+
+## The foe has landed at your feet (or been pinned, or been landed by).
 func _arrive(p: Player, e: Node3D, r: int, had: int, power: float) -> void:
 	if e.has_method("is_alive") and not e.call("is_alive"):
 		return
@@ -163,40 +163,36 @@ func _arrive(p: Player, e: Node3D, r: int, had: int, power: float) -> void:
 		e.call("stagger")
 	if r >= 3 and had > 0 and e.has_method("take_marks"):
 		var m := int(e.call("take_marks"))
-		var hurt := 0
-		for node in p.get_tree().get_nodes_in_group(Groups.ENEMY):
-			var o := node as Node3D
-			if o == null or (o.has_method("is_alive") and not o.call("is_alive")):
-				continue
-			if o.global_position.distance_to(at) <= REEL_R:
+		for o in FoeIndex.around(p.get_tree(), at, REEL_R):
+			if (not o.has_method("is_alive") or o.call("is_alive")) and o.global_position.distance_to(at) <= REEL_R:
 				CombatState.strike(o, float(m) * power, &"umbral", p)
-				hurt += 1
 		TetherFx.reel(at, REEL_R)
 		StaffSfx.play("nova", at, -6.0, 1.35)
 		Combo.note("REEL", at + Vector3.UP * (float(e.get("hp_bar_y")) if e.get("hp_bar_y") != null else 2.0), Color(0.45, 1.0, 0.9), "%d Marks" % m)
 
 
-## A boss: the chain hauls the wanderer to it, landing just short.
-func _drag_self(p: Player, e: Node3D) -> void:
+## The chain hauls the wanderer to the foe, landing just short. `landed` (the Haul) is called with him when he is there.
+func _drag_self(p: Player, e: Node3D, landed := Callable()) -> void:
 	Chain.throw(p, e, 0.22)
 	var pid := p.get_instance_id()
 	var eid := e.get_instance_id()
 	p.get_tree().create_timer(0.16, false, true).timeout.connect(func() -> void:
-		_haul_self(instance_from_id(pid) as Player, instance_from_id(eid) as Node3D))
+		_haul_self(instance_from_id(pid) as Player, instance_from_id(eid) as Node3D, landed))
 
 
 ## (L-8, 30 Nov) a drag across the ground through the wanderer's own pull (Grapple.haul), not a teleport; a blocked line
 ## gives the recovery back down to a miss's and says so, where it spent the whole cooldown on nothing.
-func _haul_self(p: Player, e: Node3D) -> void:
+func _haul_self(p: Player, e: Node3D, landed := Callable()) -> void:
 	if p == null or e == null or not p.is_inside_tree():
 		return
 	var from := p.global_position
 	var d := Vector3(from.x - e.global_position.x, 0.0, from.z - e.global_position.z)
 	if d.length() < 3.2:
+		if landed.is_valid():
+			landed.call(p)                         # beside it already
 		return
 	var to := e.global_position + d.normalized() * 2.8
-	var space := p.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 2.0, to + Vector3.DOWN * 4.0, Layers.WORLD | Layers.PROPS, [p.get_rid()])) if space else {}
+	var hit := Aim.ground_ray(p.get_world_3d().direct_space_state, to + Vector3.UP * 2.0, to + Vector3.DOWN * 4.0, [p.get_rid()])
 	if not hit.is_empty():
 		to = (hit.position as Vector3) + Vector3.UP * 0.05
 	var g := p.grapple()
@@ -204,18 +200,32 @@ func _haul_self(p: Player, e: Node3D) -> void:
 		var book := p.skills()
 		var i := book.slots.find(self) if book != null else -1
 		if i >= 0:
-			book.refund(i, maxf(0.0, book.cooldown_left(i) - MISS_CD))
+			book.refund(i, maxf(0.0, book.cooldown_left(i) - SkillBook.MISS_CD))
 		HitText.pop(p.global_position + Vector3.UP * 2.3, "no clear line", Color(0.75, 0.8, 0.95))
 		return
 	TetherFx.haul(from, to)
 	StaffSfx.play("step_shock", from, -4.0, 1.2)
+	if landed.is_valid():
+		_when_landed(p.get_instance_id(), landed)
+
+
+## Call `landed` on the tick the pull ends (a fixed 0.45 s set the shock off 7 to 13 m short of a far foe).
+func _when_landed(pid: int, landed: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	while true:
+		await tree.physics_frame
+		var p := instance_from_id(pid) as Player
+		if p == null or not p.is_inside_tree() or p._hollowing:
+			return
+		if not bool(p.grapple().call("pulling")):
+			landed.call(p)
+			return
 
 
 ## Ferryman's Hook: every other foe within 1.2 m of the chain's line is Marked.
 func _mark_line(p: Player, a: Vector3, b: Vector3, skip: Node3D) -> void:
-	for node in p.get_tree().get_nodes_in_group(Groups.ENEMY):
-		var o := node as Node3D
-		if o == null or o == skip or (o.has_method("is_alive") and not o.call("is_alive")):
+	for o in FoeIndex.around(p.get_tree(), (a + b) * 0.5, a.distance_to(b) * 0.5 + 2.0):
+		if o == skip or (o.has_method("is_alive") and not o.call("is_alive")):
 			continue
 		var c := Aim.chest(o)
 		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) < 1.2:
@@ -224,7 +234,7 @@ func _mark_line(p: Player, a: Vector3, b: Vector3, skip: Node3D) -> void:
 
 
 const ANCHOR_SECS := 2.5
-const HAUL_R := 2.5
+const HAUL_R := 4.0            ## (the pull ends 2.8 m from the hooked foe: at 2.5 the shock could never reach it)
 
 
 ## r36 Anchor: pinned where it stands for ANCHOR_SECS (the Briar's hold metas and slow_mult, so slows never
@@ -241,9 +251,9 @@ func _anchor(e: Node3D) -> void:
 ## r36 Haul: you land with a shock that throws back what stands within HAUL_R.
 func _haul_shock(p: Player, power: float) -> void:
 	var at := p.global_position
-	for node in p.get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(p.get_tree(), at, HAUL_R):
 		var e := node as Enemy
-		if e == null or not e.is_alive():
+		if e == null or not e.is_alive() or not line_clear(Phys.try_space(p), at + Vector3.UP * 1.1, e):
 			continue
 		var d := e.global_position - at
 		d.y = 0.0
