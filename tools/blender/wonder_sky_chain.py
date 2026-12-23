@@ -342,21 +342,28 @@ def wall(P, key, o, u, v, n, u0, u1, vlo, vhi, cour, cell=0.14, vlo_fine=None, r
             gpos = gpos + n * d
             nv_ = bm.verts.new(B(gpos))
             nv_[ao_l] = 1.0 - 0.55 * LAST_GROOVE
-            col.append(nv_)
+            col.append((nv_, V))
         cols.append(col)
     nb = B(n) - B((0, 0, 0))
     for i in range(nu):
         a, b = cols[i], cols[i + 1]
         if a is None or b is None:
             continue
-        # match by index from the top (the top edge is the panel's silhouette); lower rows may differ in count
-        ka, kb = len(a), len(b)
-        m = min(ka, kb)
-        for j in range(m - 1):
-            ia, ib = ka - 1 - j, kb - 1 - j
-            f = (a[ia], b[ib], b[ib - 1], a[ia - 1])
-            if len({id(x) for x in f}) < 4:
-                continue
+        # match by height from the foot up: a square where the two next rows lie level, else a triangle (matched by index, a gable's
+        # slope sheared every square into a spike and left slits along the foot)
+        ia = ib = 0
+        while ia < len(a) - 1 or ib < len(b) - 1:
+            ra, rb = ia < len(a) - 1, ib < len(b) - 1
+            if ra and rb and abs(a[ia + 1][1] - b[ib + 1][1]) < 0.5 * cell:
+                f = (a[ia][0], b[ib][0], b[ib + 1][0], a[ia + 1][0])
+                ia += 1
+                ib += 1
+            elif ra and (not rb or a[ia + 1][1] <= b[ib + 1][1]):
+                f = (a[ia][0], b[ib][0], a[ia + 1][0])
+                ia += 1
+            else:
+                f = (a[ia][0], b[ib][0], b[ib + 1][0])
+                ib += 1
             nn = (f[1].co - f[0].co).cross(f[2].co - f[0].co)
             try:
                 bm.faces.new(f if nn.dot(nb) > 0 else f[::-1])
@@ -721,9 +728,24 @@ def arch(P, cx, y, z, half, spring, ring_w, dark=True, jamb=True):
 
 
 def door(P):
-    """The open door in the stair's north wall at the lower landing, with its worn threshold."""
+    """The door in the stair's north wall at the lower landing, shut and chained, with its worn threshold (it was a flat black panel in
+    an open arch: he walked into it)."""
     cx, y, z = DOOR_X, DOOR_Y, ZW + 0.42
     arch(P, cx, y, z, 1.3, 3.3, 0.75)
+    head = lancet(cx, y + 3.3, 1.3)
+    prism(P, "timber", [(cx - 1.28, y + 0.05), (cx + 1.28, y + 0.05)] + head[::-1], z + 0.13, z + 0.2, shrink=0.0)
+    for k in range(6):                                                   # the leaf's boards, proud of it
+        bx = cx - 1.075 + 0.43 * k
+        bev_box(P, "timber", (bx, y + 1.72, z + 0.22), (0.4, 3.3, 0.07), bevel=0.02, seg=1)
+    for yy in (0.6, 1.9, 3.1):
+        bev_box(P, "iron", (cx, y + yy, z + 0.28), (2.5, 0.14, 0.05), bevel=0.015, seg=1)
+    for sg in (-1, 1):                                                   # two chains crossed over it, their ends in the jambs
+        for k in range(11):
+            t0, t1 = k / 11.0, (k + 0.82) / 11.0
+            p0 = Vector((cx - sg * 1.45 + sg * 2.9 * t0, y + 0.75 + 2.1 * t0, z + 0.34 + 0.02 * sg))
+            p1 = Vector((cx - sg * 1.45 + sg * 2.9 * t1, y + 0.75 + 2.1 * t1, z + 0.34 + 0.02 * sg))
+            bbeam(P, "iron", p0, p1, 0.13 if k % 2 else 0.05, 0.05 if k % 2 else 0.13, 0.015, 1)
+    bev_box(P, "iron", (cx, y + 1.8, z + 0.4), (0.26, 0.34, 0.12), bevel=0.03, seg=1)      # the lock
     bbeam(P, "ashlar", (cx - 2.6, y + 3.3 + 2.95, z + 0.42), (cx + 2.6, y + 3.3 + 2.95, z + 0.42), 0.4, 0.28, 0.05, 2)
     bev_box(P, "ashlar", (cx, y + 0.1, z + 0.85), (5.2, 0.22, 1.0), bevel=0.05, seg=2)
     bev_box(P, "ashlar", (cx, y + 0.02, z + 1.45), (6.0, 0.14, 0.45), bevel=0.04, seg=1)

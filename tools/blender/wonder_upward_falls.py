@@ -391,8 +391,8 @@ def build_body(P):
         a = RNG.uniform(0, math.tau)
         loose(P, (BOWL[0] + math.cos(a) * 3.8, BOWL[1] + math.sin(a) * 3.0, CREST + 0.2), (0.9, 0.7, 0.45), yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3))
     # wear at the foot of the south wall: green-black water line is in the vertex tone (z < 2); weed-lipped stones lie in the pool
-    rubble_pile(P, (-2.0, Y_S - 3.4), 6, 2.4, (0.4, 0.8), ground=0.3)
-    rubble_pile(P, (3.5, Y_S - 3.8), 5, 2.4, (0.4, 0.8), ground=0.3)
+    rubble_pile(P, (-2.0, Y_S - 3.4), 6, 2.4, (0.8, 1.35), ground=-0.95)       # on the river's bed
+    rubble_pile(P, (3.5, Y_S - 3.8), 5, 2.4, (0.8, 1.35), ground=-0.95)
 
 
 def glyph(P, c, yaw):
@@ -444,7 +444,7 @@ def build_wings(P):
         loose(P, (x, y, rest + size[2] * 0.5 - sink), size,
               jit=0.05, yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3))
     rubble_pile(P, (13.0, 0.5), 9, 1.8, (0.5, 1.0))
-    rubble_pile(P, (-27.0, -7.5), 5, 2.0, (0.4, 0.9))
+    rubble_pile(P, (-27.0, -7.5), 5, 2.0, (0.5, 1.0), ground=0.7)
     # cutwaters: pointed prows on the upstream face where the wings meet the steps
     for sx in (-1, 1):
         xs = sx * (RIVER_HW + 0.7)
@@ -514,7 +514,10 @@ def build_house(P):
 
 
 def build_collision(P):
-    """Boxes: the body, the steps, the wings, the house, the bowl's lip as one low ring, every fallen stone."""
+    """Boxes: the body, the steps, the wings, the house, the bowl's lip as one low ring, every fallen stone. They reach the stones' faces
+    (the coursing stands 0.6 m out of the plan on the south, 0.4 on the north, 0.5 at the ends; the sluice front 0.9, its plinth 1.1)."""
+    W.box(P, "stone", (0, Y_S - 0.45, (FOOT + CREST - 0.35) / 2), (2 * RIVER_HW + 0.2, 0.9, CREST - 0.35 - FOOT))
+    W.box(P, "stone", (0, Y_S - 0.55, (FOOT + 1.4) / 2), (2 * RIVER_HW + 0.2, 1.1, 1.4 - FOOT))
     W.box(P, "stone", (0, (Y_S + Y_C) / 2, (FOOT + CREST) / 2), (2 * RIVER_HW + 0.2, Y_C - Y_S, CREST - FOOT))
     for k, zt in enumerate(STEP_TOPS):
         y1 = Y_C + TREAD * (N_STEP - k)
@@ -523,9 +526,12 @@ def build_collision(P):
         segs = [(6.8, 12.0, CREST), (12.0, 15.6, 3.7), (15.6, WING, 2.7)] if sx < 0 else [(6.8, 10.6, CREST), (10.6, 12.6, 3.4), (12.6, 14.4, 2.2)]
         for (a, b, top) in segs:
             xc = -(a + b) / 2 if sx < 0 else (a + b) / 2
-            W.box(P, "stone", (xc, 0.0, (FOOT + top) / 2), (b - a, Y_C - Y_S, top - FOOT))
+            end = 0.5 if (a, b, top) == segs[-1] else 0.0
+            if top < CREST:
+                top += 0.25                                           # (the copings)
+            W.box(P, "stone", (xc + sx * end / 2, (Y_C + 0.4 + Y_S - 0.6) / 2, (FOOT + top) / 2), (b - a + end, Y_C - Y_S + 1.0, top - FOOT))
         W.box(P, "stone", (sx * (RIVER_HW + 1.2), Y_C + 1.0, (FOOT + 3.0) / 2), (1.6, 2.0, 3.0 - FOOT))
-    W.box(P, "stone", (-23.0, -3.4, (FOOT + 3.0) / 2), (5.6, 4.6, 3.0 - FOOT))
+    W.box(P, "stone", (-23.0, -3.4, (FOOT + 3.0) / 2), (6.6, 5.6, 3.0 - FOOT))
     W.box(P, "stone", (-23.0, -3.4, 4.4), (5.6, 1.6, 2.8))
     for (c, size, yaw) in LIP:
         W.box(P, "stone", c, size, yaw=yaw)
