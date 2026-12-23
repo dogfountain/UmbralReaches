@@ -1,10 +1,13 @@
 extends Node3D
 ## The night air against the weather's published light (no world): on a clear night the contract's identity (WxState.LIGHT_CLEAR:
 ## multipliers of 1, nothing added) must leave the fog's albedo, emission and anisotropy and the moon's colour the night's own; a
-## kind's values must act as the contract says (a multiplier, an addition).
+## kind's values must act as the contract says (a multiplier, an addition). Then a boss fight while the Gloom moves hands the fog its own
+## colour back, and the light director governs a copied fire, follows a kindle, and leaves a tuned light alone on a settings change.
 ##   godot --headless --path . res://zz/night_light_test.tscn      Ends: NIGHT LIGHT PASS / NIGHT LIGHT FAIL n
 const WxState := preload("res://core/weather/wx_state.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const Arena := preload("res://core/world/night_life/arena_light.gd")
+const Director := preload("res://core/world/light_director.gd")
 
 var fails := 0
 
@@ -73,6 +76,8 @@ func _ready() -> void:
 	Reg.light_tint = Color.WHITE
 	Reg.light_key = 1.0
 	Reg.shaft_mul = 1.0
+	_fight_fog()
+	_governed()
 	print("NIGHT LIGHT %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
 	get_tree().quit(0 if fails == 0 else 1)
 
@@ -81,3 +86,65 @@ func _secs(s: float) -> void:
 	var n := int(s * 60.0)
 	for i in n:
 		await get_tree().process_frame
+
+
+## 20 s of a fight with the Gloom rising under it, then both let go: the haze is the night's own again.
+func _fight_fog() -> void:
+	var env := Environment.new()
+	var night := Color(0.245, 0.294, 0.432)
+	env.fog_light_color = night
+	env.fog_depth_end = 520.0
+	var gw := GloomWorld.new()
+	gw.setup(null, null, env)
+	var ar := Arena.new()
+	ar.env = env
+	add_child(ar)
+	ar.set_process(false)
+	ar._fog = Color(0.45, 0.05, 0.07)
+	var red := 0.0
+	for i in 1800:
+		gw.severity = clampf(float(i) / 900.0, 0.0, 1.0) if i < 1200 else clampf(float(1800 - i) / 300.0 - 0.1, 0.0, 1.0)
+		gw._fog()
+		ar._apply(clampf(minf(float(i) / 60.0, float(1500 - i) / 200.0), 0.0, 1.0))
+		red = maxf(red, env.fog_light_color.r - env.fog_light_color.b)
+	ok(red > 0.05, "the arena reddens the haze while it holds it (%.2f)" % red)
+	var c := env.fog_light_color
+	ok(absf(c.r - night.r) + absf(c.g - night.g) + absf(c.b - night.b) < 0.003, "the fight and the Gloom gone: the haze is the night's own (%s, want %s)" % [c, night])
+	ok(absf(env.fog_depth_end - 520.0) < 0.01, "and reaches as far (%.1f)" % env.fog_depth_end)
+	gw.free()
+	ar.free()
+
+
+func _governed() -> void:
+	var dir: Node = Director.new()
+	var fire := OmniLight3D.new()
+	fire.light_color = Color(1.0, 0.6, 0.3)
+	fire.set_meta(&"light_class", &"fill")          # a cold brazier's
+	add_child(fire)
+	dir._govern_later(weakref(fire))
+	var copy := fire.duplicate() as OmniLight3D
+	add_child(copy)
+	dir._govern_later(weakref(copy))
+	dir._govern_later(weakref(copy))
+	ok((dir._lights as Array).size() == 2 and copy in dir._lights, "a copy of a governed fire is governed too, once (%d)" % (dir._lights as Array).size())
+	copy.set_meta(&"light_class", &"beacon")
+	dir._reclass(true, copy)
+	ok(is_equal_approx(float(dir._own[copy]), 52.0) and is_equal_approx(float(dir._prio[copy]), 0.6), "kindled, it keeps a beacon's reach and rank (%s m, x%s)" % [dir._own[copy], dir._prio[copy]])
+	var lamp := OmniLight3D.new()                     # nobody classed it: a hidden place's lamp
+	lamp.light_color = Color(1.0, 0.7, 0.4)
+	lamp.light_energy = 2.0
+	add_child(lamp)
+	dir._govern_later(weakref(lamp))
+	ok(is_equal_approx(lamp.light_energy, 2.0 * LightPolicy.WARM_LIFT) and lamp.distance_fade_begin == LightPolicy.REALM_FADE_BEGIN, "a warm light nobody classed takes the lift (%.2f)" % lamp.light_energy)
+	lamp.omni_attenuation = 0.3
+	lamp.distance_fade_begin = 70.0
+	var host := Node3D.new()
+	add_child(host)
+	for l: Node in [lamp, copy]:
+		l.reparent(host)
+	copy.light_energy = 3.3
+	LightPolicy.apply_all(host, null)
+	ok(is_equal_approx(lamp.omni_attenuation, 0.3) and lamp.distance_fade_begin == 70.0 and is_equal_approx(copy.light_energy, 3.3), "a settings change leaves a governed light as it was tuned")
+	host.free()
+	fire.free()
+	dir.free()

@@ -22,6 +22,8 @@ const CELL := 64.0
 const SPACING := 3.5
 const MAX_POINTS := 2400                ## (the old valley's shores are in the scan since 30 Nov: room for them)
 
+static var stones_at := PackedVector2Array()      ## where the shore stones stand (they have no body: the wayside's boats are drawn up clear of them)
+
 
 static func build(root: Node) -> void:
 	var w := new()
@@ -88,6 +90,7 @@ func _scan() -> Array:
 
 func _run(root: Node) -> void:
 	var shore := _shore()
+	stones_at.clear()
 	var cells := {}
 	for e: Array in shore:
 		var p: Vector2 = e[0]
@@ -128,6 +131,7 @@ func _run(root: Node) -> void:
 				var q := p - o * 0.3 + Vector2(-o.y, o.x) * (float(hv % 7) - 3.0) * 0.25
 				var s := 0.7 + 0.05 * float(hv % 9)
 				stones.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * 0.8, s)), Vector3(q.x, WK.h(q.x, q.y) - 0.1 * s, q.y)))
+				stones_at.append(q)
 			# the wet patch: 2.6 x 1.8 m as a 3 x 3 grid on the ground (a convex bank no longer cuts through its middle), opaque at its
 			# middle and clear at its rim (the patches 3.5 m apart overlap softly instead of doubling the dark). (30 Nov, the assets audit)
 			var t := Vector2(-o.y, o.x)
