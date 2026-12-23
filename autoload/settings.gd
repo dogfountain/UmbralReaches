@@ -389,27 +389,89 @@ func reset_defaults() -> void:
 
 # --- display: monitors, pacing ---------------------------------------------------------------
 
-## The window as chosen, where no Zone applies it (core/world/zone.gd _apply_settings owns it in the night, monitors and
-## the reduced 4K output included): at boot, so a fullscreen choice opens fullscreen, and on the title screen, so its Settings
-## page changes the window it is on (UI-6).
+## The window as chosen, where no Zone applies it (core/world/zone.gd _apply_settings owns it in the night, the reduced 4K
+## output included): at boot, so a fullscreen choice opens fullscreen, and on the title screen, so its Settings page changes
+## the window it is on (UI-6).
 func _apply_display() -> void:
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return
 	if get_tree().current_scene is Node3D:
 		return                                 # the night (a Zone, a 3D scene): its own _apply_settings does all of it
-	var w := get_tree().root
-	var want := Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
-	# windowed is asked for only out of fullscreen: a maximised window is the player's and stays
-	if w.mode != want and (fullscreen or w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN):
-		w.mode = want
-	if not fullscreen and window_size_index != _applied_size and w.mode == Window.MODE_WINDOWED:
-		w.size = WINDOW_SIZES[clampi(window_size_index, 0, WINDOW_SIZES.size() - 1)]
-	_applied_size = window_size_index        # (like the Zone: a size the player drags is kept until the choice changes)
+	if moving_screen:
+		return
+	if wants_other_screen():
+		await move_to_screen(monitor)
+	apply_window(get_tree().root)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = effective_max_fps()
 
 
 var _applied_size := -1
+var _applied_full := -1
+
+
+## The window's mode and size, each only when the choice changes: what the player did to it since (the green button, a
+## maximise, a drag) stays through sliders, rebinds and the night's start.
+func apply_window(w: Window) -> void:
+	if int(fullscreen) != _applied_full:
+		var full := is_full(w)
+		if fullscreen != full and (fullscreen or _applied_full == 1):
+			w.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+		_applied_full = int(fullscreen)
+	if not fullscreen and window_size_index != _applied_size and w.mode == Window.MODE_WINDOWED:
+		w.size = WINDOW_SIZES[clampi(window_size_index, 0, WINDOW_SIZES.size() - 1)]
+	_applied_size = window_size_index
+
+
+static func is_full(w: Window) -> bool:
+	return w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+
+
+var moving_screen := false
+var _screen_tried := -1        # one move per choice: if the OS refuses, don't retry every apply
+
+
+func wants_other_screen() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	if monitor != _screen_tried:
+		_screen_tried = -1
+	return monitor >= 0 and monitor != _screen_tried and monitor < DisplayServer.get_screen_count() and DisplayServer.window_get_current_screen() != monitor
+
+
+## macOS will not move a fullscreen window between displays: leave fullscreen, move (centred), and let apply_window go back,
+## a couple of frames apart so each change lands before the next.
+func move_to_screen(m: int) -> void:
+	moving_screen = true
+	_screen_tried = m
+	var w := get_tree().root
+	if w.mode != Window.MODE_WINDOWED:
+		w.mode = Window.MODE_WINDOWED
+		for _i in 3:
+			await get_tree().process_frame
+	w.current_screen = m
+	var area := DisplayServer.screen_get_usable_rect(m)
+	w.position = area.position + (area.size - w.size) / 2
+	for _i in 2:
+		await get_tree().process_frame
+	moving_screen = false
+	_applied_full = -1
+
+
+## The fullscreen key, here so it works on the title and under every menu (the Zone pauses with the tree).
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("fullscreen") or is_mac_fullscreen(event):
+		var w := get_tree().root
+		_applied_full = int(is_full(w))        # (from what the window is now: the green button does not write the setting)
+		fullscreen = not is_full(w)
+		apply()
+
+
+## Ctrl + Cmd + F, a Mac's own fullscreen chord (an Apple keyboard's F11 shows the desktop). Not an InputMap binding: the
+## Controls page names one key per action, and F alone is the Ward (InputSetup.just answers no while the chord is held).
+static func is_mac_fullscreen(event: InputEvent) -> bool:
+	var k := event as InputEventKey
+	return k != null and k.pressed and not k.echo and k.physical_keycode == KEY_F and k.ctrl_pressed and k.meta_pressed
 
 
 ## The canvas rows every panel needs (the tallest is under 810: core/world/zone.gd _apply_output's note).

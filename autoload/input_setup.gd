@@ -254,6 +254,8 @@ static func slot_of(ev: InputEvent) -> String:
 ## The gameplay's Input.is_action_just_pressed(): no on the tick a menu's closing press is swallowed. action_release() lets the held
 ## state go, but the engine's own answer goes by the tick of the press and stays yes until that tick is over.
 func just(action: StringName) -> bool:
+	if Input.is_key_pressed(KEY_META) and Input.is_key_pressed(KEY_CTRL):
+		return false                       # Ctrl + Cmd + F is the window's (Settings): its F is not the Ward
 	return Engine.get_physics_frames() != _swallow_tick and Input.is_action_just_pressed(action)
 
 
