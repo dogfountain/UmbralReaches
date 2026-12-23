@@ -8,6 +8,7 @@ extends Node
 ## The destination is a beacon on the compass and the dial, and a small timer shows at the top. Nothing runs per frame but a
 ## label update once a second, and nothing at all with no parcel. A child of the story director (class Courier).
 
+const Days := preload("res://core/story/days.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Profile := preload("res://core/util/profile.gd")
 const Chronicle := preload("res://core/story/chronicle.gd")

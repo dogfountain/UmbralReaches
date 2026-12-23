@@ -35,7 +35,7 @@ func _run() -> void:
 		_time(String(pt[0]), "casting _frame_fx", func() -> void: p.casting._frame_fx())
 		_time(String(pt[0]), "locomotion _step_down", func() -> void: p.locomotion._step_down())
 		_time(String(pt[0]), "traversal _beam_probe", func() -> void: p.traversal._beam_probe(Vector3.ZERO))
-		_time(String(pt[0]), "traversal _note_contacts", func() -> void: p.traversal._note_contacts(1.0 / 60.0))
+		_time(String(pt[0]), "traversal _note_contacts", func() -> void: p.traversal._note_contacts(1.0 / 60.0, 0.0))
 		_time(String(pt[0]), "camera _update_camera", func() -> void: p.camera_ctl._update_camera(1.0 / 60.0, Vector3.ZERO, false, 0.0))
 		_time(String(pt[0]), "casting _animate", func() -> void: p.casting._animate(1.0 / 60.0, Vector3.ZERO))
 		_time(String(pt[0]), "vitals _stuck_tick", func() -> void: p.vitals._stuck_tick(1.0 / 60.0, Vector3.ZERO))

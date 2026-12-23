@@ -30,7 +30,7 @@ static func foes_near(tree: SceneTree, at: Vector3, r: float) -> Array[Enemy]:
 
 
 ## The floor under x, z (floor_y; the macro shape before the terrain exists).
-static func ground_y(node: Node3D, x: float, z: float) -> float:
+static func ground_y(node: Node, x: float, z: float) -> float:
 	var sp := Phys.try_space(node)
 	if sp == null and node.is_inside_tree() and Phys.threaded():
 		var land: Variant = load("res://core/world/realm/realm_land.gd")

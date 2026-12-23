@@ -9,7 +9,6 @@ const StoryTexts := preload("res://core/world/realm/lore/story_texts.gd")
 const LoreMore := preload("res://core/world/realm/lore/lore_more.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const QuestProps := preload("res://core/story/quest_props.gd")
-const Voices := preload("res://core/audio/landmark_voices.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
@@ -77,7 +76,7 @@ func _landmarks(pl: Node3D, root: Node) -> void:
 		var stood: Dictionary = _lm_done.get(n.get_instance_id(), {})
 		if stood.size() == ids.size():
 			continue
-		var box: AABB = Voices._bounds(n)
+		var box := _bounds(n)
 		if box.size == Vector3.ZERO:
 			continue
 		var p := pl.global_position
@@ -129,3 +128,16 @@ func _spawn_at(id: String, at: Vector2, root: Node, pl: Node3D, tag: String) -> 
 		return null
 	LoreMore.place(holder, id, Vector3(0.0, 0.45, 0.0))
 	return holder
+
+
+## The box round a landmark's own meshes, in the world.
+static func _bounds(n: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	for c: Node in n.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
+			var mi := c as MeshInstance3D
+			var b := mi.global_transform * mi.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	return box

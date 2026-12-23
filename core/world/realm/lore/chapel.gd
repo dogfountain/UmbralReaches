@@ -156,9 +156,9 @@ static func build(parent: Node) -> void:
 		var slant := rng.randf_range(-0.12, 0.12)
 		rng.randf_range(-1.0, 1.0)
 		rng.randf_range(-0.5, 0.5)
-		var foot := Vector3(tb.x + slant, fy + 0.14, zc - tb.y * 3.1)
+		var heel := Vector3(tb.x + slant, fy + 0.14, zc - tb.y * 3.1)
 		var head := Vector3(tb.x, fy + 4.1 + rng.randf_range(-0.2, 0.2), zc + tb.y * 3.5)
-		k.box("lore_beam", (foot + head) * 0.5, Vector3(0.28, 0.3, foot.distance_to(head)), Basis.looking_at(head - foot, Vector3.UP), true, 0.7)
+		k.box("lore_beam", (heel + head) * 0.5, Vector3(0.28, 0.3, heel.distance_to(head)), Basis.looking_at(head - heel, Vector3.UP), true, 0.7)
 	# and what came down with them, heaped on the floor clear of the lecterns
 	for q: Vector3 in [Vector3(X0 + 2.0, 1.2, Z1 - 1.9), Vector3(X1 - 2.5, 1.2, Z0 + 1.6), Vector3(X0 + 9.6, 0.7, Z1 - 1.6)]:
 		L.rubble(k, Vector3(q.x, fy, q.z), q.y, 12, KEY, true, fy)
