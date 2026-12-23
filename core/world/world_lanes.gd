@@ -336,9 +336,9 @@ static func _drop_solids(mmi: MultiMeshInstance3D, gone: PackedInt32Array, buf: 
 			var o := i * stride
 			var w := mmi.global_transform * Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
 			var k := Vector2i(roundi(w.x * 10.0), roundi(w.z * 10.0))
-			for e: Node3D in at.get(k, []):
-				if is_instance_valid(e) and e.global_position.y > w.y - 0.5 and e.global_position.y < w.y + 5.0:
-					out.append(e)
+			for e: Variant in at.get(k, []):       # (untyped: one that went with an earlier batch is freed, and a typed loop stops on it)
+				if is_instance_valid(e) and (e as Node3D).global_position.y > w.y - 0.5 and (e as Node3D).global_position.y < w.y + 5.0 and not out.has(e):
+					out.append(e as Node)
 	for e in out:
 		var body := e.get_parent()
 		e.free()

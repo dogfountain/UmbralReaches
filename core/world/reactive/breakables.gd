@@ -23,6 +23,7 @@ static func draws(body: Node, kind: String, mmi: MultiMeshInstance3D) -> void:
 	if body == null or not KINDS.has(kind):
 		return
 	body.set_meta(&"breaks", kind)
+	mmi.set_meta(&"live_pool", true)              # (its instances are written in play: the build's merges, splits and node-free draws leave it)
 	var list: Array = body.get_meta(&"drawn", [])
 	list.append(mmi)
 	body.set_meta(&"drawn", list)

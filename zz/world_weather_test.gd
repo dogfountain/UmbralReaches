@@ -152,11 +152,17 @@ func _run() -> void:
 			check(wx.shelter.catch_at(p.x, fy, p.z) > 0.5, "the cover map has the roof over him (%.2f)" % wx.shelter.catch_at(p.x, fy, p.z))
 			var near := 0
 			var wet := 0
-			for i in 400:
-				var px: Color = wx._splash_img.get_pixel(i, 0)
-				if Vector2(wx._splash_at.x + px.r - p.x, wx._splash_at.z + px.b - p.z).length() < 1.2:
-					near += 1
-					wet += 1 if px.g > -900.0 else 0
+			for tries in 12:                     # (the splash points are laid again a few a frame: slow frames take their time)
+				near = 0
+				wet = 0
+				for i in 400:
+					var px: Color = wx._splash_img.get_pixel(i, 0)
+					if Vector2(wx._splash_at.x + px.r - p.x, wx._splash_at.z + px.b - p.z).length() < 1.2:
+						near += 1
+						wet += 1 if px.g > -900.0 else 0
+				if near > 0 and wet == 0 and not wx._rain.emitting:
+					break
+				await _secs(0.5)
 			check(not wx._rain.emitting and near > 0 and wet == 0, "no rain or splashes under the roof (%d of %d splash points round him laid)" % [wet, near])
 
 	# ---- splashes on the ground
