@@ -58,6 +58,6 @@ const PICKUPS := {
 		"say": "Cut in the thumb's side, in the Order's square hand, backwards: THE FIRST EDICT. LET NONE LOOK DOWN. You take it on a leaf of bark with the heel of a coal. It comes up black and perfect."},
 	"wf_rub_shoulder": {"quest": "wf_crown", "step": 0, "near": Vector2(-286.3, 231.5), "kind": "page", "name": "an edict, on the shoulder", "verb": "Rub",
 		"say": "Along the collar of the stone cope, the Second: LET NONE SPEAK BUT THROUGH ME. The mason ran out of room and the last word is carved on the fold below, where nobody would read it."},
-	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-294.1, 210.4), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
+	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-289.3, 216.4), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
 		"say": "Cut small along the jaw's rim, almost under the moss: THE THIRD. HOLD THE NOTE. There is a child's thumbprint in the wet stone at the end of the line, a long time dry."},
 }
