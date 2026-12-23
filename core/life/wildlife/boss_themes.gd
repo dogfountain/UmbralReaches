@@ -42,6 +42,7 @@ var _boss_id := ""
 var _want := 0.0
 var _high_k := 0.0
 var _pending: Dictionary = {}       ## id -> WorkerThreadPool task id
+static var _bell_task := -1         ## the great bell's own worker (_bell_bytes)
 static var _stop := false           ## set by _exit_tree before it waits: workers skip stems not yet begun and save none
 static var _cache := {}             ## "id:layer" -> AudioStreamWAV
 
@@ -54,6 +55,8 @@ func _ready() -> void:
 	Events.boss_engaged.connect(_on_engaged)                  # (14 Dec: typed, no has_signal guards)
 	Events.hollowed.connect(func() -> void: _want = 0.0)       # fall in the fight and the theme fades now, not after the teleport
 	Events.boss_slain.connect(func(_id: String) -> void: _want = 0.0)
+	if _bell_task < 0 and not _cache.has("great_bell"):
+		_bell_task = TaskLedger.add(_bell_bytes, "great bell")
 
 
 func _player(nm: String) -> AudioStreamPlayer:
@@ -180,7 +183,8 @@ func _collect_built() -> void:
 
 
 func _exit_tree() -> void:
-	_stop = not _pending.is_empty()
+	_stop = true
+	_bell_wait()
 	for id: String in _pending.keys():
 		TaskLedger.wait(int((_pending[id] as Array)[0]))
 	_pending.clear()
@@ -454,14 +458,8 @@ static func _up(name: String, semis: int) -> String:
 static func great_bell() -> AudioStreamWAV:
 	if _cache.has("great_bell"):
 		return _cache["great_bell"]
-	var key := "great_bell_v%d" % VERSION
-	var data: Variant = GenCache.load_var(key, SELF)
-	var bytes: PackedByteArray
-	if data is PackedByteArray and (data as PackedByteArray).size() > 64:
-		bytes = data
-	else:
-		bytes = _encode(_great_bell(110.0, 24.0))
-		GenCache.save_var(key, SELF, bytes)
+	_bell_wait()
+	var bytes := _bell_bytes()
 	var s := AudioStreamWAV.new()
 	s.format = AudioStreamWAV.FORMAT_16_BITS
 	s.mix_rate = RATE
@@ -470,12 +468,35 @@ static func great_bell() -> AudioStreamWAV:
 	return s
 
 
+static func _bell_wait() -> void:
+	if _bell_task >= 0:
+		TaskLedger.wait(_bell_task)
+		_bell_task = -1
+
+
+## The bell's samples, from the cache or rendered into it: nine million steps of script, run on a worker as the night begins, so
+## the ending's first stroke only reads them (it froze the picture for seconds on the beat it rang).
+static func _bell_bytes() -> PackedByteArray:
+	var key := "great_bell_v%d" % VERSION
+	var data: Variant = GenCache.load_var(key, SELF)
+	if data is PackedByteArray and (data as PackedByteArray).size() > 64:
+		return data
+	var raw := _great_bell(110.0, 24.0)
+	if raw.is_empty():
+		return PackedByteArray()
+	var bytes := _encode(raw)
+	GenCache.save_var(key, SELF, bytes)
+	return bytes
+
+
 static func _great_bell(f: float, seconds: float) -> PackedFloat32Array:
 	var out := _buf(seconds)
 	# [ratio, amp, decay s, attack s]
 	var parts := [[0.5, 0.55, 22.0, 0.9], [1.0, 0.5, 14.0, 0.01], [1.2, 0.42, 12.0, 0.01], [1.5, 0.25, 8.0, 0.01],
 		[2.0, 0.4, 9.0, 0.01], [2.5, 0.12, 4.0, 0.01], [3.0, 0.16, 5.0, 0.01], [4.0, 0.1, 3.5, 0.01], [5.33, 0.06, 1.6, 0.01]]
 	for pr: Array in parts:
+		if _stop:
+			return PackedFloat32Array()           # (the night is closing: nothing is saved)
 		var fr := f * float(pr[0])
 		# a real bell's partials beat gently (the casting is never round): a second, weaker copy a
 		# fraction of a hertz off. Equal copies cancelled to silence every two seconds (a throb).
