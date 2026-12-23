@@ -110,7 +110,8 @@ static func _specs() -> Array[Dictionary]:
 	# (1 Dec: the mill has a body now, so the arch candle wf_arch_n_213 hangs on its face at z 80.9: the post steps 1.7 m north, clear of it)
 	var bw := Vector2(-310.4, 79.0) if Pilot.on() else Vector2(-317.4, 81.7)
 	out.append(_s("wf_bank_w", "post", bw.x, bw.y, {"face": 0.0}))
-	out.append(_s("wf_bank_e", "post", -296.0, 79.5, {"face": PI}))      # (the bank's way runs 0.6 m east of the old -294.6: refused as "on a way", never lit)
+	# on the open bank over the mill pool: from the way (x -294) west to the water the weir's stone wing fills z 75.5 .. 81.5
+	out.append(_s("wf_bank_e", "post", -296.0, 71.0, {"face": "road"}))
 	# --- the Sorrow's ford and the Siege Lines' palisade gate -------------------------------------------------------
 	out.append(_s("sr_ford_post", "post", -301.1, -49.5, {"face": "road"}))
 	out.append(_s("sg_gate_w", "post", -313.6, 170.5, {"face": "road"}))
@@ -169,6 +170,23 @@ static func _skip(id: String, why: String, at := Vector2.ZERO) -> void:
 	PlacementLog.skip("lamps", id, Vector3(at.x, 0, at.y), why.split(" at ")[0])
 
 
+## Is a standing lamp's column (its foot at `at`, `h` tall) inside something solid? The shape finds what it touches, the ray down its
+## length the top of a mesh it is sunk in (a trimesh is hollow to a shape query).
+static func _buried(at: Vector3, r: float, h: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = r
+	cyl.height = h - 0.35
+	q.shape = cyl
+	q.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (h + 0.35) * 0.5)
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	for hit: Dictionary in _space.intersect_shape(q, 16):
+		if not String((hit.collider as Node).name).begins_with("Terrain"):
+			return true
+	var down := _ray(at + Vector3.UP * h, at + Vector3.UP * 0.35)
+	return not down.is_empty() and not String((down.collider as Node).name).begins_with("Terrain")
+
+
 static func _open(p: Vector2, wall := false) -> bool:
 	for q: Vector3 in _taken:
 		if Vector2(q.x, q.z).distance_squared_to(p) < (KEEP_OFF * KEEP_OFF if not wall else 1.0):
@@ -187,6 +205,23 @@ static func _cell_before(a: MeshInstance3D, b: MeshInstance3D) -> bool:
 	if not is_equal_approx(pa.y, pb.y):
 		return pa.y < pb.y
 	return a.mesh.resource_name < b.mesh.resource_name
+
+
+## The ground a standing lamp takes at p, or the nearest beside it that is clear of anything solid (within 2.4 m, by the same rules);
+## INF where none is.
+static func _clear_ground(p: Vector2, look: String) -> Vector3:
+	var k := lerpf(1.0, Pilot.PROP, Pilot.weight(p.x, p.y))
+	var rad := (0.3 if look != "post" else 0.16) * k
+	var tall := (2.2 if look == "post" else 1.4) * k
+	for d: float in [0.0, 0.8, 1.6, 2.4]:
+		for i in (1 if d == 0.0 else 8):
+			var q := p + Vector2.from_angle(TAU * float(i) / 8.0) * d
+			var at := Vector3(q.x, RealmLayout.ground(_space, q.x, q.y), q.y)
+			if d > 0.0 and (RealmLayout.path_dist(q) < 0.8 or Zones.lane_dist(q) < 0.8 or Land.in_water(q.x, q.y) or not _open(q)):
+				continue
+			if not _buried(at, rad, tall):
+				return at
+	return Vector3.INF
 
 
 ## Make a lamp from a spec and stand it in the world; null (and a skip line) when the spot is bad.
@@ -291,6 +326,14 @@ static func place(host: Node3D, s: Dictionary) -> Lamp:
 				lamp.free()
 				_skip(id, "within reach of an interactable at %s" % [p], p)
 				return null
+			if not s.has("y") and not bool(s.get("top", false)) and look != "pane":
+				var spot := _clear_ground(p, look)            # (a post in a tree's trunk or a wall is moved off it, not lost)
+				if spot == Vector3.INF:
+					lamp.free()
+					_skip(id, "in something solid at %s" % [p], p)
+					return null
+				p = Vector2(spot.x, spot.z)
+				y = spot.y
 			xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.y))
 	lamp.name = "Lamp_" + id
 	host.add_child(lamp)
@@ -382,7 +425,11 @@ static func _weirford_lanterns(host: Node3D) -> void:
 ## it lights the tower's crown (a cresset on the roof, a follower): a lit tower is a beacon down the wall.
 static func _wall(host: Node3D, root: Node) -> void:
 	var n_tower := 0
-	var towers := root.find_children("Tower_*", "MeshInstance3D", true, false)
+	# the wall's own towers only: the Cairn Tower's and the March Beacons' meshes are called Tower__hewn, and took a post and a cresset too
+	var wall := root.find_child("MarchWall", true, false)
+	var towers: Array[Node] = []
+	if wall != null:
+		towers = wall.find_children("Tower_*", "MeshInstance3D", true, false)
 	towers.sort_custom(func(a: Node, b: Node) -> bool: return String(a.name) < String(b.name))
 	var skip_i := 0
 	for t in towers:
@@ -526,7 +573,7 @@ static func _anchorholds(host: Node3D, root: Node) -> void:
 		for ti in tries.size():                # the door's left, its right, further out (cells' niche lamps and the lintel's page stand near)
 			var t2: Vector2 = tries[ti]
 			var q2 := chapel.global_position + chapel.global_basis * Vector3(t2.x, 0.0, t2.y)
-			if place(host, _s("chapel_door", "post", q2.x, q2.z, {"y": chapel.global_position.y, "face": atan2(n2.x, n2.z)})) != null:
+			if place(host, _s("chapel_door", "post", q2.x, q2.z, {"face": atan2(n2.x, n2.z)})) != null:
 				break
 			if ti < tries.size() - 1 and not skipped.is_empty():
 				skipped.remove_at(skipped.size() - 1)
@@ -577,12 +624,12 @@ static func _ledge(host: Node3D, root: Node) -> void:
 static func _siege_tower(host: Node3D, root: Node) -> void:
 	var c := Vector2(-275.0, 185.5)
 	var roof := _top_y(c, -100.0)
-	var lead: Lamp = null
+	var posts: Array[Lamp] = []
 	for off: Vector2 in [Vector2(0.0, -9.6), Vector2(0.0, 9.6)]:
 		var l := place(host, _s("siege_tower_%d" % int(off.y), "post", c.x + off.x, c.y + off.y, {"face": "road"}))
-		if lead == null:
-			lead = l
-		elif l != null and lead != null:
-			pass
-	if lead != null and roof > 6.0:
-		lead.add_follower(_crown(host, Vector3(c.x, roof, c.y), "siege_crown"))
+		if l != null:
+			posts.append(l)
+	if not posts.is_empty() and roof > 6.0:
+		var crown := _crown(host, Vector3(c.x, roof, c.y), "siege_crown")
+		for l in posts:
+			l.add_follower(crown)                 # (either post lights the roof)
