@@ -19,6 +19,7 @@ const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const Shaders := preload("res://core/world/realm/wonders/star_crater/crater_shaders.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const LandmarkSound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
 
 const C := Vector2(267.0, 202.5)       ## the crater's centre (xz): flat salt between the hills and the salt track
 const FLOOR_R := 8.0                   ## the glass floor
@@ -599,7 +600,7 @@ func _motes() -> void:
 		rain.emitting = true
 
 
-func _hum() -> void:
+static func _hum_pcm() -> PackedByteArray:
 	var rate := 11025
 	var n := rate * 4
 	var pcm := PackedByteArray()
@@ -609,14 +610,11 @@ func _hum() -> void:
 		var trem := 0.8 + 0.2 * sin(TAU * 0.5 * t)
 		var v := 0.5 * sin(TAU * 55.0 * t) + 0.3 * sin(TAU * 82.5 * t + sin(TAU * 0.25 * t)) + 0.14 * sin(TAU * 110.25 * t) + 0.05 * sin(TAU * 660.0 * t + 2.0 * sin(TAU * 0.25 * t))
 		pcm.encode_s16(i * 2, clampi(int(v * trem * 11000.0), -32000, 32000))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = rate
-	wav.stereo = false
-	wav.data = pcm
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
+	return pcm
+
+
+func _hum() -> void:
+	var wav := LandmarkSound.loop("star_hum", _hum_pcm, "res://core/world/realm/wonders/star_crater.gd", 11025)      # (made once, then read from disk)
 	# a landmark's voice (landmark_voice.gd): stopped out of reach and occluded by what stands between, as the other landmarks'
 	# (30 Nov, the assets audit: an autoplay player that ran the whole night wherever the listener was)
 	LM.voice(host, "StarHum", heart, wav, -9.0, 14.0, 110.0)
