@@ -29,11 +29,11 @@ func _body(path: String, archetype: StringName) -> void:
 		print("SLIDE FAIL %s: no skeleton or no gaits" % path)
 		return
 	var sk := found[0] as Skeleton3D
-	var feet := [sk.find_bone("LeftFoot"), sk.find_bone("RightFoot")]
+	var feet := [sk.find_bone("LeftToes"), sk.find_bone("RightToes")]
 	var hips := sk.find_bone("Hips")
 	if feet.has(-1) or hips < 0:
 		bad += 1
-		print("SLIDE FAIL %s: no foot or hip bones" % path)
+		print("SLIDE FAIL %s: no toe or hip bones" % path)
 		return
 	var k := maxf(sk.get_bone_global_rest(hips).origin.y, 0.3) / AaaClips.REFERENCE_HIPS      # as ClipRig._set_gaits
 	var ap := AaaClips.install(model, archetype)
@@ -49,7 +49,7 @@ func _body(path: String, archetype: StringName) -> void:
 		print("SLIDE ", line)
 
 
-## The mean flat speed of each foot over the samples in which it is down.
+## The mean flat speed of each foot over the samples in which it is down (at the toes: a sprinter never sets the heel down).
 func _planted_speed(ap: AnimationPlayer, sk: Skeleton3D, clip: StringName, feet: Array, down: float) -> float:
 	var dur := ap.get_animation(clip).length
 	var at: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
