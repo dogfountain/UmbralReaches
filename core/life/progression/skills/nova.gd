@@ -92,6 +92,7 @@ func _detonate(p: Player, boost := 0.0) -> void:
 	var tree := p.get_tree()
 	var r2 := r * r
 	var detonated: Array = []
+	Breakables.strike(p, at, r * 0.7, 7.0)
 	var marks_total := 0
 	for node in tree.get_nodes_in_group(Groups.ENEMY):
 		var e := node as Enemy

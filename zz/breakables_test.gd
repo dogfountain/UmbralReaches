@@ -1,0 +1,67 @@
+extends Node3D
+## Breakable props (core/world/reactive/breakables.gd): a blow takes the crate that stands in it, its body and its picture with it, throws
+## its boards, and leaves the one beside it. World-free.
+##   godot --headless --path . res://zz/breakables_test.tscn
+const Breakables := preload("res://core/world/reactive/breakables.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Phys := preload("res://core/util/phys.gd")
+const SiteProps := preload("res://core/world/realm/site_props.gd")
+var fails := 0
+
+
+func _ready() -> void:
+	var floor_b := StaticBody3D.new()
+	floor_b.collision_layer = Layers.WORLD
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(40, 1, 40)
+	cs.shape = bs
+	cs.position.y = -0.5
+	floor_b.add_child(cs)
+	add_child(floor_b)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var xfs := [Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)), Transform3D(Basis(Vector3.UP, 0.6), Vector3(5, 0, 0)), Transform3D(Basis.IDENTITY, Vector3(5.2, 0, 1.4))]
+	var parts := SiteProps.parts("crate")
+	var body := PropSolids.add_file(self, "crate", parts, xfs, "Solid_crate")
+	var drawn: Array[MultiMeshInstance3D] = []
+	for pd: Dictionary in parts:
+		var mmi := OssKit.multimesh(pd.mesh, xfs, pd.mat, true)
+		add_child(mmi)
+		Breakables.draws(body, "crate", mmi)
+		drawn.append(mmi)
+	_check("the crate is one that breaks", body != null and body.has_meta(&"drawn") and not drawn.is_empty())
+	for i in 3:
+		await get_tree().physics_frame
+	Breakables.strike(self, Vector3(4.2, 0.5, 0.0), 1.2, 7.0)
+	for i in 6:
+		await get_tree().physics_frame
+	# (headless keeps no instance transforms: the picture's index is the shape's, which is what is asked here)
+	var broken := range(body.get_child_count()).filter(func(k: int) -> bool: return body.get_child(k).has_meta("broken"))
+	var per := int(body.get_meta("per", 1))
+	_check("the second of the three breaks", broken.size() == per and broken.all(func(k: int) -> bool: return floori(float(k) / per) == 1), str(broken))
+	await Phys.window(get_tree())
+	_check("and out of the way", _standing(Vector3(5, 0.4, 0)) == 0)
+	_check("the one out of it stands", _standing(Vector3(0, 0.4, 0)) == 1)
+	var up := (Breakables._pool as Array).filter(func(r: Array) -> bool: return (r[0] as RigidBody3D).visible)
+	_check("its boards fly", up.size() == 6, str(up.size()))
+	for i in 150:
+		await get_tree().physics_frame
+	_check("and come to lie on the ground", up.all(func(r: Array) -> bool: return absf((r[0] as Node3D).global_position.y) < 0.4), str(up.map(func(r: Array) -> float: return snappedf((r[0] as Node3D).global_position.y, 0.01))))
+	Breakables.strike(self, Vector3(4.2, 0.5, 0.0), 1.2, 7.0)
+	await get_tree().physics_frame
+	print("breakables_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
+	get_tree().quit(fails)
+
+
+func _standing(at: Vector3) -> int:
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, Vector3(at.x, 0.05, at.z), Layers.SOLID)      # (its shape is its boards: only a ray from outside meets them)
+	return 0 if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 1
+
+
+func _check(what: String, ok: bool, extra := "") -> void:
+	print("BREAK ", "ok   " if ok else "FAIL ", what, "" if extra == "" else " (%s)" % extra)
+	if not ok:
+		fails += 1

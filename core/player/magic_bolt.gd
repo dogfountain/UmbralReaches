@@ -2,6 +2,8 @@ class_name MagicBolt
 extends CharacterBody3D
 ## Violet bolt from the staff. Flies until it hits the world or a shade, then bursts.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
+const BREAKS_AT := 1.6                 ## m of blast at which a bolt breaks the crates in it (a charged Lance, not a Rift Bolt)
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const CoverMats := preload("res://core/weather/cover_materials.gd")
@@ -401,6 +403,8 @@ func explode(at: Vector3) -> void:
 ## Blast damage as a direct shape query: resizing the Area3D and reading its overlaps in the same
 ## frame (the old way) only sees bodies on the next physics step, so blasts mostly missed.
 func _blast(at: Vector3, radius: float) -> void:
+	if radius >= BREAKS_AT:
+		Breakables.strike(self, at, radius * 0.8, 6.0, direction)
 	var space := Phys.space(self)
 	if space == null:
 		return

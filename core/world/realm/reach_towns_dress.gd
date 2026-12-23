@@ -5,6 +5,7 @@ extends RefCounted
 ## tower), and the writings (lore_db.gd, the `# --- the towns ---` block; reach_towns_texts.gd). Positions are world
 ## xz (reach_towns_plan.gd's ground). No class_name: preload by path.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
@@ -118,6 +119,7 @@ static func dress(hosts: Dictionary, _shapes: Dictionary, space: PhysicsDirectSp
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				# the ground settles after the yards are laid: FinalSeat puts each piece, and its solid with it, back on the turf
 				mmi.add_to_group(&"final_seat")
+				Breakables.draws(solids, file, mmi)
 				if solids != null and part == parts[0]:
 					mmi.set_meta(&"solids", solids)
 				host.add_child(mmi)

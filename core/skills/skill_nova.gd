@@ -8,6 +8,7 @@ extends Skill
 ## Look (the real-FX redesign, 24 Nov): element UMBRAL, built by core/vfx/real/skills/nova_fx.gd (the burst, the Implosion pull, the
 ## pop on each detonated foe). Radius, damage and timing are this file's, unchanged.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const ELEMENT := RealPalette.UMBRAL
 
 const RADIUS := 6.0
@@ -120,6 +121,7 @@ func _detonate(p: Player) -> void:
 		var shot := node as Node3D
 		if shot and shot.global_position.distance_squared_to(at) <= r2 * 1.6 and shot.has_method("pop"):
 			shot.pop()
+	Breakables.strike(p, at, RADIUS * 0.7, 7.0)
 	p.nova_fx(RADIUS, detonated)
 	p.kick(1.0)
 	if marks_total >= 3:

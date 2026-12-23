@@ -3,6 +3,7 @@ extends RefCounted
 ## carries the blow on, so a pack can be thrown at itself. The harder it flies the more it tells; light pushes never do. Great ones neither
 ## fly nor pass it on. Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
@@ -25,6 +26,10 @@ static func tick(e: Enemy) -> void:
 		if absf(n.y) > 0.5 or c.get_collider() is CharacterBody3D:
 			continue
 		var into := -Vector3(n.x, 0.0, n.z).normalized().dot(dir) * speed
+		if into >= WALL_V and Breakables.hit(c.get_collider(), c.get_collider_shape_index(), c.get_position(), into, dir):
+			_mark(e)                              # through the crate, and on
+			_feel(e, dir, into * 0.8)
+			return
 		if into >= WALL_V:
 			_wall(e, c.get_position(), Vector3(n.x, 0.0, n.z).normalized(), into)
 			return

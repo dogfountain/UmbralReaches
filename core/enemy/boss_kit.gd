@@ -25,6 +25,7 @@ extends RefCounted
 ##   Ascended Warden Radiant Fan + Call the Acolytes (interrupt) / Eclipse (stand IN the light) /
 ##                   Mandorla Flare (get under it: only its feet are safe)
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Synth := preload("res://core/vfx/synth.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
@@ -316,6 +317,7 @@ static func _land(host: Node, at: Vector3, opts: Dictionary, col: Color) -> void
 	var r: float = opts.get("radius", 1.0)
 	var centre := at + (b * Vector3(0, 0, -rect.y) if rect != Vector2.ZERO else Vector3.ZERO)
 	var span := maxf(r, rect.length())
+	Breakables.strike(host, centre + Vector3.UP * 0.4, minf(span, 6.0) * 0.9, 7.5)
 	var pl := host.get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	if pl != null:
 		# a heavy landing is felt through the camera, more the nearer it falls (and only just, far off)

@@ -9,6 +9,7 @@ extends RefCounted
 ## MultiMesh per (zone, kind), a box or cylinder each on PROPS (prop_solids.gd; not the flat and the bones), visibility range with fade. Meshes: site_props.gd.
 ##   godot --path . -- --realm-modules=...,dress   (it needs the village for the lanes)
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Footing := preload("res://core/world/footing.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const ScalePilot := preload("res://core/world/realm/scale_pilot.gd")
@@ -45,6 +46,7 @@ static var _rng: RandomNumberGenerator          ## made per build, dropped with 
 
 
 static func build(root: Node) -> void:
+	Breakables.warm(root)                       # (its boards wait for the first blow)
 	if Zones.off():
 		return
 	var t0 := Time.get_ticks_msec()
@@ -715,6 +717,7 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 					groups[groups.size() - (vs[v] as Array).size()]["solid"] = PropSolids.box_of(vs[v])   # (one collider a prop, on its first part)
 		else:
 			groups.append({"mesh": d.mesh, "mat": d.mat, "idx": range(list.size()), "solid": (d.mesh as Mesh).get_aabb()})
+		var bodies: StaticBody3D = null          # the solids of the prop whose parts are being drawn (its first part carries them)
 		for g: Dictionary in groups:
 			var idx: Array = g.idx
 			var mm := MultiMesh.new()
@@ -759,4 +762,9 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 					else PropSolids.add(zone, g.solid, xfs, "Solid_" + kind))      # (the cross by its own steps and shaft, not one drum)
 				if sb != null:
 					mmi.set_meta(&"solids", sb)
+				bodies = sb
+			elif g.has("solid"):
+				bodies = null
+			if bodies != null:
+				Breakables.draws(bodies, kind, mmi)
 		stats[id][kind] = list.size()

@@ -1,4 +1,5 @@
 extends Interactable
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
 ## r36 a horse (core/world/mount): a skinned glTF (art/models/horse_*.glb, built by
 ## tools/blender/horse_build.py) posed by horse_rig.gd from the gait phase, a state, and the ride. Stands at its
@@ -436,6 +437,8 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	elif _land > 0.0:
 		lean_want = -0.12 * _land
 	_lean = lerpf(_lean, lean_want, 1.0 - exp(-14.0 * dt))
+	if speed > 7.0 and Engine.get_physics_frames() % 4 == 0:            # at a gallop it goes through what a crate is made of
+		Breakables.strike(self, global_position + fwd * 1.3 * _scale() + Vector3.UP * 0.6, 0.8 * _scale(), 6.5, fwd)
 	if bool(_d.get("trample", false)) and speed > 6.0:
 		_trample(fwd)
 	global_basis = Basis(Vector3.UP, _yaw)
