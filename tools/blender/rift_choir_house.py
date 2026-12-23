@@ -210,6 +210,8 @@ def build():
         ex = ex.normalized()
         ez = ex.cross(ey).normalized()
         B.blk("char", (a + b) * 0.5, (w, ln, h), ex, ey, ez, bevel=0.03, jit=0.025, sub=1, rough=0.02, tone=tone)
+        if w >= 0.2:                                                    # the big ones stop you; the battens are trodden on
+            B.colbox((a + b) * 0.5, (w, ln, h), ex, ey, ez)
     rafter((-3.1, 1.3, 5.0), (0.2, 1.1, 8.3), 0.24, 0.3, 0.9)           # a couple still pitched against the west gable
     rafter((3.0, 1.2, 4.9), (-0.1, 1.0, 8.2), 0.24, 0.3, 0.85)
     rafter((-2.9, 4.0, 1.5), (2.4, 9.6, 4.7), 0.26, 0.32, 0.8)          # one fallen across the nave, its foot in the crust
@@ -231,6 +233,7 @@ def build():
             lean = rng.uniform(-0.12, 0.12)
             ez = Vector((0, lean, 1)).normalized()
             B.blk("char", Vector((x, yy, 1.05)), (1.1, 0.12, 2.1), X_, Y_, ez, bevel=0.02, jit=0.01, sub=1, rough=0.012, tone=rng.uniform(0.75, 0.9))
+            B.colbox(Vector((x, yy, 1.05)), (1.1, 0.14, 2.1), X_, Y_, ez)
             # the carved finial (a poppy-head) burned to a knot
             B.sphere("char", (x - side * 0.25, yy, 2.2), 0.16, (1.0, 0.7, 1.2), tone=0.8, sub=1)
             # the bench's back rail, mostly under the crust

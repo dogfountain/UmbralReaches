@@ -214,6 +214,12 @@ def collision():
     for (c, s) in (((cx - 1.9, cy - d / 2, 1.2), (1.5, 0.55, 2.4)), ((cx + 1.9, cy - d / 2, 1.2), (1.5, 0.55, 2.4)),
                    ((cx + w / 2, cy, 1.0), (0.55, d, 2.0)), ((cx, cy + d / 2, 1.6), (w, 0.55, 3.2)), ((cx - w / 2, cy, 1.0), (0.55, d, 2.0))):
         box(c, s)
+    fallen = timbers()                                      # the fallen beams are solid as drawn
+    me = bpy.data.meshes.new("fallen")
+    fallen.to_mesh(me)
+    fallen.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
     return bm
 
 
