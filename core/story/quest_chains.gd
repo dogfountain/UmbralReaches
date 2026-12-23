@@ -27,6 +27,8 @@ extends RefCounted
 ##            "rare_id", counts: core/enemy/rares.gd) or `rares: [ids]` (only those rares, anywhere:
 ##            a WoW rare bounty); a carry step's `lost` is the toast when it
 ##            goes out; `raid`: the boss whose attunement chain the task belongs to (ATTUNE).
+##            a position (at, to, near, found_at) that belongs to a place names it: `by` the place, `off` metres from it. It is
+##            then read from what was built, and the typed number is only the fallback (quest_places.gd has the names)
 ##   PICKUPS  world things a step wants: {quest, step, near (xz), kind (mesh), name, verb, say}
 ##   ESCORT / HOLLOW  the two moving pieces (Joram's walk, Father Harrow)
 ## House style (docs/LORE.md): terse, concrete, dark. Load by path.
