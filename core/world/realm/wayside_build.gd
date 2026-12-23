@@ -17,6 +17,7 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const CpuMesh := preload("res://core/util/cpu_mesh.gd")
 const Kit := preload("res://core/world/realm/wayside_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
+const Explore := preload("res://core/world/realm/explore/explore_sites.gd")
 const SELF := "res://core/world/realm/wayside_build.gd"
 const LOD_TRIS := 4000                ## (Atmosphere's post-build pass would cut a mesh this heavy into 24 m cells)
 
@@ -262,8 +263,11 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			if part != "":
 				(L._props[-1] as Array).append(part)        # (one of the alternatives the file holds on one origin)
 			if bool(e.col):
-				var box := Kit.box_of(String(e.f), part)     # (its own middle: a handcart's and a plough's lie well off their origins)
-				LK.col_box(k, pxf * box.get_center(), box.size * float(e.s) * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
+				if part == "":
+					Explore.prop_solid(k, String(e.f), pxf)  # its own -colonly (a cross's steps and shaft), else its drawn box
+				else:
+					var box := Kit.box_of(String(e.f), part)
+					LK.col_box(k, pxf * box.get_center(), box.size * float(e.s) * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
 		"kit":
 			# a model made as a kit of parts (each at its origin): every part at its place on one base, the base on the
 			# highest ground under the kit's square so its paving is not buried and its sides go down into the land
