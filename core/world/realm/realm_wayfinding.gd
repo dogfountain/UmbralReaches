@@ -19,6 +19,7 @@ const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const Starlit := preload("res://core/world/realm/rift/starlit_stone.gd")
 const Footing := preload("res://core/world/footing.gd")
+const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Signposts := preload("res://core/world/realm/signposts.gd")
 const W2Models := preload("res://core/world/props_w2/w2_models.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
@@ -541,6 +542,10 @@ const TOWER_SITE := 4.7                      ## half size of its reserved site (
 const TOWER_HALF := 2.5                      ## a 5 x 5 m masonry stump
 const TOWER_TOP := 8.1                       ## the last block (6.8) + 1.3: a grab onto the top
 const STEP_RISE := 1.7                       ## each buttress block: above the vault (1.25), in the grab (1.1-2.25)
+const TOWER_GLB := "green_watchtower.glb"    ## its look, laid by these same numbers (tools/blender/green_watchtower.py: change both)
+const TOWER_MERLONS := [[0, 0.55], [1, 0.4], [3, 0.6]]                      ## which of the four on a wall still stand, how high
+const TOWER_FALLEN := [[Vector2(-3.4, -1.9), Vector3(0.95, 0.5, 0.8), 0.4], [Vector2(-3.9, -0.5), Vector3(0.7, 0.4, 0.9), 1.3],
+	[Vector2(-3.2, 0.5), Vector3(1.05, 0.55, 0.75), 2.2], [Vector2(-4.2, 1.2), Vector3(0.6, 0.35, 0.6), 0.2], [Vector2(-3.3, 2.1), Vector3(0.8, 0.45, 0.65), 2.8]]
 
 ## The ruined watchtower (r30: "nothing to climb for a vista"): a solid masonry stump by the green
 ## with four broken buttress blocks stepping up one face, each 1.7 m above the last (too high to
@@ -559,31 +564,21 @@ static func climb_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> Vec
 	var b := Basis(Vector3.UP, yaw)
 	var o3 := Vector3(c.x, g, c.y)
 	var at := func(v: Vector3) -> Vector3: return o3 + b * v
-	Starlit.ensure()                     # the rift's paler stone with a little starlight: the plain kit stone stood as a black block against the sky from the green
+	Starlit.ensure()
+	# the kit's boxes are what he climbs and stands on; what he sees is the model, coursed and broken to the same lines
 	var k := OssKit.new()
 	k.keep_lanes = false
+	k.visual = false
 	var foot := -0.6
-	k.box(Starlit.STONE, at.call(Vector3(0, (TOWER_TOP + foot) * 0.5, 0)), Vector3(TOWER_HALF * 2.0, TOWER_TOP - foot, TOWER_HALF * 2.0), b, true, 0.86)
-	k.box(Starlit.STONE, at.call(Vector3(0, 0.3, 0)), Vector3(TOWER_HALF * 2.0 + 0.6, 1.2, TOWER_HALF * 2.0 + 0.6), b, true, 0.78)    # battered plinth
-	# string courses and slit windows (dark), for scale
-	for y: float in [3.2, 6.4]:
-		k.box(Starlit.STONE, at.call(Vector3(0, y, 0)), Vector3(TOWER_HALF * 2.0 + 0.16, 0.22, TOWER_HALF * 2.0 + 0.16), b, false, 0.95)
-	for f: Vector3 in [Vector3(0, 0, -1), Vector3(-1, 0, 0)]:
-		for y: float in [4.2, 6.6]:
-			var wp: Vector3 = f * (TOWER_HALF + 0.01) + Vector3(0, y, 0)
-			k.box("dark", at.call(wp), Vector3(0.3 if f.x == 0.0 else 0.05, 1.1, 0.05 if f.x == 0.0 else 0.3), b, false)
+	k.box(Starlit.STONE, at.call(Vector3(0, (TOWER_TOP + foot) * 0.5, 0)), Vector3(TOWER_HALF * 2.0, TOWER_TOP - foot, TOWER_HALF * 2.0), b)
+	k.box(Starlit.STONE, at.call(Vector3(0, 0.3, 0)), Vector3(TOWER_HALF * 2.0 + 0.6, 1.2, TOWER_HALF * 2.0 + 0.6), b)    # battered plinth
 	# the climb: four buttress blocks along the +z face (the last one's back is the tower wall: turn and grab)
 	var blocks: Array[AABB] = []
 	for n in 4:
 		var x0 := -TOWER_HALF + 0.1 + 1.2 * float(n)
 		blocks.append(AABB(Vector3(x0, foot, TOWER_HALF - 0.05), Vector3(1.2, STEP_RISE * float(n + 1) - foot, 1.05)))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7711
 	for bb in blocks:
-		k.box(Starlit.STONE, at.call(bb.get_center()), bb.size, b, true, rng.randf_range(0.8, 0.95))
-		# a chipped, sloping cap on each (visual only; the collision top stays flat to stand on)
-		var top := bb.get_center() + Vector3(0, bb.size.y * 0.5 + 0.05, 0)
-		k.box(Starlit.STONE, at.call(top), Vector3(bb.size.x + 0.08, 0.12, bb.size.z + 0.08), b, false, 0.98)
+		k.box(Starlit.STONE, at.call(bb.get_center()), bb.size, b)
 	# parapet round the top (local frame boxes: centre, size), open over the last block (+z face,
 	# x 0.9 .. 2.5: 1.25 m clear inside the +x run)
 	var t := TOWER_TOP
@@ -596,24 +591,26 @@ static func climb_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> Vec
 		[Vector3(w - 0.175, t + ph * 0.5, 0), Vector3(0.35, ph, w * 2.0)],
 	]
 	for wl: Array in walls:
-		k.box(Starlit.STONE, at.call(wl[0]), wl[1], b, true, 0.9)
-	# broken merlons on the two far walls
-	for i in 4:
-		if rng.randf() < 0.3:
-			continue
-		var u := -w + 0.6 + 1.25 * float(i)
-		var mh := rng.randf_range(0.35, 0.6)
-		k.box(Starlit.STONE, at.call(Vector3(u, t + ph + mh * 0.5, -w + 0.175)), Vector3(0.6, mh, 0.4), b, true, 0.92)
-		k.box(Starlit.STONE, at.call(Vector3(-w + 0.175, t + ph + mh * 0.5, u)), Vector3(0.4, mh, 0.6), b, true, 0.92)
-	# fallen masonry at the foot (the tower's missing crown)
-	for i in 5:
-		var q := Vector3(rng.randf_range(-w - 2.0, -w - 0.6), 0.2, rng.randf_range(-w, w))      # the far (-x) side, off the climb
-		k.box(Starlit.STONE, at.call(q), Vector3(rng.randf_range(0.5, 1.1), rng.randf_range(0.3, 0.6), rng.randf_range(0.5, 1.0)), b * Basis(Vector3.UP, rng.randf() * TAU), true, 0.8)
+		k.box(Starlit.STONE, at.call(wl[0]), wl[1], b)
+	for m: Array in TOWER_MERLONS:                 # broken merlons on the two far walls
+		var u := -w + 0.6 + 1.25 * float(m[0])
+		var mh: float = m[1]
+		k.box(Starlit.STONE, at.call(Vector3(u, t + ph + mh * 0.5, -w + 0.175)), Vector3(0.6, mh, 0.4), b)
+		k.box(Starlit.STONE, at.call(Vector3(-w + 0.175, t + ph + mh * 0.5, u)), Vector3(0.4, mh, 0.6), b)
+	for f: Array in TOWER_FALLEN:                  # its missing crown at the foot, on the far (-x) side, off the climb
+		k.box(Starlit.STONE, at.call(Vector3((f[0] as Vector2).x, 0.18, (f[0] as Vector2).y)), f[1], b * Basis(Vector3.UP, float(f[2])))
 	var host := Node3D.new()
 	host.name = "Watchtower"
 	host.set_meta("site", "wb_watchtower")
 	holder.add_child(host)
 	k.commit(host, "WatchtowerBody")
+	var pm := PropModels.new()
+	pm.big = true
+	for part: String in ["Watch", "WatchCore"]:
+		pm.add(TOWER_GLB, Transform3D(b, o3), part)
+	for mi in pm.commit(host, "WatchtowerModel", true, true):
+		if not String(mi.name).ends_with("iron"):          # (the dark at the back of the slits)
+			_starlit(mi)
 	var route: Array[Vector3] = []                 # the stand points, bottom to top (zz/world_r30_test checks them)
 	for bb in blocks:
 		route.append(at.call(bb.get_center() + Vector3(0, bb.size.y * 0.5, 0)))
@@ -621,6 +618,17 @@ static func climb_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> Vec
 	host.set_meta("route", route)
 	host.set_meta("approach", at.call(Vector3(blocks[0].get_center().x, 0.0, TOWER_HALF + 2.6)))
 	return o3
+
+
+## A little starlight in a mesh's stone, as the rift's paler stone has: bare, the tower stood as a black block against the sky from the green.
+static func _starlit(mi: MeshInstance3D) -> void:
+	var like := OssKit.mat(Starlit.STONE) as StandardMaterial3D
+	var m := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = like.emission
+	m.emission_energy_multiplier = like.emission_energy_multiplier
+	m.emission_texture = m.albedo_texture
+	mi.material_override = m
 
 
 ## Reserve the watchtower's ground (called by RealmBosses.build, before the stamp and the flora).
