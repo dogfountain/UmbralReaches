@@ -10,6 +10,7 @@ extends RefCounted
 ##                                      interrupted), "release" (bound only this many seconds: a
 ##                                      glob once thrown), "on_land" (Callable), "fx" (land style:
 ##                                      "blast" | "slam" | "sigil" | "acid" | "dirt")
+##                                     A wall between the zone's middle (a lane's near end) and the wanderer keeps it off him.
 ##   linger(host, at, r, life, gloom, every, col)   a pool that hurts while you stand in it
 ##   lob(host, from, to, time, col)     a glob thrown on a visible arc (visual only)
 
@@ -62,7 +63,7 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 		if on_land.is_valid():
 			on_land.call()
 		var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
-		if p and BossKit.inside(p.global_position, at, opts):
+		if p and BossKit.inside(p.global_position, at, opts) and not _walled(p, at):
 			if p.is_evading():
 				if e2 != null and e2.is_alive():
 					p.on_evaded(e2)
@@ -72,6 +73,14 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 				p.take_wound(gloom, at)
 				Vfx.burst(p.global_position + Vector3.UP * 1.1, Color(0.9, 0.12, 0.1), {"count": 12, "life": 0.3, "speed": Vector2(2.0, 4.0), "size": 0.04, "gravity": -4.0, "trail": 0.06}))
 	return mi
+
+
+## Stone between where it landed and him, at the height of a chest.
+static func _walled(p: Player, at: Vector3) -> bool:
+	var space := Phys.try_space(p)
+	var from := at + Vector3.UP * 1.1
+	var to := p.global_position + Vector3.UP * 1.1
+	return space != null and from.distance_to(to) > 0.6 and not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)).is_empty()
 
 
 static func _land(at: Vector3, opts: Dictionary, col: Color) -> void:
