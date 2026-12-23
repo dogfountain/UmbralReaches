@@ -207,7 +207,7 @@ func _boil(p: Vector3) -> void:
 	pool.material_override = pmat
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
-	pool.global_position = Vector3(p.x, _y + 0.05, p.z)
+	pool.global_position = Vector3(p.x, _y + 0.13, p.z)      # (over the sheet's highest swell, lava.gdshader `swell` 0.11: it sank under it a fifth of the time)
 	var spit := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 40, "life": 1.2, "speed": Vector2(1.5, 4.0), "size": 0.09, "gravity": 6.0, "radius": 1.6, "spread": 30.0})
 	if spit:
 		add_child(spit)

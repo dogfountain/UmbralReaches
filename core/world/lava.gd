@@ -5,6 +5,10 @@ extends Area3D
 ## The bone bridge's broken span and the Ember Rift islands need a miss to cost, not reload.
 
 const LAVA_GLOOM := 35.0
+const LIFT := 1.2                       ## the volume reaches this far over the fire, so the wanderer is in it before his feet are
+const FEET := 0.15                      ## feet this near the fire (or under it) are in it: not the basalt that stands clear of it
+
+var _in: Array[Node3D] = []             ## who is in the volume (looked at each tick: a second fall inside the burn's own second went unburned)
 
 
 func _ready() -> void:
@@ -12,11 +16,17 @@ func _ready() -> void:
 	collision_mask = Layers.PLAYER
 	monitoring = true
 	monitorable = false
-	body_entered.connect(_on_body_entered)
-	# Top face used to sit flush with the crust; lift it so the capsule overlaps on contact.
+	set_physics_process(false)
+	body_entered.connect(func(b: Node3D) -> void:
+		if b.is_in_group(Groups.PLAYER) and not _in.has(b):
+			_in.append(b)
+			set_physics_process(true))
+	body_exited.connect(func(b: Node3D) -> void:
+		_in.erase(b)
+		set_physics_process(not _in.is_empty()))
 	var shape := get_node_or_null("Shape") as CollisionShape3D
 	if shape:
-		shape.position.y += 1.2
+		shape.position.y += LIFT
 	_reveal()
 
 
@@ -50,9 +60,23 @@ func _reveal() -> void:
 		light.set_meta("light_class", "lava")
 
 
+func _physics_process(_delta: float) -> void:
+	var y := _level()
+	for b in _in.duplicate():
+		if is_instance_valid(b) and b.global_position.y < y + FEET:
+			_on_body_entered(b)
+
+
+## The fire's own height (world): the volume's top less its lift.
+func _level() -> float:
+	var shape := get_node_or_null("Shape") as CollisionShape3D
+	if shape == null or not (shape.shape is BoxShape3D):
+		return INF
+	return shape.global_position.y + (shape.shape as BoxShape3D).size.y * 0.5 - LIFT
+
+
+## What the fire does to the wanderer in it, each tick his feet are (Player's own burn spaces the hits).
 func _on_body_entered(body: Node3D) -> void:
-	if not body.is_in_group(Groups.PLAYER):
-		return
 	if body.has_method("lava_burn"):
 		body.lava_burn(LAVA_GLOOM)
 	elif body.has_method("hollow"):
