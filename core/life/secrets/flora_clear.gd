@@ -50,6 +50,9 @@ static func run(host: Node, discs: Array) -> int:
 			mm.buffer = j.buf
 			mm.set_meta("cpu_buffer", j.buf)
 			n += int(j.n)
+	for ch in host.get_children():
+		if ch.has_meta(&"shell_arrays"):
+			_sink_shell(ch as MeshInstance3D, discs)
 	var felled := {}                          ## every tree taken out, by its foot (world xz, 5 cm squares)
 	for s: Array in solids:
 		var caps := {}                        # the centres of the capsules TreeBody.add made for the plants that went
@@ -88,6 +91,30 @@ static func run(host: Node, discs: Array) -> int:
 				t[0] = Vector3(9999.0, 0.0, 9999.0)
 				t[3] = 0.0
 	return n
+
+
+## The canopy shell (the woods past 170 m) keeps a felled crown's bump: its points over a disc are sunk under the land.
+static func _sink_shell(mi: MeshInstance3D, discs: Array) -> void:
+	var arrays: Array = mi.get_meta(&"shell_arrays")
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var box := mi.mesh.get_aabb()
+	var hit := false
+	for d: Vector3 in discs:
+		var at := Vector2(d.x - mi.position.x, d.y - mi.position.z)
+		if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(d.z).has_point(at):
+			continue
+		for i in verts.size():
+			if at.distance_squared_to(Vector2(verts[i].x, verts[i].z)) < d.z * d.z:
+				verts[i].y -= 40.0
+				hit = true
+	if not hit:
+		return
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var m := mi.mesh as ArrayMesh
+	var mat := m.surface_get_material(0)
+	m.clear_surfaces()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	m.surface_set_material(0, mat)
 
 
 ## How far from its foot a tree of kind `id` with a trunk `r` m through stops a walker: its solid wood (TreeGen's capsules) between a
