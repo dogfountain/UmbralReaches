@@ -63,6 +63,7 @@ const CONVS := {
 			["qp:three_knocks:open", "Maud's door stands open to the green, and the candle in her window is out. There is a man asleep by her fire with his coat over his face, the way he always sat, and she has put a blanket over him. She sees you, and puts a finger to her lips."],
 			["qp:three_knocks:answer", "Maud sits at her door with her hands in her lap, and a voice, her own, says her name on the step, and goes. She nods, as one does at a neighbour. It is enough of a visit."],
 			["qp:three_knocks:shut", "Maud's door is barred. The candle is out. She has gone to bed at last, and the bar is still down, and the green, you think, is very quiet round it."],
+			["qp:three_knocks:gone", "Maud's candle is out, and the curtain is drawn. Nothing has knocked for a long while. Behind the planks, if you stand quite still, an old woman is snoring."],
 			["", "Maud's candle is still in the window, though there is nobody now to see it from the sky. Habit is the last thing to go."]], "who": "", "do": "qa:long_walk", "next": ""},
 		"gone": {"say": "The door is shut against the night.", "who": "", "next": ""}}},
 	"story_walk_road": {"name": "The First Lamp-Post", "start": [["qat:long_walk:4", "here"], ["", "gone"]], "nodes": {
