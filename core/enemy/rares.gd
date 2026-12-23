@@ -22,6 +22,7 @@ const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const Staging := preload("res://core/life/encounters/staging.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const Guardians := preload("res://core/life/encounters/guardians.gd")
 ## A rare's ground: the camps' rules (no pool, lip, slope or rock), but it may walk a way, and the Holds' edge
 ## is Old Rook's by design.
 const GROUND := {"ways": false, "safe": false}
@@ -31,12 +32,17 @@ const FAR := 130.0              ## further than this it goes back into the dark,
 const RESPAWN := 480.0
 const SILVER := Color(0.78, 0.86, 1.0)
 const BEAT_R := 6.0
+const HP_K := 2.5               ## their health over the table's: a named foe stands about 15 s of a held bolt (it fell before its second move)
+const APART := [20.0, 14.0, 0.0]        ## m between a haunt and a standing camp or another's haunt (a blow wakes the foes within 18): the widest it can have
+const FIRE_CLEAR := 22.0        ## ...and from a fire, lit or not: the widest light a tended hearth throws is 19.5 m, and a rare in a light never rises
 const ROUTE_PACE := 1.35        ## m/s along a long route (WoW's patrolling rares: you meet it on its round)
 
 ## id -> {title, kind (EnemySpawner key), spots (candidate haunts, first clear one wins), hp, scale,
 ## ash, loot [[item id, count], ...], line (the toast when it falls)}
 ## r34: optional "variant" (a Variants look: stonebound, drowned) and "route" (xz points it walks in a
 ## loop from its haunt, its home walking with it, instead of the short beat round the haunt).
+## The keepers of the bells choose their ground first: the others keep off it.
+const KEEPERS := ["kin_caller", "bell_hewer", "fog_shepherd", "slag_born", "ash_sower", "passing_ringer", "fare_caller", "lamp_shutter"]
 const RARES := {
 	"gutterwick": {"title": "Gutterwick the Lamp-Eater", "kind": "wretch", "hp": 22, "scale": 1.3,
 		"spots": [Vector2(-109.0, 5.5), Vector2(-105.0, -0.5), Vector2(-117.0, 3.5), Vector2(-139.0, -22.5), Vector2(-113.0, -68.5), Vector2(-143.0, -38.5),
@@ -72,12 +78,12 @@ const RARES := {
 		"line": "The Last Pilgrim kneels, facing the mountain, and does not get up."},
 	"ferryman": {"title": "The Ferryman Without a Boat", "kind": "husk", "variant": "drowned", "hp": 36, "scale": 1.35,
 		"spots": [Vector2(206.0, 173.5), Vector2(203.0, 147.5)], "ash": 40, "loot": [["relic_fragment", 2]],
-		"route": [Vector2(206.0, 173.5), Vector2(196.0, 185.5), Vector2(184.0, 177.5), Vector2(203.0, 161.5), Vector2(203.0, 147.5)],
+		"route": [Vector2(196.0, 182.0), Vector2(184.0, 176.0), Vector2(190.0, 188.0), Vector2(202.0, 194.0), Vector2(214.0, 188.0)],
 		"line": "The Ferryman goes under. Nobody pays the fare tonight."},
 	"old_rook": {"title": "Old Rook, the Kin-Taker", "kind": "gaunt", "hp": 20, "scale": 1.3,
 		# (18 Nov: in the Holds, moved 31 m west off the henge's 1.6x skirt)
 		"spots": [Vector2(-256.0, 0.0), Vector2(-244.0, -17.0)], "ash": 32, "loot": [["relic_fragment", 1]],
-		"route": [Vector2(-256.0, 0.0), Vector2(-258.0, 13.0), Vector2(-247.0, 19.0), Vector2(-230.0, 17.0), Vector2(-244.0, -17.0)],
+		"route": [Vector2(-244.0, -17.0), Vector2(-262.0, -20.0), Vector2(-280.0, -4.0), Vector2(-281.0, 16.0), Vector2(-266.0, 33.0)],      # round the clearing, outside its fire's light
 		"line": "Old Rook will not come to the Holds' door again. The Rooted can sleep."},
 	# r36 Act II: the keepers of the Founder's bells (each bell quest's slay step wants its own; they
 	# haunt the bell, so the bell is guarded whenever you come to it)
@@ -113,7 +119,7 @@ const RARES := {
 		"route": [Vector2(-67.0, 281.0), Vector2(-99.0, 285.0), Vector2(-147.0, 322.5), Vector2(-93.0, 331.5), Vector2(-63.0, 287.0), Vector2(-27.0, 283.0)],
 		"line": "The Bell-Wether stops. The bell on its neck rings once more, alone, and is quiet."},
 	"flint_hound": {"title": "The Flint-Hound", "kind": "crawler", "hp": 24, "scale": 1.6,
-		"spots": [Vector2(132.0, 309.5), Vector2(165.0, 316.5), Vector2(210.0, 322.5)], "ash": 34, "loot": [["relic_fragment", 1]],
+		"spots": [Vector2(165.0, 316.5), Vector2(210.0, 322.5), Vector2(132.0, 309.5)], "ash": 34, "loot": [["relic_fragment", 1]],
 		"route": [Vector2(132.0, 309.5), Vector2(183.0, 325.5), Vector2(219.0, 316.5), Vector2(195.0, 304.5), Vector2(156.0, 310.5)],
 		"line": "The Flint-Hound lies down on the chalk it was bred to guard. It does not get up."},
 	# --- west marches ---
@@ -122,7 +128,7 @@ const RARES := {
 		"route": [Vector2(-328.0, -64.5), Vector2(-342.0, -37.5), Vector2(-339.0, -7.5), Vector2(-333.0, -31.5), Vector2(-328.0, -64.5)],
 		"line": "The Drowned Reeve sinks to his knees in the shallows. The tolls are paid."},
 	"moss_mason": {"title": "The Moss-Mason", "kind": "husk", "variant": "stonebound", "hp": 44, "scale": 1.45,
-		"spots": [Vector2(-312.0, -176.0), Vector2(-309.0, -166.0), Vector2(-314.0, -184.0), Vector2(-300.0, -176.0), Vector2(-304.0, -190.0), Vector2(-290.0, -160.0), Vector2(-285.0, -185.0), Vector2(-272.0, -170.0), Vector2(-295.0, -200.0), Vector2(-268.0, -152.0)], "ash": 44, "loot": [["relic_fragment", 2]],
+		"spots": [Vector2(-283.0, -176.0), Vector2(-281.0, -160.0), Vector2(-318.0, -149.0), Vector2(-298.0, -150.0), Vector2(-283.0, -188.0), Vector2(-272.0, -170.0), Vector2(-296.0, -197.0), Vector2(-295.0, -203.0), Vector2(-268.0, -152.0)], "ash": 44, "loot": [["relic_fragment", 2]],
 		"line": "The Moss-Mason sets down his chisel. The Hierarch's thumb will stay unfinished."},
 	"gate_breaker": {"title": "The Gate-Breaker", "kind": "bulwark", "hp": 36, "scale": 1.4,
 		"spots": [Vector2(-344.0, 199.5), Vector2(-344.0, 214.5), Vector2(-341.0, 185.5)], "ash": 42, "loot": [["relic_fragment", 2]],
@@ -134,7 +140,7 @@ const RARES := {
 		"line": "The Salt-Widow sits down on the white, and the white takes her."},
 	"drowned_lamplighter": {"title": "The Drowned Lamplighter", "kind": "husk", "variant": "drowned", "hp": 36, "scale": 1.35,
 		"spots": [Vector2(270.0, 10.5), Vector2(276.0, -25.5), Vector2(276.0, 28.5)], "ash": 38, "loot": [["relic_fragment", 2]],
-		"route": [Vector2(270.0, 10.5), Vector2(274.0, -25.5), Vector2(276.0, -47.5), Vector2(287.0, -8.5), Vector2(279.0, 25.5)],
+		"route": [Vector2(268.0, 4.0), Vector2(252.0, -12.0), Vector2(252.0, -28.0), Vector2(252.0, -44.0), Vector2(268.0, -36.0), Vector2(252.0, 4.0), Vector2(268.0, 20.0)],      # the lake's west shore
 		"line": "The Drowned Lamplighter lets the lamp go. It does not float."},
 	# --- the Far Reaches (enemies pass): one for each wild region, on its landmark; most walk a round (you meet
 	# them on it), a step tougher than the Marches' as the outer ring is
@@ -165,8 +171,8 @@ const RARES := {
 		"spots": [Vector2(369.0, 559.5), Vector2(357.0, 559.5), Vector2(381.0, 550.5), Vector2(345.0, 536.5), Vector2(339.0, 565.5), Vector2(387.0, 532.5)], "ash": 46, "loot": [["relic_fragment", 3]],
 		"line": "The Last Charcoal-Burner banks his fire for good. The stack smokes on without him."},
 	"cracked_tollman": {"title": "The Cracked Tollman", "kind": "tollman", "hp": 40, "scale": 1.5,
-		"spots": [Vector2(537.0, 152.5), Vector2(513.0, 153.5), Vector2(519.0, 150.5)], "ash": 50,      # round the crater's south rim (its bowl is the bell's) "loot": [["relic_fragment", 3]],
-		# its west stop short of the rim's oak (513.8, 155.1: trunk, roots and a stone at (514.6, 152.2) wall x 512-516 off; the
+		"spots": [Vector2(537.0, 152.5), Vector2(513.0, 153.5), Vector2(519.0, 150.5)], "ash": 50, "loot": [["relic_fragment", 3]],
+		# round the crater's south rim (its bowl is the bell's), its west stop short of the rim's oak (513.8, 155.1: trunk, roots and a stone at (514.6, 152.2) wall x 512-516 off; the
 		# old stop at (513, 153.5), set past it, was a 48 m walk round for 7 m, 2 Dec)
 		"route": [Vector2(537.0, 152.5), Vector2(527.0, 154.5), Vector2(519.0, 150.5), Vector2(516.5, 157.0), Vector2(519.0, 150.5), Vector2(527.0, 154.5)],
 		"line": "The Cracked Tollman rings once more, flat. The eighth bell does not answer."},
@@ -202,34 +208,69 @@ func _ready() -> void:
 func setup(scripts: Dictionary) -> void:
 	_scripts = scripts
 	var space := get_world_3d().direct_space_state
-	for id: String in RARES:
-		var fallback := Vector3.INF
-		var cands: Array[Vector2] = []
-		cands.assign(RARES[id].spots)
-		# (a haunt the world has since built over, e.g. a plinth's site: the rings round its first spot, 6 to 30 m out)
-		for ring: float in [6.0, 10.0, 14.0, 18.0, 24.0, 30.0]:
-			for k in 8:
-				cands.append((RARES[id].spots[0] as Vector2) + Vector2(cos(TAU * float(k) / 8.0), sin(TAU * float(k) / 8.0)) * ring)
-		for c: Vector2 in cands:
-			var g := _ground(space, _over(c))
-			if g == Vector3.INF or LightGrid.is_lit(g):
-				continue
-			if not WorldLanes.site_at(c, 1.0).is_empty() or not SpawnRules.ok(space, g, GROUND):
-				continue
-			# r34: a haunt it can walk a beat round (open, level enough); else the first clear one
-			if not RARES[id].has("route") and _beat(g).size() < 3:
-				if fallback == Vector3.INF:
-					fallback = g
-				continue
-			haunts[id] = g
-			break
-		if not haunts.has(id) and fallback != Vector3.INF:
-			haunts[id] = fallback
-		if not haunts.has(id):
+	var order: Array = KEEPERS + RARES.keys().filter(func(id: String) -> bool: return id not in KEEPERS)
+	for id: String in order:
+		var at := _haunt(space, id)
+		if at == Vector3.INF:
 			push_warning("Rares: no clear haunt for %s" % id)
 			PlacementLog.skip("rares", id, Vector3.ZERO, "no clear haunt")
 			continue
-		_markers[id] = _make_marker(id, haunts[id])
+		haunts[id] = at
+		_markers[id] = _make_marker(id, at)
+
+
+## Its ground: the first of its spots, then of the rings round the first (6 to 30 m out: the world has since built over some), that is
+## in its own country, off every fire and camp and the haunts already given, and has room for a beat; closer to a camp when there is
+## none, then anywhere it can stand.
+func _haunt(space: PhysicsDirectSpaceState3D, id: String) -> Vector3:
+	var cands: Array[Vector2] = []
+	cands.assign(RARES[id].spots)
+	var first: Vector2 = RARES[id].spots[0]
+	for ring: float in [6.0, 10.0, 14.0, 18.0, 24.0, 30.0]:
+		for k in 8:
+			cands.append(first + Vector2.from_angle(TAU * float(k) / 8.0) * ring)
+	var country := Tiers.region_id(Vector3(first.x, 0.0, first.y))
+	var others := _camps()
+	for h: Vector3 in haunts.values():
+		others.append(Vector2(h.x, h.z))
+	var fires := _fires()
+	var ground := {}                               # candidate -> its floor (INF: no floor for it), looked at once
+	for apart: float in APART:
+		for c: Vector2 in cands:
+			if not _off(c, others, apart) or not _off(c, fires, FIRE_CLEAR if apart > 0.0 else 12.0):
+				continue
+			if apart > 0.0 and Tiers.region_id(Vector3(c.x, 0.0, c.y)) != country:
+				continue
+			if not ground.has(c):
+				var g := _ground(space, _over(c))
+				if g != Vector3.INF and (not WorldLanes.site_at(c, 1.0).is_empty() or not SpawnRules.ok(space, g, GROUND)):
+					g = Vector3.INF
+				ground[c] = g
+			var at: Vector3 = ground[c]
+			if at != Vector3.INF and (apart == 0.0 or RARES[id].has("route") or _beat(at).size() >= 3):
+				return at
+	return Vector3.INF
+
+
+static func _off(p: Vector2, of: Array[Vector2], r: float) -> bool:
+	for q: Vector2 in of:
+		if q.distance_squared_to(p) < r * r:
+			return false
+	return true
+
+
+func _camps() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for c: Dictionary in EnemySpawner.standing():
+		out.append(Vector2((c.at as Vector3).x, (c.at as Vector3).z))
+	return out
+
+
+func _fires() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for b in get_tree().get_nodes_in_group(Groups.BRAZIER):
+		out.append(Vector2((b as Node3D).global_position.x, (b as Node3D).global_position.z))
+	return out
 
 
 ## Twice a second: walk the beat near you, rest in the dark far off, come back after RESPAWN.
@@ -252,8 +293,9 @@ func _physics_process(delta: float) -> void:
 			var back := due(id)
 			var lit := LightGrid.is_lit(at)
 			_show_marker(id, back and not lit)     # a lit haunt has no body, so no pin either
-			# one a tick (a teleport built every rare in reach in one frame); the builder builds them ahead, unseen (staging.gd)
-			if back and not lit and not built and d < NEAR:
+			# one a tick (a teleport built every rare in reach in one frame); the builder builds them ahead, unseen (staging.gd).
+			# One whose time comes while you linger where it fell waits until you look away or walk off
+			if back and not lit and not built and d < NEAR and d > 25.0 and not _in_sight(at):
 				spawn_rare(id)
 				built = true
 			continue
@@ -264,10 +306,13 @@ func _physics_process(delta: float) -> void:
 			if not Staging.stand_down([e]):       # untouched: waiting again where it stands
 				e.queue_free()                     # back into the dark, whole
 				nodes.erase(id)
-		elif de > e.sleep_range:
-			e.sleep()
 		else:
-			e.wake()
+			Staging.tend(e, de)
+
+
+func _in_sight(at: Vector3) -> bool:
+	var sp := get_parent().get_node_or_null("EnemySpawner") as EnemySpawner
+	return sp != null and sp._in_sight(at)
 
 
 ## Its respawn time has come (it is not lying dead).
@@ -299,15 +344,16 @@ func spawn_rare(id: String) -> Enemy:
 	var e := script.new() as Enemy
 	if "dormant" in e:
 		e.set("dormant", false)                   # r34: a named Pilgrim walks its round awake
-	e.max_hp = int(d.hp)
+	e.max_hp = roundi(float(d.hp) * HP_K)
 	e.hp = float(e.max_hp)
 	e.chase_range = maxf(e.chase_range, 14.0)
 	e.hunt_leash = maxf(e.hunt_leash, 22.0)
 	e.sleep_range = 70.0
 	e.poise += 1.5
 	e.strike_gloom *= 1.2
+	if e is Spitter:
+		(e as Spitter).spit_gloom *= 1.4           # (a caster's blow: its strike_gloom is 0)
 	e.can_flee = false
-	e.hp_bar_y *= float(d.scale) * 0.95
 	e.set_meta(&"rare_id", id)
 	e.set_meta(&"display_name", String(d.title))
 	e.set_meta(&"rare_name", String(d.title))      # the loot bag's title (gear_runtime.drop_rare)
@@ -326,8 +372,7 @@ func spawn_rare(id: String) -> Enemy:
 		e.patrol_speed = ROUTE_PACE
 	else:
 		e.patrol = _beat(at)
-	if e._rig:
-		e._rig.scale *= float(d.scale)
+	Guardians._grow(e, float(d.scale))         # its body, and with it what can be struck and how far it reaches
 	_shimmer(e)
 	nodes[id] = e
 	_show_marker(id, true)
@@ -371,24 +416,72 @@ func _on_killed(e: Node) -> void:
 	Travel.save_soon()
 
 
-## r34: a long route's points on the ground, from the haunt (points with no ground, or lit, are skipped).
+## r34: a long route's points on the ground, from the haunt. A stop with no ground, or inside what a round keeps off (a fire's light,
+## a camp, another's haunt), is passed over, a leg that would cross one goes round it, and a leg through deep water is not walked:
+## then it goes back the way it came.
 var _routes: Dictionary = {}
 
 
 func route(id: String) -> Array[Vector3]:
 	if _routes.has(id):
 		return (_routes[id] as Array[Vector3]).duplicate()
-	var out: Array[Vector3] = [haunts[id]]
 	var space := get_world_3d().direct_space_state
+	var keep_off: Array[Vector3] = []              # xz and the radius
+	for f: Vector2 in _fires():
+		keep_off.append(Vector3(f.x, f.y, FIRE_CLEAR - 2.0))
+	for c: Vector2 in _camps():
+		keep_off.append(Vector3(c.x, c.y, 14.0))
+	for other: String in haunts:
+		if other != id:
+			keep_off.append(Vector3((haunts[other] as Vector3).x, (haunts[other] as Vector3).z, 14.0))
+	var out: Array[Vector3] = [haunts[id]]
 	for c: Vector2 in RARES[id].get("route", []):
 		var g := _ground(space, _over(c))
 		if g != Vector3.INF and not SpawnRules.ok(space, g, GROUND):
 			g = SpawnRules.find(space, c, 5.0, g.y + 8.0, GROUND, g.y, 3.0)    # a stop in a pool or on a lip: beside it
-		if g == Vector3.INF or LightGrid.is_lit(g) or g.distance_to(out[out.size() - 1]) < 1.0:
+		if g == Vector3.INF or g.distance_to(out[-1]) < 1.0 or keep_off.any(func(o: Vector3) -> bool: return Vector2(o.x, o.y).distance_to(Vector2(g.x, g.z)) < o.z) \
+				or _wet(out[-1], g):
 			continue
+		out.append_array(_round(space, out[-1], g, keep_off))
 		out.append(g)
+	if out.size() > 2 and _wet(out[-1], out[0]):
+		for i in range(out.size() - 2, 0, -1):
+			out.append(out[i])
+	elif out.size() > 2:
+		out.append_array(_round(space, out[-1], out[0], keep_off))
 	_routes[id] = out
 	return out.duplicate()
+
+
+## Deep water on the straight way from `a` to `b`.
+static func _wet(a: Vector3, b: Vector3) -> bool:
+	var n := int(a.distance_to(b) / 4.0)
+	for k in range(1, n):
+		var q := a.lerp(b, float(k) / float(n))
+		q.y = RealmLand.height_at(q.x, q.z)
+		if SpawnRules.water_depth(q) > 0.6:
+			return true
+	return false
+
+
+## The points that take the leg from `a` to `b` round whatever of `keep_off` it would cross, in the order it meets them.
+func _round(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, keep_off: Array[Vector3]) -> Array[Vector3]:
+	var from := Vector2(a.x, a.z)
+	var to := Vector2(b.x, b.z)
+	var met: Array = []                            # [how far along, the point]
+	for o: Vector3 in keep_off:
+		var c := Vector2(o.x, o.y)
+		var foot := Geometry2D.get_closest_point_to_segment(c, from, to)
+		if foot.distance_to(c) >= o.z or foot.distance_to(from) < 1.0 or foot.distance_to(to) < 1.0:
+			continue
+		var side := (foot - c).normalized() if foot.distance_to(c) > 0.5 else (to - from).orthogonal().normalized()
+		var g := _ground(space, _over(c + side * (o.z + 3.0)))
+		if g != Vector3.INF and SpawnRules.ok(space, g, GROUND):
+			met.append([foot.distance_to(from), g])
+	met.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out: Array[Vector3] = []
+	out.assign(met.map(func(m: Array) -> Vector3: return m[1]))
+	return out
 
 
 ## Three points round the haunt on the ground (the beat it walks).
