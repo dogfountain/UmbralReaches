@@ -6,9 +6,14 @@ extends RefCounted
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const Flora := preload("res://core/world/realm/realm_flora.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
+const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Touch := preload("res://core/life/secrets/touch.gd")
 const SELF := "res://core/life/secrets/kit.gd"
 const RATE := 22050
+const Guardians := preload("res://core/life/encounters/guardians.gd")
 const BellMesh := preload("res://core/life/secrets/bell_mesh.gd")
 
 static var _mats := {}
@@ -101,36 +106,43 @@ static func clear_flora(_root: Node, discs: Array) -> void:
 
 ## Do the queued clearance in one pass over the flora (secrets.gd calls it once, after every site). The scan of the instance
 ## buffers (millions of floats; pure data) runs on the worker pool, one task a buffer; the nodes are touched here on the main thread.
+## A plant goes whole, by its foot: its drawn parts, then exactly the colliders made for it (a root or a limb's capsule stands up to
+## 7 m from its trunk: disabled by where each capsule stood, a felled tree left its roots solid and a kept one lost its own), then
+## its entry in the tree list.
+const TREE_REACH := 34.0               ## a disc's reach to a chunk's middle: a 32 m tree chunk's corner and then some ...
+const CELL_REACH := 47.0               ## ... and a far picture's 64 m cell ("Cells_"), whose corner is 45 m out
+
+
 static func flush_flora(root: Node) -> int:
 	var discs := _pending.duplicate()
 	_pending.clear()
 	var host := root.get_node_or_null("RealmFlora")
 	if host == null or discs.is_empty():
 		return 0
-	var jobs: Array[Dictionary] = []          ## {mm, buf, stride, count, near, hit, n}
+	var jobs: Array[Dictionary] = []          ## {mm, buf, stride, count, near, hit, n, id ("" = nothing solid of its own), gone}
+	var solids: Array = []                    ## [body, near, chunk origin, first job, end job] of each chunk touched
 	for ch in host.get_children():
 		var c3 := (ch as Node3D).position if ch is Node3D else Vector3.ZERO
+		var reach := CELL_REACH if String(ch.name).begins_with("Cells_") else TREE_REACH
 		var near: Array = []
 		for d: Vector3 in discs:
-			if Vector2(c3.x, c3.z).distance_to(Vector2(d.x, d.y)) < d.z + 34.0:
+			if Vector2(c3.x, c3.z).distance_to(Vector2(d.x, d.y)) < d.z + reach:
 				near.append(Vector3(d.x - c3.x, d.y - c3.z, d.z * d.z))     # chunk-local, radius squared
 		if near.is_empty():
 			continue
+		var first := jobs.size()
+		var bodies: Array[StaticBody3D] = []
 		for mmi_n in ch.get_children():
 			if mmi_n is MultiMeshInstance3D:
 				var mm := (mmi_n as MultiMeshInstance3D).multimesh
 				if mm == null or not mm.has_meta("cpu_buffer"):
 					continue
 				jobs.append({"mm": mm, "buf": (mm.get_meta("cpu_buffer") as PackedFloat32Array).duplicate(), "stride": 16 if mm.use_colors else 12, "count": mm.instance_count,
-					"near": near, "hit": false, "n": 0})
+					"near": near, "hit": false, "n": 0, "id": _solid_id(String(mmi_n.name)), "gone": []})
 			elif mmi_n is StaticBody3D:
-				for cs in (mmi_n as Node).get_children():
-					if cs is CollisionShape3D:
-						var p := (cs as CollisionShape3D).position
-						for d: Vector3 in near:
-							var r := sqrt(d.z) + 0.4
-							if Vector2(p.x - d.x, p.z - d.y).length_squared() < r * r:
-								(cs as CollisionShape3D).disabled = true
+				bodies.append(mmi_n)
+		for b in bodies:
+			solids.append([b, near, c3, first, jobs.size()])
 	if not jobs.is_empty():
 		var gid := WorkerThreadPool.add_group_task(func(i: int) -> void: _clear_buffer(jobs[i]), jobs.size(), -1, true, "secrets flora clearance")
 		WorkerThreadPool.wait_for_group_task_completion(gid)
@@ -141,7 +153,67 @@ static func flush_flora(root: Node) -> int:
 			mm.buffer = j.buf
 			mm.set_meta("cpu_buffer", j.buf)
 			n += int(j.n)
+	var felled := {}                          ## every tree taken out, by its foot (world xz, 5 cm squares)
+	for s: Array in solids:
+		var caps := {}                        # the centres of the capsules TreeBody.add made for the plants that went
+		var feet: Array[Vector3] = []
+		for k in range(int(s[3]), int(s[4])):
+			var id := String(jobs[k].id)
+			for xf: Transform3D in jobs[k].gone:
+				feet.append(xf.origin)
+				for c: Array in (TreeGen.kind(id).get("col", []) as Array):
+					caps[(xf * (c[0] as Vector3) + xf * (c[1] as Vector3)) * 0.5] = true
+				var w := xf.origin + (s[2] as Vector3)
+				var q := Vector2i(roundi(w.x * 20.0), roundi(w.z * 20.0))
+				for dx in range(-1, 2):
+					for dz in range(-1, 2):
+						felled[q + Vector2i(dx, dz)] = true
+		for cs in (s[0] as Node).get_children():
+			var shape := (cs as CollisionShape3D).shape if cs is CollisionShape3D else null
+			if shape == null:
+				continue
+			var p := (cs as CollisionShape3D).position
+			var off := false
+			if shape is CapsuleShape3D:
+				off = caps.has(p)
+			elif shape is ConvexPolygonShape3D or shape is BoxShape3D:      # a stone in the turf, a cut block, a cairn, a log: at its foot
+				off = (s[1] as Array).any(func(d: Vector3) -> bool: return Vector2(p.x - d.x, p.z - d.y).length_squared() < d.z)
+			else:                                             # a trunk's core, a stump, a tangle of roots: at or by its foot
+				off = feet.any(func(f: Vector3) -> bool: return Vector2(p.x - f.x, p.z - f.z).length_squared() < 0.12)
+			if off:
+				(cs as CollisionShape3D).disabled = true
+	# the birds, the lightning and the rain's cover plan from the tree list: a felled tree's entry keeps its place in it (they hold
+	# indices) and stands nowhere
+	if not felled.is_empty():
+		for t: Array in Flora.trees:
+			var b: Vector3 = t[0]
+			if felled.has(Vector2i(roundi(b.x * 20.0), roundi(b.z * 20.0))):
+				t[0] = Vector3(9999.0, 0.0, 9999.0)
+				t[3] = 0.0
 	return n
+
+
+## How far from its foot a tree of kind `id` with a trunk `r` m through stops a walker: its solid wood (TreeGen's capsules) between a
+## step's height and the head, the roots' tips he steps over left out.
+static func wood_reach(id: String, r: float) -> float:
+	var kd: Dictionary = TreeGen.kind(id)
+	var sc := r / maxf(float(kd.get("r", 0.0)), 0.01) if float(kd.get("r", 0.0)) > 0.0 else 1.0
+	var out := r
+	for c: Array in (kd.get("col", []) as Array):
+		var cr := float(c[2]) * sc
+		for q in 5:
+			var p := (c[0] as Vector3).lerp(c[1], float(q) / 4.0) * sc
+			if p.y + cr > 0.45 and p.y - cr < 1.7:
+				out = maxf(out, Vector2(p.x, p.z).length() + cr)
+	return out
+
+
+## The kind ("oak_3") a flora batch draws when it is the part that stands for the plant (its wood) and the plant has a body; "" else.
+static func _solid_id(nm: String) -> String:
+	if not nm.begins_with("Flora_") or not nm.ends_with("_s"):
+		return ""
+	var id := nm.trim_prefix("Flora_").trim_suffix("_s")
+	return id if TreeBody.is_wood(id) or id.begins_with("roots_") else ""
 
 
 ## One flora buffer: every instance inside a cleared disc is collapsed to nothing and sunk (the work of a worker: it reads and writes
@@ -150,6 +222,8 @@ static func _clear_buffer(j: Dictionary) -> void:
 	var buf: PackedFloat32Array = j.buf
 	var stride: int = j.stride
 	var near: Array = j.near
+	var gone: Array = j.gone
+	var solid := String(j.id) != ""
 	var hit := false
 	var n := 0
 	for i: int in int(j.count):
@@ -160,6 +234,9 @@ static func _clear_buffer(j: Dictionary) -> void:
 			var dx := lx - d.x
 			var dz := lz - d.y
 			if dx * dx + dz * dz < d.z:
+				if solid and buf[o + 5] != 0.0:           # (its height column: not one an earlier pass took)
+					gone.append(Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]), Vector3(buf[o + 2], buf[o + 6], buf[o + 10])),
+						Vector3(lx, buf[o + 7], lz)))
 				for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 					buf[o + k] = 0.0
 				buf[o + 7] -= 50.0
@@ -171,8 +248,11 @@ static func _clear_buffer(j: Dictionary) -> void:
 	j.n = n
 
 
-## Ground clear of sites, paths, water and steep slope near `want` (spiral search).
+## Ground clear of sites, paths, water, steep slope and anything solid (but trees: the caller clears those) near `want` (spiral
+## search); Vector2.INF when there is none within reach: the caller logs a skip (placement_log.gd) and leaves the thing out.
 static func free_spot(sp: PhysicsDirectSpaceState3D, want: Vector2, pad := 1.4) -> Vector2:
+	var room := BoxShape3D.new()
+	room.size = Vector3(pad * 1.2, 1.2, pad * 1.2)
 	for k in 60:
 		var a := float(k) * 2.4
 		var r := 0.0 if k == 0 else 0.6 + float(k) * 0.35
@@ -181,14 +261,32 @@ static func free_spot(sp: PhysicsDirectSpaceState3D, want: Vector2, pad := 1.4) 
 			continue
 		if RealmLayout.path_dist(p) < pad:
 			continue
+		if RealmLand.in_water(p.x, p.y) or RealmLand.in_water(p.x - pad * 0.7, p.y) or RealmLand.in_water(p.x + pad * 0.7, p.y) \
+				or RealmLand.in_water(p.x, p.y - pad * 0.7) or RealmLand.in_water(p.x, p.y + pad * 0.7):
+			continue
 		var y0 := gy(sp, p.x - 0.8, p.y)
 		var y1 := gy(sp, p.x + 0.8, p.y)
 		var y2 := gy(sp, p.x, p.y - 0.8)
 		var y3 := gy(sp, p.x, p.y + 0.8)
 		if maxf(absf(y0 - y1), absf(y2 - y3)) > 0.6:
 			continue
+		if _solid_at(sp, room, Vector3(p.x, maxf(maxf(y0, y1), maxf(y2, y3)) + 1.1, p.y)):
+			continue
 		return p
-	return want
+	return Vector2.INF
+
+
+## Does something built stand in `room` set at `at` (the land and the flora do not count)?
+static func _solid_at(sp: PhysicsDirectSpaceState3D, room: Shape3D, at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = room
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	for hit: Dictionary in sp.intersect_shape(q, 48):          # (every trunk and root is a hit of its own)
+		var nm := String((hit.collider as Node).name)
+		if not nm.begins_with("Terrain") and not nm.begins_with("FloraBody"):
+			return true
+	return false
 
 
 ## A stair cut down a slope from `top` along `dir`: each tread (`tread` long, `width` across) sits
@@ -223,10 +321,12 @@ static func stair_down(sp: PhysicsDirectSpaceState3D, k: OssKit, top: Vector3, d
 	return steps
 
 
-## A flagged causeway along a ridge line `pts` (xz): slabs every metre sit just above the highest
-## ground under them, smoothed so no rise exceeds 0.34; low kerbs both sides and an invisible rail
-## (the crest falls away steeply: nothing slides off it). Returns the slab tops [[xz, y], ...].
-static func causeway(sp: PhysicsDirectSpaceState3D, k: OssKit, parent: Node, pts: Array, width := 1.9, open_end := 0) -> Array:
+## A flagged causeway along `pts` (xz): slabs every metre, climbing from just above the highest ground under the first to stand
+## `crown` over the ground along the rest, smoothed so no rise exceeds 0.34; under them masonry to the ground with a buttress
+## every fourth slab, and a low parapet both sides. All that stops a body is drawn: nothing guards it but the parapet, a hop over.
+## (Tall enough that from the ground beside it no edge is a step the nav mesh climbs, 0.625 m: foes were sent up one they pinned
+## against, nav_test at the Fen postern, 23 Nov.) Returns the slab tops [[xz, y], ...].
+static func causeway(sp: PhysicsDirectSpaceState3D, k: OssKit, pts: Array, width := 1.9, crown := 0.0) -> Array:
 	var cells: Array = []
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
@@ -235,16 +335,16 @@ static func causeway(sp: PhysicsDirectSpaceState3D, k: OssKit, parent: Node, pts
 		for j in n:
 			cells.append([a.lerp(b, (float(j) + 0.5) / float(n)), (b - a).normalized(), a.distance_to(b) / float(n)])
 	var ys := PackedFloat32Array()
-	for c: Array in cells:
-		var p: Vector2 = c[0]
-		var d: Vector2 = c[1]
+	for i in cells.size():
+		var p: Vector2 = cells[i][0]
+		var d: Vector2 = cells[i][1]
 		var side := Vector2(-d.y, d.x)
 		var hi := -INF
 		for o: float in [-width * 0.5, 0.0, width * 0.5]:
 			for q: float in [-0.5, 0.0, 0.5]:
 				var s2 := p + side * o + d * q
 				hi = maxf(hi, gy(sp, s2.x, s2.y))
-		ys.append(hi + 0.1)
+		ys.append(hi + 0.1 + minf(crown, 0.3 * float(i)))
 	for i in range(1, ys.size()):
 		ys[i] = maxf(ys[i], ys[i - 1] - 0.34)
 	for i in range(ys.size() - 2, -1, -1):
@@ -271,22 +371,17 @@ static func causeway(sp: PhysicsDirectSpaceState3D, k: OssKit, parent: Node, pts
 		if up.y < 0.0:
 			up = -up
 		var tb := Basis(s3, up, fwd).orthonormalized()
+		var fb := Basis(s3, Vector3.UP, Vector3(d2.x, 0, d2.y)).orthonormalized()
 		var mid := (a3 + b3) * 0.5
 		k.box("floor", mid - up * 0.16, Vector3(width, 0.32, a3.distance_to(b3) + 0.06), tb, true, 0.82 + 0.08 * float(i % 3) / 2.0)
-		var gl := minf(gy(sp, p2.x + side2.x * width * 0.5, p2.y + side2.y * width * 0.5), gy(sp, p2.x - side2.x * width * 0.5, p2.y - side2.y * width * 0.5))
+		var gl := minf(gy(sp, p2.x + side2.x * width * 0.5, p2.y + side2.y * width * 0.5), gy(sp, p2.x - side2.x * width * 0.5, p2.y - side2.y * width * 0.5)) - 0.4
 		var low_y := minf(hb[i], hb[i + 1]) - 0.3
-		if low_y > gl - 0.4:
-			var fb := Basis(s3, Vector3.UP, Vector3(d2.x, 0, d2.y)).orthonormalized()
-			k.box("stone", Vector3(p2.x, (low_y + gl - 0.4) * 0.5, p2.y), Vector3(width - 0.1, low_y - gl + 0.4, ln), fb, true, 0.72)
+		if low_y > gl:
+			k.box("stone", Vector3(p2.x, (low_y + gl) * 0.5, p2.y), Vector3(width + 0.1, low_y - gl, ln), fb, true, 0.72 + 0.05 * float(i % 2))
 		for s: float in [-1.0, 1.0]:
-			var kc := mid + s3 * (s * (width * 0.5 + 0.1)) + up * 0.12
-			k.box("stone", kc, Vector3(0.24, 0.3, a3.distance_to(b3) - 0.06), tb, false, 0.75)
-			# the open end (where a stair joins) leaves its sides open only where the deck is a step off the ground beside
-			# it: a side standing higher than a body can step (0.35 m) keeps its wall, or the nav mesh (which climbs 0.625 m
-			# for the stairs) sent foes up a 0.6 m ledge they pinned against (nav_test at the Fen postern, 23 Nov)
-			var beside := gy(sp, kc.x + s3.x * 0.4 * s, kc.z + s3.z * 0.4 * s)
-			if i < cells.size() - open_end or mid.y - beside > 0.35:
-				box_body(parent, kc + Vector3.UP * 0.55, Vector3(0.2, 1.4, a3.distance_to(b3) + 0.1), tb)
+			k.box("stone", mid + s3 * (s * (width * 0.5 + 0.1)) + up * 0.19, Vector3(0.28, 0.58, a3.distance_to(b3) + 0.02), tb, true, 0.75 + 0.06 * float((i + int(s)) % 2))
+			if i % 4 == 2 and low_y > gl + 1.0:
+				k.box("stone", Vector3(p2.x, (low_y - 0.2 + gl) * 0.5, p2.y) + s3 * (s * (width * 0.5 + 0.2)), Vector3(0.5, low_y - 0.2 - gl, 0.6), fb, true, 0.8)
 		out.append([p2, (hb[i] + hb[i + 1]) * 0.5])
 	return out
 
@@ -832,13 +927,12 @@ static func spawn_elite(host: Node, kind: String, at: Vector3, title: String, hp
 	e.chase_range = 14.0
 	e.light_averse = false
 	e.set_meta("elite", title)
+	e.set_meta(&"display_name", title)                 # what its plate reads (it read its node's name: "Elite The Barrow-warden")
+	e.set_meta(&"guardian_id", "secret")               # rank elite: the plate's frame, two levels more, an elite's ash; no key, so the guardians' own ledger leaves it alone
 	host.add_child(e)
 	e.name = "Elite_" + title.replace(" ", "")
 	e.station(at)
-	var rig: Variant = e.get("_rig")
-	if rig is Node3D:
-		(rig as Node3D).scale *= 1.28
-	e.hp_bar_y *= 1.25
+	Guardians._grow(e, 1.28)                           # rig, capsule, reach and health bar together
 	return e
 
 

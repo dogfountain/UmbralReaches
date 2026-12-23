@@ -149,6 +149,7 @@ static func debug_solve(st: Dictionary, list: Array) -> void:
 ## everywhere (one seeded sequence over twice the ground), and a trunk landed on the kneeling stones' line.
 static func _clear_walks() -> void:
 	var discs: Array = []
+	var legs: Array = []                      # [from, to] of every leg walked (xz)
 	for s: Dictionary in State.sites:
 		var lines: Array = []
 		if s.has("route"):
@@ -175,6 +176,7 @@ static func _clear_walks() -> void:
 					continue
 				if prev != null:
 					var a: Vector2 = prev
+					legs.append([a, q])
 					var n := maxi(1, ceili(a.distance_to(q) / 1.5))
 					for k in n + 1:
 						var c := a.lerp(q, float(k) / n)
@@ -185,4 +187,35 @@ static func _clear_walks() -> void:
 		if s.has("crest") and s.crest is Array and not (s.crest as Array).is_empty() and s.crest[0] is Vector3:
 			var nose: Vector3 = s.crest[0]
 			discs.append(Vector3(nose.x, nose.z, 8.0))
+	discs.append_array(_wide_trunks(legs))
 	Kit.clear_flora(null, discs)
+
+
+## A disc on the foot of each tree that stands off a leg's own strip but closes it with its wood: the old trunks are up to 2.6 m
+## through and their roots flare to 4.4 m, and only a tree whose middle was on the line went.
+const BODY := 0.45                            ## the wanderer's half width, and a little
+static func _wide_trunks(legs: Array) -> Array:
+	const CELL := 12.0                        # (legs by cell, so each tree is measured against its neighbours only)
+	const FAR := 5.0
+	var near := {}
+	for l: Array in legs:
+		var box := Rect2(l[0], Vector2.ZERO).expand(l[1]).grow(FAR)
+		for cx in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
+			for cz in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+				var c := Vector2i(cx, cz)
+				if not near.has(c):
+					near[c] = []
+				(near[c] as Array).append(l)
+	var out: Array = []
+	for t: Array in Kit.Flora.trees:
+		var b: Vector3 = t[0]
+		var p := Vector2(b.x, b.z)
+		var by: Array = near.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), [])
+		if by.is_empty():
+			continue
+		var d := INF
+		for l: Array in by:
+			d = minf(d, Geometry2D.get_closest_point_to_segment(p, l[0], l[1]).distance_to(p))
+		if d < FAR and d < Kit.wood_reach(String(t[1]), float(t[2])) + BODY:
+			out.append(Vector3(p.x, p.y, 0.1))
+	return out
