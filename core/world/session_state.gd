@@ -18,8 +18,8 @@ extends RefCounted
 ##
 ## Kept across a rebuild ON PURPOSE (not reset here; changing that changes gameplay):
 ##   UpgradeDB.live (core/life/progression/upgrade_db.gd)  recomputed by the Kindling runtime
-##   Combo.feed / count / chain (core/skills/combo.gd)      the build sheet reads the run's totals
-##   VillageShop._sold / _night (core/life/village/village_shop.gd)  restocks on its own per village night
+##   Combo.feed / count / chain (core/skills/combo.gd)      the build sheet reads the run's totals (dropped on the way back to
+##                                                          the title: the next slot played read the last one's)
 ##   CodexStore.* (core/world/realm/lore/codex_store.gd)   the Journal; persistence owns it
 ##   EnemySpawner._seal_camps / _seal_kills                seal bookkeeping: a seeding starts its own seals again (_seed)
 ##   ThornHenge.C / FOOT / STAIR_R / realm / stair_pts     set by use_realm() / build() every build
@@ -36,6 +36,8 @@ const FogBanks := preload("res://core/world/night_life/fog_banks.gd")
 const VfxLibrary := preload("res://core/world/night_life/vfx_library.gd")
 const MergeShader := preload("res://core/util/merge_shader.gd")
 const NightReg := preload("res://core/world/night_life/night_registry.gd")
+const Combo := preload("res://core/skills/combo.gd")
+const SettleClock := preload("res://core/life/settle/settle_clock.gd")
 
 ## "file: var" for every static that holds a Node or a Callable. tools/run_tests.sh fails when a
 ## Node- or Callable-typed static appears that is not in this list.
@@ -93,6 +95,9 @@ static func reset_night() -> void:
 	# a Deeper Night rebuild in place did not; the folk list held the freed folk until a new stage replaced it
 	Interiors.clear()
 	NightReg.breathers = []
+	SettleClock.cheer_until = 0      # a great one's fall is cheered for 75 s: the next night's folk opened with it
+	if Travel.forced_title:          # the run ends here, not only the night
+		Combo.reset()
 
 
 ## Names of NODE_REFS statics that still hold something live (for tests: empty after reset_night).
