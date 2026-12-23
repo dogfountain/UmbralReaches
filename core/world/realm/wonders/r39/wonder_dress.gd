@@ -77,18 +77,21 @@ static func rope(k, a: Vector3, b: Vector3, sag := 0.6, thick := 0.05, key := "w
 		prev = cur
 
 
-static func chain(k, a: Vector3, b: Vector3, sag := 0.5, link := 0.16, segs := 8) -> void:
+## A hanging chain a -> b sagging `sag` in the middle: as many links as its length holds, each at its own proportions (eight pairs
+## stretched over any span read as a string of iron rods).
+static func chain(k, a: Vector3, b: Vector3, sag := 0.5, link := 0.16) -> void:
+	var s := link * 1.25                                  # the model (props/chain_link.glb) is 1.11 x 0.76 at scale 1
+	var long := a.distance_to(b) + 2.7 * sag * sag / maxf(a.distance_to(b), 0.5)
+	var n := clampi(roundi(long / (s * 1.113 * 0.75)), 3, 90)
 	var prev := a
-	for i in range(1, segs + 1):
-		var t := float(i) / float(segs)
+	for i in range(1, n + 1):
+		var t := float(i) / float(n)
 		var u := 2.0 * t - 1.0
 		var cur := a.lerp(b, t) + Vector3.DOWN * (sag * (1.0 - u * u))
-		var mid := (prev + cur) * 0.5
 		var bs := WK.frame(cur - prev)
-		# forged links (props/chain_link.glb, 1 Dec: two crossed iron boxes a link), each turned a quarter to the last
-		var ln := prev.distance_to(cur)
-		k.prop_xf("chain_link", Transform3D(bs.scaled_local(Vector3(link * 1.25, link * 1.25, ln * 0.62)), mid - bs.z * ln * 0.2), false)
-		k.prop_xf("chain_link", Transform3D((bs * Basis(Vector3.BACK, PI * 0.5)).scaled_local(Vector3(link * 1.25, link * 1.25, ln * 0.62)), mid + bs.z * ln * 0.2), false)
+		if i % 2 == 0:
+			bs = bs * Basis(Vector3.BACK, PI * 0.5)       # each turned a quarter to the last
+		k.prop_xf("chain_link", Transform3D(bs.scaled_local(Vector3(s, s, prev.distance_to(cur) / (1.113 * 0.75))), (prev + cur) * 0.5), false)
 		prev = cur
 
 
@@ -133,8 +136,10 @@ static func camp(k, c: Vector3, yaw := 0.0, fire := true, ring := true) -> void:
 		k.prop(FIRE_RINGS[k.rng.randi() % FIRE_RINGS.size()], c, yaw + k.rng.randf() * TAU, 1.6)
 	if fire:
 		k.fire(c + Vector3.UP * 0.15, 0.55, 1.4)
-	crate(k, c + b * Vector3(2.0, 0.0, 0.4), yaw + 0.3)
-	crate(k, c + b * Vector3(2.0, 0.9, 0.4), yaw + 0.9, 0.7)
+	var low: Transform3D = k.prop("crate", c + b * Vector3(2.0, 0.0, 0.4), yaw + 0.3, 0.9)
+	var up := c + b * Vector3(2.0, 0.9, 0.4)
+	up.y = (low * Vector3(0.0, 0.675, 0.0)).y              # on the lower one's lid (props/crate.glb is 0.675 high), wherever the ground set it
+	crate(k, up, yaw + 0.9, 0.7)
 	barrel(k, c + b * Vector3(2.9, 0.0, -0.6), yaw)
 	barrel(k, c + b * Vector3(-2.4, 0.0, 0.9), yaw, 0.9)
 	k.prop("camp_bedroll", c + b * Vector3(-1.4, 0.0, -1.3), yaw + 0.4 + PI * 0.5, 1.9)
