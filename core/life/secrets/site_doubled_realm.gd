@@ -18,6 +18,7 @@ const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const VillageScript := preload("res://core/life/village/village.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const WATER := -0.9
 
 ## The Ninth Rank: the graves in the row (left to right), and the order the slate gives (indices).
@@ -96,6 +97,14 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 	var best := Vector3.INF
 	var best_d := INF
 	var out_dir := Vector2.ZERO
+	# the Winch-House's haul rope comes down into the pit 13 m from the hut (realm_pois_doubled_realm.gd _quarry_winch): no site claims
+	# its run, and the stack was set on it
+	var winch: Dictionary = ((load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get("spots") as Dictionary).get("quarry_winch", {})
+	var rope := PackedVector2Array()
+	if not winch.is_empty():
+		var wx := Transform3D(Basis(Vector3.UP, float(winch.yaw)), winch.at)
+		for rp: Vector3 in [wx * Vector3(3.9, 1.9, 1.9), wx * Vector3(3.9, -3.0, 13.0)]:
+			rope.append(Vector2(rp.x, rp.z))
 	for i in 36:
 		var a := TAU * float(i) / 36.0
 		var f := Vector2(cos(a), sin(a))
@@ -103,7 +112,7 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 		while r <= 14.0:
 			var q := Vector2(deck.x, deck.z) + f * r
 			var y := Kit.gy(sp, q.x, q.y)
-			var ok := absf(y - floor_y) < 0.8 and WorldLanes.site_at(q, 3.0).is_empty() and not _camp_near(q, 9.0) and RealmLayout.path_dist(q) > 10.0
+			var ok := absf(y - floor_y) < 0.8 and (rope.is_empty() or Geometry2D.get_closest_point_to_segment(q, rope[0], rope[1]).distance_to(q) > 2.9) and WorldLanes.site_at(q, 3.0).is_empty() and not _camp_near(q, 9.0) and RealmLayout.path_dist(q) > 10.0
 			if ok:
 				for j in 12:
 					var aa := TAU * float(j) / 12.0
@@ -209,7 +218,10 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 		gp.y = Kit.gy(sp, gp.x, gp.z)
 		k.box("lore_tstone", gp + b * Vector3(0, 0.55, 0), Vector3(0.7, 1.4, 0.2), b, true, 0.86)
 		LK.half_disc(k, "lore_tstone", Transform3D(b, gp + b * Vector3(0, 1.25, 0)), 0.35, 0.0, 0.2, 6, false, 0.9)
-		k.box("lore_earth", gp + b * Vector3(0, 0.05, 0.9), Vector3(0.9, 0.14, 1.6), b, false, 0.7)
+		# the slab lies on the field's slope, not level from the headstone's foot
+		var sm := gp + b * Vector3(0, 0, 0.95)
+		var gf := GroundSeat.fast_fn()
+		k.box("lore_earth", Vector3(sm.x, float(gf.call(sm.x, sm.z)) + 0.03, sm.z), Vector3(0.9, 0.18, 1.6), GroundSeat.lie(gf, Vector2(sm.x, sm.z), b), false, 0.7)
 		# the grave-lamp: an iron cage on a short post at the stone's foot
 		var lp := gp + b * Vector3(0.0, 0.0, 0.45)
 		k.box("iron", lp + Vector3.UP * 0.3, Vector3(0.06, 0.6, 0.06), b, true, 0.8)
@@ -340,6 +352,7 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 	# the lever in the boat-house: a post, a slot, a long iron handle
 	var lv: Vector3 = landing.get_meta("lever_at")
 	k.box("wood", lv + Vector3.UP * 0.5, Vector3(0.3, 1.0, 0.3), Basis.IDENTITY, true, 0.75)
+	k.box("iron", lv + Vector3(0.165, 0.72, 0.0), Vector3(0.03, 0.2, 0.26), Basis.IDENTITY, false, 0.9)       # the plate on it
 	k.commit(node, "SluiceBody")
 	Kit.omni(node, ic + Vector3(0.9, 2.1, -0.9), Color(1.0, 0.7, 0.4), 0.8, 7.0)
 	var handle := Kit.mi(node, _bx(Vector3(0.08, 1.1, 0.08)), OssKit.mat("iron"), Transform3D(Basis(Vector3.FORWARD, -0.6), lv + Vector3.UP * 1.3), 50.0)
@@ -353,7 +366,7 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 	var sunk := Vector3.DOWN * (e.y - WATER + 1.2)
 	var walk := Kit.mi(node, _bx(ramp_size), OssKit.mat("stone"), Transform3D(rb, mid + sunk), 90.0)
 	var walk_body := Kit.box_body(node, mid, ramp_size, rb)
-	var lever := Kit.touch(node, lv + Vector3.UP * 1.0, "", func(_by: Node) -> void: pull(lv), 2.0)
+	var lever := Kit.touch(node, lv + Vector3.UP * 0.6, "", func(_by: Node) -> void: pull(lv), 2.0)
 	lever.name = "Lever"
 	lever.set("prompt_fn", func() -> String: return "" if State.has("open", "sluice") else "Pull the sluice lever")
 	# Corvin's lamp-box: hung from an iron arm off the lamp-post, out over the water past the islet's edge (Pages.VERB_GATE:
@@ -367,8 +380,8 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 	k.commit(node, "LampArm")
 	var lamp_box := Kit.mi(node, _bx(Vector3(0.36, 0.3, 0.28)), OssKit.mat("wood"), Transform3D(Basis(Vector3.UP, 0.4), ic + out * 3.1 + Vector3.UP * 1.12), 60.0)
 	State.cache(node, "corvin_sluice", ic + out * 3.1 + Vector3.UP * 1.12, "Corvin's lamp-box", func(_a: bool) -> void: lamp_box.visible = false)
-	State.reading(node, "sc_sluice", ic + Vector3(0.4, 0.6, 0.9))
-	State.reading(node, "sc_lever", lv + Vector3(0.6, 1.0, 0.0))
+	State.reading(node, "sc_sluice", ic + Vector3(0.78, 1.0, -0.78))         # on the lamp-post
+	State.reading(node, "sc_lever", lv + Vector3(0.3, 0.75, 0.0))
 	Kit.site(root, "secrets_sluice", Rect2(isle.x - 2.0, isle.y - 2.0, 4.0, 4.0), top)
 	var sync := func(animate: bool) -> void:
 		var open := State.has("open", "sluice")
