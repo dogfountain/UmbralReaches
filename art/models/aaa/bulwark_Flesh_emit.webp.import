@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ciajrtjugl7e6"
-path.s3tc="res://.godot/imported/bulwark_Gauntlet0.webp-9757b2ddb59431e985b256b75e05149c.s3tc.ctex"
-path.etc2="res://.godot/imported/bulwark_Gauntlet0.webp-9757b2ddb59431e985b256b75e05149c.etc2.ctex"
+uid="uid://dhbr2jwy5tt21"
+path="res://.godot/imported/bulwark_Flesh_emit.webp-43949c13954a4438ba0059e5eb55b58f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "5f27aaa538f750e052dde72b5e9acc48"
+"md5": "efb4bea85df9a49e4181b30b42058730"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/bulwark_Gauntlet0.webp"
-dest_files=["res://.godot/imported/bulwark_Gauntlet0.webp-9757b2ddb59431e985b256b75e05149c.s3tc.ctex", "res://.godot/imported/bulwark_Gauntlet0.webp-9757b2ddb59431e985b256b75e05149c.etc2.ctex"]
+source_file="res://art/models/aaa/bulwark_Flesh_emit.webp"
+dest_files=["res://.godot/imported/bulwark_Flesh_emit.webp-43949c13954a4438ba0059e5eb55b58f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
