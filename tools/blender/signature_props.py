@@ -219,15 +219,27 @@ def b_grave_mound(P, rnd):
 
 
 def b_wreath_stake(P, rnd):
+    # the wreath hangs upright from a peg on the stake's face, its foot against the wood (it lay flat round the stake at 1.92 m
+    # with a hand of air on every side): three twisted strands, sprigs bound in along them
     post(P, (0, 0, -0.2), (0, 0, 2.2), 0.06, 0.05)
-    ring = []
-    for k in range(12):
-        a = math.tau * k / 12
-        ring.append((math.cos(a) * 0.38, math.sin(a) * 0.38))
-    for k in range(12):
-        a0 = math.tau * k / 12
-        a1 = math.tau * (k + 1) / 12
-        cyl(P, "thatch", (math.cos(a0) * 0.38, math.sin(a0) * 0.38, 1.92), (math.cos(a1) * 0.38, math.sin(a1) * 0.38, 1.92), 0.07, 0.07, seg=5)
+    post(P, G(0.0, 1.985, 0.03), G(0.0, 2.03, 0.2), 0.018, 0.016, seg=5)
+    n, r = 24, 0.3
+
+    def at(k, turn, out):
+        a, b = math.tau * k / n, turn + 4 * math.tau * k / n
+        rr = r + math.cos(b) * out
+        return G(math.sin(a) * rr, 1.64 + math.cos(a) * rr, 0.115 - 0.02 * math.cos(a) + math.sin(b) * out)
+    for s in range(3):
+        pts = [at(k, math.tau * s / 3, 0.032) for k in range(n)]
+        for k in range(n):
+            cyl(P, "thatch", pts[k], pts[(k + 1) % n], 0.033, 0.033, seg=5)
+    for k in range(34):
+        q = rnd.uniform(0, n)
+        turn = rnd.uniform(-1.2, 1.9)                    # (the face and the outside, not the back against the stake)
+        a, lay = math.tau * q / n, rnd.uniform(0.35, 0.8)
+        c = at(q, turn - 4 * math.tau * q / n, 0.055)
+        d = G(math.cos(a) * lay + math.sin(a) * (1 - lay), -math.sin(a) * lay + math.cos(a) * (1 - lay), rnd.uniform(0.0, 0.45)).normalized()
+        cyl(P, "thatch", c, c + d * rnd.uniform(0.09, 0.16), 0.016, 0.004, seg=3)
 
 
 def b_reed_fence(P, rnd):
@@ -312,8 +324,11 @@ def b_sluice_wheel(P, rnd):
     for k in range(4):
         a = math.pi * k / 4
         beam(P, "timber", c + Vector((math.cos(a) * 1.3, 0, math.sin(a) * 1.3)), c - Vector((math.cos(a) * 1.3, 0, math.sin(a) * 1.3)), 0.08, 0.08)
-    cyl(P, "iron", c + Vector((0, -0.25, 0)), c + Vector((0, 0.25, 0)), 0.1, 0.1, seg=8)
-    L.dbox(P, "ashlar", (0, 0, 0.4), (0.5, 0.5, 0.8), bevel=0.05)
+    cyl(P, "timber", c + Vector((0, -0.24, 0)), c + Vector((0, 0.24, 0)), 0.17, 0.17, seg=10)                          # the hub
+    cyl(P, "iron", c + Vector((0, -0.6, 0)), c + Vector((0, 0.6, 0)), 0.07, 0.07, seg=8)                               # the axle, let into the piers
+    for s in (-1, 1):                                                 # the two piers that carry it, a course and a cap each
+        L.dbox(P, "ashlar", (0, s * 0.5, 0.25), (0.62, 0.36, 1.2), bevel=0.05, warp=0.02)
+        L.dbox(P, "ashlar", (0, s * 0.5, 1.18), (0.5, 0.34, 0.74), bevel=0.05, warp=0.02)
 
 
 def b_shield_pole(P, rnd):
@@ -850,6 +865,23 @@ BUILD = {"haystack": b_haystack, "scarecrow": b_scarecrow, "plough": b_plough, "
          "lantern_pole": b_lantern_pole, "string_poles": b_string_poles, "fungus_ring": b_fungus_ring, "wind_flag": b_wind_flag,
          "windbreak": b_windbreak, "saltheap": b_saltheap}
 
+# kind -> its own collision, boxes [(centre, size)] in the game's frame: for a prop one box round the whole would misstate
+COL = {"lantern_pole": [((0.0, 0.1, 0.0), (0.84, 0.26, 0.84)), ((0.0, 2.6, 0.0), (0.26, 5.2, 0.26))]}
+
+
+def colonly(kind):
+    me = bpy.data.meshes.new("sig_%s-colonly" % kind)
+    vs, fs = [], []
+    for c, s in COL[kind]:
+        n = len(vs)
+        vs += [G(c[0] + x * s[0], c[1] + y * s[1], c[2] + z * s[2]) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]
+        fs += [[n + i for i in q] for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    me.from_pydata(vs, [], fs)
+    ob = bpy.data.objects.new(me.name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 _tone_base = W.tone_for
 
 
@@ -925,7 +957,7 @@ for kind, fn in BUILD.items():
     objs = finish(P, "Sig") + L.mason_end("Sig")
     if kind in CLOSE_CORE:
         close_core(objs)
-    export(objs, os.path.join(OUT, "sig_%s.glb" % kind), kind)
+    export(objs + ([colonly(kind)] if kind in COL else []), os.path.join(OUT, "sig_%s.glb" % kind), kind)
     lo = Vector((1e9, 1e9, 1e9))
     hi = -lo
     for o in objs:

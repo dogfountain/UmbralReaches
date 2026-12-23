@@ -269,7 +269,7 @@ def set_material(key):
 
 
 def finish(p, name, col_box):
-    """Split by set, write grain-aligned metric UVs and tone colours, make the -colonly box. -> (objs, col)."""
+    """Split by set, write grain-aligned metric UVs and tone colours, make the -colonly box (or boxes: a list of them). -> (objs, col)."""
     bm = p.bm
     loose = [v for v in bm.verts if not v.link_faces]
     if loose:
@@ -338,14 +338,14 @@ def finish(p, name, col_box):
         ob = bpy.data.objects.new("%s__%s" % (name, key), me)
         bpy.context.scene.collection.objects.link(ob)
         objs.append(ob)
-    c, s = col_box
     cm = bpy.data.meshes.new(name + "-colonly")
     cb = bmesh.new()
-    vs = {}
-    for ix, iy, iz in product((0, 1), (0, 1), (0, 1)):
-        vs[(ix, iy, iz)] = cb.verts.new(B(Vector(c) + Vector(((ix - 0.5) * s[0], (iy - 0.5) * s[1], (iz - 0.5) * s[2]))))
-    for idx in CUBE.values():
-        cb.faces.new([vs[i] for i in idx])
+    for c, s in (col_box if isinstance(col_box, list) else [col_box]):
+        vs = {}
+        for ix, iy, iz in product((0, 1), (0, 1), (0, 1)):
+            vs[(ix, iy, iz)] = cb.verts.new(B(Vector(c) + Vector(((ix - 0.5) * s[0], (iy - 0.5) * s[1], (iz - 0.5) * s[2]))))
+        for idx in CUBE.values():
+            cb.faces.new([vs[i] for i in idx])
     cb.to_mesh(cm)
     cb.free()
     co_ = bpy.data.objects.new(name + "-colonly", cm)
@@ -883,7 +883,8 @@ def build_cart():
     wheel(p, -0.1, 0.36, 0.545, 1)
     wheel(p, -0.1, 0.36, -0.545, -1)
 
-    return finish(p, "handcart", (V(-0.05, 0.46, 0.0), (1.6, 0.92, 1.18)))
+    # (the bed and its wheels, then the two shafts sloping down to the ground in front of it)
+    return finish(p, "handcart", [(V(-0.05, 0.46, 0.0), (1.6, 0.92, 1.18)), (V(1.05, 0.25, 0.0), (0.6, 0.5, 0.74)), (V(1.6, 0.13, 0.0), (0.5, 0.26, 0.74))])
 
 
 # =========================================================================================================

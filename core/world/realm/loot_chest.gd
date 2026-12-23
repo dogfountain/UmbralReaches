@@ -92,7 +92,7 @@ func _build() -> void:
 	# collision: a box you can stand on (it is furniture, not a ghost)
 	var sb := StaticBody3D.new()
 	sb.name = "ChestBody"
-	sb.collision_layer = Layers.PROPS
+	sb.collision_layer = Layers.PROPS | Layers.SOLID
 	sb.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
@@ -163,7 +163,35 @@ func _gear_piece() -> Dictionary:
 		piece = gear.call("roll_chest", tier, chest_id)
 	if piece.is_empty():
 		return {}
-	var at := global_position + global_basis.z * 1.3
 	if gear.has_method("drop_at"):
-		gear.call("drop_at", piece, at)
+		Phys.at_tick(_lay.bind(gear, piece))               # (E is pressed outside the physics window: the spot's rays wait a tick for it)
 	return piece
+
+
+func _lay(gear: Node, piece: Dictionary) -> void:
+	gear.call("drop_at", piece, _bag_spot())
+
+
+## Where the bag lands: BAG_THROW in front of the chest, or short of whatever stands closer (a tomb's coffin, a tower's parapet), on the
+## floor there; in the open chest itself when there is no room for it, or no floor within BAG_FALL (the head of a stair, a cairn's top).
+const BAG_THROW := 1.3
+const BAG_FALL := 1.0
+const BAG_R := 0.3
+func _bag_spot() -> Vector3:
+	var d: Array = DIMS.get(tier, DIMS.wood)
+	var inside := global_position + Vector3.UP * float(d[1]) * big
+	var space := Phys.space(self)
+	if space == null:
+		return inside
+	var skip: Array[RID] = [($ChestBody as StaticBody3D).get_rid()]
+	var from := global_position + Vector3.UP * 0.35
+	var ahead := global_basis.z.normalized()
+	var reach := BAG_THROW
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * (BAG_THROW + BAG_R), Layers.WORLD | Layers.PROPS, skip))
+	if not wall.is_empty():
+		reach = from.distance_to(wall.position) - BAG_R
+	if reach < float(d[2]) * big * 0.5 + BAG_R:
+		return inside
+	var over := from + ahead * reach
+	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * (0.35 + BAG_FALL), Layers.WORLD | Layers.PROPS, skip))
+	return inside if floor_hit.is_empty() else floor_hit.position as Vector3

@@ -314,7 +314,9 @@ def build_cross():
         beam_between(p, c + V(0.4 * math.cos(a0), 0.4 * math.sin(a0), 0), c + V(0.4 * math.cos(a1), 0.4 * math.sin(a1), 0), 0.13,
                      kind=ASHLAR, col=stone_col(p, "pale"))
     # an iron hoop for a lantern, under the capital
-    return finish(p, "market_cross", (V(0, 1.2, 0), (4.0, 2.4, 4.0)))
+    # three steps to climb, then the pedestal and the shaft (one 4 m block round the whole kept the wanderer off the steps)
+    steps = [(V(0, 0.27 * (i + 0.5), 0), (r * 1.774, 0.27, r * 1.774)) for i, r in enumerate((2.15, 1.72, 1.32))]
+    return finish(p, "market_cross", steps + [(V(0, 1.35, 0), (1.24, 1.08, 1.24)), (V(0, 3.7, 0), (0.66, 3.62, 0.66))])
 
 
 # --- the gate ---------------------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ static var _dry := {}                    ## fire name -> its xz, nudged off the 
 ## [xz, the point the fire faces (the respawn spot is 1.8 m that way)]
 const BRAZIERS := {
 	"StairFoot": [Vector2(-7.5, -19.5), Vector2(-2.5, -19.5)],        # the meadow fire, at north_lane's end (the first act's first fire; the Crossing has its own)
-	"Shrine": [Vector2(-74.0, -24.5), Vector2(-79.0, -19.9)],          # the Glimmer Glade, beside west_way
+	"Shrine": [Vector2(-70.0, -25.3), Vector2(-72.5, -21.0)],          # the Glimmer Glade, 1.7 m off west_way's edge in the crook of its last bend (it stood on the bend itself); it faces the road, its ember post on the bank behind
 	"Landing": [Vector2(126.0, -70.5), Vector2(120.0, -74.5)],       # the Barrow Field, where fen_descent starts
 	"Threshold": [Vector2(78.67, -101.6), Vector2(83.67, -100.7)],     # (1 Dec: 3 m east, its ember post stood in the water) on the fen, where fen_descent ends: the fen's own fire by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door stood above it until the Ossuary moved), a checkpoint, off fen_descent (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
 }
@@ -34,7 +34,7 @@ const R34_FIRES := {
 	"FoundryFire": [Vector2(184.5, -130.5), Vector2(189.5, -128.5)],      # moor_track's end, under the first slag heap
 	"MoorFire": [Vector2(189.0, -28.5), Vector2(195.0, -29.5)],           # beside moor_track, under the tor
 	"OrchardFire": [Vector2(-148.5, 139.5), Vector2(-155.5, 139.5)],     # beside orchard_lane
-	"FieldFire": [Vector2(-29.0, 167.0), Vector2(-36.0, 169.0)],            # the Waiting Field's gate, off necropolis_way
+	"FieldFire": [Vector2(-29.0, 167.0), Vector2(-27.7, 162.2)],            # the Waiting Field's gate, off necropolis_way; it faces back up the way, so its ember post stands on the field's side (facing the field, the post was in the track)
 	"MereFire": [Vector2(156.77, 138.83), Vector2(151.77, 136.83)],        # the mere's north bank, by mere_causeway (1 Dec: 7.5 m up the bank; at (153.9, 131.9) the bowl's edge and the ember post stood in the water, _dry_pad)
 	"CrossingFire": [Vector2(-5.0, -2.0) + Endgame.O2, Vector2(0.0, -2.0) + Endgame.O2],   # the Crossing's foot, by rift_rim (the far north-east: Endgame)
 	# --- south marches ---
@@ -42,7 +42,7 @@ const R34_FIRES := {
 	"WellFire": [Vector2(80.0, 281.9), Vector2(88.0, 284.5)],           # beside downs_track (4 m south of its bend), on the way to the Well's rim and the descent gate
 	# --- west marches ---
 	"WeirfordFire": [Vector2(-294.0, 94.5), Vector2(-297.0, 97.5)],     # the town square, east of the bridge
-	"SorrowFire": [Vector2(-285.0, -46.5), Vector2(-291.0, -48.5)],     # a ford on weir_track
+	"SorrowFire": [Vector2(-286.2, -46.5), Vector2(-292.2, -48.5)],     # a ford on weir_track (1.2 m further off it than its slot: the bowl's foot was on the track's edge)
 	"HierarchFire": [Vector2(-289.5, -136.5), Vector2(-299.5, -136.5)],   # where weir_track reaches the old valley, by the empty plinth (4 m off the line, where it meets crowns_west)
 	"SiegeFire": [Vector2(-324.0, 124.5), Vector2(-318.0, 127.5)],        # beside siege_track outside the palisade's north gate (6 m off the line; 1 Dec: 3 m east, its ember post stood in the water)
 	# --- the east marches ---
@@ -69,6 +69,10 @@ static func build(root: Node) -> void:
 	ThornHenge.use_realm()
 	ThornHenge.build(root)
 	_reserve_raids()
+	# the six watch posts and five horse posts are built with the camps, after everything that would stand in their rings: claimed now
+	var space := (root as Node3D).get_world_3d().direct_space_state
+	(load("res://core/world/watch/watch_posts.gd") as GDScript).call("claim", space)
+	(load("res://core/world/mount/stables.gd") as GDScript).call("claim", space)
 	_braziers(root)
 	_ossuary_sites()
 	# r30: the watchtower's ground (RealmWayfinding builds it after the flora; reserved now so the
