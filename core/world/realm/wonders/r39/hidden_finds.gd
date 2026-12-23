@@ -172,7 +172,7 @@ func _build(root: Node, i: int, c: Array[Vector2], _rng: RandomNumberGenerator) 
 				k.kit.visual = false
 				k.kit.box("stone_big", o + Vector3.UP * 0.6, Vector3(2.2, 1.2, 1.6), b, true, 0.82)
 				k.kit.visual = true
-				Dress.banner(k, o + b * Vector3(-0.9, 2.4, 0.0), b * Vector3(1.0, 0.0, 0.0), 1.4, 1.8, b * Vector3(0.0, 0.0, 1.0))
+				_banner(k, o, b)
 			kind = -1                                           # (the blocks below are the fallback)
 		match kind:
 			0:
@@ -194,14 +194,20 @@ func _build(root: Node, i: int, c: Array[Vector2], _rng: RandomNumberGenerator) 
 			4:
 				for s in 4:
 					k.kit.box("stone_big", o + Vector3.UP * (0.18 + 0.32 * float(s)), Vector3(2.4 - 0.3 * float(s), 0.32, 1.8 - 0.2 * float(s)), Basis(Vector3.UP, yaw + 0.2 * float(s)), true, 0.82)
-				Dress.banner(k, o + b * Vector3(-0.9, 2.4, 0.0), b * Vector3(1.0, 0.0, 0.0), 1.4, 1.8, b * Vector3(0.0, 0.0, 1.0))
-				k.tube("wood_big", o + b * Vector3(-0.95, 1.3, 0.0), o + b * Vector3(-0.95, 2.5, 0.0), 0.05, 0.05, 4, false, 0.7)
+				_banner(k, o, b)
 		k.chest("hidden_find_%d" % i, tier, at, yaw, loot)
 	k.host.set_meta("find_at", at)
 	k.commit(130.0)
 	k.host.set_meta("centre", at)
 	k.host.set_meta("no_surge", true)
 	k.host.set_meta("radius", 10.0)
+
+
+## The ledge's weathered banner on its pole, planted behind the stack (its bar hung in the air over the chest, its cloth through the lid).
+func _banner(k, o: Vector3, b: Basis) -> void:
+	var foot := o + b * Vector3(-0.95, 0.0, -1.12)
+	k.tube("wood_big", foot + Vector3.DOWN * 0.5, foot + Vector3.UP * 2.95, 0.055, 0.045, 5, false, 0.7)
+	Dress.banner(k, foot + b * Vector3(0.05, 2.85, 0.0), b * Vector3(1.0, 0.0, 0.0), 1.4, 1.6, b * Vector3(0.0, 0.0, 1.0))
 
 
 ## One clue at `o` pointing along `to` (a unit XZ direction): five kinds, each a Blender model (tools/blender/easy/hidden_clues.py)
