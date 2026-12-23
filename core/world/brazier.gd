@@ -20,14 +20,24 @@ var _coal_mat: StandardMaterial3D
 var _crackle: AudioStreamPlayer3D
 
 
-## r33 world: the fires' names (the Ember Road's menu, the map). Any other fire is named for its place.
 const BRAZIER_LOOP := preload("res://art/audio/brazier_loop.wav")
 const EmberPost := preload("res://core/world/ember_post.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const FirePlume := preload("res://core/world/fire_plume.gd")
-const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The glade's fire",
-	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "HengeFire": "The henge-stair fire", "SummitFire": "The summit fire",
-	"OssuaryGate": "The Ossuary's gate fire", "CrossingFire": "The Crossing fire"}
+## The fires' names, by node name (the Ember Road's menu, the maps, the tasks): every fire the Realm places (realm_bosses.gd) has its
+## own. Asked of the ground, two in one country's ring were both its fire, and one named before it was set down took Hearthward's.
+const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The henge-stair fire",
+	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "SummitFire": "The summit fire",
+	"OssuaryGate": "The Ossuary's gate fire", "CrossingFire": "The Crossing fire",
+	"QuarryFire": "The Saints' Quarry fire", "HoldsFire": "The Rooted Holds fire", "FoundryFire": "The Founder's Pits fire",
+	"MoorFire": "The Lanternless Moor fire", "OrchardFire": "The Cinder Orchard fire", "FieldFire": "The Waiting Field fire",
+	"MereFire": "Corvin's Mere fire", "OakFire": "The Grandmother Oak fire", "WellFire": "The Southern Downs fire",
+	"WeirfordFire": "The Weirford fire", "SorrowFire": "The Sorrow's Banks fire", "HierarchFire": "The Empty Plinth fire",
+	"SiegeFire": "The siege road fire", "StillwaterFire": "The Stillwater fire", "AnchorFire": "The Anchorholds fire",
+	"SaltFire": "The Saltmarket fire", "GreyfellFire": "The Greyfell fire", "LanternFire": "The Lanternwood fire",
+	"BarrowFire": "The Kings' Barrows fire", "ReedFire": "The Reedholm fire", "FallowFire": "The Fallowmere fire",
+	"ArchesFire": "The Long Arches fire", "SouthwoodFire": "The Southwood fire", "BellfallFire": "The Bellfall fire",
+	"LastlightFire": "The Lastlight fire", "NaveFire": "The Drowned Nave fire", "CairnFire": "The Thousand Cairns fire"}
 const FIRE_LIGHT := Color(1.0, 0.52, 0.18)         ## a kindled fire throws a deep orange (about 1900 K) on the dark ground
 const MAP_LIT := Color(1.0, 0.62, 0.3)
 const MAP_COLD := Color(0.5, 0.48, 0.52)
@@ -186,7 +196,7 @@ func interact(by: Node) -> void:
 	Events.toast.emit("%s burns." % display_name())       # (the lesson is Hints' one "gloom" line, not a second sentence here)
 
 
-## r33: what the Ember Road and the map call this fire.
+## r33: what the Ember Road and the map call this fire (one made elsewhere, Area.make_brazier: named for its place).
 func display_name() -> String:
 	if FIRE_NAMES.has(String(name)):
 		return String(FIRE_NAMES[String(name)])

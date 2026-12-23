@@ -1,6 +1,6 @@
 extends RefCounted
 ## "Make camp" at every lit fire: the second action on the fire's own prompt (core/life/progression/fire_spot.gd): hold
-## [interact] at the fire and the wanderer sits to it, the camp rite (core/world/camp_rite.gd). (30 Nov, SYS-9: it was its
+## [interact] at the fire and the wanderer stands to it, the camp rite (core/world/camp_rite.gd). (30 Nov, SYS-9: it was its
 ## own seat and prompt 2.4 m from the fire's, so a lit fire showed "Claim the fire", "Make camp" and the Ember Road within
 ## 2.5 m; the seat is gone, its rules are here.) Load by path (no class_name).
 

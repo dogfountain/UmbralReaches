@@ -8,7 +8,7 @@ extends RefCounted
 ## simply counts). Load by path: const QuestDB := preload("res://core/story/quest_db.gd")
 
 ## The four braziers of the valley (RealmBosses.BRAZIERS; the spawn brazier is Hearthward's own). Their display names
-## (Brazier.FIRE_NAMES): StairFoot "the meadow fire", Shrine "the glade's fire", Landing "the Barrow Field fire", Threshold "the fen fire".
+## (Brazier.FIRE_NAMES): StairFoot "the meadow fire", Shrine "the henge-stair fire", Landing "the Barrow Field fire", Threshold "the fen fire".
 const BRAZIERS := ["StairFoot", "Shrine", "Landing", "Threshold"]
 ## Tasks, attitudes and remembered choices: their condition terms live in quest_book.gd.
 const QuestBook := preload("res://core/story/quest_book.gd")
