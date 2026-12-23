@@ -56,31 +56,41 @@ func _gate(root: Node, r: Dictionary) -> void:
 	var found := false
 	if bool(r.get("titans_fixed", false)):
 		found = true                          # a named spot (the henge: inside its own raid wall): no search
-	for off: float in ([] if found else [30.0, 42.0, 54.0, 66.0, 78.0, 90.0]):        # the first distance (then side-step) at which neither obelisk's ground touches a site
-		for lat: float in [0.0, 16.0, -16.0, 32.0, -32.0]:
+	var yaw := atan2(dir.x, dir.y)
+	var least := INF
+	for off: float in ([] if found else [30.0, 42.0, 54.0, 66.0, 78.0, 90.0]):        # the first distance (then side-step) at which neither warden touches a site or a way
+		for lat: float in [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0, -32.0]:       # and the two stand level; if none is level, the most level
 			var bp := gate + dir * off + side * lat
-			var hit := false
+			var free := true
+			var lo := INF
+			var hi := -INF
 			for sg: float in [-1.0, 1.0]:
 				var op := bp + side * (7.0 * sg)
-				if WK.site_hit(Rect2(op - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), 3.0, false):
-					hit = true
-			if not hit:
+				var sp := WK.span(op, Vector2(3.2, 3.2), yaw)
+				if sp.x == INF or RealmLayout.path_dist(op) < 6.0 or WK.site_hit(Rect2(op - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), 3.0, false):
+					free = false
+					break
+				lo = minf(lo, sp.x)
+				hi = maxf(hi, sp.y)
+			if free and hi - lo < least:
+				least = hi - lo
 				base = bp
-				found = true
-				break
+				found = least <= 1.8
+				if found:
+					break
 		if found:
 			break
-	var yaw := atan2(dir.x, dir.y)
 	for s: float in [-1.0, 1.0]:
 		var p := base + side * (7.0 * s)
 		WK.reserve(("%s_titan_%d" if bool(r.get("titans_fixed", false)) else "titan_gate_%s_%d") % [String(r.id), int(s)], p, Vector2(5.0, 5.0), yaw, WK.h(p.x, p.y) - 2.0, WK.h(p.x, p.y) + 24.0)
 	_models.clear()
-	var cached := k.cached(WK.fp(SELF, [String(r.id), base, WK.tsig(base, 60.0)]))
+	var stones := _plan(base, dir, side) if bool(r.get("titans_avenue", true)) else {"obelisks": [], "kerbs": []}
+	# (the kept stones are in the key: a site moved elsewhere drops an obelisk, and its fire and collider came back from the cache without it)
+	var cached := k.cached(WK.fp(SELF, [String(r.id), base, stones, WK.tsig(base, 60.0)]))
 	# (the models' places are worked out either way: the kit's cache holds only its own geometry)
 	for s: float in [-1.0, 1.0]:
 		_titan(k, base + side * (7.0 * s), dir, side, s, cached)
-	if bool(r.get("titans_avenue", true)):
-		_avenue(k, base, dir, side, String(r.id), cached)
+	_avenue(k, stones, dir, side, cached)
 	for m: Array in _models:
 		k.model(String(m[0]), m[1] as Transform3D)
 	var n: int = k.commit(0.0)
@@ -90,43 +100,74 @@ func _gate(root: Node, r: Dictionary) -> void:
 ## The processional: from the wardens outward along the approach, five pairs of obelisks 12 m apart, 14 m across, taller the
 ## nearer the gate (9 m down to 5 m), carved bands on each, a fire on every second pair, a low kerb between the pairs: the
 ## last hundred feet to an arena are architecture, so the fight is foreshadowed by its place.
-func _avenue(k, base: Vector2, dir: Vector2, side: Vector2, id: String, cached := false) -> void:
+func _avenue(k, stones: Dictionary, dir: Vector2, side: Vector2, cached := false) -> void:
+	for ob: Array in stones.obelisks:
+		var i: int = ob[0]
+		var p: Vector2 = ob[1]
+		var h := 9.0 - 1.0 * float(i)
+		var g := WK.h(p.x, p.y)
+		var b := Basis(Vector3(side.x, 0.0, side.y), Vector3.UP, Vector3(dir.x, 0.0, dir.y))
+		# the obelisk is a modelled glb (titan_obelisk_<h>.glb, tools/blender/wonder_titans.py); the kit keeps its collision
+		_models.append(["titan_obelisk_%d.glb" % int(h), Transform3D(b, Vector3(p.x, g, p.y))])
+		if cached:
+			continue
+		_skirt(k, Vector3(p.x, g, p.y), 2.4, b)
+		k.kit.visual = false
+		k.kit.box("stone_big", Vector3(p.x, (g - 1.0 + g + 0.9) * 0.5, p.y), Vector3(2.4, 1.9, 2.4), b, true, 0.86)
+		k.tube("stone_big", Vector3(p.x, g + 0.9, p.y), Vector3(p.x, g + h, p.y), 0.85, 0.5, 4, true, 0.96, Vector2(1.0, -1.0), true, PI * 0.25)
+		k.kit.visual = true
+		if i % 2 == 0:
+			# an iron bowl seated down over the cap's point (the obelisk's top is h + 0.88: titan_obelisk_<h>.glb), which stands up through
+			# its coals: set on the point itself, a metre of iron balanced on a tip
+			var foot := g + h + OBELISK_CAP - 0.42
+			k.tube("iron", Vector3(p.x, foot, p.y), Vector3(p.x, foot + 0.3, p.y), 0.3, 0.44, 8, false, 0.65, Vector2(1.0, -1.0), true)
+			k.fire(Vector3(p.x, foot + 0.32, p.y), 1.0, 2.0, i == 0)
+	for kx: Transform3D in stones.kerbs:
+		_models.append(["titan_kerb.glb", kx])
+		if cached:
+			continue
+		k.kit.visual = false
+		k.kit.box("stone_big", kx.origin, Vector3(0.7, 0.7, 8.0), kx.basis, true, 0.82)
+		k.kit.visual = true
+
+
+## The avenue's stones that have ground to stand on: {obelisks: [[pair, xz]], kerbs: [Transform3D]}. None on a way, by the March Wall or on
+## a site; a kerb (8 m) lies along the line between the ground at its two ends, and is left out where the land between leaves that line.
+func _plan(base: Vector2, dir: Vector2, side: Vector2) -> Dictionary:
+	var obelisks: Array = []
+	var kerbs: Array = []
 	for i in 5:
 		var at := base + dir * (14.0 + 12.0 * float(i))
-		var h := 9.0 - 1.0 * float(i)
 		for s: float in [-1.0, 1.0]:
 			var p := at + side * (7.0 * s)
-			if WK.wet(p.x, p.y) or WK.site_hit(Rect2(p - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), 1.0):
+			if _stands(p, 2.0):
+				obelisks.append([i, p])
+	for i in 4:
+		var mid := base + dir * (20.0 + 12.0 * float(i))
+		for s: float in [-1.0, 1.0]:
+			var kp := mid + side * (7.0 * s)
+			var a := kp - dir * 3.9
+			var b := kp + dir * 3.9
+			if not (_stands(a, 0.6) and _stands(kp, 0.6) and _stands(b, 0.6)):
 				continue
-			var g := WK.h(p.x, p.y)
-			var b := Basis(Vector3(side.x, 0.0, side.y), Vector3.UP, Vector3(dir.x, 0.0, dir.y))
-			# the obelisk is a modelled glb (titan_obelisk_<h>.glb, tools/blender/wonder_titans.py); the kit keeps its collision
-			_models.append(["titan_obelisk_%d.glb" % int(h), Transform3D(b, Vector3(p.x, g, p.y))])
-			if cached:
+			var ya := WK.h(a.x, a.y)
+			var yb := WK.h(b.x, b.y)
+			var off := 0.0
+			for t: float in [0.25, 0.5, 0.75]:
+				var q := a.lerp(b, t)
+				off = maxf(off, absf(WK.h(q.x, q.y) - lerpf(ya, yb, t)))
+			if off > 0.3 or absf(yb - ya) > 3.5:
 				continue
-			_skirt(k, Vector3(p.x, g, p.y), 2.4, b)
-			k.kit.visual = false
-			k.kit.box("stone_big", Vector3(p.x, (g - 1.0 + g + 0.9) * 0.5, p.y), Vector3(2.4, 1.9, 2.4), b, true, 0.86)
-			k.tube("stone_big", Vector3(p.x, g + 0.9, p.y), Vector3(p.x, g + h, p.y), 0.85, 0.5, 4, true, 0.96, Vector2(1.0, -1.0), true, PI * 0.25)
-			k.kit.visual = true
-			if i % 2 == 0:
-				# an iron bowl seated on the cap (the obelisk's top is h + 0.88: titan_obelisk_<h>.glb). (30 Nov, the assets audit: a
-				# 0.3 m box centred 1.2 m over h hung 0.17 m above every lit cap, with its fire)
-				var cap := g + h + OBELISK_CAP
-				k.tube("iron", Vector3(p.x, cap, p.y), Vector3(p.x, cap + 0.3, p.y), 0.3, 0.44, 8, false, 0.65, Vector2(1.0, -1.0), true)
-				k.fire(Vector3(p.x, cap + 0.32, p.y), 1.0, 2.0, i == 0)
-		if i < 4:
-			var mid := at + dir * 6.0
-			for s: float in [-1.0, 1.0]:
-				var kp := mid + side * (7.0 * s)
-				if not WK.wet(kp.x, kp.y):
-					var kb := Basis(Vector3(side.x, 0.0, side.y), Vector3.UP, Vector3(dir.x, 0.0, dir.y))
-					_models.append(["titan_kerb.glb", Transform3D(kb, Vector3(kp.x, WK.h(kp.x, kp.y) + 0.25, kp.y))])
-					if cached:
-						continue
-					k.kit.visual = false
-					k.kit.box("stone_big", Vector3(kp.x, WK.h(kp.x, kp.y) + 0.25, kp.y), Vector3(0.7, 0.7, 8.0), kb, true, 0.82)
-					k.kit.visual = true
+			var z := Vector3(b.x - a.x, yb - ya, b.y - a.y).normalized()
+			var x := Vector3.UP.cross(z).normalized()
+			kerbs.append(Transform3D(Basis(x, z.cross(x), z), Vector3(kp.x, (ya + yb) * 0.5 + 0.05, kp.y)))
+	return {"obelisks": obelisks, "kerbs": kerbs}
+
+
+## Is `p`, with `half` metres round it, dry ground clear of ways, the March Wall and every site?
+func _stands(p: Vector2, half: float) -> bool:
+	return not WK.wet(p.x, p.y) and RealmLayout.path_dist(p) > 4.0 and RealmMarch.wall_dist(p) > 4.0 \
+		and not WK.site_hit(Rect2(p - Vector2(half, half), Vector2(half, half) * 2.0), 1.0)
 
 
 ## A plain stone footing under a modelled piece's base (a square `w` wide at `c`, whose model stands at c.y): from the lowest ground
@@ -189,8 +230,8 @@ func _titan(k, p: Vector2, dir: Vector2, side: Vector2, s: float, cached := fals
 func _dress(k, c: Vector3, f3: Vector3, s3: Vector3, s: float) -> void:
 	Dress.rubble(k, c + f3 * 3.0, 4.5, 14, "ruin_big")
 	Dress.rubble(k, c - f3 * 2.0 + s3 * 3.0, 3.5, 9, "ruin_big")
-	Dress.chain(k, c + s3 * -2.6 + Vector3.UP * 13.2 - f3 * 1.8, c + s3 * 2.6 + Vector3.UP * 13.2 - f3 * 1.8, 1.4, 0.24, 9)
-	Dress.chain(k, c + s3 * -2.4 + Vector3.UP * 11.0 - f3 * 1.8, c + s3 * 2.4 + Vector3.UP * 11.0 - f3 * 1.8, 1.8, 0.22, 9)
+	Dress.chain(k, c + s3 * -2.6 + Vector3.UP * 13.2 - f3 * 1.8, c + s3 * 2.6 + Vector3.UP * 13.2 - f3 * 1.8, 1.4, 0.24)
+	Dress.chain(k, c + s3 * -2.4 + Vector3.UP * 11.0 - f3 * 1.8, c + s3 * 2.4 + Vector3.UP * 11.0 - f3 * 1.8, 1.8, 0.22)
 	var hand := c + s3 * (3.7 * s) + f3 * 0.6 + Vector3.UP * 7.0
 	Dress.banner(k, hand + Vector3.UP * 13.0, -f3, 3.2, 4.0, s3 * s)
 	Dress.strands(k, c + s3 * (-3.6 * s) + f3 * 2.1 + Vector3.UP * 11.6 - s3 * 1.8, c + s3 * (-3.6 * s) + f3 * 2.1 + Vector3.UP * 11.6 + s3 * 1.8, 7, 4.5)
