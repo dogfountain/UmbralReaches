@@ -14,6 +14,7 @@ const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
 const PULSE := 2.0
 const PULSE_BAND := 3.0             ## foes this far inside the edge (and 1 m out) are thrown
 
@@ -124,7 +125,7 @@ func _return_fire(from: Vector3) -> void:
 	Vfx.arc(from, to, Color(2.6, 1.3, 0.45), 0.3, 0.3)
 	Vfx.burst(to, Color(2.8, 1.5, 0.5), {"count": 24, "life": 0.4, "speed": Vector2(2.0, 6.0), "size": 0.05, "gravity": -4.0, "trail": 0.07})
 	best.add_mark(1)
-	best.take_hit(1.0 * float(DB.get_mod("power", 1.0)), self)
+	CombatState.strike(best, 1.0 * float(DB.get_mod("power", 1.0)), &"ember", self)
 	HitText.pop(to + Vector3.UP * 0.4, "mirrored", Color(1.0, 0.75, 0.4))
 
 

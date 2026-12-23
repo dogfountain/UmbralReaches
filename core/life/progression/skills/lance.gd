@@ -4,6 +4,7 @@ extends SkillLance
 ##       the full-charge snap for a Perfect throw: +30% damage, a white ring and a bell.
 ##   II  Wide Ember: wider burst, harder tap, and the burst throws three cinders that burst again.
 ##   III Cinder Scar: a full charge leaves a Cinder Scar where it bursts.
+## A full charge bursts at the first body it meets (the burst hooks below go off there) and flies on (MagicBolt._pass).
 ## Oath of the Pyre: a full charge hits 50% harder (and charges faster, via max_charge).
 ## On a Marked foe the burst kindles the Marks (KINDLED RIFT, MagicBolt); over an Umbral Well it
 ## lights a MAELSTROM; on a frozen foe it SHATTERs.
@@ -33,7 +34,7 @@ func cast(book: SkillBook, charge: float) -> bool:
 	var c := clampf(charge, 0.0, 1.0)
 	var full := c >= 0.98
 	var perfect := r >= 1 and full and book.last_overcharge >= 0.0 and book.last_overcharge <= PERFECT
-	var tap := DMG_TAP + (0.5 if r >= 2 else 0.0)
+	var tap := DMG_TAP * (1.25 if r >= 2 else 1.0)
 	var power := float(DB.get_mod("power", 1.0))
 	var cfg := {
 		"heavy": true,
@@ -41,6 +42,7 @@ func cast(book: SkillBook, charge: float) -> bool:
 		"blast": lerpf(BLAST_MIN, BLAST_MAX, c) + (1.0 if r >= 2 else 0.0) + float(DB.get_mod("lance_blast", 0.0)),
 		"speed": lerpf(SPEED.x, SPEED.y, c) * (1.15 if perfect else 1.0),
 		"pierce": full,
+		"kindle": c >= KINDLE_AT,
 		"power": power,
 	}
 	var p := book.player
@@ -66,7 +68,7 @@ func cast(book: SkillBook, charge: float) -> bool:
 	if r >= 2:
 		b.burst_hooks.append(func(at: Vector3) -> void: Cinders.throw(at, power, b.direction))
 	if r >= 3 and full:
-		CinderScar.follow(b)
+		b.burst_hooks.append(func(at: Vector3) -> void: CinderScar.burn_under(p, at))
 	return true
 
 

@@ -4,7 +4,7 @@ extends SkillBolt
 ##   I   Keen: faster, wider, and bolts bend toward a foe near the aim (MagicBolt.seek); a hotter
 ##       streak and a thin whistle over the shot.
 ##   II  Deep Marks: the Lash leaves 3 Marks, bursts wider, and its rune drags foes in to the burst.
-##   III Through: ordinary bolts pass through bodies (the Lash still bursts).
+##   III Through: ordinary bolts burst on a body and fly on through it (MagicBolt._pass; the Lash still bursts for good).
 ## Oath of the Lash: the Lash comes every 2nd bolt. Rift Step II (Slip) and a riposte make the
 ## next bolt a Lash (combos SLIP LASH / RIPOSTE LASH). The staff core (Prism, Lodestar, Cinder,
 ## Rime) rides along on every bolt.
