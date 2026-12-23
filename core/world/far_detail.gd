@@ -342,8 +342,8 @@ static func note_crowns(canopy: Dictionary, key: Vector3i, list: Array, h: float
 		canopy[key] = []
 	for e: Array in list:
 		var xf: Transform3D = e[0]
-		var sc := xf.basis.get_scale().x
-		(canopy[key] as Array).append([xf.origin, h * sc, maxf(spread * sc * (0.55 if conifer else 0.85), 1.0), conifer])
+		var sc := xf.basis.get_scale()          # width and height differ since the pilot (a willow is 2.4 by 1.6)
+		(canopy[key] as Array).append([xf.origin, h * sc.y, maxf(spread * sc.x * (0.55 if conifer else 0.85), 1.0), conifer])
 
 
 ## A canopy shell for every collected chunk (key x, z in chunk units); returns how many were made. The shells' arrays are
@@ -362,10 +362,11 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 
 
 static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Callable) -> int:
-	var keys := canopy.keys()
+	var stamp := _by_reach(canopy, chunk)
+	var keys := stamp.keys()
 	crown_tops.clear()
 	for key: Variant in keys:
-		crown_tops.append_array(canopy[key] as Array)        # the far moon shadows' occluders (far_shadow.gd)
+		crown_tops.append_array(canopy.get(key, []) as Array)        # the far moon shadows' occluders (far_shadow.gd)
 	var out: Array = []
 	out.resize(keys.size())
 	var fp := _store_fp(chunk, keys.size(), canopy)
@@ -382,7 +383,7 @@ static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Calla
 			var key: Vector3i = keys[i]
 			var cx := (key.x + 0.5) * chunk
 			var cz := (key.y + 0.5) * chunk
-			out[i] = shell_arrays(Vector3(cx, ground.call(cx, cz), cz), chunk * 0.5 + 2.0, canopy[key], ground)
+			out[i] = shell_arrays(Vector3(cx, ground.call(cx, cz), cz), chunk * 0.5 + 2.0, stamp[key], ground)
 		var task := WorkerThreadPool.add_group_task(one, todo.size(), -1, true, "canopy shells")
 		WorkerThreadPool.wait_for_group_task_completion(task)
 		if fp != "":
@@ -398,6 +399,27 @@ static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Calla
 		if shell_node(host, Vector3(cx, ground.call(cx, cz), cz), out[i], "Canopy_%d_%d" % [key.x, key.y]) != null:
 			made += 1
 	return made
+
+
+## The crowns each shell stamps: its own chunk's, and every neighbour's that reaches past that neighbour's 2 m margin (or a
+## crown over a chunk line is cut off flat: the other shell never had the missing piece).
+static func _by_reach(canopy: Dictionary, chunk: float) -> Dictionary:
+	var out := {}
+	for key: Vector3i in canopy:
+		for t: Array in canopy[key]:
+			var b: Vector3 = t[0]
+			var reach: float = float(t[2]) * (1.0 if t[3] else 1.35)
+			var x0 := key.x if b.x - reach >= key.x * chunk - 2.0 else floori((b.x - reach) / chunk)
+			var x1 := key.x if b.x + reach <= (key.x + 1) * chunk + 2.0 else floori((b.x + reach) / chunk)
+			var z0 := key.y if b.z - reach >= key.y * chunk - 2.0 else floori((b.z - reach) / chunk)
+			var z1 := key.y if b.z + reach <= (key.y + 1) * chunk + 2.0 else floori((b.z + reach) / chunk)
+			for x in range(x0, x1 + 1):
+				for z in range(z0, z1 + 1):
+					var k := Vector3i(x, z, key.z)
+					if not out.has(k):
+						out[k] = []
+					(out[k] as Array).append(t)
+	return out
 
 
 ## The store's fingerprint: the placement's, this script's source and the shell's own constants ("" when nothing names a placement).
