@@ -20,6 +20,12 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
+## Paused (a talk's framed shot, the photo mode, a menu) it stops where it was, on a layer of its own that nothing hides: it hides itself.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		hide()                                # (_process shows it again as it runs on)
+
+
 ## The wanderer's Breath and staff arts, typed (30 Nov: four calls by string name every frame, PROBLEMS A4's pattern).
 func _st() -> StaminaT:
 	var p := player as Player if player != null and is_instance_valid(player) else null
