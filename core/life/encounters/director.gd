@@ -51,11 +51,15 @@ const TIDE_WARN := 25.0
 const TIDE_MAX := 150.0            ## a tide recedes on its own after this
 const TIDE_WAVE := 36.0
 const TIDE_WAVES := 3
+const TIDE_DY := 6.0               ## a hunter rises within this of the wanderer's height (not on a cliff over him)
 const SAFE_STAND := 1.5            ## seconds in a lit fire that break a tide
 const REST_STAND := 3.0            ## seconds in a lit fire that count as a rest
 const AMBUSH_R := 6.0
 const AMBUSH_CD := 360.0
 const AMBUSH_GAP := 75.0           ## at least this long between any two ambushes
+const AMBUSH_RETRY := 1.0          ## a site with nowhere fair to rise just here looks again this soon, a few steps on
+const FIRE_CLEAR := 20.0           ## a named one's ground is this far from a brazier, lit or not (its light reaches 17 at its best)
+const CAMP_CLEAR := 14.0           ## ...and a searched one this far from a camp
 const ELITE_NEAR := 72.0
 const ELITE_FAR := 95.0
 ## The bell: beside the Crossing's foot (candidates in order) and on the summit platform (the far north-east: Endgame).
@@ -92,6 +96,8 @@ var elite_nodes: Dictionary = {}   ## elite id -> Enemy
 var posts: Array[Node3D] = []
 var bells: Array[Node3D] = []
 
+const SWEEP := 8                   ## steps between two looks for foes left behind (_left_behind)
+var _sweep := 0
 var _acc := 0.0
 var _player: Player
 var _space: PhysicsDirectSpaceState3D
@@ -156,11 +162,15 @@ func setup(world: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	while is_inside_tree() and root.is_inside_tree() and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
 		await get_tree().process_frame
+	# (and once the camps and the rares stand on it: the haunts and the ambushes keep off both)
+	while is_inside_tree() and is_instance_valid(spawner) and spawner._realm and not spawner.settled and Time.get_ticks_msec() - t0 < 180000:
+		await get_tree().process_frame
 	if not is_inside_tree():
 		return
 	await get_tree().physics_frame
-	_plan_ambushes()
 	_place_elites()
+	guardians.refresh_sites()
+	_plan_ambushes()
 	_place_posts()
 	ready_done = true
 	print("ENCOUNTERS ready: ng %d, depth %d, %d ambush sites, %d elites (%s), %d posts" % [ng(), Tiers.night_depth(),
@@ -336,16 +346,23 @@ func _tide_tick(dt: float, pos: Vector3, lit: bool) -> void:
 		if tide_age >= TIDE_MAX:
 			end_tide(false)
 		return
-	if lit or _busy_fight() or _in_haven(pos) or RealmLayout.in_ossuary(pos):
+	if lit or _busy_fight() or _in_haven(pos) or _shut_in(pos):
+		hud.set_tide(0.0)                        # the clock stands: the warning's dark lifts with it
 		return
+	hud.set_tide(0.25 if _warned else 0.0)
 	tide_clock += dt
 	var left := tide_period() - tide_clock
 	if left <= TIDE_WARN and not _warned:
 		_warned = true
 		Events.toast.emit("The dark thickens. A Gloom tide is coming: find a fire.")
-		hud.set_tide(0.25)
 	if left <= 0.0:
 		start_tide()
+
+
+## Nowhere a pack could come at you: the Ossuary, down the Well, a cave or a hall under the land.
+static func _shut_in(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	return RealmLayout.in_ossuary(p) or q.distance_to(RealmLayout.WELL_C) < RealmLayout.WELL_R or p.y < RealmLand.height_at(q.x, q.y) - 3.0
 
 
 func start_tide() -> void:
@@ -394,7 +411,7 @@ func _wave(pos: Vector3) -> void:
 		var a := base + randf_range(-0.9, 0.9) + float(i % 2) * PI
 		var d := randf_range(19.0, 28.0)
 		var spot := _ground_at(pos + Vector3(cos(a) * d, 0.0, sin(a) * d), pos.y + 30.0)
-		if spot != Vector3.INF and spot_ok(spot):
+		if spot != Vector3.INF and absf(spot.y - pos.y) < TIDE_DY and spot_ok(spot):
 			spots.append(spot)
 	if not spots.is_empty() and _waves == 1:
 		Events.toast.emit("Something is coming through the dark.")
@@ -432,6 +449,11 @@ func _plan_ambushes() -> void:
 			if String(sl.kind) == "fire":
 				keep_off.append(sl.at)
 	keep_off.append(HOLDS_C)
+	# the named ones' own fights: the guardians' floors, the elites' and the rares' haunts
+	for s: Dictionary in guardians.sites:
+		keep_off.append(Vector2((s.at as Vector3).x, (s.at as Vector3).z))
+	for at: Vector3 in haunts.values() + _rare_haunts():
+		keep_off.append(Vector2(at.x, at.z))
 	# where people walk (the village's networks: the towns, the outposts, the travellers on the road)
 	var village := root.get_node_or_null("Village")
 	var vnav: Variant = village.get("nav") if village != null else null
@@ -450,6 +472,11 @@ func _plan_ambushes() -> void:
 		ambushes.append({"at": g, "dir": f.dir, "cd": 0.0, "path": String(f.path), "why": String(f.get("why", "causeway"))})
 
 
+func _rare_haunts() -> Array:
+	var r: Variant = spawner.rares if is_instance_valid(spawner) else null
+	return (r.haunts as Dictionary).values() if is_instance_valid(r) else []
+
+
 func n_at(n: String) -> Vector2:
 	var b := root.get_node_or_null("Zone/Braziers/" + n) as Node3D if root else null
 	return Vector2(b.global_position.x, b.global_position.z) if b else Vector2(1e6, 1e6)
@@ -460,7 +487,7 @@ func _ambush_tick(dt: float, pos: Vector3, lit: bool) -> void:
 	for s: Dictionary in ambushes:
 		s.cd = maxf(0.0, float(s.cd) - dt)
 	AmbushPrep.step(ambushes, pos, self, int(state.get("ambushes", 0)), _make)     # the nearest site's risers, built ahead
-	if tide_on or lit or _ambush_gap > 0.0 or _busy_fight():
+	if tide_on or lit or _ambush_gap > 0.0 or _busy_fight() or hud.elite_shown():      # (its bar is up: an elite or a guardian fights)
 		return
 	# a horse's gallop covers the trigger ring in a breath: the ring reaches as far as the headlight
 	# a rider would have had on foot (it grows with the pace past a jog)
@@ -477,8 +504,7 @@ func _ambush_tick(dt: float, pos: Vector3, lit: bool) -> void:
 
 func trigger_ambush(s: Dictionary) -> int:
 	_sprung = s
-	s.cd = AMBUSH_CD
-	_ambush_gap = AMBUSH_GAP
+	_ambush_gap = AMBUSH_RETRY                   # spent (below) only when something rises
 	var pos := _player.global_position if _player else (s.at as Vector3)
 	var tier := Tiers.tier_at(pos)
 	var want := mini(2 + (1 if tier >= 2 else 0) + (1 if tier >= 4 else 0), room(pos))
@@ -508,8 +534,10 @@ func trigger_ambush(s: Dictionary) -> int:
 		_rise_later(later, tier)
 		made += later.size()
 	if made > 0:
+		s.cd = AMBUSH_CD
+		_ambush_gap = AMBUSH_GAP
 		state["ambushes"] = int(state.get("ambushes", 0)) + 1
-		hud.banner("AMBUSH", AmbushSites.line(String(s.path), String(s.get("why", ""))), Color(1.0, 0.55, 0.4))
+		hud.banner("AMBUSH", AmbushSites.line(Tiers.region_id(pos), String(s.path), String(s.get("why", ""))), Color(1.0, 0.55, 0.4))
 		Sfx.play_stream(Synth.get_stream("growl"), pos + fwd * 8.0, 2.0, 0.6)
 	return made
 
@@ -549,13 +577,14 @@ func _rise_later(plan: Array, tier: int) -> void:
 func _place_elites() -> void:
 	haunts.clear()
 	for id: String in Elites.ids(ng()):
+		var wade := float((Elites.ELITES[id] as Dictionary).get("wade", SpawnRules.WADE))
 		for c: Vector2 in Elites.ELITES[id].haunt:
-			var g := _ground_at(Vector3(c.x, 0, c.y), RealmLand.height_at(c.x, c.y) + 3.0)  # (30 Nov: from 90 m a ray met arches and roofs first)
-			if g != Vector3.INF and spot_ok(g, true):
+			var g := _land_at(c)
+			if g != Vector3.INF and _clear_of_fires(c) and spot_ok(g, true, wade):
 				haunts[id] = g
 				break
 		if not haunts.has(id):
-			var g := _search(Elites.ELITES[id].haunt[0], 21.0, true)
+			var g := _search(Elites.ELITES[id].haunt[0], 21.0, true, wade)
 			if g != Vector3.INF:
 				haunts[id] = g
 		if not haunts.has(id):
@@ -589,15 +618,13 @@ func _elite_tick(pos: Vector3, may_build := true) -> void:
 		if Staging.waits(e, rise):
 			continue
 		var de := pos.distance_to(e.global_position)
-		if d > ELITE_FAR and de > ELITE_FAR:
+		if d > ELITE_FAR and de > ELITE_FAR and not Staging.finishing(e, de):
 			if not Staging.stand_down([e]):      # untouched: waiting again where it stands; else back to its haunt, healed
 				_unmake(e, false)
+				_unmake_summons(id)
 				elite_nodes.erase(id)
 			continue
-		if de > e.sleep_range:
-			e.sleep()
-		else:
-			e.wake()
+		Staging.tend(e, de)
 		if e.is_alive() and de < near_d and (e._state != Enemy.IDLE or e.hp < float(e.max_hp)):
 			near = e
 			near_d = de
@@ -643,10 +670,14 @@ func _on_killed(e: Node) -> void:
 	hud.banner("BOUNTY: " + Elites.title(id, e.has_meta(&"enc_umbral")).to_upper(),
 		"%d grave ash%s" % [ash, ("  ·  " + got) if got != "" else ""], Color(1.0, 0.75, 0.45))
 	hud.hide_elite()
+	_unmake_summons(id)
+	Travel.save_next()                         # a breath after the kill, not in its frame
+
+
+func _unmake_summons(id: String) -> void:
 	for m in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if (m as Node).get_meta(&"summoned_by", "") == "elite_" + id:
 			_unmake(m as Enemy)
-	Travel.save_next()                         # a breath after the kill, not in its frame
 
 
 # --- notes, the board, the bell -----------------------------------------------------------------
@@ -696,8 +727,9 @@ func _post(id: String, at: Vector3) -> Node3D:
 	for k in 20:                                  # rings out to about 9 m: a new site (a pan field, a wonder) may sit on the first spot
 		var a := float(k) * 0.9
 		var r := 0.0 if k == 0 else 1.2 + 0.4 * float(k)
-		var g := _ground_at(at + Vector3(cos(a) * r, 0, sin(a) * r), 90.0)
-		if g == Vector3.INF or LightGrid.is_lit(g) and id != "":
+		var q := Vector2(at.x + cos(a) * r, at.z + sin(a) * r)
+		var g := _land_at(q)
+		if g == Vector3.INF or id != "" and not _clear_of_fires(q, 12.0):      # (a stake is never beside a fire you wake at)
 			continue
 		if not WorldLanes.site_at(Vector2(g.x, g.z), 0.6).is_empty():
 			continue
@@ -719,7 +751,7 @@ func _place_bells() -> void:
 	for cands: Array in BELLS:
 		var spot := Vector3.INF
 		for at: Vector3 in cands:
-			var g := _ground_at(at, 90.0) if at.y == 0.0 else _ground_at(at, at.y + 6.0)
+			var g := _land_at(Vector2(at.x, at.z)) if at.y == 0.0 else _ground_at(at, at.y + 6.0)
 			if g != Vector3.INF and WorldLanes.site_at(Vector2(g.x, g.z), 1.4).is_empty() and _clear_box(g, Vector3(2.6, 2.6, 0.8)):
 				spot = g
 				break
@@ -729,7 +761,7 @@ func _place_bells() -> void:
 				var a := float(k) * 0.7
 				var r := 3.0 + 0.25 * float(k)
 				var at2 := Vector3(c0.x + cos(a) * r, c0.y, c0.z + sin(a) * r)
-				var g2 := _ground_at(at2, 90.0) if at2.y == 0.0 else _ground_at(at2, at2.y + 6.0)
+				var g2 := _land_at(Vector2(at2.x, at2.z)) if at2.y == 0.0 else _ground_at(at2, at2.y + 6.0)
 				if g2 != Vector3.INF and WorldLanes.site_at(Vector2(g2.x, g2.z), 1.4).is_empty() and _clear_box(g2, Vector3(2.6, 2.6, 0.8)):
 					spot = g2
 					break
@@ -801,7 +833,11 @@ func begin_deeper_night(reload: bool) -> void:
 	# Warden gets his own narration, last talk and card, and the keep greets the wrong-way bell
 	var fl: Dictionary = Travel.story.get_or_add("flags", {})
 	# (30 Nov, camera fixer's note: the great ones' first-rise scenes, cine_boss_*, play again once a cycle: they rise again)
-	for k: String in ["ending_seen", "ending_rung", "ending_told", "ending_card", "deeper_met", "ending_mid"] + fl.keys().filter(func(f: Variant) -> bool: return String(f).begins_with("cine_boss_") and not String(f).contains("_ng")):
+	# and Aurel says again what comes round again (aurel_voice.gd): the great ones' falls, the Rift and the summit (their scenes speak
+	# those two), a hollowing, the long quiet, the bell. Not the fires, the bells and the edicts: they are kept, so nothing brings them.
+	for k: String in ["ending_seen", "ending_rung", "ending_told", "ending_card", "deeper_met", "ending_mid", "aurel_rift", "cine_rift_first",
+			"aurel_summit", "cine_aurel_summit", "aurel_hollowed", "aurel_idle", "aurel_deeper"] + fl.keys().filter(func(f: Variant) -> bool:
+				return (String(f).begins_with("cine_boss_") or String(f).begins_with("aurel_boss_")) and not String(f).contains("_ng")):
 		if fl.has(k):
 			fl["%s_ng%d" % [k, ng()]] = true
 			fl.erase(k)
@@ -853,11 +889,11 @@ func near_count(pos: Vector3, r := CAP_R) -> int:
 
 ## Ground a foe may appear on, for every spawner: out of the havens and the towns (SpawnRules.SAFE), in bounds, never
 ## on a way (nothing at all within HUB_ROAD_R of Hearthward's ways), never in water, lava or the Ossuary. on_way_ok: a
-## procession may walk a way. Static and cheap (no physics): spot_ok adds the floor itself (slope, lips, rocks).
+## procession may walk a way. wade: the water a drowned one stands in. Static and cheap (no physics): spot_ok adds the floor itself (slope, lips, rocks).
 const HUB_ROAD_R := SpawnRules.HUB_ROADS_R
 
 
-static func fair_ground(p: Vector3, on_way_ok := false) -> bool:
+static func fair_ground(p: Vector3, on_way_ok := false, wade := 0.0) -> bool:
 	var q := Vector2(p.x, p.z)
 	if q.distance_to(HAVEN_C) < HAVEN_R or SpawnRules.safe_at(q) != "":
 		return false
@@ -866,22 +902,24 @@ static func fair_ground(p: Vector3, on_way_ok := false) -> bool:
 	var pd := RealmLayout.path_dist(q)
 	if (q.distance_to(HAVEN_C) < HUB_ROAD_R and (pd < SpawnRules.HUB_BERTH or on_way_ok)) or (pd < SpawnRules.WAY_BERTH and not on_way_ok):
 		return false
-	if p.y < RealmLayout.LAVA_Y + 3.0 or RealmLayout.in_ossuary(p):
+	if SpawnRules.over_lava(p) or RealmLayout.in_ossuary(p):
 		return false
+	if wade > SpawnRules.WADE:
+		return SpawnRules.water_depth(p) <= wade
 	var wl := RealmLayout.water_level_at(p.x, p.z)
 	return not RealmLand.in_water(p.x, p.z) and (is_nan(wl) or p.y > wl + 0.15)
 
 
 ## A fair place for something of ours to stand now: fair ground (above), not in or near light, not in a building
 ## (a site), on a floor a body stands on (SpawnRules: no slope past ~39 degrees, no lip, no rock), not in a boss's ring.
-func spot_ok(p: Vector3, ignore_light := false) -> bool:
-	if not fair_ground(p):
+func spot_ok(p: Vector3, ignore_light := false, wade := SpawnRules.WADE) -> bool:
+	if not fair_ground(p, false, wade):
 		return false
 	if not ignore_light and LightGrid.repel(p, 4.0) != Vector3.ZERO:
 		return false
 	if not WorldLanes.site_at(Vector2(p.x, p.z), 0.8).is_empty():
 		return false
-	if not SpawnRules.ok(_space, p):
+	if not SpawnRules.ok(_space, p, {"wade": wade}):
 		return false
 	for a in get_tree().get_nodes_in_group(&"boss_arena"):
 		var r := (a as BossArena).radius + 4.0
@@ -891,15 +929,18 @@ func spot_ok(p: Vector3, ignore_light := false) -> bool:
 	return true
 
 
-## Open ground under xz (a ray from `from_y` down; walkable slope; a body fits). INF if none.
+## Open ground at xz, from just over the land (from 90 m up a ray met arches, gates and roofs first). INF if none.
+func _land_at(c: Vector2) -> Vector3:
+	return _ground_at(Vector3(c.x, 0.0, c.y), RealmLand.height_at(c.x, c.y) + 3.0)
+
+
+## Open ground under xz (a ray from `from_y` down, through the trees and rocks; walkable slope; a body fits). INF if none.
 func _ground_at(p: Vector3, from_y: float) -> Vector3:
 	if _space == null:
 		_space = get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, from_y, p.z), Vector3(p.x, from_y - 140.0, p.z), Layers.WORLD)
-	var hit := _space.intersect_ray(q)
-	if hit.is_empty() or (hit.normal as Vector3).y < 0.72:
-		return Vector3.INF
-	var at: Vector3 = hit.position
+	var at := SpawnRules.floor_at(_space, Vector2(p.x, p.z), from_y, 140.0, 0.72)
+	if at == Vector3.INF:
+		return at
 	if _cap == null:
 		_cap = CapsuleShape3D.new()
 		_cap.radius = 0.4
@@ -933,15 +974,30 @@ func _ground_near(at: Vector3, r: float) -> Vector3:
 	return Vector3.INF
 
 
-## The first clear, fair point near `c` (the point itself, then rings out to `reach` metres).
-func _search(c: Vector2, reach: float, ignore_light := false) -> Vector3:
+## Off every brazier, lit or not: a haunt inside one's reach is lost the night it is kindled.
+func _clear_of_fires(c: Vector2, r := FIRE_CLEAR) -> bool:
+	return not get_tree().get_nodes_in_group(Groups.BRAZIER).any(func(b: Node) -> bool:
+		return Vector2((b as Node3D).global_position.x, (b as Node3D).global_position.z).distance_to(c) < r)
+
+
+## Off every camp as the spawner stood it (a guardian and a camp on one floor were six foes at once).
+func _clear_of_camps(c: Vector2) -> bool:
+	return not is_instance_valid(spawner) or not spawner.slots().any(func(s: Dictionary) -> bool:
+		return Vector2((s.at as Vector3).x, (s.at as Vector3).z).distance_to(c) < CAMP_CLEAR)
+
+
+## The first clear, fair point near `c` (the point itself, then rings out to `reach` metres), off the fires and the camps.
+func _search(c: Vector2, reach: float, ignore_light := false, wade := SpawnRules.WADE) -> Vector3:
 	var r := 0.0
 	while r <= reach:
 		var n := 1 if r == 0.0 else int(r * 1.5) + 6
 		for k in n:
 			var a := TAU * float(k) / float(n)
-			var g := _ground_at(Vector3(c.x + cos(a) * r, 0, c.y + sin(a) * r), 90.0)
-			if g != Vector3.INF and spot_ok(g, ignore_light):
+			var q := c + Vector2(cos(a), sin(a)) * r
+			if not _clear_of_fires(q) or not _clear_of_camps(q):
+				continue
+			var g := _land_at(q)
+			if g != Vector3.INF and spot_ok(g, ignore_light, wade):
 				return g
 		r += 3.0
 	return Vector3.INF
@@ -982,12 +1038,31 @@ func _prune(pos: Vector3) -> void:
 	for e in ambushers:
 		if not is_instance_valid(e) or not e.is_alive():
 			continue
-		if e.global_position.distance_to(pos) > 75.0:
+		if e.global_position.distance_to(pos) > Staging.SEEN_R:
 			_unmake(e, false)
 			continue
 		keep.append(e)
 	ambushers = keep
 	hunters = hunters.filter(func(e: Variant) -> bool: return is_instance_valid(e) and (e as Enemy).is_alive())
+	_sweep = (_sweep + 1) % SWEEP
+	if _sweep == 0 and not _busy_fight():
+		for n in get_tree().get_nodes_in_group(Groups.ENEMY):
+			var e := n as Enemy
+			if e == null:
+				continue
+			var d := e.global_position.distance_to(pos)
+			if e.has_meta(&"secret_elite"):
+				Staging.tend(e, d)               # (a secret's keeper rises once: put to sleep, not taken away)
+			elif d > Staging.SEEN_R and _left_behind(e):
+				_unmake(e, false)
+
+
+## A foe nobody keeps any more: called kin, a felled guardian's escort. Only an owner puts a foe to sleep, so these ran for the rest of
+## the session.
+func _left_behind(e: Enemy) -> bool:
+	if e.has_meta(&"summoned_by"):
+		return true
+	return e.has_meta(&"guardian_escort") and not guardians.stands(String(e.get_meta(&"guardian_escort")))
 
 
 func _make_motes() -> GPUParticles3D:
