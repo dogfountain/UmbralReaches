@@ -13,6 +13,7 @@ const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const Access := preload("res://ui/access.gd")
+const Days := preload("res://core/story/days.gd")
 const GLOW := Color(0.5, 0.85, 1.0)
 const SELF := "res://core/life/secrets/site_glade.gd"
 
@@ -93,9 +94,8 @@ static func build(root: Node, host: Node3D) -> void:
 		glow.visible = false
 		_mouths.append(glow)
 		var idx := i
-		var t := Kit.touch(node, mouth_at + inward * 0.5, "", func(_by: Node) -> void: sing(idx, mouth_at), 2.2)
+		var t := Kit.touch(node, mouth_at + inward * 0.5, "Sing into the stone", func(_by: Node) -> void: sing(idx, mouth_at), 2.2)      # (awake, it still answers)
 		t.name = "Singer_%d" % i
-		t.set("prompt_fn", func() -> String: return "" if State.has("solved", "singing") else "Sing into the stone")
 		stones.append(t)
 		L_cairn(k, at + inward * -0.9 + Vector3.UP * 0.25, rng)
 	# the listening stone: low, flat, a spiral cut in its top
@@ -120,7 +120,7 @@ static func build(root: Node, host: Node3D) -> void:
 		var ra := TAU * float(j) / 8.0
 		k.box("lore_rock", hollow + Vector3(cos(ra) * 0.75, 0.08, sin(ra) * 0.75), Vector3(0.32, 0.22, 0.26), Basis(Vector3.UP, ra + rng.randf()), false, 0.8)
 	k.box("dark", hollow + Vector3.UP * 0.01, Vector3(1.0, 0.02, 1.0), Basis.IDENTITY, false, 0.2)
-	k.box("lore_bronze", hollow + Vector3.UP * 0.12, Vector3(0.3, 0.24, 0.3), Basis(Vector3.UP, 0.4), false, 0.9)   # the offering bowl
+	k.box("lore_bronze", hollow + Vector3.UP * 0.07, Vector3(0.3, 0.14, 0.3), Basis(Vector3.UP, 0.4), false, 0.9)   # the offering bowl
 	k.commit(node, "SingersBody")
 	_fade(node, 120.0)
 	var lid := Kit.mi(node, _box(Vector3(1.15, 0.16, 1.15)), OssKit.mat("lore_tstone"), Transform3D(Basis(Vector3.UP, 0.2), hollow + Vector3.UP * 0.12), 70.0)
@@ -230,9 +230,12 @@ static func sing(idx: int, at: Vector3) -> void:
 		return
 	Kit.play(TONES[idx], at, -1.0)
 	_flash(idx)
-	var now := Time.get_ticks_msec() * 0.001
-	if now - _seq_t > 20.0:
+	var now := Days.played()             # (seconds of play: a pause does not run the phrase out)
+	if now - _seq_t > 20.0 and not _seq.is_empty():
 		_seq.clear()
+		if idx != PHRASE[0]:
+			State.toast("The stones have let the last note go. They wait for the first.")
+			return
 	_seq_t = now
 	_seq.append(idx)
 	var want: int = PHRASE[_seq.size() - 1]

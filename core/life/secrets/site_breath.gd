@@ -14,6 +14,7 @@ const Vent := preload("res://core/life/secrets/breath_vent.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 
 const RIM_NEAR := Vector2(-36.0, -50.0) + Endgame.O2       ## the west rim, north of the Fallen Bells (the far north-east)
+const DOOR_H := 2.1              ## its choked doorway's height
 const TR := 2.0                  ## tower radius (outer)
 const TH := 6.0                  ## top floor above its foot
 
@@ -60,8 +61,9 @@ static func build(root: Node, host: Node3D) -> void:
 		var h := TH + (0.0 if broken else rng.randf_range(0.7, 1.3))
 		var seg := TAU * (TR - 0.25) / float(n) + 0.06
 		var b := Basis(Vector3.UP, -a + PI * 0.5)
-		k.box("lore_ashlar", c + dir * (TR - 0.25) + Vector3.UP * (h * 0.5 - 0.4), Vector3(seg, h + 0.8, 0.5), b, true, rng.randf_range(0.8, 1.0))
-		if i % 3 == 0:
+		var sill := DOOR_H if i == n / 2 - 1 or i == n / 2 else -0.8          # west: the doorway (what chokes it: _choke)
+		k.box("lore_ashlar", c + dir * (TR - 0.25) + Vector3.UP * ((h + sill) * 0.5), Vector3(seg, h - sill, 0.5), b, true, rng.randf_range(0.8, 1.0))
+		if i % 3 == 0 and sill < 0.0:
 			k.box("lore_ashlar", c + dir * (TR - 0.05) + Vector3.UP * (h * 0.3), Vector3(seg * 0.6, 0.18, 0.2), b, false, 0.85)   # string course
 		if not broken and i % 2 == 0:
 			k.box("lore_ashlar", c + dir * (TR - 0.25) + Vector3.UP * (h + 0.25), Vector3(seg * 0.7, 0.5, 0.5), b, true, 0.9)     # merlons
@@ -74,8 +76,7 @@ static func build(root: Node, host: Node3D) -> void:
 		var p1 := cc + Vector3(cos(a1), 0, sin(a1)) * (TR - 0.45)
 		k.quad("lore_rubble", cc, p0, p1, cc, Vector3.UP)
 	k.block("lore_ashlar", cc + Vector3(-TR + 0.6, -0.4, -TR + 0.6), cc + Vector3(TR - 0.6, -0.02, TR - 0.6), false, 0.7)
-	var door := c + Vector3(-TR, 0, 0)
-	L_rubble(k, door + Vector3(-0.4, 0, 0), rng)
+	_choke(k, sp, c, rng)
 	# inside the top: bedroll, brazier, the slate, the cache
 	var deck := c + Vector3.UP * TH
 	k.box("lore_cloth", deck + Vector3(-0.5, 0.06, 0.6), Vector3(0.7, 0.12, 1.6), Basis(Vector3.UP, 0.3), false, 0.75)
@@ -121,10 +122,26 @@ static func build(root: Node, host: Node3D) -> void:
 		"goal": Vector3(vent.x, vg, vent.z + 1.8)})
 
 
-static func L_rubble(k: OssKit, at: Vector3, rng: RandomNumberGenerator) -> void:
-	for j in 9:
-		var q := at + Vector3(rng.randf_range(-0.6, 0.4), rng.randf_range(0.1, 1.4), rng.randf_range(-0.7, 0.7))
-		k.box("lore_ashlar", q, Vector3(rng.randf_range(0.35, 0.6), rng.randf_range(0.25, 0.4), rng.randf_range(0.3, 0.5)), Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))), true, 0.8)
+## The doorway in the tower's west side, filled to its lintel with the stones that came down in it, and the heap that ran out at its
+## foot: every stone lies on the ground or on the course under it.
+static func _choke(k: OssKit, sp: PhysicsDirectSpaceState3D, c: Vector3, rng: RandomNumberGenerator) -> void:
+	var x := c.x - TR + 0.25
+	var courses := 6
+	var ch := (DOOR_H + 0.1) / float(courses)
+	for j in courses:
+		var split := 0.12 if j % 2 == 0 else -0.14
+		for s: float in [-1.0, 1.0]:
+			var w := 0.66 - s * split
+			var at := Vector3(x + rng.randf_range(-0.05, 0.07), c.y - 0.05 + ch * (float(j) + 0.5), c.z + split + s * w * 0.5)
+			k.box("lore_ashlar", at, Vector3(rng.randf_range(0.5, 0.66), ch + 0.03, w - 0.02), Basis.from_euler(Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.1, 0.1), 0.0)), true, rng.randf_range(0.68, 0.84))
+	# the heap: a ring of stones on the ground before the door, three on them against the fill
+	for q: Vector2 in [Vector2(-0.45, -0.55), Vector2(-0.6, 0.02), Vector2(-0.42, 0.6), Vector2(-1.0, -0.3), Vector2(-1.05, 0.38), Vector2(-1.45, 0.05)]:
+		var sz := Vector3(rng.randf_range(0.42, 0.6), rng.randf_range(0.28, 0.36), rng.randf_range(0.36, 0.5))
+		var p := Vector2(x + q.x, c.z + q.y)
+		k.box("lore_ashlar", Vector3(p.x, Kit.low(sp, p, 0.2) + sz.y * 0.4, p.y), sz, Basis.from_euler(Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))), true, 0.8)
+	for q: Vector2 in [Vector2(-0.5, -0.27), Vector2(-0.5, 0.3), Vector2(-0.78, 0.04)]:
+		var p := Vector2(x + q.x, c.z + q.y)
+		k.box("lore_ashlar", Vector3(p.x, Kit.low(sp, p, 0.2) + 0.42, p.y), Vector3(0.48, 0.3, 0.42), Basis.from_euler(Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1))), true, 0.8)
 
 
 static func _fade(node: Node3D, end: float) -> void:

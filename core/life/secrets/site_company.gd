@@ -18,7 +18,7 @@ static func told() -> bool:
 	return true
 
 
-static func build(_root: Node, host: Node3D) -> void:
+static func build(root: Node, host: Node3D) -> void:
 	var Scenes: GDScript = load("res://core/world/realm/lore/scenes.gd")
 	var ring: Dictionary = Scenes.get("ring")
 	var placed: Dictionary = Scenes.get("placed")
@@ -32,16 +32,19 @@ static func build(_root: Node, host: Node3D) -> void:
 	var inner: Vector3 = ring.inner
 	var size: Vector3 = ring.size
 	var c: Vector3 = placed.ring
-	var at := stone + inner * (size.z * 0.5 + 0.08) + Vector3.UP * 0.55
-	# the niche at the stone's foot: a dark hollow and the offering in it, hidden by a stone plug
+	# the niche at the stone's foot: a dark hollow and the offering in it, hidden by a stone plug. The stone is a round pebble that
+	# narrows to its foot (lore/scenes.gd _ring): its face there is 0.87 of its half depth out, not the whole of it
+	var face := size.z * 0.5 * 0.87
+	var at := stone + inner * (face + 0.25) + Vector3.UP * 0.45          # where the hand goes
 	var k := GroundedKit.make()
 	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var b := Basis(Vector3.UP, atan2(inner.x, inner.z))
-	k.box("dark", at + Vector3.DOWN * 0.1, Vector3(0.42, 0.36, 0.06), b, false, 0.3)
+	k.box("dark", stone + inner * (face + 0.01) + Vector3.UP * 0.14, Vector3(0.26, 0.26, 0.04), b, false, 0.3)
 	k.commit(node, "OfferingBody")
-	var plug := Kit.mi(node, _box(Vector3(0.5, 0.42, 0.14)), OssKit.mat("lore_moss") if OssKit._mats.has("lore_moss") else OssKit.mat("stone"), Transform3D(b, at + Vector3.DOWN * 0.08 + inner * 0.04), 60.0)
-	var gift := Kit.mi(node, _box(Vector3(0.16, 0.14, 0.12)), Kit.mat("bronze"), Transform3D(b, at + Vector3.DOWN * 0.18 + inner * -0.02), 40.0, false)
+	# its foot 5 cm in the turf, its back sunk in the stone
+	var plug := Kit.mi(node, _box(Vector3(0.35, 0.38, 0.16)), OssKit.mat("lore_moss") if OssKit._mats.has("lore_moss") else OssKit.mat("stone"), Transform3D(b, stone + inner * (face + 0.02) + Vector3.UP * 0.14), 60.0)
+	var gift := Kit.mi(node, _box(Vector3(0.16, 0.14, 0.12)), Kit.mat("bronze"), Transform3D(b, stone + inner * (face + 0.08) + Vector3.UP * 0.11), 40.0, false)
 	var glint := Kit.glint(node, at + Vector3.UP * 0.25 + inner * 0.2, Color(1.0, 0.75, 0.45), 0.3)
 	# (30 Nov: taking it hides the glint too: the watch below stops once the stone has opened)
 	var taken_now := func(_a: bool) -> void:
@@ -53,6 +56,8 @@ static func build(_root: Node, host: Node3D) -> void:
 	watch.autostart = true
 	node.add_child(watch)
 	var shown := [false]
+	var lies := stone + inner * (face + 0.5)          # fallen on its face in the grass
+	lies.y = Kit.gy(Kit.space(root), lies.x, lies.z) + 0.07
 	var sync := func(animate: bool) -> void:
 		var open := told()
 		var taken := State.has("looted", "company")
@@ -60,7 +65,7 @@ static func build(_root: Node, host: Node3D) -> void:
 		gift.visible = open and not taken
 		if open and not shown[0]:
 			shown[0] = true
-			var to := Transform3D(b * Basis(Vector3.RIGHT, 1.2), at + Vector3.DOWN * 0.42 + inner * 0.45)
+			var to := Transform3D(b * Basis(Vector3.RIGHT, 1.4), lies)
 			if animate:
 				Kit.play("grind", at, -8.0, 1.6)
 				plug.create_tween().tween_property(plug, "global_transform", to, 0.9)
