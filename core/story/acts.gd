@@ -171,6 +171,11 @@ static func ng() -> int:
 	return int((st as Dictionary).get("ng", 0)) if st is Dictionary else 0
 
 
+## Has any valley fire been lit (by the saved fires)?
+static func valley_fire_lit() -> bool:
+	return _kindled({}) >= 1
+
+
 ## Valley fires lit: the world state's count when it has one, else the saved fires (a menu, a test without a tree).
 static func _kindled(ws: Dictionary) -> int:
 	var k := int(ws.get("kindled", 0))
