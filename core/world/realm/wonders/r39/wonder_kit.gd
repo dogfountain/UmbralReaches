@@ -858,8 +858,11 @@ func prop_xf(file: String, xf: Transform3D, seat := true) -> void:
 	_prec.append([file, _seat(file, xf) if seat else xf, seat])
 
 
-## A modelled prop's transform with its footing on the ground (grounding): never lowered more than a slope's worth.
+## A modelled prop's transform with its footing on the ground (grounding): never lowered more than a slope's worth. One set down in a hall
+## or a cave stands on that floor: the land is the hill overhead, and as a buried piece it was raised 0.4 m (the barrels there hung).
 func _seat(file: String, xf: Transform3D) -> Transform3D:
+	if xf.origin.y < h(xf.origin.x, xf.origin.z) - 2.0:
+		return xf
 	var meshes: Array = []
 	for pd: Dictionary in Props.parts(file):
 		meshes.append(pd.mesh)
