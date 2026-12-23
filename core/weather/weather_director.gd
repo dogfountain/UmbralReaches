@@ -392,16 +392,19 @@ func _ease(dt: float) -> void:
 	WxState.gale = lerpf(WxState.gale, float(_raw.gale), k)
 	WxState.wet = lerpf(WxState.wet, float(_raw.wet), k)
 	WxState.ice = lerpf(WxState.ice, float(_raw.ice), k)
-	WxState.sight = lerpf(WxState.sight, float(_raw.sight), k)
-	WxState.fire_reach = lerpf(WxState.fire_reach, float(_raw.fire), k)
-	WxState.speed = lerpf(WxState.speed, float(_raw.speed), k)
-	WxState.regen = lerpf(WxState.regen, float(_raw.regen), k)
+	# what it does to play it does to a wanderer who stands in it: in a room, a cave or a hall (WxState.shelter) none of it reaches him
+	# (a fog bank on the hill blinded the hollowed in a torchlit hall 30 m under it, a blizzard slowed his walk in the tavern)
+	var out := 1.0 - WxState.shelter
+	WxState.sight = lerpf(WxState.sight, lerpf(1.0, float(_raw.sight), out), k)
+	WxState.fire_reach = lerpf(WxState.fire_reach, lerpf(1.0, float(_raw.fire), out), k)
+	WxState.speed = lerpf(WxState.speed, lerpf(1.0, float(_raw.speed), out), k)
+	WxState.regen = lerpf(WxState.regen, lerpf(1.0, float(_raw.regen), out), k)
 	WxState.dim = lerpf(WxState.dim, float(_raw.dim), k)
 	WxState.cover_needed = lerpf(WxState.cover_needed, float(_raw.cover), k)
 	WxState.strike_risk = lerpf(WxState.strike_risk, float(_raw.risk), k)
 	WxState.fog_depth = lerpf(WxState.fog_depth, float(_raw.fogd), k)
 	WxState.fog_vol = lerpf(WxState.fog_vol, float(_raw.fogv), k)
-	var pm := _wn * float((_raw.push as Vector3).length())
+	var pm := _wn * float((_raw.push as Vector3).length()) * out
 	WxState.push = WxState.push.lerp(Vector3(pm.x, 0.0, pm.y), k)
 
 

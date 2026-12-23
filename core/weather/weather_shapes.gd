@@ -8,8 +8,8 @@ extends Node
 ##   THE FIGURES   half-seen pale shapes standing in the ghost mist (weather_ghost.gdshader), there and gone.
 ##   THE HAIL      stones that strike the ground round the camera and bounce, from the rain splash's own ground points (the Weather's
 ##                 RainSplash emitter: its point texture and place).
-##   THE TREMOR    a jolt every few seconds: the view kicks (the camera's own spring), dust trickles from roofs and rock (downward rays on
-##                 the physics tick) and is kicked up off the ground in view.
+##   THE TREMOR    a jolt every few seconds, all of it at once: a crack and a rumble in the ground, the view kicks (the camera's own spring),
+##                 dust trickles from roofs and rock (downward rays on the physics tick) and is kicked up off the ground in view.
 ## Everything is built once and only shown, moved and faded. Load by path.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -17,6 +17,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const CueBank := preload("res://core/audio/cue_bank.gd")
 const FUNNEL_SH := preload("res://core/weather/weather_funnel.gdshader")
 const GHOST_SH := preload("res://core/weather/weather_ghost.gdshader")
 const WISP_SH := preload("res://core/weather/weather_wisp.gdshader")
@@ -404,7 +405,7 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 		var p2 := Vector2(p.x, p.z)
 		p2 = p2.lerp(tgt, 1.0 - exp(-delta * 0.35 * gate))
 		if heights:
-			o.gy = RL.height_at(p2.x, p2.y)
+			o.gy = _top(p2.x, p2.y)
 		var y := float(o.gy) + 0.55 + 0.35 * sin(_clock * 0.4 + sd * 12.0) + sd * 0.5
 		p = Vector3(p2.x, lerpf(p.y if p.y != 0.0 else y, y, 1.0 - exp(-delta * 1.5)), p2.y)
 		o.p = p
@@ -430,6 +431,12 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 			WxState.set_local(WISP_KEYS[j], wl)
 		else:
 			WxState.set_local(WISP_KEYS[j], {})
+
+
+## The land at (x, z), or the water lying over it (they led along the bed of the lake).
+static func _top(x: float, z: float) -> float:
+	var y := RL.height_at(x, z)
+	return maxf(y, RL.water_y_at(x, z)) if RL.water_cell(x, z) else y
 
 
 # --- the figures in the ghost mist -----------------------------------------------------------------------------------------
@@ -458,7 +465,7 @@ func _ghosts_step(cam: Camera3D, delta: float) -> void:
 			var x := cp.x + cos(a) * r
 			var z := cp.z + sin(a) * r
 			var h := _rng.randf_range(1.75, 2.05)
-			g.p = Vector3(x, RL.height_at(x, z) + h * 0.5, z)
+			g.p = Vector3(x, _top(x, z) + h * 0.5, z)
 			g.life = _rng.randf_range(9.0, 16.0)
 			var side := Vector3(-sin(a), 0.0, cos(a)) * _rng.randf_range(-0.35, 0.35)
 			g.drift = side
@@ -498,6 +505,8 @@ func _quake_step(cam: Camera3D, delta: float) -> void:
 			pc.kick_dir(amt, Vector3.ZERO)
 	WxState.shake = amt
 	_quake_at = cam.global_position
+	var qa := _rng.randf() * TAU
+	CueBank.play_at("rock_crunch", _quake_at + Vector3(cos(qa) * 9.0, -2.0, sin(qa) * 9.0), lerpf(-12.0, -2.0, clampf(amt / 0.75, 0.0, 1.0)), 0.5)      # (an octave down it is a crack and a long rumble)
 	_quake_amt = amt
 	_quake_fwd = -cam.global_basis.z
 	Phys.at_tick(_quake_rays)                   # the rays on the physics tick (physics runs on its own thread)

@@ -28,7 +28,7 @@ Neither side reaches into the other's files: the weather writes `WxState.light`,
 | flash, flash_dir, flash_color | this frame's flash (lightning, a meteor): a full-scene light from that direction with shadows on High | 0 |
 | exposure_bias | eye response (eclipse darkest, whiteout brighter) | 0 |
 | fire_mul, lamp_flicker | fires and lamps (rain shrinks and steadies them low, gale flares and whips them) | 1 |
-| wet_spec, sparkle | surfaces (handed to surface_cover) | 0 |
+| wet_spec, sparkle | surfaces (handed to surface_cover), multipliers | 1 |
 | local_lights | short-lived real lights the weather spawns (embers, meteor impacts, wisps, struck trees burning), always through the LightDirector's budget | [] |
 
 ## What each kind does to the light
