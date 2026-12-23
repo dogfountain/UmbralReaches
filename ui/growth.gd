@@ -30,6 +30,7 @@ const Icons := preload("res://core/life/progression/icons.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
 const StickStep := preload("res://ui/stick_step.gd")
+const HandScroll := preload("res://ui/hand_scroll.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
 const DIM := Med.BONE_FAINT
@@ -42,6 +43,13 @@ const PANEL_BG := Color(0.035, 0.02, 0.055, 0.97)
 const TABS := [["embers", "Embers"], ["spells", "Spells"], ["oaths", "Oaths"], ["relics", "Relics"], ["charms", "Charms"], ["staff", "Staff"], ["loadout", "Loadout"], ["paths", "Paths"], ["hearth", "Hearth"]]
 const Combo := preload("res://core/skills/combo.gd")
 const SkillLance := preload("res://core/skills/skill_lance.gd")
+const Tether := preload("res://core/skills/skill_tether.gd")
+const Well := preload("res://core/skills/umbral_well.gd")
+const Familiar := preload("res://core/skills/skill_familiar.gd")
+const Storm := preload("res://core/skills/skill_storm.gd")
+const Knives := preload("res://core/skills/skill_knives.gd")
+const Peal := preload("res://core/skills/skill_peal.gd")
+const WardSkill := preload("res://core/life/progression/skills/ward.gd")
 ## The combos the kit can make (Loadout page): [name, what makes it, spells it needs].
 const COMBOS := [
 	["KINDLED RIFT", "Ember Lance bursts on a Marked foe: each Mark flares for 0.5 and the foe burns.", ["lance"]],
@@ -75,7 +83,6 @@ var _tab := 0
 var _tab_btns: Array[Button] = []
 var _page_box: VBoxContainer
 var _cards: Array[Card] = []
-var _cols := 1
 var _sel := 0
 var _was_captured := false
 var _ash_shown := 0.0
@@ -97,6 +104,10 @@ var _fx_layer: Control
 var _fire: Node3D
 var _slot_pick := 1                 ## Loadout: the hotbar slot a picked spell goes into
 var _scroll: ScrollContainer
+var _d_scroll: ScrollContainer       ## the detail column's words (the reason and the button stay under it)
+var _d_long := false                 ## those words are longer than the window leaves them: the foot names the scroll
+var _placing := false                ## the cards were just made: they stand at (0, 0) until the containers lay them out
+var _bought: Card                    ## the card whose embers fly once it is placed
 
 
 const Card := preload("res://ui/growth_card.gd")
@@ -220,7 +231,7 @@ func _build() -> void:
 	col.add_child(body)
 	var scroll := ScrollContainer.new()
 	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(800, 400)
+	scroll.custom_minimum_size = Vector2(800, 320)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_stretch_ratio = 1.7
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -235,9 +246,20 @@ func _build() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 10)
 	body.add_child(info)
+	# the words scroll in what the window leaves them (the wheel, the right stick, Page Up / Down): a long spell pushed the
+	# button and the foot off the bottom of a 900-row window, and the page changed height with every card
+	_d_scroll = ScrollContainer.new()
+	_d_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_d_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(_d_scroll)
+	HandScroll.attach(_d_scroll)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 10)
+	_d_scroll.add_child(words)
 	var irow := HBoxContainer.new()
 	irow.add_theme_constant_override("separation", 16)
-	info.add_child(irow)
+	words.add_child(irow)
 	_d_icon = Glyph.new()
 	_d_icon.custom_minimum_size = Vector2(104, 104)
 	_d_icon.socket = true
@@ -249,31 +271,28 @@ func _build() -> void:
 	_d_name = _label("", 26, Med.GILT)
 	Med.gilt(_d_name, 26)
 	_d_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_d_name.custom_minimum_size = Vector2(300, 0)
+	_d_name.custom_minimum_size = Vector2(270, 0)
 	nbox.add_child(_d_name)
 	_d_kind = _label("", 16, QUIET)
 	nbox.add_child(_d_kind)
-	info.add_child(Med.rule())
+	words.add_child(Med.rule())
 	_d_text = _wrap(18, Med.BONE, _body_font)
-	info.add_child(_d_text)
+	words.add_child(_d_text)
 	_d_now = _wrap(16, Color(0.85, 0.77, 0.6), _body_font)
 	var now_well := PanelContainer.new()
 	now_well.add_theme_stylebox_override("panel", Med.inset(10))
 	now_well.add_child(_d_now)
 	_d_now_well = now_well
-	info.add_child(now_well)
+	words.add_child(now_well)
 	_d_lore = _wrap(16, Med.BONE_DIM, _body_font)
 	_d_lore.add_theme_color_override("font_color", Color(0.78, 0.7, 0.56))
-	info.add_child(_d_lore)
+	words.add_child(_d_lore)
 	_d_extra = _wrap(16, Med.BONE, _body_font)
 	var extra_well := PanelContainer.new()
 	extra_well.add_theme_stylebox_override("panel", Med.inset(10))
 	extra_well.add_child(_d_extra)
 	_d_extra_well = extra_well
-	info.add_child(extra_well)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_child(spacer)
+	words.add_child(extra_well)
 	_d_why = _wrap(15, WARN, _body_font)
 	info.add_child(_d_why)
 	_d_btn = Button.new()
@@ -315,7 +334,7 @@ func _label(t: String, size: int, c: Color, f: Font = null) -> Label:
 func _wrap(size: int, c: Color, f: Font = null) -> Label:
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(420, 0)
+	l.custom_minimum_size = Vector2(380, 0)          # (the detail column is 420: its scrollbar and the wells' rims need the rest)
 	if f:
 		l.add_theme_font_override("font", f)
 	l.add_theme_font_size_override("font_size", size)
@@ -346,7 +365,8 @@ func _foot_refresh() -> void:
 	var move := " ".join(["move_forward", "move_left", "move_back", "move_right"].map(func(a: String) -> String: return InputSetup.live_label(a, false, "?")))
 	Foot.style(_foot, 17)
 	var choose := Foot.pick("[%s] choose      [%s] or click: kindle" % [move, InputSetup.live_label("jump", false, "Space")], "[D-pad] choose      [A] kindle")
-	_foot.text = "%s      %s      %s" % [choose, Foot.page(), Foot.leave("kindling", "K")]
+	_foot.text = "%s      %s      %s%s" % [choose, Foot.page(), Foot.leave("kindling", "K"),
+		Foot.pick("      [Page Down] scroll", "      [Right stick] scroll") if _d_long else ""]
 
 
 func open_menu(_from_fire := false, tab := "") -> void:
@@ -407,6 +427,16 @@ func _process(delta: float) -> void:
 	if absf(_ash_shown - ash) > 0.01:
 		_ash_shown = move_toward(_ash_shown, ash, maxf(1.0, absf(_ash_shown - ash)) * delta * 6.0)
 	_ash_label.text = str(roundi(_ash_shown))
+	if _d_scroll.get_v_scroll_bar().visible != _d_long:
+		_d_long = not _d_long
+		_foot_refresh()
+	if _placing:
+		_placing = false
+		if _sel < _cards.size():
+			_scroll.ensure_control_visible(_cards[_sel])
+		if is_instance_valid(_bought):
+			_burst(_bought)
+		_bought = null
 	for c in _cards:
 		if c.flash > 0.0:
 			c.flash = maxf(0.0, c.flash - delta * 1.6)
@@ -444,9 +474,9 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
 		step = -1
 	elif event.is_action_pressed("move_back") or event.is_action_pressed("ui_down"):
-		step = _cols
+		step = _row_step(1)
 	elif event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up"):
-		step = -_cols
+		step = _row_step(-1)
 	elif event.is_action_pressed("skill_nova") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_SHOULDER):
 		show_tab((_tab + TABS.size() - 1) % TABS.size())
 		UiSound.play(self, "tab")
@@ -465,6 +495,24 @@ func _input(event: InputEvent) -> void:
 		_confirm = ""
 		_show()
 	get_viewport().set_input_as_handled()
+
+
+## How far along the cards the next row up (-1) or down (1) is: to the card there most nearly above or below this one. (Counted
+## in columns, Down jumped every other relic, since the bell keepers' have no rite beside them.)
+func _row_step(dir: int) -> int:
+	if _sel >= _cards.size():
+		return 0
+	var at := _cards[_sel].get_global_rect()
+	var best := _sel
+	var best_d := INF
+	for i in _cards.size():
+		var c := _cards[i].get_global_rect()
+		var dy := (c.position.y - at.position.y) * float(dir)
+		var d := roundf(dy) * 10000.0 + absf(c.get_center().x - at.get_center().x)      # the row first, then the column
+		if dy > at.size.y * 0.5 and d < best_d:
+			best_d = d
+			best = i
+	return best - _sel
 
 
 # --- pages --------------------------------------------------------------------------------------
@@ -494,6 +542,7 @@ func show_tab(i: int) -> void:
 	for j in _tab_btns.size():
 		_tab_btns[j].button_pressed = j == i
 	_rebuild()
+	_scroll.scroll_vertical = 0
 	_sel = 0
 	for j in _cards.size():
 		if _cards[j].look == "open":
@@ -508,6 +557,7 @@ func _rebuild() -> void:
 		_page_box.remove_child(c)
 		c.queue_free()
 	_cards.clear()
+	_placing = true
 	_fire_label.text = ("At the fire. Ash may be spent here." if at_fire() else "Away from a fire: plan here, spend at a kindled brazier.")
 	_fire_label.add_theme_color_override("font_color", EMBER if at_fire() else QUIET)
 	match String(TABS[_tab][0]):
@@ -534,12 +584,14 @@ func _rebuild() -> void:
 
 func _heading(t: String, note := "") -> void:
 	var h := HBoxContainer.new()
-	var l := _label(t.to_upper(), 19, Med.GILT_DEEP)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
+	h.add_theme_constant_override("separation", 20)
+	h.add_child(_label(t.to_upper(), 19, Med.GILT_DEEP))
 	if note != "":
 		var n := _label(note, 17, QUIET, _body_font)
 		n.size_flags_vertical = Control.SIZE_SHRINK_END
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART       # it takes the room there is: one long line made the page wider than the window
 		h.add_child(n)
 		var gap := Control.new()                       # clear of the page's scrollbar: the note ran under it
 		gap.custom_minimum_size = Vector2(26, 0)
@@ -577,7 +629,6 @@ func _st() -> Dictionary:
 
 func _page_embers() -> void:
 	_heading("The fire's warmth", "lasting, for every spell and step")
-	_cols = 2
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -603,7 +654,6 @@ func _page_embers() -> void:
 
 func _page_spells() -> void:
 	_heading("Ranks of the spells", "each rank changes how it plays; III changes it most")
-	_cols = 4
 	var k := _k()
 	for sp: Dictionary in DB.SPELLS:
 		var id := String(sp.id)
@@ -650,7 +700,6 @@ func _page_spells() -> void:
 func _page_staff() -> void:
 	var cur := DB.core_of(_st())
 	_heading("The staff's core", "one sits in the orb and changes every Rift Bolt; set at a fire")
-	_cols = 2
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -685,7 +734,6 @@ func _page_loadout() -> void:
 	var st := _st()
 	var lo := DB.loadout(st)
 	_heading("The hotbar", "pick a slot, then a spell below (or press a slot to cycle)")
-	_cols = 4
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_page_box.add_child(row)
@@ -748,7 +796,6 @@ func _page_loadout() -> void:
 
 func _page_oaths() -> void:
 	_heading("Oaths", "one of two in each tier")
-	_cols = 2
 	var k := _k()
 	for o: Dictionary in DB.OATHS:
 		var tier := int(o.tier)
@@ -787,7 +834,6 @@ func _page_oaths() -> void:
 
 func _page_relics() -> void:
 	_heading("Relics and their rites", "attune at a fire; each unlocks a rite")
-	_cols = 2
 	var k := _k()
 	for item: String in RELIC_ROWS:
 		var d := ItemDB.def(item)
@@ -801,7 +847,8 @@ func _page_relics() -> void:
 		c.title = String(d.name) if have else "Unclaimed"
 		var rid := String(d.get("relic", ""))
 		if have and rid != "" and Travel.relics.has(rid):
-			c.line = "Attuned: %s" % String(Travel.relics[rid]).capitalize()
+			var v := StringName(Travel.relics[rid])
+			c.line = "Attuned: %s" % Reliquary.label(v) if v != &"" else "Quiet: the spell as you learned it."
 			c.look = "open"
 		elif have:
 			c.line = "A seal shard. Its rite is beside it." if item == "abbot_crown" else "A great one's trophy. Its rite is beside it."
@@ -830,7 +877,6 @@ func _page_relics() -> void:
 func _page_charms() -> void:
 	var w := DB.worn(_st())
 	_heading("Charms", "cords worn: %d of %d" % [w.size(), DB.slots(_st())])
-	_cols = 2
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -847,8 +893,8 @@ func _page_charms() -> void:
 			c.line = String(d.text).split("Worn: ")[-1]          # the effect, not the bounty's line
 			c.look = "owned" if w.has(id) else "open"
 		else:
-			c.title = "Lost" if DB.CHARM_SPOTS.has(id) else ("Not yet earned" if DB.QUEST_CHARMS.has(id) else "Unclaimed bounty")
-			c.line = ("Somewhere in %s." % DB.CHARM_SPOTS[id].where) if DB.CHARM_SPOTS.has(id) else ("%s." % String(DB.QUEST_CHARMS[id]) if DB.QUEST_CHARMS.has(id) else "%s." % DB.ELITE_CHARMS[id].trim_prefix("Bounty: "))
+			c.title = "Lost" if DB.CHARM_SPOTS.has(id) else ("Given up" if DB.quest_charm_lost(id) else ("Not yet earned" if DB.QUEST_CHARMS.has(id) else "Unclaimed bounty"))
+			c.line = ("Somewhere in %s." % DB.CHARM_SPOTS[id].where) if DB.CHARM_SPOTS.has(id) else ("%s." % DB.quest_charm_line(id) if DB.QUEST_CHARMS.has(id) else "%s." % DB.ELITE_CHARMS[id].trim_prefix("Bounty: "))
 			c.look = "lost"
 		grid.add_child(c)
 
@@ -877,9 +923,8 @@ func _page_paths() -> void:
 	# r33 progression: the level reads as a level, with rested XP (level.gd)
 	var rested := int(st.get("rested_xp", 0))
 	_heading("Level %d  ·  %d Path point%s to spend" % [int(lv.level), maxi(free, 0), "" if free == 1 else "s"],
-		"XP %d / %d to the next%s  ·  kills, tasks, fires, seals and new places bring it back" % [int(lv.into), int(lv.need),
+		"As high as it goes." if int(lv.level) >= PathsDB.MAX_LEVEL else "XP %d / %d to the next%s  ·  kills, tasks, fires, seals and new places bring it back" % [int(lv.into), int(lv.need),
 			("  ·  rested: +%d (kills give double)" % rested) if rested > 0 else ""])
-	_cols = 3
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
@@ -949,7 +994,6 @@ func _page_hearth() -> void:
 	var hs: Dictionary = h.hs()
 	var t := HearthDB.tier(hs)
 	_heading("The Hearthfire  ·  %s" % String(HearthDB.TIERS[t].name), "Hearthward's own fire, on the green")
-	_cols = 2
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_page_box.add_child(row)
@@ -1101,7 +1145,8 @@ func _show() -> void:
 			var r := DB.rank(st, c.id)
 			_d_name.text = String(e.name)
 			_d_kind.text = "EMBER  ·  RANK %d OF %d" % [r, int(e.max)]
-			_d_text.text = "Each rank: %s" % e.per
+			var gives := {"warmth": {"gloom_add": 15.0}, "banked": {"dark_mult": 0.88}}.get(c.id, {}) as Dictionary
+			_d_text.text = "Each rank: %s" % e.per + (HearthDB.past_height(gives, DB.live) if r < int(e.max) else "")
 			_d_now.text = "Now: %s%s" % [_ember_value(c.id, r), ("" if r >= int(e.max) else "      Next: %s" % _ember_value(c.id, r + 1))]
 			_d_lore.text = String(e.lore)
 			why = String(k.why_not(c.id, at_fire()))
@@ -1165,25 +1210,24 @@ func _show() -> void:
 				verb = "SET IN THE ORB"
 		"slot":
 			var sp := DB.spell(c.id)
-			_slot_pick = c.sub
 			if sp.is_empty():
 				# r35: a slot the story has not filled yet
 				_d_name.text = "[%s]  Empty" % DB.slot_key(c.sub)
 				_d_kind.text = "HOTBAR SLOT %d" % (c.sub + 1)
 				_d_text.text = "Nothing is taught for this slot yet. The Keep, your first kill, your first seal and your first great one each teach a spell."
-				_d_now.text = ""
-				_d_lore.text = ""
-				why = "" if at_fire() else "Only at a kindled fire."
-				verb = "NEXT SPELL"
 			else:
 				_d_name.text = "[%s]  %s" % [DB.slot_key(c.sub), sp.name]
 				_d_kind.text = "HOTBAR SLOT %d" % (c.sub + 1)
 				_d_text.text = String(sp.get("text", _stock_text(c.id)))
 				_d_now.text = "Now: %s" % _stats(c.id, DB.rank(st, c.id))
-				_d_lore.text = "Choose a spell below to put it here, or press again to cycle what is known."
 				_d_extra.text = _spell_extra(String(sp.id))
+			if c.sub == _slot_pick:
+				_d_lore.text = "Choose a spell below to put it here, or press again to cycle what is known."
 				why = "" if at_fire() else "Only at a kindled fire."
 				verb = "NEXT SPELL"
+			else:
+				_d_lore.text = "Pick this slot, then a spell below to put in it."
+				verb = "PICK THIS SLOT"
 		"pick":
 			var sp := DB.spell(c.id)
 			var lo := DB.loadout(st)
@@ -1238,14 +1282,13 @@ func _show() -> void:
 				_d_name.text = String(d.name)
 				_d_lore.text = String(d.desc)
 				if rid != "" and Travel.relics.has(rid):
-					var cur: StringName = Travel.relics[rid]
-					var opts: Array = Reliquary.VARIANTS.get(rid, [])
-					var nxt: StringName = opts[(opts.find(cur) + 1) % opts.size()] if not opts.is_empty() else cur
-					_d_kind.text = "RELIC  ·  ATTUNED: %s" % String(cur).to_upper()
-					_d_text.text = String(Reliquary.TEXT.get(cur, ""))
-					_d_now.text = "Attune to: %s" % String(Reliquary.TEXT.get(nxt, String(nxt)))
+					var cur := StringName(Travel.relics[rid])
+					var nxt := Reliquary.next_variant(rid)
+					_d_kind.text = "RELIC  ·  %s" % (("ATTUNED: " + Reliquary.label(cur).to_upper()) if cur != &"" else "QUIET")
+					_d_text.text = Reliquary.words(rid, cur)
+					_d_now.text = "Next: %s" % Reliquary.words(rid, nxt)
 					why = "" if at_fire() else "Only at a kindled fire."
-					verb = "ATTUNE TO %s" % String(nxt).to_upper()
+					verb = ("ATTUNE TO %s" % Reliquary.label(nxt).to_upper()) if nxt != &"" else "LET IT LIE QUIET"
 				else:
 					_d_kind.text = "TROPHY  ·  SEAL SHARD"
 					_d_text.text = String(d.text)
@@ -1254,10 +1297,10 @@ func _show() -> void:
 			var d := ItemDB.def(c.id)
 			var w := DB.worn(st)
 			if Travel.count(c.id) <= 0:
-				_d_name.text = "A lost charm" if DB.CHARM_SPOTS.has(c.id) else "An unclaimed bounty"
+				_d_name.text = "A lost charm" if DB.CHARM_SPOTS.has(c.id) else ("A charm given up" if DB.quest_charm_lost(c.id) else "An unclaimed bounty")
 				_d_kind.text = "CHARM"
-				_d_text.text = ("Somewhere in %s." % DB.CHARM_SPOTS[c.id].where) if DB.CHARM_SPOTS.has(c.id) else ("%s. Someone in Hearthward needs a hand first." % String(DB.QUEST_CHARMS[c.id]) if DB.QUEST_CHARMS.has(c.id) else "%s. The Kindled Keg's bounty board names it." % DB.ELITE_CHARMS[c.id])
-				why = "Not found yet."
+				_d_text.text = ("Somewhere in %s." % DB.CHARM_SPOTS[c.id].where) if DB.CHARM_SPOTS.has(c.id) else ("%s.%s" % [DB.quest_charm_line(c.id), "" if DB.quest_charm_lost(c.id) else " Someone in Hearthward needs a hand first."] if DB.QUEST_CHARMS.has(c.id) else "%s. The Kindled Keg's bounty board names it." % DB.ELITE_CHARMS[c.id])
+				why = "Not found yet." if not DB.quest_charm_lost(c.id) else "Not to be had now."
 			else:
 				_d_name.text = String(d.name)
 				_d_kind.text = "CHARM  ·  %s  ·  CORDS %d OF %d" % ["WORN" if w.has(c.id) else "IN THE SATCHEL", w.size(), DB.slots(st)]
@@ -1271,7 +1314,7 @@ func _show() -> void:
 			var pa := PathsDB.path(String(n.path))
 			_d_name.text = String(n.name)
 			_d_kind.text = "%s  ·  STEP %d  ·  %d REMEMBRANCE%s" % [String(pa.name).to_upper(), int(n.depth) + 1, int(n.cost), "" if int(n.cost) == 1 else "S"]
-			_d_text.text = String(n.text)
+			_d_text.text = String(n.text) + ("" if PathsDB.has(st, c.id) else HearthDB.past_height(n.get("fx", {}), DB.live))
 			_d_lore.text = String(n.lore)
 			_d_now.text = "%d Path point%s to spend." % [maxi(0, PathsDB.free_pts(st, Travel.bosses_slain.size())), "" if PathsDB.free_pts(st, Travel.bosses_slain.size()) == 1 else "s"]
 			var hh := _h()
@@ -1284,7 +1327,7 @@ func _show() -> void:
 			_d_text.text = "Give every Path step back. The Path points return to be spent again; the ash is gone."
 			_d_lore.text = "Some things you would rather carry differently. The fire on the green does not judge."
 			why = String(hh.why_not_unremember(at_home_fire())) if hh else "?"
-			verb = "UNREMEMBER  ·  %d ASH" % c.cost
+			verb = ("GIVE BACK EVERY STEP?  %d ASH" if _confirm == c.kind else "UNREMEMBER  ·  %d ASH") % c.cost
 		"hearth":
 			var hh := _h()
 			var t := int(hh.tier()) if hh else 0
@@ -1300,7 +1343,8 @@ func _show() -> void:
 				# the live sanctuary and the live bar, plus only this tier's own step up
 				var live_reach := float(HearthDB.TIERS[t].reach) + float(DB.live.get("reach_add", 0.0))
 				var live_gloom := float(DB.live.get("gloom_add", 0.0))
-				_d_now.text = "Kindled fires reach +%.1f m (now +%.1f); Gloom held +%d (now +%d). Needs %s." % [live_reach + float(nx.reach) - float(HearthDB.TIERS[t].reach), live_reach, roundi(live_gloom + float(nx.gloom) - float(HearthDB.TIERS[t].gloom)), roundi(live_gloom), String(nx.need_text)]
+				var next_gloom := minf(float(DB.live.get("gloom_add_raw", live_gloom)) + float(nx.gloom) - float(HearthDB.TIERS[t].gloom), Kindling.GLOOM_ADD_CAP)
+				_d_now.text = "Kindled fires reach +%.1f m (now +%.1f); Gloom held +%d (now +%d). Needs %s." % [live_reach + float(nx.reach) - float(HearthDB.TIERS[t].reach), live_reach, roundi(next_gloom), roundi(live_gloom), String(nx.need_text)]
 				_d_lore.text = String(nx.lore)
 				why = String(hh.why_not_raise(at_home_fire())) if hh else "?"
 				verb = "FEED THE HEARTHFIRE  ·  %d ASH%s" % [int(nx.ash), (", %d FRAGMENT%s" % [int(nx.frag), "" if int(nx.frag) == 1 else "S"]) if int(nx.frag) > 0 else ""]
@@ -1326,14 +1370,16 @@ func _show() -> void:
 			var td := HearthDB.tithe(c.id)
 			_d_name.text = String(td.name)
 			_d_kind.text = "THE TITHE  ·  %d ASH" % int(td.price)
-			_d_text.text = String(td.text)
+			_d_text.text = String(td.text) + (HearthDB.past_height(HearthDB.WARD_FX, DB.live) if c.id == "ward" else "")
 			_d_lore.text = String(td.say)
 			why = (_h() as HearthRT).why_not_tithe(c.id, at_home_fire())
 			verb = "GIVE TO THE FIRE  ·  %d ASH" % int(td.price)
 	_d_why.text = why if why != "Only at a kindled fire." or verb == "" else "Only at a kindled fire. You can plan here; spend where it burns."
-	if _scroll and is_instance_valid(c):
+	if not _placing:
 		_scroll.ensure_control_visible(c)
+	_d_scroll.scroll_vertical = 0
 	_d_now_well.visible = _d_now.text != ""
+	_d_lore.visible = _d_lore.text != ""
 	_d_extra_well.visible = _d_extra.text != ""
 	_d_btn.visible = verb != ""
 	_d_btn.text = verb
@@ -1382,37 +1428,50 @@ func _stock_text(id: String) -> String:
 	return ""
 
 
-## What a spell does in numbers at rank `r` (the Kindling's Now / With lines).
+## What a spell does in numbers at rank `r` (the Kindling's Now / With lines). The spells' own constants and modifiers, and the
+## recovery the hotbar runs on (Kindling.recovery): a number typed here again said 18 m of a Tether the worn gear threw 22.
 func _stats(id: String, r: int) -> String:
 	var m := DB.live
 	var pw := float(m.get("power", 1.0))
-	var cd := maxf(0.4, float(m.get("cd", 1.0)))      # the floor the runtime keeps (kindling.gd _apply_skills)
+	var k := _k()
+	var stock: Dictionary = k._vanilla.get(StringName(id), {}) if k != null else {}
+	var cd := Kindling.recovery(StringName(id), float(stock.get("cooldown", 0.0)), r, m)
+	var per_mark := SkillNova.MARK_DMG + (0.5 if bool(m.get("tally", false)) else 0.0) + float(m.get("mark_dmg", 0.0))
 	match id:
 		"bolt":
 			var every := int(m.get("lash_every", 3))
-			return "%.1f damage, %.1f m burst, %d m/s%s; every %s bolt a Lash (%.1f, %d Marks, %.1f m burst)%s" % [pw, 1.8 + (0.5 if r >= 1 else 0.0), int(34.0 * (1.2 if r >= 1 else 1.0)), ", seeking" if r >= 1 else "", "2nd" if every == 2 else "3rd", 2.0 * pw * float(m.get("lash_power", 1.0)), 3 if r >= 2 else 2, 3.2 + (0.5 if r >= 1 else 0.0) + (0.8 if r >= 2 else 0.0), "; passes through bodies" if r >= 3 else ""]
+			return "%.1f damage every %.2f s, %.1f m burst, %d m/s%s; every %s bolt a Lash (%.1f, %d Marks, %.1f m burst)%s" % [pw, cd, 1.8 + (0.5 if r >= 1 else 0.0), int(34.0 * (1.2 if r >= 1 else 1.0)), ", seeking" if r >= 1 else "", "2nd" if every == 2 else "3rd", 2.0 * pw * float(m.get("lash_power", 1.0)), 3 if r >= 2 else 2, 3.2 + (0.5 if r >= 1 else 0.0) + (0.8 if r >= 2 else 0.0), "; passes through bodies" if r >= 3 else ""]
 		"lance":
-			var ch := 0.9 * (0.75 if r >= 1 else 1.0) * float(m.get("lance_charge", 1.0))
+			var ch := Kindling.lance_charge(float(stock.get("max_charge", 0.9)), r, m)
 			var bl := (1.0 if r >= 2 else 0.0) + float(m.get("lance_blast", 0.0))
-			return "charges in %.2f s, %.1f to %.1f damage, %.1f to %.1f m burst%s%s%s" % [ch, (2.5 if r >= 2 else 2.0) * pw, SkillLance.DMG_FULL * pw * (1.5 if bool(m.get("pyre", false)) else 1.0), 3.0 + bl, 4.6 + bl, "; Perfect +30%" if r >= 1 else "", "; 3 cinders" if r >= 2 else "", "; Cinder Scar" if r >= 3 else ""]
+			return "charges in %.2f s, %.1f to %.1f damage, %.1f to %.1f m burst%s%s%s" % [ch, SkillLance.DMG_TAP * (1.25 if r >= 2 else 1.0) * pw, SkillLance.DMG_FULL * pw * (1.5 if bool(m.get("pyre", false)) else 1.0), SkillLance.BLAST_MIN + bl, SkillLance.BLAST_MAX + bl, "; Perfect +30%" if r >= 1 else "", "; 3 cinders" if r >= 2 else "", "; Cinder Scar" if r >= 3 else ""]
 		"nova":
-			return "%.1f m ring, %.1f damage + %.1f per Mark, %.1f s recovery%s%s%s" % [7.2 if r >= 1 else 6.0, 2.0 * pw, (1.5 + (0.5 if bool(m.get("tally", false)) else 0.0) + float(m.get("mark_dmg", 0.0))) * pw, (5.5 if r >= 2 else 7.0) * cd, "; echo" if r >= 1 else "", "; motes mend 2 Wounds" if r >= 2 else "", "; Undertow" if r >= 3 else ""]
+			return "%.1f m ring, %.1f damage + %.1f per Mark, %.1f s recovery%s%s%s" % [7.2 if r >= 1 else SkillNova.RADIUS, SkillNova.RING_DMG * pw, per_mark * pw, cd, "; echo" if r >= 1 else "", "; motes mend 2 Wounds" if r >= 2 else "", "; Undertow" if r >= 3 else ""]
 		"ward":
-			return "burns %.0f s, %.0f s recovery%s%s%s" % [7.0 + (3.0 if r >= 1 else 0.0) + float(m.get("ward_life", 0.0)), (17.0 if r >= 2 else 24.0) * cd, "; pulses" if r >= 1 else "", "; spells +30% in its light" if r >= 2 else "", "; Mirror Flame" if r >= 3 else ""]
+			return "burns %.0f s, %.0f s recovery%s%s%s" % [LanternWard.LIFE + WardSkill.burn_more(r, m), cd, "; pulses" if r >= 1 else "", "; spells +30% in its light" if r >= 2 else "", "; Mirror Flame" if r >= 3 else ""]
 		"step":
-			return "%.1f m, untouchable %.2f s, %.1f s recovery%s%s%s" % [7.5 + (2.0 if r >= 1 else 0.0) + float(m.get("step_range", 0.0)), (0.6 if r >= 2 else 0.35) + float(m.get("step_evade_add", 0.0)), 2.1 * cd * float(m.get("step_cd", 1.0)) * (0.5 if bool(m.get("door", false)) else 1.0), "; arrival shock" if r >= 1 else "", "; next bolt a Lash" if r >= 2 else "", "; Rend" if r >= 3 else ""]
+			var over := Kindling.step_over(float(stock.get("cooldown", 0.0)), r, m)      # (haste past the Step's floor is reach)
+			return "%.1f m%s, untouchable %.2f s, %.2f s recovery%s%s%s" % [7.5 + (2.0 if r >= 1 else 0.0) + float(m.get("step_range", 0.0)) + over, " (%.1f of them from haste past its floor)" % over if over > 0.05 else "", (0.6 if r >= 2 else 0.35) + float(m.get("step_evade_add", 0.0)), cd, "; arrival shock" if r >= 1 else "", "; next bolt a Lash" if r >= 2 else "", "; Rend" if r >= 3 else ""]
 		"tether":
-			return "reaches %d m, %.1f s recovery, drags %d%s%s" % [24 if r >= 1 else 18, (6.0 - (2.0 if bool(m.get("hook", false)) else 0.0)) * cd, 2 if r >= 2 else 1, "; staggers" if r >= 1 else "", "; Reel" if r >= 3 else ""]
+			return "reaches %d m, %.1f s recovery, drags %d%s%s" % [roundi((Tether.RANGE_LONG if r >= 1 else Tether.RANGE) + float(m.get("tether_reach", 0.0))), cd, 2 if r >= 2 else 1, "; staggers" if r >= 1 else "", "; Reel" if r >= 3 else ""]
 		"well":
-			return "%.1f m for %.0f s, collapses for %.1f + %.1f a Mark, %.0f s recovery%s%s" % [5.5 if r >= 1 else 4.5, 4.0 if r >= 1 else 3.0, 2.5 * pw, 1.0 * pw, 11.0 * cd, "; eats spit" if r >= 2 else "", "; Event Horizon" if r >= 3 else ""]
+			return "%.1f m for %.1f s, Sunders what it holds, collapses for %.1f + %.1f a Mark, %.0f s recovery%s%s" % [5.5 if r >= 1 else 4.5, (4.0 if r >= 1 else 3.0) + float(m.get("well_life", 0.0)), Well.COLLAPSE_DMG * pw, (Well.COLLAPSE_PER_MARK + (per_mark if r >= 3 else 0.0)) * pw, cd, "; eats spit" if r >= 2 else "", "; Event Horizon" if r >= 3 else ""]
 		"familiar":
-			return "%d shade%s for %.0f s, a dart every %.2f s (%.1f + a Mark), %.0f s recovery%s" % [2 if r >= 2 else 1, "s" if r >= 2 else "", 14.0 + (6.0 if bool(m.get("jar", false)) else 0.0) + float(m.get("shade_life", 0.0)), 0.75 if r >= 1 else 1.1, 1.0 * pw, 22.0 * cd, "; Last Breath" if r >= 3 else ""]
+			var rope := Reliquary.variant("rope")                 # the Passing Rope: more shades and weaker, or one left on watch
+			var n := (2 if r >= 2 else 1) + (2 if rope == &"swarm" else 0)
+			var life := (Familiar.SWARM_LIFE if rope == &"swarm" else Familiar.LIFE + (Familiar.VIGIL_LIFE if rope == &"vigil" else 0.0)) + (6.0 if bool(m.get("jar", false)) else 0.0) + float(m.get("shade_life", 0.0))
+			var dart := pw * (Familiar.SWARM_POWER if rope == &"swarm" else (Familiar.VIGIL_POWER if rope == &"vigil" else 1.0))
+			return "%d shade%s for %.0f s, a dart every %.2f s (%.1f + a Mark), %.0f s recovery%s" % [n, "s" if n > 1 else "", life, (0.75 if r >= 1 else 1.1) * (Familiar.VIGIL_RATE if rope == &"vigil" else 1.0), dart, cd, "; Last Breath" if r >= 3 else ""]
 		"storm":
-			return "%d links, %.1f damage falling 15%% a leap, %d m between links, %.0f s recovery%s%s" % [4 if r >= 1 else 3, 3.0 * pw, 9 if r >= 1 else 7, 7.0 * cd, "; two Marks a strike" if r >= 2 else "", "; Thunderhead" if r >= 3 else ""]
+			return "%d links, %.1f damage falling 15%% a leap, %d m between links, %.0f s recovery%s%s" % [4 if r >= 1 else 3, Storm.DMG * pw, roundi(Storm.LINK_WIDE if r >= 1 else Storm.LINK), cd, "; two Marks a strike" if r >= 2 else "", "; Thunderhead" if r >= 3 else ""]
 		"knives":
-			return "%d knives, %.1f damage and a Mark each, %.0f s recovery%s%s" % [7 if r >= 1 else 5, 1.5 * pw, 8.0 * cd, "; hunting" if r >= 2 else "", "; Barrage" if r >= 3 else ""]
+			return "%d knives, %.1f damage and a Mark each, %.0f s recovery%s%s" % [7 if r >= 1 else 5, Knives.DMG * pw, cd, "; hunting" if r >= 2 else "", "; Barrage" if r >= 3 else ""]
 		"peal":
-			return "%d m, a %d-degree cone, %.1f damage and a Mark, staggers ordinary foes; %.0f s recovery%s%s" % [11 if r >= 1 else 9, 110 if r >= 1 else 75, 2.5 * pw, 9.0 * cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
+			if Reliquary.variant("mason") == &"carillon":
+				return "rings of %.1f m all round, %.1f damage and a Mark each; %.0f s recovery%s%s" % [Peal.CAR_R_WIDE if r >= 1 else Peal.CAR_R, Peal.CAR_DMG * pw, cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
+			var toll := Reliquary.variant("mason") == &"toll"                  # (half the cone, twice the stroke)
+			var half := (Peal.HALF_TOLL_WIDE if r >= 1 else Peal.HALF_TOLL) if toll else (Peal.HALF_WIDE if r >= 1 else Peal.HALF)
+			return "%d m, a %d-degree cone, %.1f damage and a Mark, staggers ordinary foes; %.0f s recovery%s%s" % [roundi((Peal.REACH_WIDE if r >= 1 else Peal.REACH) + float(m.get("peal_reach", 0.0))), roundi(2.0 * half), Peal.DMG * (2.0 if toll else 1.0) * pw, cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
 	return ""
 
 
@@ -1482,6 +1541,11 @@ func act() -> void:
 			bought = res == ""
 		"unremember":
 			var hh := _h()
+			if hh != null and _confirm != c.kind and String(hh.why_not_unremember(at_home_fire())) == "":
+				_confirm = c.kind
+				UiSound.play(self, "tick")
+				_show()
+				return
 			res = String(hh.unremember(at_home_fire())) if hh else "?"
 		"hearth":
 			var hh := _h()
@@ -1512,7 +1576,7 @@ func act() -> void:
 			_sel = i
 			n.flash = 1.0
 			if bought:
-				_burst(n)
+				_bought = n
 	_show()
 
 
@@ -1562,7 +1626,7 @@ func _burst(c: Card) -> void:
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	p.material = mat
 	_fx_layer.add_child(p)
-	p.global_position = c.global_position + c.size * 0.5
+	p.global_position = c.get_global_transform() * (c.size * 0.5)
 	p.emitting = true
 	get_tree().create_timer(1.6, true, false, true).timeout.connect(p.queue_free)
 	UiSound.play(self, "level_up")                 # (WX-16, 30 Nov: was the ward's chime)
