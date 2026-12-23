@@ -263,7 +263,8 @@ func flinch(amount: float, side := 0.0) -> void:
 	_flinch_side = side
 
 
-func stagger() -> void:
+## (`_dur`, the punish window, is ClipRig's to hold its clip through: this reel eases out by itself)
+func stagger(_dur := 0.0) -> void:
 	_fall_side = -1.0 if _flinch_side < 0.0 else 1.0
 	_gesture_t = -1.0
 	_gesture = 0.0

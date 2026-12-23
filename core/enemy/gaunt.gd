@@ -14,6 +14,7 @@ const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const DART_TELL := 0.55
 const DART_SPEED := 11.5
 const STALK_R := 7.0
+const DART_DY := 1.2                ## m up or down a level lane still rakes him
 var look_kind := "wretch"          ## Variants dress it as a wretch
 
 var _dart_cd := 2.2
@@ -21,7 +22,9 @@ var _dart_dir := Vector3.ZERO
 var _dart_len := 0.0
 var _dart_from := Vector3.ZERO
 var _dart_hit := false
+var _swung := false                ## the dart's rake has started
 var _lane: MeshInstance3D
+var _out_of_reach := 0.0           ## seconds he has stood too high for the dart, near by
 static var _mat: ShaderMaterial
 
 
@@ -86,15 +89,25 @@ func _chases_directly() -> bool:
 
 
 ## Stalking: round you at STALK_R toward your off-side; in the dart's reach with a clear line and
-## a free turn, it darts.
+## a free turn, it darts. A wanderer it cannot dart at (up on a rock: the dart is a level lane) is given up on like any other
+## foe's (Enemy._perched), measured from where it stalks: it circled below him for ever.
 func _try_special(d: float) -> bool:
 	_dart_cd = maxf(0.0, _dart_cd - 1.0 / think_hz)
 	if _p == null:
 		return false
+	var level := absf(_p.global_position.y - global_position.y) < DART_DY
+	_out_of_reach = _out_of_reach + 1.0 / think_hz if d < STALK_R + 1.5 and not level else 0.0
+	if _out_of_reach >= PERCH_GIVE_UP * 1.5:
+		_out_of_reach = 0.0
+		_calm_t = 3.5
+		_set_state(IDLE)
+		return true
 	if _dart_cd <= 0.0 and d >= 3.0 and d <= 10.0 and is_on_floor() and _lit_t <= 0.0 \
-			and absf(_p.global_position.y - global_position.y) < 1.2 and _strike_clear(_p) and _take_token():
+			and level and _strike_clear(_p) and _take_token():
 		_start_dart(d)
 		return true
+	if _walled:
+		return false                           # you are just behind a wall: it goes round it like any other
 	_stalk(d)
 	return true
 
@@ -108,11 +121,11 @@ func _stalk(d: float) -> void:
 	if side == 0.0:
 		side = 1.0
 	var want := fwd.rotated(Vector3.UP, side * deg_to_rad(110.0))
-	var tgt := _p.global_position + want * STALK_R
 	var tangent := Vector3(-dir.z, 0.0, dir.x)
-	_orbit = 1.0 if tangent.dot(tgt - global_position) >= 0.0 else -1.0
+	# as fast as it is far from its place, and still once there (at one pace it ran to and fro across it, half a second a leg)
+	_orbit = move_toward(_orbit, clampf(bearing.signed_angle_to(want, Vector3.UP) * STALK_R / 1.5, -1.0, 1.0), 0.3)
 	var radial := clampf((d - STALK_R) * 0.8, -1.0, 1.0)
-	_wish = (tangent * _orbit * 0.9 + dir * radial).normalized()
+	_wish = (tangent * _orbit * 0.9 + dir * radial).limit_length()
 	if _detour != Vector3.ZERO and d > 3.0:
 		_wish = _detour
 	if light_averse and LightGrid.is_lit(global_position):
@@ -150,8 +163,9 @@ func _special_think() -> void:
 			return
 		_dart_from = global_position
 		_drive = _dart_dir * DART_SPEED
-		if _rig and _rig.has_method("strike"):
-			_rig.call("strike")
+		_swung = false
+		if on_aaa_body():
+			(_rig as AaaClipRig).release()         # out of the coil and into its sprint; the rake comes as it reaches him
 		say("alert", global_position + Vector3.UP, -6.0, _voice_pitch() * 1.3)
 
 
@@ -160,6 +174,16 @@ func _special_frame(_delta: float) -> void:
 		return
 	var run := global_position - _dart_from
 	run.y = 0.0
+	if not _swung:
+		var ahead := _dart_len
+		if _p != null:
+			ahead = minf(ahead, maxf((_p.global_position - _dart_from).dot(_dart_dir) - 1.15, 0.0))
+		if run.length() >= ahead - DART_SPEED * STRIKE_AT:
+			_swung = true
+			if on_aaa_body():
+				(_rig as AaaClipRig).strike(true)      # at the run: its legs go on under the rake
+			elif _rig and _rig.has_method("strike"):
+				_rig.call("strike")
 	if not _dart_hit and _p != null:
 		var to := _p.global_position - global_position
 		var dy := to.y
