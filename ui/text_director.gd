@@ -3,7 +3,7 @@ extends Node
 ## it, group "text_director"), not an autoload. Every transient line of text asks it before it draws.
 ##
 ## Lanes (each a fixed rectangle of the screen, see lane_rect()):
-##   banner     top centre, one at a time:      boss title (core/enemy/boss_title.gd), boss emote (the arena draws it at y 168), title card, discovery banner, quest banner
+##   banner     top centre, one at a time:      boss title (core/enemy/boss_title.gd), boss emote (the arena draws it under the boss's frame), title card, discovery banner, quest banner
 ##   sub        lower centre, one at a time:    narration subtitle, lesson
 ##   toast      bottom left corner, two at most: toasts, and the quiet line a rate-limited discovery leaves
 ##   objective  top right (objective_line.gd): not a queue; it stands aside while the banner lane is up
@@ -44,10 +44,12 @@ const UIType := preload("res://ui/type.gd")
 const Stamina := preload("res://core/player/stamina.gd")
 const KeyCap := preload("res://ui/key_cap.gd")
 const Hints := preload("res://ui/hints.gd")
+const HudPrefs := preload("res://ui/hud_prefs.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 ## (30 Nov: consts, not an Array built on every can_begin, which several owners ask every tick)
 const _OPENING_WAITS: Array[StringName] = [&"discovery", &"quest", &"area"]
 const _FIGHT_DRAWS: Array[StringName] = [&"boss_emote", &"lesson", &"narration"]
+const _AWAY_DRAWS: Array[StringName] = [&"narration", &"boss_emote", &"boss_title"]     ## what may still start while the HUD is put away
 
 var enabled_fight_gate := true         ## tests switch the locked-on rule off
 var opening := false                   ## a new game's staged opening is on: banners and quest cards wait (the HUD sets it)
@@ -75,7 +77,7 @@ var _dialogue_open := false            ## a stand-in tests (and a poll of the di
 var _locked := false
 var _engaged := false                  ## a foe is awake and near (the stamina watch): place banners wait it out
 var _poll := 0.0
-var _emote_seen := ""
+var _emote_seen := {}                  ## arena instance id -> the last line it was seen to say
 
 
 ## The director of the tree `n` is in (null in a bare test scene).
@@ -175,7 +177,7 @@ func lane_rect(lane: StringName) -> Rect2:
 		&"sub":
 			return Rect2(v.x * 0.5 - 480.0, v.y - 430.0, 960.0, 160.0)
 		&"toast":
-			return Rect2(28.0, v.y - 330.0, 280.0, 200.0)
+			return Rect2(28.0 + HudPrefs.safe_inset(v), v.y - 330.0, 280.0, 200.0)
 		&"objective":
 			return Rect2(v.x - 640.0, 34.0, 596.0, 386.0)
 	return Rect2()
@@ -237,9 +239,24 @@ func in_fight() -> bool:
 	return enabled_fight_gate and _locked
 
 
+## The HUD is put away (a scene, photo mode, the camp rite, a boss's talk): what it would say cannot be seen.
+func hud_away() -> bool:
+	var hud := get_parent() as CanvasLayer
+	return hud != null and not hud.visible
+
+
+## A lesson cannot be read now: the HUD is away, or a menu or a talk (each pauses the night) lies over it.
+func _lesson_covered() -> bool:
+	return hud_away() or (is_inside_tree() and get_tree().paused)
+
+
 ## May `kind` start drawing now? False = hold it in your own queue and ask again later.
 func can_begin(kind: StringName) -> bool:
 	if _occ.has(kind):
+		return false
+	if hud_away() and not kind in _AWAY_DRAWS:
+		return false                                     # nobody would see it: it waits for the HUD to come back
+	if kind == &"lesson" and _lesson_covered():
 		return false
 	var p := _pri(kind)
 	var lane := _lane(kind)
@@ -485,24 +502,33 @@ func _poll_world() -> void:
 	_dialogue_open = dlg != null and dlg.has_method("is_open") and bool(dlg.call("is_open"))
 	if _tip_t > 0.0 and tree.get_first_node_in_group(&"fire_flight") != null:
 		_lesson_bumped()                          # a lesson on screen when the Ember Road's flight starts goes back to the queue, and draws on landing
+		end(&"lesson")
 	var p := tree.get_first_node_in_group(Groups.PLAYER)
 	_locked = p != null and p.has_method("lock_target") and p.call("lock_target") != null
 	var pl := p as Player
 	var st := pl.stamina() as Stamina if pl != null else null
 	_engaged = st != null and st.in_fight()
-	# a boss's emote is drawn by its arena; seeing it, the director records it so lower lines wait
+	# a boss's emote is drawn by its arena; seeing it, the director records it so lower lines wait. Each arena keeps its last line
+	# for good, so it is compared with that arena's own (against one shared line, two that had both spoken held the lane for ever)
 	for a in tree.get_nodes_in_group(&"boss_arena"):
 		var e: Variant = a.get("last_emote")
-		if e is String and e != "" and e != _emote_seen:
-			_emote_seen = e
-			begin(&"boss_emote", 5.0, Rect2(_vs().x * 0.5 - 450.0, 168.0, 900.0, 60.0), true)
+		var id := a.get_instance_id()
+		if e is String and e != "" and e != _emote_seen.get(id, ""):
+			_emote_seen[id] = e
+			begin(&"boss_emote", 5.0, Rect2(_vs().x * 0.5 - 450.0, 196.0, 900.0, 60.0), true)
 
 
 func _toast_tick(delta: float) -> void:
 	if _toast_box == null:
 		return
-	var hud := get_parent() as CanvasLayer
-	_toast_layer.visible = hud == null or hud.visible     # photo mode, a scene and the camp rite hide the HUD: its toasts go with it
+	var away := hud_away()
+	_toast_layer.visible = not away                       # photo mode, a scene and the camp rite hide the HUD: its toasts go with it
+	if away:
+		return                                            # and keep their time: they are read when it comes back
+	var inset := HudPrefs.safe_inset(_vs())               # HUD Width 16:9: the toasts stand in with the corner gauges
+	if not is_equal_approx(_toast_box.offset_left, 28.0 + inset):
+		_toast_box.offset_left = 28.0 + inset
+		_toast_box.offset_right = 308.0 + inset
 	var over := 9 if opening else 71                      # a new game's black opening still covers them (under the HUD's fade, as before)
 	if _dialogue_open:
 		over = 59                                         # a toast left up when a talk opens goes under its box (60), never over its lines
@@ -543,6 +569,10 @@ func _lesson_tick(delta: float) -> void:
 	if _keys_plate.visible:
 		_keys_plate.modulate.a = _tip.modulate.a
 	if _tip_t > 0.0:
+		if _lesson_covered() and _tip_t > TIP_READ:
+			_lesson_bumped()                      # covered before it could be read: it comes back, whole, once it can be seen
+			end(&"lesson")
+			return
 		_tip_t -= delta
 		if _tip_t <= 0.0:
 			_lesson_ids.erase(_tip_raw)
@@ -561,9 +591,13 @@ func _lesson_tick(delta: float) -> void:
 	_tip_aside = plate_low(_tip, _tip.text, 960.0, -TIP_UP + 36.0)
 	_tip.self_modulate.a = 0.0 if keyed else 1.0          # a keyed lesson keeps the label (its rect, its words for tests) unseen
 	_set_keys(_tip_raw if keyed else "")
-	_tip_t = 5.6
+	_tip_t = TIP_HOLD
 	begin(&"lesson", 8.0, _tip_rect())
 	_tip_fade(1.0, 0.35)
+
+
+const TIP_HOLD := 5.6                     ## seconds a lesson stays up
+const TIP_READ := 2.0                     ## with less than this left it counts as read, whatever covers it
 
 
 ## The lesson's fade, one at a time: a bump kills it, so a fade-in cut short by narration does not carry on under it.
