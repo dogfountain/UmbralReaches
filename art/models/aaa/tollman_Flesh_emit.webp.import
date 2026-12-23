@@ -2,25 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddnkahbn1hhrw"
-path.s3tc="res://.godot/imported/tollman_Skin_albedo.webp-81cf6bc95de573192e0457fc158ffbd5.s3tc.ctex"
-path.etc2="res://.godot/imported/tollman_Skin_albedo.webp-81cf6bc95de573192e0457fc158ffbd5.etc2.ctex"
+uid="uid://d0r6r7r25yu6h"
+path="res://.godot/imported/tollman_Flesh_emit.webp-aaf51e25dd839f076df64c0e735408d7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "7329cd6c43547170c5acc57cee7c639c"
+"md5": "e358f24483922f339be74e10d76f381f"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/tollman_Skin_albedo.webp"
-dest_files=["res://.godot/imported/tollman_Skin_albedo.webp-81cf6bc95de573192e0457fc158ffbd5.s3tc.ctex", "res://.godot/imported/tollman_Skin_albedo.webp-81cf6bc95de573192e0457fc158ffbd5.etc2.ctex"]
+source_file="res://art/models/aaa/tollman_Flesh_emit.webp"
+dest_files=["res://.godot/imported/tollman_Flesh_emit.webp-aaf51e25dd839f076df64c0e735408d7.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -42,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
