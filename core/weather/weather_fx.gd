@@ -587,7 +587,6 @@ func _targets() -> void:
 # --- the near particles -----------------------------------------------------------------------------------------------
 
 func _pools_step(cam: Camera3D, delta: float) -> void:
-	var cp := cam.global_position
 	var fwd := -cam.global_basis.z * Vector3(1.0, 0.0, 1.0)
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var wv := Vector3(WxState.dir.x, 0.0, WxState.dir.y) * WxState.strength * WIND_MS
@@ -622,7 +621,7 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 			g.emitting = on
 		if not on or cur == "":
 			continue
-		g.global_position = cp + fwd * float(pl.fwd) + Vector3(0, float(pl.yoff), 0)
+		g.global_position = cam.global_position + fwd * float(pl.fwd) + Vector3(0, float(pl.yoff), 0)
 		if p != "glow":
 			# a material write is a material update: only when the air's light has moved enough to see (30 Nov, WX-25: every pool was
 			# written every frame, against this file's own rule)
