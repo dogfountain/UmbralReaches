@@ -90,6 +90,49 @@ func _process(delta: float) -> void:
 		_was_ready.fill(1)
 		offset_top = -(SLOT + NAME_ROW + 24.0 + 36.0)
 		offset_bottom = -36.0             # the plate's foot
+	# the live layer redraws while something on it moves (_anim is what its last draw saw: a sweep, a charge, a
+	# flash, a glow) or a pulse or a refusal's shake runs, and otherwise looks again ten times a second (a slot
+	# going cold). A slot's still picture redraws when its spell, key or ready state changes and while the names
+	# fade (a shake only moves it); the plate when the slots shown or the screen change.
+	_idle -= delta
+	_look -= delta
+	var pulsing := false
+	var shaking := false
+	var turned := false                      # a spell was swapped, or a slot went cold or came ready, in this frame
+	if _book.slots != _seen:
+		_seen = _book.slots.duplicate()
+		turned = true
+	for i in _book.slots.size():
+		var is_ready := _book.cooldown_left(i) <= 0.0
+		if is_ready != (_was_ready[i] == 1):
+			turned = true
+			_was_ready[i] = 1 if is_ready else 0
+			if is_ready:
+				_ready_pulse[i] = 1.0
+		if _ready_pulse[i] > 0.0:
+			_ready_pulse[i] = maxf(0.0, _ready_pulse[i] - delta * 2.2)
+			pulsing = pulsing or _ready_pulse[i] > 0.0
+		shaking = shaking or _book.denied(i) > 0.0
+	# (30 to 40 times a second, on a frame between physics ticks (FramePace): a sweep or a glow reads the same at
+	# that rate as at 120, and the live layer and the gem were two of the HUD's every-frame redraws in a fight)
+	var now := Time.get_ticks_msec()
+	if (_anim or pulsing or shaking or _idle <= 0.0) and FramePace.due(_live_at, 0):
+		_idle = 0.1
+		_live_at = now
+		_live.queue_redraw()
+	# what the still pictures show is read ten times a second, and on the frames that can change it: at rest the bar hashed
+	# every slot's spell, key and size on every frame to find them the same
+	if turned or shaking or _shook or _behind or _look <= 0.0:
+		_look = 0.1
+		_shook = shaking                         # (once more after a shake: the slot comes home)
+		_look_slots()
+	if (String(DB.get_mod("core", "")) != "" or _gem_drawn) and FramePace.due(_gem_at, 1):
+		_gem_at = now
+		_gem_layer.queue_redraw()
+
+
+## What the bar shows against what is baked: the slots taught, their pictures, the names' fade.
+func _look_slots() -> void:
 	var sig := 17
 	var vis: Array[int] = []
 	for i in _book.slots.size():
@@ -107,30 +150,6 @@ func _process(delta: float) -> void:
 		if _sig != 0:
 			_t = 0.0                     # swapped at a fire: say what is where again
 		_sig = sig
-	for i in _book.slots.size():
-		var is_ready := _book.cooldown_left(i) <= 0.0
-		if is_ready and _was_ready[i] == 0:
-			_ready_pulse[i] = 1.0
-		_was_ready[i] = 1 if is_ready else 0
-		_ready_pulse[i] = maxf(0.0, _ready_pulse[i] - delta * 2.2)
-	# the live layer redraws while something on it moves (_anim is what its last draw saw: a sweep, a charge, a
-	# flash, a glow) or a pulse or a refusal's shake runs, and otherwise looks again ten times a second (a slot
-	# going cold). A slot's still picture redraws when its spell, key or ready state changes and while the names
-	# fade (a shake only moves it); the plate when the slots shown or the screen change.
-	_idle -= delta
-	_static_idle -= delta
-	var pulsing := false
-	var shaking := false
-	for i in _book.slots.size():
-		pulsing = pulsing or _ready_pulse[i] > 0.0
-		shaking = shaking or _book.denied(i) > 0.0
-	# (30 to 40 times a second, on a frame between physics ticks (FramePace): a sweep or a glow reads the same at
-	# that rate as at 120, and the live layer and the gem were two of the HUD's every-frame redraws in a fight)
-	var now := Time.get_ticks_msec()
-	if (_anim or pulsing or shaking or _idle <= 0.0) and FramePace.due(_live_at, 0):
-		_idle = 0.1
-		_live_at = now
-		_live.queue_redraw()
 	var vp := get_viewport_rect().size
 	if sig != _shown_sig or vp != _shown_vp:
 		_shown_sig = sig
@@ -138,36 +157,44 @@ func _process(delta: float) -> void:
 		if _slot_ci.size() != _vis.size() or _slot_ci.any(func(c: Control) -> bool: return not _vis.has(int(c.get_meta(&"slot")))):
 			_sync_slot_items()
 		queue_redraw()
-	# a slot is baked again when what it shows changes (the names' fade in steps of 1 %), and as a catch-all every half
-	# second one slot at a time, each on its own frame: all of them together were a burst of bake passes on one frame
-	# twice a second, and the fade baked every slot every frame
-	var refresh_vi := -1
-	if _static_idle <= 0.0 and not _slot_ci.is_empty():
-		_static_idle = 0.5 / float(_slot_ci.size())
-		_refresh_vi = (_refresh_vi + 1) % _slot_ci.size()
-		refresh_vi = _refresh_vi
+	# a slot is baked again when what it draws changes. One that goes cold or comes ready does so at once; the rest (the names'
+	# fade, in steps of 1 %, a new key, another Text Scale) one slot a frame: all of them together were a burst of bake passes on
+	# one frame, over and over while the names faded, and a round of re-bakes for safety ran for ever, fourteen a second
 	var name_a := roundi(_name_a() * 100.0)
-	for vi in _slot_ci.size():
+	var px := roundi((get_viewport().get_final_transform() * get_global_transform_with_canvas()).get_scale().x * 1000.0)
+	_behind = false
+	var baked := false
+	var from := _turn
+	for k in _slot_ci.size():
+		var vi := (from + k) % _slot_ci.size()
 		var c := _slot_ci[vi]
 		var i := int(c.get_meta(&"slot"))
 		c.position = _slot_origin(vi, i) + SLOT_BOX.position
-		var ss := (((sig * 31 + hash(_book.key_label(i))) * 31 + name_a) * 31 + _px(100)) * 2 + (1 if _book.cooldown_left(i) <= 0.0 else 0)
-		if vi == refresh_vi or ss != int(c.get_meta(&"sig", 0)):
-			c.set_meta(&"sig", ss)
-			(c as HudBake).rebake()
-	if (String(DB.get_mod("core", "")) != "" or _gem_drawn) and FramePace.due(_gem_at, 1):
-		_gem_at = now
-		_gem_layer.queue_redraw()
+		var s := _book.slots[i]
+		var ss := hash([sig, s.title, s.glyph, s.color, s.gloom_cost, _book.key_label(i), name_a, _px(100), px]) * 2 + _was_ready[i]
+		var had := int(c.get_meta(&"sig", -1))
+		if ss == had:
+			continue
+		if baked and had >= 0 and (ss & 1) == (had & 1):
+			_behind = true                       # its turn comes in the next frames
+			continue
+		baked = true
+		_turn = vi + 1                           # (the next one first, so none waits out the whole fade)
+		c.set_meta(&"sig", ss)
+		(c as HudBake).rebake()
 
 
+var _seen: Array[Skill] = []     ## the slots at the last look
+var _turn := 0                   ## the slot whose turn it is to be baked first
+var _look := 0.0                 ## s to the next look at what the slots show
+var _shook := false              ## a slot was shaking at the last look
+var _behind := false             ## a slot's picture waits for its frame
 var _span := 0.0
 var _anim := true
 const FramePace := preload("res://core/util/frame_pace.gd")
 var _live_at := 0                ## msec of the live layer's last redraw
 var _gem_at := 0
 var _idle := 0.0
-var _static_idle := 0.0
-var _refresh_vi := -1            ## the slot the catch-all refresh looked at last
 var _shown_sig := 0
 var _shown_vp := Vector2.ZERO
 
