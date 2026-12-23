@@ -29,15 +29,29 @@ const PALM_Y := 3.95                                   ## the palm's top in the 
 const STAIR_X := -4.7                                  ## the palm's stair stands this far out from its centre (statue frame, x), on the open side
 const STAIR_Z0 := 1.6                                  ## and starts here, climbing toward -z
 const HAND_LOCAL := Vector3(38.0, 2.7, 37.5)          ## the palm's top, model frame in Godot axes (x along the body, z = -Blender y)
-## The empty plinth, in the valley he was taken from (it faces south, the way he went).
-const PLINTH_C := Vector2(-321.0, -172.5)
+## The empty plinth, in the valley he was taken from (it faces south, the way he went). Its base is 38 x 34 m: at x -306 it stands clear
+## of the Falling Mountain, whose cliff foot reaches x -326 (at -321 the cliff ran through the base, the die and the cornice), and the
+## ramp comes down to weir_track's end.
+const PLINTH_C := Vector2(-306.0, -172.5)
 ## The Drowned Shrine in the Sorrow (realm_pois_west_marches.gd _shrine builds it here: keep the two the same).
 const SHRINE_C := Vector2(-311.5, -65.5)
-const PLINTH_Y := 0.2                  ## the model's z 0: the valley floor under it (its foundation is sunk 1.5 m; the ramp's foot, 2.8 m up, lands on the saddle to the south)
+const PLINTH_Y := 0.0                  ## the model's z 0: the valley floor under it (-0.8 to 2.4; its foundation is sunk 1.5 m)
+## The ramp's foot: its last plank ends 3.1 m over the model's zero, 36.6 m south of the middle. A bank of earth (levelled, easing out into
+## the slope behind) meets it, so the haul walks from the track onto the timber.
+const RAMP_FOOT := Vector3(0.0, 2.85, 41.0)
+const RAMP_BANK_R := 4.2
 const PLINTH_YAW := 0.0
 ## The haul's logs, left lying south of the ramp's foot (offset from the plinth's centre: x, z, yaw), a few kicked aside.
 ## They stop short of the Sorrow's spring (z -56), where the furrow runs into water.
-const ROLLERS := [Vector3(0.0, 41.5, 0.03), Vector3(1.5, 46.0, -0.09), Vector3(-13.0, 35.0, 0.5), Vector3(11.0, 33.0, 1.15), Vector3(-6.0, 50.0, 0.12)]
+const ROLLERS := [Vector3(0.0, 47.5, 0.03), Vector3(1.5, 52.0, -0.09), Vector3(-13.0, 35.0, 0.5), Vector3(-15.0, 28.0, 1.15), Vector3(-7.5, 51.0, 0.12)]
+
+## What fell with him: blocks round the plinth's foot, each set on the lowest ground under it (offset from its centre x, z; size; yaw,
+## pitch, roll).
+const FALLEN := [
+	[Vector2(27.1, -7.7), Vector3(3.65, 2.87, 3.14), Vector3(5.25, 0.09, 0.04)], [Vector2(24.6, -4.6), Vector3(2.29, 1.67, 2.18), Vector3(0.81, 0.21, -0.13)],
+	[Vector2(19.4, -14.0), Vector3(1.85, 0.91, 1.52), Vector3(2.9, 0.17, 0.08)], [Vector2(23.5, 3.9), Vector3(2.53, 2.25, 1.94), Vector3(5.56, 0.12, 0.0)],
+	[Vector2(-11.4, 19.0), Vector3(1.9, 1.19, 1.55), Vector3(3.16, -0.12, -0.07)], [Vector2(9.4, 23.9), Vector3(2.53, 1.47, 1.49), Vector3(3.9, -0.16, 0.17)],
+	[Vector2(-10.6, 25.6), Vector3(4.43, 2.87, 3.34), Vector3(4.24, 0.25, -0.2)]]
 
 const LOOT := {
 	"hierarch_hand": ["iron", {"grave_ash": 16, "relic_fragment": 1}],
@@ -133,6 +147,7 @@ static func reserve(space: PhysicsDirectSpaceState3D) -> void:
 	# (cut_y far above it: the site keeps the flora and the dress off and cuts nothing)
 	WorldLanes.register_site("r37w_plinth", _bx(PLINTH_C, Vector2(21.0, 19.0)), PLINTH_Y, 60.0)
 	WorldLanes.register_site("r37w_plinth_haul", Rect2(PLINTH_C.x - 9.0, PLINTH_C.y + 19.0, 18.0, 62.0), PLINTH_Y, 60.0)
+	WorldLanes.register_terrace("r37w_plinth_bank", PLINTH_C + Vector2(RAMP_FOOT.x, RAMP_FOOT.z), RAMP_BANK_R, PLINTH_Y + RAMP_FOOT.y)
 	Flora.tree_clear.append([PLINTH_C, 28.0])
 	# the Drowned Shrine's plinth in the shallows (30 Nov): it claimed no ground, so a river crossing (waterworks.gd _site_near)
 	# was laid over it. Claimed like the plinth (9 m: the 6.6 m plinth and its fallen drums): floor the plinth top (as _shrine
@@ -261,8 +276,17 @@ static func plinth(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var e1 := _g(space, c.x + ax.x * 3.4, c.y + ax.y * 3.4)
 		var b := Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), atan2(e1 - e0, 6.8))
 		Kit.place(host, "r37_roller.glb", Transform3D(b, Vector3(c.x, (e0 + e1) * 0.5 + 0.34, c.y)), {"pick": "Roller", "range_end": 200.0})
-	var lp := Vector3(PLINTH_C.x + 11.0, 0.0, PLINTH_C.y + 30.0)
-	lp.y = _g(space, lp.x, lp.z) + 1.1
-	_lore(host, "r37w_plinth", lp, lp)
+	var fk := _kit()
+	for f: Array in FALLEN:
+		var sz: Vector3 = f[1]
+		var turn: Vector3 = f[2]
+		var q: Vector2 = PLINTH_C + (f[0] as Vector2)
+		var low := _lo(space, _bx(q, Vector2.ONE * maxf(sz.x, sz.z) * 0.5))
+		var fb := Basis(Vector3.UP, turn.x) * Basis(Vector3.RIGHT, turn.y) * Basis(Vector3.FORWARD, turn.z)
+		fk.box("ruin", Vector3(q.x, low + sz.y * 0.5 - 0.3, q.y), sz, fb, true, 0.85)
+	fk.commit(host, "PlinthFallen")
+	# the Order's words on a stone beside the ramp's foot, their face to it (the south pass's marker stone; no preload: a cycle)
+	var south: Variant = load("res://core/world/realm/realm_pois_south_marches.gd")
+	south._stele(host, space, "r37w_plinth", PLINTH_C + Vector2(11.0, 30.0), PI * 0.5, 1.3)
 	host.set_meta("centre", at)
 	host.set_meta("approach", Vector3(PLINTH_C.x, _g(space, PLINTH_C.x, PLINTH_C.y + 40.0), PLINTH_C.y + 40.0))

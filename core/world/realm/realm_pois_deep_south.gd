@@ -21,6 +21,7 @@ const ARCHES := "reach_s_arches.glb"
 const SOUTHWOOD := "vista_southwood.glb"
 const BURNERS_C := Vector2(253.5, 478.5)                 ## the charcoal burners' ruin (its slot)
 const HOLLOW_C := Vector2(339.0, 526.5)                  ## the witch's hollow (its slot)
+const TRUNK_RUN := Vector2(9.0, 21.2)                    ## from the hut to the fallen trunk's far end
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 const SMOKE := preload("res://core/world/realm/vistas/beacon_smoke.gdshader")
 const CASTELLUM := "reach_s_castellum.glb"
@@ -82,6 +83,11 @@ static func reserve(root: Node) -> void:
 	WorldLanes.register_site("poi_burners_ruin", Rect2(BURNERS_C - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), bg, bg)
 	var hg := RealmLayout.ground(sp0, HOLLOW_C.x, HOLLOW_C.y)
 	WorldLanes.register_terrace("poi_witchs_hollow", HOLLOW_C, 9.0, hg)
+	# the fallen giant runs 23 m out from the hut: earth heaped under it where the land falls away (it hung 3 m up), no tree through it
+	for i in 3:
+		var tq := HOLLOW_C + TRUNK_RUN * (0.5 + 0.25 * float(i))
+		WorldLanes.register_terrace("poi_witchs_trunk_%d" % i, tq, 3.2, hg + 0.3)
+		Flora.tree_clear.append([tq, 6.0])
 	spots.clear()
 	pier_ground.clear()
 	if _skip():
@@ -104,6 +110,8 @@ static func reserve(root: Node) -> void:
 				g = minf(g, RealmLayout.ground(space, x + dx, LINE_Z + dz))
 		pier_ground[k] = g
 		Flora.tree_clear.append([Vector2(x, LINE_Z), 9.0])
+		# (claimed, nothing cut: rocks, undergrowth and wayside pieces grew through the footings)
+		WorldLanes.register_site("ds_pier_%d" % k, _bx(Vector2(x, LINE_Z), Vector2(2.2, 3.3)), g, 60.0)
 	for k in N_BAYS:
 		Flora.tree_clear.append([Vector2(BAY0 + PITCH * k, LINE_Z), 8.0])
 	print("REALM_POI deep south reserved castellum ground %.2f deck %.2f" % [cast_ground, deck_y])
@@ -192,10 +200,14 @@ static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for k in N_BAYS:
 		var x := BAY0 + PITCH * k
 		if k == BROKEN:
+			for side: float in [-1.0, 1.0]:
+				_far_stump(far_items, x, side, spring)
 			Kit.add(bays, ARCHES, "ArchLBroken", _xf(x, spring, LINE_Z), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ArchUBrokenE", _xf(x - 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ArchUBrokenW", _xf(x + 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ChanBroken", _xf(x, walk, LINE_Z), NEAR_END, true, true, batch)
+			# the span on the floor under it
+			Kit.add(bays, ARCHES, "Rubble", _xf(x, RealmLayout.ground(space, x, LINE_Z), LINE_Z), NEAR_END, true, true, batch)
 			continue
 		Kit.add(bays, ARCHES, "ArchL", _xf(x, spring, LINE_Z), NEAR_END, true, true, batch)
 		far_items.append([ARCHES, "ArchL", _xf(x, spring, LINE_Z)])
@@ -204,6 +216,13 @@ static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			far_items.append([ARCHES, "ArchU", _xf(x + dx, spring + 9.1, LINE_Z)])
 		Kit.add(bays, ARCHES, "Chan", _xf(x, walk, LINE_Z), NEAR_END, true, true, batch)
 		far_items.append([ARCHES, "Chan", _xf(x, walk, LINE_Z)])
+	# the east end is a broken one: half a span past the last pier, its fallen stone below (it stopped in a sawn face)
+	var east := BAY0 + PITCH * N_BAYS
+	Kit.add(bays, ARCHES, "ArchLStump", _xf(east, spring, LINE_Z), NEAR_END, true, true, batch)
+	Kit.add(bays, ARCHES, "ArchUBrokenE", _xf(east - 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
+	Kit.add(bays, ARCHES, "ChanStump", _xf(east, walk, LINE_Z), NEAR_END, true, true, batch)
+	Kit.add(bays, ARCHES, "Rubble", _xf(east + 3.0, RealmLayout.ground(space, east + 3.0, LINE_Z), LINE_Z), NEAR_END, true, true, batch)
+	_far_stump(far_items, east, -1.0, spring)
 	var draws := Kit.merge(bays, batch, 36.0, NEAR_END)
 	print("REALM_POI deep south: the arches in %d draws (%d pieces merged)" % [draws, batch.size()])
 	var far := Kit.far_merged(far_items)
@@ -216,6 +235,15 @@ static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	P._perch(host, Vector3(BAY0 + PITCH * 9.5, walk + 0.6, LINE_Z), Vector3(1.0, 0.0, 0.0), 24.0)
 	P._perch(host, Vector3(BAY0 + PITCH * 4.5, walk + 0.6, LINE_Z + 1.4), Vector3(0.0, 0.0, 1.0), 24.0)
 	host.set_meta("deck_y", walk)
+
+
+## What stands of a broken bay at one pier, for the far silhouette (`x` the bay's middle, `side` -1 the pier to its west, 1 east):
+## the haunch, the upper stub and the channel's ragged end, as plain boxes.
+static func _far_stump(items: Array, x: float, side: float, spring: float) -> void:
+	for b: Array in [[4.8, 3.75, Vector3(2.4, 7.5, 5.0)], [5.4, 10.25, Vector3(1.2, 5.5, 4.6)], [5.0, SPRING_TO_WALK, Vector3(2.0, 2.0, 4.6)]]:
+		var size: Vector3 = b[2]
+		var hull := FarDetail.hull(AABB(size * -0.5, size), 0.0, Color(0.5, 0.49, 0.45))
+		items.append([null, hull, _xf(x + side * float(b[0]), spring + float(b[1]), LINE_Z)])
 
 
 static func _castellum(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
@@ -231,7 +259,8 @@ static func _castellum(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var far := Kit.far_merged([[CASTELLUM, "Tower", xf]])
 	FarDetail.register(tw, far, Transform3D.IDENTITY, 190.0, null, false)
 	P._grapple(host, Vector3(CAST_C.x + 5.0, deck_y + 4.2, CAST_C.y), Vector3(CAST_C.x + 4.3, deck_y + 0.1, CAST_C.y), 28.0)
-	P._perch(host, Vector3(CAST_C.x, deck_y + 4.4, CAST_C.y - 3.0), Vector3(0.0, 0.0, -1.0), 26.0)
+	# (on the channel's parapet by the tower's east door: the tower's own masonry is solid up to its roof)
+	P._perch(host, Vector3(CAST_C.x + 7.0, deck_y + 0.6, CAST_C.y), Vector3(1.0, 0.0, 0.0), 26.0)
 	_chest(host, "arches_cistern", Vector3(CAST_C.x - 1.8, deck_y + 0.02, CAST_C.y + 1.6), 0.6)
 	spots["castellum_floor"] = base_y
 
@@ -255,6 +284,24 @@ static func _sw_mat(set_name: String) -> Material:
 		m.normal_scale = 0.5
 	_sw_mats[set_name] = m
 	return m
+
+
+## The burned hut's four charred corner posts (vista_southwood.py hut(): 4.6 x 3.6 m between them), solid.
+static func _hut_posts(host: Node3D, xf: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "HutPosts"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	host.add_child(body)
+	body.global_transform = xf
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(0.24, 1.6, 0.24)
+	for sx: float in [-2.3, 2.3]:
+		for sz: float in [-1.8, 1.8]:
+			var cs := CollisionShape3D.new()
+			cs.shape = sh
+			cs.position = Vector3(sx, 0.75, sz)
+			body.add_child(cs)
 
 
 static func _sw_place(host: Node3D, piece: String, xf: Transform3D) -> Node3D:
@@ -284,7 +331,10 @@ static func _southwood(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void
 		var q: Vector2 = BURNERS_C + (sp[0] as Vector2)
 		var y := RealmLayout.ground(space, q.x, q.y)
 		var piece: String = sp[1]
-		_sw_place(b, piece, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(q.x, y - (0.15 if piece == "Clamp" else 0.05), q.y)))
+		var pxf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(q.x, y - (0.15 if piece == "Clamp" else 0.05), q.y))
+		_sw_place(b, piece, pxf)
+		if piece == "Hut":
+			_hut_posts(b, pxf)          # (the model's own collision is the chimney alone)
 		if piece == "Clamp":
 			var mi := MeshInstance3D.new()
 			mi.name = "ClampSmoke"

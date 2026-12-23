@@ -41,6 +41,9 @@ const WALL_Z0 := -184.5
 const WALL_Z1 := 346.5
 const WALL_VIS := Vector2(0.0, 130.0)      ## the detail meshes fade out here (FarDetail.register: the far silhouette takes over)
 const FAR_END := 130.0
+## The broken end's two heaps of fallen blocks: [part, middle in the stub's frame, reach] (r37_wall.py breach_stub)
+const STUB_HEAPS := [["BreachHeapOut", Vector3(3.4, 0.0, 3.1), 2.2], ["BreachHeapIn", Vector3(3.0, 0.0, -2.7), 1.5]]
+const SLUICE_HALF := 4.5                   ## half the sluice's length (its walls stand 1.1 m over its zero, its bed at 0.1)
 const POI_IDS := ["r37s_hut", "r37s_oak", "r37s_well", "r37s_gate_w", "r37s_gate_e"]
 
 ## id -> {title, line, region, half}
@@ -51,6 +54,10 @@ const POIS := {
 	"r37s_gate_w": {"title": "The West March Gate", "line": "the Order's wall, and the road through it", "region": "road", "half": Vector2(11.0, 6.0)},
 	"r37s_gate_e": {"title": "The East March Gate", "line": "the Order's wall, and the road through it", "region": "road", "half": Vector2(11.0, 6.0)},
 }
+
+const FALL_TH := PI * 0.5                  ## where the Well's waterfall comes down (east)
+const CAVE_S := Vector3(0.72, 0.72, 0.45)  ## the cave mouth's scale: its jambs stand on the landing, its throat ends at the pit's wall
+const CAVE_THROAT := 3.2                   ## the mouth's dark end, this far behind its middle at full size (r37_south_well.py ZB)
 
 ## id -> offset (xz) of the side a visitor comes from
 const APPROACH := {"r37s_oak": Vector2(0.0, -20.0), "r37s_hut": Vector2(0.0, -20.0), "r37s_well": Vector2(-30.0, -12.0),
@@ -108,7 +115,11 @@ static func reserve(root: Node) -> void:
 		fq = fold_pref
 	var fy := _ground_med(space, fq)
 	spots["r37s_fold"] = {"at": Vector3(fq.x, fy, fq.y), "yaw": 0.0, "rect": Rect2(fq - Vector2(9, 9), Vector2(18, 18))}
-	var hut_pref := fq + Vector2(14.0, -2.0)     # the hut on the fold's east side, away from the abbey
+	# the fold's ring claimed (the land left as it is) before the hut looks for its ground: unclaimed, the hut stood across the fold's east
+	# wall, and trees and wayside props could grow in the pen
+	WorldLanes.register_zone("poi_r37s_fold", fq, 9.0, fy, 60.0)
+	Flora.tree_clear.append([fq, 10.0])
+	var hut_pref := fq + Vector2(16.5, -2.0)     # the hut on the fold's east side, away from the abbey
 	var hq := LK.search_spot(space, hut_pref, 26.0, Vector2(5.5, 5.0), 1.5, 1.6, [], 2.0, func(q: Vector2) -> bool: return off_abbey.call(q, Vector2(5.5, 5.0)))
 	if hq == Vector2.INF:
 		hq = hut_pref
@@ -129,7 +140,12 @@ static func reserve(root: Node) -> void:
 		var half: Vector2 = pair[3]
 		var r2 := Rect2(q - half, half * 2.0)
 		var y2 := _ground_med(space, q)
-		WorldLanes.register_site("poi_r37s_well_" + String(pair[0]), r2, y2 + 0.05, y2)
+		# (the sluice's ground is only claimed: a level pad cut there left the channel's upstream end a bare wall 2.7 m high)
+		WorldLanes.register_site("poi_r37s_well_" + String(pair[0]), r2, y2 + 0.05, 60.0 if pair[0] == "spill" else y2)
+	# where the sluice's water comes from: a bank of earth over its upstream end, level with its walls
+	var sl := _sluice(space, wc, _rim_y(space, wc))
+	var head: Vector3 = sl.centre + sl.out * (SLUICE_HALF + 2.4)
+	WorldLanes.register_terrace("r37s_well_spring", Vector2(head.x, head.z), 3.0, head.y + 1.15)
 	spots["r37s_well"] = {"at": Vector3(wc.x, _ground_med(space, wc), wc.y), "yaw": 0.0, "rect": Rect2(wc - Vector2(26, 26), Vector2(52, 52))}
 	# --- the wall: two lanes keep the flora and the props off the line
 	for side in [-1, 1]:
@@ -150,8 +166,10 @@ static func reserve(root: Node) -> void:
 		var gy := RealmLayout.ground(space, gc.x, gc.y) - 0.15
 		WorldLanes.register_site("r37s_gate_road_%d" % gside, grc, gy, gy)
 	if Pilot.on():         # Weirford's face of the wall: the ground of its stair and of its lean-to is clear of trees
-		Flora.tree_clear.append([Vector2(-240.5, 60.0), 11.0])
-		Flora.tree_clear.append([Vector2(-237.0, 104.0), 8.0])
+		for tc: Array in Parts.TOWN_CLEAR:
+			Flora.tree_clear.append(tc)
+	for wl: Array in [RealmMarch.WALL_WEST, RealmMarch.WALL_EAST]:          # and the towers that end the wall in the north
+		Flora.tree_clear.append([wl[0] as Vector2, 9.0])
 	print("REALM_POI r37 south reserved %s" % [spots.keys()])
 
 
@@ -428,7 +446,7 @@ static func _wall_side(wh: Node3D, space: PhysicsDirectSpaceState3D, side: int, 
 	var n_seg := 0
 	for f: Dictionary in feats:
 		var lo := float(f.u) - float(f.half)
-		if lo < cur - 0.6:
+		if lo < cur - 0.6 and cur > 0.0:                    # (at u 0 the first tower's near half lies before the line's start)
 			continue
 		n_seg += _fill(wh, space, shapes, line, side, cur, lo, rng)
 		var c := _at(line, float(f.u))
@@ -482,6 +500,19 @@ static func _span(space: PhysicsDirectSpaceState3D, p: Vector2, r: float) -> Vec
 	return Vector2(lo, hi)
 
 
+## A heap's frame on the land round q, turned by `yaw`: tilted with the slope and let down until no part of its rim (radius r) hangs.
+static func _lay(space: PhysicsDirectSpaceState3D, q: Vector2, yaw: float, r: float) -> Transform3D:
+	var e := r * 0.7
+	var n := Vector3(RealmLayout.ground(space, q.x - e, q.y) - RealmLayout.ground(space, q.x + e, q.y), 2.0 * e,
+		RealmLayout.ground(space, q.x, q.y - e) - RealmLayout.ground(space, q.x, q.y + e)).normalized()
+	var o := RealmLayout.ground(space, q.x, q.y)
+	var low := 0.0
+	for i in 8:
+		var p := Vector2.from_angle(TAU * float(i) / 8.0) * r
+		low = minf(low, RealmLayout.ground(space, q.x + p.x, q.y + p.y) - (o - (n.x * p.x + n.z * p.y) / n.y))
+	return Transform3D(Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw), Vector3(q.x, o + maxf(low, -0.8) - 0.1, q.y))
+
+
 ## One plain segment a -> b (yaw puts local +Z on the outer face), scaled to fit.
 static func _put_seg(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, a: Vector2, b: Vector2, yaw: float, rng: RandomNumberGenerator) -> void:
 	var sl := a.distance_to(b)
@@ -498,7 +529,7 @@ static func _put_seg(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array
 	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sx, k, k)), Vector3(mid.x, by, mid.y))
 	Kit.put(wh, Kit.WALL, part, xf, WALL_VIS, true, "Seg_%d_%d" % [int(mid.x), int(mid.y)])
 	_far(wh, Kit.WALL, "WallFar", xf)
-	shapes.append_array(Parts.seg_shapes(mid, by, yaw, sl, k))
+	shapes.append_array(Parts.seg_shapes(mid, by, yaw, sl, k, part))
 	if stair:
 		Parts.town_stair(wh, shapes, mid, by, yaw, k, WALL_VIS)
 	elif Parts.wants_shed(side, mid, sl):
@@ -530,8 +561,13 @@ static func _fill(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 	return made
 
 
+## A tower stands on the lowest ground under it, unless the hill at its door (the inner face, local -Z, the sill 2.9 m up a flight of steps)
+## would bury that: then it stands higher, the ground 1.4 m up the steps, and its footing (4.1 m deep) reaches down the low side.
 static func _tower(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, c: Vector2, yaw: float, ruin: bool) -> void:
 	var by := _base_y(space, c + Vector2(0.0, -3.6), c + Vector2(0.0, 3.6))
+	var k := Pilot.wall_k(-1 if c.x < 0.0 else 1, c.y)
+	var door := c - Vector2(sin(yaw), cos(yaw)) * 6.2 * k
+	by = clampf(RealmLayout.ground(space, door.x, door.y) - 1.4 * k, by, by + 3.9 * k)
 	Parts.tower(wh, shapes, c, yaw, by, ruin, WALL_VIS, FAR_END)
 
 
@@ -571,19 +607,49 @@ static func _stub(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 	var mirror: bool = (toward > 0) != (side < 0)
 	# (22 Nov, flicker) a stub is as thick as the segment beside it, so their faces shared the wall's planes where they overlap at
 	# the joint and fought (zz/flicker_scan.tscn: Seg_* <> Stub_* all along the March Wall): the stub stands ~1 cm proud of each face
-	var sc := Vector3(-1.0 if mirror else 1.0, 1.004, 1.012)
-	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), Vector3(c.x, by, c.y))
-	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, true, "Stub_%d_%d" % [int(c.x), int(c.y)]))   # (its broken top over the boxes)
-	shapes.append_array(Parts.stub_shapes(xf, by, Basis(Vector3.UP, yaw)))
+	# its wall end runs 0.4 m into the length beside it: at a bend the two meet at an angle and a slit stood open at the outer face
+	var sc := Vector3(-1.0625 if mirror else 1.0625, 1.004, 1.012)
+	var rb := Basis(Vector3.UP, yaw)
+	var bs := rb * Basis.from_scale(sc)
+	var xf := Transform3D(bs, Vector3(c.x, by, c.y) - bs.x.normalized() * 0.2)
+	var nm := "Stub_%d_%d" % [int(c.x), int(c.y)]
+	# the fallen blocks at its foot are modelled on a level floor: where the land falls away under them each heap is laid on its own ground
+	var level := true
+	for hp: Array in STUB_HEAPS:
+		var h: Vector3 = xf * (hp[1] as Vector3)
+		var gs := _span(space, Vector2(h.x, h.z), 2.0)
+		level = level and gs.x > by - 0.3 and gs.y < by + 0.6
+	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "BreachStub" if level else "BreachStubBare", xf, WALL_VIS, true, nm))   # (its broken top over the boxes)
+	if not level:
+		for hp: Array in STUB_HEAPS:
+			var h: Vector3 = xf * (hp[1] as Vector3)
+			var lx := _lay(space, Vector2(h.x, h.z), yaw, float(hp[2]))
+			lx.basis = lx.basis * Basis.from_scale(sc)
+			PropSolids.trimesh(Kit.put(wh, Kit.WALL, String(hp[0]), lx.translated_local(-(hp[1] as Vector3)), WALL_VIS, false, nm + String(hp[0])))
+	shapes.append_array(Parts.stub_shapes(xf, by, rb))
 
 
 static func _breach(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, line: Dictionary, side: int, u: float, rng: RandomNumberGenerator) -> void:
 	_stub(wh, space, shapes, line, side, u - 10.2, 1)
 	_stub(wh, space, shapes, line, side, u + 10.2, -1)
-	# the rubble the wall left in the gap: low enough to climb over, never walked into (its own triangles: PropSolids.trimesh)
+	# the rubble the wall left in the gap: low enough to climb over, never walked into (its own triangles: PropSolids.trimesh). Where a way
+	# goes through it lies against one broken end, clear of the ruts (it lay on the crossing itself, 1.7 m high)
 	var c := _at(line, u)
-	var gy := _span(space, c, 2.0).x
-	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(c.x, gy - 0.1, c.y)), WALL_VIS, false, "Rubble_%d_%d" % [side, int(c.y)]))
+	var yaw := rng.randf() * TAU
+	var s := 1.0
+	if RealmLayout.path_dist(c) < 5.0:
+		s = 0.8
+		var best := 0.0
+		for off: float in [5.6, -5.6, 6.8, -6.8]:
+			var q := _at(line, u + off)
+			var d := RealmLayout.path_dist(q)
+			if d > best + 0.8:
+				best = d
+				c = q
+		if best < 4.4:
+			return
+	var xf := _lay(space, c, yaw, 3.4 * s)
+	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(xf.basis * Basis.from_scale(Vector3.ONE * s), xf.origin), WALL_VIS, false, "Rubble_%d_%d" % [side, int(_at(line, u).y)]))
 
 
 ## The long fall: a stub at each end, between them heaps of rubble and low fallen lengths, solid but spaced: nothing bars the way.
@@ -602,7 +668,8 @@ static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 		var sy := rng.randf_range(0.7, 1.1)
 		var gs := _span(space, q, 2.0 * sc)                     # a heap sits on its low side; on a drop it is not laid at all
 		if gs.y - gs.x < 1.6:
-			PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, yaw_r) * Basis.from_scale(Vector3(sc, sc * sy, sc)), Vector3(q.x, gs.x - 0.12, q.y)), WALL_VIS, false, "Fall_%d_%d" % [side, k]))
+			var hx := _lay(space, q, yaw_r, 3.4 * sc)
+			PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(hx.basis * Basis.from_scale(Vector3(sc, sc * sy, sc)), hx.origin), WALL_VIS, false, "Fall_%d_%d" % [side, k]))
 		# every third heap has a length of the wall lying in it, low (climbed over, not walked into: Luke, 1 Dec)
 		if k % 3 == 1:
 			var pa := _at(line, u - 4.0)
@@ -667,8 +734,10 @@ static func _hut(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var yaw := -a + PI * 0.5
 		var part := "FoldWallB" if (i == 3 or i == 8) else "FoldWall"
 		var xf := Transform3D(Basis(Vector3.UP, yaw), p)
-		Kit.put(h, Kit.HUT, part, xf, Vector2(0.0, 110.0), true, "Fold_%d" % i)
-		if part == "FoldWall":
+		var wm := Kit.put(h, Kit.HUT, part, xf, Vector2(0.0, 110.0), true, "Fold_%d" % i)
+		if part == "FoldWallB":
+			PropSolids.trimesh(wm)                       # (slumped to 0.8 m, its stones out on both sides: its own triangles)
+		else:
 			shapes.append([Kit.box(Vector3(4.0, 3.0, 0.8)), Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, 0.4, 0))])
 	Kit.body(h, "FoldBody", shapes)
 	# inside: hurdles leaned along a pen, a trough, a rack, the shearing bench; a bell on its post at the gate
@@ -680,10 +749,10 @@ static func _hut(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var q: Vector2 = it[1]
 		var gp := Vector3(fo.x + q.x, 0.0, fo.z + q.y)
 		gp.y = RealmLayout.ground(space, gp.x, gp.z)
-		Kit.put(h, Kit.HUT, String(it[0]), Transform3D(Basis(Vector3.UP, float(it[2])), gp), Vector2(0.0, 80.0), false, "Fold" + String(it[0]))
+		PropSolids.trimesh(Kit.put(h, Kit.HUT, String(it[0]), Transform3D(Basis(Vector3.UP, float(it[2])), gp), Vector2(0.0, 80.0), false, "Fold" + String(it[0])), "TrimeshSolid", null, Layers.PROPS)
 	var bp := Vector3(fo.x + 1.2, 0.0, fo.z - r - 0.9)
 	bp.y = RealmLayout.ground(space, bp.x, bp.z)
-	Kit.put(h, Kit.HUT, "BellPost", Transform3D(Basis(Vector3.UP, 0.3), bp), Vector2(0.0, 80.0), false, "BellPost")
+	PropSolids.trimesh(Kit.put(h, Kit.HUT, "BellPost", Transform3D(Basis(Vector3.UP, 0.3), bp), Vector2(0.0, 80.0), false, "BellPost"), "TrimeshSolid", null, Layers.PROPS)
 	_chest(h, "r37s_fold", Vector3(ho.x + 3.4, RealmLayout.ground(space, ho.x + 3.4, ho.z - 3.6) + 0.02, ho.z - 3.6), 0.4)
 	_stele(h, space, "poi_r37s_fold", Vector2(fo.x - 2.0, fo.z - r - 2.3), PI, 1.1)
 	_stele(h, space, "poi_r37s_hut", Vector2(ho.x - 3.4, ho.z + 3.6), PI * 0.7, 0.9)
@@ -706,7 +775,7 @@ static func _oak(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	_far(h, Kit.OAK, "OakFar", xf, 120.0, true)
 	OakHollowGlow.build(h, xf)
 	var shapes: Array = []
-	for part: String in ["TrunkCol", "StairCol", "RailCol", "LimbCol", "DeckCol"]:
+	for part: String in ["TrunkCol", "StairCol", "RailCol", "LimbCol", "DeckCol", "Roots"]:       # (the roots as drawn: walked through before)
 		var sh := Kit.trimesh(Kit.OAK, part)
 		if sh != null:
 			shapes.append([sh, xf])
@@ -721,10 +790,11 @@ static func _oak(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var inward := (Vector2(at.x, at.z) - Vector2(tip.x, tip.z)).normalized()
 		var drop := tip.y - RealmLayout.ground(space, tip.x, tip.z)
 		P._perch(h, tip + Vector3.UP * 0.2, Vector3(-inward.x, 0.0, -inward.y), drop)
-	# a chest on the last limb's walk, a few metres in from its tip
+	# a chest on the last limb's walk, a few metres in from its tip, its front to whoever comes out from the trunk. The sixth walk point
+	# from the tip is the one clear of the limb's own branches (measured against the Limbs mesh: the third had one through the lid)
 	var lw: Array = (limbs[limbs.size() - 1] as Dictionary).walk
-	var cw: Array = lw[maxi(lw.size() - 3, 0)]
-	_chest(h, "r37s_oak_limb", xf * Vector3(float(cw[0]), float(cw[1]) + 0.02, float(cw[2])), float(s.yaw))
+	var cw: Array = lw[maxi(lw.size() - 6, 0)]
+	_chest(h, "r37s_oak_limb", xf * Vector3(float(cw[0]), float(cw[1]) + 0.02, float(cw[2])), float(s.yaw) + PI)
 	# the crown deck: the top of the stair, where the secret is (site_south_marches.gd)
 	var st: Dictionary = Data.OAK_STAIR
 	var a_end: float = float(st.a_end)
@@ -795,15 +865,27 @@ static func _wall_r(space: PhysicsDirectSpaceState3D, c: Vector2, a: float, y: f
 	return crest_r
 
 
+## The Well's rim: the mean of a ring just outside it.
+static func _rim_y(space: PhysicsDirectSpaceState3D, wc: Vector2) -> float:
+	var y := 0.0
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		y += RealmLayout.ground(space, wc.x + sin(a) * (RealmLayout.WELL_R + 3.0), wc.y + cos(a) * (RealmLayout.WELL_R + 3.0))
+	return y / 12.0
+
+
+## The sluice on the east rim: {centre (its zero), out (away from the pit), lip_r (where the water leaves it)}.
+static func _sluice(space: PhysicsDirectSpaceState3D, wc: Vector2, rim_y: float) -> Dictionary:
+	var out := Vector3(sin(FALL_TH), 0.0, cos(FALL_TH))
+	var lip_r := _wall_r(space, wc, FALL_TH, rim_y - 0.4, RealmLayout.WELL_R + 16.0) + 0.9
+	return {"centre": Vector3(wc.x + out.x * (lip_r + 4.2), rim_y - 0.3, wc.y + out.z * (lip_r + 4.2)), "out": out, "lip_r": lip_r}
+
+
 static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var wc := RealmLayout.WELL_C
 	var R := RealmLayout.WELL_R
 	# the rim's height (a ring just outside) and the floor (the middle)
-	var rim_y := 0.0
-	for i in 12:
-		var a := TAU * float(i) / 12.0
-		rim_y += RealmLayout.ground(space, wc.x + sin(a) * (R + 3.0), wc.y + cos(a) * (R + 3.0))
-	rim_y /= 12.0
+	var rim_y := _rim_y(space, wc)
 	var floor_y := RealmLayout.ground(space, wc.x, wc.y)
 	var depth := rim_y - floor_y
 	var h := _poi(host, "r37s_well", Vector3(wc.x, rim_y, wc.y), R + 10.0)
@@ -813,36 +895,39 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		print("R37S well: the pit is not there yet (rim %.1f, floor %.1f): no ledge built" % [rim_y, floor_y])
 		return
 	var r_max := R + 16.0
-	# the path: linear in angle from the rim to the landing at the cave
+	# the path: linear in angle from the rim to the near edge of the landing at the cave
 	var th0 := -1.8
 	var th_cave := th0 + 7.0
 	var land_y := RealmLayout.WELL_POOL_Y + 1.0
+	var r_land := clampf(_wall_r(space, wc, th_cave, land_y + 2.0, r_max) - 3.6, 5.0, 9.8)
 	var n_slab := 0
-	var sweep := th_cave - th0
+	var th_end := th_cave - 3.1 / r_land
+	var sweep := th_end - th0
 	var th := th0
 	var shapes: Array = []
 	var landing_every := 9
 	var k := 0
-	var fall_th := PI * 0.5                              # where the waterfall comes down (east)
+	var fall_th := FALL_TH
 	var listener := Vector3.INF
-	while th < th_cave - 0.001 and k < 80:
+	while th < th_end - 0.001 and k < 80:
 		var y := lerpf(rim_y - 0.15, land_y, (th - th0) / sweep)
 		var rw := _wall_r(space, wc, th, y, r_max)
-		var rc := rw - 1.45
+		var rc := rw - 1.45 - 1.3 * smoothstep(th_end - 0.9, th_end, th)      # the last slabs swing in from the wall, past the cave's jamb
 		var dth := 2.7 / maxf(rc, 4.0)
-		var y_mid := lerpf(rim_y - 0.15, land_y, (th + dth * 0.5 - th0) / sweep)
 		var radial := Vector3(sin(th + dth * 0.5), 0.0, cos(th + dth * 0.5))
 		var tangent := Vector3(cos(th + dth * 0.5), 0.0, -sin(th + dth * 0.5))
-		var y_next := lerpf(rim_y - 0.15, land_y, (th + dth - th0) / sweep)
-		var slope := (y_mid - y_next) / (2.7)
-		var zv := (tangent - Vector3.UP * (slope * 1.0 + 0.0)).normalized()
+		var y_next := lerpf(rim_y - 0.15, land_y, minf((th + dth - th0) / sweep, 1.0))
+		var y_mid := (y + y_next) * 0.5
+		# the slab falls as much as the path does over its own length, so the next begins where it ends (it fell half as much: every joint
+		# was a sill, three of them too high to walk back up)
+		var zv := (tangent - Vector3.UP * ((y - y_next) / 2.7)).normalized()
 		var xv := -radial
 		var yv := zv.cross(xv).normalized()
 		var bs := Basis(xv, yv, zv).orthonormalized()
 		var pos := Vector3(wc.x + radial.x * rc, y_mid, wc.y + radial.z * rc)
 		var cross_fall := absf(wrapf(th + dth * 0.5 - fall_th, -PI, PI)) < 0.22
 		var is_landing := (k % landing_every == landing_every - 1) or cross_fall and listener == Vector3.INF
-		if is_landing and th + dth < th_cave - 0.4:
+		if is_landing and th + dth < th_end:
 			Kit.put(h, Kit.WELL, "LedgeLanding", Transform3D(bs, pos), Vector2(0.0, 150.0), true, "Landing_%d" % k)
 			shapes.append([Kit.box(Vector3(4.4, 0.7, 4.2)), Transform3D(bs, pos - bs.y * 0.3)])
 			if cross_fall and listener == Vector3.INF:
@@ -850,7 +935,8 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 				well["listener"] = pos
 				well["listener_basis"] = bs
 		else:
-			Kit.put(h, Kit.WELL, "LedgeSlab" if k % 2 == 0 else "LedgeSlabOpen", Transform3D(bs, pos), Vector2(0.0, 150.0), true, "Slab_%d" % k)
+			# (no kerb on the slabs that come onto the landing: it would stand across the way)
+			Kit.put(h, Kit.WELL, "LedgeSlab" if k % 2 == 0 and th < th_end - 0.45 else "LedgeSlabOpen", Transform3D(bs, pos), Vector2(0.0, 150.0), true, "Slab_%d" % k)
 			shapes.append([Kit.box(Vector3(2.7, 0.6, 3.1)), Transform3D(bs, pos - bs.y * 0.28)])
 		if k % 2 == 1:
 			var gnd := RealmLayout.ground(space, pos.x, pos.z)
@@ -860,8 +946,6 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		th += dth * 0.96
 		k += 1
 	# the landing and the cave: where the ledge ends, the floor the Answerer keeps
-	var rl := _wall_r(space, wc, th_cave, land_y + 2.0, r_max)
-	var r_land := clampf(rl - 3.6, 5.0, 9.8)
 	var lr := Vector3(sin(th_cave), 0.0, cos(th_cave))
 	var lt := Vector3(cos(th_cave), 0.0, -sin(th_cave))
 	var land_pos := Vector3(wc.x + lr.x * r_land, land_y, wc.y + lr.z * r_land)
@@ -871,10 +955,13 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for po: Vector2 in [Vector2(-2.6, -2.4), Vector2(2.4, -2.5), Vector2(-2.5, 2.3), Vector2(2.6, 2.4)]:
 		var pp := land_pos + lb * Vector3(po.x, -3.2, po.y)
 		Kit.put(h, Kit.WELL, "Pier", Transform3D(Basis(Vector3.UP, 0.0), Vector3(pp.x, land_y - 4.9, pp.z)), Vector2(0.0, 100.0), false, "Pier")
-	var cave_pos := Vector3(wc.x + lr.x * (rl + 0.7), land_y - 0.05, wc.y + lr.z * (rl + 0.7))
-	var cb := Basis(Vector3(-cos(th_cave), 0.0, sin(th_cave)), Vector3.UP, -lr).orthonormalized()
-	Kit.put(h, Kit.WELL, "CaveMouth", Transform3D(cb, cave_pos), Vector2(0.0, 150.0), true, "CaveMouth")
-	_chest(h, "r37s_well_landing", land_pos + lb * Vector3(0.0, 0.05, 1.8), th_cave)       # the landing's top is 0.05 over its origin
+	# the mouth: the arch's front (the model's -z) to the pit, leaning 7 degrees back with the wall, its throat ending just inside the rock
+	# at the landing's height: the pit's wall must not stand in the opening
+	var cb := Basis(lt, Vector3.UP, lr) * Basis(Vector3.RIGHT, 0.12)
+	var cr := _wall_r(space, wc, th_cave, land_y, r_max) + 0.1 - CAVE_THROAT * CAVE_S.z
+	var cave_pos := Vector3(wc.x + lr.x * cr, land_y, wc.y + lr.z * cr)
+	PropSolids.trimesh(Kit.put(h, Kit.WELL, "CaveMouth", Transform3D(cb * Basis.from_scale(CAVE_S), cave_pos), Vector2(0.0, 150.0), true, "CaveMouth"))
+	_chest(h, "r37s_well_landing", land_pos + lb * Vector3(0.0, 0.05, 1.8), th_cave - PI * 0.5)       # the landing's top is 0.05 over its origin; its front to the way down
 	Kit.body(h, "LedgeBody", shapes)
 	well["landing"] = land_pos
 	well["cave"] = cave_pos
@@ -922,16 +1009,30 @@ static func _echo_stone(h: Node3D, space: PhysicsDirectSpaceState3D, wc: Vector2
 static func _spillway_and_fall(h: Node3D, space: PhysicsDirectSpaceState3D, wc: Vector2, R: float, rim_y: float, floor_y: float, r_max: float, th: float) -> void:
 	var radial := Vector3(sin(th), 0.0, cos(th))
 	var tangent := Vector3(cos(th), 0.0, -sin(th))
-	var rw := _wall_r(space, wc, th, rim_y - 0.4, r_max)
-	var lip_r := rw + 0.9
-	var sp_y := RealmLayout.ground(space, wc.x + radial.x * (lip_r + 4.0), wc.y + radial.z * (lip_r + 4.0))
-	sp_y = maxf(sp_y, rim_y) - 0.3
-	var centre := Vector3(wc.x + radial.x * (lip_r + 4.2), sp_y, wc.y + radial.z * (lip_r + 4.2))
+	var sl := _sluice(space, wc, rim_y)
+	var lip_r: float = sl.lip_r
+	var centre: Vector3 = sl.centre
+	var sp_y := centre.y
 	# the sluice flows toward the pit: kit +Z is downstream
 	var b := Basis(-tangent, Vector3.UP, -radial).orthonormalized()
 	Kit.put(h, Kit.WELL, "Spillway", Transform3D(b, centre), Vector2(0.0, 150.0), true, "Spillway")
 	var wsh := Kit.box(Vector3(1.0, 1.4, 9.0))
 	Kit.body(h, "SpillBody", [[wsh, Transform3D(b, centre + b.x * 2.0 + Vector3(0, 0.3, 0))], [wsh, Transform3D(b, centre - b.x * 2.0 + Vector3(0, 0.3, 0))]])
+	# the water in it, from the spring's bank to the lip (the fall's own look, running slower)
+	var run := MeshInstance3D.new()
+	run.name = "SluiceWater"
+	var rp := PlaneMesh.new()
+	rp.size = Vector2(3.0, SLUICE_HALF * 2.0 - 0.4)
+	run.mesh = rp
+	var rm := ShaderMaterial.new()
+	rm.shader = FALL_SHADER
+	rm.set_shader_parameter(&"fall_len", rp.size.y)
+	rm.set_shader_parameter(&"speed", 2.2)
+	run.material_override = rm
+	run.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	run.visibility_range_end = 90.0
+	h.add_child(run)
+	run.global_transform = Transform3D(b, centre + Vector3.UP * 0.2)
 	# the sheet: samples down the pit wall from the lip to just above the pool, hugging the wall
 	var lip := Vector3(wc.x + radial.x * lip_r, sp_y + 0.05, wc.y + radial.z * lip_r)
 	var foot_y := RealmLayout.WELL_POOL_Y + 0.3

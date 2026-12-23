@@ -26,7 +26,8 @@ extends RefCounted
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
-const PropModels := preload("res://core/world/realm/prop_models.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const SiteProps := preload("res://core/world/realm/site_props.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Texts := preload("res://core/world/realm/explore/explore_texts.gd")
 const SecretsKit := preload("res://core/life/secrets/kit.gd")
@@ -334,17 +335,31 @@ static func _glb(d: Dictionary, file: String, x: float, z: float, yaw_add := 0.0
 	var pxf := Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt)).scaled(Vector3.ONE * s), p + Vector3.DOWN * 0.04)
 	L.prop(file, pxf, false)
 	if solid:
-		var sz := PropModels.size_of(file) * s
-		LK.col_box(L.k, p + Vector3.UP * sz.y * 0.5, sz * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
+		prop_solid(L.k, file, pxf)
 	return p
 
 
-## A kit box standing on the site's local plane: centre local (x, z), `y0` metres over the site's base height.
-static func _box(d: Dictionary, key: String, x: float, y0: float, z: float, size: Vector3, yaw_add := 0.0, solid := true) -> void:
+## The collision of a modelled prop (art/models/props) placed at `xf`, into kit `k`: its own -colonly pieces (a tent's slope, a tripod's
+## legs), else its drawn box, 0.85 of its footprint, about the box's own middle (a brace or a bracket puts that off the pivot).
+static func prop_solid(k: OssKit, file: String, xf: Transform3D) -> void:
+	var own := false
+	for c: Array in PropSolids._colonly(file):
+		if c[0] is ConcavePolygonShape3D:
+			own = true
+			var cx: Transform3D = xf * (c[1] as Transform3D)
+			for v: Vector3 in (c[0] as ConcavePolygonShape3D).get_faces():
+				k.col_faces.append(cx * v)
+	if not own:
+		var box := PropSolids.box_of(SiteProps.parts(file))
+		LK.col_box(k, xf * box.get_center(), box.size * xf.basis.get_scale() * Vector3(0.85, 1.0, 0.85), xf.basis.orthonormalized())
+
+
+## A kit box standing on the site's local plane: centre local (x, z), `y0` metres over the site's base height (`into`: a kit of its own).
+static func _box(d: Dictionary, key: String, x: float, y0: float, z: float, size: Vector3, yaw_add := 0.0, solid := true, into: OssKit = null) -> void:
 	var L: RefCounted = d.L
 	var at: Vector3 = d.at
 	var w := at + Basis(Vector3.UP, float(d.yaw)) * Vector3(x, 0.0, z)
-	var k: OssKit = L.k
+	var k: OssKit = L.k if into == null else into
 	k.box(key, Vector3(w.x, at.y + y0 + size.y * 0.5, w.z), size, Basis(Vector3.UP, float(d.yaw) + yaw_add), solid, 1.0)
 
 
@@ -588,11 +603,21 @@ static func _barrow(d: Dictionary) -> void:
 	var L: RefCounted = d.L
 	var host: Node3D = d.host
 	L.rubble(L.p, _p(d, 0.0, -3.5), 5.4, 36, "lore_moss", false)
-	_box(d, "lore_moss", 0.0, 0.0, -4.0, Vector3(7.0, 2.2, 6.0))
+	# the mound: two flanks, a back and a lid round a niche 2 x 2.6 m behind the door
+	_box(d, "lore_moss", -2.25, 0.0, -4.0, Vector3(2.5, 2.2, 6.0))
+	_box(d, "lore_moss", 2.25, 0.0, -4.0, Vector3(2.5, 2.2, 6.0))
+	_box(d, "lore_moss", 0.0, 0.0, -5.3, Vector3(2.0, 2.2, 3.4))
+	_box(d, "lore_moss", 0.0, 1.95, -2.3, Vector3(2.0, 0.25, 2.6))
 	_box(d, "lore_tstone", -1.5, 0.0, -0.4, Vector3(0.7, 2.4, 0.9))
 	_box(d, "lore_tstone", 1.5, 0.0, -0.4, Vector3(0.7, 2.4, 0.9))
 	_box(d, "lore_tstone", 0.0, 2.4, -0.4, Vector3(3.8, 0.6, 1.0))
-	_box(d, "lore_tstone", 0.0, 0.0, -0.9, Vector3(2.3, 2.3, 0.5))          # the sealed door slab
+	var slab := Node3D.new()                 # the sealed door slab, a thing of its own: the worn stone takes it away
+	slab.name = "DoorSlab"
+	host.add_child(slab)
+	var sk := OssKit.new()
+	sk.keep_lanes = false
+	_box(d, "lore_tstone", 0.0, 0.0, -0.9, Vector3(2.3, 2.3, 0.5), 0.0, true, sk)
+	sk.commit(slab, "SlabBody")
 	for sx: float in [-4.0, 4.0]:
 		_glb(d, "lamp_cresset.glb", sx, 1.8, 0.0, 1.0, false)
 		_light(d, _p(d, sx, 1.8) + Vector3.UP * 1.3, COLD, 1.1, 8.0, Reg.Kind.COLD, 0.7)
@@ -609,6 +634,8 @@ static func _barrow(d: Dictionary) -> void:
 		done[0] = true
 		SecretsKit.play("grind", ws, -3.0)
 		SState.toast("Something gives, deep in the mound.")
+		if is_instance_valid(slab):
+			slab.queue_free()
 		_chest(self_d, "niche", "iron", chest_at, 0.0, {"grave_ash": 14, "relic_fragment": 2})
 		_light(self_d, chest_at + Vector3.UP * 1.0, COLD, 1.0, 6.0, Reg.Kind.COLD, 0.6, false)
 	SecretsKit.touch(host, ws, "Press the worn stone", open_cairn, 2.0)
