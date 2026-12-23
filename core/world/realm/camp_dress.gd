@@ -9,8 +9,8 @@ extends RefCounted
 ##   den       the beasts' (mites, crawlers, burrowers, leapers, gaunts, spitters): a den of branches and ribs, a second for a big pack
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
-## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (no collision, flames and halos with no light, its
-## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
+## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (flames and halos with no light, its
+## props baked into one mesh a material: _merge_props, solid to the wanderer and his bolts: _solids), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
 ## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
@@ -22,6 +22,7 @@ const FadeGuard := preload("res://core/world/fade_guard.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
 
 const CELL := 96.0
@@ -48,7 +49,7 @@ var _gfn: Callable
 var _host: Node3D
 var _taken: Array = []                  ## this camp's own footprints: [Vector2, radius]
 var _pawns: Array[Vector2] = []
-var _route: Array[Vector2] = []
+var _route: Array[Vector2] = []         ## the patrol's round, corner by corner (closed: the last leg runs back to the first)
 var _west_camps: Array = []
 var _props := 0
 var _fires := 0
@@ -115,6 +116,7 @@ func _run(host: Node3D, camps: Array) -> void:
 		if not is_instance_valid(k.host) or not k.host.is_inside_tree():
 			continue                                # (a rebuild took the night away while this waited: rebuild_test's !is_inside_tree)
 		_merge_props(k.host, props)
+		_solids(k.host, props)
 		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
@@ -157,6 +159,22 @@ static func _add_fires(out: Array, kind: String, card: QuadMesh, mat: Material, 
 	var c := gx * box.get_center()
 	for xf: Transform3D in xfs:
 		out.append([kind, card, mat, gx * xf, c])
+
+
+## The props' bodies (prop_solids.gd: each model's own -colonly, else a box of it; on PROPS, which stops the wanderer, his horse and
+## the bolts and never a foe: the camps' nav is baked before they are dressed). The spit is its frame, not its model's box: that one
+## stood 2 m square round the fire.
+func _solids(host: Node3D, props: Array) -> void:
+	var by_file := {}
+	for pr: Array in props:
+		if not by_file.has(pr[0]):
+			by_file[pr[0]] = []
+		(by_file[pr[0]] as Array).append(pr[1])
+	for file: String in by_file:
+		if file == "camp_spit":
+			PropSolids.add(host, AABB(Vector3(-0.95, 0.0, -0.12), Vector3(1.9, 1.95, 0.24)), by_file[file], "Solid_" + file)
+		else:
+			PropSolids.add_file(host, file, Props.parts(file), by_file[file], "Solid_" + file)
 
 
 ## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
@@ -256,12 +274,8 @@ func _dress(c: Dictionary) -> bool:
 	for a: Vector3 in c.ats:
 		_pawns.append(Vector2(a.x, a.z))
 	var route: Array = c.get("route", [])
-	for i in route.size():
-		var p0 := route[i] as Vector3
-		var p1 := route[(i + 1) % route.size()] as Vector3
-		for k in 4:
-			var q := Vector2(p0.x, p0.z).lerp(Vector2(p1.x, p1.z), float(k) / 4.0)
-			_route.append(q)
+	for p: Vector3 in route:
+		_route.append(Vector2(p.x, p.z))
 	_rng.seed = hash(Vector2i(roundi(ctr.x * 4.0), roundi(ctr.y * 4.0)))
 	var kinds: PackedStringArray = c.kinds
 	var n := kinds.size()
@@ -479,8 +493,8 @@ func _fits(at: Vector2, yaw: float, rad: float, _file: String, nested := false) 
 	for p: Vector2 in _pawns:
 		if p.distance_to(at) < rad + 0.7:
 			return {}
-	for q: Vector2 in _route:
-		if q.distance_to(at) < rad + 1.0:
+	for i in _route.size():
+		if Geometry2D.get_closest_point_to_segment(at, _route[i], _route[(i + 1) % _route.size()]).distance_to(at) < rad + 1.0:
 			return {}
 	if RealmLayout.path_dist(at) < rad + 0.8 or not WorldLanes.site_at(at, minf(rad, 1.5)).is_empty():
 		return {}
