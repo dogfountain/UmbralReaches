@@ -18,6 +18,9 @@ def labelweights(P,v,soft=.0035):
         k=lab.index(l); a,b=r[4:7],r[7:10]
         if r[0]==0: ba=b-a; h=np.clip(((v-a)@ba)/(ba@ba+1e-12),0,1); q=np.linalg.norm(v-a-h[:,None]*ba,axis=1)-(r[10]+(r[11]-r[10])*h)
         elif r[0]==1: q=(np.linalg.norm((v-a)/b,axis=1)-1)*b.min()
+        elif r[0]==3:
+            cy,sy,c_,s_,cr,sr=np.cos(r[12]),np.sin(r[12]),np.cos(r[13]),np.sin(r[13]),np.cos(r[11]),np.sin(r[11]); x=v-a; x1=cy*x[:,0]+sy*x[:,1]; y1=-sy*x[:,0]+cy*x[:,1]; y2=c_*y1+s_*x[:,2]; z2=-s_*y1+c_*x[:,2]; g_=np.abs(np.stack([cr*x1-sr*z2,y2,sr*x1+cr*z2],1))-b; q=np.linalg.norm(np.maximum(g_,0),axis=1)+np.minimum(g_.max(1),0)
+        elif r[0]==4: ba=b-a; L_=np.linalg.norm(ba); h=(v-a)@ba/L_; q=np.maximum(np.sqrt(np.maximum(((v-a)**2).sum(1)-h*h,0))-(r[10]+(r[11]-r[10])*np.clip(h/L_,0,1)),np.maximum(-h,h-L_))
         else: x=v-a; hh=x@b; q=np.sqrt((np.sqrt(np.maximum((x*x).sum(1)-hh*hh,0))-r[10])**2+hh*hh)-r[11]
         D[:,k]=np.minimum(D[:,k],q)
     e=np.exp(-(D-D.min(1,keepdims=True))/soft); e/=e.sum(1,keepdims=True); w=np.zeros((len(v),NB),F)
@@ -32,6 +35,8 @@ def wsmooth(w,f,n):                                     # flesh: weights eased o
 for k,(fn,lo,hi,h,tr) in PARTS.items():
     pc=Piece(); pc.name=k; P=fn(); pc.f=Field(P,lo,hi,cs=.02); pc.vol=pc.f.dirvol(.008); v,f=clean(*pc.f.mesh(h,0.)); _,m=pc.f.pts(v,mat=True); hh,_=height(pc,v,wts(m)); v=(v+pc.f.grad(v)*hh[:,None]).astype(F)
     v2,f2=fs.simplify(v,f,target_count=tr,agg=3); v2,f2=clean2=(np.asarray(v2,F),np.asarray(f2,np.int32)); low[k]=(v2,f2); W[k]=wsmooth(labelweights(P,v2,getattr(foe,'WBLEND',{}).get(k,.0035)),f2,getattr(foe,'WSMOOTH',{}).get(k,0)); PC.append(pc); log(k,len(f),'->',len(f2))
+for _k,_s in getattr(foe,'WFROM',{}).items():             # a piece that lies on another one bends with it: WFROM={'gear':'body'}
+    from scipy.spatial import cKDTree; _d,_i=cKDTree(low[_s][0]).query(low[_k][0],k=4); _q=1/(_d+1e-4); W[_k]=((W[_s][_i]*(_q/_q.sum(1,keepdims=True))[...,None]).sum(1)).astype(F)
 # -------------------------------------------------------- cloth: torn burial linen, open sheets
 FOOT=getattr(foe,'FOOT',.20) if hasattr(foe,'cloth') else 0.; cloth=dict(v=[],f=[],uv=[],w=[]); cnt=0
 def sheet(P,uv,w):
@@ -91,13 +96,14 @@ for pi,o in enumerate(out[:-1] if CLOTH else out):
         p=np.where(miss[:,None],p2,p).astype(F); g=pc.f.grad(p,.0006); g=np.where((((g*N0).sum(1)<.05)|(np.linalg.norm(g,axis=1)<.5))[:,None],N0,g); _,m=pc.f.pts(p,mat=True); w=wts(m); h,mp=height(pc,p,w); ta=np.cross(g,(.31,.5,.81)); ta/=np.linalg.norm(ta,axis=1,keepdims=True)+1e-9; tb=np.cross(g,ta); ep=.0005
         ha,_=height(pc,(p+ta*ep).astype(F),w); hb,_=height(pc,(p+tb*ep).astype(F),w); sl=np.clip(np.c_[(ha-h)/ep,(hb-h)/ep],-1.4,1.4)*.9; N=g-ta*sl[:,:1]-tb*sl[:,1:]; N/=np.linalg.norm(N,axis=1,keepdims=True); oc=np.zeros(len(p),F)
         for ds,wt in ((.0018,.28),(.005,.34),(.012,.38)): oc+=wt*np.clip(pc.f.pts((p+g*ds).astype(F))/ds,0,1)
-        oc=np.clip(oc*np.clip(1+h*110,.35,1.05),0,1); a_,r_,e_=paint(pc,p,mp,w,N,oc*.6+a0*.4); alb[q]=a_; orm[q]=np.c_[.10+.90*np.clip(a0*1.1,0,1)*oc,r_.clip(.05,1),0*r_]; emi[q]=e_; tn=np.c_[(N*T1).sum(1),(N*B1).sum(1),(N*N0).sum(1)]; tn[:,2]=np.maximum(tn[:,2],.12); nrm[q]=tn/np.linalg.norm(tn,axis=1,keepdims=True)*.5+.5
+        oc=np.clip(oc*np.clip(1+h*110,.35,1.05),0,1); a_,r_,e_=paint(pc,p,mp,w,N,oc*.6+a0*.4); alb[q]=a_; orm[q]=np.c_[.10+.90*np.clip(a0*1.1,0,1)*oc,r_.clip(.05,1),foe.metal(pc,p,mp,w) if hasattr(foe,'metal') else 0*r_]; emi[q]=e_; tn=np.c_[(N*T1).sum(1),(N*B1).sum(1),(N*N0).sum(1)]; tn[:,2]=np.maximum(tn[:,2],.12); nrm[q]=tn/np.linalg.norm(tn,axis=1,keepdims=True)*.5+.5
     log(o['name'],len(sel))
 y0=S
 if CLOTH:
     # cloth strip, painted flat: weave, fold shade, stains, tears cut by alpha
     y0=int((1-FOOT)*S); H=S-y0; X,Y=np.meshgrid((np.arange(S)+.5)/S,(np.arange(H)+.5)/H); q3=lambda a,b,z=0.:np.stack([X*a,Y*b,X*0+z],-1).reshape(-1,3).astype(F); N_n=lambda a,b,z,o:noise(q3(a,b,z),1.,z,o).reshape(H,S)
     A_,ro,al_,Hm=foe.paint_cloth(X,Y,N_n)   # linear albedo HxSx3, roughness, alpha, height
+    _n,_l,_st,_=cv2.connectedComponentsWithStats((al_>.5).astype(np.uint8),connectivity=4); _ok=np.zeros(_n,bool); _ok[np.unique(_l[:max(2,len(al_)//12)])]=1; _ok|=_st[:,4]>.004*al_.size; al_=al_*_ok[_l]       # scraps torn loose from their cloth would hang in the air
     gx=cv2.Sobel(Hm.astype(F),cv2.CV_32F,1,0,ksize=3)*1.5; gy=cv2.Sobel(Hm.astype(F),cv2.CV_32F,0,1,ksize=3)*1.5; Ns=np.stack([-gx,gy,np.ones_like(gx)],-1); Ns/=np.linalg.norm(Ns,axis=-1,keepdims=True)
     alb.reshape(S,S,3)[y0:]=A_; orm.reshape(S,S,3)[y0:]=np.stack([.45+.55*ss(-.9,.9,Hm-cv2.GaussianBlur(Hm,(0,0),S/170)),ro,0*ro],-1); nrm.reshape(S,S,3)[y0:]=Ns*.5+.5; emi.reshape(S,S,3)[y0:]=0; alpha.reshape(S,S)[y0:]=al_
 for q in (alb,orm,emi,nrm): np.nan_to_num(q,copy=False,nan=.5)
