@@ -15,11 +15,12 @@ global uniform sampler2D cover_shelter;   // the roofs, stalls, bridges and crow
 
 // that map's catch at p (surface_cover.gdshaderinc cover_roofed's twin): a drop under a roof is not drawn, under a crown its share is
 float mote_roofed(vec3 p) {
-	if (textureSize(cover_shelter, 0).x < 32) {
+	int n = textureSize(cover_shelter, 0).x;
+	if (n < 32) {
 		return 0.0;
 	}
 	vec2 cl = floor(p.xz / 1.25);
-	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, 32.0)), 0);
+	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, float(n))), 0);
 	return (abs(s.x - cl.x) < 0.5 && abs(s.y - cl.y) < 0.5 && p.y < s.z) ? s.w : 0.0;
 }
 

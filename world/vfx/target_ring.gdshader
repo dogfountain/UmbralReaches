@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Aim circle for a charged AoE (Ember Lance): the exact blast radius at the predicted impact.
 // Rim, rotating ticks, inward chevrons and a faint fill; white-hot at full charge. Clipped round.
 
@@ -28,4 +29,5 @@ void fragment() {
 	float m = (rim * 1.3 + ticks * 0.9 + chase * 1.2 + fill + core) * pulse * (0.45 + 0.55 * charge) * near;
 	ALBEDO = c * m;
 	ALPHA = clamp(m, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

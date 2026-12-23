@@ -2,6 +2,7 @@ shader_type spatial;
 // Soft warm glow round each candle flame: camera-facing quad, additive radial falloff, dim
 // enough that hundreds stay under the glow threshold but the air around a cluster warms.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 
 uniform vec3 tint = vec3(1.0, 0.5, 0.18);
 uniform float strength = 0.16;
@@ -36,4 +37,5 @@ void fragment() {
 	float flick = 0.8 + 0.2 * sin(TIME * (9.0 + seed * 7.0) + seed * 50.0);
 	ALBEDO = tint * g * strength * flick * near_fade * far_fade;
 	ALPHA = 1.0;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

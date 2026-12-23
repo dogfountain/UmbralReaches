@@ -27,6 +27,7 @@ uniform float flash = 0.0;
 uniform vec3 flash_dir = vec3(0.0, 0.3, -1.0);
 uniform vec2 drift = vec2(0.0);
 uniform float clock = 0.0;            // seconds (the script's, continuous)
+uniform float calm = 1.0;             // Reduce Flashes (Access.flash()): the wall's own lightning this much of itself, and slower with it
 varying vec3 dir;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -103,17 +104,23 @@ void fragment() {
 	// the storm wall on the horizon toward wall_dir: a ragged dark bank with lightning inside
 	if (wall > 0.001) {
 		vec2 hd = normalize(d.xz + vec2(0.00001));
-		float ang = acos(clamp(dot(hd, normalize(wall_dir)), -1.0, 1.0));
-		float edge = vnoise(vec2(ang * 9.0, clock * 0.05)) * 0.3 + vnoise(vec2(ang * 23.0, 4.0 + clock * 0.08)) * 0.12;
+		vec2 wdn = normalize(wall_dir);
+		float side = atan(hd.y * wdn.x - hd.x * wdn.y, dot(hd, wdn));          // signed round the wall's middle: its two halves are not each other's mirror (it is gone well before the seam behind)
+		float ang = abs(side);
+		float edge = vnoise(vec2(side * 9.0 + 40.0, clock * 0.05)) * 0.3 + vnoise(vec2(side * 23.0 + 90.0, 4.0 + clock * 0.08)) * 0.12;
 		float across = smoothstep(wall_w + edge * 0.4, wall_w * 0.35, ang);
 		float top = 0.12 + 0.42 * wall * (0.6 + edge);
 		float height = smoothstep(top, top * 0.45, d.y) * smoothstep(-0.25, 0.02, d.y);
-		float body = wall * across * height * (0.55 + 0.45 * vnoise(vec2(ang * 14.0 - clock * 0.03, d.y * 11.0)));
+		float body = wall * across * height * (0.55 + 0.45 * vnoise(vec2(side * 14.0 + 60.0 - clock * 0.03, d.y * 11.0)));
 		a = max(a, clamp(body, 0.0, 0.95));
 		col = mix(col, mix(col_a, col_b, 0.12) * clamp(body, 0.0, 0.95), clamp(body, 0.0, 1.0));
-		// distant lightning flickering inside the bank (a hash of the clock: cheap, no state)
-		float fl = step(0.93, hash(vec2(floor(clock * 7.0), floor(ang * 5.0)))) * (0.4 + 0.6 * hash(vec2(floor(clock * 7.0), 3.0)));
-		add += col_b * fl * body * 0.9;
+		// distant lightning flickering inside the bank (a hash of the clock: cheap, no state): a glow that thins to
+		// nothing at its own cell's sides, never a lit strip with straight edges
+		float beat = floor(clock * mix(1.0, 7.0, smoothstep(0.25, 1.0, calm)));
+		float cx = side * 5.0 + 20.0;
+		float bump = smoothstep(0.0, 0.5, fract(cx)) * (1.0 - smoothstep(0.5, 1.0, fract(cx)));
+		float fl = step(0.93, hash(vec2(beat, floor(cx)))) * (0.4 + 0.6 * hash(vec2(beat, 3.0))) * bump * calm;
+		add += col_b * fl * body * 1.5;
 	}
 
 	// lightning lights the deck from within, brighter toward the strike

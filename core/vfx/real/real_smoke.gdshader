@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert_wrap, specular_disabled, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Lit smoke, soot, dust and fire for the real-FX kit (core/vfx/real/real_fx.gd). NOT additive, and not a painted blob: each
 // particle plays a SIMULATED burst from the flipbook (art/textures/vfx/puff_flip.png, 8 x 8 frames of a 2D smoke solve made by
 // tools/gen_vfx_textures.py), two frames blended, so a puff rolls and thins the way gas does. The flipbook carries the puff's
@@ -71,4 +72,5 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	EMISSION = inner * heat * (0.6 + 1.6 * heat);
 	ALPHA = clamp(a * tint.a * soft_f * lens, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/vfx/additive_fog.gdshaderinc"
 // Sparks and embers for the real-FX kit: a billboard stretched along the particle's own velocity (a short motion-blur streak,
 // longer the faster it moves), white-hot at the head, cooling to `cool` along the tail and with age. Embers use the same shader
@@ -60,4 +61,5 @@ void fragment() {
 	vec4 o = add_rgba((col * body + white * tip * (1.0 - cool_t)) * energy * fade * blink * clamp(body + tip, 0.0, 1.0) * fade * lens);
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

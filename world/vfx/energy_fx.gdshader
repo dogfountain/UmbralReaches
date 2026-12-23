@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Shaped ability energy (core/vfx/cast_fx.gd): the one material every signature effect is built from,
 // the way modern action games build their abilities. A colour ramp from a deep fringe through the
 // skill's hue to a white-hot core, turbulence that flows through it, a dissolve that eats it from its
@@ -89,4 +90,5 @@ void fragment() {
 	ALBEDO = col * energy;
 	float lens = smoothstep(0.8, 3.0, -VERTEX.z);     // nothing burns a white sheet across the view up close
 	ALPHA = clamp(k * s * lens, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

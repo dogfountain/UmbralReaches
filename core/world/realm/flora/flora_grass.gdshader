@@ -124,12 +124,13 @@ void vertex() {
 		float along = dot(VERTEX.xz, wd);
 		float wave = sin((along - tg) * TAU / wave_length);
 		float ph = UV2.y * TAU;
-		float gust = sin(tg * 0.32 + ph + dot(VERTEX.xz, vec2(0.13, 0.11))) * 0.6 + sin(tg * 0.71 + ph * 1.7) * 0.4;
+		float ts = wx_swing();
+		float gust = sin(ts * 0.32 + ph + dot(VERTEX.xz, vec2(0.13, 0.11))) * 0.6 + sin(ts * 0.71 + ph * 1.7) * 0.4;
 		float lean = (0.35 + 0.65 * (0.5 + 0.5 * wave)) * (0.6 + 0.4 * gust);
 		vec3 off = vec3(wd.x, 0.0, wd.y) * lean * bend * amp * w;
 		vsheen = smoothstep(0.3, 1.0, wave) * s * clamp(amp * 0.6 - 0.3, 0.0, 1.5);
 		if (wx_shear > 0.001) {
-			float crest = smoothstep(0.3, 1.0, sin((along - tg * 1.6) * 0.04 + 1.0));
+			float crest = smoothstep(0.3, 1.0, sin((along - tg - ts * 0.6) * 0.04 + 1.0));
 			off += vec3(wd.x, 0.0, wd.y) * (crest * 0.9 + 0.2) * wx_shear * w;
 			vsheen = clamp(vsheen + crest * wx_shear * s, 0.0, 1.8);
 		}

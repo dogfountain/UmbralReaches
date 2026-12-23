@@ -39,6 +39,7 @@ const MOTE_SH := preload("res://core/weather/weather_mote.gdshader")
 const MOTE_ADD_SH := preload("res://core/weather/weather_mote_add.gdshader")
 const FOG_SH := preload("res://core/weather/weather_fog.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const Access := preload("res://ui/access.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
 const LEAF_COUNT := [36, 64, 96]         ## the calm-night leaf pool's size by tier (ten-second leaves: ~10 on screen at Medium under a full wood)
 const CANOPY_SHELTER := 0.45           ## the share of the far rain sheets a full wood's crowns catch (the near drops: the crowns in shelter.gd's map)
@@ -50,6 +51,7 @@ const WIND_MS := 16.0                     ## m/s of a full gale (WxState.strengt
 
 const Tables := preload("res://core/weather/weather_fx_tables.gd")
 const WxShapes := preload("res://core/weather/weather_shapes.gd")
+const WxLocals := preload("res://core/weather/weather_locals.gd")
 const PROFILES := Tables.PROFILES
 const POOLS := Tables.POOLS
 const AIR := Tables.AIR
@@ -101,6 +103,9 @@ var _air_k := 0.0                ## the drop field's eased density (fades out ac
 var _air_sheet := 0.0
 var _air_want := {"id": "", "d": 0.0, "s": 0.0}
 var _travel := 0.0
+var _hphase := Vector2.ZERO      ## the haze streaks' place at the eye (m along and across the wind) and the drops' own shift under their slant (m, xz):
+var _slant_off := Vector2.ZERO   ## both summed (weather_air.gdshader)
+var _air_eye := Vector3.ZERO     ## the eye at the last step
 var _yaw := 0.0
 var _yaw_prev := INF
 var _haze_t := {"col": Color(0.2, 0.22, 0.3), "d": 0.0, "low": 0.0, "streak": 0.0, "max": 0.6}
@@ -110,13 +115,16 @@ var _air_light_t := AIR_NIGHT
 var _fog: FogVolume
 var _fog_mat: ShaderMaterial
 var _fog_cache := {}
+var _fog_roll := Vector3.ZERO    ## the fog noise's place at the volume's centre, and how far its figures have drifted (m): both summed
+var _fog_drift := Vector2.ZERO
 var _fog_t := {"d": 0.0, "alb": Color(0.7, 0.75, 0.8), "emit": Color(0, 0, 0), "top": 8.0, "lumpy": 0.6, "scale": 0.05, "shapes": 0.0}
 var _fog_c := {"d": 0.0, "alb": Color(0.7, 0.75, 0.8), "emit": Color(0, 0, 0), "top": 8.0, "lumpy": 0.6, "scale": 0.05, "shapes": 0.0}
 var shapes: Node                 ## the weather's bodies: funnel, wisps, figures, tremor (weather_shapes.gd)
-var _fallback: Array[OmniLight3D] = []
+var locals: Node3D               ## the fires', wisps' and meteors' lights (weather_locals.gd)
 var _clock := 0.0
 var _out := 1.0                   ## 0..1 the camera is under the open sky (eased): the lens's drops, frost, vignette and tint
-var _open := 1.0                  ## 0..1 the camera is not in a room (eased): the drawn drops and the haze
+var _open := 1.0                  ## 0..1 the camera is not in a room (eased): the haze, the leaves and the insects
+var _drops := 1.0                 ## 0..1 the camera is not in a room under the land (eased): what falls. In a room above it the shelter map takes out each drop under the roof
 var _wall_k := 0.0
 var _wall_ang := 0.0
 var _wall_w := 0.5
@@ -137,7 +145,10 @@ var _post_cur := {"lens": 0.0, "frost": 0.0, "vig": 0.0, "tint": Color(0, 0, 0, 
 var _warming := false
 var _vp_size := Vector2.ZERO
 var _wall_want := {}
-var _ground_y := 0.0
+var _ground_y := 0.0              ## the land round the camera (the mean of a ring, eased): the floor of the haze and of the fog
+var _ground_want := 0.0
+var _land_y := 0.0                ## the land at the camera itself
+var _land_at := Vector3.INF       ## where it was last looked up
 var _ground_t := 0.0
 static var _noise_tex: ImageTexture
 var _debug := "--wx-debug" in OS.get_cmdline_user_args()   ## a WXFX line a second (look-dev)
@@ -164,15 +175,8 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 	shapes = WxShapes.new()
 	add_child(shapes)
 	shapes.setup(weather, director, tier)
-	for i in 2:
-		var l := OmniLight3D.new()
-		l.name = "WxLocal%d" % i
-		l.shadow_enabled = false
-		l.omni_attenuation = 1.4
-		l.light_volumetric_fog_energy = 0.4
-		l.visible = false
-		add_child(l)
-		_fallback.append(l)
+	locals = WxLocals.new()
+	add_child(locals)
 
 
 # --- building --------------------------------------------------------------------------------------------------
@@ -372,12 +376,14 @@ func _process(delta: float) -> void:
 	_ground_t -= delta
 	if _ground_t <= 0.0:
 		_ground_t = TickPhase.next(_ground_t, 0.25)
-		_ground_y = RL.height_at(cam.global_position.x, cam.global_position.z)
+		_land_look(cam.global_position)
+	_ground_y = lerpf(_ground_y, _ground_want, 1.0 - exp(-delta))
 	var roof := float(weather.get("sky")) if weather != null else 1.0      # (the camera's sky: the lens only)
 	_out = lerpf(_out, roof * (1.0 - Reg.indoor), 1.0 - exp(-delta / 0.6))
-	# the drawn drops and the haze read only a room: under a porch the rain still falls out past the eave (1 Dec, Hearthward's gate);
-	# each drop under a roof is the shelter map's to take out (weather_mote.gdshaderinc, weather_air.gdshader)
+	# the haze reads only a room: under a porch the rain still falls out past the eave (1 Dec, Hearthward's gate), and in a tavern it
+	# falls past the door; each drop under a roof is the shelter map's to take out (weather_mote.gdshaderinc, weather_air.gdshader)
 	_open = lerpf(_open, 1.0 - Reg.indoor, 1.0 - exp(-delta / 0.6))
+	_drops = lerpf(_drops, 1.0 - Reg.indoor if cam.global_position.y < _land_y - 4.0 else 1.0, 1.0 - exp(-delta / 0.6))
 	_pools_step(cam, delta)
 	_attractors_step()
 	_air_step(cam, delta)
@@ -385,7 +391,7 @@ func _process(delta: float) -> void:
 	_sky_step(cam, delta)
 	_post_step(delta)
 	shapes.step(cam, delta, _air_light)
-	_locals_step()
+	locals.step(cam.global_position, delta)
 	if _debug:
 		_dbg_t -= delta
 		if _dbg_t <= 0.0:
@@ -400,6 +406,21 @@ func _process(delta: float) -> void:
 			print("WXEV ", evs, " ", shapes.debug_line())
 			print("WXFX w=%s air=%s %s k=%.2f sheet=%.2f haze=%.4f fog=%s %.3f lens=%.2f flash=%.2f out=%.2f%s" % [str(WxState.w.keys()), _air.visible, _air_cur, _air_k, _air_sheet,
 				float(_haze.d), _fog.visible, float(_fog_c.d), float(_post_cur.lens), WxState.flash, _out, pl])
+
+
+## The land round the eye, four times a second: the mean of his own spot and a 12 m ring (at a bluff's or a pit's edge the height under
+## the camera alone stepped 12-24 m, and most of the fog went and came back with it). A cut or a load takes the new place's at once.
+func _land_look(cp: Vector3) -> void:
+	_land_y = RL.height_at(cp.x, cp.z)
+	var sum := _land_y
+	for i in 6:
+		var a := float(i) * TAU / 6.0
+		sum += RL.height_at(cp.x + cos(a) * 12.0, cp.z + sin(a) * 12.0)
+	var mean := sum / 7.0
+	if cp.distance_to(_land_at) > 30.0:
+		_ground_y = mean
+	_ground_want = mean
+	_land_at = cp
 
 
 ## 10 Hz: what the eased weights ask of each pool, the air, the body, the sky, the light and the lens.
@@ -577,7 +598,8 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 		var want: Dictionary = _dens.get(p, {"id": "", "dens": 0.0})
 		var g: GPUParticles3D = pl.node
 		var want_id := String(want.id)
-		var dens := float(want.dens) * _open
+		var shape := float((PROFILES[want_id] as Dictionary).get("shape", 0.0)) if want_id != "" else 0.0
+		var dens := float(want.dens) * (_drops if shape < 1.5 else _open)      # (the shelter map takes no leaf or insect out: mote_vertex)
 		var cur := String(pl.cur)
 		# a profile change: fade the pool out, swap while it is empty, fade in
 		var goal := dens
@@ -662,7 +684,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	var k := 1.0 - exp(-delta / 1.0)
 	# the drop field: fade out across a profile swap, like a pool
 	var want_id := String(_air_want.id)
-	var goal := float(_air_want.d) * _open
+	var goal := float(_air_want.d) * _drops
 	if want_id != _air_cur and goal > 0.01:
 		if _air_k > 0.02 and _air_cur != "":
 			goal = 0.0
@@ -690,8 +712,16 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	_yaw_prev = a
 	if absf(_yaw) > 4096.0:
 		_yaw = wrapf(_yaw, -PI, PI)
+	# the same haze for the flames, spells and glows drawn after the pass (wx_haze.gdshaderinc): the streaks' mean, the pass's scale height
+	var hz := Vector4(hd * lerpf(1.0, 0.65, float(_haze.streak)), pow(80.0, float(_haze.low)) / 400.0 if float(_haze.low) > 0.001 else 0.0, _ground_y, float(_haze.max)) if vis else Vector4.ZERO
+	if hz != _air_cache.get("wx_haze", Vector4.ZERO):
+		_air_cache["wx_haze"] = hz
+		RenderingServer.global_shader_parameter_set("wx_haze", hz)
 	if not vis:
 		return
+	var eye := cam.global_position
+	var walk := eye - _air_eye
+	_air_eye = eye
 	_air.global_position = cam.global_position - cam.global_basis.z * 1.0
 	var m := _air_mat
 	var c := _air_cache
@@ -708,7 +738,12 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	_s(m, c, "hstreak", float(_haze.streak))
 	_s(m, c, "hground", _ground_y)
 	var wv := WxState.dir * WxState.strength * WIND_MS
-	_s(m, c, "hwind", wv)
+	# (summed, never speed x the time played: a gust, or the wind veering, threw the whole field across the view; anchored at the eye)
+	var hd2 := WxState.dir
+	_hphase += Vector2(walk.x * hd2.x + walk.z * hd2.y - wv.length() * delta, walk.z * hd2.x - walk.x * hd2.y)
+	_hphase = Vector2(fposmod(_hphase.x, 500.0), fposmod(_hphase.y, 500.0))
+	_s(m, c, "hdir", hd2)
+	_s(m, c, "hphase", _hphase)
 	if _air_cur == "":
 		_s(m, c, "dens", 0.0)
 		_s(m, c, "sheets", 0.0)
@@ -731,17 +766,23 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	var fall := float(pr.fall)
 	var wd: Vector2 = wv * float(pr.windk)
 	var af := maxf(absf(fall), wd.length() / 3.0)
-	_travel = fposmod(_travel + af * signf(fall) * delta, 256.0)
+	_travel = fposmod(_travel + af * signf(fall) * delta, 512.0)
+	_slant_off += wd / maxf(af, 0.01) * walk.y
 	var speed := sqrt(af * af + wd.length_squared())
 	var slen := float(pr.slen) + (speed / 90.0 * float(pr.get("blur", 1.0)) if int(pr.mode) == 1 or int(pr.mode) == 3 else 0.0)
 	_s(m, c, "travel", _travel)
 	_s(m, c, "fall_sign", signf(fall))
 	_s(m, c, "wdrift", wd)
+	_s(m, c, "slant_off", _slant_off)
 	_s(m, c, "fall_speed", af)
 	_s(m, c, "slen", slen)
 	# under a wood's canopy what falls from above is thinned (WxState.forest, NightAir's tree count): the crowns catch it
 	_s(m, c, "dens", _air_k * ((1.0 - CANOPY_SHELTER * WxState.forest) if fall > 0.0 else 1.0))
 	_s(m, c, "sheets", _air_sheet)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("wx_haze", Vector4.ZERO)
 
 
 # --- the body of air (the FogVolume) ---------------------------------------------------------------------------------------
@@ -758,8 +799,11 @@ func _fog_step(cam: Camera3D, delta: float) -> void:
 		_fog.visible = vis
 	if not vis:
 		return
-	var cp := cam.global_position
-	_fog.global_position = Vector3(cp.x, _ground_y + 14.0, cp.z)
+	var at := Vector3(cam.global_position.x, _ground_y + 14.0, cam.global_position.z)
+	var go := WxState.dir * WxState.strength * WIND_MS * 0.6 * delta
+	_fog_drift += go
+	_fog_roll += (at - _fog.global_position - Vector3(go.x, 0.0, go.y)) * float(_fog_c.scale)
+	_fog.global_position = at
 	var m := _fog_mat
 	var c := _fog_cache
 	_s(m, c, "dens", d)
@@ -770,7 +814,8 @@ func _fog_step(cam: Camera3D, delta: float) -> void:
 	_s(m, c, "scale", float(_fog_c.scale))
 	_s(m, c, "shapes", float(_fog_c.shapes))
 	_s(m, c, "ground", _ground_y)
-	_s(m, c, "wind", WxState.dir * WxState.strength * WIND_MS * 0.6)
+	_s(m, c, "roll", _fog_roll)
+	_s(m, c, "drift", _fog_drift)
 	_s(m, c, "clock", _clock)
 
 
@@ -806,8 +851,8 @@ func _sky_step(cam: Camera3D, delta: float) -> void:
 		_col_b = _col_b.lerp(_t_col_b, k)
 		_sky.global_position = cam.global_position
 		var wd2 := Vector2(WxState.dir.x, WxState.dir.y)
-		_drift += wd2 * (0.004 + WxState.strength * 0.02 + WxState.shear * 0.015) * delta
-		_drift = Vector2(fposmod(_drift.x, 64.0), fposmod(_drift.y, 64.0))
+		_drift -= wd2 * (0.004 + WxState.strength * 0.02 + WxState.shear * 0.015) * delta
+		_drift = Vector2(fposmod(_drift.x, 10.0), fposmod(_drift.y, 10.0))      # (the shader adds it to where it looks: minus goes with the wind; at 10 both its layers have turned whole times)
 		_s(_sky_mat, _sky_cache, "cover", float(_sky_cur.cover))
 		_s(_sky_mat, _sky_cache, "glow", float(_sky_cur.glow))
 		_s(_sky_mat, _sky_cache, "aurora", float(_sky_cur.aurora))
@@ -822,6 +867,7 @@ func _sky_step(cam: Camera3D, delta: float) -> void:
 		_s(_sky_mat, _sky_cache, "flash_dir", WxState.flash_dir)
 		_s(_sky_mat, _sky_cache, "drift", _drift)
 		_s(_sky_mat, _sky_cache, "clock", _clock)
+		_s(_sky_mat, _sky_cache, "calm", Access.flash())
 	# the key light: the weather's colour on the land, eased (the lighting system takes it over once it renders WxState.light)
 	_light_e = lerpf(_light_e, 0.0 if WxState.lit_by_director or WxState.key_by_air else _light_t, k)
 	var lv := _light_e > 0.004
@@ -877,38 +923,6 @@ func _s(mat: ShaderMaterial, cache: Dictionary, key: String, v: Variant) -> void
 	mat.set_shader_parameter(key, v)
 
 
-# --- the weather's local lights (fallback) ----------------------------------------------------------------------------------
-
-## Until the lighting system renders WxState local lights (WxState.lit_by_director), the two strongest are shown here.
-func _locals_step() -> void:
-	var ll: Array = WxState.light.get("local_lights", [])
-	var use := not WxState.lit_by_director and not ll.is_empty()
-	# the two strongest, without sorting (no allocation)
-	var b0 := -1
-	var b1 := -1
-	if use:
-		for i in ll.size():
-			var en := float((ll[i] as Dictionary).get("energy", 0.0))
-			if b0 < 0 or en > float((ll[b0] as Dictionary).energy):
-				b1 = b0
-				b0 = i
-			elif b1 < 0 or en > float((ll[b1] as Dictionary).energy):
-				b1 = i
-	for i in _fallback.size():
-		var l := _fallback[i]
-		var pick := b0 if i == 0 else b1
-		if use and pick >= 0:
-			var e: Dictionary = ll[pick]
-			l.global_position = e.pos
-			l.light_color = e.color
-			l.light_energy = float(e.energy)
-			l.omni_range = float(e.range)
-			if not l.visible:
-				l.visible = true
-		elif l.visible:
-			l.visible = false
-
-
 # --- the loading cover ------------------------------------------------------------------------------------------------
 
 ## Show every pool once with the first of its profiles (each pool's material and process; 30 Nov, WX-24: this said every profile of every
@@ -952,10 +966,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_key.light_energy = 0.001
 		_key.global_position = at
 		shapes.warm(true, at)
-		for l in _fallback:
-			l.global_position = at
-			l.light_energy = 0.001
-			l.visible = true
+		locals.warm(true, at)
 	else:
 		for p: String in POOLS:
 			var pl: Dictionary = _pools[p]
@@ -986,5 +997,4 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_key.visible = false
 		_key.light_energy = 0.0
 		shapes.warm(false)
-		for l in _fallback:
-			l.visible = false
+		locals.warm(false)

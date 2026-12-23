@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, ambient_light_disabled, blend_add, depth_draw_opaque, cull_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Soft additive mote. Billboarded so it reads as a glow from any angle.
 
 uniform vec4 color : source_color = vec4(0.4, 2.2, 1.6, 1.0);
@@ -27,4 +28,5 @@ void fragment() {
 	ALBEDO = color.rgb * a;
 	EMISSION = color.rgb * a;
 	ALPHA = clamp(a, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

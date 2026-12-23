@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // A wayfarer's lantern seen from far off (core/life/wayfarers/wayfarers.gd): one quad per party, at the lantern's
 // height over the party's place on its way. Close by, the people themselves are drawn with their own lantern glass
 // and light, so this one fades in only past near_end (and out again toward far_end): what you see across the
@@ -38,4 +39,5 @@ void fragment() {
 	float core = exp(-r * 16.0);
 	float halo = exp(-r * 3.2) * 0.3;
 	ALBEDO = glow_col * (core + halo) * energy * v_glow;
+	ALBEDO *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Rising fire along an arch. Colour comes from the zone: ember in the vale, rift-violet on the stair.
 
 uniform vec3 fire_hot : source_color = vec3(1.0, 0.88, 0.45);
@@ -46,4 +47,5 @@ void fragment() {
 	col = mix(col, fire_hot, smoothstep(0.5, 0.95, flame + n2 * 0.2));
 	ALBEDO = col * intensity * flame;
 	ALPHA = clamp(flame * 1.4, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }
