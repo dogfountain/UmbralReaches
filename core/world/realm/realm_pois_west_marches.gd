@@ -324,14 +324,11 @@ const FURNISH := {
 		["tavern_table", -3.6, 3.0, 0.0, 1.0, 0.8], ["bench", -3.6, 2.15, 0.0, 1.13, 0.0],
 		["tavern_table", 3.6, 3.1, 0.0, 1.0, 0.8], ["bench", 3.6, 2.25, 0.0, 1.13, 0.0],
 		["firewood", 5.4, -3.2, 0.3, 1.0, 0.0], ["crate", -5.6, 3.55, 0.2, 1.0, 0.68], ["sack", -5.6, 2.8, 0.9, 1.0, 0.0]],
-	"cot_a": [["tavern_table", -1.4, -0.4, 0.0, 0.75, 0.8], ["tavern_chair", -1.4, 0.35, 0.0, 1.0, 0.0], ["tavern_chair", -1.4, -1.15, PI, 1.0, 0.0],
-		["barrel", -2.4, -1.75, 0.0, 1.0, 0.85], ["sack", -1.75, -1.8, 0.5, 1.0, 0.0], ["crate", 2.4, 1.6, 0.3, 1.0, 0.68],
-		["firewood", 2.4, 0.4, PI * 0.5, 1.0, 0.0], ["bench", -2.55, 1.0, PI * 0.5, 1.0, 0.0]],
-	"cot_b": [["tavern_table", -1.3, -0.4, 0.0, 0.75, 0.8], ["tavern_chair", -1.3, 0.35, 0.0, 1.0, 0.0], ["tavern_chair", -1.3, -1.15, PI, 1.0, 0.0],
-		["barrel", -2.2, -1.75, 0.0, 1.0, 0.85], ["sack_open", -1.6, -1.8, 0.5, 1.0, 0.0], ["crate", 2.2, 1.6, 0.3, 1.0, 0.68],
-		["firewood", 2.2, 0.4, PI * 0.5, 1.0, 0.0], ["bench", -2.3, 1.0, PI * 0.5, 1.0, 0.0]],
-	"watch_hut": [["tavern_table", -1.1, -0.5, 0.0, 0.6, 0.8], ["tavern_chair", -1.1, 0.25, 0.0, 1.0, 0.0],
-		["barrel", -1.8, -1.3, 0.0, 1.0, 0.85], ["crate", -1.75, 1.2, 0.2, 1.0, 0.68], ["firewood", 1.5, 0.9, 0.2, 1.0, 0.0]],
+	"cot_a": [["barrel", -2.4, -1.75, 0.0, 1.0, 0.85], ["sack", -1.75, -1.8, 0.5, 1.0, 0.0], ["crate", 2.4, 1.6, 0.3, 1.0, 0.68],
+		["firewood", 2.4, 0.4, PI * 0.5, 1.0, 0.0]],
+	"cot_b": [["barrel", -2.2, -1.75, 0.0, 1.0, 0.85], ["sack_open", -1.6, -1.8, 0.5, 1.0, 0.0], ["crate", 2.2, 1.6, 0.3, 1.0, 0.68],
+		["firewood", 2.2, 0.4, PI * 0.5, 1.0, 0.0]],
+	"watch_hut": [["barrel", -1.8, -1.3, 0.0, 1.0, 0.85], ["crate", -1.75, 1.2, 0.2, 1.0, 0.68], ["firewood", 1.5, 0.9, 0.2, 1.0, 0.0]],
 }
 
 
@@ -368,12 +365,22 @@ static func _dress_room(host: Node3D, k: OssKit, id: String, at: Vector3, d: Dic
 		taken.append(RoomDresser.footprint(String(f[0]) + ".glb", float(f[1]), float(f[2]), float(f[3]), float(f[4])))
 	if CLUTTER.has(id):
 		taken.append(CLUTTER[id])
+	# the windows weirford_houses.py cuts in these walls: one in the middle of each end wall (4.5 m deep and over), one in
+	# the back wall (5 m wide and over), left of the hearth. Nothing is hung across them.
+	var mounted: Array[Rect2] = []
+	var hx := float(d.size.x) * 0.5 - t
+	var hz := float(d.size.y) * 0.5 - t
+	if float(d.size.y) >= 4.5:
+		mounted.append(Rect2(-hx - 0.1, -0.55, 0.4, 1.1))
+		mounted.append(Rect2(hx - 0.3, -0.55, 0.4, 1.1))
+	if float(d.size.x) >= 5.0:
+		mounted.append(Rect2(float(d.size.x) * 0.3 - 2.95, -hz - 0.1, 1.1, 0.4))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id + "_candles")
 	var b := Basis(Vector3.UP, float(d.yaw))
 	var lit := int(d.get("glow", 0)) > 0
 	RoomDresser.dress(host, {"id": id, "archetype": arch, "origin": at + b * Vector3(0.0, 0.66 * s, 0.0), "yaw": float(d.yaw),
-		"half": Vector2(float(d.size.x) * 0.5 - t, float(d.size.y) * 0.5 - t), "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
+		"half": Vector2(hx, hz), "mounted": mounted, "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
 		"door_w": float(d.get("door_w", 1.4)), "hearth_x": float(d.size.x) * 0.3 if lit else INF,
 		"taken": taken, "lit": lit,
 		"candles": func(p: Vector3) -> void: k.candle_cluster(p, 3, 0.16, rng)})
