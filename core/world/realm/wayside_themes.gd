@@ -11,6 +11,7 @@ extends RefCounted
 ##   glade  the clearing (tree-free radius, m) it asks for in a wood (RealmFlora.tree_clear)
 ##   tall   elsewhere, the tree-free radius a tall place keeps (no crown through a cross, a saint, a chimney)
 ##   wet    stands at a shore with water in front (jetties)
+##   apart  never two of it inside this many metres (a set piece: three of the same broken arch stood in one view)
 ##   note   can be one of a region's named places (a discovery); cache: can hold a box; lore: carriers it can host
 ##   creep  plants the flora grows round it (flora_layers.gd): [species, count, inner, outer] in m from its middle
 const KINDS := {
@@ -56,7 +57,7 @@ const KINDS := {
 		"creep": [["tallgrass", 12, 0.0, 7.0], ["flowers", 6, 0.0, 7.0]]},
 	"milestone": {"r": 1.3, "rise": 0.6, "ctx": ["way"], "glade": 0.0, "lore": ["waystone"],
 		"creep": [["tallgrass", 4, 0.6, 2.2], ["flowers", 2, 0.6, 2.0]]},
-	"jetty": {"r": 3.0, "dress": true, "rise": 1.0, "ctx": ["open", "way"], "glade": 0.0, "wet": true, "note": true, "cache": true,
+	"jetty": {"r": 3.0, "dress": true, "rise": 1.0, "ctx": ["open", "way"], "glade": 0.0, "wet": true, "apart": 90.0, "note": true, "cache": true,
 		"creep": [["reeds", 8, 1.5, 6.0], ["cattail", 4, 1.5, 5.0]]},
 	"lowwall": {"r": 6.0, "dress": true, "rise": 1.2, "ctx": ["way", "open"], "glade": 0.0,
 		"creep": [["bramble", 3, 1.5, 6.0], ["tallgrass", 8, 0.5, 6.5], ["fern", 2, 1.0, 5.0]]},
@@ -68,7 +69,7 @@ const KINDS := {
 		"creep": [["bramble", 2, 1.0, 4.0], ["fern", 3, 1.0, 4.0], ["tallgrass", 4, 0.5, 4.0]]},
 	"ruinshrine": {"tall": 4.5, "r": 4.2, "dress": true, "rise": 0.9, "ctx": ["way", "open", "wood"], "glade": 8.0, "note": true, "cache": true, "lore": ["rune"],
 		"creep": [["bramble", 3, 2.0, 5.5], ["fern", 4, 2.0, 6.0], ["tallgrass", 6, 1.5, 6.0], ["flowers", 3, 2.0, 5.0]]},
-	"drowned": {"r": 3.6, "dress": true, "rise": 3.0, "ctx": ["open"], "glade": 0.0, "sunk": true,
+	"drowned": {"r": 3.6, "dress": true, "rise": 3.0, "ctx": ["open"], "glade": 0.0, "sunk": true, "apart": 130.0,
 		"creep": [["reeds", 6, 3.0, 6.5], ["lily", 6, 2.5, 7.0]]},
 	"bones": {"r": 4.2, "dress": true, "rise": 2.2, "ctx": ["open"], "glade": 0.0, "note": true,
 		"creep": [["tallgrass", 6, 0.0, 5.0], ["deadbush", 1, 1.0, 4.0]]},
@@ -156,7 +157,8 @@ const TOWNS := [
 
 ## The named places each region keeps: a discovery (its name and line show on the first visit), a writing at it
 ## (wayside_texts.gd id, its carrier picked from the kind), a box sometimes. Matched to a planned place of one of
-## `kinds` in the region (the nearest to `near` when given); unmatched ones are left out of the night.
+## `kinds` in the region (the nearest to `near` when given); unmatched ones are left out of the night. `so`: how its line and its
+## writing say it stands (realm_wayside.gd _make_so).
 const NAMED := {
 	"greyfell": [
 		{"id": "gf_muster", "name": "The Muster Stones", "line": "the garrison was counted here every dawn", "kinds": ["circle", "stones"], "lore": "wy_gf_muster", "box": true},
@@ -167,12 +169,12 @@ const NAMED := {
 		{"id": "lw_hollow", "name": "Cutters' Hollow", "line": "the woodcutters' last night", "kinds": ["camp", "cottage", "woodpile"], "lore": "wy_lw_cutters", "box": true},
 		{"id": "lw_stones", "name": "The Lantern Stones", "line": "the Rooted lit them without fire", "kinds": ["circle", "stones"], "lore": "wy_lw_stones"}],
 	"kingsbarrows": [
-		{"id": "kb_queen", "name": "The Queen's Mound", "line": "the one door that faces east", "kinds": ["barrow"], "lore": "wy_kb_queen", "box": true},
+		{"id": "kb_queen", "name": "The Queen's Mound", "line": "the one door that faces east", "kinds": ["barrow"], "lore": "wy_kb_queen", "box": true, "so": {"face": "east", "door": true}},
 		{"id": "kb_robbers", "name": "The Robbers' Trench", "line": "they dug for gold and found a king", "kinds": ["barrow", "camp"], "lore": "wy_kb_robbers"},
-		{"id": "kb_west", "name": "The Westward Stones", "line": "every one leans toward the sunset", "kinds": ["stones", "circle"], "lore": "wy_kb_west"}],
+		{"id": "kb_west", "name": "The Westward Stones", "line": "every one leans toward the sunset", "kinds": ["stones", "circle"], "lore": "wy_kb_west", "so": {"lean": "west"}}],
 	"reedmere": [
 		{"id": "rm_eelwife", "name": "Eel-Wife's Landing", "line": "her traps are still set", "kinds": ["jetty"], "lore": "wy_rm_eelwife", "box": true},
-		{"id": "rm_graves", "name": "The Fishers' Graves", "line": "buried facing the water", "kinds": ["graves"], "lore": "wy_rm_graves"},
+		{"id": "rm_graves", "name": "The Fishers' Graves", "line": "buried facing the water", "kinds": ["graves"], "lore": "wy_rm_graves", "so": {"face": "water"}},
 		{"id": "rm_stage", "name": "Old Holm Stage", "line": "the mere took the house and left the floor", "kinds": ["jetty", "cottage", "camp"], "lore": "wy_rm_stage"}],
 	"fallow": [
 		{"id": "fm_gleaners", "name": "The Gleaners' Graves", "line": "half the fields are graves", "kinds": ["graves"], "lore": "wy_fm_gleaners"},

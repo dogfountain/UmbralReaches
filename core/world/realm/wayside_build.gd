@@ -15,6 +15,8 @@ const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const CpuMesh := preload("res://core/util/cpu_mesh.gd")
+const Kit := preload("res://core/world/realm/wayside_kit.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
 const SELF := "res://core/world/realm/wayside_build.gd"
 const LOD_TRIS := 4000                ## (Atmosphere's post-build pass would cut a mesh this heavy into 24 m cells)
 
@@ -70,7 +72,7 @@ static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
 			# the stone and prop models: one mesh per material set for the chunk, with LODs
 			var pm := PropModels.new()
 			for it: Array in L._props:
-				pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (a kit's part: placed by "kit" below)
+				pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (one part of a file: "kit" and "glb" below)
 			L._props.clear()
 			pm.commit(h, "Models", true, true)
 			st.stage = 2
@@ -122,7 +124,9 @@ static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
 		6:
 			# every mesh fades out by the chunk's range (the size rule would draw a chunk-wide mesh to the horizon): the big masses
 			# (walls, towers, stones, the stone models) at view_end, the small things (timber, iron, cloth, clutter, carvings) at
-			# SMALL_K of it, where they cannot be read at night anyway: a chunk farther off costs only its few big draws
+			# SMALL_K of it, where they cannot be read at night anyway: a chunk farther off costs only its few big draws. A range is measured
+			# from the middle of a mesh, and a chunk's fences are one mesh up to 96 m across: the small ones' range is counted from their edge
+			# (half the box's diagonal more), or a cart at the near side of a chunk came in 10-35 m before him
 			var geoms: Array = st.geoms
 			var gi_n := int(st.gi)
 			if gi_n >= geoms.size():
@@ -131,7 +135,10 @@ static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
 			var gi := geoms[gi_n] as GeometryInstance3D
 			st.gi = gi_n + 1
 			if is_instance_valid(gi) and not _in_interactable(gi, h):      # (a box, a writing's glint: their own look)
-				var end := float(st.view_end) * (SMALL_K if _small(gi) else 1.0)
+				var end := float(st.view_end)
+				if _small(gi):
+					var box := gi.get_aabb().size
+					end = end * SMALL_K + Vector2(box.x, box.z).length() * 0.5 / RANGE_LOW
 				gi.visibility_range_end = end
 				gi.visibility_range_end_margin = end * 0.15
 				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -192,7 +199,8 @@ static var _imported_lods := {}          ## an imported mesh's instance id -> it
 
 
 const SMALL_K := 0.45                ## (FadeGuard scales ranges by 1.5: the small things end ~75 m off, the big ~165 m)
-const BIG_KEYS := ["lore_moss", "lore_tstone", "lore_earth", "lore_bronze", "dark", "stone", "ashlar", "hewn", "slate"]
+const RANGE_LOW := 1.2               ## FadeGuard's scale on the lowest tier
+const BIG_KEYS := ["lore_moss", "lore_tstone", "lore_earth", "lore_bronze", "lore_thatch", "bone_cm", "dark", "stone", "ashlar", "hewn", "slate"]      # (a rick and a great beast's ribs stand taller than he does)
 
 
 ## A mesh of small things: not one of the big masses' materials (the kit's surfaces are Mesh_<key>, the stone and prop
@@ -248,9 +256,12 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			var at := _g(L, xf, e.p)
 			var pxf := Transform3D((Basis(Vector3.UP, yaw0 + float(e.yaw)) * Basis(Vector3.RIGHT, float(e.get("tilt", 0.0)))).scaled(Vector3.ONE * float(e.s)), at + Vector3.DOWN * 0.04)
 			L.prop(String(e.f), pxf, false)
+			var part := String(e.get("part", ""))
+			if part != "":
+				(L._props[-1] as Array).append(part)        # (one of the alternatives the file holds on one origin)
 			if bool(e.col):
-				var sz := PropModels.size_of(String(e.f)) * float(e.s)
-				LK.col_box(k, at + Vector3.UP * sz.y * 0.5, sz * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
+				var box := Kit.box_of(String(e.f), part)     # (its own middle: a handcart's and a plough's lie well off their origins)
+				LK.col_box(k, pxf * box.get_center(), box.size * float(e.s) * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
 		"kit":
 			# a model made as a kit of parts (each at its origin): every part at its place on one base, the base on the
 			# highest ground under the kit's square so its paving is not buried and its sides go down into the land
@@ -261,6 +272,10 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			for q: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				var w := kc + kbas * Vector3(q.x * float(e.half), 0.0, q.y * float(e.half))
 				ky = maxf(ky, L.g(w.x, w.z))
+			# a floor within a hand of the water's sheet flickers through it: a step above it, or well under
+			var wl := Land.water_y_at(kc.x, kc.z)
+			if Land.water_cell(kc.x, kc.z) and ky > wl - 0.25 and ky < wl + 0.15:
+				ky = wl + 0.15 if ky > wl - 0.1 else wl - 0.25
 			var kxf := Transform3D(kbas, Vector3(kc.x, ky, kc.z))
 			for pt: Array in e.parts:
 				L._props.append([String(e.f), kxf * (pt[1] as Transform3D), String(pt[0])])
@@ -296,14 +311,18 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			var sat := _g(L, xf, e.p)
 			L.saint(sat, yaw0 + float(e.yaw), int(e.v), float(e.plinth), float(e.s))
 		"fallen":
-			L.fallen_saint(_g(L, xf, e.p), yaw0 + float(e.yaw), int(e.v), rng.randf() < 0.6)
+			L.fallen_saint(_g(L, xf, e.p), yaw0 + float(e.yaw), int(e.v), rng.randf() < 0.6, true)
 		"slab":
 			_slab(L, _g(L, xf, e.p), yaw0 + float(e.yaw), float(e.h), float(e.w), e.lean as Vector2)
 		"lying":
 			var lat := _g(L, xf, e.p)
 			var m: Mesh = RockKit.slab(rng.randi() % 6, LK.UNIT_SLAB, "mossy", 0.3, true)
 			var ln := float(e.len)
-			var lb := Basis(Vector3.UP, yaw0 + float(e.yaw)) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, rng.randf_range(-0.2, 0.2))
+			# along the ground from its foot to its head (laid level, one jutted out of a bank with 0.4 m of air under its end)
+			var lyb := Basis(Vector3.UP, yaw0 + float(e.yaw))
+			var head := lat + lyb * Vector3(0.0, 0.0, ln)
+			var lb := lyb * Basis(Vector3.RIGHT, PI * 0.5 - atan2(L.g(head.x, head.z) - lat.y, ln)) * Basis(Vector3.UP, rng.randf_range(-0.2, 0.2))
+			lat.y -= 0.1
 			L.rock(m, Transform3D(lb * Basis.from_scale(Vector3(0.7, ln, 0.4) / LK.UNIT_SLAB), lat + Vector3.UP * 0.05), false)
 			# the library slab's pivot is its foot (RockKit: y 0 .. its height), so laid down it runs ln one way from `lat`: the box
 			# centred on `lat` left half the slab walk-through and stood as an invisible half beyond its foot (1 Dec, the outdoor scan)
@@ -327,8 +346,8 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 		"block":
 			var kat := _g(L, xf, e.p)
 			var sz2: Vector3 = e.s
-			var on := float(e.get("on", 0.0))
-			k.box(String(e.k), kat + Vector3.UP * (on + sz2.y * 0.5 - (0.08 if on == 0.0 else 0.0)), sz2, Basis(Vector3.UP, yaw0 + float(e.yaw)) * Basis(Vector3.BACK, rng.randf_range(-0.04, 0.04)), true, rng.randf_range(0.78, 0.95))
+			var on := float(e.get("on", 0.0))        # (the block under it is sunk 0.08: the upper one goes down with it and a little into it)
+			k.box(String(e.k), kat + Vector3.UP * (on + sz2.y * 0.5 - (0.08 if on == 0.0 else 0.12)), sz2, Basis(Vector3.UP, yaw0 + float(e.yaw)) * Basis(Vector3.BACK, rng.randf_range(-0.04, 0.04)), true, rng.randf_range(0.78, 0.95))
 		"drum":
 			_drum(L, _g(L, xf, e.p), float(e.r), float(e.h), bool(e.lie), yaw0 + float(e.yaw))
 		"cart":
@@ -339,7 +358,7 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			L.fence(_g(L, xf, e.a), _g(L, xf, e.b), float(e.gaps))
 		"headstone":
 			var hat := _g(L, xf, e.p)
-			L.headstone(hat, 0.0, int(e.style), float(e.h), e.tilt as Vector2, "lore_tstone", bool(e.mound))
+			L.headstone(hat, yaw0, int(e.style), float(e.h), e.tilt as Vector2, "lore_tstone", bool(e.mound))
 		"firering":
 			_fire_ring(L, _g(L, xf, e.p), clutter)
 		"leanto":
@@ -350,7 +369,7 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			bcm.blob(Vector3.ZERO, Vector3(0.36, 0.09, 0.95), Basis.IDENTITY, Color(0.6, 0.5, 0.42), 0.0, 0.3, 0.0, 5, 9)
 			LK.organic(L.p, "lore_cloth", bcm.commit(), Transform3D(Basis(Vector3.UP, yaw0 + float(e.yaw)), bdat + Vector3.UP * 0.04))
 		"axe":
-			var xat := _g(L, xf, e.p) + Vector3.UP * 0.45
+			var xat := _g(L, xf, e.p) + Vector3.UP * 0.38        # (its head sunk in the block's top, 0.37 m up)
 			var xb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.BACK, 0.5)
 			L.p.box("lore_beam", xat + xb * Vector3(0, 0.32, 0), Vector3(0.05, 0.7, 0.05), xb, false, 0.7)
 			L.p.box("iron", xat + xb * Vector3(0.08, 0.02, 0), Vector3(0.2, 0.1, 0.03), xb, false, 0.6)
@@ -415,10 +434,12 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			LK.organic(L.p, "iron", hcm.commit(), Transform3D(Basis(Vector3.UP, float(e.yaw)) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.9)), hat2 + Vector3.UP * 0.06))
 		"shield":
 			var shat := _g(L, xf, e.p)
-			var shb := Basis(Vector3.UP, float(e.yaw)) * Basis(Vector3.RIGHT, -PI * 0.5 + rng.randf_range(-0.35, 0.25))
-			LK.half_disc(L.p, "lore_beam", Transform3D(shb, shat + Vector3.UP * 0.12), 0.42, -0.0, 0.05, 6, false, 0.7)
-			LK.half_disc(L.p, "lore_beam", Transform3D(shb * Basis(Vector3.BACK, PI), shat + Vector3.UP * 0.12), 0.42, 0.0, 0.05, 6, false, 0.66)
-			L.p.box("iron", shat + Vector3.UP * 0.16, Vector3(0.14, 0.06, 0.14), shb, false, 0.6)
+			# flat on the turf, along its slope
+			var shb := GroundSeat.lie(GroundSeat.fast_fn(), Vector2(shat.x, shat.z), Basis(Vector3.UP, float(e.yaw)) * Basis(Vector3.RIGHT, -PI * 0.5 + rng.randf_range(-0.35, 0.25) * 0.2))
+			var sho := shat + shb.z * 0.035
+			LK.half_disc(L.p, "lore_beam", Transform3D(shb, sho), 0.42, -0.0, 0.05, 6, false, 0.7)
+			LK.half_disc(L.p, "lore_beam", Transform3D(shb * Basis(Vector3.BACK, PI), sho), 0.42, 0.0, 0.05, 6, false, 0.66)
+			L.p.box("iron", sho + shb.z * 0.035, Vector3(0.14, 0.14, 0.05), shb, false, 0.6)
 		"banner":
 			var bnat := _g(L, xf, e.p)
 			var bh2 := float(e.h)
@@ -442,7 +463,13 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			for sx2: float in [-0.65, 0.65]:
 				k.box("lore_tstone", dat + db * Vector3(sx2, 0.55, 0.0), Vector3(0.38, 1.5, 0.5), db * Basis(Vector3.BACK, sx2 * -0.06), true, 0.8)
 			k.box("lore_tstone", dat + db * Vector3(0, 1.38, 0.05), Vector3(1.9, 0.38, 0.6), db * Basis(Vector3.BACK, rng.randf_range(-0.05, 0.05)), true, 0.82)
-			k.box("dark", dat + db * Vector3(0, 0.5, 0.35), Vector3(0.95, 1.3, 0.1), db, false, 0.2)
+			# the passage's mouth: black between the jambs, and the mound's earth heaped behind them to the lintel's top and out to either
+			# side (the frame stood alone on the edge of a low hump, a black board leaning behind it)
+			k.box("dark", dat + db * Vector3(0, 0.45, 0.06), Vector3(1.0, 1.5, 0.08), db, false, 0.2)
+			for heap: Array in [[Vector3(0.0, 0.62, 1.32), Vector3(1.5, 1.14, 1.2)], [Vector3(-1.2, 0.2, 1.05), Vector3(0.95, 1.15, 1.0)], [Vector3(1.2, 0.2, 1.05), Vector3(0.95, 1.15, 1.0)]]:
+				var dcm := CreatureMesh.new(rng.randi())
+				dcm.blob(Vector3.ZERO, heap[1] as Vector3, Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.08, 0.0, 9, 14)
+				LK.organic(k, "lore_earth", dcm.commit(), Transform3D(db, dat + db * (heap[0] as Vector3)), true)
 		"clamp":
 			_clamp(L, _g(L, xf, e.p), float(e.r))
 		"rake":
@@ -460,12 +487,6 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			LK.col_box(k, kat2 + Vector3.UP * 0.9 * rs, Vector3(1.6, 1.8, 1.6) * rs, Basis.IDENTITY)
 		"scarecrow":
 			L.scarecrow(_g(L, xf, e.p), float(e.yaw))
-		"plough":
-			var pat := _g(L, xf, e.p) + Vector3.UP * 0.1
-			var pb := Basis(Vector3.UP, float(e.yaw)) * Basis(Vector3.BACK, 0.12)
-			L.p.box("lore_beam", pat + pb * Vector3(0, 0.2, 0), Vector3(0.12, 0.12, 2.2), pb * Basis(Vector3.RIGHT, -0.18), true, 0.7)
-			L.p.box("lore_beam", pat + pb * Vector3(0, 0.55, 0.95), Vector3(0.6, 0.06, 0.06), pb, false, 0.7)
-			L.p.box("iron", pat + pb * Vector3(0, -0.02, -0.9), Vector3(0.1, 0.22, 0.4), pb, false, 0.55)
 		"jetty":
 			_jetty(L, e, xf, yaw0, rng)
 		"trap":
@@ -492,8 +513,8 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			LK.col_box(k, sxf.origin + Vector3.UP * 0.2, Vector3(0.9, 0.8, 1.0), Basis(Vector3.UP, syaw))
 		"spot":
 			var sp := _g(L, xf, e.p)
-			if e.has("deck"):                        # a jetty's end: on its boards (deck_y as _jetty lays it), not the bed under the water
-				sp.y = maxf(_g(L, xf, Vector2(0.0, float(e.deck))).y, -0.9) + 0.45 + 0.035
+			if e.has("deck"):                        # a jetty's end: on its boards, not the bed under the water
+				sp.y = _deck_y(_g(L, xf, Vector2(0.0, float(e.deck)))) + 0.035
 			spots.append(sp)
 		"spot_top":
 			var tq := _g(L, xf, e.p)
@@ -565,20 +586,29 @@ static func _slab(L: RefCounted, at: Vector3, yaw: float, h: float, w: float, le
 	LK.col_box(L.k, at + b * Vector3(0, h * 0.5 - 0.3, 0), sz * Vector3(0.85, 1.0, 0.85), b)
 
 
+## A column's drum, standing or on its side: one turned stone of twelve faces, its rims chamfered, the mason's dowel hole in both ends.
+## (It was a ring of staves round two square blocks, drawn since as rough boulders: a hollow barrel with two rocks jammed in it.)
 static func _drum(L: RefCounted, at: Vector3, r: float, h: float, lie: bool, yaw: float) -> void:
 	var k: OssKit = L.k
-	var n := 10
+	var n := 12
 	var b := Basis(Vector3.UP, yaw)
 	if lie:
 		b = b * Basis(Vector3.BACK, PI * 0.5)
 	var c := at + (Vector3.UP * r * 0.92 if lie else Vector3.UP * (h * 0.5 - 0.05))
+	var cut := r * 0.07
 	for i in n:
-		var a := TAU * float(i) / float(n)
-		var o := b * Vector3(cos(a) * r * 0.93, 0, sin(a) * r * 0.93)
-		k.box("lore_tstone", c + o, Vector3(r * 0.62, h, r * 0.2), b * Basis(Vector3.UP, -a + PI * 0.5), false, 0.85)
-	# the core: two squares a quarter-turn apart (their points stay inside the ring; one 1.5r square's corners stood out of it)
-	for q in 2:
-		k.box("lore_tstone", c, Vector3(r * 1.4, h * 0.98, r * 1.4), b * Basis(Vector3.UP, PI * 0.25 * float(q)), q == 0, 0.82)
+		var d0 := b * Vector3(cos(TAU * float(i) / float(n)), 0.0, sin(TAU * float(i) / float(n)))
+		var d1 := b * Vector3(cos(TAU * float(i + 1) / float(n)), 0.0, sin(TAU * float(i + 1) / float(n)))
+		var up := b.y * (h * 0.5 - cut)
+		var shade := 0.82 + 0.06 * sin(float(i) * 2.1 + yaw)
+		k.quad("lore_tstone", c + d0 * r - up, c + d1 * r - up, c + d1 * r + up, c + d0 * r + up, d0 + d1, true, shade)
+		for e: float in [-1.0, 1.0]:
+			var rim := up * e
+			var end := b.y * (h * 0.5 * e)
+			k.quad("lore_tstone", c + d0 * r + rim, c + d1 * r + rim, c + d1 * (r - cut) + end, c + d0 * (r - cut) + end, d0 + d1 + b.y * e * 2.0, true, shade * 0.96)
+			k.quad("lore_tstone", c + end, c + d0 * (r - cut) + end, c + d1 * (r - cut) + end, c + end, b.y * e, true, 0.86)
+	for e: float in [-1.0, 1.0]:
+		k.box("dark", c + b.y * (h * 0.5 * e), Vector3(r * 0.24, 0.012, r * 0.24), b, false, 0.3)
 
 
 static func _fire_ring(L: RefCounted, at: Vector3, clutter: Dictionary) -> void:
@@ -597,10 +627,14 @@ static func _leanto(L: RefCounted, at: Vector3, yaw: float) -> void:
 	for sx: float in [-1.1, 1.1]:
 		k.box("lore_beam", at + b * Vector3(sx, 0.75, -0.6), Vector3(0.1, 1.6, 0.1), b, true, 0.7)
 	k.box("lore_beam", at + b * Vector3(0, 1.52, -0.6), Vector3(2.5, 0.1, 0.1), b, false, 0.7)
-	var slope := Basis(Vector3.RIGHT, -0.72)
+	# the roof: from the ridge beam, open to the fire (-z), down to the ground behind (it sloped the other way: its high edge hung in the air)
+	var back := at + b * Vector3(0.0, 0.0, 1.4)
+	var top := Vector3(0.0, 1.68, -0.72)                         # (over the beam, a hand past it)
+	var foot := Vector3(0.0, clampf(L.g(back.x, back.z) - at.y, -0.6, 0.6) - 0.06, 1.4)
+	var slope := Basis(Vector3.RIGHT, atan2(top.y - foot.y, foot.z - top.z))
 	for i in 6:
 		var x := -1.0 + float(i) * 0.4
-		k.box("lore_beam", at + b * Vector3(x, 0.82, 0.05), Vector3(0.34, 0.05, 1.9), b * slope * Basis(Vector3.UP, (L.rng as RandomNumberGenerator).randf_range(-0.04, 0.04)), true, (L.rng as RandomNumberGenerator).randf_range(0.62, 0.8))
+		k.box("lore_beam", at + b * (Vector3(x, 0.0, 0.0) + (top + foot) * 0.5), Vector3(0.34, 0.05, top.distance_to(foot)), b * slope * Basis(Vector3.UP, (L.rng as RandomNumberGenerator).randf_range(-0.04, 0.04)), true, (L.rng as RandomNumberGenerator).randf_range(0.62, 0.8))
 
 
 static func _tower(L: RefCounted, at: Vector3, h: float, w: float, yaw: float, rng: RandomNumberGenerator) -> void:
@@ -631,25 +665,47 @@ static func _tower(L: RefCounted, at: Vector3, h: float, w: float, yaw: float, r
 	LK.col_box(k, at + Vector3.UP * (h * 0.5 - 0.25), Vector3(w * 1.12, h + 0.5, w * 1.12), b)      # the courses' outer face, walked against
 
 
+## A piece of the bell's skirt: one curved sheet of bronze flaring to a thick lip, torn along its other edges, half buried where it
+## fell. (Its staves were turned the wrong way round the arc and stood apart like open shutters.)
 static func _shard(L: RefCounted, at: Vector3, yaw: float, s: float) -> void:
-	# a piece of the bell's skirt: bronze bent on a tight arc and flaring toward the lip, half buried, the lip band thick
 	var k: OssKit = L.k
 	var rng: RandomNumberGenerator = L.rng
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(0.35, 1.05))
 	at += Vector3.DOWN * 0.2                       # half buried: the tilted skirt's lower edge reaches into the ground
 	var r := 0.95 * s
-	var n := 7
 	var span := rng.randf_range(1.2, 1.9)
-	for i in n:
-		var a := lerpf(-span * 0.5, span * 0.5, float(i) / float(n - 1))
-		for row in 2:
-			var flare := 1.0 + float(row) * 0.14
-			var o := b * Vector3(sin(a) * r * flare, (0.25 + 0.5 * float(row)) * s, (cos(a) - 1.0) * r * flare)
-			k.box("lore_bronze", at + o, Vector3(r * span / float(n) * 1.15 * flare, 0.52 * s, 0.07 * s), b * Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.12 * float(row)), row == 0, rng.randf_range(0.55, 0.8))
-	for i in n - 1:
-		var a2 := lerpf(-span * 0.5, span * 0.5, (float(i) + 0.5) / float(n - 1))
-		var o2 := b * Vector3(sin(a2) * r * 1.2, 1.02 * s, (cos(a2) - 1.0) * r * 1.2)
-		k.box("lore_bronze", at + o2, Vector3(r * span / float(n - 1) * 1.25, 0.15 * s, 0.17 * s), b * Basis(Vector3.UP, -a2), false, 0.72)
+	var cols := 14
+	var rows := 5
+	var grid: Array = []                             # per column, bottom row to top: [outer point, inner point]
+	for i in cols + 1:
+		var u := float(i) / float(cols) * 2.0 - 1.0
+		var a := u * span * 0.5
+		var tear := rng.randf_range(0.0, 0.14) * s                    # the break along the sheet's foot
+		var side := 0.05 * sin(float(i) * 1.9)
+		var line: Array = []
+		for j in rows + 1:
+			var v := float(j) / float(rows)
+			var y := lerpf(tear, 1.12 * s, v)
+			var out := r * (1.0 + 0.1 * v + 0.12 * v * v * v)              # the skirt's flare
+			var t := (0.035 + 0.075 * smoothstep(0.72, 0.9, v)) * s       # the lip band
+			var aa := a + side * (1.0 - absf(u)) + 0.07 * sin(v * 9.0 + 2.0 * u) * absf(u)      # torn sides
+			var dir := Vector3(sin(aa), 0.0, cos(aa))
+			var o := Vector3(0.0, y, -r)
+			line.append([at + b * (o + dir * (out + t * 0.5)), at + b * (o + dir * (out - t * 0.5)), b * dir])
+		grid.append(line)
+	for i in cols:
+		for j in rows:
+			var p: Array = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+			var shade := 0.62 + 0.1 * sin(float(i) * 1.3 + float(j) * 2.7 + yaw)
+			var n: Vector3 = (p[0][2] as Vector3) + (p[1][2] as Vector3)
+			k.quad("lore_bronze", p[0][0], p[1][0], p[2][0], p[3][0], n, true, shade)
+			k.quad("lore_bronze", p[0][1], p[1][1], p[2][1], p[3][1], -n, false, shade * 0.8)
+		for j: int in [0, rows]:                          # the torn foot, the lip's face
+			k.quad("lore_bronze", grid[i][j][0], grid[i + 1][j][0], grid[i + 1][j][1], grid[i][j][1], b.y * (1.0 if j > 0 else -1.0), false, 0.7)
+	for i: int in [0, cols]:
+		for j in rows:
+			var sn: Vector3 = b.y.cross(grid[i][j][2] as Vector3) * (1.0 if i > 0 else -1.0)
+			k.quad("lore_bronze", grid[i][j][0], grid[i][j + 1][0], grid[i][j + 1][1], grid[i][j][1], sn, false, 0.55)
 	if rng.randf() < 0.6:
 		var pat := CreatureMesh.new(rng.randi())
 		pat.blob(Vector3.ZERO, Vector3(0.35, 0.05, 0.25) * s, Basis.IDENTITY, Color(0.45, 0.62, 0.52), 0.0, 0.4, 0.0, 4, 7)
@@ -666,13 +722,13 @@ static func _jetty(L: RefCounted, e: Dictionary, xf: Transform3D, yaw: float, rn
 	var k: OssKit = L.k
 	var b := Basis(Vector3.UP, yaw)
 	var start := _g(L, xf, e.p)
-	var deck_y := maxf(start.y, -0.9) + 0.45
+	var deck_y := _deck_y(start)
 	var length := float(e.len)
 	var w := float(e.w)
 	var n := int(length / 0.42)
 	for i in n:
-		if rng.randf() < 0.07 and i > 2:
-			continue                                     # a board gone
+		if rng.randf() < 0.07 and i > 2 and i < n - 5:
+			continue                                     # a board gone (none at the end, where a box stands: it dropped through to the bed)
 		var q := start + b * Vector3(0, 0, -0.21 - float(i) * 0.42)
 		k.box("lore_beam", Vector3(q.x, deck_y, q.z), Vector3(w * rng.randf_range(0.92, 1.0), 0.07, 0.38), b * Basis(Vector3.UP, rng.randf_range(-0.04, 0.04)), true, rng.randf_range(0.62, 0.82))
 	for i in int(length / 1.8) + 1:
@@ -681,15 +737,22 @@ static func _jetty(L: RefCounted, e: Dictionary, xf: Transform3D, yaw: float, rn
 			var gy := minf(L.g(pq.x, pq.z), deck_y - 0.3)
 			var top := deck_y + (0.4 if i == int(length / 1.8) else 0.05)
 			k.box("lore_beam", Vector3(pq.x, (top + gy - 0.6) * 0.5, pq.z), Vector3(0.14, top - gy + 0.6, 0.14), b * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)), true, 0.6)
+	# (the boards lie 4 cm apart: a floor under the last two metres, for the box that stands there)
+	LK.col_box(k, Vector3(start.x, deck_y - 0.01, start.z) + b * Vector3(0.0, 0.0, 1.0 - length), Vector3(w * 0.9, 0.05, 2.0), b)
 	for sx2: float in [-1.0, 1.0]:
 		k.box("lore_beam", start + b * Vector3(sx2 * (w * 0.5 - 0.05), 0, -length * 0.5) + Vector3.UP * (deck_y - start.y - 0.08), Vector3(0.12, 0.1, length), b, false, 0.6)
+
+
+## How high a jetty's boards lie: over the ground at its landward end and over the water, whatever that water's level.
+static func _deck_y(start: Vector3) -> float:
+	return maxf(start.y, Land.water_y_at(start.x, start.z)) + 0.45
 
 
 static func _trap(L: RefCounted, at: Vector3, yaw: float) -> void:
 	# an eel trap: a wicker cone on its side, half in the water, staked
 	var k: OssKit = L.k
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5)
-	var c := Vector3(at.x, maxf(at.y, -0.9) + 0.12, at.z)
+	var c := Vector3(at.x, maxf(at.y, Land.water_y_at(at.x, at.z)) + 0.05, at.z)
 	for i in 8:
 		var a := TAU * float(i) / 8.0
 		var o := b * Vector3(cos(a) * 0.22, 0, sin(a) * 0.22)
