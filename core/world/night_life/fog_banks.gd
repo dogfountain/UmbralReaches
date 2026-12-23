@@ -79,6 +79,8 @@ var _size: PackedFloat32Array = PackedFloat32Array()
 var _near: PackedInt32Array = PackedInt32Array()   ## the rows on within a bank's reach of the wanderer (twice a second)
 var _near_t := 0.0
 var _lift: PackedFloat32Array = PackedFloat32Array()
+var _y: PackedFloat32Array = PackedFloat32Array()      ## the ground height each bank follows, eased, and where it was then
+var _at: PackedVector2Array = PackedVector2Array()
 var _wind := Vector2(0.45, 0.15)
 var _wind_goal := Vector2(0.45, 0.15)
 var _wind_t := 0.0
@@ -100,6 +102,8 @@ func _ready() -> void:
 		_off.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
 		_size.append(rng.randf_range(30.0, 50.0))
 		_lift.append(rng.randf_range(0.5, 1.7))
+		_y.append(0.0)
+		_at.append(Vector2.INF)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	var mat := material()
@@ -181,8 +185,14 @@ func _process(delta: float) -> void:
 		# own level (a bank far below is hidden by the land anyway)
 		var bx := pp.x + rel.x
 		var bz := pp.z + rel.y
-		var under := Land.water_y_at(bx, bz) if Land.in_water(bx, bz) else Land.height_at(bx, bz)
-		var w := Vector3(bx, maxf(under, _gy - 30.0) + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
+		# (the mean of four points a quarter of its width out, followed at half a metre a second: on its middle alone a bank dropped a
+		# cliff's whole height in one step as it drifted over the edge; one that came round to the other side starts there, unseen)
+		var arm := _size[i] * 0.25
+		var under := maxf((_bed(bx - arm, bz) + _bed(bx + arm, bz) + _bed(bx, bz - arm) + _bed(bx, bz + arm)) * 0.25, _gy - 30.0)
+		var here := Vector2(bx, bz)
+		_y[i] = under if _at[i].distance_to(here) > 8.0 else move_toward(_y[i], under, 0.5 * 0.05)
+		_at[i] = here
+		var w := Vector3(bx, _y[i] + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
 		var edge := 1.0 - smoothstep(HALF * 0.55, HALF * 0.98, maxf(absf(rel.x), absf(rel.y)))
 		var tint := _air(bx, bz)
 		var warm := 0.0
@@ -212,6 +222,11 @@ func _process(delta: float) -> void:
 		_mm.set_instance_color(n, Color(tint.r, tint.g, tint.b, a))
 		n += 1
 	_mm.visible_instance_count = n
+
+
+## What mist lies on at (x, z): the ground, or the water over it.
+static func _bed(x: float, z: float) -> float:
+	return Land.water_y_at(x, z) if Land.in_water(x, z) else Land.height_at(x, z)
 
 
 ## A cloud: low-frequency noise under a round fall-off, so no bank has an edge.
