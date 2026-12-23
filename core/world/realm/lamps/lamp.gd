@@ -73,6 +73,7 @@ var _e := 0.4
 var _range := 4.2
 var _t := 0.0
 var _near := true
+var _beside := true             ## within 20 m: the flicker is written every frame
 var _poll := 0.0
 var _flare := 0.0
 var _phase := 0.0
@@ -326,7 +327,9 @@ func _process(delta: float) -> void:
 	if _poll <= 0.0:
 		_poll = 0.4 + randf() * 0.2
 		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
-		_near = pl == null or pl.global_position.distance_squared_to(global_position) < 3600.0
+		var d2 := pl.global_position.distance_squared_to(global_position) if pl != null else 0.0
+		_near = d2 < 3600.0
+		_beside = d2 < 400.0
 		if _light:
 			_light.visible = _near
 	if not _near:
@@ -337,6 +340,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_flare = maxf(_flare - delta * 1.8, 0.0)
+	# past 20 m the flicker (3 % of the light) is written on every fourth frame, each lamp on its own: a town's lamps wrote a
+	# light and a flame each on every one
+	if not _beside and _flare <= 0.0 and (Engine.get_process_frames() + get_instance_id()) % 4 != 0:
+		return
 	var k := 1.0 + 0.025 * sin(_t * 7.1 + _phase) + 0.018 * sin(_t * 17.0 + _phase * 2.0)
 	_glow.scale = Vector3(1.0, 0.94 + 0.06 * k, 1.0) * (1.0 + _flare * 0.16)
 	if _light:

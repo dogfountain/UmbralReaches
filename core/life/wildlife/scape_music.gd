@@ -15,6 +15,7 @@ extends Node
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 ## the whole layer, relative to its voices' levels. Was -9: renders of real moments put the pads at
 ## -47..-50 dBFS and the lyre at -42 under beds at -25..-33, i.e. never heard (critique D, r29).
@@ -171,10 +172,9 @@ func _sense() -> void:
 		var p := pl.global_position
 		var near := 0
 		near_names.clear()
-		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-			var n3 := e as Node3D
+		for n3 in FoeIndex.around(get_tree(), p, 0.0):      # every awake foe is in it (not all ~370, twice a second)
 			# a camp asleep (process disabled until it wakes) behind the hill is no danger yet
-			if n3 != null and n3.is_inside_tree() and n3.can_process() and n3.global_position.distance_to(p) < DANGER_R and not (n3 as Node).is_queued_for_deletion():
+			if n3.is_inside_tree() and n3.can_process() and n3.global_position.distance_to(p) < DANGER_R and not (n3 as Node).is_queued_for_deletion():
 				near += 1
 				near_names.append(String(n3.name))
 		# a boss fight lasts while the boss stands within reach of you
@@ -208,9 +208,7 @@ func _resting(p: Vector3) -> bool:
 	if _scan_t <= 0.0:
 		_scan_t = 8.0
 		_braziers.clear()
-		for n in get_tree().get_nodes_in_group(Groups.INTERACTABLE):
-			if n is Brazier:
-				_braziers.append(n)
+		_braziers.append_array(get_tree().get_nodes_in_group(Groups.BRAZIER))
 	for b in _braziers:
 		if is_instance_valid(b) and bool((b as Brazier).lit) and (b as Node3D).global_position.distance_to(p) < REST_R:
 			return true
