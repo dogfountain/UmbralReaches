@@ -30,7 +30,6 @@ var light := Color(1.0, 0.66, 0.36)
 var water_y := NAN
 var count := {"rooms": 0}
 var stair_key := ""                     ## the stair's treads and trench walls ("" = wall: the cellar's bark drew as metre-long streaks on them)
-var kerb_l := 7.0                       ## lateral distance of the kerb that keeps walkers out of the trench's flank (see kerb())
 
 
 func p(u: float, y: float, v: float) -> Vector3:
@@ -52,8 +51,16 @@ func zone(u0: float, u1: float, v0: float, v1: float, hh: float, room: String, l
 	Interiors.add("under_%d_%d" % [roundi(c.x), roundi(c.z)], c, atan2(-side.z, side.x), Vector3((u1 - u0) * 0.5, (hh + 0.6) * 0.5, (v1 - b0) * 0.5), false)
 
 
+## The kit frame's axes as columns, for boxes only: it is mirrored (side = fwd x up), which a box does not mind. A modelled piece laid in
+## it comes out inside out: its normals point into the stone, so a two-sided material lit the floors, vaults, pillars and end walls from
+## behind. mod() turns the piece instead.
 func basis() -> Basis:
 	return Basis(side, Vector3.UP, fwd)
+
+
+## A module's frame, scaled (along u, up, along v): right-handed.
+func mod(su: float, sy: float, sv: float) -> Basis:
+	return Basis(-side * su, Vector3.UP * sy, fwd * sv)
 
 
 ## A box in the local frame: u0..u1, v0..v1, y0..y1.
@@ -217,7 +224,7 @@ func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1
 		for j in rows:
 			var a := (u0 if along_u else v0) + (float(i) + 0.5) * len / float(nb)
 			var y := y0 + (float(j) + 0.5) * sy
-			var bas := Basis(side * sx, Vector3.UP * sy, fwd) if along_u else Basis(fwd * sx, Vector3.UP * sy, side)
+			var bas := mod(sx, sy, 1.0) if along_u else Basis(fwd * sx, Vector3.UP * sy, side)
 			var at := p(a, y, (v0 + v1) * 0.5) if along_u else p((u0 + u1) * 0.5, y, a)
 			k.kit.append_mesh(key, ma if (i + j) % 2 == 0 else mb, Transform3D(bas, at))
 
@@ -233,7 +240,7 @@ func flags(key: String, u0: float, u1: float, v0: float, v1: float, y_top: float
 	var sv := (v1 - v0) / float(nv) / 2.0
 	for i in nu:
 		for j in nv:
-			k.kit.append_mesh(key, m, Transform3D(Basis(side * su, Vector3.UP, fwd * sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), y_top - 0.06, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
+			k.kit.append_mesh(key, m, Transform3D(mod(su, 1.0, sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), y_top - 0.06, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
 
 
 
@@ -276,23 +283,27 @@ func wall_v(u: float, v0: float, v1: float, gaps: Array, h: float, key := "") ->
 
 
 ## A room u0..u1 x v0..v1 (interior), h high. `r` = {front, gaps_front, gaps_back, gaps_left, gaps_right, no_left, no_right, key}.
+## A side with no wall of its own (no_left / no_right: the next room's wall stands there) stops in the middle of that wall: run on to its
+## far face, the floor, the roof slab's edge and the back wall's end lay in the next room's own wall and flickered through it.
 func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void:
 	count.rooms += 1
+	var ul := u0 - (T * 0.5 if bool(r.get("no_left", false)) else T)
+	var ur := u1 + (T * 0.5 if bool(r.get("no_right", false)) else T)
 	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits a mm lower)
 	if module("FloorFlag") != null and wall in MASONRY:
 		k.kit.visual = false
-		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
 		k.kit.visual = true
-		flags(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.0013 * float(count.rooms))
+		flags(floor_key, ul, ur, v0 - T, v1 + T, -0.0013 * float(count.rooms))
 	else:
-		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
-	_ceiling(u0 - T, u1 + T, v0 - T, v1 + T, h)
+		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+	_ceiling(ul, ur, v0 - T, v1 + T, h)
 	# (W31's scan, 1 Dec: under the ribbed vault bays the walls stopped at the springing line, h, and every lunette between two ribs
 	# along a wall looked out into the dark of the hill: a long slit over each wall. The walls rise into the slab, to its top.)
 	var wh := h + 0.9 if (module("CeilBay") != null and ceil_key in MASONRY) else h
 	if bool(r.get("front", false)):
-		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), wh)
-	wall_u(v1, u0 - T, u1 + T, r.get("gaps_back", []), wh)
+		wall_u(v0 - T, ul, ur, r.get("gaps_front", []), wh)
+	wall_u(v1, ul, ur, r.get("gaps_back", []), wh)
 	if not bool(r.get("no_left", false)):
 		wall_v(u0 - T, v0, v1, r.get("gaps_left", []), wh)
 	if not bool(r.get("no_right", false)):
@@ -314,7 +325,7 @@ func _ceiling(u0: float, u1: float, v0: float, v1: float, h: float) -> void:
 	var sv := (v1 - v0) / float(nv) / 2.0
 	for i in nu:
 		for j in nv:
-			k.kit.append_mesh(ceil_key, m, Transform3D(Basis(side * su, Vector3.UP, fwd * sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), h, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
+			k.kit.append_mesh(ceil_key, m, Transform3D(mod(su, 1.0, sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), h, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
 
 
 func lamp(u: float, y: float, v: float, e := 1.0, rng_m := 8.0) -> void:
@@ -339,7 +350,7 @@ func column(u: float, v: float, h: float, r := 0.5) -> void:
 		k.kit.visual = true
 		var n := maxi(1, roundi(h))
 		for j in n:
-			k.kit.append_mesh(wall, m, Transform3D(Basis(side * (r * 2.0 * 0.95), Vector3.UP * (h / float(n)), fwd * (r * 2.0 * 0.95)), p(u, (float(j) + 0.5) * h / float(n), v)))
+			k.kit.append_mesh(wall, m, Transform3D(mod(r * 2.0 * 0.95, h / float(n), r * 2.0 * 0.95), p(u, (float(j) + 0.5) * h / float(n), v)))
 	k.kit.box(trim, p(u, 0.2, v), Vector3(r * 2.6, 0.4, r * 2.6), basis(), true, 0.85)
 	k.kit.box(trim, p(u, h - 0.25, v), Vector3(r * 2.6, 0.5, r * 2.6), basis(), true, 0.85)
 
@@ -368,7 +379,7 @@ func stair(width := 3.2) -> void:
 	var steps := maxi(8, int(ceilf(rise / WK.RISER)))           # (the one riser: 0.4 m was knee height)
 	k.kit.stairs(sk, top, bot, width, steps, yf - 0.6)
 	forecourt(width)
-	kerb()
+	shoulders(width)
 	var n := 10
 	for j in n:
 		var t0 := float(j) / float(n)
@@ -379,9 +390,11 @@ func stair(width := 3.2) -> void:
 		var gy := WK.h(mid.x, mid.z)
 		var ytop := maxf(gy, lerpf(top.y, yf, (t0 + t1) * 0.5)) + 0.9
 		var ybot := lerpf(top.y, yf, t1) - 0.8
+		var vend := v1 + 0.025 if j < n - 1 else run - T + 0.1        # (the last ends inside the first room's front wall: it came 2.5 cm out of it beside the door)
 		for s: float in [-1.0, 1.0]:
-			var c := mid + side * (s * (width * 0.5 + 0.5))
-			k.kit.box(sk, Vector3(c.x, (ytop + ybot) * 0.5, c.z), Vector3(0.9, ytop - ybot, (v1 - v0) + 0.05), basis(), true, 0.9)
+			var c := o + fwd * ((v0 - 0.025 + vend) * 0.5) + side * (s * (width * 0.5 + 0.5))
+			var yt := maxf(ytop, _shoulder_y(s, (v0 + v1) * 0.5) + 0.9)       # (the hill beside the stair can stand higher than over it)
+			k.kit.box(sk, Vector3(c.x, (yt + ybot) * 0.5, c.z), Vector3(0.9, yt - ybot, vend - v0 + 0.025), basis(), true, 0.9)
 		if j % 3 == 1:
 			# the lamp's iron sits on the trench wall, on a bracket sunk into it (grounding check: it hung 2.4 m over the stair, 16 m over the
 			# flank at cave 3: the height was added to the mouth's own height)
@@ -392,6 +405,46 @@ func stair(width := 3.2) -> void:
 			k.lamp(lp, light, 0.8, 6.5)
 
 
+const CUT := 3.2                        ## the half width a stair's cut is registered with (WorldLanes.register_flight): the land's lines at 1.7..3.8 m
+                                        ## are always cut, so no turf comes up inside the walls whichever way a stair falls on the grid
+
+
+## How far out on side `s` (-1 / 1) the land stands at its own height again: the first line of its 2 m grid the cut does not take
+## (TerrainStamp.apply takes CUT + 0.6). The land's grid and every stair are axis-aligned.
+func _turf_line(s: float) -> float:
+	var ax := 2 if absf(fwd.x) > 0.5 else 0
+	var g0: float = WK.Land.GZ0 if ax == 2 else WK.Land.GX0
+	var u := fposmod((g0 - o[ax]) * signf(side[ax]) * s, WK.Land.STEP)
+	while u <= CUT + 0.6:
+		u += WK.Land.STEP
+	return u
+
+
+## The turf's height beside the stair on side `s`, `v` m down it from its head (a levelled site's own floor where one reaches there).
+func _shoulder_y(s: float, v: float) -> float:
+	var q := o + fwd * v + side * (s * (_turf_line(s) + 0.45))
+	var st := WorldLanes.site_at(Vector2(q.x, q.z), 0.6)
+	return float(st.floor_y) if bool(st.get("level", false)) else WK.h(q.x, q.z)
+
+
+## The stair's shoulders: the land is cut on its 2 m grid, wider than the masonry, and between the trench walls and the turf lay a ditch
+## as deep as the stair, too steep to climb out of. Broad slabs cover it on both sides, from the wall to a step on to the uncut turf,
+## lying as the hillside lies, down to the rock over the door (portal_frame).
+func shoulders(width: float) -> void:
+	var sk := stair_key if stair_key != "" else wall
+	var end := run + _row().x
+	var n := maxi(2, roundi(end / 1.9))
+	for s: float in [-1.0, 1.0]:
+		var u0 := width * 0.5 + 0.5
+		var u1 := _turf_line(s) + 0.45
+		for j in n:
+			var a := o + fwd * (end * float(j) / float(n)) + side * (s * (u0 + u1) * 0.5)
+			var b := o + fwd * (end * float(j + 1) / float(n)) + side * (s * (u0 + u1) * 0.5)
+			a.y = _shoulder_y(s, end * float(j) / float(n)) - 0.26
+			b.y = _shoulder_y(s, end * float(j + 1) / float(n)) - 0.26
+			k.kit.box(sk, (a + b) * 0.5, Vector3(u1 - u0, 0.6, a.distance_to(b) + 0.03), WK.frame(b - a), true, 0.78 + 0.05 * float(j % 3))
+
+
 ## The mouth at the stair's foot (TA7, 1 Dec: a heightfield cannot make a doorway; the one row of 2 m land cells between the stair's cut
 ## and the hill over the first room stood across every cave's and hall's door, and the cut's falloff sank the hill into the first room's
 ## roof). The hill past the foot stays where it is and that row comes out of the land (TerrainStamp.portals; registered on every build).
@@ -399,9 +452,11 @@ func stair(width := 3.2) -> void:
 func portal() -> void:
 	var row := _row()
 	TerrainStamp.portals.append({"keep": _wrect(-9.0, 9.0, 0.01, 6.0), "hole": _wrect(-9.0, 9.0, row.x + 0.5, row.y - 0.5)})
+	# nothing grows up through the stair's shoulders (a site that cuts nothing)
+	WorldLanes.register_site("beside_" + String(k.host.name), _wrect(-_turf_line(-1.0) - 0.5, _turf_line(1.0) + 0.5, -run, row.x), yf, o.y + 60.0)
 	# (TA7, 1 Dec) a hermit's place built earlier on this stair's ground moves off it (caches 0 and 5 stood on the Root Cave's and the
 	# King's Undercroft's stairs: those keep fixed spots, or test only their rooms)
-	var way := _wrect(-4.5, 4.5, -run - 7.0, 1.0)
+	var way := _wrect(-6.4, 6.4, -run - 7.0, 1.0)
 	for st: Dictionary in WorldLanes.sites.duplicate():
 		var nm := String(st.name)
 		if nm.begins_with("wonder_hermit_") and WorldLanes.site_hits_rect(st, way, 0.0):
@@ -494,7 +549,7 @@ func portal_frame(width: float, room_half: float, head: float) -> void:
 		for sgn: float in [-1.0, 1.0]:                          # the jambs: this length's part outside the way in
 			var lo := minf(ua * sgn, ub * sgn)
 			var hi := maxf(ua * sgn, ub * sgn)
-			for part: Array in [[tw, v0, 0.0, -1.2], [room_half, 0.0, v1, -0.6]]:
+			for part: Array in [[tw, v0, -0.1, -1.2], [room_half, -0.1, v1, -0.6]]:        # (they meet inside the front wall, v -0.8 .. 0: ended on its inner face the rock showed between the blocks)
 				var a := maxf(lo, float(part[0]))
 				if a < hi:
 					blk("cave", minf(a * sgn, hi * sgn), maxf(a * sgn, hi * sgn), float(part[1]), float(part[2]), float(part[3]), head, 0.9)
@@ -505,43 +560,6 @@ func _wrect(u0: float, u1: float, v0: float, v1: float) -> Rect2:
 	var a := p(u0, 0.0, v0)
 	var b := p(u1, 0.0, v1)
 	return Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), Vector2(absf(a.x - b.x), absf(a.z - b.z)))
-
-
-## A low stone kerb along each side of the open trench, beyond the cut's edge: the ground beside a deep stair is lowered in a flank
-## that slopes down to the stair's walls, and a walker who stepped onto it could not climb back out (zone fit: the Witch's Cellar).
-func kerb() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(Vector2(o.x, o.z))
-	var v := 3.0
-	while v < run - 1.9:
-		for s: float in [-1.0, 1.0]:
-			# a dry-stone length 1.9 m long: two lower blocks, three upper ones with their joints over the lower blocks' middles, a cap
-			# slab over both, each length hugging the ground at its own middle, a little out of true in yaw and height
-			var jit := rng.randf_range(-0.06, 0.06)
-			var b := Basis(Vector3.UP, jit) * basis()
-			var mid := o + fwd * (v + 0.95) + side * (s * (kerb_l + rng.randf_range(-0.12, 0.12)))
-			var gy := WK.h(mid.x, mid.z)
-			for qo: float in [-0.95, -0.5, 0.5, 0.95]:      # the kerb length rests on the lowest ground along it (grounding check: it hung on steep flanks)
-				var qm := mid + fwd * qo
-				gy = minf(gy, WK.h(qm.x, qm.z))
-			gy -= 0.4      # (steep flanks: the kerb length sinks deeper into the lowest ground along it)
-			var lens: Array[float] = [0.95, 0.9]
-			var at := -0.95
-			for i in 2:
-				var l: float = lens[i]
-				var c := mid + fwd * (at + l * 0.5 + 0.02)
-				k.kit.box("ruin_big", Vector3(c.x, gy + 0.025, c.z), Vector3(0.78, 1.25, l - 0.04), b, true, rng.randf_range(0.82, 1.0))
-				at += l
-			var uh := 0.5 + rng.randf_range(-0.08, 0.1)
-			var ulens: Array[float] = [0.5, 0.9, 0.5]
-			at = -0.95
-			for i in 3:
-				var l2: float = ulens[i]
-				var c2 := mid + fwd * (at + l2 * 0.5 + 0.02)
-				k.kit.box("ruin_big", Vector3(c2.x, gy + 0.65 + uh * 0.5, c2.z), Vector3(0.7, uh, l2 - 0.04), Basis(Vector3.UP, rng.randf_range(-0.05, 0.05)) * b, true, rng.randf_range(0.8, 1.0))
-				at += l2
-			k.kit.box("ruin_big", Vector3(mid.x, gy + 0.65 + uh + 0.1, mid.z), Vector3(0.9, 0.2, 1.96), Basis(Vector3.UP, rng.randf_range(-0.04, 0.04)) * b, true, 0.95)
-		v += 1.9
 
 
 ## The mouth's forecourt (zone fit): a paved apron flush with the stair's top, running out from it, and steps down to the ground where
@@ -570,7 +588,7 @@ func forecourt(width := 3.2) -> void:
 	k.kit.stairs(wall, foot, Vector3(tp.x, o.y, tp.z), w, steps, foot.y - 1.2)
 
 
-## The gate on the surface: two pylons and a lintel across the stair's head, a fire on each, a banner.
+## The gate on the surface: two pylons and a lintel across the stair's head, a fire and a banner on each.
 func gate() -> void:
 	var g := WK.h(o.x, o.z)
 	for s: float in [-1.0, 1.0]:
@@ -580,7 +598,7 @@ func gate() -> void:
 		k.kit.box(trim, Vector3(c.x, g + 4.7, c.z), Vector3(2.1, 0.4, 2.1), basis(), true, 0.86)
 		k.kit.box("iron", Vector3(c.x, g + 5.05, c.z), Vector3(0.9, 0.3, 0.9), basis(), false, 0.7)
 		k.fire(Vector3(c.x, g + 5.25, c.z), 1.1, 2.4)
+		Dress.banner(k, o + side * (s * 3.0 - 0.5) + fwd * -0.3 + Vector3.UP * 3.9, side, 1.0, 2.6, -fwd)      # (on the pylon's face: one across the gate hung to the waist of whoever walked in)
 	k.kit.box(wall, o + fwd * 0.6 + Vector3.UP * 4.1, Vector3(6.4, 0.8, 1.2), basis(), true, 0.94)
-	Dress.banner(k, o + fwd * -0.1 + Vector3.UP * 3.8 - side * 1.4, side, 2.8, 2.6, -fwd)
 	Dress.rubble(k, o - fwd * 2.5 + side * 4.0, 3.0, 10, "ruin_big")
 	Dress.rubble(k, o - fwd * 2.0 - side * 4.4, 3.0, 8, "ruin_big")
