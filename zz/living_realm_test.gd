@@ -110,7 +110,7 @@ func _run() -> void:
 	# 15 of the table's 21 parties walked; 22 Nov the roads keep 80% of their people (Wayfarers.KEEP, 17 parties): 12
 	check(parties.size() >= 12, "parties on the roads (%d)" % parties.size())
 	check((wf.get("havens") as Array).size() >= 30, "havens: towns, fires, posts (%d)" % (wf.get("havens") as Array).size())
-	var camps := Reaches.keep_camps()
+	var camps: Array[Vector2] = (wf.get_script() as GDScript).no_go()      # (where someone stands: a thinned camp shuts no road)
 	var near_camp := 0
 	for p: Dictionary in parties:
 		var line: PackedVector2Array = p.route

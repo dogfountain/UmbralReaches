@@ -24,7 +24,6 @@ extends Node3D
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const RoadGraph := preload("res://core/life/wayfarers/road_graph.gd")
 const DB := preload("res://core/life/wayfarers/wayfarer_db.gd")
-const Reaches := preload("res://core/life/wildlife/life_reaches.gd")
 const VillagerScript := preload("res://core/life/village/villager.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 const LifeKit := preload("res://core/life/wildlife/life_kit.gd")
@@ -63,7 +62,7 @@ const PLACES := {"Kings' Barrows": Vector2(-477.0, 127.5), "the Cairns": Vector2
 
 const NEAR_ON := 92.0             ## a party's people are made real within this of the camera
 const NEAR_OFF := 108.0           ## and put away past this (their rigs have faded by then)
-const RIG_RANGE := 86.0           ## the people's rigs fade out from here (the lamp quad takes over)
+const RIG_RANGE := 60.0           ## the people's bodies and their lantern's glass end here (villager_rig.gd), pushed out by the tier (fade_guard.gd): `_drawn`
 const CAMP_R := 22.0              ## a way this near a camp is not walked (a grunt chases 11-14 m from where it stands)
 const SNAP := 26.0                ## a fire further than this from a way is not a haven
 const AHEAD := 3.4                ## the leader walks after a point this far on along the way
@@ -78,9 +77,11 @@ var village                        ## the village director (village.gd): its wal
 var director                       ## the Wildlife (life_director.gd): the near hollowed things
 var graph: RoadGraph
 var havens: Array = []             ## {name, kind: town/fire/post, at: Vector2, node: int, brazier: Node3D}
+var places: Array = []             ## the havens, then the roads' dark ends (kind "turn"): where a way goes on into a camp's reach and people turn back
 var parties: Array = []
 var lamps: MultiMeshInstance3D
 var report: Array[String] = []
+var _drawn := RIG_RANGE * StreamingQuality.range_k() + 8.0      ## how far off a person of the road is still drawn
 var greets := 0                    ## (tests)
 var flights := 0
 var arrivals := 0
@@ -115,38 +116,57 @@ func _build(root: Node, v: Node) -> void:
 	add_to_group(&"life_census")
 	graph = RoadGraph.new()
 	graph.build(RealmLayout.PATHS)
-	var no_go: Array[Vector2] = Reaches.keep_camps()
-	for rd: Dictionary in RealmLayout.RAIDS:
-		no_go.append(rd.c as Vector2)
-	graph.mark_unsafe(no_go, CAMP_R)
+	graph.mark_unsafe(no_go(), CAMP_R)
 	_havens(root)
+	_dark_ends()
 	var stops: Array[int] = []
-	for h: Dictionary in havens:
+	for h: Dictionary in places:
 		stops.append(int(h.node))
 	graph.compress(stops)
 	_lamps()
-	for spec: Dictionary in kept_parties():
-		_party(spec)
+	var roams: Array = DB.PARTIES.map(_roam_of)
+	for i: int in kept_parties(roams):
+		_party(DB.PARTIES[i], roams[i])
 	Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)      # (14 Dec: typed, no has_signal guard)
 	report.append("%d nodes (%d kept), %d havens, %d parties" % [graph.pts.size(), graph.cnode.size(), havens.size(), parties.size()])
 	print("LIFE wayfarers: ", " | ".join(report))
 
 
+## What a way must keep off to be walked: the camps someone stands at, with their rounds (the thinned ones are only dressed: 27 of
+## them shut 440 m of road), the elites' haunts and the raids.
+static func no_go() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for c: Dictionary in EnemySpawner.standing():
+		out.append(Vector2((c.at as Vector3).x, (c.at as Vector3).z))
+		for q: Variant in c.get("patrol", []):
+			out.append(q if q is Vector2 else Vector2(q.x, q.z))
+	for el: Dictionary in (load("res://core/life/encounters/elites.gd").ELITES as Dictionary).values():
+		for h: Vector2 in el.get("haunt", []):
+			out.append(h)
+	for rd: Dictionary in RealmLayout.RAIDS:
+		out.append(rd.c as Vector2)
+	return out
+
+
 ## Luke, 22 Nov: "Reduce the life in the world by 20%": the parties walked, KEEP of the people on the roads. Down the table a
-## party is left out when walking it would put the kept share further from KEEP; each kind's first party always walks.
+## party is left out when walking it would put the kept share further from KEEP; each kind's first party always walks. A party whose
+## home no safe way leaves (`roams`: the places each can walk between) is no part of the count. Returns their rows in the table.
 const KEEP := 0.8
-static func kept_parties() -> Array:
-	var out: Array = []
+static func kept_parties(roams: Array) -> Array[int]:
+	var out: Array[int] = []
 	var seen := 0
 	var kept := 0
 	var kinds := {}
-	for spec: Dictionary in DB.PARTIES:
+	for i in DB.PARTIES.size():
+		var spec: Dictionary = DB.PARTIES[i]
+		if (roams[i] as Array).size() < 2:
+			continue
 		var n: int = (spec.people as Array).size()
 		seen += n
 		var want := KEEP * float(seen)
 		if not kinds.has(spec.kind) or absf(float(kept + n) - want) <= absf(float(kept) - want):
 			kinds[spec.kind] = true
-			out.append(spec)
+			out.append(i)
 			kept += n
 	return out
 
@@ -197,6 +217,16 @@ func _havens(root: Node) -> void:
 			havens.append({"name": String(wp.get("title")), "kind": "post", "at": q2 + ((graph.pts[n2] - q2).normalized() * 3.0 if graph.pts[n2].distance_to(q2) > 3.0 else Vector2.ZERO), "node": n2, "brazier": null})
 
 
+## The havens, and the roads' dark ends: as far as a way is safe it is walked, and there they look on into the dark and turn back
+## (30 m or more from any haven).
+func _dark_ends() -> void:
+	places = havens.duplicate()
+	for n3 in graph.dark_ends():
+		var q3 := graph.pts[n3]
+		if places.all(func(h: Dictionary) -> bool: return (h.at as Vector2).distance_to(q3) > 30.0):
+			places.append({"name": "a dark end", "kind": "turn", "at": q3, "node": n3, "brazier": null})
+
+
 func _lit(h: Dictionary) -> bool:
 	var b: Variant = h.brazier
 	if b == null or not is_instance_valid(b):
@@ -206,7 +236,7 @@ func _lit(h: Dictionary) -> bool:
 
 ## Where a party stands on arriving: the way's node for a town, a step short of the fire for a fire, the post.
 func _stand(hi: int, from: Vector2) -> Vector2:
-	var h: Dictionary = havens[hi]
+	var h: Dictionary = places[hi]
 	if String(h.kind) == "fire":
 		var at: Vector2 = h.at
 		var d := (from - at)
@@ -216,23 +246,28 @@ func _stand(hi: int, from: Vector2) -> Vector2:
 
 # --- parties ----------------------------------------------------------------------------------------
 
-func _party(spec: Dictionary) -> void:
+## The places a party of the table can walk between: its home, and what the safe ways reach from it within its `roam`.
+func _roam_of(spec: Dictionary) -> Array[int]:
+	var roam: Array[int] = []
 	var home := _home_haven(String(spec.home))
 	if home < 0:
 		report.append("no home for %s at %s" % [spec.kind, spec.home])
-		return
-	var kind := String(spec.kind)
-	var dist := graph.reach(int(havens[home].node))
-	var roam: Array[int] = []
-	for hi in havens.size():
-		var cn: Variant = graph.cid.get(int(havens[hi].node))
+		return roam
+	var dist := graph.reach(int(places[home].node))
+	for hi in places.size():
+		var cn: Variant = graph.cid.get(int(places[hi].node))
 		if cn != null and dist[int(cn)] <= float(spec.roam):
-			if String(havens[hi].kind) == "post" and kind != "patrol":
+			if String(places[hi].kind) == "post" and String(spec.kind) != "patrol":
 				continue
 			roam.append(hi)
 	if roam.size() < 2:
-		report.append("%s at %s: nowhere to go" % [kind, spec.home])
-		return
+		report.append("%s at %s: nowhere to go" % [spec.kind, spec.home])
+	return roam
+
+
+func _party(spec: Dictionary, roam: Array[int]) -> void:
+	var home := _home_haven(String(spec.home))
+	var kind := String(spec.kind)
 	var p := {"kind": kind, "spec": DB.KINDS[kind], "home": home, "roam": roam, "people": [], "at": home, "to": -1,
 		"route": PackedVector2Array(), "cum": PackedFloat32Array(), "s": 0.0, "dir": 1.0, "state": WALK, "t": 0.0,
 		"near": false, "greet_t": 0.0, "calm_t": 0.0, "speed": float(DB.KINDS[kind].speed) * _rng.randf_range(0.92, 1.08),
@@ -243,7 +278,7 @@ func _party(spec: Dictionary) -> void:
 		i += 1
 	parties.append(p)
 	# a start somewhere along a first way, so the roads are walked from the first minute
-	if _depart(p, Vector2(havens[home].at)):
+	if _depart(p, Vector2(places[home].at)):
 		p.s = _rng.randf_range(0.1, 0.8) * float(p.cum[p.cum.size() - 1])
 		if _rng.randf() < 0.25:
 			_arrive(p)
@@ -263,8 +298,8 @@ func _home_haven(nm: String) -> int:
 		return -1
 	var best := -1
 	var bd := 60.0
-	for hi in havens.size():
-		var h: Dictionary = havens[hi]
+	for hi in havens.size():               # (the first of `places`)
+		var h: Dictionary = places[hi]
 		var d := (h.at as Vector2).distance_to(at)
 		if String(h.name) == nm:
 			return hi
@@ -276,19 +311,12 @@ func _home_haven(nm: String) -> int:
 
 func _person(look: Dictionary, kind: String, pi: int, i: int) -> VillagerScript:
 	var rig := DB.rig_look(look)
-	var lamp := String(rig.get("l", "")) == "lantern"
+	var lamp := String(rig.get("l", "")) == "lantern" or String(rig.get("r", "")) == "candle"
 	var v: VillagerScript = VillagerScript.new()
 	v.setup("road_%d_%d" % [pi, i], {"name": "A traveller", "camp": "road", "fearless": true, "speed": 1.0, "routines": {}, "light": lamp, "rig": rig}, village)
 	add_child(v)
 	v.remove_from_group(Groups.INTERACTABLE)
 	v.remove_from_group("villager")          # not Hearthward's: they walk off its map
-	if v.rig != null and v.rig.mesh_instance != null:
-		var mi: GeometryInstance3D = v.rig.mesh_instance
-		mi.visibility_range_end = RIG_RANGE
-		mi.visibility_range_end_margin = 8.0
-		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if v.rig.model != null:
-			v.rig.model.set_range(RIG_RANGE, 8.0)
 	v.set_meta(&"wayfarer", kind)
 	if kind == "peddler" and i == 0:
 		# the pack is for sale (30 Nov, NPC-7): [E] at the peddler opens it (village_shop.gd "peddler")
@@ -302,16 +330,17 @@ func _person(look: Dictionary, kind: String, pi: int, i: int) -> VillagerScript:
 	return v
 
 
-## Pick where to go next from `p.at` and set the way there. False when there is nowhere.
-func _depart(p: Dictionary, from: Vector2) -> bool:
+## Pick where to go next from `p.at` and set the way there. False when there is nowhere. `foe`: a way whose first steps lead from it
+## (the least toward it of those tried, if none does).
+func _depart(p: Dictionary, from: Vector2, foe := Vector2.INF) -> bool:
 	var at: int = p.at
 	var kind := String(p.kind)
 	var cands: Array = []
 	var total := 0.0
 	for hi: int in p.roam:
-		if hi == at or (havens[hi].at as Vector2).distance_to(havens[at].at as Vector2) < 25.0:
+		if hi == at or (places[hi].at as Vector2).distance_to(places[at].at as Vector2) < 25.0:
 			continue
-		var h: Dictionary = havens[hi]
+		var h: Dictionary = places[hi]
 		var w := 1.0
 		match String(h.kind):
 			"town":
@@ -320,13 +349,16 @@ func _depart(p: Dictionary, from: Vector2) -> bool:
 				w = 3.0 if _lit(h) else (1.4 if kind in ["pilgrims", "mourners"] else 0.5)
 			"post":
 				w = 3.0
+			"turn":
+				w = 1.0
 		if hi == p.home:
 			w *= 1.5
 		cands.append([hi, w])
 		total += w
+	var best := INF
 	for _try in 6:                          # (30 Nov: a bare `_rng.randf()` here, its draw thrown away, is gone)
 		if cands.is_empty():
-			return false
+			break
 		var pick := _rng.randf() * total
 		var chosen: Array = cands[0]
 		for c: Array in cands:
@@ -335,31 +367,45 @@ func _depart(p: Dictionary, from: Vector2) -> bool:
 				chosen = c
 				break
 		var to: int = chosen[0]
-		var edges := graph.route(int(havens[at].node), int(havens[to].node))
+		var edges := graph.route(int(places[at].node), int(places[to].node))
 		if edges.is_empty():
 			cands.erase(chosen)
 			total -= float(chosen[1])
 			continue
-		var line := RoadGraph.polyline(edges, from, _stand(to, graph.pts[int(havens[to].node)]))
-		p.to = to
-		p.route = line
-		var cum := PackedFloat32Array([0.0])
-		for k in range(1, line.size()):
-			cum.append(cum[k - 1] + line[k].distance_to(line[k - 1]))
-		p.cum = cum
-		p.s = 0.0
-		p.dir = 1.0
-		p.state = WALK
-		p.calm_t = 0.0
+		var line := RoadGraph.polyline(edges, from, _stand(to, graph.pts[int(places[to].node)]))
+		if foe != Vector2.INF:
+			var toward := (line[mini(7, line.size() - 1)] - from).normalized().dot((foe - from).normalized())      # (the way's first 10 m)
+			if toward < best:
+				best = toward
+				_set_way(p, to, line)
+			if toward < 0.0:
+				return true
+			cands.erase(chosen)
+			total -= float(chosen[1])
+			continue
+		_set_way(p, to, line)
 		return true
-	return false
+	return best < INF
+
+
+func _set_way(p: Dictionary, to: int, line: PackedVector2Array) -> void:
+	p.to = to
+	p.route = line
+	var cum := PackedFloat32Array([0.0])
+	for k in range(1, line.size()):
+		cum.append(cum[k - 1] + line[k].distance_to(line[k - 1]))
+	p.cum = cum
+	p.s = 0.0
+	p.dir = 1.0
+	p.state = WALK
+	p.calm_t = 0.0
 
 
 func _pos(p: Dictionary, s: float) -> Vector2:
 	var line: PackedVector2Array = p.route
 	var cum: PackedFloat32Array = p.cum
 	if line.is_empty():
-		return havens[int(p.at)].at
+		return places[int(p.at)].at
 	s = clampf(s, 0.0, cum[cum.size() - 1])
 	var k := cum.bsearch(s)
 	if k <= 0:
@@ -401,7 +447,7 @@ func _arrive(p: Dictionary) -> void:
 	arrivals += 1
 	var at: int = p.to if float(p.dir) > 0.0 else int(p.at)
 	p.at = at
-	var h: Dictionary = havens[at]
+	var h: Dictionary = places[at]
 	var spec: Dictionary = p.spec
 	p.dir = 1.0
 	match String(h.kind):
@@ -414,6 +460,10 @@ func _arrive(p: Dictionary) -> void:
 			else:
 				p.state = AWAY
 				p.t = _rng.randf_range(float(spec.away[0]), float(spec.away[1])) * (0.5 if _tide else 1.0)
+		"turn":
+			p.state = REST
+			p.act = "watch" if String(p.kind) == "patrol" else "idle"
+			p.t = _rng.randf_range(4.0, 9.0)
 		"fire", "post":
 			var act := ""
 			if String(h.kind) == "post":
@@ -435,17 +485,29 @@ func _arrive(p: Dictionary) -> void:
 		_settle(p)
 
 
-## Spots round a fire (or a post) for each of the party, facing it.
+## Spots round a fire (or a post) for each of the party, facing it: a settlement's from outside its ring of seats, each on clear ground.
 func _ring(p: Dictionary, hi: int) -> Array:
-	var h: Dictionary = havens[hi]
+	var h: Dictionary = places[hi]
 	var c: Vector2 = h.at
 	var n := (p.people as Array).size()
 	var out: Array = []
 	var start := _rng.randf() * TAU
 	var r := 2.5 if String(h.kind) == "fire" else 1.6
+	if String(h.kind) == "fire":
+		var all := towns()
+		for nm: String in all:
+			if (all[nm] as Vector2).distance_to(c) < town_edge(nm):
+				r = 4.9 if nm == "Hearthward" else 3.8            # (settle_sites.gd seat_r, and the people's backs)
+	var a := start
 	for i in n:
-		var a := start + TAU * float(i) / float(maxi(n, 1)) * 0.55
-		out.append(c + Vector2(cos(a), sin(a)) * r)
+		var q := c + Vector2.from_angle(a) * r
+		for _k in 8:
+			if not Phys.open() or village.nav.ok_at(q.x, q.y) != Vector3.INF:
+				break
+			a += 0.35
+			q = c + Vector2.from_angle(a) * r
+		out.append(q)
+		a += TAU / float(maxi(n, 1)) * 0.55
 	return out
 
 
@@ -505,7 +567,10 @@ func _advance(dt: float) -> void:
 
 
 func _leave(p: Dictionary) -> void:
-	var from: Vector2 = havens[int(p.at)].at
+	var from: Vector2 = places[int(p.at)].at
+	if int(p.state) == AWAY and _seen(from):
+		p.t = 3.0                                # (nobody appears on the road in plain sight: they set out when she looks away)
+		return
 	if bool(p.near) and not (p.people as Array).is_empty():
 		var lp: Vector3 = (p.people[0] as Node3D).global_position
 		from = Vector2(lp.x, lp.z)
@@ -516,6 +581,12 @@ func _leave(p: Dictionary) -> void:
 		p.t = 20.0
 	elif bool(p.near):
 		_walkers(p)
+
+
+## Would someone made real at `at` be seen to appear there?
+func _seen(at: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and Vector2(_cam.x, _cam.z).distance_to(at) < _drawn and cam.is_position_in_frustum(Vector3(at.x, RL.height_at(at.x, at.y) + 1.0, at.y))
 
 
 ## Made real near the camera, put away beyond it.
@@ -540,7 +611,7 @@ func _lead_xz(p: Dictionary) -> Vector2:
 	if int(p.state) in [WALK, FLEE]:
 		return _pos(p, float(p.s))
 	var spots: Array = p.spots
-	return spots[0] if not spots.is_empty() else havens[int(p.at)].at
+	return spots[0] if not spots.is_empty() else places[int(p.at)].at
 
 
 func _show_people(p: Dictionary) -> void:
@@ -602,7 +673,7 @@ func _lead_on(p: Dictionary) -> void:
 ## At a fire or a post: each walks to their spot round it and, there, holds the party's act facing it.
 func _settle(p: Dictionary, snap := false) -> void:
 	var spots: Array = p.spots
-	var h: Dictionary = havens[int(p.at)]
+	var h: Dictionary = places[int(p.at)]
 	var c: Vector2 = h.at
 	var i := 0
 	for v: VillagerScript in p.people:
@@ -664,7 +735,7 @@ func _drive(p: Dictionary, dt: float) -> void:
 				_say(people[_rng.randi_range(0, people.size() - 1)] as VillagerScript, _rng.randi_range(2, 4), _rng.randf() < 0.3)
 		HALT:
 			p.t = float(p.t) - dt
-			if fd < SEE_R * 0.5 and not bool(p.spec.stand):
+			if fd < SEE_R and not bool(p.spec.stand):
 				_frighten(p, foe)
 			elif float(p.t) <= 0.0 and fd > SEE_R:
 				for v: VillagerScript in people:
@@ -695,13 +766,8 @@ func _frighten(p: Dictionary, foe: Vector3) -> void:
 	var to_foe := Vector2(foe.x - lp.x, foe.z - lp.z)
 	var fwd := ahead - Vector2(lp.x, lp.z)
 	if int(p.state) == REST:
-		# resting: they go back the way they came (a way of their own back to where they were before)
-		var from := Vector2(lp.x, lp.z)
-		var prev: int = p.at
-		if _depart(p, from):
-			p.state = FLEE
-			p.at = prev
-		else:
+		# resting: up and off by a way that leads from it
+		if not _depart(p, Vector2(lp.x, lp.z), Vector2(foe.x, foe.z)):
 			return
 	elif to_foe.dot(fwd) > 0.0:
 		p.dir = -float(p.dir)
@@ -795,6 +861,8 @@ func _lamps() -> void:
 	lamps.multimesh = mm
 	var mat := ShaderMaterial.new()
 	mat.shader = LAMP_SH
+	mat.set_shader_parameter(&"near_start", minf(_drawn, NEAR_ON) - 20.0)      # (all there where the people end, or are not made yet)
+	mat.set_shader_parameter(&"near_end", minf(_drawn, NEAR_ON))
 	lamps.material_override = mat
 	lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamps.add_to_group(Groups.CULL_SKIP)
