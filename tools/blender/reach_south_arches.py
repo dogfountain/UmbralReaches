@@ -7,6 +7,7 @@ its span at its own datum:
   ArchU   an upper bay (6 m, span 4.5, depth 4.6): origin at its springing; pier stubs 1.6 m under it, top 3.85 up.
   Chan    the channel over one lower bay (12 m): origin at the walkway; a central trough with cover slabs, parapets.
   *Broken the fallen span's remains (haunches, half arches, ragged channel stubs), Rubble the span on the floor.
+  *Stump  the west half of *Broken alone: the broken end the line stops on in the east.
   Castellum  the water tower at the line's west end.
 Each has a `_Far` low-poly twin (the silhouette: openings kept) and a `-colonly` collision body.
 """
@@ -297,6 +298,36 @@ def channel(P, r, length, broken=False, coll=False):
             stone(P, key, (xm, sy * 2.45, -0.62), (0.3, 0.3, 0.22), r=r, j=0.008)
 
 
+def west_half(P):
+    """Keep only what stands west of the middle: the stump the line ends on in the east (its far half never stood)."""
+    for bm in P.bm.values():
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > 0.0], context='VERTS')
+
+
+def fallen_span(P, r, coll=False):
+    """The span on the valley floor: the arch's ring lying in two broken lengths, its walling and channel stones thrown round them. Origin
+    on the ground at the middle of the bay; the stones are sunk so a slope shows no gap."""
+    def lay(x, y, z, s, yaw, pitch=0.0, roll=0.0, key="ashlar"):
+        stone(P, "stone" if coll else key, (x, y, z), s, yaw=yaw, pitch=pitch, roll=roll, r=r, j=0.0 if coll else 0.03, chamfer=0.0 if coll else 0.03)
+    for (cx, cy, yw, n) in ((-1.7, 0.7, 0.35, 5), (2.1, -0.9, -0.5, 4)):              # ring lengths, fallen on their sides, still jointed
+        for k in range(n):
+            a = -0.34 + 0.17 * k
+            dx, dy = math.sin(a) * 5.0, (math.cos(a) - 1.0) * 5.0
+            c, s = math.cos(yw), math.sin(yw)
+            lay(cx + dx * c - dy * s, cy + dx * s + dy * c, 0.26 + r.uniform(-0.04, 0.05), (0.8, 1.15, 0.95), yw - a, r.uniform(-0.05, 0.05), r.uniform(-0.05, 0.05))
+    n = 34
+    for k in range(n):                                                                  # the heap, thickest under the crown, thinning to single stones
+        d = (k + 0.5) / n
+        a = k * 2.39996 + r.uniform(-0.3, 0.3)
+        rad = 4.6 * d ** 0.6
+        big = 1.15 - 0.5 * d
+        sz = (big * r.uniform(0.7, 1.35), big * r.uniform(0.5, 0.8), big * r.uniform(0.4, 0.6))
+        z = max(0.0, 0.75 * (1.0 - d * 1.7)) + sz[2] * 0.28
+        lay(math.cos(a) * rad * 1.05, math.sin(a) * rad * 0.8, z, sz, r.uniform(0, math.pi), r.uniform(-0.35, 0.35), r.uniform(-0.35, 0.35), "ashlar" if k % 3 else "stone")
+    for (x, y, yw) in ((3.6, 2.2, 0.9), (-3.9, -1.9, 2.3)):                             # two lengths of the parapet's coping
+        lay(x, y, 0.2, (1.5, 0.5, 0.55), yw, 0.12, 0.08)
+
+
 def far_arcade(P, pitch, r_in, T, depth, z_bot, z_top, n=7):
     half = pitch / 2.0
     Y = depth / 2.0
@@ -377,4 +408,10 @@ def build_all(preview_dir):
     emit("ArchUBrokenW", lambda P, r, c: au(P, r, c, "W"), zz + zU, 18)
     emit("ArchUBrokenE", lambda P, r, c: au(P, r, c, "E"), zz + zU, 19)
     emit("ChanBroken", lambda P, r, c: channel(P, r, PITCH_L, True, c), zz + zc, 20)
+    def stump(P, build):
+        build()
+        west_half(P)
+    emit("ArchLStump", lambda P, r, c: stump(P, lambda: al(P, r, c, "both")), zz, 17)
+    emit("ChanStump", lambda P, r, c: stump(P, lambda: channel(P, r, PITCH_L, True, c)), zz + zc, 20)
+    emit("Rubble", lambda P, r, c: fallen_span(P, r, c), 0.0, 21)
     return objs
