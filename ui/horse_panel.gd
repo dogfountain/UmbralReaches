@@ -25,6 +25,7 @@ const RaceData := preload("res://core/world/mount/horse_race_data.gd")
 const Tally := preload("res://core/story/tally.gd")
 const UIType := preload("res://ui/type.gd")
 const MenuZoom := preload("res://ui/menu_zoom.gd")
+const HandScroll := preload("res://ui/hand_scroll.gd")
 
 const INK := Med.BONE
 const DIM := Med.BONE_DIM
@@ -87,6 +88,7 @@ func _build() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	HandScroll.attach(scroll)                        # the courier's board is plain lines under the buttons: no cursor goes there
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 5)
@@ -161,7 +163,8 @@ func _fill() -> void:
 	_clear(_tabs)
 	_clear(_body)
 	Foot.style(_foot)
-	_foot.text = "%s     %s%s" % [Foot.page(), Foot.leave(), Foot.pick("", "     [D-pad] choose     [A] select")]
+	_foot.text = "%s     %s%s%s" % [Foot.page(), Foot.leave(), Foot.pick("", "     [D-pad] choose     [A] select"),
+		Foot.pick("     [Page Down] scroll", "     [Right stick] scroll") if _page == 2 else ""]
 	var d: Dictionary = DB.BREEDS[_breed]
 	_title.text = ("%s, the %s" % [HorseBond.name_of(_breed), String(d.name)]) if _owned() else String(d.name)
 	for i in PAGES.size():
@@ -318,7 +321,7 @@ func _race() -> Control:
 		return null
 	var why := race.why_not()
 	_body.add_child(_label("THE HEARTHWARD RACES", 20, GILT))
-	_body.add_child(_label("Three riders and you, round the gates in order. Fennick calls the start. Mount your own horse and stand at the rail; leave the line before the call and you lose two seconds. The Ember Road is shut while you race. A first win on each course pays a purse; all four win the Hearthward Cup.", 16, DIM))
+	_body.add_child(_label("Three riders and you, round the gates in order. Fennick calls the start. Your own horse is brought to the rail and you mount as he counts; leave the line before the call and you lose two seconds. The Ember Road is shut while you race. A first win on each course pays a purse; all four win the Hearthward Cup.", 16, DIM))
 	if why != "":
 		_body.add_child(_label(why, 17, WARN))
 	for id: String in RaceData.ORDER:

@@ -51,6 +51,9 @@ const JUMPS := [["gear", "wanderer", "gear"], ["kindling", "kindling", ""], ["co
 const PACK_GROUPS := ["trophy", "material"]
 const BAR_Y := 14.0
 const BAND_H := 134.0
+const TAB_W := 214.0
+const TAB_GAP := 10.0
+const HINT_SIDE := 30.0                    ## the close hint's distance from the right edge
 
 var _top := 0
 var _sub: Array[int] = [0, 0, 0, 0, 0]
@@ -62,8 +65,9 @@ var _root: Control
 var _top_btns: Array[Button] = []
 var _sub_row: HBoxContainer
 var _sub_keys: Array[Control] = []         ## the Q / E badges at the strip's ends
+var _top_keys: Array[Control] = []         ## the pad's trigger badges at the tabs' ends (keys: the tabs' own numbers)
 var _trig := [false, false]                ## pad LT / RT held (edge detect on the axes)
-var _hint: HBoxContainer                  ## the key hints: a badge and a word each
+var _hint: HBoxContainer                  ## how to close: a badge and a word
 var _backdrop: CanvasLayer                 ## a dim under every page (layer 58): pages without their own dim
 
 
@@ -91,31 +95,39 @@ func is_open() -> bool:
 	return _open
 
 
-## The hints are key badges with a word each. The close word names every key bound to inventory (Tab and I by
-## default); Q and E are the physical page keys.
+## The one hint is how to close: the tabs carry their numbers and the strip its page keys (_device_labels). It names every key
+## bound to inventory (Tab and I by default).
 func _hint_refresh() -> void:
 	if _hint == null:
 		return
 	for c in _hint.get_children():
+		_hint.remove_child(c)
 		c.queue_free()
 	var names := PackedStringArray()
 	for ev in InputMap.action_get_events("inventory"):
 		if InputSetup.slot_of(ev) == "key":
 			names.append(InputSetup.event_name(ev))
 	var close_keys := " / ".join(names if not names.is_empty() else PackedStringArray(["Tab"]))
-	var rows: Array = [["1-%d" % TABS.size(), "Tabs"], ["Q  E", "Pages"], [close_keys, "Close"]]
-	if Settings.using_pad:
-		rows = [["%s  %s" % [KeyCap.trigger_word(JOY_AXIS_TRIGGER_LEFT), KeyCap.trigger_word(JOY_AXIS_TRIGGER_RIGHT)], "Tabs"],
-			["%s  %s" % [KeyCap.pad_word(JOY_BUTTON_LEFT_SHOULDER), KeyCap.pad_word(JOY_BUTTON_RIGHT_SHOULDER)], "Pages"], [KeyCap.pad_word(JOY_BUTTON_B), "Close"]]
 	_device_labels()
-	for h: Array in rows:
-		var one := HBoxContainer.new()
-		one.add_theme_constant_override("separation", 6)
-		one.add_child(W.badge(String(h[0]), 17))
-		var l := W.label(String(h[1]), 17, DIM)
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		one.add_child(l)
-		_hint.add_child(one)
+	_hint.add_child(W.badge(KeyCap.pad_word(JOY_BUTTON_B) if Settings.using_pad else close_keys, 17))
+	var l := W.label("Close", 17, DIM)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint.add_child(l)
+	_fit_tabs()
+
+
+## The tabs share the room between the close hint and as much again on the left (they are centred): on the 1600 px canvas of the
+## default window the hints were printed over the last tab and took its clicks.
+func _fit_tabs() -> void:
+	if _root.size.x <= 0.0 or _top_btns.is_empty():
+		return
+	var room := _root.size.x - 2.0 * (_hint.get_combined_minimum_size().x + HINT_SIDE + 12.0)
+	for k in _top_keys:
+		if k.visible:
+			room -= k.get_combined_minimum_size().x + TAB_GAP
+	var w := floorf(room / float(_top_btns.size()) - TAB_GAP)
+	for b in _top_btns:
+		b.custom_minimum_size.x = clampf(w, 150.0, TAB_W)
 
 
 ## Open at `top` (a tab id) and `page` (a page id). A page you were not sent to is the tab's first, not a stale
@@ -324,17 +336,17 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if kc == KEY_Q:
-			_step_page(-1)
+			step_page(-1)
 			get_viewport().set_input_as_handled()
 			return
 		if kc == KEY_E:
-			_step_page(1)
+			step_page(1)
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventJoypadButton and event.pressed:
 		var b := (event as InputEventJoypadButton).button_index
 		if b == JOY_BUTTON_LEFT_SHOULDER or b == JOY_BUTTON_RIGHT_SHOULDER:
-			_step_page(-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1)
+			step_page(-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1)
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventJoypadMotion:
@@ -355,7 +367,7 @@ func _go_top(i: int) -> void:
 	_show(i, _sub[i])
 
 
-func _step_page(d: int) -> void:
+func step_page(d: int) -> void:
 	var n: int = (TABS[_top][2] as Array).size()
 	if n <= 1:
 		return
@@ -428,14 +440,18 @@ func _build() -> void:
 	_root.add_child(col)
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 10)
+	top.add_theme_constant_override("separation", int(TAB_GAP))
 	col.add_child(top)
+	_top_row = top
+	top.add_child(W.badge("LT"))
 	for i in TABS.size():
-		var b := _button("%d  %s" % [i + 1, String(TABS[i][1]).to_upper()], 22, Vector2(214, 48))
+		var b := _button("%d  %s" % [i + 1, String(TABS[i][1]).to_upper()], 22, Vector2(TAB_W, 48))
 		var idx := i
 		b.pressed.connect(func() -> void: _go_top(idx))
 		top.add_child(b)
 		_top_btns.append(b)
+	top.add_child(W.badge("RT"))
+	_top_keys = [top.get_child(0), top.get_child(-1)]
 	# the second tier: a recessed strip under the tabs, centred, the page keys at its ends
 	var strip := HBoxContainer.new()
 	strip.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -457,17 +473,19 @@ func _build() -> void:
 	inner.add_child(W.badge("E"))
 	_sub_keys = [inner.get_child(0), inner.get_child(2)]
 	_hint = HBoxContainer.new()
-	_hint.add_theme_constant_override("separation", 18)
+	_hint.add_theme_constant_override("separation", 6)
 	_hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hint.offset_right = -30.0
+	_hint.offset_right = -HINT_SIDE
 	_hint.offset_top = BAR_Y + 12.0
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hint)
+	_root.resized.connect(_fit_tabs)
 	_hint_refresh()
 
 
 var _sub_inner: HBoxContainer
+var _top_row: HBoxContainer
 
 
 ## The tab plates and the page badges in the device's words (30 Nov, UI-32 / UI-2: with a pad they still said "1  WANDERER" and
@@ -477,20 +495,26 @@ func _device_labels() -> void:
 	for i in _top_btns.size():
 		var nm := String(TABS[i][1]).to_upper()
 		_top_btns[i].text = nm if pad else "%d  %s" % [i + 1, nm]
+	if _top_keys.size() == 2:
+		for k in 2:
+			_top_keys[k] = _swap_badge(_top_row, _top_keys[k], KeyCap.trigger_word(JOY_AXIS_TRIGGER_LEFT if k == 0 else JOY_AXIS_TRIGGER_RIGHT))
+			_top_keys[k].visible = pad
 	if _sub_inner == null or _sub_keys.size() != 2:
 		return
 	var words := [KeyCap.pad_word(JOY_BUTTON_LEFT_SHOULDER), KeyCap.pad_word(JOY_BUTTON_RIGHT_SHOULDER)] if pad else ["Q", "E"]
 	for k in 2:
-		var old: Control = _sub_keys[k]
-		var at := old.get_index()
-		var vis := old.visible
-		var nb: Control = W.badge(String(words[k]))
-		nb.visible = vis
-		_sub_inner.add_child(nb)
-		_sub_inner.move_child(nb, at)
-		_sub_inner.remove_child(old)
-		old.queue_free()
-		_sub_keys[k] = nb
+		_sub_keys[k] = _swap_badge(_sub_inner, _sub_keys[k], String(words[k]))
+
+
+## A badge saying `word` in `old`'s place in `row`, shown as it was.
+func _swap_badge(row: Control, old: Control, word: String) -> Control:
+	var nb: Control = W.badge(word)
+	nb.visible = old.visible
+	row.add_child(nb)
+	row.move_child(nb, old.get_index())
+	row.remove_child(old)
+	old.queue_free()
+	return nb
 
 
 func _refresh_bar() -> void:

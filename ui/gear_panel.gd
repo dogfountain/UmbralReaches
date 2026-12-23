@@ -71,7 +71,7 @@ var _chips := {}                      ## "" / slot -> Button
 var _sort_btn: Button
 var _count: Label
 var _sets_rich: RichTextLabel
-var _extras: HBoxContainer            ## charm and relic minis
+var _extras: HFlowContainer           ## charm and relic minis
 var _d_name: Label
 var _d_diff: RichTextLabel
 var _card_a: PanelContainer
@@ -200,15 +200,16 @@ func _build_doll(body: HBoxContainer) -> void:
 		v.dropped.connect(_on_dropped)
 		_stage.add_child(v)
 		_sockets[String(d[0])] = v
-	_extras = HBoxContainer.new()
-	_extras.add_theme_constant_override("separation", 6)
-	_extras.alignment = BoxContainer.ALIGNMENT_CENTER
+	_extras = HFlowContainer.new()                     # a full set (4 cords, 9 relics) takes two rows: in one it widened the column, and _fit drew the page smaller
+	_extras.add_theme_constant_override("h_separation", 6)
+	_extras.add_theme_constant_override("v_separation", 6)
+	_extras.alignment = FlowContainer.ALIGNMENT_CENTER
 	left.add_child(_extras)
 	var sets_head := W.label("SETS", 16, QUIET, _title_font)
 	left.add_child(sets_head)
 	var sc := ScrollContainer.new()                    # the set notes scroll, so a short window never pushes the panel off the screen
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(0, 150)
+	sc.custom_minimum_size = Vector2(0, 64)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inset := PanelContainer.new()
 	inset.add_theme_stylebox_override("panel", Med.inset(8))
@@ -310,14 +311,13 @@ func _build_detail(body: HBoxContainer) -> void:
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 8)
 	right.add_child(btns)
-	_b_wear = W.action("Wear", "Enter", _wear_toggle)
+	_b_wear = W.action("Wear", "Enter", _wear_toggle, "Take off")
 	_b_up = W.action("Raise", "U", _upgrade)
 	_b_forge = W.action("Reforge", "Y", _reforge)
 	_b_line = W.action("Line", "R", _next_line)
 	_b_salv = W.action("Salvage", "X", _salvage)
 	for bt: Button in [_b_wear, _b_up, _b_forge, _b_line, _b_salv]:
-		bt.size_flags_stretch_ratio = 1.0        # five equal plates
-		btns.add_child(bt)
+		btns.add_child(bt)                       # (equal plates, each at least as wide as what it says)
 
 
 # --- the doll stage -----------------------------------------------------------------------------
@@ -419,9 +419,10 @@ func _process(_delta: float) -> void:
 
 func _focus_start() -> void:
 	var want: SlotView = null
-	for c: SlotView in _cells:
-		if c.uid() == _sel_uid:
-			want = c
+	for v: Node in _cells + _sockets.values() + _extras.get_children():      # what is chosen: a piece, a charm, relic or core, an empty socket
+		var sv := v as SlotView
+		if want == null and sv != null and ((_sel_uid >= 0 and sv.uid() == _sel_uid) or (_sel_mini != "" and sv.ref_id == _sel_mini) or (_sel_slot != "" and sv.slot_id == _sel_slot)):
+			want = sv
 	if want == null:
 		for c: SlotView in _cells:
 			if not c.piece.is_empty():
@@ -579,10 +580,24 @@ func _rebuild() -> void:
 			_dress(c, shown[i], st, false)
 		else:
 			_dress(c, {}, st, false)
-	if _sel_uid >= 0:
-		GearStats.mark_seen(st, _sel_uid)
+	_mark_seen(st)
 	_sum_text(st)
 	_show()
+	_refocus()
+
+
+## The chosen piece is no longer new. Not under the loading screen: the panels' warm-up opens this page, and nobody has seen it.
+func _mark_seen(st: Dictionary) -> void:
+	if _sel_uid >= 0 and get_tree().get_first_node_in_group(&"loading_screen") == null:
+		GearStats.mark_seen(st, _sel_uid)
+
+
+## The squares were dealt again (a sort, a filter, a piece worn or raised): the cursor goes with the chosen piece, not with its old
+## square (two looked chosen, and Enter wore the other one; one the filter emptied dropped it). On a chip or a button it stays.
+func _refocus() -> void:
+	var at := get_viewport().gui_get_focus_owner()
+	if _root.is_visible_in_tree() and (at == null or (at is SlotView and (_sel_uid < 0 or (at as SlotView).uid() != _sel_uid))):
+		_focus_start()
 
 
 ## Hand a socket or cell the piece and everything it draws from it.
@@ -735,7 +750,7 @@ func _show() -> void:
 	W.set_action(_b_forge, "Reforge", ("line %d: %d shards%s" % [_reforge_idx + 1, fc.shards, " and a fragment" if int(fc.frag) > 0 else ""]) if not fc.is_empty() else "Nothing to reforge")
 	_b_line.disabled = aff.size() < 2
 	W.set_action(_b_line, "Line", ("next of %d" % aff.size()) if aff.size() > 1 else "")
-	W.set_action(_b_salv, "Salvage: sure?" if _confirm_salvage == int(p.uid) else "Salvage", "+%d shards" % GearDB.salvage_value(p))
+	W.set_action(_b_salv, "Sure?" if _confirm_salvage == int(p.uid) else "Salvage", "+%d shards" % GearDB.salvage_value(p))
 	var rt := _runtime()
 	if rt and not uc.is_empty():
 		var why := rt.why_not_upgrade(int(p.uid), at_fire())
@@ -814,8 +829,7 @@ func _on_picked(v: SlotView) -> void:
 
 func _refresh_marks() -> void:
 	var st := _st()
-	if _sel_uid >= 0:
-		GearStats.mark_seen(st, _sel_uid)
+	_mark_seen(st)
 	for c: SlotView in _cells:
 		c.selected = c.uid() >= 0 and c.uid() == _sel_uid
 		c.is_new = c.uid() >= 0 and c.uid() != _sel_uid and GearStats.is_new(st, c.uid())
@@ -840,7 +854,7 @@ func _on_clicked(v: SlotView) -> void:
 
 func _on_toggled(v: SlotView) -> void:
 	if v.kind == "mini" or v.slot_id == "core":
-		var page := "staff" if v.slot_id == "core" else ("relics" if String(ItemDB.def(v.ref_id).get("kind", "")) == "relic" else "charms")
+		var page := "staff" if v.slot_id == "core" else ("relics" if v.ghost == "hollow" or String(ItemDB.def(v.ref_id).get("kind", "")) == "relic" else "charms")      # (the RELICS row's empty square has only its ghost)
 		_goto("wanderer", page)
 		return
 	if v.kind == "socket" and v.piece.is_empty():
