@@ -5,9 +5,10 @@ extends Node
 ##   tools/run_capture.sh godot --path . res://zz/bake_cache.tscn -- --bake-cache --loading        (the game's night, windowed)
 ##   godot --headless --path . res://zz/bake_cache.tscn -- --bake-cache                            (the tests' night, optional)
 ## Loads the night, waits for the Realm to finish building (every generator has written its entries), builds what the stream
-## still holds (its generators write theirs), then quits.
+## still holds (its generators write theirs) and the minimap's picture is painted (seconds of a worker), then quits.
 var main: Node
 var after := 0
+var dial: Node
 func _ready() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -21,5 +22,8 @@ func _physics_process(_d: float) -> void:      # (the drain builds with the phys
 		print("BAKE stream drained")
 	after += 1
 	if after == 300:
-		print("BAKE realm built; cache written")
+		dial = get_tree().root.find_child("Minimap", true, false)
+	if after >= 300 and (dial == null or dial.get("_tex") != null or after > 60 * 180):
+		print("BAKE realm built; cache written", "" if dial == null or dial.get("_tex") != null else " (without the minimap's picture)")
+		set_physics_process(false)
 		get_tree().quit()
