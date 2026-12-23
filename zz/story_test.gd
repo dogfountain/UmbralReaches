@@ -2,6 +2,7 @@ extends Node
 ## Story + NPC tests, headless, no world:  godot --headless --path . res://zz/story_test.tscn
 ##   quests     objective transitions from a fresh save to the end (QuestDB)
 ##   dialogue   data integrity (every target, condition, fallback), start nodes by progress
+##   talks      every `talk` step of every task: its person (met before) has a line that moves it on
 ##   flow       the director + dialogue box: the keep's first meeting through choices, pausing,
 ##              the ending conversation and its flags; patrons' conversations
 ##   persist    Travel.story survives save/load; an older save without [story] loads as {}
@@ -19,6 +20,8 @@ const StoryScript := preload("res://core/story/story.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const Acts := preload("res://core/story/acts.gd")
+const VState := preload("res://core/life/village/village_state.gd")
+const TalkWalk := preload("res://zz/talk_walk.gd")
 
 var fails := 0
 var _bak := {}
@@ -38,6 +41,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_quests()
 	_dialogue_data()
+	_talk_steps()
 	await _flow()
 	_persist()
 	await _rigs()
@@ -176,6 +180,39 @@ func _dialogue_data() -> void:
 	ok(DialogueDB.start_node("hesk", {"bosses": {"thornwarden": true}}) == "after", "Hesk reacts to the Thornwarden")
 	ok(DialogueDB.start_node("harrow", {"bosses": {"bone_abbot": true}}) == "after", "Harrow reacts to the Abbot")
 	ok(DialogueDB.start_node("brannoc", {"bosses": {"ascended_warden": true}}) == "after", "Brannoc reacts to the Warden")
+
+
+## A talk step moves on only through its person's own words: nothing else in the game advances one.
+func _talk_steps() -> void:
+	print("talks")
+	var story0: Dictionary = Travel.story
+	var items0: Dictionary = Travel.items
+	var systems0 := Travel.systems.duplicate(true)
+	var quiet0 := Book.quiet
+	Book.quiet = true
+	VState.kindled_override = 4
+	var n := 0
+	for id: String in Chains.ORDER:
+		var qd: Dictionary = Chains.QUESTS[id]
+		for si in (qd.steps as Array).size():
+			if String(qd.steps[si].kind) != "talk":
+				continue
+			n += 1
+			var who := String(qd.steps[si].who)
+			var alt: Dictionary = qd.get("alt", {})
+			var picks: Array = alt.keys().filter(func(p: String) -> bool: return (alt[p] as Dictionary).has(si))     # the choice already made by then
+			for pick: String in (picks if not picks.is_empty() else [""]):
+				Travel.story = {"flags": {"arrived": true, "met_keep": true, "met_" + who: true}, "quests": {id: {"s": si, "d": false, "p": pick, "f": {}, "n": 0}}}
+				Travel.items = {"grave_ash": 100}
+				VState.sandbox = {"met": {who: true}}
+				ok(TalkWalk.moves(who, id, get_tree()), "%s step %d%s: %s has a line that moves it on" % [id, si, " (%s)" % pick if pick != "" else "", who])
+	ok(n > 0, "%d talk steps walked" % n)
+	VState.sandbox = null
+	VState.kindled_override = -1
+	Book.quiet = quiet0
+	Travel.story = story0
+	Travel.items = items0
+	Travel.systems = systems0
 
 
 # --- the director and the box -------------------------------------------------------------------

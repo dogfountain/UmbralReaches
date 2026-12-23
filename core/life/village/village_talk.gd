@@ -121,15 +121,15 @@ func _show(id: String) -> void:
 		return
 	if n.has("do"):
 		_do(String(n["do"]))
+	var text := _text(n)                       # (before the choices: a line may move a task on, and its hand-in is then offered here)
 	_choices.clear()
 	var ws := VState.world(get_tree())
-	if true:
-		for ch: Dictionary in n.get("choices", []):
-			if ch.has("if") and (not VState.test(String(ch["if"]), ws, get_tree()) or QuestGiver.line_held(String(ch["if"]), get_tree(), ws)):
-				continue                         # (line_held: a task's offer waits for its act, core/story/acts.gd)
-			if bool(ch.get("once", false)) and _picked(ch):
-				continue
-			_choices.append(ch)
+	for ch: Dictionary in n.get("choices", []):
+		if ch.has("if") and (not VState.test(String(ch["if"]), ws, get_tree()) or QuestGiver.line_held(String(ch["if"]), get_tree(), ws)):
+			continue                             # (line_held: a task's offer waits for its act, core/story/acts.gd)
+		if bool(ch.get("once", false)) and _picked(ch):
+			continue
+		_choices.append(ch)
 	# r33: an offered task's mark becomes a line in the hub (the available / hand-in mark: the accept and
 	# turn-in screens, ui/quest_offer.gd, open when the conversation ends)
 	if id == "hub":
@@ -142,7 +142,6 @@ func _show(id: String) -> void:
 	for ch2: Dictionary in _choices:
 		labels.append(QuestBook.label(String(ch2.text), String(ch2.get("do", ""))))
 		marks.append(QuestBook.task_mark(ch2))
-	var text := _text(n)
 	said.append("%s: %s" % [conv, text])
 	if is_instance_valid(_frame):
 		_frame.line(_choices.size())       # a new line is hers: the speaker's shot
