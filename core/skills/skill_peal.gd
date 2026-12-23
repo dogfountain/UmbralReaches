@@ -6,7 +6,8 @@ extends Skill
 ## a second Mark and 0.5 more per Mark it carried; III Great Bell: double on bosses, and a slow.
 ## The Last Mark (the Bell-Hewer's relic) changes it (Reliquary "mason"):
 ##   toll      one great stroke in a narrow cone: twice the damage, staggers twice
-##   carillon  three quick rings all round you, each a light blow and a Mark
+##   carillon  three quick rings all round you, each a light blow and a Mark (four with the Echo Bell)
+## Both keep what rank I and the reach gear give: a wider Toll, wider rings.
 ## Preload by path (no class_name).
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
@@ -20,9 +21,11 @@ const REACH_WIDE := 11.0
 const HALF := 37.5               ## degrees either side (75 in all)
 const HALF_WIDE := 55.0
 const HALF_TOLL := 22.0
+const HALF_TOLL_WIDE := 30.0
 ## (30 Nov, WAN-4: 1.0 -> 2.5, the carillon 0.45 -> 1.1; x power) a stroke was 1 a foe every 9 s
 const DMG := 2.5
 const CAR_R := 6.0               ## the carillon's rings, all round
+const CAR_R_WIDE := 7.5
 const CAR_DMG := 1.1
 const CAR_GAP := 0.22
 const GOLD := Color(3.2, 2.4, 1.1)
@@ -55,7 +58,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		_carillon(p, r, power)
 		return true
 	var reach := (REACH_WIDE if r >= 1 else REACH) + float(DB.get_mod("peal_reach", 0.0))
-	var half := HALF_TOLL if v == &"toll" else (HALF_WIDE if r >= 1 else HALF)
+	var half := (HALF_TOLL_WIDE if r >= 1 else HALF_TOLL) if v == &"toll" else (HALF_WIDE if r >= 1 else HALF)
 	var mult := 2.0 if v == &"toll" else 1.0
 	var fwd := Aim.forward(p)
 	var from := p.global_position
@@ -68,7 +71,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 			var p2 := instance_from_id(pid) as Player
 			if p2 != null and p2.is_inside_tree():
 				struck += _stroke(p2, from, fwd, reach, half, DMG * mult * power * 0.5, r, 0)
-				_stroke_fx(from, fwd, reach * 0.8, half))     # drawn where it is struck (L-2, 30 Nov: it was drawn where he stood now)
+				_stroke_fx(from, fwd, reach, half))           # drawn where it is struck (L-2, 30 Nov: it was drawn where he stood now)
 	p.kick(0.35)
 	return true
 
@@ -126,16 +129,18 @@ func _stroke_fx(from: Vector3, fwd: Vector3, reach: float, half: float) -> void:
 	StaffSfx.play("nova", at, -3.0, 0.62)
 
 
-## The Carillon: three quick rings all round, a light blow and a Mark each.
+## The Carillon: three quick rings all round, a light blow and a Mark each; the Echo Bell rings a fourth at half strength.
+## Every ring is drawn as far as it strikes.
 func _carillon(p: Player, r: int, power: float) -> void:
 	struck = 0
 	var pid := p.get_instance_id()
-	for k in 3:
+	var far := (CAR_R_WIDE if r >= 1 else CAR_R) + 0.5 * float(DB.get_mod("peal_reach", 0.0))      # (half: it goes all round)
+	for k in 4 if bool(DB.get_mod("peal_echo", false)) else 3:
 		var ring := k                       # this ring's own index, kept for its timer
 		p.get_tree().create_timer(CAR_GAP * float(ring), false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 == null or not p2.is_inside_tree():
 				return
-			struck += _stroke(p2, p2.global_position, Vector3.FORWARD, CAR_R, 180.0, CAR_DMG * power, r, 0)
-			PealFx.carillon(p2.global_position, CAR_R * (0.6 + 0.2 * float(ring)), ring)
+			struck += _stroke(p2, p2.global_position, Vector3.FORWARD, far, 180.0, CAR_DMG * power * (1.0 if ring < 3 else 0.5), r, 0)
+			PealFx.carillon(p2.global_position, far, ring)
 			StaffSfx.play("nova", p2.global_position, -6.0, 0.9 + 0.12 * float(ring)))

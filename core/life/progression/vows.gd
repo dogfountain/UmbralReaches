@@ -6,7 +6,8 @@ extends Node
 ## the wanderer is safe after a tier is reached, and at every camp while one waits (camp_rite.gd; 30 Nov: it re-opened every
 ## two minutes until a choice was made, wherever the wanderer was); the choice is saved
 ## (Travel.story["vows"] = {"5": id, ...}) and the Count lists them. The Paths' point-per-level tree is unchanged.
-## Effects are signals and a 2 Hz tick that does nothing unless a vow needs it. Other systems ask `Vows.has(id)`.
+## Effects are signals and what other systems ask: `Vows.has(id)` (GatherNode the Hand's one more), `Vows.gather_mult(p)`
+## (the Kindling: how much slower the Gloom gathers).
 ## A child of the story director (class Vows).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -14,6 +15,7 @@ const Danger := preload("res://core/life/encounters/danger.gd")
 const Tally := preload("res://core/story/tally.gd")
 const Chronicle := preload("res://core/story/chronicle.gd")
 const VowVoice := preload("res://core/story/vow_voice.gd")
+const Days := preload("res://core/story/days.gd")
 const Hearth := preload("res://core/life/progression/hearth.gd")
 const FireRoad := preload("res://core/world/fire_road.gd")
 
@@ -44,11 +46,10 @@ const DEFS := {
 }
 
 var _poll := 2.0
-var _slow_until := 0.0
+static var _slow_until := 0.0    ## Afterglow and the Spoils run on the save's played seconds: a pause or an open map does not spend them
 var _spoils_until := 0.0
 var _offer_cd := 20.0
 var _hearth: Hearth
-var _gather := false
 ## Vows that were swapped out (30 Nov): an older save's choice is read as the vow that took its place.
 const RENAMED := {"cartographer": "bounty", "keeper": "seals"}
 
@@ -74,6 +75,21 @@ static func chosen() -> Array[String]:
 
 static func has(id: String) -> bool:
 	return _st().values().has(id)
+
+
+## What the vows leave of the Gloom's gather where `p` stands (1: no vow slows it). A share, for the Kindling to put under
+## its own floor: taken off the bar as flat amounts, three of them together stopped it dead in Perilous country.
+static func gather_mult(p: Player) -> float:
+	var m := 1.0
+	if Days.played() < _slow_until:
+		m *= 2.0 / 3.0
+	if p == null:
+		return m
+	if has("lantern") and (p.riding != null or Courier.active()):
+		m *= 0.6
+	if has("hardened") and Danger.band(p.global_position) >= 3:
+		m *= 2.0 / 3.0
+	return m
 
 
 static func tier_for(level: int) -> int:
@@ -114,6 +130,7 @@ static func choose(tier: int, id: String) -> void:
 func _ready() -> void:
 	_poll += TickPhase.first(self, 0.5)
 	name = "Vows"
+	_slow_until = 0.0
 	add_to_group(&"vows")
 	Events.enemy_killed.connect(_on_kill)
 	Events.region_discovered.connect(func(_id: String, kind: String) -> void:
@@ -125,13 +142,8 @@ func _ready() -> void:
 	Events.fire_travelled.connect(func(_a: String, _b: String) -> void:
 		if has("emberroad"):
 			_clean.call_deferred())
-	Events.item_gained.connect(func(id: String, amount: int, _t: int) -> void:
-		if has("hand") and not _gather and amount == 1 and id in ["ash_bloom", "grave_iron"]:
-			_gather = true
-			Travel.give(id, 1, false)
-			_gather = false)
 	Events.boss_slain.connect(func(_id: String) -> void:
-		_spoils_until = Time.get_ticks_msec() / 1000.0 + 180.0)
+		_spoils_until = Days.played() + 180.0)
 	Events.seal_broken.connect(func(_id: String) -> void:
 		if has("seals"):
 			Travel.give("ember_shard", 3, false)
@@ -141,7 +153,7 @@ func _ready() -> void:
 ## Called by the camp rite and by a lit fire.
 func banked() -> void:
 	if has("banked"):
-		_slow_until = Time.get_ticks_msec() / 1000.0 + 90.0
+		_slow_until = Days.played() + 90.0
 
 
 func on_camp() -> void:
@@ -172,6 +184,8 @@ func _clean() -> void:
 
 
 func _on_kill(e: Node) -> void:
+	if e != null and e.has_meta(&"summoned_by"):
+		return                                          # a great one's called adds pay no vow, as they pay no loot
 	var tree := get_tree()
 	var n3 := e as Node3D
 	var total := Tally.total()
@@ -191,7 +205,7 @@ func _on_kill(e: Node) -> void:
 			p.mend(1.0)
 		if has("bounty") and e != null and (e.has_meta(&"elite_id") or e.has_meta(&"rare_id")):
 			_clean.call_deferred()
-	if has("spoils") and Time.get_ticks_msec() / 1000.0 < _spoils_until:
+	if has("spoils") and Days.played() < _spoils_until:
 		_memory(3, "kill")
 
 
@@ -202,16 +216,6 @@ func _process(delta: float) -> void:
 	_poll = TickPhase.next(_poll, 0.5)
 	var tree := get_tree()
 	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
-	if p != null and p.gloom > 0.0 and not tree.paused:
-		var rate := 0.0
-		if Time.get_ticks_msec() / 1000.0 < _slow_until:
-			rate += 0.25
-		if has("lantern") and (p.riding != null or Courier.active()):
-			rate += 0.3
-		if has("hardened") and Danger.band(p.global_position) >= 3:
-			rate += 0.25
-		if rate > 0.0:
-			p.add_gloom(-rate * 0.5)
 	_offer_cd -= 0.5
 	var due := pending()
 	if _offer_cd <= 0.0 and due > int(Travel.story.get("vow_offered", -1)) and p != null and not tree.paused \

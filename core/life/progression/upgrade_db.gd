@@ -57,7 +57,7 @@ const SPELLS: Array[Dictionary] = [
 	{"id": "bolt", "name": "Rift Bolt", "glyph": "bolt", "color": Color("#A98BFF"), "ranks": [
 		["Keen", "Bolts fly 20% faster, burst wider (1.8 to 2.3 m) and bend toward a foe near your aim."],
 		["Deep Marks", "The Rift Lash leaves 3 Marks, bursts 0.8 m wider, and its rune drags foes in to the burst."],
-		["Through", "Ordinary bolts pass through bodies, marking each one. The Lash still bursts."]]},
+		["Through", "Ordinary bolts burst on a body and fly on through it, Marking each one. The Lash still bursts."]]},
 	{"id": "lance", "name": "Ember Lance", "glyph": "lance", "color": Color("#FF7A4A"), "ranks": [
 		["Quick Draw", "Charges 25% faster. Let go on the white snap of a full charge for a Perfect throw: +30% damage."],
 		["Wide Ember", "Bursts 1 m wider; a tap hits 25% harder; the burst throws three cinders that burst again where they land."],
@@ -83,7 +83,7 @@ const SPELLS: Array[Dictionary] = [
 		["Fork", "The chain forks to a second foe within 6 m of the first and drags both."],
 		["Reel", "A foe dragged in with Marks on it bursts at your feet: 1 damage per Mark to all within 2.5 m (the Marks are spent)."]]},
 	{"id": "well", "name": "Umbral Well", "glyph": "well", "color": Color("#8A6CFF"), "learn": {"cost": 45, "gate": 1},
-		"text": "Open a well of dark where you aim (22 m). At first, for 3 s it drags foes to its heart, slows them and Marks them each second; then it collapses: 2.5 damage, +1 per Mark. An Ember Lance burst over it lights a Maelstrom.",
+		"text": "Open a well of dark where you aim (22 m). At first, for 3 s it drags foes to its heart, slows them, Marks them each second and leaves them Sundered (you strike them 15% harder); then it collapses: 7 damage, +1 per Mark. An Ember Lance burst over it lights a Maelstrom.",
 		"lore": "Brother Anselm wrote that the Rift is not a hole but a mouth. He wrote it twice, the second time smaller.",
 		"ranks": [
 		["Deeper Pull", "Wider (5.5 m, was 4.5) and stronger, and it holds 4 s."],
@@ -93,9 +93,9 @@ const SPELLS: Array[Dictionary] = [
 		"text": "Bind a shade for 14 s. At first it circles you and darts at the foe nearest your aim every 1.1 s: 1 damage and a Mark.",
 		"lore": "Not every shade is hungry. Some only want to be useful again.",
 		"ranks": [
-		["Keen Eyes", "It darts every 0.75 s, and its darts seek."],
+		["Keen Eyes", "It darts every 0.75 s, and its darts curve home."],
 		["Twin Shades", "Bind two."],
-		["Last Breath", "When its time runs out it dives at the nearest foe and bursts: 3 damage, and every Mark within 3 m detonates."]]},
+		["Last Breath", "When its time runs out, or you bind it again, it dives at the nearest foe and bursts: 3 damage, and every Mark within 3 m detonates."]]},
 	# r36 Act II: Brannoc teaches it when the peal is answered (The Founder's Peal turn-in); the
 	# Kindling teaches it after that too, should the gift be lost to an old save
 	{"id": "peal", "name": "Founder's Peal", "glyph": "peal", "color": Color("#E8C27A"), "learn": {"cost": 45, "gate": 2, "story": "founders_peal"},
@@ -113,7 +113,7 @@ const SPELLS: Array[Dictionary] = [
 		"ranks": [
 		["Forked Sky", "Four links, and it leaps 9 m between them (was 7)."],
 		["Overcharge", "Every foe it strikes takes two Marks."],
-		["Thunderhead", "The last foe struck bursts: a blow to every foe within 3 m."]]},
+		["Thunderhead", "The last foe struck bursts: a blow to it and to every foe within 3 m."]]},
 	{"id": "knives", "name": "Shade Knives", "glyph": "knives", "color": Color("#B48CFF"), "learn": {"rite": "anchor"},
 		"text": "Sweep the staff and fling five void blades across your aim. Each bends toward a foe ahead of it and strikes the first it meets: a blow and a Mark.",
 		"lore": "Shades do not carry blades. They become them, for as long as it takes to be thrown.",
@@ -149,10 +149,10 @@ const CORES: Array[Dictionary] = [
 		"text": "A bolt that strikes a foe leaps on to the next within 9 m, twice, at 70% damage each leap.",
 		"lore": "Pilgrims followed a star to the Stair. This one follows them back."},
 	{"id": "core_cinder", "name": "Cinder Core", "glyph": "cinder", "tint": Color("#FF7A3A"),
-		"text": "Bolts set foes burning: 0.3 damage every half second for 2 s.",     # (30 Nov, L-20: Kindled Rift is every Lance's, not the core's)
+		"text": "Bolts set foes burning: 0.3 damage every half second for 2 s, on top of a hotter fire.",     # (30 Nov, L-20: Kindled Rift is every Lance's, not the core's)
 		"lore": "A coal from the Rift that will not go out, and would rather not be held."},
 	{"id": "core_rime", "name": "Rime Core", "glyph": "rime", "tint": Color("#9FD8FF"),
-		"text": "Bolts chill: foes slow by 30% for 2 s, and the third chill freezes them in place for 1.2 s. The Lance and Nova hit a frozen foe twice as hard (Shatter).",
+		"text": "Bolts chill: foes slow by 30% for 2 s, and the third chill freezes them where they stand for 2 s; frozen again soon, it takes more. The great ones only slow. The Lance and Nova hit a frozen foe twice as hard (Shatter).",
 		"lore": "Fen ice from under the drowned graves, that does not melt in the hand."},
 ]
 ## Cores that are found, not forged: each is a hidden place's reward (core/life/secrets/pages.gd REWARDS, `secret`).
@@ -197,7 +197,7 @@ const RITES: Array[Dictionary] = [
 		"text": "Implosion drags from 13 m (was 9.5). Wake lingers 5 s (was 3) over a wider field.",
 		"lore": "The reliquary holds more than one count. Open it further."},
 	{"id": "count", "needs": "abbot_crown", "name": "The Count", "glyph": "crown", "cost": 55,
-		"text": "Every Mark Umbral Nova detonates takes 0.6 s off its recovery.",
+		"text": "Every Mark Umbral Nova detonates takes 0.6 s off its recovery, five Marks a cast at most.",
 		"lore": "Osric never lost count. Neither will you."},
 	# (30 Nov, EN-6: the Anchoress's and the Crown's trophies had no rite, so bosses 3 and 4 unlocked nothing)
 	{"id": "anchor", "needs": "anchor_stone", "name": "The Anchor's Cut", "glyph": "knives", "cost": 70, "frag": 2, "teach": "knives",
@@ -245,6 +245,28 @@ const QUEST_CHARMS := {
 	"charm_waystone": "Quest: Joram, on the Pilgrims' Road",
 	"charm_chalk": "Quest: the Kindled Keg's missing ale",
 }
+## The two a task's choice can lose for good: [task, the pick that earns it, what became of it otherwise].
+const QUEST_CHARM_LOST := {
+	"charm_ferrule": ["edda_tongs", "forge", "Given up: the tongs lie on Edda's stone"],
+	"charm_chalk": ["keg_thief", "covered", "Given up: you did not square it with the keep for Nan"],
+}
+
+
+## Has the wanderer chosen the other way? Then the charm is not there to earn.
+static func quest_charm_lost(id: String) -> bool:
+	var row: Array = QUEST_CHARM_LOST.get(id, [])
+	if row.is_empty() or Travel.count(id) > 0:
+		return false
+	var q: Variant = (Travel.story.get("quests", {}) as Dictionary).get(row[0])
+	var pick := String((q as Dictionary).get("p", "")) if q is Dictionary else ""
+	return pick != "" and pick != String(row[1])
+
+
+## An unearned quest charm's line on its card.
+static func quest_charm_line(id: String) -> String:
+	return String(QUEST_CHARM_LOST[id][2]) if quest_charm_lost(id) else String(QUEST_CHARMS.get(id, ""))
+
+
 ## Charms won from the encounters system's elites: where the bounty walks (shown while unclaimed).
 const ELITE_CHARMS := {
 	"hobbs_knuckles": "Bounty: Hobb, Who Knocks Thrice, on the east road",
