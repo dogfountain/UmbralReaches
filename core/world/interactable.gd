@@ -77,9 +77,7 @@ static func prompt_key() -> String:
 			if ev is InputEventJoypadButton:
 				return InputSetup.pad_name((ev as InputEventJoypadButton).button_index)
 	# (30 Nov, UI-13: named by InputSetup, the one layout-aware namer: AZERTY's A for the physical Q, a PlayStation pad's Cross)
-	for ev in InputSetup.events_of("interact"):
-		if ev is InputEventKey:
-			return InputSetup.key_name(ev as InputEventKey)
-		if ev is InputEventJoypadButton:
-			return "X"
+	var key := InputSetup.first_event("interact", "key")      # (a key or a mouse button)
+	if key != null:
+		return InputSetup.event_name(key)
 	return "E"

@@ -496,7 +496,7 @@ static func safe_material(m: Material) -> bool:
 		var code := MergeShader.strip_world(MergeShader.flat(sh))
 		if String(sh.resource_path).ends_with("rock_baked.gdshader"):
 			code = code.replace("MODEL_NORMAL_MATRIX*NORMAL", "W")        # (the baked normals went through the inverse transpose already)
-		var ok := true
+		var ok := not String(sh.resource_path).ends_with("salt_heap.gdshader")   # (its damp foot is the model's own VERTEX.y: merged, whole drifts went damp)
 		for word in MergeShader.BAD_WORDS:
 			if code.contains(word):
 				ok = false
