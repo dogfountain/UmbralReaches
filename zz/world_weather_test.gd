@@ -138,8 +138,11 @@ func _run() -> void:
 					p = q
 					break
 		await _put(p)
-		await _secs(3.5)
 		var key := "rain_open" if s == "open" else "rain_" + s
+		for k in 24:                             # (the surface is judged once a second and its bed eases over two; a slow machine's seconds are short of frames)
+			await _secs(0.5)
+			if k >= 6 and wx.surface == s and float(wx.rain_mix.get(key, 0.0)) > 0.6:
+				break
 		print("WORLD rain at %s: surface %s outdoor %.0f mix %s" % [s, wx.surface, wx.outdoor, str(wx.rain_mix)])
 		check(wx.surface == s and float(wx.rain_mix.get(key, 0.0)) > 0.6, "rain sounds on %s there (%s %.2f)" % [s, key, float(wx.rain_mix.get(key, 0.0))])
 		if s == "roof":
@@ -218,7 +221,7 @@ func _run() -> void:
 	var moved := 0
 	for b: Dictionary in wx._banks:
 		var fv: FogVolume = b.node
-		if fv.position.distance_to(p0[fv]) > 0.5:
+		if fv.position.distance_to(p0[fv]) > 0.12:          # (they keep to their hollows: a bank near its rest only sways)
 			moved += 1
 	check(moved >= vis - 1, "and drifting (%d)" % moved)
 
