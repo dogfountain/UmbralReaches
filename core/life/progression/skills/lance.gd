@@ -5,7 +5,7 @@ extends SkillLance
 ##   II  Wide Ember: wider burst, harder tap, and the burst throws three cinders that burst again.
 ##   III Cinder Scar: a full charge leaves a Cinder Scar where it bursts.
 ## A full charge bursts at the first body it meets (the burst hooks below go off there) and flies on (MagicBolt._pass).
-## Oath of the Pyre: a full charge hits 50% harder (and charges faster, via max_charge).
+## Oath of the Pyre: a full charge hits PYRE_MULT as hard (and charges faster, via max_charge).
 ## On a Marked foe the burst kindles the Marks (KINDLED RIFT, MagicBolt); over an Umbral Well it
 ## lights a MAELSTROM; on a frozen foe it SHATTERs.
 
@@ -38,7 +38,7 @@ func cast(book: SkillBook, charge: float) -> bool:
 	var power := float(DB.get_mod("power", 1.0))
 	var cfg := {
 		"heavy": true,
-		"dmg": lerpf(tap, DMG_FULL, c) * power * (1.5 if full and bool(DB.get_mod("pyre", false)) else 1.0) * (PERFECT_MULT if perfect else 1.0),
+		"dmg": lerpf(tap, DMG_FULL, c) * power * (PYRE_MULT if full and bool(DB.get_mod("pyre", false)) else 1.0) * (PERFECT_MULT if perfect else 1.0),
 		"blast": lerpf(BLAST_MIN, BLAST_MAX, c) + (1.0 if r >= 2 else 0.0) + float(DB.get_mod("lance_blast", 0.0)),
 		"speed": lerpf(SPEED.x, SPEED.y, c) * (1.15 if perfect else 1.0),
 		"pierce": full,
