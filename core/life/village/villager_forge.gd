@@ -14,7 +14,7 @@ const B_FORE_R := 6
 static func heat(v: Variant, k: float) -> void:
 	var r: Variant = v.rig
 	var t: float = v._t
-	var coals: Vector3 = v._m(v.village.anchor("@coals"))
+	var coals: Vector3 = v._m(v.work_at("@coals"))
 	var tl: Vector3 = (r.tips[1] as Vector3) - (r.grip[1] as Vector3)
 	var rock := sin(t * 1.4)                                   # in over the coals, back out of the heat
 	var stir := Vector3(0.16 * sin(t * 1.9), 0.05 * rock, 0.16 * cos(t * 1.5))
@@ -31,7 +31,7 @@ static func heat(v: Variant, k: float) -> void:
 ## steam, drawn out and looked at.
 static func quench(v: Variant, k: float) -> void:
 	var r: Variant = v.rig
-	var water: Vector3 = v._m(v.village.anchor("@water"))
+	var water: Vector3 = v._m(v.work_at("@water"))
 	var tl: Vector3 = (r.tips[1] as Vector3) - (r.grip[1] as Vector3)
 	var u: float = v.act_t / v.act_len
 	var lift := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.2, 0.34, u))          # up and out of the fire
@@ -46,8 +46,9 @@ static func quench(v: Variant, k: float) -> void:
 	r.q(B_SPINE, Quaternion(Vector3.RIGHT, -0.12 - 0.62 * dip + 0.2 * lift))
 	r.q(B_CHEST, Quaternion(Vector3.UP, -0.2 * lift) * Quaternion(Vector3.RIGHT, -0.28 * dip))
 	v._dip = -0.045 * dip
-	# the barrel stands 1.3 m off, beyond a bent smith's reach: he steps in to it for the plunge and back out after
-	v._shift_z = -0.85 * smoothstep(0.08, 0.3, u) * (1.0 - smoothstep(0.84, 0.98, u))
+	# a trough beyond a bent smith's reach (0.85 m, arm and tongs): he steps in to it for the plunge and back out after
+	var gap: Vector3 = v.work_at("@water") - v.global_position
+	v._shift_z = -clampf(Vector2(gap.x, gap.z).length() - 0.85, 0.0, 0.85) * smoothstep(0.08, 0.3, u) * (1.0 - smoothstep(0.84, 0.98, u))
 	r.hold(1, tip - d * tl.length(), d, Vector3.DOWN, Vector3(-0.9, -0.4, 0.3))
 
 
@@ -56,7 +57,7 @@ static func quench(v: Variant, k: float) -> void:
 static func grind(v: Variant, k: float) -> void:
 	var r: Variant = v.rig
 	var t: float = v._t
-	var wheel: Vector3 = v._m(v.village.anchor("@wheel"))
+	var wheel: Vector3 = v._m(v.work_at("@wheel"))
 	var tl: Vector3 = (r.tips[1] as Vector3) - (r.grip[1] as Vector3)
 	var push := sin(t * 4.0)
 	var tip := wheel + Vector3(0.15 * push, 0.05, 0.0)

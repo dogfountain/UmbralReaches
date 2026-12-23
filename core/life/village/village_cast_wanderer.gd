@@ -9,17 +9,19 @@ extends RefCounted
 ##   iorweth_2  the Kindlers' Yard gate                        step 0: remembers ringing
 ##   iorweth_3  the Spire's foot, by the shut-out bell        steps 2-4: the bell he could not ring
 ##   iorweth_4  the Crossing's foot, on the Rift's Lip          steps 5-7: the last bell's stone
-##   iorweth_5  Hearthward's green                             steps 8-9: home; iorweth_6 after: at Ione Marsh's fire in the Glade
+##   iorweth_5  Hearthward's green                             steps 8-9: home; iorweth_6 after: at Ione Marsh's fire in the Glade (on
+##              her camp's own walks, and the second log there: village.gd _outposts)
 
 const NODES := {
 	"iw1_a": Vector2(30.0, 64.0), "iw1_b": Vector2(38.0, 65.0),
 	"iw2_a": Vector2(-108.0, 53.5), "iw2_b": Vector2(-114.0, 51.5),
 	"iw3_a": Vector2(357.0, 5.5), "iw3_b": Vector2(365.0, 7.5),
 	"iw4_a": Vector2(458.0, -4.4), "iw4_b": Vector2(461.4, -3.8),     # the Lip, by the last bell's stone (the Crossing's foot)
-	"iw5_a": Vector2(6.0, 44.0), "iw5_b": Vector2(10.0, 44.0), "iw6_a": Vector2(-34.0, 14.0), "iw6_b": Vector2(-38.0, 12.0),
+	"iw5_a": Vector2(3.5, 28.5), "iw5_b": Vector2(-3.5, 27.5),        # the green, on the Keg's side of its fire
+	"iw6_a": Vector2(-34.0, 14.0),        # the way he leaves by (cine_lib_story.gd)
 }
 
-const EDGES := [["iw1_a", "iw1_b"], ["iw2_a", "iw2_b"], ["iw3_a", "iw3_b"], ["iw4_a", "iw4_b"], ["iw5_a", "iw5_b"], ["iw6_a", "iw6_b"]]
+const EDGES := [["iw1_a", "iw1_b"], ["iw2_a", "iw2_b"], ["iw3_a", "iw3_b"], ["iw4_a", "iw4_b"], ["iw5_a", "iw5_b"]]
 
 const CAST := {
 	"iorweth_1": {"name": "Iorweth", "title": "A late pilgrim with a bell-rope round his waist", "when": "stage:4,!q:last_ringer,!qd:last_ringer", "camp": "outpost",
@@ -60,10 +62,10 @@ const CAST := {
 	"iorweth_6": {"name": "Iorweth", "title": "Iorweth, sitting at Ione Marsh's fire", "when": "qd:last_ringer", "camp": "outpost",
 		"rig": {"seed": 6707, "sex": "m", "age": "adult", "garment": "robe", "hood": true, "r": "staff", "l": "lantern", "girth": 0.92,
 			"cloth": Color(0.3, 0.3, 0.32), "cloth2": Color(0.4, 0.37, 0.32), "hair_c": Color(0.5, 0.46, 0.4), "skin": Color(0.74, 0.58, 0.46), "leather": Color(0.34, 0.22, 0.12)},
-		"home": "iw6_a", "speed": 0.8, "fearless": true,
+		"home": "ione_w3", "speed": 0.8, "fearless": true,
 		"schedule": {"dusk": "wait", "work": "wait", "midnight": "wait", "late": "wait"},
-		"routines": {"wait": [{"act": "look_up", "at": "iw6_a", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [8.0, 12.0]},
-			{"act": "idle", "at": "iw6_b", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [5.0, 8.0]}, {"act": "kneel", "at": "iw6_a", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [10.0, 16.0]}]}},
+		"routines": {"wait": [{"act": "sit", "at": "ione_seat2", "face": "@fire_ione", "t": [30.0, 45.0], "seat": 0.36},
+			{"act": "look_up", "at": "ione_w3", "face": "@out_ione", "t": [8.0, 12.0]}]}},
 }
 
 const CONV := {

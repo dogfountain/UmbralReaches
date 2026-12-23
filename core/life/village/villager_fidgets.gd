@@ -128,7 +128,13 @@ static var _regard := 0.0
 static var _regard_ms := -100000
 
 
-static func wave(v: Variant, k: float, free_r: bool, free_l: bool) -> void:
+## The night is torn down: the times are its villagers' own clocks, which begin again with the next one's (nobody waved until
+## the new clock had passed the old).
+static func release() -> void:
+	_wave_at.clear()
+
+
+static func wave(v: Variant, k: float, free_r: bool, free_l: bool, w := 1.0) -> void:
 	if not (free_r or free_l) or v.speaking or v.attend != null or "wave_cd" in v:     # (the folk wave by their own overlay)
 		return
 	var now: float = v._t
@@ -154,7 +160,7 @@ static func wave(v: Variant, k: float, free_r: bool, free_l: bool) -> void:
 		st = [now, now + 60.0 + randf() * 40.0]
 		_wave_at[v.id] = st
 		u = 0.0
-	var e := smoothstep(0.0, 0.2, u) * smoothstep(1.0, 0.8, u)
+	var e := smoothstep(0.0, 0.2, u) * smoothstep(1.0, 0.8, u) * w
 	if e <= 0.001:
 		return
 	var r: Variant = v.rig

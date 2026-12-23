@@ -66,7 +66,7 @@ const EDGES := [
 ## The lamplighter's lamps, in round order. set A burns from the first night; B and C are added as
 ## the village is restored (village_state.gd: lamps()).
 const LAMPS := [
-	{"id": "lamp_keg", "post": Vector2(15.4, 19.4), "spot": "keg", "set": "A"},
+	{"id": "lamp_keg", "post": Vector2(16.2, 18.0), "spot": "keg", "set": "A"},
 	{"id": "lamp_reed", "post": Vector2(19.6, 37.3), "spot": "reed_door", "set": "C"},
 	{"id": "lamp_green_ne", "post": Vector2(6.8, 40.7), "spot": "green_ne", "set": "A"},
 	{"id": "lamp_road", "post": Vector2(12.6, 46.3), "spot": "road_e1", "set": "B"},
@@ -91,12 +91,12 @@ const CAST := {
 		"schedule": {"dusk": "forge", "work": "forge", "midnight": "break", "late": "forge"},
 		"routines": {
 			"forge": [
-				{"act": "heat", "at": "forge_hearth", "face": Vector2(9.6, 61.4), "t": [5.0, 7.0]},
-				{"act": "hammer", "at": "forge_anvil", "face": Vector2(11.8, 60.2), "t": [9.0, 14.0]},
-				{"act": "heat", "at": "forge_hearth", "face": Vector2(9.6, 61.4), "t": [3.0, 5.0]},
-				{"act": "hammer", "at": "forge_anvil", "face": Vector2(11.8, 60.2), "t": [8.0, 12.0]},
-				{"act": "quench", "at": "forge_quench", "face": Vector2(13.2, 60.9), "t": [4.0, 5.0]},
-				{"act": "grind", "at": "forge_grind", "face": Vector2(13.4, 58.8), "t": [5.0, 8.0]},
+				{"act": "heat", "at": "forge_hearth", "face": "@coals", "t": [5.0, 7.0]},
+				{"act": "hammer", "at": "forge_anvil", "face": "@anvil", "t": [9.0, 14.0]},
+				{"act": "heat", "at": "forge_hearth", "face": "@coals", "t": [3.0, 5.0]},
+				{"act": "hammer", "at": "forge_anvil", "face": "@anvil", "t": [8.0, 12.0]},
+				{"act": "quench", "at": "forge_quench", "face": "@water", "t": [4.0, 5.0]},
+				{"act": "grind", "at": "forge_grind", "face": "@wheel", "t": [5.0, 8.0]},
 			],
 			"break": [
 				{"act": "idle", "at": "forge_front", "face": Vector2(8.0, 50.0), "t": [6.0, 9.0]},
@@ -134,7 +134,7 @@ const CAST := {
 		"schedule": {"dusk": "rest", "work": "rest", "midnight": "pray", "late": "sleep"},
 		"routines": {
 			"rest": [
-				{"act": "sit", "at": "pilgrim_rest", "face": Vector2(-21.0, 50.0), "t": [25.0, 40.0], "seat": 0.42},
+				{"act": "sit", "at": "pilgrim_rest", "face": Vector2(-21.0, 50.0), "t": [25.0, 40.0], "seat": 0.0},
 				{"act": "look_up", "at": "road_w2", "face": Vector2(0.0, -95.0) + Endgame.O2, "t": [6.0, 9.0]},
 				{"act": "warm", "at": "brazier_w", "face": Vector2(0.0, 33.0), "t": [14.0, 20.0]},
 				{"act": "read", "at": "notice", "face": Vector2(-5.5, 45.5), "t": [5.0, 8.0]},
@@ -143,7 +143,7 @@ const CAST := {
 				{"act": "kneel", "at": "road_w2", "face": Vector2(0.0, -95.0) + Endgame.O2, "t": [30.0, 40.0]},
 			],
 			"sleep": [
-				{"act": "doze", "at": "pilgrim_rest", "face": Vector2(-21.0, 50.0), "t": [60.0, 90.0], "seat": 0.42},
+				{"act": "doze", "at": "pilgrim_rest", "face": Vector2(-21.0, 50.0), "t": [60.0, 90.0], "seat": 0.0},
 			],
 		}},
 	"nan": {"name": "Nan", "title": "Nan Wright", "when": "",
@@ -160,6 +160,7 @@ const CAST := {
 				{"act": "chalk", "at": "notice", "face": Vector2(-3.0, 43.0), "t": [6.0, 9.0]},
 				{"act": "watch", "at": "forge_front", "face": Vector2(11.8, 60.2), "t": [10.0, 14.0]},
 				{"act": "chalk", "at": "keg", "face": Vector2(17.6, 21.2), "t": [6.0, 9.0]},
+				{"act": "chat", "at": "reed_se", "face": "%bet", "t": [12.0, 16.0], "if": "v:reed_home"},
 				{"act": "draw_water", "at": "well", "face": Vector2(-10.0, 48.5), "t": [6.0, 8.0], "if": "v:well"},
 			],
 			"home": [{"hide": "@home", "t": [40.0, 60.0]}],
@@ -196,7 +197,7 @@ const CAST := {
 			"mourn": [{"act": "mourn", "at": "reed_grave", "face": Vector2(31.6, 47.6), "t": [25.0, 35.0]}],
 			"indoors": [{"hide": "reed_door", "t": [16.0, 24.0]}, {"act": "idle", "at": "reed_door", "face": Vector2(5.0, 39.0), "t": [14.0, 20.0]}],       # (9 Dec: 30-50 s in for 4-6 s out left the garden shop and her favour shut nine parts in ten of a wet night)
 		}},
-	"wenna": {"name": "Wenna", "title": "Wenna Ashby", "when": "v:wenna",
+	"wenna": {"name": "Wenna", "title": "Wenna Ashby", "when": "v:wenna", "unlit_until": "qd:wenna_candle",
 		"rig": {"seed": 4707, "sex": "f", "age": "teen", "garment": "robe", "hair": "long", "r": "candle", "satchel": true,
 			"cloth": Color(0.34, 0.33, 0.4), "cloth2": Color(0.3, 0.27, 0.24), "hair_c": Color(0.58, 0.34, 0.15),
 			"skin": Color(0.84, 0.63, 0.48), "leather": Color(0.4, 0.25, 0.13)},
@@ -285,7 +286,7 @@ const CAST := {
 		"schedule": {"dusk": "cut", "work": "cut", "midnight": "camp", "late": "cut"},
 		"routines": {
 			"cut": [
-				{"act": "chop", "at": "jory_block", "face": "@block_jory", "t": [14.0, 20.0]},
+				{"act": "dress", "at": "jory_block", "face": "@block_jory", "t": [14.0, 20.0]},
 				{"act": "warm", "at": "jory_fire", "face": "@fire_jory", "t": [8.0, 12.0]},
 			],
 			"camp": [
@@ -418,9 +419,9 @@ const RESTORE := [
 const WARES := [
 	{"id": "oil", "text": "Lamp oil for Fennick's round", "price": 8, "glyph": "oil", "info": "Three more lamps on Fennick's round: the road bend, the forge, the well. More light, fewer things knocking.", "if": "!v:oil,!v:lamps_more", "do": "v:oil", "say": "Oil. He'll walk further tonight, and complain about his knees."},
 	{"id": "oil2", "text": "More lamp oil", "price": 12, "glyph": "oil", "info": "Every lamp in Hearthward lit: the Reeds' door and the Wrights' lane too.", "if": "!v:oil2,!v:lamps_all,v:oil|!v:oil2,!v:lamps_all,v:lamps_more", "do": "v:oil2", "say": "That's every lamp he's got. The dark will have to go round."},
-	{"id": "rope", "text": "A new rope for the well", "price": 10, "glyph": "rope", "info": "The well by Maud's has had no rope since the Night. Col will hang it; Hild and Nan will draw from it.", "if": "!v:well", "do": "v:paid_well", "say": "Rope. Col will hang it. Water tastes of nothing, these days, but it's wet."},
-	{"id": "slates", "text": "Slates for the Reeds' roof", "price": 18, "glyph": "slates", "info": "Bet Reed's roof lets in the rain over Ewan's old bed. A stack of good slate, and a ladder borrowed from the Keg.", "if": "v:reed_home,!v:reed_roof", "do": "v:paid_slates", "say": "Slates. Bet will pretend she didn't want them."},
-	{"id": "thatch", "text": "Thatch for the Harrows' house", "price": 24, "glyph": "thatch", "info": "The Harrows' new rafters want a roof. Reed thatch from the fen edge, and Col's bad knees.", "if": "v:harrow_frame,!v:harrow_roof", "do": "v:paid_thatch", "say": "Thatch. The girl needs a roof more than she needs a candle. Don't tell her I said so."},
+	{"id": "rope", "text": "A new rope for the well", "price": 10, "glyph": "rope", "info": "The well by Maud's has had no rope since the Night. Col will hang it; Hild and Nan will draw from it.", "if": "!v:well,!v:paid_well", "do": "v:paid_well", "say": "Rope. Col will hang it. Water tastes of nothing, these days, but it's wet."},
+	{"id": "slates", "text": "Slates for the Reeds' roof", "price": 18, "glyph": "slates", "info": "Bet Reed's roof lets in the rain over Ewan's old bed. A stack of good slate, and a ladder borrowed from the Keg.", "if": "v:reed_home,!v:reed_roof,!v:paid_slates", "do": "v:paid_slates", "say": "Slates. Bet will pretend she didn't want them."},
+	{"id": "thatch", "text": "Thatch for the Harrows' house", "price": 24, "glyph": "thatch", "info": "The Harrows' new rafters want a roof. Reed thatch from the fen edge, and Col's bad knees.", "if": "v:harrow_frame,!v:harrow_roof,!v:paid_thatch", "do": "v:paid_thatch", "say": "Thatch. The girl needs a roof more than she needs a candle. Don't tell her I said so."},
 ]
 
 
