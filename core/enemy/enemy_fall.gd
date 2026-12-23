@@ -11,8 +11,8 @@ const STEEPEST := deg_to_rad(38.0)    ## past this it would lie on a wall
 
 ## Each physics tick of the fall.
 static func lie(e: Enemy, delta: float) -> void:
-	if e._visual == null or not e.is_on_floor() or e._dying < e._fall_for - 1.1:
-		return
+	if e._visual == null or e._rig == null or not e.is_on_floor() or e._dying < e._fall_for - 1.1:
+		return                                # (no rig: the reliquary, a thing that breaks where it stands)
 	if e._lie_up == Vector3.ZERO or int(e._dying / LOOK) != int((e._dying - delta) / LOOK):
 		e._lie_up = _ground_up(e)
 	var parent := e._visual.get_parent() as Node3D
