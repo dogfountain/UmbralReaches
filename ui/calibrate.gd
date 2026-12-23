@@ -27,9 +27,10 @@ var _foot: Label
 static func show_on(parent: Node, first_launch := false) -> Control:
 	var c: Control = (load("res://ui/calibrate.gd") as GDScript).new()
 	c.set("first", first_launch)
-	# its own layer over everything (the title is 125): the card is the only thing on screen while it is up (Luke, 30 Nov)
+	# its own layer over everything (the title is 125 and the Settings opened from it 130, which hid the card): the card is the
+	# only thing on screen while it is up (Luke, 30 Nov)
 	var top := CanvasLayer.new()
-	top.layer = 126
+	top.layer = 131
 	top.process_mode = Node.PROCESS_MODE_ALWAYS
 	parent.add_child(top)
 	top.add_child(c)
