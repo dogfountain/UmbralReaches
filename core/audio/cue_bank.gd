@@ -19,7 +19,7 @@ const TaskLedger := preload("res://core/util/task_ledger.gd")
 const FamilyVoices := preload("res://core/audio/family_voices.gd")
 const MusicBank := preload("res://core/audio/music_bank.gd")
 const SELF := "res://core/audio/cue_bank.gd"
-const VERSION := 2                      ## 30 Nov: the foley instruments and the reworked doors, chests, hazards and chimes
+const VERSION := 3                      ## the notes let go at their end (synth_kit.gd _let_go)
 
 ## layer kinds and their fields:
 ##   ["sine", t, dur, f, f_end, a, atk, dec]      ["bell", t, f, a, dec]            ["pluck", t, f, a, dec]
@@ -58,7 +58,6 @@ const RECIPES := {
 	"camp_end": {"len": 3.0, "db": -12.0, "layers": [["bell", 0.0, 392.0, 0.4, 1.2], ["bell", 0.5, 587.0, 0.35, 1.0], ["choir", 0.3, 2.4, 294.0, 0.18, 0.8]]},
 	"horse_bond": {"len": 1.8, "db": -14.0, "layers": [["sine", 0.0, 0.5, 260.0, 190.0, 0.3, 0.05, 0.25], ["noise", 0.0, 0.5, 0.25, 300.0, 1300.0, 0.05, 0.25, 14.0], ["bell", 0.6, 784.0, 0.22, 0.9]]},
 	"horse_nicker": {"len": 0.7, "db": -15.0, "layers": [["sine", 0.0, 0.4, 300.0, 210.0, 0.25, 0.04, 0.2], ["noise", 0.0, 0.4, 0.3, 300.0, 1400.0, 0.04, 0.2, 16.0]]},
-	"landmark_hum": {"len": 4.0, "db": -22.0, "layers": [["choir", 0.0, 3.8, 98.0, 0.3, 1.5], ["sine", 0.0, 3.8, 49.0, 0.0, 0.25, 1.0, 3.0]]},
 	# --- the living night ---
 	"eclipse_warn": {"len": 7.0, "db": -14.0, "layers": [["sine", 0.0, 6.5, 55.0, 0.0, 0.5, 3.0, 4.0], ["sine", 0.0, 6.5, 57.0, 0.0, 0.4, 3.0, 4.0], ["choir", 1.0, 5.5, 110.0, 0.15, 3.0]]},
 	"eclipse_total": {"len": 8.0, "db": -12.0, "layers": [["choir", 0.0, 7.5, 110.0, 0.25, 2.0], ["choir", 0.0, 7.5, 165.0, 0.18, 2.0], ["bell", 0.4, 55.0, 0.5, 3.0], ["sine", 0.0, 7.5, 36.0, 0.0, 0.4, 1.5, 5.0]]},
@@ -84,7 +83,6 @@ const RECIPES := {
 	"gloom_tide": {"len": 3.0, "db": -14.0, "layers": [["choir", 0.0, 2.8, 73.4, 0.3, 1.2], ["sine", 0.0, 2.8, 41.0, 0.0, 0.4, 1.0, 1.5], ["sweep", 0.2, 2.6, 0.2, 200.0, 900.0, 1.2, 0.8], ["bell", 0.0, 55.0, 0.3, 2.0]]},
 	# --- blows and casts ---
 	"hurt_body": {"len": 0.5, "db": -9.0, "layers": [["thud", 0.0, 150.0, 55.0, 0.22, 0.7], ["noise", 0.0, 0.2, 0.35, 100.0, 1000.0, 0.002, 0.08, 0.0], ["sine", 0.04, 0.25, 180.0, 120.0, 0.18, 0.01, 0.1]]},
-	"parry_ring": {"len": 0.7, "db": -11.0, "layers": [["sine", 0.0, 0.5, 1760.0, 1750.0, 0.4, 0.001, 0.25], ["sine", 0.0, 0.5, 2637.0, 2630.0, 0.25, 0.001, 0.18], ["noise", 0.0, 0.02, 0.6, 2500.0, 9000.0, 0.001, 0.008, 0.0]]},
 	"block_thud": {"len": 0.45, "db": -10.0, "layers": [["thud", 0.0, 170.0, 80.0, 0.18, 0.7], ["noise", 0.0, 0.1, 0.4, 300.0, 3000.0, 0.002, 0.04, 0.0], ["sine", 0.0, 0.2, 900.0, 880.0, 0.15, 0.001, 0.08]]},
 	"crit_shimmer": {"len": 0.6, "db": -17.0, "layers": [["sine", 0.0, 0.4, 2093.0, 3136.0, 0.3, 0.002, 0.15], ["sine", 0.03, 0.4, 3136.0, 3135.0, 0.2, 0.002, 0.15], ["noise", 0.0, 0.2, 0.2, 6000.0, 10000.0, 0.002, 0.08, 0.0]]},
 	"school_ember": {"len": 0.6, "db": -20.0, "layers": [["noise", 0.0, 0.45, 0.5, 1200.0, 6500.0, 0.01, 0.2, 31.0]]},
@@ -113,7 +111,6 @@ const RECIPES := {
 	"land_soft": {"len": 0.3, "db": -18.0, "layers": [["thud", 0.0, 130.0, 70.0, 0.12, 0.6], ["noise", 0.0, 0.08, 0.3, 400.0, 3000.0, 0.002, 0.03, 0.0]]},
 	"parry_spark": {"len": 0.5, "db": -14.0, "layers": [["sine", 0.0, 0.3, 2349.0, 2300.0, 0.35, 0.001, 0.12], ["noise", 0.0, 0.08, 0.5, 3000.0, 10000.0, 0.001, 0.03, 0.0]]},
 	"whistle": {"len": 0.9, "db": -12.0, "layers": [["sine", 0.0, 0.3, 1500.0, 2300.0, 0.5, 0.02, 0.15], ["sine", 0.38, 0.4, 2000.0, 2900.0, 0.5, 0.02, 0.2], ["noise", 0.0, 0.7, 0.06, 2500.0, 8000.0, 0.02, 0.4, 0.0]]},
-	"gear_clink": {"len": 0.3, "db": -24.0, "layers": [["sine", 0.0, 0.15, 1800.0, 1780.0, 0.3, 0.001, 0.06], ["noise", 0.0, 0.03, 0.3, 2500.0, 8000.0, 0.001, 0.01, 0.0]]},
 	# --- the sound coverage audit: actions and events that had no sound ---
 	"grab_clink": {"len": 0.35, "db": -16.0, "layers": [["noise", 0.0, 0.08, 0.5, 600.0, 4000.0, 0.002, 0.03, 0.0], ["thud", 0.03, 220.0, 120.0, 0.08, 0.4], ["sine", 0.0, 0.12, 1500.0, 1450.0, 0.1, 0.001, 0.05]]},
 	"vault_whoosh": {"len": 0.5, "db": -17.0, "layers": [["noise", 0.0, 0.35, 0.5, 500.0, 3500.0, 0.06, 0.15, 0.0], ["thud", 0.32, 120.0, 70.0, 0.1, 0.4]]},
@@ -383,17 +380,18 @@ static func _bus(id: String) -> StringName:
 	return bus_of(id)
 
 
-## A cue now, non-positional (interface, the wanderer's own body, stingers). `db` is added to the cue's own level.
-static func play(host: Node, id: String, db := 0.0, pitch := 1.0) -> void:
+## A cue now, non-positional (interface, the wanderer's own body, stingers). `db` is added to the cue's own level. Returns its player
+## (null when nothing plays), so a stinger can be let go early.
+static func play(host: Node, id: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	if host == null or not host.is_inside_tree() or not has(id):
-		return
+		return null
 	if MAP_ONLY.has(id):
 		var wm: Variant = host.get_tree().get_first_node_in_group(&"world_map")
 		if wm == null or not wm.is_open():
-			return
+			return null
 	var s := stream(id)
 	if s == null:
-		return
+		return null
 	var a := AudioStreamPlayer.new()
 	a.name = "Cue_" + id
 	a.stream = s
@@ -404,6 +402,7 @@ static func play(host: Node, id: String, db := 0.0, pitch := 1.0) -> void:
 	host.add_child(a)
 	a.finished.connect(a.queue_free)
 	a.play()
+	return a
 
 
 ## A cue at a place, through the shared 3D voice pool, with its kind's reach (Sfx fades it out toward it).

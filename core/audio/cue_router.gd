@@ -30,6 +30,10 @@ const NodeHooks := preload("res://core/util/node_hooks.gd")
 
 const FOG_SCAPES := ["fen", "tally", "mere", "reedmere", "stillwater", "nave", "sorrow"]
 const MAIN_BOSSES := ["thornwarden", "bone_abbot", "ascended_warden"]
+## The composed stingers are 10-25 s long and each in its own key: one sounds at a time, and only a weightier one takes over from it.
+const STING_RANK := {"stinger_quest": 1, "stinger_discovery": 2, "stinger_victory": 3, "stinger_act": 4, "stinger_defeat": 5, "stinger_credits": 6}
+## The small sounds of a room with rock or stone over it (Ambience.reverb_zone); any other room (a taproom, a cottage) has none.
+const ROOM_DETAILS := {"hall": ["stone_tick"], "cave": ["stone_tick"], "crypt": ["bone_settle", "stone_tick"], "ossuary": ["bone_settle", "stone_tick", "chime_far"]}
 
 var ambience: Ambience
 var stage: Node
@@ -54,6 +58,9 @@ var _scan_t := 0.0
 var _heart_t := 0.0
 var _detail_t := 20.0
 var _gloom_k := 0.0
+var _held := {}                     ## status id -> stacks on the wanderer, as last told
+var _sting: AudioStreamPlayer       ## the composed stinger sounding (or the last one, freed)
+var _sting_rank := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -145,15 +152,21 @@ func _on_toast(text: String) -> void:
 		if pl != null:
 			CueBank.play_at("beacon_light", pl.global_position + Vector3.UP * 3.0, -2.0)
 	elif text.begins_with("The last beacon takes") or text.begins_with("The Line burns"):
-		CueBank.play(self, "stinger_victory", -2.0)
-		_stinger_room("stinger_victory", -9.0, -6.0)
+		if _ring_stinger("stinger_victory", -2.0):
+			_stinger_room("stinger_victory", -9.0, -6.0)
 
 
-## A status taken on: a buff chimes, a debuff drags (on the wanderer only; foes have their own reads).
+## A status taken on: a buff chimes, a debuff drags (on the wanderer only; foes have their own reads). Once as it comes, once as a
+## stacking one fills; never for a refresh (every bolt that landed renewed Resonance, and a fight was a hundred chimes).
 func _on_status(target: Node, id: StringName, stacks: int, _time: float) -> void:
-	if stacks <= 0 or not target is Player or not _gate("status_%s" % id, 0.5):
+	if not target is Player:
 		return
-	var kind := String((CombatState.DEFS.get(id, {}) as Dictionary).get("kind", &"buff"))
+	var had := int(_held.get(id, 0))
+	_held[id] = stacks
+	var def: Dictionary = CombatState.DEFS.get(id, {})
+	if stacks <= had or (had > 0 and stacks < int(def.get("max", 1))) or not _gate("status_%s" % id, 0.5):
+		return
+	var kind := String(def.get("kind", &"buff"))
 	CueBank.play(self, "status_debuff" if kind == "debuff" else "status_buff", 0.0)
 
 
@@ -219,22 +232,39 @@ func _on_item(id: String, amount: int, _total: int) -> void:
 	if amount > 0 and _gate("item", 0.12):
 		# a relic or a great one's trophy rings its own three bells (the cue was in the bank and nothing played it)
 		var rare := String(ItemDB.def(id).get("relic", "")) != "" or ItemDB.BOSS_TROPHY.values().has(id)
-		CueBank.play(self, "ash_gain" if id.contains("ash") else ("pickup_rare" if rare else "pickup"), 0.0)
+		CueBank.play(self, "pickup_rare" if rare else ("ash_gain" if id == "grave_ash" else "pickup"), 0.0)
 
 
 func _on_quest(_id: String, step: int, done: bool) -> void:
 	if not done and step > 0 and _gate("qstep", 0.6):
 		CueBank.play(self, "quest_step", 0.0)
 	elif done and _gate("qdone", 30.0):              # a task handed in: its composed stinger ("A Step", 10.7 s), never wired
-		_stinger("stinger_quest", 9.0)
+		if not _stinger("stinger_quest", 9.0):
+			CueBank.play(self, "quest_step", 0.0)
+
+
+## Sound a composed stinger unless one of its rank or higher is sounding; a lesser one fades under it. False when it gave way.
+func _ring_stinger(id: String, db: float) -> bool:
+	var rank := int(STING_RANK[id])
+	if is_instance_valid(_sting) and _sting.playing:
+		if rank <= _sting_rank:
+			return false
+		var tw := _sting.create_tween()
+		tw.tween_property(_sting, "volume_db", -60.0, 1.5)
+		tw.tween_callback(_sting.queue_free)
+	_sting = CueBank.play(self, id, db)
+	_sting_rank = rank
+	return true
 
 
 ## A composed stinger under the score: quiet, and the music ducked for as long as it sounds (they are in their own key).
-func _stinger(id: String, hold: float) -> void:
-	CueBank.play(self, id, -4.0)
+func _stinger(id: String, hold: float) -> bool:
+	if not _ring_stinger(id, -4.0):
+		return false
 	var md := _mix()
 	if md != null:
 		md.stinger(-9.0, -6.0, hold, 2.5)
+	return true
 
 
 ## A stinger's room for as long as it sounds: the beds stay down until 2 s before it ends and come back over its tail (never
@@ -261,8 +291,8 @@ func _on_slain(id: String) -> void:
 		CueBank.play(self, "boss_%s_death" % id, 0.0)
 	get_tree().create_timer(2.4, true).timeout.connect(func() -> void:
 		var sid := "stinger_act" if MAIN_BOSSES.has(id) else "stinger_victory"
-		CueBank.play(self, sid, 0.0)
-		_stinger_room(sid, -14.0, -9.0))                   # (the 6 s below is the death cue's; the stinger sounds to 25-27 s)
+		if _ring_stinger(sid, 0.0):
+			_stinger_room(sid, -14.0, -9.0))               # (the 6 s below is the death cue's; the stinger sounds to 25-27 s)
 	var md := _mix()
 	if md != null:
 		md.stinger(-14.0, -9.0, 6.0, 3.0)
@@ -271,8 +301,8 @@ func _on_slain(id: String) -> void:
 
 
 func _on_hollowed() -> void:
-	CueBank.play(self, "stinger_defeat", 0.0)
-	_stinger_room("stinger_defeat", -12.0, -8.0)
+	if _ring_stinger("stinger_defeat", 0.0):
+		_stinger_room("stinger_defeat", -12.0, -8.0)
 
 
 func _on_tide(on: bool) -> void:
@@ -295,8 +325,11 @@ func _on_node(n: Node) -> void:
 
 
 func _process(dt: float) -> void:
+	# Under a pausing panel the heart, the moths, the small things and the fog hold their breath: the pooled voices are paused with the
+	# world, so every cue asked for behind a menu waited in one and all of them sounded together as it closed.
+	var paused := get_tree().paused
 	# the gloom's heart: past 80% it beats, faster and louder as it fills
-	if _gloom_k > 0.8:
+	if _gloom_k > 0.8 and not paused:
 		_heart_t -= dt
 		if _heart_t <= 0.0:
 			_heart_t = 1.5 - _gloom_k * 0.6
@@ -310,6 +343,8 @@ func _process(dt: float) -> void:
 	_poll_eclipse()
 	_poll_room()
 	_poll_world()
+	if paused:
+		return
 	_moths(0.25)
 	_fog(0.25)
 	_details(0.25)
@@ -319,7 +354,9 @@ func _process(dt: float) -> void:
 func _poll_world() -> void:
 	var pl := _player()
 	if pl != null:
-		var wet: bool = RealmLand.in_water(pl.global_position.x, pl.global_position.z)
+		# (in the water, not over it: a bridge's deck, a dock, a leap or a cave under a pool is the same ground on the map)
+		var at := pl.global_position
+		var wet: bool = RealmLand.in_water(at.x, at.z) and at.y < RealmLand.water_y_at(at.x, at.z) + 0.1 and at.y > RealmLand.height_at(at.x, at.z) - 1.0
 		if wet and not _wet and _gate("wade", 1.0):
 			CueBank.play_at("wade_splash", pl.global_position, 0.0)
 		_wet = wet
@@ -336,7 +373,7 @@ func _poll_world() -> void:
 	var f: Variant = Travel.story.get("flags", {})
 	var told := f is Dictionary and bool((f as Dictionary).get("credits_told", false))
 	if told and not _credits:
-		CueBank.play(self, "stinger_credits", 0.0)
+		_ring_stinger("stinger_credits", 0.0)
 	_credits = told
 
 
@@ -449,7 +486,10 @@ func _details(dt: float) -> void:
 		return
 	var family := String(ScoreDirector.SCAPE_FAMILY.get(ambience.scape, "village"))
 	var picks: Array = []
-	if dawn and family != "crypt":
+	var room := ambience.reverb_zone
+	if room != "" and room != "rift":                  # under a roof no bird sings and no gust blows, whatever country is overhead
+		picks = ROOM_DETAILS.get(room, [])
+	elif dawn and family != "crypt":
 		picks = ["bird_a", "bird_b", "bird_c"]
 	elif c > 0.55 and c < 0.88 and family in ["wood", "fen", "village"]:
 		picks = ["owl_far", "owl_far", "wind_gust"]
@@ -473,7 +513,7 @@ func _details(dt: float) -> void:
 	var n := _rng.randi_range(2, 3) if dawn and cue.begins_with("bird") else 1
 	for i in n:
 		var a := _rng.randf() * TAU
-		var d := _rng.randf_range(12.0, 30.0)
+		var d := _rng.randf_range(12.0, 30.0) if room == "" or room == "rift" else _rng.randf_range(4.0, 9.0)
 		var at := pl.global_position + Vector3(cos(a) * d, _rng.randf_range(0.6, 5.0), sin(a) * d)
 		get_tree().create_timer(0.4 + 0.7 * float(i) + _rng.randf() * 0.4, true).timeout.connect(func() -> void: CueBank.play_at(cue, at, 0.0, _rng.randf_range(0.92, 1.1)))
 
@@ -486,7 +526,7 @@ func _fog(dt: float) -> void:
 		return
 	_fog_t = _rng.randf_range(45.0, 80.0)
 	var pl := _player()
-	if pl == null or ambience == null or not FOG_SCAPES.has(ambience.scape):
+	if pl == null or ambience == null or ambience.reverb_zone != "" or not FOG_SCAPES.has(ambience.scape):
 		return
 	var mist := maxf(float(ambience.front_state().get("mist", 0.0)), maxf(WxState.get_w("fog_bank"), WxState.get_w("ghost_mist")))
 	if maxf(mist, float(Reg.fx.get("fogbound", 0.0))) < 0.35:
