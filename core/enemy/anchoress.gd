@@ -132,9 +132,20 @@ func _build() -> void:
 	windup_time = 1.0; strike_arc = 40.0; lunge = 2.5; recover_time = 1.2; combo_max = 0; attack_gap = 1.3
 
 
-## One of her own moves when the model has it (a clip of that name, timed to the cast), else false.
+## One of her own moves when the model has it (a clip of that name, timed to the cast), else false. She stands for all of it.
 func _rite(clip: StringName) -> bool:
-	return _rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0)
+	if not (_rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0)):
+		return false
+	BossKit.plant(self, (_rig as ClipRig)._lock_t)
+	return true
+
+
+## The fight was held mid-rite (BossKit.hold).
+func on_held() -> void:
+	_knot_t = 0.0
+	_busy = 0.0
+	_under_left = 0.0
+	_under_lees.clear()
 
 
 func on_engaged(arena: Node) -> void:
@@ -235,7 +246,11 @@ func _physics_process(delta: float) -> void:
 	weak_open = _knot_t > 0.0
 	_busy = maxf(0.0, _busy - delta)
 	if _under_left > 0.0:
-		_tick_under(delta)
+		if cast_name == "The Undertow":
+			_tick_under(delta)
+		else:
+			_under_left = 0.0                    # the phase turned under it: its red is gone, and the drag goes with it
+			_under_lees.clear()
 	if _ward_t > 0.0 or _p == null:
 		return
 	var q := 0.78 if phase >= 3 else 1.0
@@ -291,7 +306,7 @@ func _swing(turn: float) -> void:
 	if to.length() < 0.5:
 		return
 	var yaw := atan2(-to.x, -to.z) + turn
-	_face_dir = to.normalized().rotated(Vector3.UP, -turn)
+	_face_dir = to.normalized().rotated(Vector3.UP, turn)      # down the lane, as the yaw is
 	_set_state(RECOVER)
 	_state_t = -1.3
 	_tell(1.3)
@@ -305,11 +320,11 @@ func _swing(turn: float) -> void:
 
 
 func _double_swing() -> void:
-	get_tree().create_timer(1.35, false, true).timeout.connect(_second_swing)
+	get_tree().create_timer(1.35, false, true).timeout.connect(_second_swing.bind(move_serial))
 
 
-func _second_swing() -> void:
-	if is_alive() and _p != null and _ward_t <= 0.0 and not casting():
+func _second_swing(serial: int) -> void:
+	if serial == move_serial and is_alive() and _p != null and _ward_t <= 0.0 and not casting():
 		_swing(0.7 if randf() < 0.5 else -0.7)
 
 
@@ -331,12 +346,12 @@ func _howl(dur: float) -> void:
 
 ## The blow lands `after` seconds from now (the anchor at the end of its swing, the stamp of the rockfall).
 func _strike_after(after: float) -> void:
-	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike)
+	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike.bind(move_serial))
 
 
-func _rig_strike() -> void:
-	if not is_alive():
-		return
+func _rig_strike(serial: int) -> void:
+	if not is_alive() or serial != move_serial:
+		return                                   # (broken out of it, or the fight was held)
 	if _rig is ClipRig:
 		(_rig as ClipRig).strike()
 	elif _rig is HunchRig:
@@ -412,7 +427,7 @@ func _rockfall() -> void:
 		_strike_after(1.1)
 	BossKit.emote(self, "Stones come down off the cliff.", Color(1.0, 0.7, 0.4))
 	var n := 6 if phase >= 3 else 4
-	var c := _p.global_position
+	var c := BossKit.at_feet(_p)
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.6
 		var at := c + Vector3(cos(a), 0.0, sin(a)) * (0.0 if i == 0 else randf_range(4.8, 10.4))
@@ -423,6 +438,8 @@ func _rockfall() -> void:
 			if oe.length() > _arena_r - 3.0:
 				oe = oe.normalized() * (_arena_r - 3.0)
 				at = _arena_c + Vector3(oe.x, 0.0, oe.y * _arena_ds)
+		if i > 0:
+			at = BossKit.on_floor(self, at)
 		var delay := 1.4 + 0.45 * float(i)
 		BossKit.zone(get_parent(), at, delay, 24.0, {"by": self, "radius": 2.6, "spikes": "bone", "color": Color(1.5, 0.8, 0.4)})
 		if i == 0:
