@@ -63,11 +63,14 @@ static func ally_fell(e: Enemy) -> bool:
 	return true
 
 
-## A pull is the whole camp: packmates whose home is within PACK_LINK of `e`'s come too.
+## A pull is the whole camp: packmates whose home is within PACK_LINK of `e`'s come too. A named rare is met alone: its round may
+## take it (and its home) past a camp or another of them, and one blow brought both.
 static func pull(e: Enemy) -> void:
+	if e.has_meta(&"rare_id"):
+		return
 	for node in e.get_tree().get_nodes_in_group(Groups.ENEMY):
 		var en := node as Enemy
-		if en == null or en == e or en.boss or en._evading or en._state != Enemy.IDLE or en.home == Vector3.ZERO:
+		if en == null or en == e or en.boss or en._evading or en._state != Enemy.IDLE or en.home == Vector3.ZERO or en.has_meta(&"rare_id"):
 			continue
 		if en.home.distance_squared_to(e.home) < Enemy.PACK_LINK * Enemy.PACK_LINK and en.process_mode != Node.PROCESS_MODE_DISABLED:
 			en._hunt_t = maxf(en._hunt_t, e._hunt_t)     # shot from afar: the whole camp hunts the shooter
