@@ -59,6 +59,7 @@ var _tick := 0.0
 var _scan := 0.0
 var _ground_q: Array[String] = []
 var _hold := 0.0
+var _paths := {}                          ## instance id -> hash of its path (get_path builds a string: once a node)
 static var _spark_tex: ImageTexture
 static var _pool_tex: ImageTexture
 
@@ -147,6 +148,13 @@ func _process(delta: float) -> void:
 	_boosts()
 
 
+func _path_hash(n: Node) -> int:
+	var id := n.get_instance_id()
+	if not _paths.has(id):
+		_paths[id] = hash(n.get_path())
+	return _paths[id]
+
+
 ## Rows from the groups the world already keeps. A cheap pass (a few hundred nodes), every six seconds.
 func _discover() -> void:
 	var tree := get_tree()
@@ -154,7 +162,7 @@ func _discover() -> void:
 		var b := n as Brazier
 		if b == null or not b.is_inside_tree():
 			continue
-		var key := "br_%s_%d" % [b.name, hash(b.get_path())]
+		var key := "br_%s_%d" % [b.name, _path_hash(b)]
 		var p := b.global_position + Vector3(0.0, 1.5, 0.0)
 		var fresh := not Reg.has(key)
 		if b.lit:
@@ -168,7 +176,7 @@ func _discover() -> void:
 		var h := n as Node3D
 		if h == null or not h.is_inside_tree():
 			continue
-		var key := "poi_%d" % hash(h.get_path())
+		var key := "poi_%d" % _path_hash(h)
 		if Reg.has(key) or _dark.has(key):
 			continue
 		var c := h.global_position
@@ -196,7 +204,7 @@ func _discover() -> void:
 		var sn := n as Node3D
 		if sn == null or not sn.is_inside_tree():
 			continue
-		var skey := "sig_%d" % hash(sn.get_path())
+		var skey := "sig_%d" % _path_hash(sn)
 		if Reg.has(skey):
 			continue
 		var sp := sn.global_position
@@ -207,7 +215,7 @@ func _discover() -> void:
 			var h := n as Node3D
 			if h == null or not h.is_inside_tree():
 				continue
-			var key := "%s_%d" % [g, hash(h.get_path())]
+			var key := "%s_%d" % [g, _path_hash(h)]
 			if Reg.has(key):
 				continue
 			var c := h.global_position
