@@ -28,10 +28,10 @@ const Abbey := preload("res://world/areas/ossuary/oss_abbey.gd")
 const LANTERN_C := Vector2(-90.0, 201.5)        ## the Lantern of the Dead (RealmLayout.SLOTS "ossuary")
 const SORT_C := Vector2(-109.0, 220.0)           ## the sorting ground on the pit's west rim (its flattest ground)
 const CROSS_C := Vector2(-107.6, 76.5)           ## the Lych Cross, beside the way's head
-const HOLLOW := Vector2(45.5, 67.5)             ## the walled hollow way: arc length along lych_way (z ~101 .. ~123; the orchard watch's stakes stand clear of it)
+const HOLLOW := Vector2(45.5, 67.5)             ## the walled hollow way: arc length along lych_way (z ~115 .. ~135; the orchard watch's stakes stand clear of it)
 const WALL_D := 2.15                            ## a niche wall's face from the way's centreline
 const STONES := [14.0, 25.0, 36.0]              ## the coffin stones' arc lengths (before the hollow way; the third by the orchard watch)
-const GATE_S := 74.0                            ## the lych gate on lych_way (arc length): the last of it before south_track
+const GATE_BEFORE := 8.0                        ## the lych gate stands this far short of lych_way's end, the crossing with south_track
 const COLD := Color(0.62, 0.8, 1.0)             ## the count-light
 const VIS := 160.0                              ## the kit's small parts end here
 ## A coffin stone's body: its top at the model's (oss_ground.py: the slab's top at y 0.26, its plinth's foot at -0.43).
@@ -73,7 +73,10 @@ static func reserve(root: Node) -> void:
 	# floor under it; its front (the bell's gable, the beam's writing) looks back up the way at the bearers
 	var way0 := LK.path_pts("lych_way")
 	if way0.size() >= 2:
-		var a := LK.along(way0, GATE_S)
+		var length := 0.0
+		for i in way0.size() - 1:
+			length += (way0[i] as Vector2).distance_to(way0[i + 1])
+		var a := LK.along(way0, length - GATE_BEFORE)
 		var gc: Vector2 = a[0]
 		var gd: Vector2 = a[1]
 		var gy := _ground_med(space, gc, 1.6)
@@ -105,9 +108,9 @@ static func reserve(root: Node) -> void:
 	WorldLanes.register_lane("oss_lych_walls", band, WALL_D + 1.4)
 	for q2: Vector2 in band:
 		Flora.tree_clear.append([q2, WALL_D + 2.4])
-	# the sorting ground: a cut pad on the west rim
+	# the sorting ground: a level pad on the west rim, cut and filled (the rim falls some metres across it: only cut, it lay on the slope)
 	var sy := _ground_med(space, SORT_C, 2.0)
-	WorldLanes.register_site("poi_oss_sorting", Rect2(SORT_C - Vector2(4.0, 5.0), Vector2(8.0, 10.0)), sy + 0.05, sy - 0.1)
+	WorldLanes.register_terrace("poi_oss_sorting", SORT_C, 6.0, sy)
 	Flora.tree_clear.append([SORT_C, 7.0])
 	spots["sorting"] = {"at": Vector3(SORT_C.x, sy, SORT_C.y), "yaw": PI * 0.5}
 	print("REALM_POI ossuary ground reserved %s" % [spots.keys()])
