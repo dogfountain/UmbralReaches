@@ -457,7 +457,8 @@ void fragment() {
 			a = textureGrad(alb, vec3(fuv, float(L)), ux * fs_, uy * fs_);
 			n = NRM_MEAN[L];
 #if GROUND_TIER >= 1
-			if (k == 0) {
+			if (k == 0 && fz < 1.0) {
+				// (past 150 m its weight is 0: the mean above is the same texel without the read)
 				// the heaviest layer keeps its relief far off (its normal map at the far tiling): without it every slope past 32 m
 				// was a smooth plastic plane under the moon. The far tiling's own turn is taken back here, the layer's below
 				vec4 fn = textureGrad(nrm, vec3(fuv, float(L)), ux * fs_, uy * fs_);
@@ -639,12 +640,18 @@ void fragment() {
 		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - pathv) * (1.0 - w[6] * 0.85) * (1.0 - w[7]) * (1.0 - shore * 0.7);
 		col *= mix(vec3(1.0), pc, mix(patch_strength, patch_chalk, smoothstep(0.2, 0.5, chalk)) * gate);
 		// small flower meadows: a hue over the patch, flecks of it near
-		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
-		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
-		col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.3), mead);
-		if (fz < 0.5) {
-			float fleck = step(0.86, vnoise(p * 6.5)) * mead * (1.0 - fk);
-			col = mix(col, fcol * 0.07, fleck * 0.75);
+		// (they grow on turf and heath only, on a twentieth of it: the rest of the ground skips their noises)
+		float mead = (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
+		if (mead > 0.0) {
+			mead *= smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06));
+		}
+		if (mead > 0.0) {
+			vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
+			col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.3), mead);
+			if (near_on) {
+				float fleck = step(0.86, vnoise(p * 6.5)) * mead * (1.0 - fk);
+				col = mix(col, fcol * 0.07, fleck * 0.75);
+			}
 		}
 	}
 	// a mid-scale drift: moss-green and cold slate

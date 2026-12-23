@@ -182,6 +182,9 @@ void fragment() {
 	float boost = (UV.x > 0.75 && (UV.y < 0.25 || UV.y > 0.75)) ? mip_boost * 0.2 : mip_boost;
 	ALPHA = clamp(t.a * (1.0 + lod * boost), 0.0, 1.0) * edge;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
+	if (ALPHA < alpha_cut) {
+		discard;                            // (the scissor's own test, taken here: the empty texels skip the shading and the weather's cover, which only ever thins a leaf)
+	}
 	// a crown or willow curtain the camera has backed into filled half the frame with leaves (the
 	// camera collides with the world only): cards dither away inside ~1.6 m of the camera. In a
 	// directional shadow pass the "camera" is far off, so shadows are untouched.

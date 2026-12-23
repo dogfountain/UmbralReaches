@@ -47,23 +47,33 @@ varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
+	bool collapsed = false;
 	if (fade_end > 0.0) {
 		float keep = flora_keep(org.xz);
 		float edge = fade_end * flora_range_k + 3.0 + keep * 3.0;
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, distance(org, CAMERA_POSITION_WORLD));
-		VERTEX = org + (VERTEX - org) * shrink;
+		collapsed = shrink <= 0.001;          // (as flora_leaf: a bush past its range draws nothing and pays no wind and no cover)
+		VERTEX = collapsed ? org : org + (VERTEX - org) * shrink;
 	}
-	VERTEX += wx_tree_authored(VERTEX, org, UV2);
+	if (!collapsed) {
+		VERTEX += wx_tree_authored(VERTEX, org, UV2);
+	}
 	v_ao = CUSTOM0.r;
 	v_lodd = flora_lod_dist(org);
 	v_moss = CUSTOM0.g;
 	v_wp = VERTEX;
 	v_wn = NORMAL;
-	Cover c = cover_at(VERTEX);
-	cv_a = c.a;
-	cv_b = c.b;
-	cv_c = c.c;
-	cv_d = c.d;
+	cv_a = vec4(0.0);
+	cv_b = vec4(0.0);
+	cv_c = vec4(0.0);
+	cv_d = vec4(0.0);
+	if (!collapsed) {
+		Cover c = cover_at(VERTEX);
+		cv_a = c.a;
+		cv_b = c.b;
+		cv_c = c.c;
+		cv_d = c.d;
+	}
 }
 
 void fragment() {
