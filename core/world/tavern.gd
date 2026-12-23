@@ -137,7 +137,7 @@ func _dress_room() -> void:
 		return Rect2(Vector2(z0 - ctr.z, -(x1 - ctr.x)), Vector2(z1 - z0, x1 - x0))
 	var taken: Array[Rect2] = []
 	taken.append(wr.call(11.0, Z1 - 3.1, 22.5, Z1) as Rect2)               # the bar, its duckboard and the barrels at its end
-	taken.append(wr.call(X1 - 2.6, 27.5, X1, 33.0) as Rect2)               # the hearth and its slab
+	taken.append(wr.call(X1 - 1.6, 28.6, X1, 31.8) as Rect2)               # the hearth and its slab (the ledger, the firewood and the pot stand round it)
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		taken.append(wr.call(tc.x - 1.75, tc.y - 1.3, tc.x + 1.75, tc.y + 1.3) as Rect2)
 	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr, "yaw": -PI * 0.5,
@@ -309,15 +309,16 @@ func _interior(k: OssKit) -> void:
 	var bz := Z1 - T
 	k.collider(Vector3(15.0, y + 0.5, bz - 1.275), Vector3(7.2, 1.0, 0.55))
 	k.collider(Vector3(15.0, y + 1.04, bz - 1.285), Vector3(7.4, 0.08, 0.73))
-	for i in 6:                                     # the counter and the shelves behind it: six 1.2 m bays
+	for i in 6:                                     # the counter, and the shelves behind it: six 1.2 m bays
 		var bx := 12.0 + 1.2 * float(i)
 		_prop("bar_counter", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 1.285)))
-		_prop("bar_shelf" if i % 2 == 0 else "bar_shelf_b", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 0.175)))
+		if i != 0 and i != 3:                       # (that wall's two windows are behind those bays: _panes)
+			_prop("bar_shelf" if i % 2 == 0 else "bar_shelf_b", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 0.175)))
 	for c: float in [12.2, 15.2, 17.9]:
 		k.candle_cluster(Vector3(c, y + 1.08, bz - 1.3), 3, 0.12, _rng)
 	_barrel(Vector3(19.6, y, bz - 0.5), 1.0)
-	_barrel(Vector3(20.4, y, bz - 0.55), 0.95)
-	_barrel(Vector3(20.0, y + 0.86, bz - 0.5), 0.85, true)
+	_barrel(Vector3(20.36, y, bz - 0.5), 1.0)
+	_barrel(Vector3(20.0, y + 0.808, bz - 0.5), 0.85, true)          # (lying in the gap between the two, touching both)
 	_barrel(Vector3(21.2, y, bz - 0.5), 1.0)
 	_prop("tavern_tap", Transform3D(Basis.IDENTITY, Vector3(19.6 - 0.28, y + 0.5, bz - 0.5)))                     # the barrel's tap (modelled)
 	# the keep's duckboard behind the counter (a dwarf at a 1.08 m bar), and a foot step in front
@@ -393,7 +394,7 @@ const PATRONS := [
 ## of the benches (DwarfNpc walks it, the keep serves them there).
 const WANDERERS := {
 	0: [Vector2(12.9, 31.0), Vector2(14.1, 33.34 - 1.0)],     # Hesk, north side of the first bench
-	2: [Vector2(11.4, 31.3), Vector2(12.7, 33.34 - 1.0)],
+	2: [Vector2(11.4, 30.1), Vector2(12.3, 31.3), Vector2(12.7, 33.34 - 1.0)],      # round the bench's end, off the wall and what hangs on it
 	3: [Vector2(16.75, 31.3), Vector2(17.45, 33.34 - 1.0)],
 }
 const MAX_UP := 2                     ## never more than this many regulars out of their seats at once
@@ -545,6 +546,9 @@ func _gate_standers() -> void:
 	for d: DwarfNpc in order:
 		if d.visible == (shown < want):
 			continue
+		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+		if shown < want and pl != null and pl.global_position.distance_to(d.global_position) < 1.5:
+			return                                   # the wanderer stands there
 		var head := d.global_position + Vector3.UP * 1.2
 		if cam != null and cam.global_position.distance_to(head) < 30.0 and cam.is_position_in_frustum(head):
 			return                                   # seen: wait for the camera to look away
