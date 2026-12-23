@@ -18,6 +18,8 @@ const GearDB := preload("res://core/items/gear_db.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
 const ReachState := preload("res://core/world/night/reach_state.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
+const Tiers := preload("res://core/life/encounters/tiers.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Days := preload("res://core/story/days.gd")
 
 const WAKE := 70.0               ## the post wakes (watchmen, assaults) within this of the wanderer
@@ -27,7 +29,7 @@ const COME_FROM := 15.0          ## metres out the dark comes from
 const HP := 10.0                 ## a watchman's life
 const BLOW := 1.0                ## what a hollowed's blow does to a watchman
 const BLOW_EVERY := 1.6
-const CUT := 1.1                 ## what a watchman's cut does
+const CUT := 1.1                 ## what a watchman's cut does, times the country's own health (a watch is as hard as its road)
 const REACH := 1.8
 const GUARD_R := 14.0            ## watchmen leave the post for foes this close to it
 const FALLEN_FOR := 150.0
@@ -70,28 +72,38 @@ func _ready() -> void:
 	set_meta(&"map_kind", "watch")
 	set_meta(&"map_label", title)
 	add_to_group("map_marker")
+	add_to_group(TerrainStamp.FOLLOW)        # (built before the land is settled under the floors)
 	_build_post()
 	_next = randf_range(20.0, 40.0)
 
 
-## Stakes in a broken ring, a banner pole, a lantern on a hook (a plain light: the dark is not kept
-## off by it, as a fire would; the watch has to do that).
+## Stakes in a broken ring (stopped at, not walked through), a banner pole, a lantern on a hook (a plain light: the dark is not
+## kept off by it, as a fire would; the watch has to do that).
 func _build_post() -> void:
 	var k := OssKit.new()
 	k.keep_lanes = false
 	var right := face.cross(Vector3.UP).normalized()
+	var stakes: Array[Transform3D] = []
 	for i in 11:
 		var a := -2.1 + 4.2 * float(i) / 10.0
 		var dir := face.rotated(Vector3.UP, a)
 		var at := dir * 4.2
 		var lean := Basis(dir.cross(Vector3.UP).normalized(), -0.35)
-		# each stake is driven into the ground under it (the ring stands on a slope: the downhill ones hung 0.4 m up)
-		k.box("wood", at + Vector3.UP * (0.55 + _drop(at)), Vector3(0.14, 1.3, 0.14), lean, false, 0.7)
+		# each stake is driven 0.6 m into the ground under it (the ring stands on a slope: a cut end showed on the downhill side)
+		stakes.append(Transform3D(lean, at + Vector3.UP * (0.27 + _drop(at))))
+		k.box("wood", stakes[i].origin, STAKE, lean, false, 0.7)
+	PropSolids.add(self, AABB(-STAKE * 0.5, STAKE), stakes, "Stakes")
 	var pole := -face * 1.5
-	k.box("wood", pole + Vector3.UP * (1.6 + _drop(pole) - 0.1), Vector3(0.1, 3.4, 0.1), Basis.IDENTITY, false, 0.7)
+	pole.y = _drop(pole)
+	k.box("wood", pole + Vector3.UP * 1.4, Vector3(0.1, 3.6, 0.1), Basis.IDENTITY, false, 0.7)
+	# the lantern hangs from an arm on the side the banner leaves free
+	var lamp := pole - right * 0.42 + Vector3.UP * 2.05
+	k.box("wood", pole - right * 0.24 + Vector3.UP * 2.36, Vector3(0.56, 0.07, 0.07), Basis(right, Vector3.UP, right.cross(Vector3.UP)), false, 0.7)
+	k.box("iron", lamp + Vector3.UP * 0.24, Vector3(0.025, 0.18, 0.025), Basis.IDENTITY, false, 0.6)
+	k.lantern(lamp, Vector3(0.17, 0.24, 0.17))
 	k.commit(self, "Post")
 	# r36: the watch's banner is cloth, and the wind works along it from the pole
-	Sway.flag(self, global_position - face * 1.5 + Vector3.UP * 2.75, atan2(-right.z, right.x), "plaster", Vector2(0.7, 0.85))
+	Sway.flag(self, global_position + pole + Vector3.UP * 2.75, atan2(-right.z, right.x), "plaster", Vector2(0.7, 0.85))
 	for c in get_children():
 		if c is GeometryInstance3D:
 			(c as GeometryInstance3D).visibility_range_end = 110.0
@@ -103,8 +115,11 @@ func _build_post() -> void:
 	_light.distance_fade_enabled = true
 	_light.distance_fade_begin = 50.0
 	_light.distance_fade_length = 12.0
-	_light.position = -face * 1.5 + Vector3.UP * 2.2
+	_light.position = lamp
 	add_child(_light)
+
+
+const STAKE := Vector3(0.14, 1.9, 0.14)
 
 
 func _wake() -> void:
@@ -210,6 +225,7 @@ func _assault() -> void:
 		var at := _come_from(global_position + face.rotated(Vector3.UP, a) * COME_FROM)
 		var e: Enemy = ((Husk as GDScript) if i % 3 == 2 else (Wretch as GDScript)).new() as Enemy
 		e.set_meta(&"watch", id)
+		Tiers.scale_stats(e, Tiers.tier_at(at))
 		host.add_child(e)
 		# station() sets home too: left at the host's origin, the hollowed leashed straight back to it
 		# and never reached the watchmen. The post is the fight, so range and leash cover its ring.
@@ -237,6 +253,8 @@ func _fight(delta: float) -> void:
 		if hp[m] <= 0.0:
 			continue
 		standing += 1
+		if bool(v.get_meta(&"down", false)):
+			continue                       # getting up again (_rise): on his knee until his turn
 		var foe := _nearest_foe(v)
 		if foe == null:
 			_go_post(m)
@@ -253,6 +271,8 @@ func _fight(delta: float) -> void:
 			if String(v.get("act")) != "fence" or not bool(v.get("pinned")):
 				v.call("hold", "fence", foe.global_position)
 				_swing_t[m] = 0.0
+			var to_foe := foe.global_position - v.global_position
+			v.set("face_yaw", atan2(-to_foe.x, -to_foe.z))        # (hold() turns him once: the next foe may stand behind him)
 			(_village.get("anchors") as Dictionary)["@block_" + String(v.get("id"))] = foe.global_position + Vector3.UP * 0.6
 			var was := fposmod(_swing_t[m], SWING) / SWING
 			_swing_t[m] += delta
@@ -260,23 +280,31 @@ func _fight(delta: float) -> void:
 			if was < 0.55 and now >= 0.55:
 				StaffSfx.play("swish", v.global_position + Vector3.UP * 1.2, -8.0, 0.78)      # the blade through the air
 			if was < 0.62 and now >= 0.62:
-				foe.take_hit(CUT, v)               # from the watchman: the hollowed flinches away from the blade
+				foe.take_hit(CUT * float(Tiers.info(int(foe.get_meta(&"enc_tier", 0))).hp), v)   # from the watchman: the hollowed flinches away from the blade
 				Vfx.burst(foe.global_position + Vector3.UP, Color(0.9, 0.85, 0.8), {"count": 6, "life": 0.3, "speed": Vector2(1.0, 3.0), "size": 0.03, "gravity": -6.0})
-		# blows on him from foes at his side
-		for e2 in _wave:
-			if not is_instance_valid(e2):
-				continue
-			var en := e2 as Enemy
-			if en == null or en.global_position.distance_to(v.global_position) > en.strike_range + 0.5:
-				continue
-			var key := en.get_instance_id()
-			var t := float(_blow_t.get(key, BLOW_EVERY * 0.6)) - delta
-			if t <= 0.0:
-				t = BLOW_EVERY
-				hp[m] -= BLOW
-				if hp[m] <= 0.0:
-					_down(m)
-			_blow_t[key] = t
+	# each foe's blows, on the nearest man in its reach (its clock runs once a tick, however many stand there)
+	for e2 in _wave:
+		if not is_instance_valid(e2):
+			continue
+		var en := e2 as Enemy
+		if not en.is_alive():
+			continue
+		var hit := -1
+		var near := en.strike_range + 0.5
+		for m in men.size():
+			if hp[m] > 0.0 and is_instance_valid(men[m]) and en.global_position.distance_to(men[m].global_position) <= near:
+				near = en.global_position.distance_to(men[m].global_position)
+				hit = m
+		if hit < 0:
+			continue
+		var key := en.get_instance_id()
+		var t := float(_blow_t.get(key, BLOW_EVERY * 0.6)) - delta
+		if t <= 0.0:
+			t = BLOW_EVERY
+			hp[hit] -= BLOW
+			if hp[hit] <= 0.0:
+				_down(hit)
+		_blow_t[key] = t
 	if standing == 0 and not men.is_empty():
 		_fall()
 
@@ -326,8 +354,17 @@ func _standing_man() -> Node3D:
 	return null
 
 
+## The wanderer is near enough to see how a fight here ends: only then is it told, and paid.
+func _witnessed() -> bool:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	return p != null and p.global_position.distance_to(global_position) < ASSAULT_R
+
+
 ## The wave is broken with a watchman standing: the post holds.
 func _held() -> void:
+	if not _witnessed():
+		_mend()
+		return
 	var st := _state()
 	var held: Dictionary = st.held
 	held[id] = int(held.get(id, 0)) + 1
@@ -367,7 +404,8 @@ func _fall() -> void:
 	_fallen_t = FALLEN_FOR
 	(_state().fallen as Dictionary)[id] = Days.played() + FALLEN_FOR
 	Travel.save_soon()
-	Events.toast.emit("%s has fallen. Its watchmen will get up again, if the dark lets them." % title)
+	if _witnessed():
+		Events.toast.emit("%s has fallen. Its watchmen will get up again, if the dark lets them." % title)
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	for e in _wave:
 		if is_instance_valid(e):

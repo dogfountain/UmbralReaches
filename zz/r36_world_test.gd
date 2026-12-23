@@ -138,7 +138,9 @@ func _roam() -> void:
 	var out_at := Vector3(-155.0, 0.0, -68.5)
 	out_at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, out_at.x, out_at.z) + 0.3
 	for k: String in ["procession", "tear", "pilgrim", "incursion"]:
-		p.teleport(out_at)
+		# (a procession starts on a way 35 to 70 m off and follows it: west_track bends round this stand)
+		var stand := out_at if k != "procession" else Vector3(-215.0, RealmLayout.ground(p.get_world_3d().direct_space_state, -215.0, -40.0) + 0.3, -40.0)
+		p.teleport(stand)
 		await _wait(0.4)
 		var started := bool(r.call("start", k))
 		if k == "incursion" and not started:
@@ -148,6 +150,8 @@ func _roam() -> void:
 		await _wait(1.2)
 		var inf: Dictionary = r.call("info")
 		ok(String(inf.kind) == k and (int(inf.foes) > 0 or k == "pilgrim" or k == "tear"), "%s: it is on (%s)" % [k, inf])
+		if k == "procession":
+			ok(RealmLayout.path_dist(Vector2((r.get("_at") as Vector3).x, (r.get("_at") as Vector3).z)) < 0.1, "it walks a way")
 		r.call("_end", false)
 		await _wait(0.2)
 	ok(String((r.call("info") as Dictionary).kind) == "", "an event ends and the next waits")
