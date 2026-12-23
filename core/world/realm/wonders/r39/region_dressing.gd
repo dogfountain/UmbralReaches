@@ -18,7 +18,8 @@ extends RefCounted
 ## boxes and prisms), drawn as one MultiMesh per part per cell (WK.prop_xf); the kit still lays its blocks with its visual
 ## off (OssKit.visual), so the colliders are as before, and keeps the lit and moving parts visible (lanterns, glow caps
 ## and candles, banners, ropes, the hung strands, the nave's glass). Placement:
-## flat, dry, unclaimed ground (WK.span / WK.site_hit), 9 m off every way, 6-30 props per region (one per 700 m2). Build-time only.
+## flat, dry, unclaimed ground (WK.span / WK.site_hit), 9 m off every way, SPACING apart, 6-30 props per region (one per 700 m2); each
+## stands on the ground under its own foot and claims it. Build-time only.
 ## No class_name.
 
 const SELF := "res://core/world/realm/wonders/r39/region_dressing.gd"
@@ -48,6 +49,15 @@ const KINDS := {
 }
 
 
+const SPACING := 7.0                    ## metres between two props' middles (the widest are 4.5 m)
+const STRING := 7.0                     ## the string poles' second pole, along the prop's own x (signature_props.py)
+## The kinds that lie on the land: they take its slope (at most 11 degrees: the search refuses more). The others stand upright.
+const LIES := ["ballista", "boat_hull", "reed_fence", "plough", "fallen_arch", "pipe", "charcoal_clamp", "wood_stack", "bell_half", "pews",
+	"windbreak"]
+
+var _spots: Array[Vector2] = []         ## every foot placed so far (a string's two)
+
+
 static func build(root: Node) -> void:
 	var w := new()
 	w._run(root)
@@ -72,25 +82,40 @@ func _run(root: Node) -> void:
 		var want := clampi(int(r.get_area() / 700.0), 6, 30)
 		var kinds: Array = KINDS[id]
 		var cells := {}
+		var more := RandomNumberGenerator.new()           # (the tries past want * 5 draw here, so the next region's first ones stay as they were)
+		more.seed = hash(id)
 		var placed := 0
 		var tries := 0
 		if warm.has(id):
 			var got: Dictionary = warm[id]
 			cells = got.cells
 			placed = int(got.placed)
-			tries = want * 5
-		while placed < want and tries < want * 5:
+			tries = want * 8
+		while placed < want and tries < want * 8:
+			var draw := rng if tries < want * 5 else more
 			tries += 1
-			var c := Vector2(rng.randf_range(r.position.x + 8.0, r.end.x - 8.0), rng.randf_range(r.position.y + 8.0, r.end.y - 8.0))
+			var c := Vector2(draw.randf_range(r.position.x + 8.0, r.end.x - 8.0), draw.randf_range(r.position.y + 8.0, r.end.y - 8.0))
 			if RealmLayout.path_dist(c) < 9.0 or WK.in_town(c, 4.0):
 				continue
 			var sp := WK.span(c, Vector2(2.5, 2.5), 0.0)
 			if sp.x == INF or sp.y - sp.x > 1.0 or WK.site_hit(Rect2(c - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), 1.0):
 				continue
+			var kind := String(kinds[draw.randi() % kinds.size()])
+			var yaw := draw.randf() * TAU
+			if not _apart(c, SPACING):
+				continue
+			if kind == "string_poles":
+				yaw = _string_yaw(c, yaw)
+				if is_nan(yaw):
+					kind = "lantern_pole"                 # (no level spot for the second pole)
+					yaw = 0.0
+				else:
+					_spots.append(_second(c, yaw))
+			_spots.append(c)
 			var key := Vector2i(floori(c.x / 96.0), floori(c.y / 96.0))
 			if not cells.has(key):
 				cells[key] = []
-			(cells[key] as Array).append([c, sp.y, String(kinds[rng.randi() % kinds.size()]), rng.randf() * TAU])
+			(cells[key] as Array).append([c, WK.h(c.x, c.y), kind, yaw])
 			placed += 1
 		picks[id] = {"cells": cells, "placed": placed}
 		for key: Vector2i in cells:
@@ -100,6 +125,10 @@ func _run(root: Node) -> void:
 				for it: Array in (cells[key] as Array):
 					var c: Vector2 = it[0]
 					_prop(k, String(it[2]), Vector3(c.x, float(it[1]), c.y), float(it[3]))
+			for it: Array in (cells[key] as Array):
+				_claim(it[0] as Vector2, float(it[1]))
+				if String(it[2]) == "string_poles":
+					_claim(_second(it[0] as Vector2, float(it[3])), float(it[1]))
 			k.commit(140.0)
 			k.host.set_meta(&"props", cells[key])         # [where, ground, kind, yaw] each (the probes and shots read it)
 		total += placed
@@ -108,8 +137,49 @@ func _run(root: Node) -> void:
 	print("WONDER region_dressing: %d signature props" % total)
 
 
+func _apart(c: Vector2, d: float) -> bool:
+	for q: Vector2 in _spots:
+		if q.distance_squared_to(c) < d * d:
+			return false
+	return true
+
+
+## A string's second pole: STRING along its own x.
+static func _second(c: Vector2, yaw: float) -> Vector2:
+	return c + Vector2(cos(yaw), -sin(yaw)) * STRING
+
+
+## The first eighth turn from `yaw` whose second pole stands level with the one at `c`, dry, off the ways, the sites and the other props;
+## NAN when none does.
+func _string_yaw(c: Vector2, yaw: float) -> float:
+	for i in 8:
+		var a := yaw + TAU * float(i) / 8.0
+		var q := _second(c, a)
+		if absf(WK.h(q.x, q.y) - WK.h(c.x, c.y)) < 0.25 and not WK.wet(q.x, q.y) and RealmLayout.path_dist(q) > 5.0 and _apart(q, 5.0) \
+				and not WK.site_hit(Rect2(q - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), 1.0):
+			return a
+	return NAN
+
+
+## The prop's ground: no plant comes up through it (a tight site that cuts nothing), and the climbs, docks and finds built later keep off.
+func _claim(c: Vector2, y: float) -> void:
+	WorldLanes.register_site("sig_%d_%d" % [roundi(c.x), roundi(c.y)], Rect2(c - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), y, y + 40.0)
+	WK.claim(c, 4.0)
+
+
+## The ground's up at `o` over a prop's width.
+static func _up(o: Vector3) -> Vector3:
+	return Vector3(WK.h(o.x - 1.5, o.z) - WK.h(o.x + 1.5, o.z), 3.0, WK.h(o.x, o.z - 1.5) - WK.h(o.x, o.z + 1.5)).normalized()
+
+
+## `o` is the ground under the prop's middle. The model is seated first (WonderKit._seat: down until no part of its foot hangs) and the kit's
+## own pieces, its lanterns, glow, ropes and colliders, are laid from where it came to stand.
 func _prop(k, kind: String, o: Vector3, yaw: float) -> void:
 	var b := Basis(Vector3.UP, yaw)
+	if LIES.has(kind):
+		b = Basis(Quaternion(Vector3.UP, _up(o))) * b
+	if KINDS_MODELLED.has(kind):
+		o = (k._seat("sig_" + kind, Transform3D(b, o)) as Transform3D).origin
 	var rng: RandomNumberGenerator = k.rng
 	var tall := 1.0                                   # the model's height scale (the kit's random column and post heights)
 	k.kit.visual = false
@@ -215,9 +285,8 @@ func _prop(k, kind: String, o: Vector3, yaw: float) -> void:
 			k.tube("stone_big", o + b * Vector3(-1.6, 0.4, 0.0), o + b * Vector3(1.6, 0.5, 0.0), 0.45, 0.45, 10, true, 0.9)
 			k.tube("iron", o + b * Vector3(-1.62, 0.4, 0.0), o + b * Vector3(-1.5, 0.4, 0.0), 0.5, 0.5, 10, false, 0.6)
 		"sluice_wheel":
-			var wc := o + Vector3.UP * 1.4
-			k.tube("wood_big", wc - b * Vector3(0.0, 0.0, 0.15), wc + b * Vector3(0.0, 0.0, 0.15), 1.4, 1.4, 12, false, 0.7, Vector2(1.0, -1.0), true)
-			k.kit.box("stone_big", o + Vector3.UP * 0.4, Vector3(0.5, 0.8, 0.5), b, true, 0.85)
+			k.kit.box("stone_big", o + Vector3.UP * 0.6, Vector3(0.6, 1.9, 1.36), b, true, 0.85)      # its two piers
+			k.kit.box("wood_big", o + Vector3.UP * 1.4, Vector3(2.5, 2.7, 0.36), b, true, 0.7)         # the wheel on its axle between them
 		"charcoal_clamp":
 			k.kit.box("dark", o + Vector3.UP * 0.5, Vector3(3.0, 1.0, 3.0), b, false, 0.5)
 			k.tube("dark", o + Vector3.UP * 0.9, o + Vector3.UP * 1.4, 1.2, 0.6, 8, false, 0.45, Vector2(1.0, -1.0), true)
@@ -262,6 +331,7 @@ func _prop(k, kind: String, o: Vector3, yaw: float) -> void:
 			k.kit.visual = true
 			for i in 6:
 				var gp := o + b * Vector3(rng.randf_range(-1.0, 1.0), 0.05, rng.randf_range(-1.0, 1.0))
+				gp.y = WK.h(gp.x, gp.z) + 0.05
 				k.kit.quad("glow", gp, gp + b * Vector3(0.4, 0.0, 0.1), gp + b * Vector3(0.3, 0.0, 0.5), gp + b * Vector3(0.0, 0.0, 0.3), Vector3.UP, false, 0.5)
 		"cairn_stack":
 			for i in 5:
@@ -276,4 +346,4 @@ func _prop(k, kind: String, o: Vector3, yaw: float) -> void:
 	if kind == "trough":
 		k.prop("trough", o, yaw, 2.0)
 	elif kind != "glass_shards" and KINDS_MODELLED.has(kind):
-		k.prop_xf("sig_" + kind, Transform3D(b.scaled(Vector3(1.0, tall, 1.0)), o))
+		k.prop_xf("sig_" + kind, Transform3D(b.scaled_local(Vector3(1.0, tall, 1.0)), o))
