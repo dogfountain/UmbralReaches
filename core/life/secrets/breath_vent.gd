@@ -13,6 +13,7 @@ const WARN := 1.2
 const EXHALE := 2.2
 const RADIUS := 1.15
 const LIFT := 9.5
+const HEARD := 150.0             ## past this from the wanderer it breathes unseen: the clock runs, nothing is burst or played
 
 var top_y := 6.0                 ## world y the column carries you to (the perch floor)
 var _t := 0.0
@@ -21,6 +22,7 @@ var _crack: MeshInstance3D
 var _light: OmniLight3D
 var _column: Node3D
 var _phase := 0                  ## 0 quiet, 1 warning, 2 exhaling
+var _near := false               ## the wanderer was within HEARD when this phase began
 
 
 func _ready() -> void:
@@ -60,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		var u2 := (_t - (PERIOD - EXHALE)) / EXHALE
 		_light.light_energy = lerpf(2.4, 0.4, u2 * u2)
 		_fx_t -= delta
-		if _fx_t <= 0.0:
+		if _fx_t <= 0.0 and _near:
 			_fx_t = TickPhase.next(_fx_t, 0.12)
 			Vfx.burst(global_position + Vector3.UP * 0.2, Color(1.5, 0.6, 0.2), {"count": 10, "life": 1.1, "speed": Vector2(5.0, 9.0), "size": 0.05,
 				"dir": Vector3.UP, "spread": 12.0, "gravity": 0.0, "radius": 0.5, "trail": 0.08})
@@ -68,10 +70,15 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_phase() -> void:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	_near = p != null and p.global_position.distance_to(global_position) < HEARD
 	match _phase:
 		1:
-			Kit.play("hum", global_position, -6.0, 0.45)
+			if _near:
+				Kit.play("hum", global_position, -6.0, 0.45)
 		2:
+			if not _near:
+				return
 			Kit.play("breath", global_position, 2.0)
 			_column.visible = true
 			Vfx.burst(global_position + Vector3.UP * 0.3, Color(0.25, 0.22, 0.22, 0.6), {"count": 30, "life": 1.8, "speed": Vector2(2.0, 5.0), "size": 0.35,

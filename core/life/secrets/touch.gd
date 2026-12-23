@@ -22,8 +22,10 @@ func set_reach(r: float) -> void:
 				((cs as CollisionShape3D).shape as SphereShape3D).radius = maxf(r, 1.6)
 
 
+## A touch with nothing to say (a cache looted or not open yet, a lever pulled) lets go of the key: it is the nearest thing to
+## a page beside it, and the scan takes only the nearest.
 func can_interact() -> bool:
-	return enabled
+	return enabled and (not prompt_fn.is_valid() or String(prompt_fn.call()) != "")
 
 
 func interact_text() -> String:

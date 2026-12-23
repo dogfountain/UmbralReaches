@@ -13,6 +13,7 @@ const State := preload("res://core/life/secrets/state.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Pages := preload("res://core/life/secrets/pages.gd")
 const Reactivity := preload("res://core/life/secrets/reactivity.gd")
+const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const ELITE_WAKE := 26.0
 
 var _t := 0.0
@@ -53,7 +54,7 @@ static func reaches(s: Dictionary, at: Vector3) -> bool:
 	return Vector2(at.x - c.x, at.z - c.z).length() < float(s.get("r", 6.0)) and dy < (3.5 if bool(s.get("climb_only", false)) else 8.0)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:          # (the physics window: an elite looks for its floor)
 	_t -= delta
 	_seal_t -= delta
 	if _seal_t <= 0.0:
@@ -77,7 +78,7 @@ func _process(delta: float) -> void:
 		if reaches(s, at):
 			State.mark("found", s.id)
 			Kit.play("hum", c, -6.0)
-			State.banner("secret found  ·  %d of %d" % [State.found_count(), State.sites.size()], String(s.name))
+			State.banner("secret found  ·  %d of %d" % [State.found_count(), Pages.SECRETS.size()], String(s.name))
 	for e in State.elites:
 		var id: String = e.id
 		if State.has("elites", id) or _live.has(id):
@@ -89,6 +90,7 @@ func _process(delta: float) -> void:
 		if at.distance_to(ea) > ELITE_WAKE:
 			continue
 		var host := get_parent().get_parent()
+		ea = _stand(ea)
 		var en := Kit.spawn_elite(host, String(e.kind), ea, String(e.title))
 		en.set_meta("secret_elite", id)
 		_live[id] = en
@@ -97,6 +99,19 @@ func _process(delta: float) -> void:
 	for id: String in _live.keys():
 		if not is_instance_valid(_live[id]):
 			_live.erase(id)          # despawned (left behind): it rises again next time
+
+
+## Where an elite rises: open floor by its spec's point (which takes its height from the building it guards), else that point's own
+## ground (the Weighted stands in the crypt's black water, no floor to the spawn rules).
+func _stand(at: Vector3) -> Vector3:
+	var space := Phys.space(self)
+	if space == null:
+		return at
+	var xz := Vector2(at.x, at.z)
+	var g := SpawnRules.find(space, xz, 3.0, at.y + 6.0, {"ways": false})
+	if g == Vector3.INF:
+		g = SpawnRules.floor_at(space, xz, at.y + 6.0, 20.0)
+	return at if g == Vector3.INF else g + Vector3.UP * 0.05
 
 
 func _on_kill(enemy: Node) -> void:
