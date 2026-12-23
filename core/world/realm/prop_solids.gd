@@ -2,8 +2,8 @@ extends RefCounted
 ## Colliders for drawn props that had none (Luke, 1 Dec: "far too many models I'm just able to walk through";
 ## docs/model_audit_collision_2026-12-01.md, measured by zz/collide_audit.gd). One shape a placement, sized from the drawn
 ## parts' own box: an upright cylinder for a round thing (a barrel, a bucket, a stone about as wide as deep), else a box, its
-## footprint pulled in a little (rounded edges stay drawn, not felt). On Layers.PROPS, as the folk's solids: the wanderer and the
-## horse stop at it, the camera arm passes. A placement under MIN_H (rubble, a goose, a kindling heap) keeps a disabled shape, so
+## footprint pulled in a little (rounded edges stay drawn, not felt). On Layers.PROPS, as the folk's solids, and SOLID: the wanderer,
+## the horse and the foes stop at it, the camera arm passes. A placement under MIN_H (rubble, a goose, a kindling heap) keeps a disabled shape, so
 ## shape i is placement i (FinalSeat moves shape i with instance i). A modelled prop file with its own `-colonly` collision uses
 ## that instead (add_file: its arches and doors stay open); one with none wider than MAX_W gets nothing (a box would seal it:
 ## the audit lists it). `--no-prop-solids` leaves every one out (the audit's before run).
@@ -35,14 +35,17 @@ static func add(parent: Node3D, box: AABB, xfs: Array, nm := "PropSolids") -> St
 		return null
 	var body := StaticBody3D.new()
 	body.name = nm
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var any := false
 	for xf: Transform3D in xfs:
-		var s := xf.basis.get_scale()
+		var s := xf.basis.get_scale().abs()            # (a mirrored placement's scale reads negative: its boat had no body)
 		var size := box.size * s
+		var turn := xf.basis.orthonormalized()
+		if turn.determinant() < 0.0:
+			turn.x = -turn.x                            # a body holds no mirror; a box and a cylinder are the same either way
 		var cs := CollisionShape3D.new()
-		cs.transform = Transform3D(xf.basis.orthonormalized(), xf * box.get_center())
+		cs.transform = Transform3D(turn, xf * box.get_center())
 		if size.y < MIN_H:
 			cs.disabled = true
 		else:
@@ -74,7 +77,7 @@ static func add_file(parent: Node3D, file: String, parts: Array, xfs: Array, nm 
 		return add(parent, box, xfs, nm)
 	var body := StaticBody3D.new()
 	body.name = nm
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	body.set_meta(&"per", col.size())
 	for xf: Transform3D in xfs:
