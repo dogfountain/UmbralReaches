@@ -64,7 +64,7 @@ static func prepare(finder: Callable) -> void:
 static func _put(key: String, near: Vector2, finder: Callable) -> void:
 	var p: Vector3 = finder.call(near, 0.3)
 	if p == Vector3.INF:
-		p = Vector3(near.x, RealmLayout.macro_height(near.x, near.y), near.y)
+		p = Vector3(near.x, RealmLayout.land_y(near.x, near.y), near.y)
 	spots[key] = p
 
 
@@ -130,7 +130,7 @@ func sync() -> void:
 					if extra.begins_with(k + "+"):
 						want["leave:%s:%s" % [id, extra]] = ["leave", lv[extra], false]
 	if not order_live:
-		Kit.clear_foes(_foes)
+		Kit.let_go(_foes, false)
 	for k: String in _nodes.keys():
 		if not want.has(k) or String((_nodes[k] as Node).get_meta("lit", "")) != str(want[k][2]):
 			(_nodes[k] as Node).queue_free()
@@ -214,6 +214,9 @@ func touch(qid: String, key: String) -> bool:
 	var o := Book.noted(qid, "o")
 	if thing.is_empty() or order.is_empty():
 		return false
+	if key in order.slice(0, o):
+		_narrate(String(thing.get("text", "")))         # touched already, and right: it says its line again, and the order stands
+		return true
 	if o < order.size() and String(order[o]) == key:
 		_narrate(String(thing.get("text", "")))
 		if o + 1 >= order.size():
@@ -231,21 +234,14 @@ func touch(qid: String, key: String) -> bool:
 
 func _wake(qid: String, stp: Dictionary, key: String) -> void:
 	var ws: Dictionary = stp.get("wrong_spawns", {})
-	if ws.is_empty():
-		return
+	if not ws.is_empty():
+		Phys.at_tick(_rise.bind(qid, String(ws.get("kind", "wretch")), int(ws.get("n", 1)), _spot("%s:%d:%s" % [qid, Book.step(qid), key])))
+
+
+## (in the physics window: they rise on ground found by ray)
+func _rise(qid: String, kind: String, n: int, at: Vector3) -> void:
 	Kit.prune(_foes)
-	var at := _spot("%s:%d:%s" % [qid, Book.step(qid), key])
-	var n := int(ws.get("n", 1))
-	var a0 := randf() * TAU
-	for i in n:
-		if _foes.size() >= 6:
-			break
-		var a := a0 + TAU * float(i) / float(maxi(n, 1))
-		var x := at.x + cos(a) * 6.0
-		var z := at.z + sin(a) * 6.0
-		var e := Kit.spawn_foe(self, String(ws.get("kind", "wretch")), Vector3(x, Kit.ground_y(self, x, z), z), qid)
-		if e:
-			_foes.append(e)
+	_foes.append_array(Kit.spawn_ring(self, [kind], mini(n, 6 - _foes.size()), at, 6.0, randf() * TAU, qid))
 
 
 func _pick(list: Array, key: String) -> Dictionary:

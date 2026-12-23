@@ -67,6 +67,15 @@ static func _base(id: String, tree: SceneTree, state: Dictionary) -> bool:
 ## Worked out once per giver per frame (the givers' marks ask for every task twice a second).
 static var _win_key := 0
 static var _win := {}                          ## giver -> {quest id: true} offered inside the window
+static var _theirs := {}                       ## giver -> their tasks, in ORDER (made once)
+
+
+## A giver's own tasks. (Each of some forty givers walked all of ORDER for their few, twice a second.)
+static func _tasks_of(giver: String) -> Array:
+	if _theirs.is_empty():
+		for id: String in Chains.ORDER:
+			(_theirs.get_or_add(Chains.giver(id), []) as Array).append(id)
+	return _theirs.get(giver, [])
 
 
 static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
@@ -79,10 +88,10 @@ static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
 	if not _win.has(giver):
 		var open := {}
 		var n := 0
-		for qid: String in Chains.ORDER:
+		for qid: String in _tasks_of(giver):
 			if n >= Acts.WINDOW:
 				break
-			if Chains.giver(qid) != giver or not Acts.windowed(qid):
+			if not Acts.windowed(qid):
 				continue
 			if Book.active(qid):
 				n += 1

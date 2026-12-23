@@ -22,6 +22,8 @@ const Pickup := preload("res://core/story/quest_pickup.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
 const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const VerbWorld := preload("res://core/story/verb_world.gd")      ## the clues, trails, orders and left props of the task verbs (docs/QUEST_VERBS.md)
+const Kit := preload("res://core/story/encounter_kit.gd")         ## the floor under a place (floor_y)
+const Places := preload("res://core/story/quest_places.gd")
 const Acts := preload("res://core/story/acts.gd")
 const VState := preload("res://core/life/village/village_state.gd")
 
@@ -46,6 +48,8 @@ static func prepare(v: Node3D) -> void:
 	spots.clear()
 	report.clear()
 	var nav: RefCounted = v.get("nav")
+	Places.settle(v)                             # the places the tasks name, where they were built
+	var at_camp := {}                            ## a giver's fire -> the things already set round it
 	for k: String in Chains.PICKUPS:
 		var near: Vector2 = Chains.PICKUPS[k].near
 		# r34: a coal or lamp taken from a giver's outpost fire is found beside that fire
@@ -53,7 +57,12 @@ static func prepare(v: Node3D) -> void:
 		if camp != "" and v.has_method("anchor"):
 			var f: Vector3 = v.call("anchor", "@fire_" + camp)
 			if f != Vector3.INF:
-				near = Vector2(f.x + 0.9, f.z - 0.9)
+				# a fire's first thing at its north-east, the others on round its north and west (the seat, the feet and the walks
+				# are on the other side). By the fire, not the giver: Saltmarket's two share theirs
+				var fire := Vector2i(roundi(f.x), roundi(f.z))
+				var n := int(at_camp.get(fire, 0))
+				at_camp[fire] = n + 1
+				near = Vector2(f.x, f.z) + Vector2(0.9, -0.9).rotated(deg_to_rad(-40.0 * float(n)))
 		spots[k] = _spot(nav, near)
 		if bool(Chains.PICKUPS[k].get("palm", false)):
 			spots[k] = Hier.palm_pos(0)           # set down IN the Hierarch's palm, not at the foot of the blocks that climb to it
@@ -85,6 +94,14 @@ static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
 			var a := TAU * float(i) / float(n)
 			var x := near.x + cos(a) * ring
 			var z := near.y + sin(a) * ring
+			if Kit.over_chasm(x, z):
+				# the nav looks for its floor from the land up, and here the land is under the lava
+				var y := Kit.floor_y(sp, x, z)
+				var on := Vector3(x, y, z)
+				if y > Kit.LAVA and bool(nav.call("clear", on, true)) and range(4).all(func(j: int) -> bool:
+						return absf(Kit.floor_y(sp, x + cos(TAU * float(j) / 4.0) * 0.35, z + sin(TAU * float(j) / 4.0) * 0.35) - y) < 0.4):
+					return on
+				continue
 			var p: Vector3 = nav.call("ok_at", x, z)
 			if p == Vector3.INF:
 				continue
@@ -94,8 +111,7 @@ static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
 			var wl := RealmLayout.water_level_at(x, z)
 			if p.y - walk_y > 0.6 and (is_nan(wl) or walk_y >= wl):
 				continue
-			# nothing under it: the designed land lies below a raised floor here (the summit's dais, 11 m up; the
-			# sky chain's mooring stone): the latch-stone stood in the void under the dais, out of reach
+			# nothing under it: the designed land lies below a raised floor here (the sky chain's mooring stone)
 			if sp != null and sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.4, p + Vector3.DOWN * 0.6, Layers.WORLD)).is_empty():
 				var top := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 120.0, z), Vector3(x, -60.0, z), Layers.WORLD))
 				if top.is_empty() or (top.normal as Vector3).y < 0.7:
@@ -216,13 +232,7 @@ func _add_pickup(k: String) -> void:
 	if at == Vector3.INF:
 		# nav never found a floor: still stand the thing on the designed land, not at y=0 in the void
 		var near: Vector2 = d.near
-		at = Vector3(near.x, RealmLayout.macro_height(near.x, near.y), near.y)
-		spots[k] = at
-	# the summit's dais stands on a deck built after the nav took its floors: the floor found for a stone
-	# on the dais is the cleared chasm's, 11 m under it
-	var dd := Vector2(at.x - RealmLayout.SUMMIT_DAIS.x, at.z - RealmLayout.SUMMIT_DAIS.z)
-	if dd.length() < 13.0 and at.y < RealmLayout.SUMMIT_DAIS.y - 1.0:
-		at.y = RealmLayout.SUMMIT_DAIS.y
+		at = Vector3(near.x, Kit.ground_y(self, near.x, near.y), near.y)
 		spots[k] = at
 	p.global_position = at
 	var yaw := float(hash(k) % 628) * 0.01

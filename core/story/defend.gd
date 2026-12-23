@@ -30,6 +30,7 @@ const REGEN := 0.35
 const WAVE_R := 12.0
 const SCAN_S := 0.25
 const RESET_S := 3.0
+const FRAME_R := 40.0          ## the frame is up while the wanderer is this near
 
 var quest := ""
 var step: Dictionary = {}
@@ -42,7 +43,8 @@ var foes: Array[Enemy] = []
 var _wave_i := 0
 var _scan_t := 0.0
 var _pause := 0.0
-var _told_away := false
+var _told_away := true         ## the wanderer knows it stands still without her (not said before she has once been there)
+var _over := false             ## the step has moved on: only its last foes are left (leave)
 var _frame: Dictionary = {}
 var _light: OmniLight3D
 var _player: Node3D
@@ -55,7 +57,7 @@ func setup(qid: String, stp: Dictionary) -> void:
 	quest = qid
 	step = stp
 	_vigil = String(stp.get("kind", "")) == "vigil"
-	max_hp = 1.0 if _vigil else float(stp.get("hp", 30.0))
+	max_hp = 1.0 if _vigil else float(stp.get("hp", 30.0)) * Kit.toughness(_at())
 	hp = max_hp
 	time_left = float(stp.get("time", 60.0))
 	name = "Defend_" + qid
@@ -102,6 +104,19 @@ func _exit_tree() -> void:
 	Kit.clear_foes(foes)
 
 
+## The step has moved on: nothing here is held any more, but a foe still on its feet falls (held) or burns away where it
+## stands, and this node goes with the last of them. (Freed at once it took the wave out from in front of the wanderer.)
+func leave() -> void:
+	if _over:
+		return
+	_over = true
+	remove_from_group("defend")
+	Kit.let_go(foes, done)
+	for c: Node in get_children():
+		if not (c is Enemy):
+			c.queue_free()
+
+
 func _at() -> Vector2:
 	return step.get("at", Vector2.ZERO) as Vector2
 
@@ -117,7 +132,9 @@ func _physics_process(delta: float) -> void:
 
 ## One step of time (the test drives this directly).
 func tick(delta: float) -> void:
-	if done:
+	if _over and not get_children().any(func(c: Node) -> bool: return c is Enemy):
+		queue_free()
+	if done or _over:
 		return
 	if _pause > 0.0:
 		_pause -= delta
@@ -145,12 +162,12 @@ func tick(delta: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = TickPhase.next(_scan_t, SCAN_S)
 		_scan(SCAN_S)
+		Kit.show_frame(_frame, pl == null or Vector2(pl.global_position.x - global_position.x, pl.global_position.z - global_position.z).length() < FRAME_R)
 	_show()
 	if hp <= 0.0:
 		_break()
 	elif time_left <= 0.0:
 		done = true
-		Kit.clear_foes(foes)
 		Events.toast.emit(String(step.get("held", "It has held.")))
 		held.emit()
 
@@ -189,7 +206,7 @@ func threat_alive() -> bool:
 
 func _break() -> void:
 	resets += 1
-	Kit.clear_foes(foes)
+	Kit.let_go(foes, false)
 	Events.toast.emit(String(step.get("lost", "It is broken. Begin again.")))
 	hp = max_hp
 	elapsed = 0.0
