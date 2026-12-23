@@ -72,6 +72,8 @@ const BOSSES := {
 			"r37_hierarch": "Nothing answers. Out in the Siege Lines the Hierarch's voice still reads his edicts, and the door listens."}},
 }
 
+const DEEP_HP := 1.6             ## a great one's health in a Deeper Night, as its elites' (elites.gd UMBRAL_HP)
+
 ## The gates hold in the game; under a zz/ harness they are open (the older tests pull great ones and take up tasks
 ## straight away, as CodexStore._writable keeps them out of the journal), unless a test sets `force` (1 on, 0 off).
 static var force := -1
@@ -251,8 +253,12 @@ static func tune(e: Enemy, id: String) -> void:
 	if b.is_empty() or e == null or not gates_on():
 		return                                   # (a zz/ harness fights the great ones' own numbers: acts_test checks this)
 	var k := float(b.hp)
+	var hit := float(b.dmg)
+	if ng() > 0:                                 # a Deeper Night is walked with the whole kit: the early ones are not softened for a first fight again
+		k = maxf(k, 1.0) * DEEP_HP
+		hit = maxf(hit, 1.0)
 	if not is_equal_approx(k, 1.0):
 		e.max_hp = maxi(1, roundi(float(e.max_hp) * k))
 		e.hp = float(e.max_hp)
 		e.poise *= k
-	e.dmg_mult *= float(b.dmg)
+	e.dmg_mult *= hit

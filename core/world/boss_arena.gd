@@ -34,6 +34,7 @@ static var staging := true
 const WARM_STAGES := 5     ## BossKit.warm slices (the rig follows as the last step)
 const WARM_GAP := 0.25      ## seconds between warm steps
 const GATE_CLEAR := 1.5     ## metres past the gate line before the fight starts and the gate closes
+const RING_CLEAR := 0.5     ## and inside the floor's edge, for a floor that a RingWard shuts (enclose): never on the wrong side of it
 
 var boss_script: GDScript
 var boss_at := Vector3.ZERO
@@ -50,7 +51,9 @@ var intro_turn := false                ## BossFrame: he rises with his back to t
 var frame_look := 0.7                  ## BossFrame: the share of his height the intro view aims at (higher seats him lower, under the name card)
 var _emote_t := 0.0
 var _title_due := false                 ## the name card is still to show (held while the boss's first-time scene plays)
-var _emote_wait: Array = []             ## [text, colour] held back while the title card is up
+var _emote_wait: Array = []             ## [[text, colour], ...] asked for while the title card is up: said in turn after it
+const EMOTE_T := 5.0
+const EMOTE_READ := 2.6                 ## seconds a waiting line stands before the next takes its place
 
 var _boss: Enemy
 var _staged: Enemy                    ## the boss built ahead of the pull (_stage_boss), asleep and hidden
@@ -231,6 +234,10 @@ func enclose(tint: Color) -> void:
 	w.tint = tint
 	add_child(w)
 	gates.append(w)
+	_enclosed = true
+
+
+var _enclosed := false
 
 
 var _warned := false
@@ -275,7 +282,10 @@ static func make(host: Node3D, id: String, label: String, at: Vector3, r: float,
 
 func _ready() -> void:
 	add_to_group(&"boss_arena")
-	Events.hollowed.connect(_reset)
+	Events.hollowed.connect(_on_hollowed)
+	Events.respawned.connect(func(_at: Vector3) -> void:
+		if _wiped:
+			_reset())
 	Events.enemy_killed.connect(_on_killed)
 	if Travel.bosses_slain.has(boss_id):
 		call_deferred("_grant", false)
@@ -291,7 +301,14 @@ func slain() -> bool:
 	return Travel.bosses_slain.has(boss_id)
 
 
+## Metres from the middle on the floor's own scale: an elliptical floor (depth_scale) is a circle of `radius` here.
+func _floor_dist(at: Vector3) -> float:
+	return Vector2(at.x - global_position.x, (at.z - global_position.z) / depth_scale).length()
+
+
 func _physics_process(_d: float) -> void:
+	if _wiped:
+		return                                   # he lies where he fell: put back when he wakes at the fire
 	if not _active and _emote_layer != null:
 		_tick_emote(_d)                          # the last words, fading after the kill (_on_killed keeps them)
 		if _emote_t <= 0.0 or not is_instance_valid(_emote_lbl):
@@ -323,16 +340,14 @@ func _physics_process(_d: float) -> void:
 					if _bar_name and lbl == "":
 						_bar_name.text = "%s  ·  %s" % [_named().to_upper(), ["", "I", "II", "III", "IV"][clampi(_phase_seen, 0, 4)]]
 			# the boss keeps to its sanctum: drawn back inside the ring if it strays out
-			var bd := _boss.global_position - global_position
-			var flat := Vector2(bd.x, bd.z / depth_scale)       # (on the floor's own scale: an ellipse is a circle here)
-			if flat.length() > radius + 0.5:
-				var back := flat.normalized() * (radius - 0.5)
+			if _floor_dist(_boss.global_position) > radius + 0.5:
+				var bd := _boss.global_position - global_position
+				var back := Vector2(bd.x, bd.z / depth_scale).normalized() * (radius - 0.5)
 				back.y *= depth_scale
 				_boss.global_position = Vector3(global_position.x + back.x, _boss.global_position.y, global_position.z + back.y)
 		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		if pl:
-			var pd := pl.global_position - global_position
-			if Vector2(pd.x, pd.z).length() > radius + LEAVE or pd.y < -6.0:
+			if _floor_dist(pl.global_position) > radius + LEAVE or pl.global_position.y < global_position.y - 6.0:
 				_hold_fight()                    # r35: a walk-out pauses the fight; it no longer resets it
 		return
 	if _held and _tick_rest(_d):
@@ -340,12 +355,16 @@ func _physics_process(_d: float) -> void:
 	if slain():
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
-	if p == null:
-		return
+	if p == null or (p is Player and (p as Player).is_hollowing()):
+		return                                  # (a body on the floor woke a fresh great one over itself)
 	var d := p.global_position - global_position
+	var near := Vector2(d.x, d.z).length() < radius + 24.0 and absf(d.y) < radius + 24.0
+	if not near:
+		_gate_said = ""                         # walked away: a sealed room says why again on the next visit
+		_warned = false
 	# as tall as it is wide: the summit stair and the Ossuary's descent come in 30-40 m below or above the floor, and with
 	# `ceiling + 8` the Warden and the Abbot were never warmed or staged before their pulls (1 Dec: built in the pull's frame)
-	if not _warmed and Vector2(d.x, d.z).length() < radius + 24.0 and absf(d.y) < radius + 24.0:
+	if not _warmed and near:
 		_warmed = true                          # first-use costs of the boss's moves, paid while it is quiet
 		var themes := get_tree().get_first_node_in_group(&"boss_themes") as BossThemes
 		if themes != null:
@@ -354,8 +373,12 @@ func _physics_process(_d: float) -> void:
 		_warm_step(0)
 	# a held fight takes up again anywhere on its floor (the Crown's pull is at the skull, but the fight is the whole yard:
 	# a wanderer back in the yard and not at the skull found him frozen and blow-proof, his cast bar stuck)
+	# Measured on the floor's own scale, and inside the line of a ward that shuts the floor (the Anchoress's terrace is 28 m
+	# wide and 18 deep: a plain circle woke her with the wanderer still on the track, and her ward shut him out)
 	var wake_r := radius if _held else (pull_radius if pull_radius > 0.0 else radius)
-	if Vector2(d.x, d.z).length() > wake_r or d.y < -1.0 or d.y > ceiling:
+	if _enclosed:
+		wake_r = minf(wake_r, radius - RING_CLEAR)
+	if _floor_dist(p.global_position) > wake_r or d.y < -1.0 or d.y > ceiling:
 		return
 	if not _past_gate(p.global_position):
 		return                                  # still on the stair outside: the gate must not shut in your face
@@ -494,27 +517,38 @@ func _named() -> String:
 
 ## r34 raids: the boss's emote line (BossKit.emote): large, warm, under the cast bar, for 5 s.
 func emote(text: String, col := Color(1.0, 0.82, 0.45)) -> void:
-	# one message at a time: while the name card is up (or still to come after the scene) the line waits, and plays after it
+	# one message at a time: while the name card is up (or still to come after the scene) the lines wait, and play after it
 	last_emote = text                        # what was announced, from the moment it is asked for (the card only delays showing it)
-	if _title_due or get_node_or_null("BossTitle") != null:
-		_emote_wait = [text, col]
+	if _wiped:
+		return                                # nobody is left standing to read it
+	if card_up():
+		_emote_wait.append([text, col])
 		return
+	_emote_wait.clear()                      # what comes now is worth more than what is still waiting
+	_say(text, col)
+
+
+## The name card is up, or still to come after the boss's first-time scene: no line can be read yet.
+func card_up() -> bool:
+	return _title_due or get_node_or_null("BossTitle") != null
+
+
+func _say(text: String, col: Color) -> void:
 	if _emote_lbl == null or not is_instance_valid(_emote_lbl):
 		Events.toast.emit(text)
 		return
 	_emote_lbl.text = text
 	_emote_lbl.add_theme_color_override("font_color", col)
 	_emote_lbl.modulate.a = 1.0
-	_emote_t = 5.0
+	_emote_t = EMOTE_T
 
 
 func _tick_emote(d: float) -> void:
 	if _title_due and not Cine.scene_up():
 		_show_title()                           # the scene has handed back (or was skipped): the card now
-	if not _emote_wait.is_empty() and not _title_due and get_node_or_null("BossTitle") == null:
-		var w := _emote_wait
-		_emote_wait = []
-		emote(String(w[0]), w[1] as Color)
+	if not _emote_wait.is_empty() and _emote_t <= EMOTE_T - EMOTE_READ and not card_up():
+		var w: Array = _emote_wait.pop_front()
+		_say(String(w[0]), w[1] as Color)
 	if _emote_t <= 0.0 or _emote_lbl == null or not is_instance_valid(_emote_lbl):
 		return
 	_emote_t -= d
@@ -609,6 +643,7 @@ func _on_killed(e: Node) -> void:
 	if (not _active and not _held) or e != _boss:
 		return
 	_title_due = false
+	_wiped = false                          # his last bolt landed as he fell: the kill stands
 	if _held:
 		_held = false                       # slain while held (a bolt in flight): finish the fight properly
 		_freeze(false)
@@ -636,7 +671,25 @@ func _grant(fresh: bool) -> void:
 		on_slain.call(fresh)
 
 
+var _wiped := false                     ## the wanderer has fallen in this fight, and has not woken at the fire yet
+
+
+## He falls: the great one stands over him, its red and its words taken back, until the screen is black and he is at the
+## fire (Events.respawned, 0.9 s on). Put back at once, the boss blinked out over the body and a fresh one rose in the next
+## tick, its gates, bar and name card with it.
+func _on_hollowed() -> void:
+	if not _active and not _held:
+		return
+	_wiped = true
+	_title_due = false
+	if is_instance_valid(_boss):
+		BossKit.hold(_boss)
+		_boss._ward_t = 5.0                      # and it begins nothing new over him (freed long before that runs out)
+	_hide_bar()
+
+
 func _reset() -> void:
+	_wiped = false
 	if not _active and not _held:
 		return
 	_active = false
@@ -660,13 +713,15 @@ func _reset() -> void:
 # Walking (or falling) out of the arena used to free the boss and bring a fresh one, at full health,
 # on the next pull. Now the fight is held as it stands: the boss, its adds and the room are frozen,
 # the gates open, the bar goes away, and the dark gathers on you again out there. Coming back in
-# resumes it where it was. Only being hollowed resets a fight (Events.hollowed -> _reset).
+# resumes it where it was. Only being hollowed resets a fight (Events.hollowed -> _on_hollowed, put back as he wakes: _reset),
+# or a rest at a fire while it is held (_tick_rest).
 
 var _warmed := false                   ## BossKit.warm has run for this arena
 var _land_waits := 0                   ## warm steps the staging has waited for the boss's files (10 s at most)
 var _held := false                     ## walked out mid-fight: boss, adds and room frozen as they were
 var _gear_warned := false              ## Acts.gear_warning toasted once (a great one woken under-dressed)
 var _held_modes: Dictionary = {}       ## node instance id -> its process_mode before the hold
+var _held_solid: Array = []            ## the room's bodies kept solid through the hold
 
 
 func is_held() -> bool:
@@ -700,8 +755,7 @@ func _hold_fight() -> void:
 	_active = false
 	_held = true
 	if is_instance_valid(_boss):
-		_boss.cancel_moves()                     # what was in the air is taken back (it landed on a wanderer outside the fight)
-		_boss._finish_cast(false, false)         # and its bar with it (ended, not broken): it starts fresh when the fight resumes
+		BossKit.hold(_boss)                      # what was in the air, half wound up or on its bar is taken back
 	_freeze(true)
 	_hide_bar()
 	_open_gates()
@@ -729,19 +783,29 @@ func _freeze(on: bool) -> void:
 			nodes.append(e)
 	if room != null and is_instance_valid(room):
 		nodes.append(room)
+		if on:
+			# its walls and stones stay solid: a body whose processing stops leaves the physics world unless told not to
+			for b: StaticBody3D in room.find_children("*", "StaticBody3D", true, false):
+				if b.can_process():
+					b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+					_held_solid.append(b)
 	for n in nodes:
 		var id := n.get_instance_id()
 		if on:
 			if not _held_modes.has(id):
 				_held_modes[id] = n.process_mode
 			n.process_mode = Node.PROCESS_MODE_DISABLED
-			if n == _boss:
-				n.set_meta(&"arena_held", true)      # Enemy.take_hit ignores blows while held
+			if n is Enemy:
+				n.set_meta(&"arena_held", true)      # Enemy.take_hit ignores blows while held (an add shot awake came out after him alone)
 		elif _held_modes.has(id):
 			n.process_mode = int(_held_modes[id]) as Node.ProcessMode
 			n.remove_meta(&"arena_held")
 	if not on:
 		_held_modes.clear()
+		for b in _held_solid:                    # (once it runs again: set while it is stopped, the floor would leave from under him for a moment)
+			if is_instance_valid(b):
+				b.disable_mode = CollisionObject3D.DISABLE_MODE_REMOVE
+		_held_solid.clear()
 
 
 func _all_gates() -> Array[Node3D]:
@@ -815,7 +879,7 @@ func _show_bar() -> void:
 	add_child(_emote_layer)
 	_emote_lbl = Label.new()
 	_emote_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_emote_lbl.position = Vector2(-450, 190)   # its own band: under the bar, over the name card's row (the card has faded by then), above where his head may rise (BossFrame.TOP_LIMIT)
+	_emote_lbl.position = Vector2(-450, 196)   # its own band: under the bar and the boss frame's row of afflictions (to y 195), over the name card's row (the card has faded by then), above where his head may rise (BossFrame.TOP_LIMIT)
 	_emote_lbl.size = Vector2(900, 60)
 	_emote_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_emote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -832,17 +896,22 @@ func _show_bar() -> void:
 
 
 func _tick_cast() -> void:
-	if _cast_bar == null or not is_instance_valid(_cast_bar):
-		return
+	if not is_instance_valid(_cast_bar) or not _bar_layer.visible:
+		return                                  # (the unit frames hide this layer and draw the cast on their own boss plate)
 	var c := _boss.cast_info()
-	_cast_bar.shown = not c.is_empty()
-	if _cast_bar.shown:
-		_cast_bar.progress = float(c.progress)
-		_cast_bar.interruptible = bool(c.interruptible)
-		_cast_lbl.text = String(c.name) + ("" if bool(c.interruptible) else "  (cannot be broken)")
+	if c.is_empty():
+		if _cast_bar.shown:
+			_cast_bar.shown = false
+			_cast_lbl.text = " "
+			_cast_bar.queue_redraw()
+		return
+	_cast_bar.shown = true
+	_cast_bar.progress = float(c.progress)
+	_cast_bar.interruptible = bool(c.interruptible)
+	var line := String(c.name) + ("" if bool(c.interruptible) else "  (cannot be broken)")
+	if line != _cast_lbl.text:
+		_cast_lbl.text = line
 		_cast_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55) if bool(c.interruptible) else Color(0.82, 0.8, 0.88))
-	else:
-		_cast_lbl.text = " "
 	_cast_bar.queue_redraw()
 
 
@@ -857,6 +926,7 @@ func _hide_bar(keep_words := false) -> void:
 	_emote_layer = null
 	_emote_lbl = null
 	_emote_t = 0.0
+	_emote_wait.clear()
 
 
 func _show_title() -> void:

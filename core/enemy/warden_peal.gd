@@ -15,7 +15,7 @@ const QuestBook := preload("res://core/story/quest_book.gd")
 
 const RING_HOLD := 0.03
 const GAP := 2.3                      ## seconds between two bells
-const FIRST := 3.2                    ## after the wake line
+const FIRST := 3.2                    ## after the wake line, once the name card has gone and it can be read
 
 
 static func hold_factor(carried: int, rung: int, per_carried: float) -> float:
@@ -26,6 +26,19 @@ static func scene(boss: Node, carried: int, rung: int, attuned: bool, words: Arr
 	if boss == null or not boss.is_inside_tree():
 		return
 	AurelLines.fight(boss, "wake")
+	_after_card(boss.get_instance_id(), carried, rung, attuned, words)
+
+
+## The bells wait for the name card (and, the first time, for the scene before it): on a clock of their own they rang under it,
+## each line over the last, and none was read.
+static func _after_card(who: int, carried: int, rung: int, attuned: bool, words: Array) -> void:
+	var boss := instance_from_id(who) as Node
+	if boss == null or not boss.is_inside_tree():
+		return
+	var a := BossKit.arena(boss) as BossArena
+	if a != null and a.card_up():
+		boss.get_tree().create_timer(0.25, true, true).timeout.connect(_after_card.bind(who, carried, rung, attuned, words))
+		return
 	var t := FIRST
 	var step := 0
 	for id: String in Chains.BELLS:
@@ -51,9 +64,11 @@ static func _word(words: Array, n: int) -> String:
 
 
 static func _later(boss: Node, t: float, line: String, step: int, strike: bool) -> void:
+	var id := boss.get_instance_id()
 	boss.get_tree().create_timer(t, true, true).timeout.connect(func() -> void:
-		if not is_instance_valid(boss) or not boss.is_inside_tree():
+		var b := instance_from_id(id) as Node
+		if b == null or not b.is_inside_tree():
 			return
-		BossKit.emote(boss, line, BossKit.EMOTE_COL)
+		BossKit.emote(b, line, BossKit.EMOTE_COL)
 		if strike:
-			BellVoice.ring(boss, float([0, 2, 4, 5, 7, 9, 11, 12][mini(step, 7)]), -9.0))
+			BellVoice.ring(b, float([0, 2, 4, 5, 7, 9, 11, 12][mini(step, 7)]), -9.0))
