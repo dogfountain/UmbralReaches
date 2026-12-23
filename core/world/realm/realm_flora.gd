@@ -25,8 +25,10 @@ const OldUnder := preload("res://core/world/realm/flora_old_undergrowth.gd")
 const Emit := preload("res://core/world/realm/flora_emit.gd")
 const Cache := preload("res://core/world/realm/flora_cache.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
 const Detail := preload("res://core/world/realm/ground_detail.gd")
 const Scorch := preload("res://core/world/realm/rift/scorch.gd")     ## the rift's burned ground (dying ring, snags, bare ash)
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 
 const CHUNK := Emit.CHUNK              ## undergrowth chunks
 const TREE_CHUNK := Emit.TREE_CHUNK    ## tree chunks
@@ -37,6 +39,7 @@ const WATER_Y := -0.9                  ## fen pools (RealmLand)
 const SPAWN_CLEAR := 10.0
 const OUTPOST_CAST := "res://core/life/village/village_cast.gd"
 const OUTPOST_CLEAR := 7.5             ## bare round each outpost candidate (a camp reaches ~5 m from its fire)
+const CAMP_BARE := 5.0                 ## and round a foes' camp: its tents and beds are set down after the flora
 
 ## tree species: chance per candidate (3.5 m jittered grid) by biome, min spacing (m)
 const TREE_P := {
@@ -69,7 +72,7 @@ static func _under_table(sp: String) -> Dictionary:
 const STYLE := Emit.STYLE         ## species groups: visibility range end, shadows, keep-off path distance, site clearance
 
 static var placed := {}                ## species -> instance count (last build)
-static var trees: Array = []           ## [Vector3 base, kind id, trunk r, height]
+static var trees: Array = []           ## [Vector3 base, kind id, trunk r, height, root flare r]
 static var instances: Array = []       ## [kind id, Vector3 pos] of everything (tests)
 static var build_ms := 0
 static var gen_ms := 0                 ## of build_ms: making plant / rock meshes (cold GenCache only)
@@ -187,6 +190,10 @@ static func _release_scratch() -> void:
 	_ck = []
 	_last_buf = null
 	_last_store = {}
+	_stand = {}
+	_leaves = {}
+	_wood = {}
+	_flares = {}
 	preload("res://core/world/realm/flora_layers.gd").release()
 
 
@@ -211,6 +218,7 @@ static func _scatter(root: Node, space: PhysicsDirectSpaceState3D) -> void:
 	rng.seed = 20261103
 	_place_trees(space, rng, items)
 	_lap("trees")
+	Tables.foe_camps(func(c: Vector2) -> void: _disc_field(_sd, c, CAMP_BARE, 14.0))      # (after the trees, whose draws read _sd: they keep off by _fits)
 	_place_under(rng, items)
 	_lap("under")
 	var srng := RandomNumberGenerator.new()
@@ -759,21 +767,16 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 				continue
 			# the scale pilot (scale_pilot.gd): fewer, bigger, stouter trees on its ground. Decided here, after every draw and
 			# test and from a hash of the spot, so the rest of the wood keeps the layout it had (a thinned tree still holds its
-			# spacing); a tree too big for its spot stays the size it was.
+			# spacing); a tree too big for its spot is a smaller one.
 			if not Pilot.keeps(at.x, at.y) or not Scorch.tree_keeps(at, sp, id):
 				continue
-			var pk := Pilot.tree(at.x, at.y, sp)
-			var hs := s
-			# the full size first, then halfway: a tree too big for its spot stays the size it was; none on a slope steeper than the
-			# other trees' 0.72 (30 Nov, grounded: a pine x2.96 on its 0.62 allowance stood over a 3 m drop in the Crowns)
-			for f: float in ([1.0, 0.5] if pk.x > 1.01 and _gn[k] >= 0.72 else []):
-				var kk := Vector2.ONE.lerp(pk, f)
-				var big := basis.scaled(Vector3(kk.x, kk.y, kk.x))
-				if not _clash(space, id, Transform3D(big, pos), true) and _hangs(space, id, big, at, gy) < 0.3:
-					basis = big
-					s *= kk.x
-					hs *= kk.y
-					break
+			var grown := _grow(space, id, basis, at, gy, Pilot.tree(at.x, at.y, sp))
+			if grown.is_empty():
+				rejects[sp + " fit"] = int(rejects.get(sp + " fit", 0)) + 1
+				continue
+			basis = grown[0]
+			var hs := s * (grown[1] as Vector2).y
+			s *= (grown[1] as Vector2).x
 			if _hangs(space, id, basis, at, gy) > 0.6:
 				continue                                  # even at its own size its roots stand out over a bank: no tree here
 			pos.y = maxf(_foot_y(space, id, basis, at, gy), Land.water_y_at(at.x, at.y) + 0.02 if Tables.wet(at.x, at.y, gy) else -INF)      # after every draw and test: the layout is the one it was
@@ -781,18 +784,224 @@ static func _place_trees(space: PhysicsDirectSpaceState3D, rng_main: RandomNumbe
 				continue                                  # seated down a bank into its own water: no tree here (its draws are spent)
 			if bool(d.tall) and RealmLayout.RAIDS.any(func(r: Dictionary) -> bool: return RealmLayout.raid_d(r, at) < float(r.r) + 1.0): continue   # off a raid floor's rim (its soft edge let one onto the summit deck); its draws are spent
 			_add(items, id, Transform3D(basis, pos), tint)
-			if bool(d.tall):
-				trees.append([pos, id, float(d.r) * s, float(d.h) * hs])
-			# canopy cover for the undergrowth
-			var cr := spread * s
-			var n := int(cr / UCELL) + 1
-			for jj in range(-n, n + 1):
-				for ii in range(-n, n + 1):
-					var q := Vector2i(floori(at.x / UCELL) + ii, floori(at.y / UCELL) + jj)
-					var dd := Vector2(q.x * UCELL, q.y * UCELL).distance_to(at) / maxf(cr, 0.5)
-					if dd < 1.0:
-						cover[q] = minf(float(cover.get(q, 0.0)) + (1.0 - dd) * (0.9 if sp != "snag" else 0.2), 1.0)
+			_stands(id, basis, pos, float(d.h) * hs, sp != "sapling")
+			_shade(cover, at, spread * s, 1.0 if sp != "snag" else 0.3)
 	_cover_from(cover)
+
+
+## A tree in its place: the later ones, the logs and the bushes keep off its wood (`_stand`), and the big ones are listed (`trees`).
+static func _stands(id: String, basis: Basis, pos: Vector3, h: float, big: bool) -> void:
+	var at := Vector2(pos.x, pos.z)
+	var r := float(TreeGen.kind(id).r) * basis.get_scale().x
+	var key := Vector2i((at / STAND_CELL).floor())
+	if not _stand.has(key):
+		_stand[key] = []
+	(_stand[key] as Array).append([at, r, _wood_at(id, basis, at)])
+	if big:
+		trees.append([pos, id, r, h, _flare(id) * basis.get_scale().x])
+
+
+## Canopy cover for the undergrowth: whole under a crown, broken over the last third of its reach. The deepest crown over a spot
+## counts, not their sum (summed, the great crowns overlapped to full cover everywhere and no wood had an edge).
+static func _shade(cover: Dictionary, at: Vector2, cr: float, k: float) -> void:
+	var n := int(cr / UCELL) + 1
+	for jj in range(-n, n + 1):
+		for ii in range(-n, n + 1):
+			var q := Vector2i(floori(at.x / UCELL) + ii, floori(at.y / UCELL) + jj)
+			var dd := Vector2(q.x * UCELL, q.y * UCELL).distance_to(at) / maxf(cr, 0.5)
+			if dd < 1.0:
+				cover[q] = maxf(float(cover.get(q, 0.0)), minf((1.0 - dd) * 1.6, 1.0) * k)
+
+
+# --- a tree as big as it is drawn -------------------------------------------------------------------
+
+const HEAD_WAY := 3.5                  ## m: no leaf hangs lower than this over a way or a site (the wanderer's head and the camera's)
+const HEAD_CLEAR := 9.0                ## m: ... nor than this over a clearing asked for (tree_clear: a house, a view)
+const HEAD_WALL := 12.0                ## m: ... nor against the March Wall and its towers, or the edge's cliffs
+const WALL_HALF := 5.0                 ## m: half a tower's footing, and a little
+const STAND_CELL := 12.0               ## m: over the furthest a root reaches (7.2 x 1.15) plus the thickest trunk (2.5)
+static var _stand := {}                ## cell -> [[at, trunk r, its wood (_wood_at)]] of the trees placed so far
+static var _leaves := {}               ## kind id -> the lowest leaf of each 1.2 m square of its crown, lowest first (its own metres)
+static var _wood := {}                 ## kind id -> [points, their radii] along its trunk, roots and low limbs (kind().col)
+static var _flares := {}               ## kind id -> the root flare's radius at the ground
+
+
+## The biggest a tree stands at its spot: `pk` (wide, tall) times its own size first, then down by quarters, each turned about too (a
+## low bough or a root finds the gap), until it fits. [basis, the (wide, tall) taken], or [] when it has no room at any size.
+## None is grown on a slope steeper than the other trees' 0.72 (30 Nov, grounded: a pine x2.96 on its 0.62 allowance stood over a 3 m
+## drop in the Crowns).
+static func _grow(space: PhysicsDirectSpaceState3D, id: String, basis: Basis, at: Vector2, gy: float, pk: Vector2) -> Array:
+	var clear: Array = tree_clear.filter(func(tc: Array) -> bool: return at.distance_to(tc[0]) < float(tc[1]) + 50.0)
+	var flat := _gn[_idx(at.x, at.y)] >= 0.72
+	for f: float in ([1.0, 0.75, 0.5, 0.25, 0.0] if pk.x > 1.01 and flat else [0.0]):
+		var kk := Vector2.ONE.lerp(pk, f)
+		for turn: float in ([0.0, TAU / 3.0, TAU * 2.0 / 3.0] if not id.begins_with("windtree") else [0.0]):      # (a windtree leans downwind)
+			var big := Basis(Vector3.UP, turn) * basis.scaled(Vector3(kk.x, kk.y, kk.x))
+			if _fits(id, big, at, gy, clear) and (f + turn == 0.0 or (not _clash(space, id, Transform3D(big, Vector3(at.x, gy, at.y)), true) and _hangs(space, id, big, at, gy) < 0.3)):
+				return [big, kk]
+	return []
+
+
+## Does the tree stand clear at the size it is drawn? The tests before this read the trunk and the mesh's own spread; a tree of the
+## scale pilot reaches 2.6 times as far. Its roots and low limbs keep off the ways, the sites, the foes' camps and rounds and its
+## neighbours' trunks (theirs off its own too); no leaf hangs into the head of a way, a clearing (`clear`: tree_clear), a cliff or a wall.
+static func _fits(id: String, basis: Basis, at: Vector2, gy: float, clear: Array) -> bool:
+	var sc := basis.get_scale()
+	var tr := float(TreeGen.kind(id).r) * sc.x
+	var near := _stand_near(at)
+	for q: Vector3 in _wood_at(id, basis, at):
+		var p := Vector2(q.x, q.y)
+		if _field(_pd, p) < q.z + 0.3 or _field(_sd, p) < q.z or Tables.foe_ground(p, q.z) or not WorldLanes.site_at(p, q.z).is_empty():
+			return false
+		for o: Array in near:
+			if p.distance_to(o[0]) < q.z + float(o[1]):
+				return false
+	for o: Array in near:
+		for q: Vector3 in o[2]:
+			if at.distance_to(Vector2(q.x, q.y)) < q.z + tr:
+				return false
+	var reach := float(TreeGen.kind(id).spread) * sc.x * 1.6
+	var wall := RealmMarch.wall_dist(at) < reach + WALL_HALF
+	var edge := not RealmLayout.BOUNDS.grow(-reach - 6.0).has_point(at)
+	for v: Vector3 in _low_leaves(id):
+		if v.y * sc.y > HEAD_WALL + 8.0:
+			break                                    # (8 m: what the land may rise under a crown)
+		var w := basis * v
+		var p := at + Vector2(w.x, w.z)
+		var over := gy + w.y - ground_y(p.x, p.y)
+		if over < HEAD_WAY and (_field(_pd, p) < 0.3 or not WorldLanes.site_at(p).is_empty()):
+			return false
+		if over < HEAD_CLEAR and clear.any(func(tc: Array) -> bool: return p.distance_to(tc[0]) < float(tc[1])):
+			return false
+		if over < HEAD_WALL and ((wall and RealmMarch.wall_dist(p) < WALL_HALF) or (edge and Tables.on_edge_wall(p, 0.0))):
+			return false
+	return true
+
+
+## A distance field (_pd, _sd) between its samples.
+static func _field(f: PackedFloat32Array, p: Vector2) -> float:
+	var fx := clampf((p.x - _x0) / CELL, 0.0, _nx - 1.001)
+	var fz := clampf((p.y - _z0) / CELL, 0.0, _nz - 1.001)
+	var k := int(fz) * _nx + int(fx)
+	var tx := fx - int(fx)
+	return lerpf(lerpf(f[k], f[k + 1], tx), lerpf(f[k + _nx], f[k + _nx + 1], tx), fz - int(fz))
+
+
+static func _stand_near(at: Vector2) -> Array:
+	var out: Array = []
+	var c := Vector2i((at / STAND_CELL).floor())
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			out.append_array(_stand.get(c + Vector2i(i, j), _NONE))
+	return out
+
+
+## Is p within `pad` of a standing tree's trunk?
+static func in_trunk(p: Vector2, pad: float) -> bool:
+	for o: Array in _stand_near(p):
+		if p.distance_to(o[0]) < float(o[1]) * 1.2 + pad:
+			return true
+	return false
+
+
+## The wood of a placed tree near the ground as (x, z, radius) in the world: what TreeBody makes solid, the knee-high root to the bough
+## overhead.
+static func _wood_at(id: String, basis: Basis, at: Vector2) -> PackedVector3Array:
+	if not _wood.has(id):
+		var pts := PackedVector3Array()
+		var rad := PackedFloat32Array()
+		for c: Array in TreeGen.kind(id).get("col", []):
+			var a: Vector3 = c[0]
+			var b: Vector3 = c[1]
+			var n := maxi(ceili(a.distance_to(b) / 0.5), 1)
+			for i in n + 1:
+				pts.append(a.lerp(b, float(i) / float(n)))
+				rad.append(float(c[2]))
+		_wood[id] = [pts, rad]
+	var pts: PackedVector3Array = _wood[id][0]
+	var rad: PackedFloat32Array = _wood[id][1]
+	var sy := basis.get_scale().y
+	var out := PackedVector3Array()
+	for i in pts.size():
+		var r := rad[i] * sy
+		var w := basis * pts[i]
+		if w.y + r > TreeBody.Y_LOW and w.y - r < TreeBody.Y_HIGH:
+			out.append(Vector3(at.x + w.x, at.y + w.z, r))
+	return out
+
+
+static func _low_leaves(id: String) -> PackedVector3Array:
+	if not _leaves.has(id):
+		var cells := {}
+		var cards := TreeGen.kind(id).cards as Mesh
+		for v in (cards.get_faces() if cards != null else PackedVector3Array()):
+			var key := Vector2i(roundi(v.x / 1.2), roundi(v.z / 1.2))
+			if not cells.has(key) or (cells[key] as Vector3).y > v.y:
+				cells[key] = v
+		var low := cells.values()
+		low.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+		_leaves[id] = PackedVector3Array(low)
+	return _leaves[id]
+
+
+## Half the wood that meets the ground does it inside this radius: what grows at a tree's foot grows outside it.
+static func _flare(id: String) -> float:
+	if not _flares.has(id):
+		var d := PackedFloat32Array()
+		for v in (TreeGen.kind(id).solid as Mesh).get_faces():
+			if absf(v.y) < 0.12:
+				d.append(Vector2(v.x, v.z).length())
+		d.sort()
+		_flares[id] = d[d.size() / 2] if not d.is_empty() else float(TreeGen.kind(id).r)
+	return _flares[id]
+
+
+# --- fallen trunks and stumps ----------------------------------------------------------------------------
+
+## A log or a stump (`xf` as _plant_xf set it) where it lies: two in five as big as the trees round it, by a hash of the spot (no draw);
+## through no trunk, over no way, site or patrol. Not finite when it has no room there.
+static func dead_wood(id: String, xf: Transform3D) -> Transform3D:
+	var at := Vector2(xf.origin.x, xf.origin.z)
+	var d := TreeGen.kind(id)
+	var log := id.begins_with("log")
+	var big := lerpf(1.6, 2.4, Zones.h01(at.y * 0.7, at.x * 1.3)) if Pilot.on() and Zones.h01(at.x * 1.9, at.y * 0.7) < 0.4 else 1.0
+	for k: float in ([big, 1.0] if big > 1.0 else [1.0]):
+		var t := Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin)
+		if log:
+			t = lay_log(ground_y, d.solid as Mesh, t)
+			if not t.is_finite():
+				continue
+		else:
+			t.origin.y = Footing.seat_y(ground_y, GroundSeat.mesh_points(d.solid as Mesh), t.basis, at, t.origin.y, 0.9)
+		var r := float(d.r) * t.basis.get_scale().x
+		var half := Vector2(t.basis.x.x, t.basis.x.z) * float(d.spread) if log else Vector2.ZERO
+		var ok := true
+		for u: float in ([-1.0, -0.5, 0.0, 0.5, 1.0] if log else [0.0]):
+			var p := at + half * u
+			if _field(_pd, p) < r + 0.8 or _field(_sd, p) < r + 0.3 or in_trunk(p, r) or Tables.foe_ground(p, r) or Tables.on_walk_route(p):
+				ok = false
+				break
+		if ok:
+			return t
+	return Transform3D(Basis.IDENTITY, Vector3.INF)
+
+
+## A fallen trunk on the land: turned to the ground under its two ends, not to the slope at its middle (six metres of it stood out over a
+## bank with its other end buried), and sunk a little. Not finite where the ground is too steep along it or too bent under it.
+static func lay_log(ground: Callable, mesh: Mesh, xf: Transform3D) -> Transform3D:
+	var at := Vector2(xf.origin.x, xf.origin.z)
+	var s := xf.basis.get_scale()
+	var along := Vector2(xf.basis.x.x, xf.basis.x.z).normalized()
+	var half := mesh.get_aabb().size.x * 0.42 * s.x
+	var g0: float = ground.call(at.x - along.x * half, at.y - along.y * half)
+	var g1: float = ground.call(at.x + along.x * half, at.y + along.y * half)
+	if absf(g1 - g0) > half * 1.2 or absf(float(ground.call(at.x, at.y)) - (g0 + g1) * 0.5) > 0.45:
+		return Transform3D(xf.basis, Vector3.INF)
+	var x := Vector3(along.x * half * 2.0, g1 - g0, along.y * half * 2.0).normalized()
+	var side := Vector2(-along.y, along.x) * 0.5
+	var z := Vector3(side.x * 2.0, float(ground.call(at.x + side.x, at.y + side.y)) - float(ground.call(at.x - side.x, at.y - side.y)), side.y * 2.0)
+	var y := z.cross(x).normalized()
+	return Transform3D(Basis(x * s.x, y * s.y, x.cross(y) * s.z), Vector3(at.x, (g0 + g1) * 0.5 - 0.08 * s.y, at.y))
 
 
 const WIND_YAW := -0.6435             ## Basis(UP, yaw) turns a windtree's lean (+x) to the shader's wind (0.8, 0.6)
@@ -876,6 +1085,11 @@ static func _place_rows(space: PhysicsDirectSpaceState3D, rng: RandomNumberGener
 					break
 
 
+## The planted trees' size against their models' (the wild ones: scale_pilot.gd tree()): an orchard's trees stay smaller than a wood's, and
+## at this their crowns just meet along a row (5.5 m); a cypress is a narrow thing and stands over the saplings.
+const ROW_K := {"fruit": 1.6, "cypress": 2.0}
+
+
 static func _plant_tree(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, items: Dictionary, grid: Dictionary, cover: Dictionary, sp: String, id: String, at: Vector2, yaw: float) -> bool:
 	var k := _idx(at.x, at.y)
 	if _gn[k] < 0.72 or Tables.wet(at.x, at.y, _gy[k] - 0.35) or _ok[k] == 0:
@@ -909,21 +1123,19 @@ static func _plant_tree(space: PhysicsDirectSpaceState3D, rng: RandomNumberGener
 	var key := Vector2i(floori(at.x / 4.0), floori(at.y / 4.0))
 	if not grid.has(key):
 		grid[key] = []
+	var k_row: float = ROW_K[sp] if Pilot.on() else 1.0
+	var grown := _grow(space, id, basis, at, gy, Vector2(k_row, k_row))
+	if grown.is_empty():
+		rejects[sp + " fit"] = int(rejects.get(sp + " fit", 0)) + 1
+		return false
+	basis = grown[0]
 	pos.y = maxf(_foot_y(space, id, basis, at, gy), Land.water_y_at(at.x, at.y) + 0.02 if Tables.wet(at.x, at.y, gy) else -INF)
 	if _drowned(at, pos.y):
 		return false
 	(grid[key] as Array).append([at, spacing])
 	_add(items, id, Transform3D(basis, pos), tint)
-	if bool(d.tall):
-		trees.append([pos, id, float(d.r) * s, float(d.h) * s])
-	var cr := float(d.spread) * s
-	var n := int(cr / UCELL) + 1
-	for jj in range(-n, n + 1):
-		for ii in range(-n, n + 1):
-			var q := Vector2i(floori(at.x / UCELL) + ii, floori(at.y / UCELL) + jj)
-			var dd := Vector2(q.x * UCELL, q.y * UCELL).distance_to(at) / maxf(cr, 0.5)
-			if dd < 1.0:
-				cover[q] = minf(float(cover.get(q, 0.0)) + (1.0 - dd) * 0.5, 1.0)
+	_stands(id, basis, pos, float(d.h) * s * (grown[1] as Vector2).y, true)
+	_shade(cover, at, float(d.spread) * basis.get_scale().x, 0.5)
 	return true
 
 
@@ -1324,7 +1536,7 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 	var bc := _bidx(x + (Zones.h01(x, z) - 0.5) * 5.2, z + (Zones.h01(z + 31.7, x - 7.3) - 0.5) * 5.2)
 	var cov := cover_at(x, z)
 	var y := _gy[k]
-	var shore := y < WATER_Y + 0.3 and y > WATER_Y - 0.35
+	var shore := Tables.shore(x + UCELL * 0.5, z + UCELL * 0.5, y)
 	var fen := _fw[bc]
 	var tint := _tc[bc]
 	var rates: PackedFloat32Array = _rc[bc]
@@ -1407,8 +1619,10 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 				gy = Land.water_y_at(px, pz)
 			elif not wet and (gy < WATER_Y + 0.12 or Land.water_cell(px, pz)) and Tables.wet(px, pz, gy - 0.12):      # (a dry hollow under the fen's level grows as the ground round it; the drawn cell's own test is cheap, its level is read only there)
 				continue
-			if wet and gy < WATER_Y - 0.4:
+			if wet and not Tables.shore(px, pz, gy):
 				continue
+			if (code == 4 or code == 6 or code == 7 or code == 8 or (code >= 9 and code <= 14)) and in_trunk(Vector2(px, pz), 0.15):
+				continue                                   # (not asked for the grass and the litter: a million blades, hidden in the bark)
 			if gnv[kk] < 0.6 and code != 6 and code != 17:
 				continue
 			var nrm := Vector3(_gnx[kk], gnv[kk], _gnz[kk]).normalized() if code != 17 else Vector3.UP
@@ -1423,6 +1637,10 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			var gk := Pilot.under(sp)
 			if gk != 1.0:
 				xf.basis = xf.basis.scaled(Vector3(gk, gk, gk))     # the low growth's size (scale_pilot.UNDER)
+			if code == 20 or code == 21:
+				xf = dead_wood(id, xf)
+				if not xf.is_finite():
+					continue
 			var near_way := pdk < 4.0
 			if (sdk < 8.0 or near_way) and _clash(null, id, xf, false, AABB(), 0.6 if near_way else 0.4):
 				continue
@@ -1601,7 +1819,7 @@ static func _add(items: Dictionary, id: String, xf: Transform3D, col: Color, sp 
 		sp = id.substr(0, id.rfind("_"))
 	placed[sp] = int(placed.get(sp, 0)) + 1
 	var d: Dictionary = TreeGen.kind(id)
-	if cs.y > 0.0 and float(d.h) > 4.0:
+	if cs.y > 0.0 and float(d.h) > 4.0 and sp != "sapling":
 		FarDetail.note_crowns(_canopy, key, [[xf, col]], float(d.h), float(d.spread), sp in ["pine", "cypress", "yew"])
 
 
@@ -1766,7 +1984,7 @@ static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) 
 				var pos := Vector3(px, gy - sz.y * sc * rng.randf_range(0.35, 0.55), pz)
 				var sxf := Transform3D(bas.scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.1), sc)), pos)
 				var stint := _tint(rng, 0.12)
-				if not Pilot.keeps(px, pz):
+				if not Pilot.keeps(px, pz) or in_trunk(Vector2(px, pz), sz.x * sc * 0.4):
 					continue
 				_push(out, key, CHUNK, 0, sxf, stint)
 				placed["stone"] = int(placed.get("stone", 0)) + 1
@@ -1813,6 +2031,8 @@ static func _place_prop(rng: RandomNumberGenerator, out: Dictionary, kind: Strin
 				bas = Basis(Quaternion(Vector3.UP, nrm.lerp(Vector3.UP, 0.5).normalized())) * bas
 		var pos := Vector3(px, gy - sz.y * sc * float(pr[3]), pz)
 		var xf := Transform3D(bas.scaled(Vector3(sc, sc, sc)), pos)
+		if in_trunk(Vector2(px, pz), big * sc):
+			continue
 		var box := xf * AABB(Vector3(-sz.x * 0.5, 0.0, -sz.z * 0.5), sz)
 		if _sd[k] < 8.0 and _clash(null, "", Transform3D(), false, box):
 			continue

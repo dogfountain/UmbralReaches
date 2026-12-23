@@ -87,6 +87,17 @@ static func wet(x: float, z: float, gy := NAN) -> bool:
 	return false
 
 
+## Where a reed or a cattail roots: beside drawn water, or in it no deeper than 0.6 m, its ground (`gy`) within a hand of that water's own
+## level (a mere's or the Sorrow's, not the fen's). By the biome alone they stood on dry hills and drowned in the upper river.
+static func shore(x: float, z: float, gy: float) -> bool:
+	for o: Vector2 in [Vector2.ZERO, Vector2(2.5, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, 2.5), Vector2(0.0, -2.5)]:
+		if Land.water_cell(x + o.x, z + o.y):
+			var over := gy - Land.water_y_at(x + o.x, z + o.y)
+			if over > -0.6 and over < 0.35:
+				return true
+	return false
+
+
 ## A reed or a cattail (id "reeds_0", "cattail_0" ...) rooted under drawn water carries the water's depth over its root in its
 ## instance colour's alpha, as 1 + metres (every other plant's alpha is 1). flora_grass.gdshader draws none of it under the
 ## water's face: its blades come up out of the water one by one, and the water finds no card's straight foot to draw its contact
@@ -140,3 +151,41 @@ static func on_walk_route(at: Vector2) -> bool:
 		if at.distance_to(w) < 5.0:
 			return true
 	return false
+
+
+const CAMP_CLEAR := 7.0                 ## m: no trunk, root or log this near a foes' camp's middle (its ring and its tents)
+const ROUND_CLEAR := 2.0                ## m: ... nor either side of a patrol's round
+const FOE_CELL := 16.0
+static var _foes := {}                  ## cell -> [[a, b, half width]] of the camps (a = b) and the patrols' legs
+
+
+## Is `at` within `pad` of a foes' camp or of a patrol's round (EnemySpawner.REALM_CAMPS)? A camp set down
+## in a wood was shoved up to 12 m off or dropped, and a round that met a trunk was cut short. For trees, logs and stumps.
+static func foe_ground(at: Vector2, pad := 0.0) -> bool:
+	if _foes.is_empty():
+		for c: Dictionary in EnemySpawner.REALM_CAMPS:
+			var m := Vector2((c.at as Vector3).x, (c.at as Vector3).z)
+			_foe_seg(m, m, CAMP_CLEAR)
+			var pts: Array = c.get("patrol", [])
+			for i in pts.size():
+				_foe_seg(pts[i], pts[(i + 1) % pts.size()], ROUND_CLEAR)
+	for s: Array in _foes.get(Vector2i((at / FOE_CELL).floor()), []):
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, s[0], s[1])) < float(s[2]) + pad:
+			return true
+	return false
+
+
+static func _foe_seg(a: Vector2, b: Vector2, w: float) -> void:
+	var r := Rect2(a, Vector2.ZERO).expand(b).grow(w + 3.0)                # (3: the widest pad asked)
+	for cj in range(floori(r.position.y / FOE_CELL), floori(r.end.y / FOE_CELL) + 1):
+		for ci in range(floori(r.position.x / FOE_CELL), floori(r.end.x / FOE_CELL) + 1):
+			var key := Vector2i(ci, cj)
+			if not _foes.has(key):
+				_foes[key] = []
+			(_foes[key] as Array).append([a, b, w])
+
+
+## `mark` called with every camp's middle (realm_flora.gd: the bare ground its tents are set down on).
+static func foe_camps(mark: Callable) -> void:
+	for c: Dictionary in EnemySpawner.REALM_CAMPS:
+		mark.call(Vector2((c.at as Vector3).x, (c.at as Vector3).z))

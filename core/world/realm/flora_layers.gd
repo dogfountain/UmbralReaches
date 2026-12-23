@@ -22,8 +22,7 @@ extends RefCounted
 const Wayside := preload("res://core/world/realm/realm_wayside.gd")
 const Themes := preload("res://core/world/realm/wayside_themes.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
-const Footing := preload("res://core/world/footing.gd")
-const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
+const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const Tables := preload("res://core/world/realm/flora_tables.gd")
 const Detail := preload("res://core/world/realm/ground_detail.gd")
 
@@ -156,11 +155,11 @@ static func _put(layer: String, sp: String, x: float, z: float, near := 0.0, s :
 		return false
 	var y: float = F.ground_y(x, z)
 	if wet:
-		if y < WATER - 0.35 or y > WATER + 0.5:
+		if not Tables.shore(x, z, y):
 			return false
 	elif (y < WATER + 0.15 or Tables.Land.water_cell(x, z)) and Tables.wet(x, z, y - 0.15):      # the plant's own ground against its own water (flora_tables.gd wet, as realm_flora.gd)
 		return false
-	if (sp == "log" or sp == "stump") and Tables.on_walk_route(Vector2(x, z)):
+	if F.in_trunk(Vector2(x, z), 0.15):
 		return false
 	var list := _list(sp)
 	if list.is_empty():
@@ -169,8 +168,13 @@ static func _put(layer: String, sp: String, x: float, z: float, near := 0.0, s :
 	var id: String = F._grass_id(F._bidx(x, z), x, z, _rng) if sp == "grass" and F._grass_sets else F._variant(list, x, z, F.CHUNK, 1, _rng, hash(list[0]))     # (the Blender grass: the biome's own set)
 	var nrm := Vector3(_gnx[k], _gn[k], _gnz[k]).normalized()
 	var xf: Transform3D = F._plant_xf(_rng, code, Vector3(x, y, z), nrm)
+	s *= Pilot.under(sp)                 # the low growth's size, as the scatter's (a road's verge stood chest-high beside a knee-high field)
 	if s != 1.0:
 		xf.basis = xf.basis.scaled(Vector3(s, s, s))
+	if sp == "log" or sp == "stump":
+		xf = F.dead_wood(id, xf)
+		if not xf.is_finite():
+			return false
 	if bool(TreeGen.kind(id).tall) and sp != "sapling":
 		return false
 	var near_way := _pd[k] < 4.0
@@ -178,11 +182,6 @@ static func _put(layer: String, sp: String, x: float, z: float, near := 0.0, s :
 		return false
 	if near_way and bool(F._near_lane(xf * (F.mesh_aabb(id) as AABB))) and bool(F._intrudes(xf * (F.mesh_aabb(id) as AABB), 0.3)):
 		return false
-	if sp == "log" or sp == "stump":
-		# a fallen trunk 5 m long lies along a slope that curves under it: it sits on its lowest point (no draw, same layout), never lifted
-		var sm: Variant = TreeGen.kind(id).solid
-		if sm is Mesh:
-			xf.origin.y = minf(xf.origin.y, Footing.seat_y(GroundSeat.fast_fn(), GroundSeat.mesh_points(sm as Mesh), xf.basis, Vector2(x, z), xf.origin.y, 0.9))
 	var col: Color = F._tint(_rng, 0.14 if sp != "flowers" else 0.05)
 	if sp in F.TINTED:
 		var tc: Color = F._tc[F._bidx(x, z)]
@@ -212,12 +211,13 @@ static func _creep() -> void:
 			_ring("creep", String(cr[0]), c, int(cr[1]), float(cr[2]), float(cr[3]), 1.2)
 
 
-## Round the trees' feet.
+## Round the trees' feet: outside the root flare (an oak's trunk is 2 m thick at the chest and spreads to 5 m at the turf: ringed from
+## the trunk, all of this grew inside the bark).
 static func _feet() -> void:
 	var trees: Array = F.trees
 	for tr: Array in trees:
 		var p: Vector3 = tr[0]
-		var r: float = float(tr[2])
+		var r := maxf(float(tr[2]), float(tr[4]) - 0.2)
 		var c := Vector2(p.x, p.z)
 		if _rng.randf() < 0.35:
 			continue
@@ -300,7 +300,7 @@ static func _verge_kind(bio: String, x: float, z: float) -> String:
 		"oldforest":
 			return "fern" if r < 0.5 else ("tallgrass" if r < 0.8 else ("bramble" if r < 0.9 else "shrub"))
 		"fen":
-			return ("reeds" if F.ground_y(x, z) < WATER + 0.35 else "tallgrass") if r < 0.7 else "moss"
+			return ("reeds" if Tables.shore(x, z, F.ground_y(x, z)) else "tallgrass") if r < 0.7 else "moss"
 		"ruin":
 			return "tallgrass" if r < 0.65 else ("bramble" if r < 0.8 else "fern")
 		"ash":
