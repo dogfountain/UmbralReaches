@@ -7,6 +7,7 @@ extends Node
 
 const MIN_MARGIN := 2.0               ## metres: a dither fade over less than this reads as a pop at walking speed
 
+var done := false
 var main: Node
 var frames := 0
 var verbose := false
@@ -23,10 +24,9 @@ func _physics_process(_d: float) -> void:
 	if frames == 3600 * 3:
 		print("POP FAIL realm never built")
 		get_tree().quit(1)
-	if main == null or not main.has_meta("realm_built") or frames < 600:
+	if main == null or done or frames < 900 or not main.has_meta("realm_built"):
 		return
-	if frames != 900:
-		return
+	done = true
 	var by_src := {}
 	var total := 0
 	var popping := 0

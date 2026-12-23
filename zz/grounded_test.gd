@@ -187,7 +187,10 @@ func _trees(space: PhysicsDirectSpaceState3D) -> void:
 				continue                        # a cleared slot
 			var og := _ground(space, xf.origin.x, xf.origin.z)
 			if is_nan(og) or absf(xf.origin.y - og) > 3.0:
-				continue                        # not on the terrain (a mountain's own mesh)
+				# not on the terrain: fine only when something solid (a mountain's own mesh) is under it
+				if not is_nan(og) and xf.origin.y > og and space.intersect_ray(PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 0.5, xf.origin + Vector3.DOWN * TREE_WORST, Layers.WORLD | Layers.PROPS)).is_empty():
+					_fail("a %s tree in the air, %.1f m over the ground at %s" % [kind, xf.origin.y - og, xf.origin])
+				continue
 			var worst := -99.0
 			for v in pts:
 				var w := xf * v

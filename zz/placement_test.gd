@@ -47,7 +47,8 @@ func _process(d: float) -> void:
 			print("PLACEMENT FAIL new skip ", k)
 	for k: String in base:
 		if not now.has(k):
-			print("PLACEMENT info no longer skipped ", k)
+			fails += 1                  # a dead key would hide a later skip of the same name
+			print("PLACEMENT FAIL stale baseline key (remove it) ", k)
 	print("PLACEMENT %d skips, %d in the baseline" % [now.size(), base.size()])
 	if fails == 0:
 		print("PLACEMENT TEST PASS")
