@@ -16,8 +16,8 @@ extends RefCounted
 ## Modelled (22 Nov): the trunk, roots and crown are ONE sculpt (art/models/wonder_hollow_king.glb, tools/blender/wonder_hollow_king.py:
 ## fissured bark, buttress roots gripping the terrace, the hollow and its door, the forked crown, its own HollowKing-colonly); the root
 ## houses, stair flights with their rails, landings, the deck's boards, the cresset and the lanterns are props (tools/blender/
-## hollow_king_props.py -> art/models/props/hk_*.glb). The kit keeps what is walked on (its colliders for the hall's wall and floor, the roots, the
-## flights, landings, deck and the houses are unchanged, their visuals off where a model stands: kit.visual), the hall's floor, the lit windows,
+## hollow_king_props.py -> art/models/props/hk_*.glb). The kit keeps what is walked on (its colliders for the hall's wall and floor, the
+## flights, landings, deck and the houses, their visuals off where a model stands: kit.visual), the hall's floor, the lit windows,
 ## the fires, lamps, chests and the dressing.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
@@ -28,6 +28,8 @@ const RUN := 4.6                        ## the stair flight model's run (hk_flig
 
 const SITE := Vector2(321.0, 508.5)     ## where it stands: in the Southwood (a fixed spot, its ground levelled by a terrace)
 const RAD := 26.0
+const HOLLOW := Vector2(339.0, 526.5)   ## the Witch's Hollow, on the terrace's south-east edge (realm_pois_deep_south.gd): the two share one level
+const HOUSES := [PI * 0.5, PI, PI * 1.25, PI * 1.5]      ## the root houses' bearings (none to the north-east: the Witch's Cellar's stair runs there)
 const STAIR_N := 28                     ## the flights round the trunk
 const STAIR_RISE := 1.08                ## each flight's rise (three 0.36 m steps)
 const DECK_Y := 0.3 + STAIR_N * STAIR_RISE      ## the deck in the fork: the stair's last height (30.54 m)
@@ -35,15 +37,15 @@ const ARRIVE := Vector2(100.0, 160.0)   ## the bearings (degrees) where the stai
 ## The sculpt's bark where the six cracks run: [angle (rad), height, surface radius] at six points each, measured from
 ## wonder_hollow_king.glb (a ray from outside to the bark mesh; rerun the measure if the sculpt changes)
 const CRACKS := [
-	[Vector3(0.0, 6.0, 7.47), Vector3(0.059, 7.2, 7.3), Vector3(0.013, 8.4, 6.79), Vector3(0.107, 9.6, 6.65), Vector3(0.061, 10.8, 6.14), Vector3(0.12, 12.0, 6.03)],
-	[Vector3(1.05, 9.0, 6.22), Vector3(1.109, 10.2, 6.23), Vector3(1.063, 11.4, 5.43), Vector3(1.157, 12.6, 5.43), Vector3(1.111, 13.8, 5.67), Vector3(1.17, 15.0, 5.33)],
-	[Vector3(2.1, 12.0, 5.88), Vector3(2.159, 13.2, 5.76), Vector3(2.113, 14.4, 5.64), Vector3(2.207, 15.6, 5.54), Vector3(2.161, 16.8, 5.39), Vector3(2.22, 18.0, 4.87)],
-	[Vector3(3.15, 15.0, 5.7), Vector3(3.209, 16.2, 5.59), Vector3(3.163, 17.4, 5.53), Vector3(3.257, 18.6, 5.61), Vector3(3.211, 19.8, 5.65), Vector3(3.27, 21.0, 5.66)],
-	[Vector3(4.2, 18.0, 5.2), Vector3(4.259, 19.2, 5.05), Vector3(4.213, 20.4, 5.74), Vector3(4.307, 21.6, 4.79), Vector3(4.261, 22.8, 4.96), Vector3(4.32, 24.0, 5.15)],
-	[Vector3(5.25, 21.0, 5.18), Vector3(5.309, 22.2, 4.77), Vector3(5.263, 23.4, 4.64), Vector3(5.357, 24.6, 4.37), Vector3(5.311, 25.8, 4.84), Vector3(5.37, 27.0, 4.49)],
+	[Vector3(0.0, 6.0, 7.42), Vector3(0.059, 7.2, 7.18), Vector3(0.013, 8.4, 6.77), Vector3(0.107, 9.6, 6.73), Vector3(0.061, 10.8, 6.18), Vector3(0.12, 12.0, 6.02)],
+	[Vector3(1.05, 9.0, 6.83), Vector3(1.109, 10.2, 6.41), Vector3(1.063, 11.4, 5.49), Vector3(1.157, 12.6, 5.12), Vector3(1.111, 13.8, 5.57), Vector3(1.17, 15.0, 5.36)],
+	[Vector3(2.1, 12.0, 5.86), Vector3(2.159, 13.2, 5.78), Vector3(2.113, 14.4, 5.81), Vector3(2.207, 15.6, 5.45), Vector3(2.161, 16.8, 5.39), Vector3(2.22, 18.0, 4.85)],
+	[Vector3(3.15, 15.0, 5.82), Vector3(3.209, 16.2, 5.67), Vector3(3.163, 17.4, 5.55), Vector3(3.257, 18.6, 5.69), Vector3(3.211, 19.8, 5.73), Vector3(3.27, 21.0, 5.71)],
+	[Vector3(4.2, 18.0, 5.19), Vector3(4.259, 19.2, 5.32), Vector3(4.213, 20.4, 5.74), Vector3(4.307, 21.6, 4.76), Vector3(4.261, 22.8, 4.82), Vector3(4.32, 24.0, 5.20)],
+	[Vector3(5.25, 21.0, 5.29), Vector3(5.309, 22.2, 4.60), Vector3(5.263, 23.4, 4.62), Vector3(5.357, 24.6, 4.38), Vector3(5.311, 25.8, 4.97), Vector3(5.37, 27.0, 4.31)],
 ]
 ## The bark's radius under the fungus brackets (five columns at 0.8 + 1.1 i rad, three heights 4 + 5 j + i m each), measured likewise.
-const FUNGUS_R := [[7.92, 6.97, 5.18], [8.8, 6.33, 5.69], [8.0, 5.88, 5.68], [7.99, 5.74, 5.53], [7.83, 5.15, 5.43]]
+const FUNGUS_R := [[7.79, 6.85, 5.10], [7.57, 6.35, 5.70], [7.47, 5.94, 5.68], [6.68, 5.80, 5.52], [7.90, 5.11, 5.39]]
 const SELF := "res://core/world/realm/wonders/r39/hollow_king.gd"
 const DOOR := 0.0                       ## the doorway's bearing (+x)
 ## the trunk's profile: [height, radius]
@@ -75,7 +77,7 @@ func _p(ang: float, rad: float, y: float) -> Vector3:
 func _run(root: Node) -> void:
 	var f := WK.place_first([SITE], Vector2(RAD, RAD), [0.0], 6.0, true)      # fixed: in the Southwood (its yaws and relief are only read)
 	c = f.pos
-	gy = lerpf(float(f.lo), float(f.hi), 0.5)
+	gy = WK.h(HOLLOW.x, HOLLOW.y)      # (at the middle of its own ground's span it stood 1.9 m over the plain, and a bank of turf ran through the witch's hut)
 	WorldLanes.register_terrace("wonder_hollow_king", c, RAD, gy)
 	WorldLanes.register_lane("hollow_king_door_way", [c + Vector2(26.0, 0.0), c + Vector2(7.0, 0.0)], 2.6)      # scatter keeps off the doorway's approach
 	k = WK.new()
@@ -83,7 +85,6 @@ func _run(root: Node) -> void:
 	k.poi("hollow_king", "The Hollow King", "it died standing, and something lit it", "southwood")
 	if not k.cached(WK.fp(SELF, [c, gy, WK.tsig(c, 26.0)])):
 		_trunk()
-		_roots()
 		_houses()
 		_stair()
 		_dress()
@@ -102,15 +103,7 @@ func _run(root: Node) -> void:
 func _trunk() -> void:
 	var door := atan2(-cos(DOOR), -sin(DOOR))
 	var gap := Vector2(door - 0.2, door + 0.2)
-	k.kit.visual = false                                      # the sculpt is the bark (its own colliders serve the shaft); the kit keeps the hall's wall, ceiling and frame as colliders
-	var ys := [-3.0, 0.0, 3.0, 5.4, 10.0, 20.0, 30.0, 38.0, 44.0]
-	for i in ys.size() - 1:
-		var y0: float = ys[i]
-		var y1: float = ys[i + 1]
-		var r0 := _r(maxf(y0, 0.0))
-		var r1 := _r(y1)
-		var low := y1 <= 5.4
-		k.tube("bark", _p(0.0, 0.0, y0), _p(0.0, 0.0, y1), r0, r1, 12, false, 0.85 + 0.1 * float(i % 3), gap if low and y0 >= 0.0 else Vector2(1.0, -1.0), i == ys.size() - 2, -PI / 12.0)
+	k.kit.visual = false                                      # the sculpt is the bark, and its own colliders serve the shaft and the roots; the kit keeps the hall's wall, ceiling and frame as colliders
 	# the hollow: an inner shell, a floor, a ceiling; the doorway's frame
 	k.tube("bark", _p(0.0, 0.0, 0.0), _p(0.0, 0.0, 5.4), 6.1, 5.6, 12, true, 0.55, gap, false, -PI / 12.0, true)
 	k.disc("bark", _p(0.0, 0.0, 5.4), 5.6, 12, false, true, 0.5)
@@ -135,30 +128,13 @@ func _trunk() -> void:
 	k.chest("hollow_king_root", "reliquary", _p(2.0 + PI, 4.0, 0.3), -PI * 0.5, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 2})
 
 
-# --- roots and houses -----------------------------------------------------------------------------------
-
-func _roots() -> void:
-	k.kit.visual = false                                      # the roots are the sculpt's; the kit's buttresses stay as the colliders the stair was connection-checked against
-	for i in 8:
-		var a := float(i) * PI * 0.25 + PI * 0.125
-		var rr := 1.0 + 0.12 * sin(float(i) * 2.3)
-		# (connection check: the buttress crowned at 9 m and 2.6 thick stood right across the stair's lane (r 8-9) at the flights 9-10,
-		# so every flight above was an island; it springs from the trunk lower and keeps under the treads)
-		var pts := [_p(a, 6.4, 6.4), _p(a, 8.6 * rr, 2.6), _p(a, 11.0 * rr, 0.9), _p(a, 16.5 * rr, -0.5)]
-		var rad := [2.3, 1.8, 1.3, 0.6]
-		for j in 3:
-			k.tube("bark", pts[j] as Vector3, pts[j + 1] as Vector3, float(rad[j]), float(rad[j + 1]), 6, j == 0, 0.8 + 0.1 * float(j))
-		# a thinner root creeping on along the ground
-		k.tube("bark", pts[3] as Vector3, _p(a + 0.25, 22.0, -0.8), 0.6, 0.15, 5, false, 0.75)
-	k.kit.visual = true
-
+# --- the houses -----------------------------------------------------------------------------------
 
 ## Four walk-in houses between the roots: a planked box 5 x 4.2 and 2.6 high, a pitched roof, a doorway on the
 ## side away from the trunk, a lit window each side, a lamp; a lantern hung over the door.
 func _houses() -> void:
-	var angs := [PI * 0.5, PI, PI * 1.25, PI * 1.75]
 	for i in 4:
-		var a: float = float(angs[i])
+		var a: float = float(HOUSES[i])
 		var cen := _p(a, 15.0 + float(i % 2) * 2.0, 0.0)
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var side := out.cross(Vector3.UP)
@@ -249,9 +225,8 @@ func _stair() -> void:
 
 ## The model placements, the kit's own (the stair's flights, landings, the deck's boards, the houses, the lanterns).
 func _models() -> void:
-	var angs := [PI * 0.5, PI, PI * 1.25, PI * 1.75]
 	for i in 4:
-		var a: float = float(angs[i])
+		var a: float = float(HOUSES[i])
 		var cen := _p(a, 15.0 + float(i % 2) * 2.0, 0.0)
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var side := out.cross(Vector3.UP)
@@ -331,11 +306,11 @@ func _glass(root: Node3D) -> void:
 # --- secondary forms -----------------------------------------------------------------------------------
 
 func _dress() -> void:
-	Dress.camp(k, _p(-0.5, 11.0, 0.0), 0.4)
-	Dress.rubble(k, _p(PI * 1.5, 11.0, 0.0), 5.0, 14, "bark")
+	Dress.camp(k, _p(PI * 1.75, 16.5, 0.0), 0.4)             # the burners' camp, on open ground between two roots (measured: no bark within 3.3 m)
+	Dress.rubble(k, _p(PI * 1.5, 10.5, 0.0), 2.8, 9, "bark")
 	Dress.rubble(k, _p(PI * 0.7, 12.0, 0.0), 4.0, 10, "bark")
 	for i in 4:
-		var a := [PI * 0.5, PI, PI * 1.25, PI * 1.75][i] as float
+		var a: float = HOUSES[i]
 		var cen := _p(a, 15.0 + float(i % 2) * 2.0, 0.0)
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var side := out.cross(Vector3.UP)
