@@ -21,7 +21,7 @@ const Flora := preload("res://core/world/realm/realm_flora.gd")
 const STEP := 4.0
 const GAP := 40.0
 const MIN_SCORE := 1.0
-const FIRE_CLEAR := 24.0
+const FIRE_CLEAR := 24.0               ## off a fire, a walk, and a guardian's or a named one's ground (`keep_off`)
 const SAFE_CLEAR := 30.0
 const CAMP_CLEAR := 20.0               ## off a camp (an ambush beside a camp is one fight, not two beats)
 const SKIP_WAYS := ["rift_rim", "north_lane", "chapel_lane", "oss_lane"]
@@ -81,7 +81,7 @@ static func plan(space: PhysicsDirectSpaceState3D, keep_off: Array[Vector2], gro
 				if p.distance_to(o) < FIRE_CLEAR:
 					near_fire = true
 					break
-			for cp: Dictionary in EnemySpawner.REALM_CAMPS:
+			for cp: Dictionary in EnemySpawner.standing():
 				if p.distance_to(Vector2(cp.at.x, cp.at.z)) < CAMP_CLEAR:
 					near_fire = true
 					break
@@ -116,8 +116,8 @@ static func plan(space: PhysicsDirectSpaceState3D, keep_off: Array[Vector2], gro
 		var g: Vector3 = ground.call(Vector3(p.x, 0.0, p.y), RealmLand.height_at(p.x, p.y) + 3.0)
 		if g == Vector3.INF or RealmLayout.in_ossuary(g) or not SpawnRules.ok(space, g, {"ways": false}):
 			continue
-		if rise_spots(g, c.dir, ground, fair).size() < 2:
-			continue                                   # nowhere fair to come up from: not here
+		if rise_spots(g, c.dir, ground, fair).size() < 2 or rise_spots(g, -(c.dir as Vector2), ground, fair).size() < 2:
+			continue                                   # nowhere fair to come up from, whichever way it is walked: not here
 		out.append({"at": g, "dir": c.dir, "cd": 0.0, "path": c.path, "why": c.why, "score": c.score})
 	var tally := {}
 	for s: Dictionary in out:
@@ -277,46 +277,37 @@ static func kinds(pool: Array) -> Array:
 	return out if not out.is_empty() else ["wretch", "crawler"]
 
 
-## The banner's line: the way's own, else the reason's.
-static func line(path: String, why: String) -> String:
-	match path:
-		"road":
-			return "The pilgrims who sat down by the road get up."
-		"west_way":
-			return "The Thornwood's edge was not empty."
-		"east_way", "fen_descent":
-			return "The drowned climb out of the verge."
-		"mere_causeway":
-			return "The drowned climb up onto the causeway."
-		"necropolis_way":
-			return "The pilgrims in the verge were not asleep."
-		"west_track":
-			return "The wood closes in behind you."
-		"moor_track":
-			return "Something has been pacing you across the moor."
-		"fell_track":
-			return "The garrison's dead come down off the fell."
-		"barrow_track":
-			return "The kings' men rise out of the heather."
-		"reed_ford":
-			return "The drowned were waiting in the reeds."
-		"fallow_way":
-			# (30 Nov: the fallow's ambushers are wretches, crawlers and burrowers, not the scarecrows on their poles)
-			return "Something comes up out of the fallow between the scarecrows."
-		"arches_way", "arches_link":
-			return "They were waiting under the arches."
-		"southwood_way":
-			return "The holly closes behind you."
-		"bell_track", "bell_link":
-			# (30 Nov: tollmen hold camps and never lie in a verge: the bell's verge holds husks)
-			return "A bell in the dark, and the verge gets up to answer it."
-		"nave_track":
-			# (30 Nov: no chanters lie in wait; the nave's drowned congregation does)
-			return "The nave's drowned congregation comes up out of the water."
-		"cairn_track":
-			return "Some of the cairns were never stones."
-		"salt_south", "salt_track":
-			return "The salt-crusted get up off the white."
+## The banner's lines by the country the ambush springs in (Tiers.region_id): what its ambushers are (REGION_POOL's lurkers) and the
+## ground they lie in. By the way's name they told of the next country: fell_track is all but wholly in the Lanternwood.
+const LINES := {
+	"road": "The pilgrims who sat down by the road get up.",
+	"thornwood": "The Thornwood's edge was not empty.",
+	"fen": "The fen gives up what was laid in it.",
+	"barrows": "The mounds were not shut.",
+	"necropolis": "The pilgrims in the verge were not asleep.",
+	"moor": "Something has been pacing you across the moor.",
+	"mere": "The drowned climb out of the verge.",
+	"stillwater": "The drowned climb out of the verge.",
+	"sorrow": "The drowned climb out of the verge.",
+	"greyfell": "The garrison's dead come down off the fell.",
+	"kingsbarrows": "The kings' men rise out of the heather.",
+	"reedmere": "The drowned were waiting in the reeds.",
+	"fallow": "Something comes up out of the fallow between the scarecrows.",      # (its lurkers, not the scarecrows on their poles)
+	"arches": "They were waiting under the arches.",
+	"southwood": "The holly closes behind you.",
+	"bellfall": "A bell in the dark, and the verge gets up to answer it.",
+	"nave": "The nave's drowned congregation comes up out of the water.",
+	"cairns": "Some of the cairns were never stones.",
+	"saltpans": "The salt-crusted get up off the white.",
+}
+
+
+## The banner's line: the causeway's own, else the country's, else the reason's.
+static func line(region: String, path: String, why: String) -> String:
+	if path == "mere_causeway":
+		return "The drowned climb up onto the causeway."
+	if LINES.has(region):
+		return LINES[region]
 	match why:
 		"ford":
 			return "They were waiting at the crossing."

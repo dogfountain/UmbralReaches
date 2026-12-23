@@ -6,6 +6,7 @@ extends "res://core/enemy/wretch.gd"
 const ID := "penitent"
 const Elites := preload("res://core/life/encounters/elites.gd")
 const Kit := preload("res://core/life/encounters/elite_kit.gd")
+const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const STEP_EVERY := 8.0
 const STEP_TELL := 0.8
 var _step_cd := 4.0
@@ -34,13 +35,13 @@ func _think() -> void:
 
 
 func _begin_step() -> void:
-	var side := Vector3(-_to.z, 0.0, _to.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
-	var spot := _p.global_position + side * 2.4
+	var side := Vector3(-_to.z, 0.0, _to.x).normalized() * (2.4 if randf() < 0.5 else -2.4)
 	var space := get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 3.0, spot + Vector3.DOWN * 5.0, Layers.WORLD))
-	if hit.is_empty() or LightGrid.is_lit(hit.position):
+	var spot := SpawnRules.beside(space, _p.global_position, side)
+	if spot == Vector3.INF:
+		spot = SpawnRules.beside(space, _p.global_position, -side)       # a wall, a tomb or water on that hand: the other
+	if spot == Vector3.INF or LightGrid.is_lit(spot):
 		return
-	spot = hit.position
 	_stepping = true
 	_set_state(RECOVER)
 	_state_t = -STEP_TELL
