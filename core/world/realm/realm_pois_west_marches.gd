@@ -166,6 +166,8 @@ static func reserve(root: Node) -> void:
 	Flora.tree_clear.append([TOWER_AT, 14.0])
 	Flora.tree_clear.append([TREBS[0], 14.0])
 	Flora.tree_clear.append([TREBS[1], 28.0])
+	for c: Vector2 in Camps.CAMPS:                 # the camps: a hide shelter ran into a willow's trunk
+		Flora.tree_clear.append([c, 5.0])
 	# the palisade: no trunk in its line, no undergrowth through its logs; its west end and the block it runs onto claim their bank (a
 	# river crossing keeps off a site: waterworks.gd _site_near)
 	var runs := {-1: [], 1: []}
