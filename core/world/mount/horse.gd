@@ -15,7 +15,6 @@ const CueBank := preload("res://core/audio/cue_bank.gd")
 const Foley := preload("res://core/vfx/foley.gd")
 const HorseRig := preload("res://core/world/mount/horse_rig.gd")
 const DB := preload("res://core/world/mount/horse_db.gd")
-const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Move := preload("res://core/world/mount/horse_move.gd")
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
@@ -25,6 +24,7 @@ const Care := preload("res://core/world/mount/horse_care.gd")       ## the tack'
 const Call := preload("res://core/world/mount/horse_call.gd")       ## the run to a whistle
 const Ground := preload("res://core/world/mount/horse_ground.gd")   ## how it stands on the ground: two supports, followed
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const StepUp := preload("res://core/enemy/step_up.gd")        ## water over the hooves (a bridge's deck is dry)
 var care := Care.new()
 @onready var late := HorseLate.new(self)    ## its rays for rendered frames (physics runs on its own thread)
 var _wd := {}
@@ -228,6 +228,8 @@ func mount(p: Player) -> void:
 	# (30 Nov, B1.1) the heading from the node, which the paddock, the stables and the whistle turn: drive() writes it from the first tick
 	_yaw = global_rotation.y
 	care.seated()
+	p._hint = ""                                # no scan runs while riding: the "[E] Ride" prompt would stand for the whole ride
+	Events.interact_hint.emit("")
 	Sfx.chime("mount", global_position + Vector3.UP * 1.3 * _scale(), 0.0, pow(float(_d.get("heft", 1.0)), -0.2))   # the saddle's leather and the bit (cue_bank
 	# "mount_saddle", the weather and audio seat's WX-16: it played the ward chime, a spell's sound)
 
@@ -285,7 +287,8 @@ func _foot_spot(p: Player, off: Vector3) -> Vector3:
 			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * (float(_d.seat) + 0.4), at + Vector3.DOWN * 1.5, Layers.WORLD))
 			if not hit.is_empty() and p.locomotion._headroom(hit.position as Vector3):
 				return hit.position as Vector3
-	return _ground(global_position + off)
+	var g := _ground(global_position + off)
+	return g if g.y > global_position.y - 8.0 else global_position
 
 
 ## The brake is on and the horse has slowed: the rider swings off from here.
@@ -412,7 +415,7 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	if rider != null:
 		# the tack's work, and a shy at a foe close or the tide: no faster than a walk for a moment (horse_care.gd)
 		want = minf(want, care.tick(self, p, breed, float(_d.walk), float(_d.trot), float(_d.get("heft", 1.0)), dt))
-	var wading := RealmLand.in_water(global_position.x, global_position.z)
+	var wading := StepUp.water_depth(global_position) > 0.05      # (over the hooves: a bridge's deck over the river is dry)
 	if wading and not bool(_d.get("wade", false)):
 		want = minf(want, float(_d.walk))
 	if _air or _gather > 0.0:
@@ -462,10 +465,13 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 			m = clampf(_mount_t / MOUNT_T, 0.0, 1.0)
 		var sc := _scale()
 		var left := -global_basis.x.normalized()
-		var side := global_position + left * 0.7 * sc + fwd * 0.03 * sc
+		var near := left
+		if _dis_t < 0.0 and (_mount_from - global_position).dot(left) < 0.0:
+			near = -left                          # from the off side the climb goes up that side, not through the barrel
+		var side := global_position + near * 0.7 * sc + fwd * 0.03 * sc
 		side.y = global_position.y
-		var stand := global_position + left * float(_d.stirrup_x) + fwd * 0.03 * sc + Vector3.UP * float(_d.stirrup_y)
-		var over := seat + Vector3.UP * 0.16 + left * 0.06 * sc
+		var stand := global_position + near * float(_d.stirrup_x) + fwd * 0.03 * sc + Vector3.UP * float(_d.stirrup_y)
+		var over := seat + Vector3.UP * 0.16 + near * 0.06 * sc
 		var at := _climb_at(lerpf(m, smoothstep(0.0, 1.0, m), 0.7), _mount_from if _dis_t < 0.0 else _dis_to, [side, stand, over, seat])      # eased at both ends only
 		settle = smoothstep(0.7, 1.0, m)
 		if vis and "mount" in vis:
@@ -612,7 +618,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 		_vy = 0.0
 		_air_t = 0.0
 		_air_y0 = g.y
-		_air_from = Vector3(global_position.x, g.y, global_position.z)
+		_air_from = global_position
 	global_position = Vector3(next.x, global_position.y, next.z)          # (its height: Ground.stand, this tick)
 	_phase += TAU * _rig.freq(speed) * dt            # unwrapped: a wrap would swing the legs back a frame
 
@@ -715,7 +721,9 @@ func _process(dt: float) -> void:
 		if rider != null:
 			tl = _tilt_prev.lerp(_tilt, Engine.get_physics_interpolation_fraction())
 		else:
-			_tilt = _tilt.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
+			# nobody on it: it lies to the ground it stands, strolls or runs on (level, its feet hung over a slope)
+			var lie := _gnd.lie(self) if not _air and _near_camera() else Vector2.ZERO
+			_tilt = _tilt.lerp(lie.clamp(Vector2(-TILT_MAX, -TILT_MAX), Vector2(TILT_MAX, TILT_MAX)), 1.0 - exp(-3.0 * dt))
 			_tilt_prev = _tilt
 			tl = _tilt
 		_rig.global_transform = get_global_transform_interpolated() * Transform3D(_tilt_basis(tl), Vector3.ZERO)
@@ -761,7 +769,8 @@ func _pose_gap() -> float:
 ## Posed only when the camera could see it (the rig is a skeleton, 30 bones a frame).
 func _near_camera() -> bool:
 	var cam := get_viewport().get_camera_3d()
-	return cam == null or cam.global_position.distance_squared_to(global_position) < 110.0 * 110.0
+	var far := float(_rig.drawn_to()) if _rig != null else 110.0      # (the fade guard pushes its drawn range out)
+	return cam == null or cam.global_position.distance_squared_to(global_position) < far * far
 
 
 ## The rider's seat clips (the wanderer on clips) follow the horse's gait and stride phase.
@@ -913,7 +922,7 @@ func _ground(at: Vector3) -> Vector3:
 	if sp == null:
 		return at
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 8.0, Layers.WORLD))
-	return (hit.position as Vector3) if not hit.is_empty() else at
+	return (hit.position as Vector3) if not hit.is_empty() else at + Vector3.DOWN * 60.0      # (nothing within 8 m: a drop, not ground at this height)
 
 
 # --- the whistle: the horse runs to its rider -------------------------------------------------------
