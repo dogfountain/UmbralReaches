@@ -2,26 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bwcqy8idectrm"
-path.bptc="res://.godot/imported/wretch_wretch_albedo.png-62f24e129a21c05490fb7b52fb295c61.bptc.ctex"
-path.astc="res://.godot/imported/wretch_wretch_albedo.png-62f24e129a21c05490fb7b52fb295c61.astc.ctex"
+uid="uid://cqjxduvuhxqif"
+path="res://.godot/imported/wretch_Flesh_emit.webp-dac9f054c3d18c4595b59dc3eb2ed712.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "1b571edb82c2223aa6e8f8175c35488d"
+"md5": "e6b4361f7f726d711fa3ff9a5b7d1ab6"
 }
 
 [deps]
 
-source_file="res://art/models/aaa/wretch_wretch_albedo.png"
-dest_files=["res://.godot/imported/wretch_wretch_albedo.png-62f24e129a21c05490fb7b52fb295c61.bptc.ctex", "res://.godot/imported/wretch_wretch_albedo.png-62f24e129a21c05490fb7b52fb295c61.astc.ctex"]
+source_file="res://art/models/aaa/wretch_Flesh_emit.webp"
+dest_files=["res://.godot/imported/wretch_Flesh_emit.webp-dac9f054c3d18c4595b59dc3eb2ed712.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
