@@ -74,7 +74,9 @@ static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
 			for it: Array in L._props:
 				pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (one part of a file: "kit" and "glb" below)
 			L._props.clear()
-			pm.commit(h, "Models", true, true)
+			for mi: MeshInstance3D in pm.commit(h, "Models", true, true):
+				if mi.mesh != null:
+					mi.mesh.set_meta(&"lods", true)      # (committed with its LOD chain: _lods below read every one back from the renderer to find out, or made it again)
 			st.stage = 2
 		2:
 			# the RockKit stones: merged by material
