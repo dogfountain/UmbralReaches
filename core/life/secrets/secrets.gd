@@ -216,6 +216,6 @@ static func _wide_trunks(legs: Array) -> Array:
 		var d := INF
 		for l: Array in by:
 			d = minf(d, Geometry2D.get_closest_point_to_segment(p, l[0], l[1]).distance_to(p))
-		if d < FAR and d < Kit.wood_reach(String(t[1]), float(t[2])) + BODY:
+		if d < FAR and d < Kit.FloraClear.wood_reach(String(t[1]), float(t[2])) + BODY:
 			out.append(Vector3(p.x, p.y, 0.1))
 	return out
