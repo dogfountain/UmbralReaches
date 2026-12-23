@@ -207,25 +207,34 @@ func _process(delta: float) -> void:
 	_label.visible = true
 
 
+## A parcel pays what a minute on the road is worth, in full once a night for each road (at 0.25 ash a metre, as often as
+## one liked, a short ride paid more than two great ones).
 func _deliver(id: String) -> void:
 	var secs := float(_st().t)
 	var dist := distance(get_tree(), id)
 	var medal := medal_for(dist, secs)
-	var ash := roundi(dist * 0.25)
-	var shard := roundi(dist / 70.0)
+	var ash := roundi(dist * 0.02)
+	var shard := roundi(dist / 200.0)
 	match medal:
 		"gold":
 			ash = roundi(ash * 1.6)
-			shard += 3
+			shard += 2
 		"silver":
 			ash = roundi(ash * 1.25)
 			shard += 1
 		"late":
-			ash = ash / 2
+			ash = maxi(1, ash / 2)
 			shard = 0
 	if Vows.has("luck"):
 		ash = roundi(ash * 1.4)
 		shard = roundi(shard * 1.4)
+	var nights: Dictionary = Travel.story.get("courier_nights", {})        # route -> the last night it paid
+	var again := int(nights.get(id, -1)) == Days.current()
+	if again:
+		ash = maxi(1, roundi(ash * 0.1))
+		shard = 0
+	nights[id] = Days.current()
+	Travel.story["courier_nights"] = nights
 	Profile.ensure()
 	var old := float(Profile.best.get(id, 0.0))
 	var record := old <= 0.0 or secs < old
@@ -241,6 +250,6 @@ func _deliver(id: String) -> void:
 	_clear_mark()
 	_label.visible = false
 	set_process(false)
-	Events.toast.emit("%s delivered in %s (%s)%s. +%d grave ash%s." % [route_name(id), fmt(secs), medal, ", a best" if record and medal != "late" else "", ash, (", +%d ember shard%s" % [shard, "" if shard == 1 else "s"]) if shard > 0 else ""])
+	Events.toast.emit("%s delivered in %s (%s)%s. +%d grave ash%s.%s" % [route_name(id), fmt(secs), medal, ", a best" if record and medal != "late" else "", ash, (", +%d ember shard%s" % [shard, "" if shard == 1 else "s"]) if shard > 0 else "", " That road has paid in full tonight." if again else ""])
 	Chronicle.write("courier:" + id, "road", "%s was carried the whole way." % route_name(id))
 	Travel.save_soon()                       # (30 Nov: a `finished` signal was emitted here that nothing, tests included, listened to)
