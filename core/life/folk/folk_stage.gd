@@ -78,6 +78,7 @@ static var _net_tex: ImageTexture
 
 
 func _ready() -> void:
+	add_to_group(&"folk_stage")
 	_tick = TickPhase.first(self, TICK)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
@@ -179,6 +180,11 @@ func _process(delta: float) -> void:
 ## The folk are stood up one a physics tick: each is set on the ground by ray (physics runs on its own thread).
 func _physics_process(delta: float) -> void:
 	_build_step(delta)
+
+
+## Everyone is stood up (the loading cover waits for it: each is a whole body made in one tick).
+func all_up() -> bool:
+	return bool(ctx.get("ready", false))
 
 
 func _build_step(delta: float) -> void:
