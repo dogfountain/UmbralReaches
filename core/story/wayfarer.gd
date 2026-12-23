@@ -124,7 +124,7 @@ func rebuild() -> void:
 		var m := WayMark.new()
 		m.name = "WayMark"
 		host.add_child(m)
-		m.anchor = Vector3(at.x, RealmLayout.macro_height(at.x, at.y) + 2.0, at.y)
+		m.anchor = Vector3(at.x, RealmLayout.land_y(at.x, at.y) + 2.0, at.y)
 		m.global_position = m.anchor
 		m.tint = TINT
 		m.add_to_group(&"landmark_beacon")
@@ -141,9 +141,11 @@ func _process(delta: float) -> void:
 	if p == null or p.process_mode == Node.PROCESS_MODE_DISABLED or get_tree().paused:
 		return
 	var at := Vector2(p.global_position.x, p.global_position.z)
+	var a := _arr("trail")
+	if _last == Vector2.INF and a.size() >= 2 and int(a[a.size() - 2]) != BREAK:
+		_last = Vector2(float(a[a.size() - 2]), float(a[a.size() - 1]))      # where the last sitting left off: far from here, the line breaks
 	if _last != Vector2.INF and at.distance_to(_last) < STEP:
 		return
-	var a := _arr("trail")
 	if _last != Vector2.INF and at.distance_to(_last) > 70.0 and not a.is_empty() and int(a[a.size() - 2]) != BREAK:
 		a.append(BREAK)
 		a.append(BREAK)                                        # carried, not walked: the line does not cross the gap

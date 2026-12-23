@@ -117,11 +117,12 @@ const _CONV := {
 			], "next": "news_2"},
 			"news_2": {"say_if": [
 				["qp:three_knocks:open,boss:ascended_warden", "Maud's door is off the bar. Two bowls on her table, and one is always empty and always washed. The candle's out. She doesn't need it."],
-				["qp:three_knocks:answer,boss:ascended_warden", "Maud kept her candle. She says it'll do for the both of them. Something answers to her voice now, from the east road, and goes away again. She's content with that."],
+				["qp:three_knocks:answer,!elite:hobb,boss:ascended_warden", "Maud kept her candle. She says it'll do for the both of them. Something answers to her voice now, from the east road, and goes away again. She's content with that."],
 				["qp:three_knocks:shut,boss:ascended_warden", "Maud's candle went out last night. She put it out herself, and the bar is still down, and the knocking stopped when the sky did. She sleeps. She says she doesn't want to know why."],
+				["qp:three_knocks:gone,boss:ascended_warden", "Maud put her candle out the night the sky stopped, and slept. Nothing had knocked for a good while by then."],
 				["boss:ascended_warden", "Maud's candle is still in the window. Nobody's asked her to put it out. Nobody will."],
-				["elite:hobb", "The knocking's stopped on the east road. Maud still sits up for it. Habit's the last thing to go."],
 				["qp:three_knocks:open", "Maud's door has been on the latch since you sat up at it. Nan says there's a second bowl on the table, and nobody's let her see why."],
+				["elite:hobb", "The knocking's stopped on the east road. Maud still sits up for it. Habit's the last thing to go."],
 				["qp:three_knocks:answer", "Maud answers the knock herself now, through the planks, in her own voice. It doesn't come in. It says her name first, and she says his."],
 				["qp:three_knocks:shut", "Maud's bar stays down. Three knocks at dusk, three at dawn. She counts them the way I count barrels."],
 				["secret:found:cairn,!boss:ascended_warden", "You found his stones up on the Crowns. Don't tell her. She'd go up there."],
@@ -210,7 +211,7 @@ const _CONV := {
 			"end_4m": {"say_if": [
 				["qp:three_knocks:open", "Maud's door has been open since you sat up at it. Hobb lay down by her fire the night the door shut. She says he's no trouble."],
 				["qp:three_knocks:gone", "Maud sat up for a knock that never came. When the door shut she put out the candle, and slept."],
-				["qp:three_knocks:answer", "Maud answers the knock herself, in her own voice, and something on the step says her name back, and goes. She says that's enough of a visit."],
+				["qp:three_knocks:answer,!elite:hobb", "Maud answers the knock herself, in her own voice, and something on the step says her name back, and goes. She says that's enough of a visit."],
 				["qp:three_knocks:shut", "Maud's candle went out the same night as the sky. She said she was tired. The bar's still down; I'd not touch it."],
 				["", "Maud's candle's still in the window. Nobody to see it now. Habit's the last thing to go."],
 			], "next": "end_4n"},
@@ -371,11 +372,12 @@ const _CONV := {
 		"name": "Brannoc Bellwright",
 		"portrait": {"seated": true, "seed": 911 + 7 * 37, "hat": ""},
 		"start": [["boss:ascended_warden,!flag:brannoc_after", "after"],
-			["boss:thornwarden,boss:bone_abbot,!flag:brannoc_reveal,!flag:cine_brannoc_bell", "reveal"],
+			["boss:thornwarden,boss:bone_abbot,!flag:brannoc_reveal,!peal:1", "reveal"],
 			["flag:met_brannoc", "hub"], ["", "meet"]],
 		"nodes": {
 			# the third act's turn (both keepers down). Its scene (core/cine brannoc_bell) subtitles this line; with the scene
-			# played the box does not say it again, without one (cinematics off) the conversation opens on it once
+			# watched to its end the box does not say it again (story.gd talk); skipped, or with cinematics off, the
+			# conversation opens on it once
 			"reveal": {"say": "Heart and crown, both. I heard. The ward will take them; the door won't. A door hung to a bell opens to a bell, rung the right way up, not to a crown. Mother cast eight for the roads. Answer me one of hers, any one, and the door will hear it.", "do": "flag:brannoc_reveal,flag:met_brannoc", "next": "hub"},
 			"meet": {"say": "Mother cast the three on the rim. I cast the forty small ones for the Stair, and the big one for the summit. I heard them stop, top first.", "do": "flag:met_brannoc", "next": "meet_2"},
 			"meet_2": {"say": "The summit's was bigger than this room. Whatever's up there holding the door never rang it.", "next": "hub"},
@@ -540,7 +542,7 @@ const _CONV := {
 				{"text": "Say her name through the door, in her voice: 'Hobb. It's Mam. Say it first.'", "to": "answer"},
 				{"text": "Not yet.", "to": ""},
 			]},
-			"open": {"say": "The bar comes up. He is standing on the step in a coat that was his own, and he looks at the candle and not at you. He walks in past you and sits down on the boards by her fire, coat over his face. He does not lie down. Maud covers his shoulders. She does not say thank you. She says: he always did sit like that.", "who": "", "do": "qp:three_knocks:open,qa:three_knocks,att:nan:1", "next": ""},
+			"open": {"say": "The bar comes up. He is standing on the step in a coat that was his own, and he looks at the candle and not at you. He walks in past you, leaves the iron rings off his knuckles on the sill, and sits down on the boards by her fire, coat over his face. He does not lie down. Maud covers his shoulders. She does not say thank you. She says: he always did sit like that.", "who": "", "do": "qp:three_knocks:open,qa:three_knocks,att:nan:1,give:hobbs_knuckles:1", "next": ""},
 			"shut": {"say": "You leave the bar down, and sit with your back to the door. It knocks once more and then lies against the wood on the other side. At dawn it is gone. The chalk on the step has been rubbed out by something that did not step over it.", "who": "", "do": "qp:three_knocks:shut,qa:three_knocks", "next": ""},
 			"answer": {"say": "Your voice goes through the planks in an old woman's cadence you did not know you had. 'Hobb. It's Mam. Say it first.' A long wait. Then something says a word, wrongly, and tries again, and gets it. It does not ask to be let in. It stands there until the candle gutters, and goes away down the east road.", "who": "", "do": "qp:three_knocks:answer,qa:three_knocks,att:nan:1", "next": ""},
 			"hobb_gone": {"say": "The bar is down. Nothing knocks. You sit the night out against the planks, and the step stays quiet, and in the window Maud trims the candle for nobody on the road. Whatever came down the east road is not coming. She will sit up for it anyway.", "who": "", "do": "qp:three_knocks:gone,qa:three_knocks,att:nan:1", "next": ""},

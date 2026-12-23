@@ -96,9 +96,14 @@ func _said(id: String) -> bool:
 	return story.flag(_key(id)) or _pending.has(id)
 
 
+## The Warden is down and the voice with him: nothing more from the sky until the cracked bell brings him back ("deeper").
+static func silent(id: String) -> bool:
+	return id != "deeper" and Travel.bosses_slain.has("ascended_warden")
+
+
 ## Queue a line (once). It is spoken as soon as the world is quiet enough.
 func say_once(id: String) -> void:
-	if story == null or not LINES.has(id) or _said(id):
+	if story == null or not LINES.has(id) or _said(id) or silent(id):
 		return
 	if not story.flag("met_keep"):
 		return
@@ -119,7 +124,7 @@ func _process(delta: float) -> void:
 	if _since < MIN_GAP or story.ui.narrating() or get_tree().paused or _boss_playing():
 		return
 	var id: String = _pending.pop_front()
-	if story.flag(_key(id)):                       # a cutscene already said it (voice_line)
+	if story.flag(_key(id)) or silent(id):         # a cutscene already said it (voice_line), or he fell while it waited
 		return
 	story.set_flag(_key(id))
 	_since = 0.0

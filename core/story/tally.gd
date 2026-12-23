@@ -63,12 +63,20 @@ func _ready() -> void:
 	name = "Tally"
 	add_to_group(&"tally")
 	Events.enemy_killed.connect(_on_killed)
-	Events.hollowed.connect(func() -> void:
-		var d := data()
-		d["falls"] = int(d.get("falls", 0)) + 1)
-	Events.region_discovered.connect(func(_id: String, _kind: String) -> void:
-		var d := data()
-		d["places"] = int(d.get("places", 0)) + 1)
+	# (methods, not lambdas: one that touches nothing of this node outlives it on the autoload, and the last night's Count went on
+	# counting beside this one's)
+	Events.hollowed.connect(_on_hollowed)
+	Events.region_discovered.connect(_on_place)
+
+
+func _on_hollowed() -> void:
+	var d := data()
+	d["falls"] = int(d.get("falls", 0)) + 1
+
+
+func _on_place(_id: String, _kind: String) -> void:
+	var d := data()
+	d["places"] = int(d.get("places", 0)) + 1
 
 
 func _on_killed(e: Node) -> void:
