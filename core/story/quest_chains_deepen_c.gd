@@ -49,7 +49,7 @@ const DS_CHARCOAL := {"name": "A Night of Charcoal", "giver": "penn", "zone": "d
 		{"kind": "tracks", "r": 10.0, "label": "Hob's cord-marks",
 			"text": "Follow the cord-marks off arches_way into the Southwood to Hob's Stack ({n}/{of})",
 			"marks": [
-				{"at": Vector2(198.0, 433.5), "text": "A cord of wood stacked in the bracken, end-on to the way, a handwidth of moss on the top. Another, a stride beyond. Hob cut for a winter that came early, and stacked them where the cart could reach."},
+				{"prop": "woodstack", "at": Vector2(198.0, 433.5), "text": "A cord of wood stacked in the bracken, end-on to the way, a handwidth of moss on the top. Another, a stride beyond. Hob cut for a winter that came early, and stacked them where the cart could reach."},
 				{"at": Vector2(189.0, 445.5), "text": "Cart-ruts pressed deep and filled with leaf-mould. No cart has come in nine winters. The grooves are polished at the bottom as if one went on being drawn."},
 				{"at": Vector2(180.0, 454.5), "text": "The smell of smoke, thin, under the oaks. A turf-roofed lean-to with a rake in it, and a tally on the post in charcoal: twelve cords cut, eight wanted. The rest is for the year the cart doesn't come."},
 				{"at": Vector2(178.5, 465.0), "text": "A long mound of turf, breathing. Hob's clamp, banked and red at its seams, and a man sat against its far side in a soot-black coat who does not look up."},

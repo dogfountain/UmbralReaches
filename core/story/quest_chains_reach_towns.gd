@@ -34,7 +34,7 @@ const QUESTS := {
 				"marks": [
 					{"at": Vector2(-487.4, 455.0), "text": "A keel dragged through the reed-roots, wet yet, nine winters on. The Alder. Her lamp-hook is still in the mud, torn off at the bolt."},
 					{"at": Vector2(-485.0, 459.5), "text": "Two more hulls' worth of flattened reed beside it, side by side, as if the Plover and the Second Wife had gone out together and neither wanted to be first."},
-					{"at": Vector2(-487.0, 471.5), "text": "A pike-line, cut, trailing down into the black. The knot is Tam's: a fisher's knot with a turn too many, because he never trusted a plain one."},
+					{"prop": "rope", "at": Vector2(-487.0, 471.5), "text": "A pike-line, cut, trailing down into the black. The knot is Tam's: a fisher's knot with a turn too many, because he never trusted a plain one."},
 					{"at": Vector2(-506.0, 514.0), "text": "The wakes end at the lowest stone. Nothing floats here. Everything that went out came to rest round one lamp-hook, as at a table."},
 				]},
 			{"kind": "clues", "at": Vector2(-501.0, 513.5), "r": 10.0, "need": 2, "label": "The lamp book's line",

@@ -10,7 +10,7 @@ extends CanvasLayer
 ##   right    the piece chosen as a tooltip (affix tiers as pips, set, legend, flavour) beside what the
 ##            slot holds now, the differences in green and red, and the actions.
 ## Wear / take off anywhere; raise, reforge a line and salvage at a kindled fire (salvage works anywhere,
-## but asks twice). Keys: Enter wear, U raise, Y reforge, R next line, X salvage (twice), F filter, V sort.
+## but asks twice). Keys: Enter wear, U raise, Y reforge, R next line, X salvage (twice), T keep, F filter, V sort.
 ## Mouse: click selects, double-click or right-click wears, drag to a socket. Pad: d-pad moves (up to the slot chips, which
 ## filter), A wears, X raise, Y reforge, View next line, R3 salvage (twice), L3 sort. (30 Nov, UI-32: the pad had no sort at
 ## all; L3 was a second way to the filter, which the chips above the pack already are on the d-pad.)
@@ -83,6 +83,7 @@ var _b_up: Button
 var _b_forge: Button
 var _b_line: Button
 var _b_salv: Button
+var _b_keep: Button                    ## a kept piece is never burnt, salvaged or sold
 var _why: Label
 var _purse: Label
 var _fire_label: Label
@@ -307,7 +308,15 @@ func _build_detail(body: HBoxContainer) -> void:
 	_why = W.label("", 17, WARN)
 	_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_why.custom_minimum_size.y = 24
-	right.add_child(_why)
+	var why_row := HBoxContainer.new()
+	right.add_child(why_row)
+	_why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	why_row.add_child(_why)
+	_b_keep = Button.new()
+	_b_keep.focus_mode = Control.FOCUS_ALL
+	Med.style_button(_b_keep, 17, 12, 4)
+	_b_keep.pressed.connect(_keep_toggle)
+	why_row.add_child(_b_keep)
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 8)
 	right.add_child(btns)
@@ -461,6 +470,8 @@ func _input(event: InputEvent) -> void:
 				_next_line()
 			KEY_X:
 				_salvage()
+			KEY_T:
+				_keep_toggle()
 			KEY_F:
 				_cycle_filter()
 			KEY_V:
@@ -711,6 +722,7 @@ func _show() -> void:
 	var p := GearStats.find(st, _sel_uid)
 	var has := not p.is_empty()
 	_b_wear.visible = has
+	_b_keep.visible = has
 	for b: Button in [_b_up, _b_forge, _b_salv, _b_line]:      # the 30-minute slice hides upgrading (--full restores)
 		b.visible = has and Slice.full()
 	_why.text = ""
@@ -725,6 +737,10 @@ func _show() -> void:
 	var cur: Dictionary = GearStats.worn(st).get(String(p.slot), {})
 	var worn := _worn_uid(st, int(p.uid))
 	_cap_a.text = "WORN" if worn else "CHOSEN"
+	var kept: bool = p.get("keep", false)
+	if kept:
+		_cap_a.text += " · KEPT"
+	_b_keep.text = ("Let go" if kept else "Keep") + Foot.pick("  [T]", "")
 	_d_name.text = String(p.name)                # the card's band carries the name; _d_name holds it bare for anything that reads it
 	Tip.set_text(_card_a, Tip.piece(p, cur, st, {"full": true, "page": true, "no_compare": true, "head": false, "blocks": true, "reforge_idx": _reforge_idx if Slice.full() else -1}), r, String(p.name), PAGE_PT)
 	_card_b.get_parent().visible = true
@@ -775,6 +791,7 @@ func _show_other(st: Dictionary) -> void:
 	for b: Button in [_b_up, _b_forge, _b_salv, _b_line]:
 		b.visible = false
 	_b_wear.visible = false
+	_b_keep.visible = false
 	_card_b.get_parent().visible = false
 	_d_diff.get_parent().visible = false
 	_cap_a.text = "CHOSEN"
@@ -904,6 +921,15 @@ func _next_line() -> void:
 	_reforge_idx = (_reforge_idx + 1) % n
 	UiSound.play(self, "tick")
 	_show()
+
+
+func _keep_toggle() -> void:
+	var rt := _runtime()
+	if rt == null or _sel_uid < 0:
+		return
+	rt.toggle_keep(_sel_uid)
+	UiSound.play(self, "tick")
+	_rebuild()
 
 
 func _wear_toggle() -> void:

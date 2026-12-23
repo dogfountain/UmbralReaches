@@ -238,6 +238,31 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 			# a stone, and a smaller one beside it
 			_model(h, "lore_headstone_rough", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.9), Vector3(-0.4, 0, 0)))
 			_model(h, "lore_headstone_round", Transform3D(Basis(Vector3.UP, 0.15).scaled(Vector3.ONE * 0.65), Vector3(0.42, 0, 0.05)))
+		# what some trail marks describe, lying where it was left
+		"ingot":
+			k.box("iron", Vector3(0, 0.06, 0), Vector3(0.36, 0.12, 0.16), Basis(Vector3.UP, 0.4), false, 0.6)
+			k.box("iron", Vector3(0, 0.13, 0), Vector3(0.3, 0.03, 0.11), Basis(Vector3.UP, 0.4), false, 0.75)
+		"rake":
+			var rb := Basis(Vector3.UP, 0.5)
+			k.box("wood", rb * Vector3(0, 0.03, 0), Vector3(0.05, 0.04, 1.5), rb, false, 0.7)
+			k.box("wood", rb * Vector3(0, 0.035, -0.75), Vector3(0.55, 0.05, 0.07), rb, false, 0.65)
+			for i in 7:
+				k.box("wood", rb * Vector3(-0.24 + 0.08 * float(i), 0.085, -0.75), Vector3(0.025, 0.06, 0.025), rb, false, 0.6)
+		"woodstack":
+			# a cord of split billets, end-on, moss along the top
+			(load("res://core/world/realm/lore/lore_kit.gd") as GDScript).call("ensure_mats")
+			for i in 18:
+				k.box("wood", Vector3(float(i % 6) * 0.17 - 0.43 + 0.04 * float(i / 6 % 2), 0.08 + 0.15 * float(i / 6), 0.015 * float(i % 3)),
+					Vector3(0.16, 0.14, 0.6), Basis(Vector3.BACK, 0.12 * sin(float(i) * 2.3)), false, 0.55 + 0.06 * float(i % 4))
+			k.box("lore_moss", Vector3(0.02, 0.47, 0), Vector3(0.9, 0.03, 0.55), Basis.IDENTITY, false, 1.0)
+		"wheel":
+			# a cart-wheel standing upright: rim in eight lengths, four spokes through, a hub
+			for i in 8:
+				var a := TAU * float(i) / 8.0
+				k.box("wood", Vector3(cos(a) * 0.52, 0.55 + sin(a) * 0.52, 0), Vector3(0.09, 0.44, 0.09), Basis(Vector3.BACK, a), false, 0.6)
+			for i in 4:
+				k.box("wood", Vector3(0, 0.55, 0), Vector3(1.0, 0.05, 0.05), Basis(Vector3.BACK, PI * float(i) / 4.0), false, 0.7)
+			k.box("iron", Vector3(0, 0.55, 0), Vector3(0.16, 0.16, 0.16), Basis(Vector3.BACK, PI * 0.25), false, 0.5)
 		"place":
 			pass
 		_:

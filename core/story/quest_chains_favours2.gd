@@ -128,7 +128,7 @@ const QUESTS := {
 				"text": "Follow the column's prints east along the road, counting them as Marra would ({n}/{of})",
 				"marks": [
 					{"at": Vector2(389.0, 92.0), "text": "The column's prints fill the whole width of the road, bare, in step. Here one has stepped out of line to the verge, and stood, and stepped back in. You make a stroke for it on your own hand."},
-					{"at": Vector2(403.0, 89.5), "text": "A pilgrim's staff laid flat across the road, and the column's prints going over it, and not one of them treading on it."},
+					{"prop": "haft", "at": Vector2(403.0, 89.5), "text": "A pilgrim's staff laid flat across the road, and the column's prints going over it, and not one of them treading on it."},
 					{"at": Vector2(416.0, 87.0), "text": "The prints thin, and turn off the road toward Lastlight's east gate in a long patient curve, still in step. Marra's cart stands at the turning with its tally-board on the tailgate."},
 				]},
 			{"kind": "place", "text": "Decide what the count means: they are going somewhere to lie down, they are going to the Order's gate, or they are only walking"},

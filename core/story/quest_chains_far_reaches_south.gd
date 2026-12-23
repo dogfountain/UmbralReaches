@@ -51,7 +51,7 @@ const QUESTS := {
 				"text": "Follow the chalk lines down the far strips to where the coat's wearer walks ({n}/{of})",
 				"marks": [
 					{"at": Vector2(-188.0, 521.5), "text": "A chalk line across a furrow, one stroke, a child's width. It runs on to the next furrow and starts again, as if the hand had to be lifted at every ridge."},
-					{"at": Vector2(-225.0, 537.0), "text": "A small plain face drawn on a grave-marker, then drawn again beside it, then again. Nine faces in a row. All of them look at the house."},
+					{"prop": "headstone", "at": Vector2(-225.0, 537.0), "text": "A small plain face drawn on a grave-marker, then drawn again beside it, then again. Nine faces in a row. All of them look at the house."},
 					{"at": Vector2(-252.0, 549.0), "text": "The chalk stops at a coat-shaped hollow in the long grass. Somebody was lying here, in the Order's green, and has just got up."},
 				]},
 			{"kind": "slay", "of": 1, "rares": ["tithe_taker"], "at": Vector2(-264.0, 553.5), "label": "The Tithe-Taker",
@@ -78,7 +78,7 @@ const QUESTS := {
 					{"at": Vector2(223.0, 437.5), "text": "A charcoal X on an oak, shoulder-high, and another on the next. The burners marked the way in so the cart could find its way out."},
 					{"at": Vector2(243.4, 466.9), "text": "A hazel wand set upright in the leaf-mould, a rag knotted on it, the knot a burner's. Somebody has re-tied the rag since. The rag is new."},
 					{"at": Vector2(252.5, 479.5), "text": "The burners' ruin. A clamp still smokes, banked under turf and left. The marks run through it without turning and out the far side, the way a man walks who has already decided."},
-					{"at": Vector2(294.0, 502.5), "text": "A boot, charred through at the toe, set neat at the foot of an oak with its laces tied. Nobody is in it. It faces the hollow."},
+					{"prop": "boots", "at": Vector2(294.0, 502.5), "text": "A boot, charred through at the toe, set neat at the foot of an oak with its laces tied. Nobody is in it. It faces the hollow."},
 					{"at": Vector2(327.0, 520.5), "text": "The marks end at a stone as high as a door, bristling with nails. A light in a window in the trunk behind it. The last X is cut in the stone itself."},
 				]},
 			{"kind": "clues", "at": Vector2(333.0, 522.5), "r": 8.0, "need": 2, "label": "The older nails",

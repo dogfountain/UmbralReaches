@@ -30,7 +30,7 @@ const QUESTS := {
 					{"at": Vector2(455.4, -26.8), "text": "A watchman's brazier at the Foot, the last cool stone before the crust, tipped on its side, cold, with a ring of burnt wood round it where a fire was kept all one winter. Beside it a bone needle and a thread, and a half-mended glove, as if the mender had been called away."},
 					{"at": Vector2(445.0, -23.0), "text": "The Descent's lowest landing. A boot-print in the ash, nine winters old, going down, with a second beside it, bare, small, a child's. Nobody who left a mark has come up this way since."},
 					{"at": Vector2(445.8, -9.5), "text": "The first landing, and the Rift below it: black crust all the way to the Ward Crag, and the fire pouring out of the crag's side into the lake. The wind comes up off the crust warm and smelling of rain. Nobody has stood here and not looked down."},
-					{"at": Vector2(459.8, -5.4), "text": "The last bell's stone, on the Lip where the Stair began, cut short at its name and finished with a nail: HE WAS CALLED IORWETH. At its foot a candle-stub, lit, by whom you do not know, burning the colour of milk."},
+					{"prop": "tablet", "at": Vector2(459.8, -5.4), "text": "The last bell's stone, on the Lip where the Stair began, cut short at its name and finished with a nail: HE WAS CALLED IORWETH. At its foot a candle-stub, lit, by whom you do not know, burning the colour of milk."},
 				]},
 			{"kind": "find", "text": "Take a flame from the candle at the last bell's stone, in the lantern"},
 			{"kind": "lantern_walk", "from": "rim_watch_coal", "to": Vector2(508.25, 71.25), "r": 8.0, "label": "Lastlight's east gate",
