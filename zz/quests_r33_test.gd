@@ -210,7 +210,8 @@ func _marks_and_accept() -> void:
 		if String(n.get_meta("map_kind", "")) == "quest_target" and String(n.get_meta("quest", "")) == "thorn_door":
 			tg = true
 	ok(tg, "the thorn seal is a quest_target on the map")
-	# seal guards count from the spawner's progress
+	# seal guards count from the spawner's own tally of the fallen (the runner reads it again each check, whatever the event said)
+	EnemySpawner._seal_kills["henge"] = {"test#0": true, "test#1": true}
 	Events.seal_progress.emit("henge", 2, 6)
 	await _frames(1)
 	ok(int(Book.q("thorn_door").get("n", 0)) == 2 and int(Book.q("thorn_door").get("of", 0)) == 6, "seal guards counted 2/6")
@@ -225,6 +226,7 @@ func _marks_and_accept() -> void:
 		ol.call("show_lines", lines)
 		var txt := " ".join(ol.call("lines"))
 		ok(txt.contains("2/6"), "the HUD tracker draws the count (%s)" % txt)
+	EnemySpawner._seal_kills.erase("henge")
 	Travel.seals_broken["henge"] = true
 	runner.call("check")
 	await _frames(1)

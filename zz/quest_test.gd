@@ -324,7 +324,7 @@ func _names() -> void:
 	for k: String in ["slate_glade", "slate_lane", "slate_barrow"]:
 		ok(await _take(k), "read %s" % k)
 	ok(Book.step("names_yard") == 1, "three names found: back to Abel")
-	var line := Chains.step_text("names_yard", 0, {"f": {"a": true}})
+	var line := Chains.step_text("names_yard", 0, {"f": {Chains.gather_keys("names_yard", 0)[0]: true}})
 	ok(line.contains("(1/3)"), "gather count in the line: %s" % line)
 	await converse(abel, [])
 	ok(Book.step("names_yard") == 2, "Abel sends you to the Yard's wall")
