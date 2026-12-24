@@ -396,7 +396,7 @@ const SEVENTH_DAY := {"name": "The Seventh Day", "giver": "teasel", "where": "Te
 	"alt": {"bell": {3: "Tell Teasel it was the Shut-Out Bell"}, "door": {3: "Tell Teasel it was the door"}},
 	"reward": {"ash": 24, "items": {"relic_fragment": 1}},
 	"choose": [{"slot": "vestment", "rarity": 2}, {"slot": "girdle", "rarity": 2}, {"slot": "focus", "rarity": 2}],
-	"leaves": {"bell": {"at": Vector2(356.5, 2.5), "prop": "lantern_lit"}, "door": {"at": Vector2(328.0, -176.5), "prop": "slate"}},
+	"leaves": {"bell": {"at": Vector2(361.6, 11.6), "prop": "lantern_lit"}, "door": {"at": Vector2(328.0, -176.5), "prop": "slate"}},
 	"outcome": {"bell": "Teasel went south at dawn, along the lake, to the Spire's foot. She stood at the bell a long while, and did not ring it. She came back with her sleeves wet, and said she would hang the racks by the other window now, the one that looks that way.",
 		"door": "Teasel hung Wren's slate on the shed door, on the inside, and shut it. \"She opened it herself,\" she said. \"The seventh day. She opened it, and she stayed, and she never said so. That's my sister.\" She slept that night. It was the first time since the cells."}}
 

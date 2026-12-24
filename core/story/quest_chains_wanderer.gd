@@ -12,6 +12,7 @@ const QUESTS := {
 	"last_ringer": {"name": "The Last Ringer's Road", "giver": "iorweth_1", "zone": "road", "offer": true, "avail": "stage:4",
 		"where": "A late pilgrim with a bell-rope, on the Pilgrims' Road east of Hearthward",
 		"text": "A pilgrim stands in the road east of the green with a bell-rope round his waist and no bell. He does not remember his name, or the bell, or why he stopped ringing. He asks nothing of you but company on a walk: to the Kindlers' Yard, where he knew the gate; to the Spire's foot, where there is a bell; to the Crossing's foot on the Rift's lip, where there is a stone with a name on it; and home, if there is one. It will take the whole night.",
+		# (24 Dec: the watch and the rope's end are at the bell, by its keeper, at the stair's foot: they were 12 m off, up on the bluff)
 		"steps": [
 			{"kind": "talk", "who": "iorweth_2", "text": "Walk with the late pilgrim to the Kindlers' Yard gate, and speak with him there"},
 			{"kind": "clues", "at": Vector2(-112.0, 48.5), "r": 10.0, "need": 2, "label": "The Kindlers' Yard",
@@ -22,7 +23,7 @@ const QUESTS := {
 					{"key": "scrap", "at": Vector2(-112.0, 50.5), "prop": "slate", "name": "a scratched scrap", "text": "A slate shard under the stake, scratched with a nail: I RANG UNTIL I COULD NOT HEAR THEM. THEN I RANG FOR THE QUIET. THEN I CAME DOWN. I do not know which of those was the sin."},
 				]},
 			{"kind": "talk", "who": "iorweth_3", "text": "Go with him east to the Lamplighters' Spire, to the bell at its foot, and hear what he says there"},
-			{"kind": "vigil", "at": Vector2(363.0, 0.5), "r": 9.0, "time": 50.0, "gloom": 0.6, "label": "The shut-out bell", "noun": "bell", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(359.4, 11.4), "r": 9.0, "time": 50.0, "gloom": 0.6, "label": "The shut-out bell", "noun": "bell", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The bell is untouched, and the dark leans in to hear it not be rung."},
 					{"at": 28.0, "kinds": ["gaunt", "husk"], "n": 3, "say": "A man's voice, close by, very low: it was always the next one. It was always the one after."},
 					{"at": 40.0, "kinds": ["husk"], "n": 2, "say": "Behind you, someone puts a hand on the bell, and does not pull."}],
@@ -52,7 +53,7 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"lr_tongue": {"quest": "last_ringer", "step": 4, "near": Vector2(362.0, 1.5), "kind": "rope", "name": "the rope's end", "verb": "Take",
+	"lr_tongue": {"quest": "last_ringer", "step": 4, "near": Vector2(361.2, 13.3), "kind": "rope", "name": "the rope's end", "verb": "Take",
 		"say": "At the bell's yoke, a rope's end is knotted: a ringer's knot, the sort you cannot untie with a hand that is in a hurry. It comes away in yours in a long loose curl, as if it had only been waiting to be asked."},
 	"lr_stone": {"quest": "last_ringer", "step": 7, "near": Vector2(460.2, -5.2), "kind": "place", "name": "the last bell's stone", "verb": "Answer", "conv": "story_last_ringer",
 		"say": "The last bell's stone."},
