@@ -229,7 +229,9 @@ func mount(p: Player) -> void:
 	# (30 Nov, B1.1) the heading from the node, which the paddock, the stables and the whistle turn: drive() writes it from the first tick
 	_yaw = global_rotation.y
 	care.seated()
-	p._hint = ""                                # no scan runs while riding: the "[E] Ride" prompt would stand for the whole ride
+	# no scan runs while riding: the "[E] Ride" prompt would stand for the whole ride, and what he stood by when he whistled for the
+	# horse (a villager, a chest, another horse for sale) stayed under the key, so [E] in the saddle used that from afar
+	p.interaction.drop_target()
 	Events.interact_hint.emit("")
 	Sfx.chime("mount", global_position + Vector3.UP * 1.3 * _scale(), 0.0, pow(float(_d.get("heft", 1.0)), -0.2))   # the saddle's leather and the bit (cue_bank
 	# "mount_saddle", the weather and audio seat's WX-16: it played the ward chime, a spell's sound)
