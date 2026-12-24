@@ -7,7 +7,7 @@ extends RefCounted
 ## takes), heft (how heavy it moves: >1 slower cadence, deeper nod, lazier tail and mane; <1 quick and light), jump (the leap's height over a plain horse's), cost (ash), where (the post's place), at (xz), face (xz), line (the post's word)}
 const BREEDS := {
 	"palfrey": {"heft": 1.0, "name": "Pilgrim's Palfrey", "model": "res://art/models/horse_palfrey.glb", "jump": 1.0, "size": 1.0, "seat": 1.502, "stirrup_y": 0.962, "stirrup_x": 0.288, "bw": 0.244, "bc": 1.134, "bl": 0.3, "walk": 2.6, "trot": 8.0, "gallop": 14.0, "turn": 2.6, "climb": 0.75,
-		"cost": 40, "where": "Hearthward's stable-yard", "at": Vector2(22.0, 46.0), "face": Vector2(-1.0, 0.0),
+		"cost": 40, "where": "Hearthward's stable-yard", "at": Vector2(22.0, 47.3), "face": Vector2(-1.0, 0.0),
 		"line": "A bay palfrey, the last of the pilgrims' string. Fennick fed it all winter on the promise somebody would ride it out again."},
 	"garron": {"heft": 1.1, "name": "Moor Garron", "model": "res://art/models/horse_garron.glb", "jump": 1.1, "size": 0.935, "seat": 1.405, "stirrup_y": 0.9, "stirrup_x": 0.329, "bw": 0.278, "bc": 1.061, "bl": 0.291, "walk": 2.4, "trot": 7.6, "gallop": 12.5, "turn": 2.9, "climb": 1.05,
 		"cost": 60, "where": "Ysolt's fire under the tor", "at": Vector2(191.0, -26.5), "face": Vector2(-1.0, 0.0),

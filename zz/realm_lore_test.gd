@@ -70,11 +70,11 @@ func _physics_process(d: float) -> void:
 		if p.y > gy + 0.1:
 			var near := PhysicsShapeQueryParameters3D.new()
 			var ball := SphereShape3D.new()
-			ball.radius = 0.6
+			ball.radius = 1.5                   # (its node is where the reader stands: 0.7 m before a board, 1.5 m before a sill)
 			near.shape = ball
 			near.transform = Transform3D(Basis.IDENTITY, p)
 			near.collision_mask = Layers.WORLD | Layers.PROPS
-			if space.intersect_shape(near, 1).is_empty():
+			if not space.intersect_shape(near, 64).any(func(h: Dictionary) -> bool: return not String((h.collider as Node).name).begins_with("Terrain")):
 				fail("%s floating %.1f m at %s (ground %.2f)" % [id, p.y - gy, p, gy])
 	# every inscription reads: into the journal and the reading panel (or one toast without a
 	# codex), its toast form wrapped to the HUD's label; the sense point stands in open air
@@ -188,7 +188,7 @@ func _physics_process(d: float) -> void:
 				continue
 			var hit := WorldLanes.site_hits_rect(other, r) if String(other.name).begins_with("raid_") else (other.rect as Rect2).intersects(r)   # r34: raid floors by their circle
 			if hit:
-				fail("site %s overlaps %s" % [st.name, other.name])
+				fail("site %s overlaps %s (%s, %s)" % [st.name, other.name, r, other.rect])
 	for lm: Dictionary in LK.landmarks:
 		print("LORE landmark %s at %s sites %s" % [lm.name, (lm.at as Vector3).snapped(Vector3.ONE * 0.1), lm.sites])
 	_end()
