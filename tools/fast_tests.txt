@@ -59,3 +59,4 @@ breakables
 blows
 unstick
 pause_scope
+move_course

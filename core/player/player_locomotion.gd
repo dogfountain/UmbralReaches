@@ -437,11 +437,16 @@ func _step_down() -> void:
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.69:
 		return
 	var col := KinematicCollision3D.new()
+	var off := Vector3.ZERO
 	if not player.test_move(player.global_transform, Vector3.DOWN * Player.STEP_DOWN, col):
 		return
 	if col.get_normal().y < 0.3:
-		return                                     # a wall, not ground
-	var drop := col.get_travel()
+		# the riser he has just come off, met with the side of the capsule (a tick in the air on every stair): the same look a hand's
+		# breadth on. Met again it is a wall, not ground
+		off = Vector3(player.velocity.x, 0.0, player.velocity.z).limit_length(1.0) * 0.05
+		if player.test_move(player.global_transform, off) or not player.test_move(player.global_transform.translated(off), Vector3.DOWN * Player.STEP_DOWN, col) or col.get_normal().y < 0.3:
+			return
+	var drop := off + col.get_travel()
 	player.global_position += drop
 	player.velocity.y = 0.0
 	player._grounded = true

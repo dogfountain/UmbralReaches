@@ -3,7 +3,7 @@ extends Node3D
 ## driven by debug_drive() and pressed input actions. Each leg reports time, speed, how bumpy the
 ## view was (camera-rig jerk) and frames spent airborne where the ground was continuous.
 ##   godot --headless --path . res://zz/move_course.tscn [-- --only=stairs_up]
-## Prints "MOVE <leg> ok|FAIL ..." per leg and "MOVE DONE pass=N fail=M".
+## Prints "MOVE <leg> ok|FAIL ..." per leg and "MOVE DONE pass=N fail=M"; zz/move_course_test.tscn is the same scene for the quick tier.
 ##
 ## Legs (all start from rest on their own lane):
 ##   accel      rest -> 90 % walk speed, time
@@ -314,7 +314,8 @@ func _next() -> void:
 	if leg >= legs.size():
 		var s := "MOVE DONE pass=%d fail=%d" % [passed, failed]
 		print(s)
-		get_tree().quit()
+		print("move_course_test: ", "PASS" if failed == 0 else "FAIL %d" % failed)
+		get_tree().quit(mini(failed, 100))
 		return
 	t = 0.0
 	state = {}
