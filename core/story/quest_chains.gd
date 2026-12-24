@@ -201,7 +201,7 @@ const _QUESTS := {
 		"offer": true,
 		"text": "The thorn seal on the Ring's hill has guards. Hollowed things, set like stakes along the wood's edge. Put them down and the seal breaks. Then the Thornwarden will come to see who's knocking.",
 		"steps": [
-			{"kind": "seal", "seal": "henge", "label": "Thorn seal guards", "at": Vector2(-93.0, -36.5),
+			{"kind": "seal", "seal": "henge", "label": "Thorn seal guards", "at": Vector2(-75.0, -40.0),     # (between two of their camps by the stair, realm_camps.gd; it stood inside the shut Ring)
 				"text": "Put down the thorn seal's guards on the Thornwood edge ({n}/{of})"},
 			{"kind": "turnin", "who": "wyck", "text": "Tell Wyck the thorn seal is broken"},
 		],
