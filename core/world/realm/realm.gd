@@ -133,7 +133,7 @@ const _STATIC_CACHES := {
 	# --- south marches ---
 	"res://core/world/realm/south_marches_kit.gd": ["_cache"],
 	"res://core/world/realm/site_props.gd": ["_meshes", "_cloth"],
-	"res://core/world/reactive/breakables.gd": ["_pool"],
+	"res://core/world/reactive/breakables.gd": ["_pool", "_float"],
 	"res://core/world/reactive/wreck_fire.gd": ["_pool"],
 	"res://core/world/reactive/blows.gd": ["_drum"],
 	"res://core/enemy/enemy_slam.gd": ["fires"],

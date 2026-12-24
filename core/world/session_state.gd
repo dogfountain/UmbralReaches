@@ -54,7 +54,7 @@ const NODE_REFS := [
 	# the pooled Shade model hangs under the night: dropped below. CoverSim.live clears itself in _exit_tree
 	"core/enemy/shade.gd: _spare",
 	"core/weather/cover_sim.gd: live",
-	# the reactive world's: footprints.gd clears its own in _exit_tree, Breakables.release() drops the one that floats the boards
+	# the reactive world's: footprints.gd clears its own in _exit_tree, Realm.release_caches() drops the one that floats the boards
 	"core/world/reactive/footprints.gd: live",
 	"core/world/reactive/breakables.gd: _float",
 ]

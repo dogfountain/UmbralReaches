@@ -355,10 +355,3 @@ class Afloat extends Node:
 			rb.apply_torque(flat.cross(Vector3.UP) * rb.mass * 0.12 - rb.angular_velocity * rb.mass * 0.03)
 		if not any:
 			set_physics_process(false)
-
-
-static func release() -> void:
-	WreckFire.release()
-	_pool.clear()
-	_float = null
-	_next = 0
