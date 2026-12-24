@@ -41,9 +41,7 @@ const FOG_SH := preload("res://core/weather/weather_fog.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
-const LEAF_COUNT := [36, 64, 96]         ## the calm-night leaf pool's size by tier (ten-second leaves: ~10 on screen at Medium under a full wood)
 const CANOPY_SHELTER := 0.45           ## the share of the far rain sheets a full wood's crowns catch (the near drops: the crowns in shelter.gd's map)
-const LEAF_DENS := 0.85                 ## its amount_ratio under a full wood on a still night
 const AIR_PUSH_LAYER := 1 << 15         ## render layer 16: only the near weather pools feel the air attractors (spell and fire particles keep their own paths)
 
 const SKY_R := 60.0
@@ -52,6 +50,7 @@ const WIND_MS := 16.0                     ## m/s of a full gale (WxState.strengt
 const Tables := preload("res://core/weather/weather_fx_tables.gd")
 const WxShapes := preload("res://core/weather/weather_shapes.gd")
 const WxLocals := preload("res://core/weather/weather_locals.gd")
+const WxDrips := preload("res://core/weather/weather_drips.gd")
 const PROFILES := Tables.PROFILES
 const POOLS := Tables.POOLS
 const AIR := Tables.AIR
@@ -120,6 +119,8 @@ var _fog_drift := Vector2.ZERO
 var _fog_t := {"d": 0.0, "alb": Color(0.7, 0.75, 0.8), "emit": Color(0, 0, 0), "top": 8.0, "lumpy": 0.6, "scale": 0.05, "shapes": 0.0}
 var _fog_c := {"d": 0.0, "alb": Color(0.7, 0.75, 0.8), "emit": Color(0, 0, 0), "top": 8.0, "lumpy": 0.6, "scale": 0.05, "shapes": 0.0}
 var shapes: Node                 ## the weather's bodies: funnel, wisps, figures, tremor (weather_shapes.gd)
+var drips: Node3D                ## what drips from crowns and eaves, and the rain on the wanderer (weather_drips.gd)
+var _splash_l := Color(-1, -1, -1)      ## the air's light the ground splashes were last given
 var locals: Node3D               ## the fires', wisps' and meteors' lights (weather_locals.gd)
 var _clock := 0.0
 var _out := 1.0                   ## 0..1 the camera is under the open sky (eased): the lens's drops, frost, vignette and tint
@@ -162,8 +163,7 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 	tier = t
 	_tick = TickPhase.first(self, 0.1)              # each periodic tick on its own frame phase (core/util/tick_phase.gd)
 	_ground_t = TickPhase.first(self, 0.25)
-	var counts := {"streak": LightingQuality.wx_streak(), "flake": LightingQuality.wx_flake(), "glow": LightingQuality.wx_glow(), "chunk": LightingQuality.wx_chunk(),
-		"leaf": LEAF_COUNT[clampi(t, 0, 2)]}
+	var counts := {"streak": LightingQuality.wx_streak(), "flake": LightingQuality.wx_flake(), "glow": LightingQuality.wx_glow(), "chunk": LightingQuality.wx_chunk()}
 	for p: String in POOLS:
 		_build_pool(p, int(counts[p]))
 	_build_attractors()
@@ -177,6 +177,9 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 	shapes.setup(weather, director, tier)
 	locals = WxLocals.new()
 	add_child(locals)
+	drips = WxDrips.new()
+	add_child(drips)
+	drips.setup(weather, tier)
 
 
 # --- building --------------------------------------------------------------------------------------------------
@@ -392,6 +395,11 @@ func _process(delta: float) -> void:
 	_post_step(delta)
 	shapes.step(cam, delta, _air_light)
 	locals.step(cam.global_position, delta)
+	var al := _air_light + Color(0.8, 0.85, 1.0) * WxState.flash * 0.8
+	drips.step(cam, delta, al)
+	if weather != null and weather.splash_on and absf(al.r - _splash_l.r) + absf(al.g - _splash_l.g) + absf(al.b - _splash_l.b) > 0.004:
+		_splash_l = al
+		weather.splash_mat.set_shader_parameter("air_light", al)
 	if _debug:
 		_dbg_t -= delta
 		if _dbg_t <= 0.0:
@@ -428,11 +436,6 @@ func _targets() -> void:
 	_dens.clear()
 	for p: String in POOLS:
 		_dens[p] = {"id": "", "dens": 0.0}
-	# the calm night's leaves under trees (no weather kind asks for them): fewer in snow, none in a gale (the flake pool's debris
-	# carries the leaves then), none indoors (_out)
-	var lf := WxState.forest * LEAF_DENS * (1.0 - 0.75 * WxState.snowfall) * (1.0 - smoothstep(0.5, 0.9, WxState.gale))
-	if lf > 0.02:
-		_dens["leaf"] = {"id": "leaf_fall", "dens": lf}
 	var sky_sum := 0.0
 	var ca := Vector3.ZERO
 	var cb := Vector3.ZERO
@@ -454,6 +457,11 @@ func _targets() -> void:
 	var hz := {"col": Vector3.ZERO, "d": 0.0, "low": 0.0, "streak": 0.0, "max": 0.0, "w": 0.0}
 	var fg := {"d": 0.0, "alb": Vector3.ZERO, "emit": Vector3.ZERO, "top": 0.0, "lumpy": 0.0, "scale": 0.0, "shapes": 0.0, "w": 0.0}
 	var alight := Vector3(AIR_NIGHT.r, AIR_NIGHT.g, AIR_NIGHT.b)
+	# after a rain the soaked land breathes: a low mist in the hollows and along the ground while it dries (24 Dec: a storm ended with its
+	# last drop). Gone when anything falls again; Low keeps clear air (the haze is the air pass's)
+	var after := smoothstep(0.3, 0.9, WxState.ground_wet) * (1.0 - smoothstep(0.05, 0.6, maxf(maxf(WxState.front_rain, WxState.wet), WxState.active)))
+	if after > 0.01 and LightingQuality.tier() > 0:
+		_haze_add(hz, KIND_HAZE["after_rain"], after)
 	for id: String in WxState.w:
 		var we := float(WxState.w[id])
 		if we < 0.01 or not Kinds.KINDS.has(id):
@@ -474,14 +482,7 @@ func _targets() -> void:
 				air_d = float(ka[1]) * we
 				air_s = float(ka[2]) * we
 		if KIND_HAZE.has(id):
-			var h: Dictionary = KIND_HAZE[id]
-			var hc: Color = h.col
-			hz.col = (hz.col as Vector3) + Vector3(hc.r, hc.g, hc.b) * we
-			hz.d = maxf(float(hz.d), float(h.d) * we)
-			hz.low = float(hz.low) + float(h.low) * we
-			hz.streak = float(hz.streak) + float(h.streak) * we
-			hz.max = maxf(float(hz.max), float(h.max))
-			hz.w = float(hz.w) + we
+			_haze_add(hz, KIND_HAZE[id], we)
 		if KIND_FOG.has(id):
 			var f: Dictionary = KIND_FOG[id]
 			var fa: Color = f.alb
@@ -582,6 +583,17 @@ func _targets() -> void:
 		_fog_t.shapes = 0.0
 	_air_light_t = Color(alight.x, alight.y, alight.z)
 	_wall_want = director.storm_wall() if director != null else {}       # (eased per frame in _sky_step)
+
+
+## One haze `h` (KIND_HAZE) of weight `we` into the sum `hz`.
+static func _haze_add(hz: Dictionary, h: Dictionary, we: float) -> void:
+	var hc: Color = h.col
+	hz.col = (hz.col as Vector3) + Vector3(hc.r, hc.g, hc.b) * we
+	hz.d = maxf(float(hz.d), float(h.d) * we)
+	hz.low = float(hz.low) + float(h.low) * we
+	hz.streak = float(hz.streak) + float(h.streak) * we
+	hz.max = maxf(float(hz.max), float(h.max))
+	hz.w = float(hz.w) + we
 
 
 # --- the near particles -----------------------------------------------------------------------------------------------
@@ -967,6 +979,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_key.global_position = at
 		shapes.warm(true, at)
 		locals.warm(true, at)
+		drips.warm(true, at)
 	else:
 		for p: String in POOLS:
 			var pl: Dictionary = _pools[p]
@@ -998,3 +1011,4 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_key.light_energy = 0.0
 		shapes.warm(false)
 		locals.warm(false)
+		drips.warm(false)

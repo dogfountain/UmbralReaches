@@ -193,6 +193,8 @@ func _active() -> bool:
 		return true
 	if WxState.get_w("starfall") >= 0.05 or WxState.get_w("ember_hail") >= 0.05:
 		return true
+	if _own_flash() > 0.0 or WxState.flash > 0.0:
+		return true
 	for sl in _slots:
 		if float(sl.t) >= 0.0:
 			return true
@@ -200,6 +202,26 @@ func _active() -> bool:
 		if float(m.t) >= 0.0 or bool(m.get("on", false)):
 			return true
 	return false
+
+
+## The light of a strike the Weather node drew itself (its far flash behind the Crowns, a scripted strike_near), 0 when none.
+func _own_flash() -> float:
+	return float(weather.own_flash) if weather != null else 0.0
+
+
+## The slow storm front's own bolt (weather.gd _thunder): 180 to 1400 m off, two in three in the half of the land in view, on the highest
+## of a few looks. (24 Dec: the front drew its own bolt and lit the ambient alone: no light from its side, none on the rain, the puddles
+## or the fog, no scar. A storm in the cycle now strikes as a thunderstorm does, only seldom.)
+func front_strike() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var cp := cam.global_position
+	var fwd := -cam.global_basis.z
+	var a := atan2(fwd.z, fwd.x) + rng.randf_range(-1.1, 1.1) if rng.randf() < 0.7 else rng.randf() * TAU
+	var q := Vector2(cp.x, cp.z) + Vector2(cos(a), sin(a)) * lerpf(180.0, 1400.0, pow(rng.randf(), 1.3))
+	var ob := RealmLayout.OUTER.grow(-8.0)
+	strike(_high_look(Vector2(clampf(q.x, ob.position.x, ob.end.x), clampf(q.y, ob.position.y, ob.end.y))), Color(0.85, 0.9, 1.4))
 
 
 # --- calling strikes ---------------------------------------------------------------------------------------------
@@ -273,7 +295,11 @@ func _pick(e: Dictionary, cp: Vector3, fwd: Vector3, bk: Dictionary) -> Vector3:
 	if player != null and float(e.s) > 0.5 and rng.randf() < 0.3 * float(bk.get("high", 0.3)) * WxState.strike_risk * 2.0 and _exposed(player):
 		_pend.append({"t": 1.4, "at": player.global_position, "told": false})
 		return Vector3.INF
-	# (the highest look on open ground; in the middle of a town, with none, the highest there is: it strikes and leaves nothing)
+	return _high_look(base)
+
+
+## The highest look near `base` on open ground; in the middle of a town, with none, the highest there is: it strikes and leaves nothing.
+func _high_look(base: Vector2) -> Vector3:
 	var best := Vector3.INF
 	var best_open := false
 	for i in HIGH_LOOKS:
@@ -541,6 +567,17 @@ func _animate(dt: float, cp: Vector3) -> void:
 		fdir = _sheet.dir
 		fcol = Color(0.72, 0.78, 1.0)
 	flash = maxf(flash, sf)
+	# a strike the Weather node drew itself: the same light on the air, the puddles, the clouds and the land
+	var of := _own_flash()
+	if of > 0.0:
+		var oat: Vector3 = weather.last_strike.get("at", cp + Vector3.FORWARD * 300.0)
+		if of > flash:
+			fdir = (Vector3(oat.x, maxf(oat.y, cp.y + 60.0), oat.z) - cp).normalized()
+			fcol = Color(0.72, 0.8, 1.05)
+		if of > side_f:
+			side_f = of
+			side = oat
+		flash = maxf(flash, of)
 	# a meteor's impact
 	if float(_flash_imp.t) >= 0.0:
 		_flash_imp.t = float(_flash_imp.t) + dt

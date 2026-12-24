@@ -161,7 +161,7 @@ func _run() -> void:
 					var px: Color = wx._splash_img.get_pixel(i, 0)
 					if Vector2(wx._splash_at.x + px.r - p.x, wx._splash_at.z + px.b - p.z).length() < 1.2:
 						near += 1
-						wet += 1 if px.g > -900.0 else 0
+						wet += 1 if px.g > -900.0 and px.g < fy + 1.0 else 0       # (24 Dec: the ones over him burst on the roof itself)
 				if near > 0 and wet == 0 and not wx._rain.emitting:
 					break
 				await _secs(0.5)
@@ -184,7 +184,7 @@ func _run() -> void:
 			sheltered += 1
 			if wx.shelter.catch_at(x, want, z) <= 0.5:
 				bad += 1
-		elif absf(px.g - 0.02 - want) > 0.05:
+		elif absf(px.g - 0.02 - want) > 0.05 and not (px.g > want and absf(px.g - 0.02 - float(wx.shelter.top_at(x, z))) < 0.05):      # (24 Dec: or on the roof, deck or paving that stands there)
 			bad += 1
 	check(bad == 0, "every splash point on the ground or under cover (%d off, %d under cover)" % [bad, sheltered])
 	var cam := get_viewport().get_camera_3d()
