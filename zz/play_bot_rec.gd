@@ -37,7 +37,7 @@ func clock() -> String:
 
 
 func note(kind: String, msg: String) -> void:
-	var line := "[%s] %-14s (%5.0f,%5.0f) %s" % [clock(), kind, pos.x, pos.z, msg]
+	var line := "[%s] %-14s (%5.0f,%5.0f, y %.1f) %s" % [clock(), kind, pos.x, pos.z, pos.y, msg]
 	lines.append(line)
 	if _log != null:
 		_log.store_line(line)
