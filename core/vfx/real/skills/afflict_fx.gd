@@ -47,6 +47,8 @@ static func burn_start(chest: Vector3, foe: Node3D = null) -> void:
 ## Every 0.5 s while the foe burns: a tongue of fire and embers off its body (no smoke: at night it was a black clump over the fire).
 static func burn_tick(chest: Vector3, foe: Node3D = null) -> void:
 	lick(chest, 1.0, foe)
+	if foe != null:                  # (a body on fire lit nothing round it after its first third of a second)
+		RealFx.light(chest, BURN, 1.3, 3.2 + 1.2 * _size(foe), 0.8, RealCurves.HOLD, {"pri": 0, "flicker": 0.35, "follow": foe, "renew": true})
 	RealFx.embers(chest, BURN, {"count": 0.08, "life": 1.3, "speed": Vector2(0.2, 0.9), "cone": 1.3, "lift": 1.6, "radius": 0.3 * _size(foe)})
 
 

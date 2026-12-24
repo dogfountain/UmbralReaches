@@ -17,6 +17,7 @@ extends Node
 ## the delayed calls (RealFx.later), and puts finished particle slots away.
 
 const Access := preload("res://ui/access.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const MOTION := preload("res://core/vfx/real/real_motion.gdshader")
 const SMOKE := preload("res://core/vfx/real/real_smoke.gdshader")
 const SPARK := preload("res://core/vfx/real/real_spark.gdshader")
@@ -48,6 +49,8 @@ const PROC_BASE := {
 	"swirl": 0.0, "swirl_freq": 0.8, "radius": 0.0, "ring": 0.0, "ring_out": 0.0, "flat_k": 0.0, "pull": 0.0,
 	"size": Vector2(0.2, 0.4), "grow": 1.0, "ground_y": -10000.0, "bounce": 0.0, "friction": 0.6, "life_var": 0.5, "spin": 1.0,
 }
+## How much of the night's wind takes each kind (real_motion.gdshader): all of it smoke and embers, a stone's chips none.
+const WIND_K := {Kind.SMOKE: 1.0, Kind.DUST: 0.7, Kind.SPARK: 0.5, Kind.EMBER: 1.0, Kind.DEBRIS: 0.0, Kind.STREAM: 0.6}
 const PROC_KIND := {
 	Kind.SMOKE: {"gravity": Vector3.ZERO, "drag": 1.4, "lift": 0.8, "swirl": 1.2, "size": Vector2(0.9, 1.8), "grow": 2.4,
 		"speed": Vector2(0.6, 2.2), "cone": 0.9, "radius": 0.3, "life_var": 0.35},
@@ -111,6 +114,7 @@ class LightAnim extends RefCounted:
 	var follow := 0                   # instance id of what it lights: it moves with it, and when that leaves the tree it fades out over GONE_FADE
 	var off := Vector3.ZERO
 	var gone := -1.0
+	var renew := false                # a play that asks for it again on the same node keeps this one burning
 
 class DecalAnim extends RefCounted:
 	var node: Decal
@@ -209,11 +213,13 @@ func build() -> void:
 		_cores.append(_make_quad("RealCore%d" % i, _core_mat))
 	_haze_mat = ShaderMaterial.new()
 	_haze_mat.shader = HAZE
+	_haze_mat.render_priority = -1            # it draws the SOLID scene again, bent: drawn after a flame, it wiped the flame out (a dark hole in the fire)
 	_haze_mat.set_shader_parameter("noise_tex", noise)
 	for i in HAZES:
 		_hazes.append(_make_quad("RealHaze%d" % i, _haze_mat))
 	_shock_mat = ShaderMaterial.new()
 	_shock_mat.shader = SHOCK
+	_shock_mat.render_priority = -1
 	for i in SHOCKS:
 		var mi := MeshInstance3D.new()
 		mi.name = "RealShock%d" % i
@@ -342,6 +348,7 @@ func play(kind: int, at: Vector3, life: float, ratio: float, proc: Dictionary, d
 	for key: String in proc:
 		pm.set_shader_parameter(key, proc[key])
 	pm.set_shader_parameter("centre", at)
+	pm.set_shader_parameter("wind_k", 0.0 if proc.has("pull") else float(WIND_K[kind]) * (1.0 - WxState.shelter))
 	for key: String in draw:
 		s.draw.set_shader_parameter(key, draw[key])
 	var p := s.node
@@ -496,8 +503,13 @@ func play_shock(at: Vector3, normal: Vector3, radius: float, life: float, streng
 ## A pooled OmniLight3D with an envelope. `hue` is an LDR colour; `shape` a RealCurves shape; `flicker` 0..1 of a fire's shake.
 ## `pri` as Vfx.light (0 spark, 1 default, 2 heavy, 3 the player's own). `negative` eats light (a void).
 func play_light(at: Vector3, hue: Color, energy: float, rng: float, life: float, shape: int, flicker: float, pri: int, negative: bool,
-		follow: Node3D = null) -> void:
+		follow: Node3D = null, renew := false) -> void:
 	build()
+	if renew and follow != null:
+		for a1 in _light_live:
+			if a1.renew and a1.follow == follow.get_instance_id():
+				a1.t = 0.0
+				return
 	var l: OmniLight3D = null
 	for n in _lights:
 		if not n.visible:
@@ -531,6 +543,7 @@ func play_light(at: Vector3, hue: Color, energy: float, rng: float, life: float,
 	a.pri = pri
 	a.born = _t
 	a.seed = randf() * 10.0
+	a.renew = renew
 	if follow != null:
 		a.follow = follow.get_instance_id()
 		a.off = at - follow.global_position

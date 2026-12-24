@@ -17,6 +17,9 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec3 warm : source_color = vec3(1.0, 0.52, 0.10);
 uniform vec3 smoke : source_color = vec3(0.24, 0.26, 0.32);
 uniform float strength = 0.30;
+global uniform vec2 wind_dir;
+global uniform float wind_strength;
+varying flat float v_lean;        // how far the wind carries the top across the card, seen from here
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	vec3 to_cam = INV_VIEW_MATRIX[3].xyz - centre;
@@ -24,6 +27,7 @@ void vertex() {
 	vec3 f = normalize(to_cam + vec3(0.0001, 0.0, 0.0));
 	vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), f));
 	vec3 world = centre + r * VERTEX.x + vec3(0.0, VERTEX.y, 0.0);
+	v_lean = clamp(dot(wind_dir, r.xz) * (0.04 + 0.4 * wind_strength), -0.24, 0.24);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -37,7 +41,7 @@ void fragment() {
 	float h = 1.0 - UV.y;                                   // 0 at the fire, 1 at the top
 	// the column widens as it rises and leans away down the wind, its curl slow
 	float wid = mix(0.07, 0.30, pow(h, 0.8));
-	float lean = (0.10 * h + 0.07 * sin(h * 4.2 + TIME * 0.11)) * 1.0;
+	float lean = v_lean * h + 0.05 * sin(h * 4.2 + TIME * 0.11);
 	float x = (UV.x - 0.5 - lean) / wid;                    // -1 .. 1 across the column
 	// past |x| 2.3 the bell below is under 0.001 whatever the noise does: the card's pixels out there add nothing and skip both
 	// noise stacks (perf regression, 21 Nov: ~a third of the card free)

@@ -747,6 +747,7 @@ static func _ensure_shared() -> void:
 	_heat_mesh.rings = 6
 	_heat_mat = ShaderMaterial.new()
 	_heat_mat.shader = HEAT_SHADER
+	_heat_mat.render_priority = -1                # (it draws the solid scene again: before the bolt's own fire, not over it)
 	_flare_mesh = QuadMesh.new()
 	_flare_mesh.size = Vector2(0.9, 0.9)
 	var fmat := ShaderMaterial.new()
