@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Violet bolt from the staff. Flies until it hits the world or a shade, then bursts.
 
 const Breakables := preload("res://core/world/reactive/breakables.gd")
+const Blows := preload("res://core/world/reactive/blows.gd")
 const BREAKS_AT := 1.6                 ## m of blast at which a bolt breaks the crates in it (a charged Lance, not a Rift Bolt)
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
@@ -311,7 +312,9 @@ func _physics_process(delta: float) -> void:
 		else:
 			explode(global_position)
 			return
+	var was := global_position
 	var hit := move_and_collide(direction * speed * delta)
+	Blows.crossing(was, global_position, 1.0 if heavy else (0.7 if empowered else 0.4))      # (into the fen: the water rings)
 	_push_hist()
 	if hit:
 		_hit_normal = hit.get_normal()

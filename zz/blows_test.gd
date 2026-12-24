@@ -125,6 +125,23 @@ func _field() -> void:
 	for s in 16:
 		any = any or (r.sim.prm[s] as Vector4).y > 0.0
 	_check("a blow on a tower's top leaves the meadow alone", not any)
+	# what falls into water leaves a ring there, what flies over it does not
+	RL._water.resize(RL.GNX * RL.GNZ)             # (the sheet's cells are laid with the land: here, everywhere the ground is low enough)
+	RL._water.fill(1)
+	var wet := Vector3.INF
+	for x in range(-560, 560, 7):
+		for z in range(-240, 580, 7):
+			if wet == Vector3.INF and RL.in_water(x, z) and RL.in_water(x + 0.4, z):
+				wet = Vector3(x, RL.water_y_at(x, z), z)
+	Blows.drops.clear()
+	Blows.crossing(wet + Vector3(0, 0.6, 0), wet + Vector3(0.2, 0.2, 0), 1.0)
+	_check("a bolt over the water leaves it alone", Blows.drops.is_empty())
+	Blows.crossing(wet + Vector3(0, 0.3, 0), wet + Vector3(0.2, -0.2, 0), 1.0)
+	_check("one that falls into it is seen where it crossed (%s %s)" % [wet, Blows.drops], Blows.drops.size() == 1 and absf(Blows.drops[0].x - wet.x - 0.12) < 0.02)
+	var rung: int = r.rings.added
+	r.call("_blows", 0.0167, wet + Vector3(0, 2, 5))
+	_check("and the water rings there, once", r.rings.added == rung + 1 and Blows.drops.is_empty())
+	RL._water.clear()
 	r.queue_free()
 	await get_tree().process_frame
 

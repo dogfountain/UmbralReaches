@@ -360,6 +360,13 @@ func _blows(dt: float, cp: Vector3) -> void:
 		sim.seg[slot] = Vector4(p.x, p.z, p.x, p.z)
 		sim.prm[slot] = Vector4(minf(0.7 + Blows.SPEED * Blows.age[i], Blows.reach[i]), k, 0.6 * k, 0.75 * k)
 		_blow_on[i] = 1
+	if not Blows.drops.is_empty():
+		for d in Blows.drops:                         # what flew into the water
+			if (d.x - cp.x) * (d.x - cp.x) + (d.y - cp.z) * (d.y - cp.z) < ReactiveQuality.REACH * ReactiveQuality.REACH:
+				rings.add(d.x, d.y, 0.03 + 0.05 * d.z)
+				for j in 1 + roundi(3.0 * d.z):
+					prints.puff(Vector3(d.x + randf_range(-0.15, 0.15), RL.water_y_at(d.x, d.y), d.y + randf_range(-0.15, 0.15)), 4, 0.24 + 0.22 * d.z, 0.55)
+		Blows.drops.clear()
 	if Blows.count == _blow_seen:
 		return
 	for n in mini(Blows.count - _blow_seen, Blows.N):
