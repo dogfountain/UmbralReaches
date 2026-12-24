@@ -230,7 +230,7 @@ static func _things(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			K.multi(host, "Racks", W, kind, ts, 260.0, K.RACK_SIDES)
 		else:
 			K.many(host, kind + "s", W, kind, ts, 200.0)
-		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES"), ts)
+		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES") + (K.MORE_BOXES.get(kind, []) as Array), ts)
 
 
 ## `-- --no-scale-pilot`: the hall and the three derricks at their old size and places.

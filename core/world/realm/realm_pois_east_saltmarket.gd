@@ -125,7 +125,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) ->
 			K.multi(host, "Racks", W, kind, ts, 200.0, K.RACK_SIDES)
 		else:
 			K.many(host, kind + "s", W, kind, ts, 200.0)
-		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES"), ts)
+		K.cols(host, kind + "Body", _tbl(kind.to_upper() + "_BOXES") + (K.MORE_BOXES.get(kind, []) as Array), ts)
 	# the marker by the way in from the main road, facing it, and the yard's slate on a lectern by the fire
 	var mk := Transform3D(Basis.IDENTITY, _at(space, Vector2(c.x + 1.0, c.z - 15.0)))
 	K.carrier(host, "lore_waystone", mk)
