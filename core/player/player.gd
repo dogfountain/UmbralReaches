@@ -337,7 +337,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _interact_pressed() -> void:
 	if _hollowing:
 		return                                             # (the collapse: he kindled, bought, talked and mounted through it)
-	if riding != null and (_interact_target == null or _interact_target == riding):
+	if riding != null:
 		mount.get_down(true)                               # on horseback [interact] gets down, whatever the sensor found
 	elif not (_interact_target == null and _grapple != null and _grapple.try_fire()):
 		interaction._try_interact()                        # nothing to use here: the Tether line bites a marked anchor
