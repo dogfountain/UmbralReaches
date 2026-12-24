@@ -181,7 +181,7 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var a: float = CRACKS[k]
 		var q := c + Vector2(cos(a), sin(a)) * maxf(rng.randf_range(7.0, 11.0), 9.5)
 		_crack(seams, space, q, a + PI * 0.5, rng)
-		var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 8, "life": 2.2, "speed": Vector2(0.6, 1.8), "size": 0.045, "gravity": -0.8, "radius": 0.4, "spread": 25.0, "turbulence": true})
+		var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 8, "life": 2.2, "speed": Vector2(0.6, 1.8), "size": 0.045, "gravity": 0.8, "radius": 0.4, "spread": 25.0, "turbulence": true})
 		if spit:
 			spit.name = "CrackEmbers%d" % k
 			spit.visibility_range_end = 110.0

@@ -444,7 +444,7 @@ func _forge_fire(top: Vector3) -> Node3D:
 		f.position = Vector3(0.0, 0.33, 0.0)
 		f.rotation.y = float(i) * PI * 0.5 + 0.35
 		root.add_child(f)
-	var em := Vfx.emitter(Color(1.0, 0.5, 0.14), {"count": 6, "life": 1.6, "speed": Vector2(0.3, 0.7), "size": 0.03, "gravity": -0.4, "radius": 0.18, "additive": true, "spread": 20.0})
+	var em := Vfx.emitter(Color(1.0, 0.5, 0.14), {"count": 6, "life": 1.6, "speed": Vector2(0.3, 0.7), "size": 0.03, "gravity": 0.4, "radius": 0.18, "additive": true, "spread": 20.0})
 	if em != null:
 		em.name = "Sparks"
 		em.visibility_range_end = 60.0

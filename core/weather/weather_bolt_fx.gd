@@ -1,14 +1,14 @@
 extends RefCounted
 ## The lightning system's impact bursts and flash patterns (split out of weather_bolts.gd). Static; load by path.
 
-## the impact's bursts (Vfx pools an emitter per colour and options: these exact ones are built under the loading cover)
-const FIREBALL := {"count": 46, "life": 1.1, "speed": Vector2(5.0, 18.0), "size": 0.9, "gravity": -5.0, "spread": 75.0, "damping": 1.8}
-const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": 9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
-const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": 9.5, "spread": 60.0, "damping": 0.3, "additive": false}
-const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": -1.1, "spread": 22.0, "damping": 0.7, "additive": false}
-const CORE := {"count": 8, "life": 0.55, "speed": Vector2(0.5, 3.0), "size": 3.2, "gravity": -3.0, "spread": 180.0, "damping": 2.0, "scale_var": 0.4}
+## the impact's bursts, gravity + up as Vfx has it (signed the other way, the splinters fell into the sky and the smoke sank) (Vfx pools an emitter per colour and options: these exact ones are built under the loading cover)
+const FIREBALL := {"count": 46, "life": 1.1, "speed": Vector2(5.0, 18.0), "size": 0.9, "gravity": 5.0, "spread": 75.0, "damping": 1.8}
+const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": -9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
+const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": -9.5, "spread": 60.0, "damping": 0.3, "additive": false}
+const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": 1.1, "spread": 22.0, "damping": 0.7, "additive": false}
+const CORE := {"count": 8, "life": 0.55, "speed": Vector2(0.5, 3.0), "size": 3.2, "gravity": 3.0, "spread": 180.0, "damping": 2.0, "scale_var": 0.4}
 const COL_CORE := Color(3.2, 2.2, 1.2)
-const BOMB := {"count": 26, "life": 0.9, "speed": Vector2(3.0, 9.0), "size": 0.12, "gravity": 7.0, "spread": 70.0, "damping": 0.6, "trail": 0.2}
+const BOMB := {"count": 26, "life": 0.9, "speed": Vector2(3.0, 9.0), "size": 0.12, "gravity": -7.0, "spread": 70.0, "damping": 0.6, "trail": 0.2}
 const COL_FIRE := Color(2.6, 1.25, 0.45)
 const COL_FRAG := Color(2.4, 0.9, 0.25)
 const COL_DEBRIS := Color(0.12, 0.1, 0.08, 1.0)

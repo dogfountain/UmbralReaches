@@ -148,7 +148,7 @@ func _vent(host: Node3D) -> void:
 	var at := _v3(lf.get("vent"))
 	if at == Vector3.INF:
 		return
-	var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 26, "life": 2.0, "speed": Vector2(0.6, 2.2), "size": 0.06, "gravity": -0.8, "radius": 0.8, "spread": 25.0, "turbulence": true})
+	var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 26, "life": 2.0, "speed": Vector2(0.6, 2.2), "size": 0.06, "gravity": 0.8, "radius": 0.8, "spread": 25.0, "turbulence": true})
 	if spit:
 		spit.name = "VentEmbers"
 		host.add_child(spit)

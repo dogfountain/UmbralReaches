@@ -209,7 +209,7 @@ func _boil(p: Vector3) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	pool.global_position = Vector3(p.x, _y + 0.13, p.z)      # (over the sheet's highest swell, lava.gdshader `swell` 0.11: it sank under it a fifth of the time)
-	var spit := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 40, "life": 1.2, "speed": Vector2(1.5, 4.0), "size": 0.09, "gravity": 6.0, "radius": 1.6, "spread": 30.0})
+	var spit := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 40, "life": 1.2, "speed": Vector2(1.5, 4.0), "size": 0.09, "gravity": -6.0, "radius": 1.6, "spread": 30.0})
 	if spit:
 		add_child(spit)
 		spit.global_position = Vector3(p.x, _y + 0.1, p.z)
@@ -220,7 +220,7 @@ func _boil(p: Vector3) -> void:
 ## A second, denser ember field low over the river near both banks (the rift reads hotter).
 func _bank_embers() -> void:
 	for side: float in [-1.0, 1.0]:
-		var e := Vfx.emitter(Color(1.7, 0.5, 0.1), {"count": 140, "life": 4.0, "speed": Vector2(0.5, 1.8), "size": 0.045, "gravity": -0.4, "radius": 1.0, "turbulence": true, "explosive": 0.0})
+		var e := Vfx.emitter(Color(1.7, 0.5, 0.1), {"count": 140, "life": 4.0, "speed": Vector2(0.5, 1.8), "size": 0.045, "gravity": 0.3, "radius": 1.0, "turbulence": true, "explosive": 0.0})
 		if e == null:
 			continue
 		e.name = "BankEmbers"
@@ -546,7 +546,7 @@ static func _bank_field(solid: PackedByteArray, w: int, h: int) -> PackedByteArr
 
 
 func _embers() -> void:
-	var e := Vfx.emitter(Color(1.6, 0.55, 0.12), {"count": 220, "life": 5.0, "speed": Vector2(0.4, 1.4), "size": 0.05, "gravity": -0.25, "radius": 1.0, "turbulence": true, "explosive": 0.0})
+	var e := Vfx.emitter(Color(1.6, 0.55, 0.12), {"count": 220, "life": 5.0, "speed": Vector2(0.4, 1.4), "size": 0.05, "gravity": 0.2, "radius": 1.0, "turbulence": true, "explosive": 0.0})
 	if e == null:
 		return
 	e.name = "Embers"
@@ -767,13 +767,13 @@ func _fall(top: Vector3, out: Vector3, _height: float) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	pool.global_position = foot
-	var splash := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 60, "life": 0.9, "speed": Vector2(1.0, 3.5), "size": 0.08, "gravity": 6.0, "radius": 1.2, "spread": 50.0})
+	var splash := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 60, "life": 0.9, "speed": Vector2(1.0, 3.5), "size": 0.08, "gravity": -6.0, "radius": 1.2, "spread": 50.0})
 	if splash:
 		add_child(splash)
 		splash.global_position = foot
 		splash.emitting = true
 	# the vent it wells out of
-	var vent := Vfx.emitter(Color(1.6, 0.5, 0.1), {"count": 24, "life": 2.2, "speed": Vector2(0.3, 1.0), "size": 0.05, "gravity": -0.4, "radius": 0.8, "turbulence": true})
+	var vent := Vfx.emitter(Color(1.6, 0.5, 0.1), {"count": 24, "life": 2.2, "speed": Vector2(0.3, 1.0), "size": 0.05, "gravity": 0.4, "radius": 0.8, "turbulence": true})
 	if vent:
 		add_child(vent)
 		vent.global_position = path[0] + Vector3.UP * 0.1

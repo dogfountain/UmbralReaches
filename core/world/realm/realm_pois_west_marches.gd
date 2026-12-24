@@ -450,7 +450,7 @@ static func chimney(d: Dictionary) -> Vector3:
 static func _smoke(host: Node3D, id: String, at: Vector3, b: Basis, d: Dictionary, s: float) -> void:
 	if int(d.get("glow", 0)) <= 0:
 		return
-	var em := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 12, "life": 5.0, "speed": Vector2(0.3, 0.6), "size": 0.7 * s, "gravity": -0.12, "radius": 0.12 * s, "additive": false, "spread": 12.0})
+	var em := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 12, "life": 5.0, "speed": Vector2(0.3, 0.6), "size": 0.9 * s, "gravity": 0.12, "radius": 0.12 * s, "additive": false, "spread": 12.0})
 	if em == null:
 		return
 	em.name = "ChimneySmoke"
@@ -707,7 +707,7 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var pm := PropModels.new()
 	var si: float = sc.inn
 	var pf := Pilot.prop()
-	pm.add("inn_sign.glb", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * pf), inn + Vector3(-2.7, 3.3, 4.52) * si))       # the Grey Heron's sign, on a bracket off the wall
+	load("res://core/world/realm/inn_sign.gd").hang(host, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * pf), inn + Vector3(-2.7, 3.3, 4.52) * si))       # the Grey Heron's sign, on a bracket off the wall
 	_clutter(k, pm, "inn", inn + Vector3(0.0, fl.inn, 0.0), rng, 6)
 	var sm: Vector3 = ats.smithy
 	var ss: float = sc.smithy
