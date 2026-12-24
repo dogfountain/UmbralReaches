@@ -121,6 +121,9 @@ var _think_cd := 0.0
 var _state_t := 0.0
 var _knock := Vector3.ZERO
 var _pushed := Vector3.ZERO  ## the part of its velocity a blow gave it: its legs walk the rest
+var _thrown_at := -100000    ## ms: a blow was carrying it, as a throw does (enemy_slam.gd)
+var _lip_at := Vector3.ZERO  ## the last floor it stood on while it was
+var _fell_from := -INF       ## the height a thrown body fell from (-INF: not falling)
 var _slam_until := 0         ## ms: thrown into a wall or another foe just now (enemy_slam.gd)
 var _flash := 0.0
 var _wish := Vector3.ZERO
@@ -991,9 +994,13 @@ func _physics_process(delta: float) -> void:
 		_resolve_strike()
 	if is_instance_valid(_danger) and _face:
 		_danger.rotation.y = _face.rotation.y
+	if _off_floor > 0.0:
+		EnemySlam.fall(self)
+		if _state == DEAD:
+			return
 	_off_floor = 0.0 if is_on_floor() else _off_floor + delta
 	# out of the world, or down in the lava: back to its post. (One that ran or leapt downhill after you walks home by its leash.)
-	if home != Vector3.ZERO and global_position.y < home.y - 8.0 and ((_off_floor > 1.0 and not _ballistic) or EnemyWay.in_lava(global_position)):
+	if home != Vector3.ZERO and global_position.y < home.y - 8.0 and ((_off_floor > (1.0 if _fell_from == -INF else 4.0) and not _ballistic) or EnemyWay.in_lava(global_position)):
 		global_position = home + Vector3(0.0, 0.1, 0.0)
 		velocity = Vector3.ZERO
 		_ballistic = false

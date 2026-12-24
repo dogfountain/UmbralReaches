@@ -1,12 +1,14 @@
 extends RefCounted
 ## A body thrown hard does not just stop. It breaks its back on the wall, the tree or the cart behind it and reels, and into another foe it
 ## carries the blow on, so a pack can be thrown at itself. The harder it flies the more it tells; light pushes never do. Great ones neither
-## fly nor pass it on. Thrown across a cooking fire or a lit brazier it takes light. Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
+## fly nor pass it on. Thrown across a cooking fire or a lit brazier it takes light. Thrown off a height it is hurt by the drop, and in the
+## rift's lava it is gone (it went back to its post, whole). Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
 
 const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const EnemyWay := preload("res://core/enemy/enemy_way.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
 const HARD_V := 6.2                   ## m/s at which it reels outright
@@ -15,6 +17,10 @@ const REACH := 0.95                   ## m between two bodies' middles that is a
 const FIRE_R := 1.0                   ## m from a fire's middle that is through its flames
 const FIRE_S := 3.0                   ## s it burns after
 const AGAIN := 0.45                   ## s between two of these for one body
+const THROWN_MS := 900                ## ms after a blow last carried it that leaving the floor is still the throw's doing
+const FALL_H := 2.5                   ## m it drops unhurt
+const FALL_ALL := 8.0                 ## and this many more take all it has
+const FALL_NAMED := 0.35              ## the most a drop or the lava takes of a named one's whole health
 
 static var fires: Array[Vector3] = []          ## the camps' cooking fires (camp_dress.gd fills it as it lays them; the Realm's release empties it)
 
@@ -23,7 +29,12 @@ static var fires: Array[Vector3] = []          ## the camps' cooking fires (camp
 static func tick(e: Enemy) -> void:
 	var v := e._pushed
 	var speed := v.length()
-	if e.boss or speed * speed < MIN_SQ or Time.get_ticks_msec() < e._slam_until:
+	if e.boss or speed * speed < MIN_SQ:
+		return
+	e._thrown_at = Time.get_ticks_msec()
+	if e.is_on_floor():
+		e._lip_at = e.global_position - v / speed * 0.8       # (a step in from where it is: its feet are half over the edge already)
+	if e._thrown_at < e._slam_until:
 		return
 	var dir := v / speed
 	for i in e.get_slide_collision_count():
@@ -42,6 +53,37 @@ static func tick(e: Enemy) -> void:
 	if speed >= BODY_V:
 		_fire(e, dir)
 		_body(e, dir, speed)
+
+
+## Asked each tick it is off the floor and on the one it lands: a body a throw took over an edge. Its own leaps, and the walk home down
+## a bank, are not falls.
+static func fall(e: Enemy) -> void:
+	if e._fell_from == -INF:
+		if e.boss or e._ballistic or not e.is_alive() or Time.get_ticks_msec() - e._thrown_at > THROWN_MS:
+			return
+		e._fell_from = e.global_position.y
+	e._fell_from = maxf(e._fell_from, e.global_position.y)
+	var named := e.rank() != "normal"
+	if EnemyWay.in_lava(e.global_position):
+		e._fell_from = -INF
+		var at := Vector3(e.global_position.x, RealmLayout.LAVA_Y + 0.2, e.global_position.z)
+		Vfx.burst(at, Color(1.0, 0.45, 0.12), {"count": 40, "life": 1.1, "speed": Vector2(3.0, 9.0), "size": 0.07, "gravity": -9.0, "dir": Vector3.UP})
+		EnemyAudio.hit("wood", at, 5.0, 2.0)
+		e.set_meta(&"loot_at", e._lip_at)       # what it carried lies where it went over
+		e.take_hit(e.max_hp * (FALL_NAMED if named else 40.0), null)
+		return
+	if not e.is_on_floor():
+		return
+	var h := e._fell_from - e.global_position.y
+	e._fell_from = -INF
+	if h < FALL_H:
+		return
+	var part := (h - FALL_H) / FALL_ALL
+	EnemyAudio.hit("flesh", e.global_position, minf(h, 8.0), 1.0)
+	ImpactFeel.grit("stone", e.global_position + Vector3.UP * 0.1, 4.0, Vector3.ZERO)
+	e.take_hit(maxf(float(e.max_hp) * (minf(part, FALL_NAMED) if named else part), 0.5), null)
+	if e.is_alive():
+		_feel(e, Vector3.DOWN, HARD_V)
 
 
 ## Through the flames: it burns, and the coals fly up behind it.
