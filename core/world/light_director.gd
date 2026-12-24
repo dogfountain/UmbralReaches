@@ -65,6 +65,7 @@ var _stats := Vector3i.ZERO                 ## governed, budgeted in range, cut
 var _no_fire := "--no-fire-shadow" in OS.get_cmdline_user_args()   ## A/B
 const BOUNCE_COLOR := Color(1.0, 0.6, 0.3)  ## 24 Nov: what a fire's light turns to after a bounce off stone and earth (warm amber)
 const BOUNCE_MIX := 0.5
+const BOUNCE_FAR := 26.0                    ## m: the widest wash (a great brazier's; the Drowned Tower's window asked for 40)
 const BOUNCE_EASE := 1.1                    ## per second a bounce light's weight moves (0.9 s in or out)
 const FIRE_SHADOW_OUT := 2.2                ## 1/s: the fire shadow's exponential ease in and out (24 Nov: was a linear 2.5/s, a visible pop)
 const FIRE_SHADOW_MAX := 0.85
@@ -455,6 +456,10 @@ func _build_bounce() -> void:
 static func _is_bounce_src(l: Light3D) -> bool:
 	if _is_fire(l):
 		return true
+	# (24 Dec: a warm one. The crags' and the Moonbridge's cold fills, 44 m wide, and an unkindled lamp's blue glint are of these classes
+	# too: near one, a pinkish wash of up to 100 m came up over the land with nothing burning)
+	if l.light_color.r <= l.light_color.b * 1.25:
+		return false
 	var kind: StringName = l.get_meta(&"light_class", &"")
 	return kind == &"hero_fill" or kind == &"lamp"
 
@@ -510,7 +515,7 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 	var m := LightPolicy.illum(&"bounce")
 	# (24 Dec) a room's bounce stays about the size of the room: shadowless, 9 m and more of it lay on the road outside, through the walls
 	var room := Interiors.span(src.global_position)
-	l.omni_range = maxf(r * m.y, 9.0) if room <= 0.0 else clampf(room * 1.5, 4.0, 9.0)
+	l.omni_range = clampf(r * m.y, 9.0, BOUNCE_FAR) if room <= 0.0 else clampf(room * 1.5, 4.0, 9.0)
 	_bpos[i] = src.global_position
 	l.global_position = _bounce_at(src.global_position)
 	l.visible = true
