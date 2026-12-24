@@ -371,7 +371,7 @@ func _stair(root: Node, i: int, p: Vector2, top: Vector2, rng: RandomNumberGener
 		for q: Vector2 in [Vector2(3.5, 3.5), Vector2(-3.5, 3.5), Vector2(3.5, -3.5), Vector2(-3.5, -3.5), Vector2(3.5, 0.0), Vector2(-3.5, 0.0), Vector2(0.0, 3.5), Vector2(0.0, -3.5)]:
 			var qq := Vector3(pc.x, 0.0, pc.z) + s3 * q.x + d3 * q.y
 			plo = minf(plo, WK.h(qq.x, qq.z) - 0.4)      # the platform's footing reaches the lowest ground under it (grounding check: it hung 5 m over a drop)
-		k.kit.box("stone_big", Vector3(pc.x, (plo + yt) * 0.5, pc.z), Vector3(7.0, yt - plo, 7.0), b, true, 0.9)
+		k.kit.box("stone_big", Vector3(pc.x, (plo + yt) * 0.5 + 0.01, pc.z), Vector3(7.0, yt - plo, 7.0), b, true, 0.9)      # (24 Dec, flicker: a cm over the stair's top tread, which runs in under it)
 		for sgn: float in [-1.0, 1.0]:
 			k.kit.box("stone_big", t3 + d3 * 6.0 + s3 * (sgn * 2.2) + Vector3.UP * 0.3, Vector3(2.4, 0.8, 0.3), b, true, 0.85)
 		k.kit.box("stone_big", t3 + d3 * 5.2 + Vector3.UP * 0.1, Vector3(2.2, 0.5, 0.8), b, true, 0.9)

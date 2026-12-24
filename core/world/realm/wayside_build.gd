@@ -280,6 +280,7 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			for q: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				var w := kc + kbas * Vector3(q.x * float(e.half), 0.0, q.y * float(e.half))
 				ky = maxf(ky, L.g(w.x, w.z))
+			ky += 0.02                  # (24 Dec, flicker: laid level with the ground its paving's flags shimmered through the turf)
 			# a floor within a hand of the water's sheet flickers through it: a step above it, or well under
 			var wl := Land.water_y_at(kc.x, kc.z)
 			if Land.water_cell(kc.x, kc.z) and ky > wl - 0.25 and ky < wl + 0.15:
