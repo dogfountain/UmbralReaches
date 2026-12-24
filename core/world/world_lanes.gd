@@ -157,6 +157,32 @@ static func site_at(p: Vector2, margin := 0.0) -> Dictionary:
 	return {}
 
 
+## The ground a flight's cut leaves at p, where the land now stands at `h` (TerrainStamp cuts a flight 0.35 under its floor and eases that out
+## over its FALLOFF; a hard flight's cut ends at its walls): for what is built before the stamp and must stand on the ground after it.
+static func ground_by_flights(p: Vector2, h: float) -> float:
+	_index_sites()
+	var ids: Variant = _site_cells.get(Vector2i(floori(p.x / _SITE_CELL), floori(p.y / _SITE_CELL)))
+	if ids == null:
+		return h
+	var low := h
+	for i: int in ids as PackedInt32Array:
+		var s: Dictionary = sites[i]
+		if not s.has("seg") or end_cap(s, p) < 0:
+			continue
+		var fy := site_floor(s, p, TerrainStamp.FALLOFF)
+		if is_nan(fy) or fy - 0.35 >= h:
+			continue
+		var a2 := Vector2((s.seg[0] as Vector3).x, (s.seg[0] as Vector3).z)
+		var b2 := Vector2((s.seg[1] as Vector3).x, (s.seg[1] as Vector3).z)
+		var out := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a2, b2)) - float(s.seg[2]) - 0.6
+		if out > 0.0 and s.get("hard", false):
+			continue
+		# (half a step of the land's 3.3 m grid nearer than it is: the cut reaches to the next grid point)
+		var t := 1.0 - clampf((out - 1.6) / TerrainStamp.FALLOFF, 0.0, 1.0)
+		low = minf(low, lerpf(h, fy - 0.35, t * t * (3.0 - 2.0 * t)))
+	return low
+
+
 ## site_at's index: the sites whose rect grown by _SITE_REACH meets each _SITE_CELL square, in list order (a scan
 ## of every site was a few thousand checks a call, and the build makes tens of thousands of calls). `sites` only
 ## ever grows or is cleared: new ones are added as they come; a list that shrank or starts with another site

@@ -54,6 +54,8 @@ static func rubble_pieces(rng: RandomNumberGenerator, c: Vector3, r: float, n: i
 		var st := WorldLanes.site_at(Vector2(p.x, p.z), TerrainStamp.FALLOFF)
 		if not st.is_empty() and not st.has("seg"):
 			low = minf(low, float(st.cut_y))
+		# (24 Dec: two stones of the henge gate's heap hung 0.8 and 1.6 m over the bank the henge's stair cuts) and so does a flight's cut
+		low = WorldLanes.ground_by_flights(Vector2(p.x, p.z), low)
 		p.y = minf(p.y, low + sz.y * 0.3)
 		out.append([p, sz, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3)), rng.randf_range(0.7, 1.0)])
 	return out
