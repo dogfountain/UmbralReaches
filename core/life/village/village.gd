@@ -358,7 +358,7 @@ func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Arr
 		if id == "ione":                             # the seat across her fire, for whoever comes to it (iorweth_6)
 			var s2 := Vector3(f.x + 0.15, 0.0, f.z - 1.9)
 			s2.y = Props.ground(space, s2.x, s2.z)
-			Props.log_seat(self, Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.1), s2))
+			Props.log_seat(self, space, Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.1), s2))
 			node_xz["ione_seat2"] = Vector2(s2.x, s2.z)
 			edges.append(["ione_w1", "ione_seat2"])
 		if camp.has("block"):

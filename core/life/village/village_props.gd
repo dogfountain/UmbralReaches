@@ -125,13 +125,21 @@ static func _low_solid(h: Node3D, at: Transform3D, size: Vector3) -> void:
 
 
 ## The fire ring and the log beside it, as every camp has them.
-static func _fire_and_log(h: Node3D, fire: Transform3D, log_at: Transform3D) -> void:
+static func _fire_and_log(h: Node3D, space: PhysicsDirectSpaceState3D, fire: Transform3D, log_at: Transform3D) -> void:
 	_glb(h, "camp_firepit.glb", fire)
 	_low_solid(h, fire, Vector3(1.1, 0.28, 1.1))
-	log_seat(h, log_at)
+	log_seat(h, space, log_at)
 
 
-static func log_seat(h: Node3D, at: Transform3D) -> void:
+## `at` (standing on the ground) leaned to the slope `r` metres round it: level, a long thing's downhill end hung in the air.
+static func lying(space: PhysicsDirectSpaceState3D, at: Transform3D, r: float) -> Transform3D:
+	var o := at.origin
+	var up := Vector3(ground(space, o.x - r, o.z) - ground(space, o.x + r, o.z), r * 2.0, ground(space, o.x, o.z - r) - ground(space, o.x, o.z + r)).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)) * at.basis, o)
+
+
+static func log_seat(h: Node3D, space: PhysicsDirectSpaceState3D, level: Transform3D) -> void:
+	var at := lying(space, level, 0.6)
 	_glb(h, "log_seat.glb", at)
 	_low_solid(h, at.translated_local(Vector3(0.05, 0.0, 0.0)), Vector3(0.52, 0.28, 1.5))
 
@@ -267,7 +275,7 @@ static func hermit(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2) -
 	# fire pit: a ring of stones, crossed logs (camp_firepit.glb), embers
 	var seat := f + Vector3(1.5, 0, 0.3)                       # the log, east of the fire
 	seat.y = ground(space, seat.x, seat.z)
-	_fire_and_log(h, Transform3D(Basis.IDENTITY, f), Transform3D(Basis(Vector3.UP, 0.15), seat))
+	_fire_and_log(h, space, Transform3D(Basis.IDENTITY, f), Transform3D(Basis(Vector3.UP, 0.15), seat))
 	k.box("lore_ember", f + Vector3.UP * 0.04, Vector3(0.4, 0.04, 0.4), Basis(Vector3.UP, 0.3), false, 0.7)
 	k.box("lore_char", f + Vector3.UP * 0.02, Vector3(0.7, 0.03, 0.7), Basis(Vector3.UP, 0.8), false, 0.5)
 	# lean-to: two forked posts, a ridge pole, branches and a hide
@@ -359,7 +367,7 @@ static func outpost(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2, 
 	var f := Vector3(c.x, ground(space, c.x, c.y), c.y)
 	var seat := f + Vector3(1.5, 0, 0.3)
 	seat.y = ground(space, seat.x, seat.z)
-	_fire_and_log(h, Transform3D(Basis(Vector3.UP, 0.2), f), Transform3D(Basis(Vector3.UP, 0.15), seat))
+	_fire_and_log(h, space, Transform3D(Basis(Vector3.UP, 0.2), f), Transform3D(Basis(Vector3.UP, 0.15), seat))
 	k.box("lore_ember", f + Vector3.UP * 0.04, Vector3(0.38, 0.04, 0.38), Basis(Vector3.UP, 0.3), false, 0.7)
 	k.box("lore_char", f + Vector3.UP * 0.02, Vector3(0.7, 0.03, 0.7), Basis(Vector3.UP, 0.8), false, 0.5)
 	# a lantern on a stake behind the fire (unlit glass at the Lanternless Moor)
