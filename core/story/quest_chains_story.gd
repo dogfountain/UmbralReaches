@@ -280,7 +280,7 @@ const PICKUPS := {
 		"say": "The tower's flame is the tallest light on the whole road. You draw a coal and Isolde, from the stair above, says: 'Take it home. Tell them the east end is lit.'"},
 	"lr_last": {"quest": "lamp_road", "step": 9, "near": Vector2(-2.5, 18.5), "kind": "place", "name": "the lamp-post at the forty-first stone", "verb": "Light", "conv": "story_lamp",
 		"say": "The lamp-post at the forty-first stone."},
-	"nr_page": {"quest": "name_on_roll", "step": 2, "near": Vector2(-41.0, 163.0), "kind": "page", "name": "a page of the roll", "verb": "Take",
+	"nr_page": {"quest": "name_on_roll", "step": 2, "near": Vector2(-42.4, 173.2), "camp": "agathe", "kind": "page", "name": "a page of the roll", "verb": "Take",
 		"say": "Agathe unpins the page from a board of hundreds and hands it over with both hands, like a plate. THE NINTH COMPANY, LATE. A column of names, thirty-three, with a hand-count in the margin. Eleven have been crossed out. Fifteen more have a mark that is not a cross but a small open door."},
 	"nr_roll": {"quest": "name_on_roll", "step": 5, "near": Vector2(99.1, -96.9), "by": "lore:br_tally_4", "off": Vector2(0.0, 1.5), "kind": "place", "name": "the Tally post", "verb": "Write on", "conv": "story_roll",
 		"say": "The Tally post."},
