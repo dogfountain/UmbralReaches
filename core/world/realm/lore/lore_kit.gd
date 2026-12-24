@@ -140,6 +140,14 @@ static func ensure_mats() -> void:
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_texture = load(T + "dwarf_cloth_albedo.png")
 	cloth.vertex_color_use_as_albedo = true
+	# (24 Dec: the set's weave and its roughness were never assigned: banners, bedding and sacks were smooth painted sheets)
+	cloth.normal_enabled = true
+	cloth.normal_texture = load(T + "dwarf_cloth_normal.png")
+	cloth.normal_scale = 0.8
+	cloth.roughness_texture = load(T + "dwarf_cloth_rough.png")
+	cloth.ao_enabled = true
+	cloth.ao_texture = load(T + "dwarf_cloth_ao.png")
+	cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	cloth.roughness = 0.95
 	cloth.uv1_triplanar = true
 	cloth.uv1_world_triplanar = true
