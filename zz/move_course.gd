@@ -36,6 +36,7 @@ extends Node3D
 ##   vaultdrop  a wall with a 2.2 m drop behind it: over, and down at a fall's pace
 ##   camwall    back to a wall, looking up: the lens stays on his side of it
 ##   thinwall   a plank wall with a room behind it, its floor 0.9 / 1.9 / 3.2 m up: jumped at without end he never comes through it
+##   stepwall / stepwall_air / rollthin   the Rift Step and a roll at a thin wall end before it
 ##   counter / wall_talk   someone behind a counter can be spoken to, behind a wall he cannot
 ##   deck       the rolled-off edge: he falls in the air's pose, not the run's
 
@@ -81,6 +82,7 @@ func _ready() -> void:
 		["hop2", 256.0], ["rifthill", 264.0], ["riftfoe", 272.0], ["kerb", 280.0], ["slidewall", 288.0], ["lowhop", 296.0],
 		["steeptap", 304.0], ["corner", 312.0], ["vaultdrop", 320.0], ["camwall", 328.0], ["deck", 256.0],
 		["thinwall_lo", 336.0], ["thinwall_hi", 344.0], ["thinwall_up", 352.0],
+		["stepwall", 336.0], ["stepwall_air", 344.0], ["rollthin", 336.0],
 		["counter", 360.0], ["wall_talk", 368.0],
 	]
 
@@ -739,6 +741,26 @@ func _trav(delta: float) -> void:
 				var d := p.global_position.distance_to(state["at"])
 				_report(bool(state["ok"]) and d > p.step_range * 0.9, "stepped=%s %.2f m of %.1f" % [state["ok"], d, p.step_range])
 			elif t > 4.0:
+				_report(false, "never got there")
+		"stepwall", "stepwall_air", "rollthin":
+			_drive(fwd, true)
+			var leg_n := String(legs[leg][0])
+			if leg_n == "stepwall_air" and p.global_position.z < -4.0:
+				_press("jump", not state.has("jumped") or t - float(state["jumped"]) < 0.3)
+				if not state.has("jumped"):
+					state["jumped"] = t
+			if not state.has("at") and p.global_position.z < (-5.6 if leg_n != "stepwall_air" else -6.4):
+				state["at"] = t
+				if leg_n == "rollthin":
+					_press("dodge", true)
+				else:
+					p.shadowstep()
+			if p.global_position.z < -8.2:
+				_report(false, "through the wall, at y %.2f" % p.global_position.y)
+			elif state.has("at") and t - float(state["at"]) > 1.2:
+				_press("dodge", false)
+				_report(true, "kept out, z %.2f" % p.global_position.z)
+			elif t > 6.0:
 				_report(false, "never got there")
 		"kerb", "slidewall":
 			_drive(fwd, true)
