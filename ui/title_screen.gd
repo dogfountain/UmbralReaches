@@ -50,7 +50,7 @@ const MUSIC_DB := 10.0
 
 ## Should this launch open on the title screen?
 static func wanted() -> bool:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or "--boot-only" in OS.get_cmdline_user_args():      # (a release build too: tools/deploy_mac.sh starts it once)
 		return false
 	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		for f: String in SKIP_FLAGS:
