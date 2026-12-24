@@ -780,11 +780,8 @@ func _pool() -> void:
 	var face := MeshInstance3D.new()
 	face.name = "PoolFace"
 	face.mesh = OssPool.face_mesh()
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.012, 0.016, 0.02)
-	wm.roughness = 0.3
-	wm.metallic_specular = 0.2
-	face.material_override = wm
+	# (24 Dec: the Realm's water under a roof, still black, but it ripples and holds the hall's candles; it was a flat matt sheet)
+	face.material_override = preload("res://core/world/realm/water_flow.gd").still(Color(0.12, 0.2, 0.26), Color(0.012, 0.016, 0.02))
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(face)
 
