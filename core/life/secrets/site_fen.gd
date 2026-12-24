@@ -223,6 +223,11 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	# inside: a shelf, Corvin's niche
 	k.box("stone", Vector3(c.x + hx - 0.45, fy + 0.5, c.z), Vector3(0.6, 1.0, 2.6), Basis.IDENTITY, true, 0.8)
 	k.visual = true
+	# the fen's bed lies 40 cm under the model's lowest step (it was made for a higher one): one more step below it (24 Dec)
+	var low_step := fy - 0.42
+	if low_step - gb > 0.28:
+		var ly := (low_step + gb) * 0.5
+		k.box("stone", Vector3(c.x - 3.05 - 0.38 * 3.0, (ly + gb - 0.6) * 0.5, c.z), Vector3(0.42, ly - gb + 0.6, 2.3), Basis.IDENTITY, true, 0.8)
 	k.commit(node, "CryptBody")
 	var cm2 := WestKit.place(node, "props/ss_crypt.glb", Transform3D(Basis.IDENTITY, c))
 	if cm2 != null:
