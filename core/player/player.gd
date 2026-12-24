@@ -631,6 +631,8 @@ func _physics_process(delta: float) -> void:
 	_rest_ticks = _rest_ticks + 1 if at_rest else 0
 	if _rest_ticks < 2 or _rest_ticks % REST_CHECK == 0:
 		move_and_slide()
+		if _roll_t >= 0.0 and get_slide_collision_count() > 0:
+			locomotion.smash(pre_h)
 		_rest_pos = global_position
 	_grounded = is_on_floor()
 	_glued = false
