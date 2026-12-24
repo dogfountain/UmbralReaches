@@ -45,7 +45,7 @@ var _ease_dt := 0.0
 func _ready() -> void:
 	_tick = TickPhase.first(self, 0.5)
 	# up from here to the night's root, which holds the Grade (24 Dec: it asked its own parent, the NightLife node, found nothing and
-	# switched itself off in silence: no region has had its own grade since it moved under NightLife)
+	# switched itself off in silence: every region wore the one grade)
 	var rect: ColorRect = null
 	var up := get_parent()
 	while up != null and rect == null:
