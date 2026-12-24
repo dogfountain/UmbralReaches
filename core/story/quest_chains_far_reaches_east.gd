@@ -87,7 +87,7 @@ const QUESTS := {
 			{"kind": "slay", "of": 1, "rares": ["cairn_counter"], "at": Vector2(477.0, 361.5), "label": "The One Who Counted",
 				"text": "Put down the One Who Counted, who has added every turned-back pilgrim to his stones and never been paid"},
 			{"kind": "clues", "at": Vector2(485.75, 62.75), "r": 7.0, "need": 2, "label": "The tokens' debtors",
-				"text": "Lay the tokens out on the Last Lamp's counter and read whose they were ({n}/{of} read)",
+				"text": "Lay the tokens out at the Last Lamp's door, before Vell's slate, and read whose they were ({n}/{of} read)",
 				"clues": [
 					{"key": "coyle", "at": Vector2(484.25, 61.25), "prop": "token", "name": "a token cut M. COYLE", "text": "A token scratched M. COYLE on its rim, in a small careful hand. A night's bed, owed. The Serjeant's aunt, if the name is right: she sang the low part in the Order's choir, and went up the road the year before the Night."},
 					{"key": "vell", "at": Vector2(488.25, 63.25), "prop": "token", "name": "a token with a bell on it", "text": "A token with a bell stamped on its face, the Vell mark, the inn's own. A Vell's. Somebody of this house took a bed in her own inn, owed herself a night, and went up the road without paying it."},
@@ -117,8 +117,8 @@ const PICKUPS := {
 		"say": "A small brass bell on a strap of cracked leather, the name cut in it filled with nine winters of stable dust: ISOBEL R., RIDING EAST. The mare puts her nose against your sleeve as you lift it, and takes it away again, and keeps looking at the door."},
 	"er_tower": {"quest": "er_halter_bell", "step": 2, "near": Vector2(490.5, 482.5), "kind": "place", "name": "the Cairn Tower's foot", "verb": "Hang the bell at",
 		"say": "At the tower's foot the first cairn is no higher than a table, and a rag-pole leans from it with seven rags knotted on, bleached to the colour of the heath. You hang the bell on the pole. It does not ring. Out on the north cairns something does, once, a small brass answer, and then every cairn on the heath goes on being a cairn."},
-	"er_slate": {"quest": "er_inn_slate", "step": 3, "near": Vector2(485.75, 64.75), "kind": "place", "name": "the slate behind the bar", "verb": "Set the tokens before", "conv": "er_slate",
-		"say": "The slate behind the bar."},
+	"er_slate": {"quest": "er_inn_slate", "step": 3, "near": Vector2(485.75, 64.75), "kind": "place", "name": "the slate at the inn's door", "verb": "Set the tokens before", "conv": "er_slate",
+		"say": "The slate at the inn's door."},
 }
 
 ## The east's place choices live in this one conversation (a registered id: dialogue_db.gd lists it); its start list branches on
@@ -156,7 +156,7 @@ const CONVS := {
 		]},
 		"low": {"say": "You close your hand on the lowest rope. The hum goes out of the others one by one, top to bottom, and when it is stilled the shore is quiet. Down the road, very far, a gate hears a different sort of silence.", "who": "", "do": "qp:er_rope:low,qa:er_rope", "next": ""},
 		"high": {"say": "You haul the highest rope down, and it comes with a crack: the old hemp parts at the sheave, and the length of it falls into the water and sinks. The ringing stops all at once, all of it, as at a blow. Something in the Nave lets go a breath it has held for nine winters.", "who": "", "do": "qp:er_rope:high,qa:er_rope", "next": ""},
-		"at": {"say": "The slate behind the Last Lamp's bar, three hundred years of names down both its faces in chalk, a night owed against each. You lay five pewter tokens on the counter under it, and they are cold in a way the room is not.", "who": "", "choices": [
+		"at": {"say": "Vell has had the slate carried out from behind the bar and stood by the Last Lamp's door, three hundred years of names down both its faces in chalk, a night owed against each. You lay five pewter tokens on the ground under it, and they are cold in a way the night is not.", "who": "", "choices": [
 			{"text": "Wipe it clean. They owe nothing.", "to": "forgive"},
 			{"text": "Leave the names, and set the tokens by them.", "to": "keep"},
 			{"text": "Chalk PAID across all of it.", "to": "paid"},
@@ -167,6 +167,6 @@ const CONVS := {
 		"keep": {"say": "You line the tokens up on the shelf below the slate, one under each of five names, and leave every other name where it stands. They are not forgiven. They are accounted for.", "who": "", "do": "qp:er_inn_slate:keep,qa:er_inn_slate", "next": ""},
 		"paid": {"say": "You take the chalk and write PAID, once, across the whole slate, as big as the slate will hold. Every name under it stays legible. The tokens on the counter go warm in your palm, the way a coin does that has been spent.", "who": "", "do": "qp:er_inn_slate:paid,qa:er_inn_slate", "next": ""},
 		"stranger": {"say": "You write PAID across the slate, and then, in the corner where a name would go, in your own hand, forgiven. The nameless token goes warm, and then still. In the dark of the inn a chair is drawn out at the room's far end, and nobody sits in it.", "who": "", "do": "qp:er_inn_slate:stranger,qa:er_inn_slate", "next": ""},
-		"gone": {"say": "The slate behind the bar says what you left it saying.", "who": "", "next": ""},
+		"gone": {"say": "The slate says what you left it saying.", "who": "", "next": ""},
 	}},
 }

@@ -29,9 +29,9 @@ const HALLS := {"kings_undercroft": ["wr_undercroft", FRW.HOOKS.kings_barrow], "
 const QUESTS := {
 	"wr_undercroft": {"name": "The Second Stair", "giver": "siany", "zone": "westreach", "offer": true, "avail": FRW.HOOKS.kings_barrow.done,
 		"where": "Siany, at the jetty's lamps in Reedholm",
-		"text": "The kings' lamp shows ten feet of passage, and Siany has had the lamp-book's oldest page read to her again: the barrow has a second stair, west of the door, cut for the ones who carried the lamps up. Nobody has gone down it since the Order took the duty. She wants to know what the carriers were carrying it to.",
+		"text": "The kings' lamp shows ten feet of passage, and Siany has had the lamp-book's oldest page read to her again: the barrow has a second stair, north along the ridge from the door, cut for the ones who carried the lamps up. Nobody has gone down it since the Order took the duty. She wants to know what the carriers were carrying it to.",
 		"steps": [
-			{"kind": "visit", "at": Vector2(-528.0, 166.5), "r": 8.0, "label": "The King's Undercroft", "text": "Find the second stair's head on the kings' ridge, west of the open door"},
+			{"kind": "visit", "at": Vector2(-528.0, 166.5), "r": 8.0, "label": "The King's Undercroft", "text": "Find the second stair's head on the kings' ridge, sixty paces north of the open door"},
 			{"kind": "visit", "at": Vector2(-528.0, 97.5), "r": 6.0, "label": "The Undercroft's end room", "text": "Go down the second stair to the end room, under the ridge"},
 			{"kind": "turnin", "who": "siany", "text": "Tell Siany where the second stair goes"},
 		],
@@ -42,7 +42,7 @@ const QUESTS := {
 		"where": "Reeve Penn, in the tithe barn's porch at Fallowmere",
 		"text": "The water-keeper's page is in the tithe barn under a stone, and Penn has read it to the end now, the part in smaller hand: the cellars under the castellum, still wet, where the bailiff kept the Arches' tally of every barrel the water filled. Penn wants the tally. A reeve's sums do not come out with nine winters missing.",
 		"steps": [
-			{"kind": "visit", "at": Vector2(-168.0, 541.5), "r": 8.0, "label": "The Castellum Cisterns", "text": "Find the cisterns' stair below the castellum, at the Arches' south end"},
+			{"kind": "visit", "at": Vector2(-168.0, 541.5), "r": 8.0, "label": "The Castellum Cisterns", "text": "Find the cisterns' stair in the fields west of the castellum, past the Arches' end"},
 			{"kind": "visit", "at": Vector2(-99.0, 541.5), "r": 6.0, "label": "The bailiff's cellar", "text": "Wade the cisterns to the bailiff's cellar at their far end"},
 			{"kind": "turnin", "who": "penn", "text": "Tell Penn what the bailiff's tally says"},
 		],
