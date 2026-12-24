@@ -459,7 +459,10 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float catch_k = smoothstep(0.18, 0.7, up + cue * 0.15);
 		// a drift banked against the foot of a wall, a fence or a rock: the base of what stands is buried as deep as the snow lies
 		float hgt = wp.y - c.gy;
-		float drift = (1.0 - smoothstep(0.02 + 0.5 * snow * (0.6 + 0.8 * nb), 0.08 + 0.6 * snow, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
+		// (24 Dec: it stood 0.55 m up every wall with a ruled top edge, a whitewashed band; the lying snow is 0.3 m at its deepest. Its crest
+		// now runs in swells of 1-3 m between a few cm and that depth, and frays at the top.)
+		float crest = snow * (0.05 + 0.3 * smoothstep(0.2, 0.85, cv_noise(vec2(pq.x * 0.55, 4.0)) * 0.7 + cv_noise(vec2(pq.x * 1.9, 9.0)) * 0.3)) + (n2 - 0.5) * 0.09;
+		float drift = (1.0 - smoothstep(crest - 0.05, crest + 0.05, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
 		catch_k = max(catch_k, drift * step(-50.0, hgt) * step(pool, 0.99));          // (not the ground itself)
 		float cov = snow * 1.6 * catch_k + cue * 0.25 * snow;
 		float speck = smoothstep(0.45, 0.05, snow);                      // a thin fall (hail, a dusting) lies in grains
@@ -487,7 +490,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		vec2 sg = cv_noise_grad(xz * 0.6) * 0.18;
 		if (near_k > 0.01) {
 			// up close the photoscanned snow's crust and wind-pocked grain
-			vec4 sd = cover_detail_at(xz, 0.0, 0.5);
+			vec4 sd = cover_detail_at(pq, 0.0, 0.5);
 			sg += sd.xy * 0.35 * near_k;
 			cv_alb = mix(cv_alb, cv_alb * (0.9 + 0.25 * sd.b), sk * near_k);
 			rough = mix(rough, mix(0.5, 0.75, sd.a), sk * near_k);
@@ -496,7 +499,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		n = normalize(mix(n, sn, sk));
 		if (cover_q.y > 0.5 && near_k > 0.01) {
 			// a night sparkle: the odd crystal lights as the eye moves
-			vec2 sc = floor(xz * 26.0);
+			vec2 sc = floor(pq * 26.0);
 			float sh = cv_hash(sc);
 			float glint = step(0.982, sh) * (0.5 + 0.5 * sin(TIME * 1.5 + sh * 50.0 + dot(cover_eye, vec3(4.0))));
 			emis += vec3(0.7, 0.8, 1.0) * glint * sk * near_k * 0.9 * spark * (1.0 + cover_light.z * 4.0);
