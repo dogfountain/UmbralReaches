@@ -67,7 +67,7 @@ func _physics_process(d: float) -> void:
 		if p.y < gy - 0.3:
 			fail("%s buried (%.2f under ground %.2f) at %s" % [id, p.y, gy, p])
 		# a writing over the ground must be carried by something: a wall, a stand, a stone
-		if p.y > gy + 0.1:
+		if p.y > gy + 0.55:                     # (lower: a page on a pack, a token on a bedroll, a sunk stone: small things have no solid)
 			var near := PhysicsShapeQueryParameters3D.new()
 			var ball := SphereShape3D.new()
 			ball.radius = 1.5                   # (its node is where the reader stands: 0.7 m before a board, 1.5 m before a sill)
