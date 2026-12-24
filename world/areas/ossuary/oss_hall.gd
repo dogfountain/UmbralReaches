@@ -285,7 +285,7 @@ func _stair(k: OssKit) -> void:
 	# east wall: the raid door at the foot, the slit at the fifth landing
 	_shaft_wall(k, SX1, wx1, [[DOOR_Z, FLOOR_Y, 2.4, 2.9], [GLIMPSE_Z, _flight_y(5) + 0.85, 1.3, 1.1]])
 	k.block("dark", Vector3(wx0, ROOF_Y, ZN_OUT - SHAFT_T), Vector3(wx1, ROOF_Y + 0.5, ZS_OUT + SHAFT_T), true, 0.7)
-	k.block("floor", Vector3(SX0, FLOOR_Y - 0.6, ZS_OUT), Vector3(SX1, FLOOR_Y, ZN_OUT), true)
+	k.block("floor", Vector3(SX0, FLOOR_Y - 0.6, ZS_OUT), Vector3(SX1, FLOOR_Y - 0.008, ZN_OUT), true)      # (24 Dec, flicker: 8 mm under the last landing laid on it)
 	# the slit's bone grille
 	for j in 4:
 		k.box("iron", Vector3(SX1 + SHAFT_T * 0.5, _flight_y(5) + 1.4, GLIMPSE_Z - 0.45 + 0.3 * float(j)), Vector3(0.06, 1.4, 0.06))

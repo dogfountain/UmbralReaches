@@ -400,7 +400,7 @@ func _floors(d, i: int) -> void:
 	for ri in ROOMS.size():
 		var r: Array = ROOMS[ri]
 		d.count.rooms += 1
-		var top := -0.0013 * float(d.count.rooms)
+		var top := -0.0025 * float(d.count.rooms)            # (as DungeonKit.room: over the most two boxes' face insets differ)
 		var u0: float = float(r[0]) - d.T
 		var u1: float = float(r[1]) + d.T
 		var v0: float = float(r[2]) - d.T
