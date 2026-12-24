@@ -177,7 +177,7 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 			var mid := a + along * ((cursor + x0) * 0.5) + Vector3.UP * (h * 0.5)
 			_run(k, key, mid, Vector3(x0 - cursor, h, t), bas)
 			if plinth:
-				k.box("stone", a + along * ((cursor + x0) * 0.5) + Vector3.UP * 0.2, Vector3(x0 - cursor, 0.4, t + 0.24), bas, false, 0.85)
+				k.box("stone", a + along * ((cursor + x0) * 0.5) + Vector3.UP * 0.21, Vector3(x0 - cursor, 0.4, t + 0.24), bas, false, 0.85)
 		var base := a + along * float(o.at)
 		var niche: bool = o.get("niche", false)
 		k.arch_panel(key, base, along, w, float(o.spring), h, t, 0.0, float(o.get("k", 0.85)), float(o.get("sill", 0.0)), ring)
@@ -187,8 +187,8 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 			# (its near face just inside the wall's outer face: it stood 0.28 m off, and past its edge the eye went out into the pit)
 			var back := base + inward * (t * 0.5 + 0.065)
 			var top_n: float = float(o.spring) + w * 1.3
-			k.box("dark", back + Vector3.UP * (top_n * 0.5), Vector3(w + 0.2, top_n, 0.15), bas)
-			k.box("stone", back + inward * 0.12 + Vector3.UP * (top_n * 0.5 + 0.05), Vector3(w + 0.4, top_n + 0.1, 0.12), bas, false, 0.85)      # and its back, seen from the pool
+			k.box("dark", back + Vector3.UP * (top_n * 0.5 + 0.01), Vector3(w + 0.2, top_n, 0.15), bas)
+			k.box("stone", back + inward * 0.12 + Vector3.UP * (top_n * 0.5 + 0.07), Vector3(w + 0.4, top_n + 0.1, 0.12), bas, false, 0.85)      # and its back, seen from the pool
 			# shelf + contents
 			var sill: float = o.get("sill", 0.0)
 			var shelf := base + inward * 0.2 + Vector3.UP * sill
@@ -207,9 +207,11 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 		var mid := a + along * ((cursor + length) * 0.5) + Vector3.UP * (h * 0.5)
 		_run(k, key, mid, Vector3(length - cursor, h, t), bas)
 		if plinth:
-			k.box("stone", a + along * ((cursor + length) * 0.5) + Vector3.UP * 0.2, Vector3(length - cursor, 0.4, t + 0.24), bas, false, 0.85)
+			k.box("stone", a + along * ((cursor + length) * 0.5) + Vector3.UP * 0.21, Vector3(length - cursor, 0.4, t + 0.24), bas, false, 0.85)
 	# cornice band along the whole top, a string course at two-thirds
-	k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h - 0.15), Vector3(length + 0.3, 0.3, t + 0.36), bas, false, 0.9)
+	# (24 Dec, flicker) the cornice tops the wall by 12 mm, and the plinth and the niches' backs begin 1-2 cm over its foot: flush, their
+	# stone fought the wall's plaster along every wall top and along the undersides seen from the pit
+	k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h - 0.138), Vector3(length + 0.3, 0.3, t + 0.36), bas, false, 0.9)
 	if h > 4.5:
 		k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h * 0.66), Vector3(length, 0.14, t + 0.14), bas, false, 0.88)
 

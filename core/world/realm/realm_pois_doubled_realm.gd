@@ -970,7 +970,7 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	for wl: Array in [[Vector3(0, FURN_TOP + 0.4, zc + h - 0.2), Vector3(FURN_W, 0.8, 0.4)], [Vector3(h - 0.2, FURN_TOP + 0.4, zc), Vector3(0.4, 0.8, FURN_W)],
 			[Vector3(0, FURN_TOP + 0.4, zc - h + 0.2), Vector3(FURN_W, 0.8, 0.4)]]:
 		k.box("stone", xf * (wl[0] as Vector3), wl[1], b, true, 0.9)
-	k.box("stone", xf * Vector3(0, FURN_TOP - 0.15, zc), Vector3(FURN_W - 0.02, 0.3, FURN_W - 0.02), b, true, 0.86)
+	k.box("stone", xf * Vector3(0, FURN_TOP - 0.14, zc), Vector3(FURN_W - 0.02, 0.3, FURN_W - 0.02), b, true, 0.86)      # (24 Dec, flicker: a cm over the stack's own top)
 	# the charging hatch: an iron lid, a heap of charcoal, a crucible ladle
 	k.box("iron", xf * Vector3(1.4, FURN_TOP + 0.04, zc + 1.2), Vector3(1.1, 0.08, 1.1), b, false, 0.8)
 	for i in 6:

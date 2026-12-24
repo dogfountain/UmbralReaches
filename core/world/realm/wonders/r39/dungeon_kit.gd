@@ -260,7 +260,8 @@ func wall_u(v: float, u0: float, u1: float, gaps: Array, h: float, key := "") ->
 		blk(trim, float(g) - DOOR_W * 0.5 - 0.3, float(g) - DOOR_W * 0.5, v - 0.08, v + T + 0.08, 0.0, DOOR_H, 0.88)
 		blk(trim, float(g) + DOOR_W * 0.5, float(g) + DOOR_W * 0.5 + 0.3, v - 0.08, v + T + 0.08, 0.0, DOOR_H, 0.88)
 		if DOOR_H + 0.35 < h:
-			bays(key2, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, v, v + T, DOOR_H + 0.35, h, 0.96, true)
+			# (24 Dec, flicker) the door's own width: 0.15 m wider each side it lay in the face of the wall beside it
+			bays(key2, float(g) - DOOR_W * 0.5, float(g) + DOOR_W * 0.5, v, v + T, DOOR_H + 0.35, h, 0.96, true)
 
 
 ## A wall running along v at u..u+T, doorways centred on `gaps` (v values).
@@ -279,7 +280,7 @@ func wall_v(u: float, v0: float, v1: float, gaps: Array, h: float, key := "") ->
 		blk(trim, u - 0.08, u + T + 0.08, float(g) - DOOR_W * 0.5 - 0.3, float(g) - DOOR_W * 0.5, 0.0, DOOR_H, 0.88)
 		blk(trim, u - 0.08, u + T + 0.08, float(g) + DOOR_W * 0.5, float(g) + DOOR_W * 0.5 + 0.3, 0.0, DOOR_H, 0.88)
 		if DOOR_H + 0.35 < h:
-			bays(key2, u, u + T, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, DOOR_H + 0.35, h, 0.96, false)
+			bays(key2, u, u + T, float(g) - DOOR_W * 0.5, float(g) + DOOR_W * 0.5, DOOR_H + 0.35, h, 0.96, false)
 
 
 ## A room u0..u1 x v0..v1 (interior), h high. `r` = {front, gaps_front, gaps_back, gaps_left, gaps_right, no_left, no_right, key}.
@@ -321,6 +322,12 @@ func _ceiling(u0: float, u1: float, v0: float, v1: float, h: float) -> void:
 	k.kit.visual = true
 	var nu := maxi(1, roundi((u1 - u0) / 2.0))
 	var nv := maxi(1, roundi((v1 - v0) / 2.0))
+	# (24 Dec, flicker) the drawn vault stops 2 cm inside the walls' far faces: its edge lay in their plane, so in the next room a band
+	# of the vault's stone shimmered through the wall at the springing line
+	u0 += 0.02
+	u1 -= 0.02
+	v0 += 0.02
+	v1 -= 0.02
 	var su := (u1 - u0) / float(nu) / 2.0
 	var sv := (v1 - v0) / float(nv) / 2.0
 	for i in nu:
