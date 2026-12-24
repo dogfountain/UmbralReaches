@@ -4,6 +4,7 @@ extends RefCounted
 ## piece's origin (the Saltmarket houses are the old hamlet models at 1.5x, the works' sheds are modelled at size).
 ## Used by realm_pois_east_works.gd and realm_pois_east_saltmarket.gd. Load by path (no class_name).
 
+const WestMaps := preload("res://core/world/realm/west_marches_kit.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const LitGlass := preload("res://core/world/lit_glass.gd")
@@ -56,10 +57,10 @@ static func mesh(path: String, nm: String) -> Mesh:
 					# The hamlet's slate (tavern_slate, mean value 24 of 255) and beams (25) stayed black under the moon even
 					# lifted 1.55x (a flat black roof slab): they take the west kit's slate and timber albedo (value 71 and 86)
 					if sm.resource_name == "slate":
-						m2.albedo_texture = load("res://art/textures/r37_slate_albedo.png")
+						WestMaps.reskin(m2, "slate")
 						m2.albedo_color = Color(0.95, 0.95, 1.0)
 					elif sm.resource_name == "timber":
-						m2.albedo_texture = load("res://art/textures/r37_timber_albedo.png")
+						WestMaps.reskin(m2, "timber")
 						m2.albedo_color = Color(1.1, 1.08, 1.05)
 					out.surface_set_material(i, m2)
 		inst.free()

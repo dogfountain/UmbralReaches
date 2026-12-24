@@ -58,6 +58,24 @@ static func mat(set_name: String) -> StandardMaterial3D:
 	return m
 
 
+## Put a set's maps on another material, all of them: the relief and the gloss must be the picture's own (24 Dec: the pans' hamlet and the
+## east marches had the slate's and timber's colour over their old maps' relief, so the light fell on courses that were not drawn there).
+static func reskin(m: StandardMaterial3D, set_name: String) -> void:
+	var src := mat(set_name)
+	m.albedo_texture = src.albedo_texture
+	m.normal_enabled = true
+	m.normal_texture = src.normal_texture
+	m.normal_scale = src.normal_scale
+	m.roughness_texture = src.roughness_texture
+	m.roughness_texture_channel = src.roughness_texture_channel
+	m.roughness = src.roughness
+	m.metallic = 0.0
+	m.metallic_texture = null
+	m.ao_enabled = src.ao_enabled
+	m.ao_texture = src.ao_texture
+	m.ao_texture_channel = src.ao_texture_channel
+
+
 ## The same set at prop size: a finer tile (uv 3x) and a gentler normal (0.35), so a barrel's staves read as planks, not crust.
 static func prop_mat(set_name: String) -> StandardMaterial3D:
 	var key := "prop_" + set_name

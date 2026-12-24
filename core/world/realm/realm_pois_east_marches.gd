@@ -229,10 +229,10 @@ static func mesh(path: String, nm: String) -> Mesh:
 					# The hamlet's slate (tavern_slate, mean value 24 of 255) and beams (25) stayed black under the moon even
 					# lifted 1.55x (a flat black roof slab): they take the west kit's slate and timber albedo (value 71 and 86)
 					if sm.resource_name == "slate":
-						m2.albedo_texture = load("res://art/textures/r37_slate_albedo.png")
+						WestKit.reskin(m2, "slate")
 						m2.albedo_color = Color(0.95, 0.95, 1.0)
 					elif sm.resource_name == "timber":
-						m2.albedo_texture = load("res://art/textures/r37_timber_albedo.png")
+						WestKit.reskin(m2, "timber")
 						m2.albedo_color = Color(1.1, 1.08, 1.05)
 					out.surface_set_material(i, m2)
 		inst.free()
