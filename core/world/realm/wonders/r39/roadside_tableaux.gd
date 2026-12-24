@@ -209,7 +209,10 @@ func _shrine(k, o: Vector3, b: Basis, yaw: float, n: int) -> void:
 		var a := TAU * float(i) / 6.0
 		(k.kit.candles[1] as Array).append(Transform3D(Basis.IDENTITY, _g(o, b, Vector3(cos(a) * 1.2, 0.0, 2.0 + sin(a) * 0.4))))      # the kit's candles (they were wax boxes)
 	k.fire(_g(o, b, Vector3(0.0, 0.1, 2.2)), 0.35, 1.2)
-	Dress.banner(k, _g(o, b, Vector3(-1.9, 3.0, 0.3)), b * Vector3(0.0, 0.0, 1.0), 1.4, 2.2, b * Vector3(-1.0, 0.0, 0.0))
+	# (the banner on a post of its own: it hung in the air beside the shrine)
+	var hung := _g(o, b, Vector3(-1.9, 3.0, 0.3))
+	k.beam("wood_big", _g(o, b, Vector3(-1.9, -0.4, 0.25)), hung + b * Vector3(0.0, 0.18, -0.05), 0.12, 0.12, true, 0.7)
+	Dress.banner(k, hung, b * Vector3(0.0, 0.0, 1.0), 1.4, 2.2, b * Vector3(-1.0, 0.0, 0.0))
 
 
 func _gibbet(k, o: Vector3, b: Basis, yaw: float) -> void:
