@@ -6,6 +6,8 @@ extends Skill
 ## to a second foe within 6 m of the first; III Reel: a foe that had Marks before the hook bursts
 ## them on arrival (1 per Mark, within 2.5 m). Ferryman's Hook (charm): every foe along the chain
 ## is Marked too (and the runtime takes 2 s off the recovery).
+## The hurl (24 Dec): press it again as the foe lands, or while it still flies in, and what the chain holds is thrown where you look
+## (level with the ground): into a wall, a fire, another foe, a stack of crates, off an edge. enemy_slam.gd does the rest.
 ## Preload by path (no class_name).
 
 const DB := preload("res://core/life/progression/upgrade_db.gd")
@@ -17,6 +19,7 @@ const CombatState := preload("res://core/skills/combat_state.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const Hints := preload("res://ui/hints.gd")
 
 const RANGE := 18.0
 const RANGE_LONG := 24.0
@@ -28,14 +31,21 @@ const HAUL_DMG := 1.5          ## the Unpaid Fare's Haul shock (was 0.5)
 const LAND := 2.3              ## metres in front of you the foe lands
 const HEAVY := 50.0            ## a foe of this mass, or one that never walks (the Abbot's Tallies), is not dragged off its place
 const DRAG_SPEED := 22.0       ## m/s a hooked foe is hauled in
+const HURL_V := 13.0           ## m/s a held foe is thrown at (it carries some 6 m), a named one ...
+const HURL_NAMED := 9.0        ## ... at this
+const HURL_UP := 3.6           ## m/s off the ground: over a sill or a low wall
+const HOLD_S := 1.3            ## s after it lands that the chain still holds it
+const HOLD_R := 4.5            ## m from you, at most
 
+var _hold: Array = []          ## [foe's id, held until (game s; INF while it is hauled in)]
+var _hurl := false             ## pressed again before it landed: it goes on as it does
 var hooked := 0                ## foes hooked by the last cast (tests)
 
 
 func _init() -> void:
 	id = &"tether"
 	title = "Rift Tether"
-	blurb = "Chain the foe nearest your aim and drag it to you. Bosses drag you to them."
+	blurb = "Chain the foe nearest your aim and drag it to you. Use it again as it lands to throw it where you look. Bosses drag you to them."
 	action = &"skill_step"
 	cooldown = 6.0
 	gloom_cost = 3.0
@@ -58,6 +68,8 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var from := Aim.muzzle(p)
 	var first := Aim.pick(p, reach(), CONE)          # (the lock first, wherever the crosshair is)
 	hooked = 0
+	_hold.clear()
+	_hurl = false
 	if first == null:
 		book.cast_missed = true
 		# a miss: the chain flies out to the crosshair and snaps back; costs only a second
@@ -134,9 +146,66 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 		land = (hit.position as Vector3) + Vector3.UP * 0.05
 	var t := clampf(e.global_position.distance_to(land) / DRAG_SPEED, 0.18, 1.15)
 	Chain.throw(p, e, t)
+	var row := [e.get_instance_id(), INF]
+	_hold.append(row)
 	Drag.start(e, land, t, func() -> void:
 		if is_instance_valid(e) and is_instance_valid(p):
-			_arrive(p, e, r, had, power))
+			_arrive(p, e, r, had, power)
+			row[1] = p.now() + HOLD_S
+			if _hurl:
+				_throw(p)
+			else:
+				Hints.once(&"hurl", "{%s} again as the foe lands: it is thrown where you look. Walls, fires and edges do the rest." % action))
+
+
+func primed(book: SkillBook) -> bool:
+	return not _held(book.player).is_empty()
+
+
+## Pressed again: what it holds is thrown now, or, still flying in, as it lands.
+func again(book: SkillBook) -> bool:
+	if _hold.is_empty() or book.player == null:
+		return false
+	if not _held(book.player).is_empty():
+		return _throw(book.player)
+	if not _hurl and _hold.any(func(row: Array) -> bool: return float(row[1]) == INF and instance_from_id(int(row[0])) != null):
+		_hurl = true
+		return true
+	return false
+
+
+func _held(p: Player) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	if p == null:
+		return out
+	for row: Array in _hold:
+		if float(row[1]) == INF or float(row[1]) < p.now():
+			continue
+		var e := instance_from_id(int(row[0])) as Enemy
+		if e != null and e.is_inside_tree() and e.is_alive() and e.global_position.distance_to(p.global_position) < HOLD_R:
+			out.append(e)
+	return out
+
+
+func _throw(p: Player) -> bool:
+	var foes := _held(p)
+	_hurl = false
+	if foes.is_empty():
+		return false
+	_hold.clear()
+	var way := Aim.forward(p)
+	way.y = 0.0
+	way = way.normalized() if way.length_squared() > 0.01 else -p.global_basis.z
+	for e in foes:
+		Chain.throw(p, e, 0.25)
+		e.hauled()                               # (its tell breaks again)
+		e.shove(way * (HURL_V if e.rank() == "normal" else HURL_NAMED) * maxf(e.mass, 0.2))
+		e.velocity.y = HURL_UP
+	var at := Aim.chest(foes[0])
+	TetherFx.hook(at, way)
+	StaffSfx.play("tether", at, -1.0, 0.8)
+	p.kick(0.35)
+	return true
 
 
 ## `at`, or a step to the side where another foe stands on it already (they do not push each other out).

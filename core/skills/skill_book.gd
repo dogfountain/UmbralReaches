@@ -308,6 +308,10 @@ func press(i: int) -> bool:
 	if wait <= 0.0:
 		_buf[i] = 0.0
 		return _begin(i)
+	if slots[i].again(self):
+		_flash[i] = 1.0
+		_show_pose(slots[i].id)
+		return true
 	if wait <= PRESS_BUFFER and slots[i].trigger != Skill.Trigger.HOLD_REPEAT:
 		_buf[i] = PRESS_BUFFER                        # nearly free: held, and it goes off the tick it is (WAN-17)
 		return false
