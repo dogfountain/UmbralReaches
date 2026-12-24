@@ -222,7 +222,8 @@ static func _things(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var t := K.xf(_at(space, sh.x, sh.y), sh.z)
 		K.piece(host, W, "Salt_Shed", t, Vector2(0, 300))
 		FarDetail.register(host, FarDetail.hull(AABB(Vector3(-5.5, 0.0, -8.0), Vector3(11.0, 8.6, 16.0)), 0.3), t, 260.0, null, false)
-		K.cols(host, "ShedBody", _tbl("SALT_SHED_BOXES"), [t])
+		K.cols(host, "ShedBody", _tbl("SALT_SHED_BOXES") + (K.MORE_BOXES.Salt_Shed as Array), [t])
+		K.shed_heap(host, t)                       # (24 Dec: he walked through the heap and the door leaves)
 	var all := _placed(space)
 	for kind: String in all:
 		var ts: Array = all[kind]

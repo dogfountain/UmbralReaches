@@ -10,7 +10,14 @@ const LitGlass := preload("res://core/world/lit_glass.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
 ## What the generated tables leave out, by piece, in their own form (24 Dec): a salt bin's boxes stopped 1.2 m short of its front, and he
 ## stood in the heap's foot and the board across it.
-const MORE_BOXES := {"Salt_Bin": [[0, 0.95, 2.05, 5, 1.9, 0.9, 0, 0, 0, 1], [0, 0.5, 2.85, 6.4, 1, 0.2, 0, 0, 0, 1]]}
+const MORE_BOXES := {"Salt_Bin": [[0, 0.95, 2.05, 5, 1.9, 0.9, 0, 0, 0, 1], [0, 0.5, 2.85, 6.4, 1, 0.2, 0, 0, 0, 1]],
+	"Salt_Shed": [[-1.15, 2.1, 8.05, 2.1, 3.5, 0.14, 0, 0.409, 0, 0.912], [2.0, 2.1, 7.95, 2.06, 3.5, 0.2, 0, 0, 0, 1]]}      # its two door leaves, standing half open
+## The salt heaped in a Salt_Shed (its outline in the shed's frame): 2.6 m high, and it had no body.
+const SHED_HEAP: PackedVector3Array = [Vector3(4.0, 0.6, -1.0), Vector3(3.2, 0.6, 2.2), Vector3(-0.1, 0.6, 3.4), Vector3(-2.9, 0.6, 1.8), Vector3(-4.1, 0.6, -1.0),
+	Vector3(-3.0, 0.6, -4.0), Vector3(-0.1, 0.6, -5.5), Vector3(2.8, 0.6, -3.9), Vector3(3.7, 1.6, -1.0), Vector3(2.7, 1.6, 1.7), Vector3(-0.1, 1.6, 3.1),
+	Vector3(-2.7, 1.6, 1.6), Vector3(-3.4, 1.6, -1.0), Vector3(-2.9, 1.6, -3.8), Vector3(-0.1, 1.6, -5.2), Vector3(2.7, 1.6, -3.8), Vector3(3.3, 2.5, -1.0),
+	Vector3(1.5, 2.5, 1.6), Vector3(-1.7, 2.5, 1.7), Vector3(-2.8, 2.5, -1.0), Vector3(-1.6, 2.5, -3.7), Vector3(1.4, 2.5, -3.7), Vector3(0.4, 3.2, -1.0),
+	Vector3(-0.1, 3.2, -0.6), Vector3(-1.6, 3.2, -1.0), Vector3(-0.1, 3.2, -2.3)]
 static var _meshes := {}
 
 
@@ -94,6 +101,20 @@ static func piece(host: Node3D, path: String, nm: String, t: Transform3D, lod :=
 				mi.set_surface_override_material(i, _window_mat())
 				Interiors.pane_lights(mi, i, Color(1.0, 0.58, 0.24))        # the warm cone out of each pane
 	return mi
+
+
+## The heap in a shed standing at `t` (unscaled), as a hull.
+static func shed_heap(host: Node3D, t: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "ShedHeapBody"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = ConvexPolygonShape3D.new()
+	(cs.shape as ConvexPolygonShape3D).points = SHED_HEAP
+	body.add_child(cs)
+	host.add_child(body)
+	body.global_transform = t
 
 
 ## A drying rack's lowest rail along each long side and the salted cloths hung on it: what stops the wanderer between the posts
