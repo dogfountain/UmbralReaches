@@ -333,6 +333,10 @@ func _step(id: String, s: int) -> void:
 			await _stand(stp.to as Vector2)
 		"talk":
 			var who := String(stp.get("who", ""))
+			for i in 600:                       # (he comes on the village's own tick, once his last self is out of sight)
+				if _v(who) != null:
+					break
+				await _frames(1)
 			ok(_v(who) != null, "%s: %s stands in the world to be talked to" % [id, who])
 			ok(TalkWalk.moves(who, id, get_tree()), "%s: a line of %s's moves it on" % [id, who])
 		"clues":
@@ -353,9 +357,12 @@ func _step(id: String, s: int) -> void:
 			var keep := player.global_position
 			player.global_position = Vector3((stp.to as Vector2).x, keep.y, (stp.to as Vector2).y)
 			var n2 := 0
-			while Book.step(id) == s and n2 < 20:
+			while Book.step(id) == s and n2 < 60:
 				n2 += 1
-				await _frames(1)
+				await get_tree().process_frame      # (the lamp looks once a frame)
+			if Book.step(id) == s:
+				var lw: Variant = (runner.get("_enc") as Dictionary).get(id)
+				print("       the lamp of %s: %s, he stands at %s" % [id, "lit %s, %.1f s old, why '%s'" % [lw._lit, lw._age, lw._why()] if is_instance_valid(lw) else "none", player.global_position])
 			player.global_position = keep
 		"defend", "escort", "vigil":
 			_stand_at(stp.get("at", Vector2.ZERO))
@@ -412,7 +419,8 @@ func _stand_at(at: Variant) -> void:
 
 func _stand(at: Vector2) -> void:
 	var keep := player.global_position
-	player.global_position = Vector3(at.x, keep.y, at.y)
+	var hall := Kit.hall_at(get_tree(), at)     # (a room under a hill is reached on its own floor)
+	player.global_position = Vector3(at.x, keep.y if hall == null else (hall.get_meta(&"reward_at") as Vector3).y + 0.1, at.y)
 	runner.call("check")
 	await _frames(1)
 	player.global_position = keep
