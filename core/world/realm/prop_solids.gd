@@ -246,3 +246,37 @@ static func trimesh(mi: MeshInstance3D, nm := "TrimeshSolid", into: Node3D = nul
 	body.add_child(cs)
 	(mi.get_parent() if into == null else into).add_child(body)
 	return body
+
+
+## The glass of a drawn building (`mi`'s surfaces whose material is named one of `names`) as a body of its own triangles: the box
+## tables of the walls leave a window's opening free (24 Dec: he climbed into the boiling house through its panes).
+static func glass(mi: MeshInstance3D, names: Array, nm := "WindowSolids") -> StaticBody3D:
+	if off() or mi == null or mi.mesh == null:
+		return null
+	var faces := PackedVector3Array()
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m == null or not names.has(m.resource_name):
+			continue
+		var arr := mi.mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: Variant = arr[Mesh.ARRAY_INDEX]
+		if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty():
+			for j in (idx as PackedInt32Array):
+				faces.append(mi.transform * v[j])
+		else:
+			faces.append_array(mi.transform * v)
+	if faces.is_empty():
+		return null
+	var sh := ConcavePolygonShape3D.new()
+	sh.backface_collision = true
+	sh.set_faces(faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	var body := StaticBody3D.new()
+	body.name = nm
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	body.add_child(cs)
+	mi.get_parent().add_child(body)
+	return body

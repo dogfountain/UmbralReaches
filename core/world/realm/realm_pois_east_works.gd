@@ -161,7 +161,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	# --- the boiling house, at building scale, its door on the forecourt ---
 	var hk := Pilot.WORKS_HALL_K
 	var hx := K.xf(_at(space, Pilot.WORKS_HALL.x, Pilot.WORKS_HALL.y), -PI * 0.5, hk)
-	K.piece(host, H, "Works_Hall", hx, Vector2(0, 330))
+	PropSolids.glass(K.piece(host, H, "Works_Hall", hx, Vector2(0, 330)), ["glass_dark"])
 	K.cols(host, "HallBody", _old("WORKS_HALL_BOXES"), [hx])
 	FarDetail.register(host, FarDetail.hull(AABB(Vector3(-8.0, 0.0, -5.0), Vector3(16.0, 11.0, 10.0)), 0.25), hx, 300.0, null, false)
 	_hall_things(host, space, hx)
@@ -236,7 +236,7 @@ static func _things(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 ## `-- --no-scale-pilot`: the hall and the three derricks at their old size and places.
 static func _legacy(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	var hx := K.xf(_at(space, Pilot.WORKS_HALL_OLD.x, Pilot.WORKS_HALL_OLD.y), -PI * 0.5)
-	K.piece(host, H, "Works_Hall", hx, Vector2(0, 260))
+	PropSolids.glass(K.piece(host, H, "Works_Hall", hx, Vector2(0, 260)), ["glass_dark"])
 	K.cols(host, "HallBody", _old("WORKS_HALL_BOXES"), [hx])
 	_hall_things(host, space, hx)
 	var derricks: Array[Vector3] = []
