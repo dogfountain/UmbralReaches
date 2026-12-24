@@ -113,7 +113,7 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(483.0, 127.5), "note": "bellfall_way at the crater's west lip"},
 		{"kind": "poi", "at": Vector2(525.0, 136.5), "note": "the fallen bell in its crater"},
 		{"kind": "camp", "at": Vector2(498.0, 148.5), "note": "the crater's west lip"},
-		{"kind": "camp", "at": Vector2(519.0, 168.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS; dry: it stood in the fen's edge)"}],
+		{"kind": "camp", "at": Vector2(543.0, 159.0), "note": "the crater's east floor (dry, 25 m from the nave's shore camp)"}],
 	"lastlight": [
 		{"kind": "fire", "at": Vector2(477.75, 66.75), "note": "the town's yard, inside the gate (off bell_track)"},
 		{"kind": "poi", "at": Vector2(483.0, 43.5), "note": "Lastlight: the inn, the lamp tower, the watch"},

@@ -51,7 +51,7 @@ const CAMPS: Array[Dictionary] = [
 	# The Saints' Quarry (tier 2): the Order's cutters, still at it. Leapers on the benches, stone-bound
 	# husks hauling, a chanter keeping their pace.
 	{"at": Vector3(-174.5, 60.0, -167.5), "kinds": ["husk", "leaper", "leaper"], "probe": 0.0},     # the east benches
-	{"at": Vector3(-202.5, 60.0, -157.5), "kinds": ["leaper", "husk", "wretch"], "probe": 0.0},     # the west benches
+	{"at": Vector3(-202.5, 60.0, -159.0), "kinds": ["leaper", "husk", "wretch"], "probe": 0.0},     # the west benches
 	{"at": Vector3(-182.5, 60.0, -184.5), "kinds": ["husk", "husk", "chanter"], "probe": 0.0},     # the south benches, by the unfinished steps
 	# The Founder's Pits (tier 2): the bell-founders' hollowed. Bulwarks hold the furnace mouth with
 	# Cinder Casters behind them (go round the shields or kill the caster first).

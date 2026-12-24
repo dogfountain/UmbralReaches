@@ -416,7 +416,7 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(-191.5, -172.5), "note": "the pit floor: unfinished steps, a crane, squared blocks"},
 		{"kind": "poi", "at": Vector2(-207.5, -186.5), "note": "a high bench under the west wall: the cutters' shelter"},
 		{"kind": "camp", "at": Vector2(-175.0, -169.0), "note": "the east benches"},
-		{"kind": "camp", "at": Vector2(-202.5, -157.5), "note": "the west benches"}],
+		{"kind": "camp", "at": Vector2(-202.5, -159.0), "note": "the west benches"}],
 	"holds": [
 		# (18 Nov: the Holds moved 31 m west, off the henge hill's 1.6x skirt)
 		{"kind": "fire", "at": Vector2(-253.5, 6.75), "note": "west of west_track, the houses round it"},
