@@ -378,17 +378,13 @@ static func _field(L: RefCounted) -> void:
 	for r: Rect2 in blocks:
 		bi += 1
 		var name := "r34_field_%d" % bi
-		if not _free_rect(r) or not LK.clear_of(r, 0.8):
-			r = Rect2(r.position + Vector2(3, -3), r.size)
-			if not _free_rect(r) or not LK.clear_of(r, 0.8):
-				print("REALM_LORE r34 skip field block %d (%s)" % [bi, LK.blocker(r, 0.8)])
-				PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "blocked by " + LK.blocker(r, 0.8))
-				continue
-		var gr: Vector2 = L.g_range(r)
-		if gr.y - gr.x > 2.5 or gr.x < -0.6:
-			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "ground not level or under water (%.1f..%.1f)" % [gr.x, gr.y])      # (dropped with no word)
+		var off := _field_off(L, r)
+		if off == Vector2.INF:
+			print("REALM_LORE r34 skip field block %d (%s)" % [bi, LK.blocker(r, 0.8)])
+			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "no level clear ground within 18 m (%s)" % LK.blocker(r, 0.8))
 			continue
-		L.site(name, r, gr.x)
+		r = Rect2(r.position + off, r.size)
+		L.site(name, r, (L.g_range(r) as Vector2).x)
 		var x := r.position.x + 1.0
 		while x < r.end.x - 0.6:
 			var z := r.position.y + 1.2
@@ -399,6 +395,25 @@ static func _field(L: RefCounted) -> void:
 					L.headstone(at, yaw + rng.randf_range(-0.08, 0.08), rng.randi() % 4, rng.randf_range(0.7, 1.05), Vector2(rng.randf_range(-0.1, 0.12), rng.randf_range(-0.08, 0.08)), "lore_tstone", rng.randf() < 0.3)
 				z += 2.4
 			x += 1.6
+
+
+## Where a block of ranks goes: its own ground, else the nearest level, dry, clear ground within 18 m, in the field. (24 Dec: it tried one
+## step of 4 m and gave up, and what was built on the field since, the Ossuary's ground, the tomb, the ranks, left three blocks of fifteen:
+## a field of the waiting dead with one plot of graves in it.)
+static func _field_off(L: RefCounted, r: Rect2) -> Vector2:
+	var in_field := func(q: Vector2) -> bool: return String(RealmLayout.region_at(q.x, q.y).get("id", "")) == "necropolis"
+	var offs: Array[Vector2] = [Vector2.ZERO, Vector2(3, -3)]
+	for d: float in [5.0, 8.0, 11.0, 14.5, 18.0]:
+		for i in 12:
+			offs.append(Vector2.from_angle(TAU * float(i) / 12.0) * d)
+	for o in offs:
+		var q := Rect2(r.position + o, r.size)
+		if o.length() > 4.5 and not (in_field.call(q.position) and in_field.call(q.end)) or not _free_rect(q) or not LK.clear_of(q, 0.8):
+			continue
+		var gr: Vector2 = L.g_range(q)
+		if gr.y - gr.x <= (2.5 if o.length() < 4.5 else 1.6) and gr.x >= -0.6:
+			return o
+	return Vector2.INF
 
 
 static func _free_rect(r: Rect2) -> bool:
