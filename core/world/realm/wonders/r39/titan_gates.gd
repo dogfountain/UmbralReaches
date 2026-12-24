@@ -233,5 +233,13 @@ func _dress(k, c: Vector3, f3: Vector3, s3: Vector3, s: float) -> void:
 	Dress.chain(k, c + s3 * -2.6 + Vector3.UP * 13.2 - f3 * 1.8, c + s3 * 2.6 + Vector3.UP * 13.2 - f3 * 1.8, 1.4, 0.24)
 	Dress.chain(k, c + s3 * -2.4 + Vector3.UP * 11.0 - f3 * 1.8, c + s3 * 2.4 + Vector3.UP * 11.0 - f3 * 1.8, 1.8, 0.22)
 	var hand := c + s3 * (3.7 * s) + f3 * 0.6 + Vector3.UP * 7.0
-	Dress.banner(k, hand + Vector3.UP * 13.0, -f3, 3.2, 4.0, s3 * s)
+	if _warden_file(s).begins_with("titan_warden_%s_" % _raid):
+		# (a warden with its own pose holds a broken spear or a greatsword: its banner hangs down its back, pinned under the shoulders; on
+		# the spear it no longer has, the banner hung in the open air 13 m over the hand)
+		var nape := c + Vector3.UP * 13.1
+		for q: float in [-1.2, 1.2]:
+			k.beam("iron", nape + s3 * q - f3 * 1.3, nape + s3 * q - f3 * 1.92, 0.1, 0.1, false, 0.6)
+		Dress.banner(k, nape - f3 * 1.86 - s3 * 1.6, s3, 3.2, 4.0, -f3)
+	else:
+		Dress.banner(k, hand + Vector3.UP * 13.0, -f3, 3.2, 4.0, s3 * s)
 	Dress.strands(k, c + s3 * (-3.6 * s) + f3 * 2.1 + Vector3.UP * 11.6 - s3 * 1.8, c + s3 * (-3.6 * s) + f3 * 2.1 + Vector3.UP * 11.6 + s3 * 1.8, 7, 4.5)
