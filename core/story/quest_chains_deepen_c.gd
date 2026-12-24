@@ -16,15 +16,15 @@ const WR_RELIEF := {"name": "Relief", "giver": "corle", "zone": "westreach", "of
 	"where": "Aud Corle, on the net-hall's gallery in Reedholm",
 	"text": "The Sentry Who Was Never Relieved is down, and Aud will not write the courier's line closed. A watch ends when it is relieved, she says, not when the man on it is put to the sword, and nobody has relieved him. She wants the Signal Cairn on the fell kept the way the Order kept it, a night through, by somebody who is not a ghost, and what is said to the cairn at dawn is said by the one who kept it. She will write his name, if you can find it.",
 	"steps": [
-		{"kind": "visit", "at": Vector2(-453.0, -121.5), "r": 12.0, "label": "The Signal Cairn", "text": "Climb the Greyfell to the Signal Cairn, by the fell track's head under the Broken Keep"},
-		{"kind": "clues", "at": Vector2(-453.0, -121.5), "r": 10.0, "need": 2, "label": "The Sentry's post",
+		{"kind": "visit", "at": Vector2(-472.5, -131.0), "by": "lore:wy_gf_signal", "off": Vector2(-1.4, 4.4), "r": 12.0, "label": "The Signal Cairn", "text": "Climb the Greyfell to the Signal Cairn, by the fell track's head under the Broken Keep"},
+		{"kind": "clues", "at": Vector2(-472.5, -131.0), "by": "lore:wy_gf_signal", "off": Vector2(-1.4, 4.4), "r": 10.0, "need": 2, "label": "The Sentry's post",
 			"text": "Read what the Sentry left at his post ({n}/{of} read)",
 			"clues": [
-				{"key": "notches", "at": Vector2(-455.0, -123.5), "prop": "cairn_up", "name": "notches on the cairn", "text": "Notches cut in the cairn's lowest stone, one a dawn, in rows of nine. Three thousand, near enough. The last row is not finished. The knife was put down in the middle of a stroke."},
-				{"key": "name", "at": Vector2(-450.5, -119.5), "prop": "headstone", "name": "a Muster Stone", "text": "A Muster Stone dragged here from the ring and stood against the cairn. NESS, G., it says, in a clerk's hand, with a Reedholm eel cut beside it. Garrick Ness. Nobody in the book has the name. He was not a courier. He was a fisher's boy, conscripted at the ford."},
-				{"key": "capstone", "at": Vector2(-453.0, -125.0), "name": "the capstone", "text": "WHEN THE SKY OPENS, BURN. And under it, scratched with a knife-point, small: IT DID. WE DIDN'T. And under that, newer, in the same hand as the notches: relieve me."},
+				{"key": "notches", "at": Vector2(-473.5, -133.0), "by": "lore:wy_gf_signal", "off": Vector2(-2.4, 2.4), "prop": "cairn_up", "name": "notches on the cairn", "text": "Notches cut in the cairn's lowest stone, one a dawn, in rows of nine. Three thousand, near enough. The last row is not finished. The knife was put down in the middle of a stroke."},
+				{"key": "name", "at": Vector2(-474.7, -130.2), "by": "lore:wy_gf_signal", "off": Vector2(-3.6, 5.2), "prop": "headstone", "name": "a Muster Stone", "text": "A Muster Stone dragged here from the ring and stood against the cairn. NESS, G., it says, in a clerk's hand, with a Reedholm eel cut beside it. Garrick Ness. Nobody in the book has the name. He was not a courier. He was a fisher's boy, conscripted at the ford."},
+				{"key": "capstone", "at": Vector2(-470.5, -132.6), "by": "lore:wy_gf_signal", "off": Vector2(0.6, 2.8), "name": "the capstone", "text": "WHEN THE SKY OPENS, BURN. And under it, scratched with a knife-point, small: IT DID. WE DIDN'T. And under that, newer, in the same hand as the notches: relieve me."},
 			]},
-		{"kind": "vigil", "at": Vector2(-453.0, -121.5), "r": 8.0, "time": 75.0, "gloom": 0.6, "label": "The Sentry's watch", "noun": "cairn", "prop": "cairn_up",
+		{"kind": "vigil", "at": Vector2(-472.5, -131.0), "by": "lore:wy_gf_signal", "off": Vector2(-1.4, 4.4), "r": 8.0, "time": 75.0, "gloom": 0.6, "label": "The Sentry's watch", "noun": "cairn", "prop": "cairn_up",
 			"waves": [{"at": 18.0, "kinds": ["husk"], "n": 2, "say": "The fell sends up what it has kept for the watch's hours."},
 				{"at": 38.0, "kinds": ["gaunt", "husk"], "n": 3, "say": "The garrison's dead, come to see who stands in the Sentry's place."},
 				{"at": 58.0, "kinds": ["husk"], "n": 2, "say": "Before dawn, always more. The watch is long on purpose."}],
@@ -36,7 +36,7 @@ const WR_RELIEF := {"name": "Relief", "giver": "corle", "zone": "westreach", "of
 	"alt": {"salute": {4: "Tell Aud Corle the watch is stood down"}, "keep": {4: "Tell Aud Corle the watch is kept"}},
 	"reward": {"ash": 34, "items": {"relic_fragment": 1, "ember_shard": 1}},
 	"choose": [{"set": "tally", "slot": "focus", "rarity": 2}, {"set": "tally", "slot": "vestment", "rarity": 2}, {"set": "tally", "slot": "girdle", "rarity": 2}],
-	"leaves": {"salute": {"at": Vector2(-444.75, -124.5), "prop": "lantern_cold"}, "keep": {"at": Vector2(-444.75, -124.5), "prop": "lantern_lit"}},
+	"leaves": {"salute": {"at": Vector2(-471.7, -132.0), "by": "lore:wy_gf_signal", "off": Vector2(-0.6, 3.4), "prop": "lantern_cold"}, "keep": {"at": Vector2(-471.7, -132.0), "by": "lore:wy_gf_signal", "off": Vector2(-0.6, 3.4), "prop": "lantern_lit"}},
 	"outcome": {
 		"salute": "You said it at dawn to the cairn, in your own words, whatever the order had said or had not: the watch is ended. The wind dropped as it does for any order. Aud made you say it twice at her gallery rail. She wrote a name in the book's last pages, the way she writes a boat home, and shut the book on it. 'He sat down,' she said. 'Somebody ought to have said so nine winters ago.' The cold lantern stands at the cairn's foot, set down where he left his.",
 		"keep": "You did not say it at dawn. You stood the watch on, and the cairn keeps a small light now that the fell can see from the keep. Aud did not like it, and wrote it down: kept, by another. 'It is not an ending,' she said. 'It is a relief. Somebody will have to come and relieve you, in turn.' She did not close the book. The last page is blank on purpose, and she has begun to trim a pen for it.",
@@ -112,7 +112,7 @@ const ER_ROPE := {"name": "The Rope Rung Right", "giver": "maudlin", "zone": "ea
 		"": "Maudlin heard it out on her knees, and turned, slowly, to face the road."}}
 
 const PICKUPS := {
-	"wr_relief_post": {"quest": "wr_relief", "step": 3, "near": Vector2(-445.5, -126.0), "kind": "place", "name": "the Signal Cairn's capstone", "verb": "Speak at", "conv": "wr_order",
+	"wr_relief_post": {"quest": "wr_relief", "step": 3, "near": Vector2(-470.5, -132.6), "by": "lore:wy_gf_signal", "off": Vector2(0.6, 2.8), "kind": "place", "name": "the Signal Cairn's capstone", "verb": "Speak at", "conv": "wr_order",
 		"say": "The Signal Cairn's capstone."},
 	"ds_clamp_coals": {"quest": "ds_charcoal", "step": 2, "near": Vector2(180.75, 468.0), "kind": "lantern_lit", "name": "Hob's clamp", "verb": "Draw a coal from", "conv": "ds_nail_door",
 		"say": "Hob's clamp."},
