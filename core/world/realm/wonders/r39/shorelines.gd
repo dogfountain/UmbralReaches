@@ -2,7 +2,7 @@ extends RefCounted
 ## WATER EDGES (the world pass): every shore of the river, the fen, the mere and the pans gets its edge dressed. A 4 m scan of the water
 ## grid finds each place where water meets dry ground (refined to the metre, 3.5 m apart at most, never on a way, a ford, a dock or a
 ## registered site) and lays three things there, baked once per 64 m cell:
-##   reeds         a clump of the flora's own reed card mesh (the fen kind), one MultiMesh per cell, faded at 90 m (not in the old
+##   reeds         a clump of the flora's own reed card mesh (the fen kind), one MultiMesh per cell, each clump faded at 90 m (not in the old
 ##                 valley round Hearthward: the flora's verges plant its shore reeds already)
 ##   shore stones  mossy boulders a quarter sunk at the edge (RockKit), one MultiMesh per cell (a variant per cell, so no two shores
 ##                 match), faded at 70 m
@@ -13,6 +13,8 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const Tables := preload("res://core/world/realm/flora_tables.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const SELF := "res://core/world/realm/wonders/r39/shorelines.gd"
 const SOURCES := ["res://core/world/realm/realm_land.gd", "res://core/world/realm/realm_layout.gd", "res://core/world/realm/realm_reaches.gd"]
@@ -150,7 +152,7 @@ func _run(root: Node) -> void:
 		var cx := (float(key.x) + 0.5) * CELL
 		var cz := (float(key.y) + 0.5) * CELL
 		var origin := Vector3(cx, 0.0, cz)
-		_multi(host, "Reeds_%d_%d" % [key.x, key.y], reed, reeds, origin, 90.0)
+		_multi(host, "Reeds_%d_%d" % [key.x, key.y], reed, reeds, origin, 90.0, true)
 		var rock := RockKit.boulder(mesh_i, Vector3(0.9, 0.55, 0.8), "mossy")
 		_multi(host, "ShoreStones_%d_%d" % [key.x, key.y], rock, stones, origin, 70.0)
 		var arr := []
@@ -181,7 +183,7 @@ func _run(root: Node) -> void:
 	print("WONDER shorelines: %d shore points in %d cells, %d reed clumps, %d stones" % [shore.size(), cells.size(), nr, ns])
 
 
-func _multi(host: Node3D, nm: String, mesh: Mesh, xf: Array[Transform3D], origin: Vector3, vis: float) -> void:
+func _multi(host: Node3D, nm: String, mesh: Mesh, xf: Array[Transform3D], origin: Vector3, vis: float, plants := false) -> void:
 	if xf.is_empty() or mesh == null:
 		return
 	var mm := MultiMesh.new()
@@ -191,7 +193,7 @@ func _multi(host: Node3D, nm: String, mesh: Mesh, xf: Array[Transform3D], origin
 	mm.instance_count = xf.size()
 	for i in xf.size():
 		mm.set_instance_transform(i, Transform3D(xf[i].basis, xf[i].origin - origin))
-		mm.set_instance_color(i, Color(1, 1, 1, 1))
+		mm.set_instance_color(i, Tables.wet_col(Color(1, 1, 1, 1), "reeds_0", xf[i].origin) if plants else Color(1, 1, 1, 1))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
 	mmi.name = nm
@@ -202,6 +204,14 @@ func _multi(host: Node3D, nm: String, mesh: Mesh, xf: Array[Transform3D], origin
 	mmi.visibility_range_end = vis
 	mmi.visibility_range_end_margin = vis * 0.1
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if plants:
+		# (24 Dec) each clump by its own distance, as the flora's reeds (a whole 64 m cell of them used to come and go at once, seen
+		# from as near as 45 m, drawn see-through while it did), and none of it drawn under the water it stands in (wet_col)
+		mmi.material_override = FloraAssets.ranged(mesh.surface_get_material(0), vis - 6.0)
+		mmi.visibility_range_end = vis + CELL * 0.71
+		mmi.visibility_range_end_margin = 0.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi.set_meta(&"fade_end", true)
 	mmi.set_meta("site_owned", true)
 	mmi.add_to_group(Groups.CULL_SKIP)
 	host.add_child(mmi)
