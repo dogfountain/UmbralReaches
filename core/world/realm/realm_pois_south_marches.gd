@@ -43,6 +43,9 @@ const WALL_VIS := Vector2(0.0, 130.0)      ## the detail meshes fade out here (F
 const FAR_END := 130.0
 ## The broken end's two heaps of fallen blocks: [part, middle in the stub's frame, reach] (r37_wall.py breach_stub)
 const STUB_HEAPS := [["BreachHeapOut", Vector3(3.4, 0.0, 3.1), 2.2], ["BreachHeapIn", Vector3(3.0, 0.0, -2.7), 1.5]]
+## Of either heap one block is modelled on the floor and those round it 0.3-0.4 m over it: let into the ground this far, on top of _lay's
+## 0.1, the outer blocks lie on it (24 Dec: every heap along the wall stood on one corner)
+const HEAP_SINK := 0.26
 const SLUICE_HALF := 4.5                   ## half the sluice's length (its walls stand 1.1 m over its zero, its bed at 0.1)
 const POI_IDS := ["r37s_hut", "r37s_oak", "r37s_well", "r37s_gate_w", "r37s_gate_e"]
 
@@ -632,7 +635,7 @@ static func _stub(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 			var h: Vector3 = xf * (hp[1] as Vector3)
 			var lx := _lay(space, Vector2(h.x, h.z), yaw, float(hp[2]))
 			lx.basis = lx.basis * Basis.from_scale(sc)
-			PropSolids.trimesh(Kit.put(wh, Kit.WALL, String(hp[0]), lx.translated_local(-(hp[1] as Vector3)), WALL_VIS, false, nm + String(hp[0])))
+			PropSolids.trimesh(Kit.put(wh, Kit.WALL, String(hp[0]), lx.translated_local(-(hp[1] as Vector3) + Vector3.DOWN * HEAP_SINK), WALL_VIS, false, nm + String(hp[0])))
 	shapes.append_array(Parts.stub_shapes(xf, by, rb))
 
 
