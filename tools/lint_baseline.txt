@@ -16,7 +16,7 @@ core/enemy/chanter.gd 0 0 0 4 0
 core/enemy/cinder_caster.gd 0 0 0 1 0
 core/enemy/clip_rig.gd 0 0 0 0 1348
 core/enemy/creature_mesh.gd 0 0 0 1 0
-core/enemy/enemy.gd 7 8 0 23 2436
+core/enemy/enemy.gd 7 8 0 23 2443
 core/enemy/enemy_body.gd 0 0 0 6 0
 core/enemy/enemy_spawner.gd 3 1 0 8 0
 core/enemy/gaunt.gd 1 1 0 1 0
@@ -114,7 +114,7 @@ core/player/bolt_pool.gd 0 0 0 1 0
 core/player/character_rig.gd 1 1 0 13 2480
 core/player/grapple.gd 3 0 0 1 0
 core/player/grapple_anchor.gd 0 0 0 1 0
-core/player/magic_bolt.gd 1 3 0 6 1002
+core/player/magic_bolt.gd 1 3 0 6 1003
 core/player/player.gd 0 1 1 22 0
 core/player/player_camera.gd 0 0 0 5 0
 core/player/player_casting.gd 1 2 0 5 0
@@ -159,7 +159,7 @@ core/story/quest_pickup.gd 1 0 0 0 0
 core/story/quest_places.gd 0 0 1 0 0
 core/story/quest_props.gd 3 0 0 8 0
 core/story/quest_runner.gd 2 2 0 3 0
-core/story/quest_world.gd 19 5 1 3 0
+core/story/quest_world.gd 16 5 0 3 0
 core/story/story.gd 9 2 2 7 0
 core/vfx/sfx.gd 0 0 0 1 0
 core/vfx/spell_fx.gd 0 0 0 1 0
@@ -204,14 +204,14 @@ core/world/realm/realm_land.gd 0 0 0 6 0
 core/world/realm/realm_layout.gd 0 0 0 16 0
 core/world/realm/realm_lore.gd 1 0 0 1 0
 core/world/realm/realm_pois.gd 4 0 0 8 1074
-core/world/realm/realm_pois_doubled_realm.gd 1 0 0 9 1648
-core/world/realm/realm_pois_east_marches.gd 0 0 0 0 1039
-core/world/realm/realm_pois_south_marches.gd 0 0 0 0 1101
+core/world/realm/realm_pois_doubled_realm.gd 1 0 0 9 1650
+core/world/realm/realm_pois_east_marches.gd 0 0 0 0 1047
+core/world/realm/realm_pois_south_marches.gd 0 0 0 0 1113
 core/world/realm/realm_wayfinding.gd 1 0 0 3 0
 core/world/realm/site_dress.gd 1 0 0 0 0
 core/world/realm/tree_gen.gd 1 0 0 2 0
 core/world/realm/unkindled_glow.gd 0 0 0 1 0
-core/world/realm/wonders/r39/wonder_kit.gd 0 0 0 0 1078
+core/world/realm/wonders/r39/wonder_kit.gd 0 0 0 0 1081
 core/world/reliquary.gd 0 0 0 4 0
 core/world/roam/roam_events.gd 3 0 0 2 0
 core/world/summit_dress.gd 4 0 0 7 0
@@ -252,6 +252,6 @@ ui/unit_frames.gd 20 22 4 4 1321
 ui/xp_bar.gd 1 1 0 0 0
 world/areas/ossuary/oss_deep.gd 39 0 0 2 1329
 world/areas/ossuary/oss_hall.gd 7 0 1 3 1222
-world/areas/ossuary/oss_kit.gd 6 0 0 1 1120
+world/areas/ossuary/oss_kit.gd 6 0 0 1 1121
 world/areas/ossuary/ossuary.gd 4 0 0 14 1093
 world/main.gd 0 0 0 3 0
