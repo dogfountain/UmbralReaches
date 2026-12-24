@@ -78,6 +78,9 @@ var _laid := PackedInt32Array()        ## by slot: the cell (its key) the map ho
 var _c0 := Vector2i.ZERO               ## the sweep's window origin (cells)
 var _at := Vector3.INF                 ## where the sweep started
 var _wx := ""                          ## the weather (WxState.dominant) it was laid under
+var _top := PackedVector3Array()       ## by slot: what the rain lands on over the cell when that is not the land itself (a roof, a bridge's deck, a stall's cloth,
+                                       ## paving, steps): (its slope along x, its height at the cell's middle or NAN, its slope along z). From the same ray down
+var _hit_top := Vector3(0.0, NAN, 0.0) ## the last ray down's
 var _crown := PackedFloat32Array()     ## the crowns' catch over each cell (by slot, as the map: a cell keeps its own while it is in the window)
 var _crown_y := PackedFloat32Array()   ## the crowns' top there
 var _trees_n := 0                      ## the trees the crowns were stamped from (the grid fills in slices as the Realm comes up)
@@ -275,6 +278,8 @@ func _ready() -> void:
 	_crown_y.resize(N * N)
 	_laid.resize(N * N)
 	_laid.fill(-1)
+	_top.resize(N * N)
+	_top.fill(Vector3(0.0, NAN, 0.0))
 	WxState.cover = 0.0
 
 
@@ -412,6 +417,32 @@ func catch_at(x: float, y: float, z: float) -> float:
 	return c.a if absf(c.r - cx) < 0.5 and absf(c.g - cz) < 0.5 and y < c.b else 0.0
 
 
+## The map's texel for cell `c`: (cell x, cell z, the height under which it is sheltered, its catch), all nought where it holds another.
+func cell(c: Vector2i) -> Color:
+	var v := _img.get_pixel(posmod(c.x, N), posmod(c.y, N))
+	return v if absf(v.r - c.x) < 0.5 and absf(v.g - c.y) < 0.5 else Color(0, 0, 0, 0)
+
+
+## The sweep has gone round (every cell laid).
+func swept() -> bool:
+	return _i >= _todo.size()
+
+
+## The height rain lands at over (x, z) when something of the world's stands over the land there (a roof, a deck, paving, a step); NAN on the
+## bare land, under the land, and past the middle of its cell's edge (a cell knows only its middle: no splash hangs off an eave).
+func top_at(x: float, z: float) -> float:
+	var c := Vector2i(floori(x / CELL), floori(z / CELL))
+	var k := _slot(c)
+	if _laid[k] != _key(c):
+		return NAN
+	var t := _top[k]
+	var dx := x - (c.x + 0.5) * CELL
+	var dz := z - (c.y + 0.5) * CELL
+	if is_nan(t.y) or maxf(absf(dx), absf(dz)) > CELL * 0.44:
+		return NAN
+	return t.y + t.x * dx + t.z * dz
+
+
 func _cell_i(x: float, z: float) -> int:
 	var c := Vector2i(floori(x / CELL), floori(z / CELL))
 	return _slot(c) if Rect2i(_c0, Vector2i(N, N)).has_point(c) else -1
@@ -432,8 +463,10 @@ func _sweep(sp: PhysicsDirectSpaceState3D) -> void:
 		if _sunk:
 			gy = minf(gy, _at.y)
 		var under := _ceiling(x, z)
+		_hit_top = Vector3(0.0, NAN, 0.0)
 		if is_nan(under):
 			under = _underside(sp, x, z, gy)
+		_top[_slot(c)] = _hit_top
 		var px := Color(c.x, c.y, under - 0.25, 1.0)
 		if is_nan(under):
 			var k := _slot(c)
@@ -468,6 +501,10 @@ func _underside(sp: PhysicsDirectSpaceState3D, x: float, z: float, gy: float) ->
 	_q.to = Vector3(x, gy - 0.5, z)
 	rays += 1
 	var h := sp.intersect_ray(_q)
+	if not h.is_empty() and not _sunk and (h.position as Vector3).y > gy + 0.06:
+		var hn: Vector3 = h.normal
+		if hn.y > 0.45:                            # (a wall's face or a steep spire: nothing splashes there)
+			_hit_top = Vector3(-hn.x / hn.y, (h.position as Vector3).y, -hn.z / hn.y)
 	if h.is_empty() or (h.position as Vector3).y < gy + 1.2:
 		return NAN
 	return _over_head(sp, x, z, gy, (h.position as Vector3).y + 0.05)      # from inside a boulder or a wall (convex) it sees nothing: solid, not a roof
