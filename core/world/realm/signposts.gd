@@ -310,7 +310,7 @@ static func _spot(space: PhysicsDirectSpaceState3D, q: Vector2, dirs: Array) -> 
 	var mean := Vector2.ZERO
 	for d: Vector2 in dirs:
 		mean += d
-	for rings: Array in [[2.6, 3.2, 3.9], [4.2, 4.9, 5.6]]:
+	for rings: Array in [[2.6, 3.2, 3.9], [4.2, 4.9, 5.6], [6.4, 7.3, 8.2]]:      # (the last for a crossroads in a town's own yard: Saltmarket's had no post)
 		var best := Vector3.INF
 		var best_s := -INF
 		for r: float in rings:

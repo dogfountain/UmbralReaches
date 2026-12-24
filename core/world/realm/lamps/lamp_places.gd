@@ -630,7 +630,7 @@ static func _siege_tower(host: Node3D, root: Node) -> void:
 	var c := Vector2(-275.0, 185.5)
 	var roof := _top_y(c, -100.0)
 	var posts: Array[Lamp] = []
-	for off: Vector2 in [Vector2(0.0, -9.6), Vector2(0.0, 9.6)]:
+	for off: Vector2 in [Vector2(5.6, -9.0), Vector2(0.0, 9.6)]:        # (the north one off the siege track, which bends round the tower's foot)
 		var l := place(host, _s("siege_tower_%d" % int(off.y), "post", c.x + off.x, c.y + off.y, {"face": "road"}))
 		if l != null:
 			posts.append(l)
