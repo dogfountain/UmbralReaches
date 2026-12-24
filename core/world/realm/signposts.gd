@@ -3,8 +3,8 @@ extends RefCounted
 ## another, or two ways' ends meet, a post (art/models/props/fingerpost.glb) stands beside the meeting, on its outside,
 ## clear of the ways, the places and the trees, with one arm (fingerpost_arm.glb) pointing down each way that leaves it.
 ## Built after the flora by RealmWayfinding.build; one merged mesh per material set per 96 m cell (a couple of draws in
-## view), faded out past 150 m. Non-solid, like the kits' other dressing (a post stood a walk into the Barrow Field's
-## chamber short); each registers a small site so later builders keep off.
+## view), faded out past 150 m. The post itself is solid (a slim round one: a walk slides past it), its arms are not;
+## each registers a small site so later builders keep off.
 ## (30 Nov, the world audit's MAP-3: the arms showed which ways leave, which the ways show anyway, and never where they go.)
 ## Each arm carries the name of where its way leads, cut into both faces of the board (Cinzel capitals, lit only by the night's
 ## own light, drawn within NAME_VIS m), and the post reads in full with E (signpost_read.gd): each way's next place, the wind
@@ -107,6 +107,18 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 		post.position = at
 		holder.add_child(post)
 		post.add_to_group(TerrainStamp.FOLLOW)
+		var body := StaticBody3D.new()
+		body.name = "PostBody"
+		body.collision_layer = Layers.PROPS
+		body.collision_mask = 0
+		var stem := CylinderShape3D.new()
+		stem.radius = 0.12
+		stem.height = 2.4
+		var cs := CollisionShape3D.new()
+		cs.shape = stem
+		cs.position.y = 1.2
+		body.add_child(cs)
+		post.add_child(body)
 		var yaw := float(absi(hash(Vector2i(roundi(at.x), roundi(at.z)))) % 628) / 100.0
 		meshes.append([at, "fingerpost.glb", Transform3D(Basis(Vector3.UP, yaw), at)])
 		var k := 0

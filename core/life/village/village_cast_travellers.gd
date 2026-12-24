@@ -9,11 +9,13 @@ extends RefCounted
 
 ## xz of every walk node (world metres), on the road's line or its verge.
 const NODES := {
-	"tr_w0": Vector2(-168.0, 81.9), "tr_w1": Vector2(-150.0, 79.8), "tr_w2": Vector2(-124.0, 72.1),
-	"tr_w3": Vector2(-112.0, 70.6), "tr_w4": Vector2(-99.0, 69.3),
-	"tr_e0": Vector2(323.0, 109.9), "tr_e1": Vector2(341.0, 108.1), "tr_e2": Vector2(375.0, 93.6),
-	"tr_e3": Vector2(429.25, 87.6), "tr_e4": Vector2(445.5, 82.2),
-	"tr_w2v": Vector2(-123.4, 75.0), "tr_e1v": Vector2(341.9, 111.1),        # the verge, where they sit down for the night
+	# (24 Dec: a milestone, a heap of salt and a tree stood in three of these legs, 3 to 10 m off the road the lines were drawn for:
+	# Tansy walked one leg of his way home all night, and Marra never left Saltmarket's end)
+	"tr_w0": Vector2(-168.0, 81.9), "tr_w1": Vector2(-150.0, 79.8), "tr_w2": Vector2(-124.0, 75.3),
+	"tr_w3": Vector2(-112.0, 73.9), "tr_w4": Vector2(-99.0, 72.7),
+	"tr_e0": Vector2(323.0, 105.6), "tr_e1": Vector2(341.0, 98.9), "tr_e2": Vector2(375.0, 90.0),
+	"tr_e3": Vector2(429.25, 88.3), "tr_e4": Vector2(444.5, 82.6),
+	"tr_w2v": Vector2(-121.5, 78.4), "tr_e1v": Vector2(342.0, 102.0),        # the verge, where they sit down for the night
 }
 
 const EDGES := [["tr_w0", "tr_w1"], ["tr_w1", "tr_w2"], ["tr_w2", "tr_w3"], ["tr_w3", "tr_w4"],
@@ -51,7 +53,7 @@ const CAST := {
 				{"act": "idle", "at": "tr_e3", "face": Vector2(375.0, 93.0), "t": [4.0, 6.0]},
 				{"act": "idle", "at": "tr_e1", "face": Vector2(321.0, 124.5), "t": [5.0, 8.0]},
 			],
-			"rest": [{"act": "sit", "at": "tr_e1v", "face": Vector2(339.0, 101.0), "t": [40.0, 60.0], "seat": 0.0}, {"act": "look_up", "at": "tr_e1", "face": Vector2(481.25, 55.25), "t": [8.0, 12.0]}],
+			"rest": [{"act": "sit", "at": "tr_e1v", "face": Vector2(339.0, 91.0), "t": [40.0, 60.0], "seat": 0.0}, {"act": "look_up", "at": "tr_e1", "face": Vector2(481.25, 55.25), "t": [8.0, 12.0]}],
 		}},
 }
 
