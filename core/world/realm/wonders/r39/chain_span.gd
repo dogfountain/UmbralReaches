@@ -68,7 +68,8 @@ func _run(root: Node) -> void:
 	W2.place(k.host, "chain_span_toll.glb", Transform3D(frame, Vector3(tb.x, tg, tb.z)), {"name": "Model_chain_span_toll", "lod": [60.0, 160.0], "far": 320.0})
 	# what its own collision leaves out (24 Dec: walked through): the counter, the lit window that hangs over it, the two casks outside
 	var toll := Transform3D(frame, Vector3(tb.x, tg, tb.z))
-	PropSolids.add(k.host, AABB(Vector3(-2.1, 0.7, -2.0), Vector3(4.2, 0.36, 0.5)), [toll], "TollCounter")
+	# (the counter's +x end stays open: it is too narrow to climb onto under the roof, and the chest stands behind it)
+	PropSolids.add(k.host, AABB(Vector3(-2.1, 0.7, -2.0), Vector3(2.8, 0.36, 0.5)), [toll], "TollCounter")
 	PropSolids.add(k.host, AABB(Vector3(-0.8, 1.3, -1.9), Vector3(1.6, 1.0, 0.14)), [toll], "TollWindow")
 	PropSolids.add(k.host, AABB(Vector3(-0.38, 0.0, -0.38), Vector3(0.76, 0.9, 0.76)), [toll.translated_local(Vector3(-3.4, 0.45, 0.0)), toll.translated_local(Vector3(-3.4, 0.45, 1.0))], "TollCasks")
 	if m != null:
