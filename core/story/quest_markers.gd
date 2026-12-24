@@ -401,7 +401,7 @@ static func bell_place(id: String) -> Variant:
 		var at: Variant = stp.get("to", stp.get("at"))
 		if stp.has("rares"):                            # its keeper: on the ground he was given, as the bell's own pin
 			var m := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("quest_markers")
-			var seen: Array = m.call("_last_seen", stp.rares) if m != null else []
+			var seen: Array = (m as Variant)._last_seen(stp.rares) if m != null else []
 			if not seen.is_empty():
 				return seen[1]
 		if at is Vector2:

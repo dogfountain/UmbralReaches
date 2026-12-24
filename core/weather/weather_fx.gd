@@ -942,73 +942,35 @@ func _s(mat: ShaderMaterial, cache: Dictionary, key: String, v: Variant) -> void
 ## trickle at `at` so their shaders, particle processes and pipelines compile under the loading screen; warm(false) puts everything back.
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	_warming = on
-	if on:
-		for p: String in POOLS:
-			var pl: Dictionary = _pools[p]
-			var g: GPUParticles3D = pl.node
+	for p: String in POOLS:
+		var pl: Dictionary = _pools[p]
+		var g: GPUParticles3D = pl.node
+		if on:
 			for id: String in PROFILES:
 				if String((PROFILES[id] as Dictionary).pool) == p:
 					_apply(pl, id)
 					break
 			g.global_position = at
-			g.amount_ratio = 1.0
-			g.emitting = true
-		_sky.global_position = at
-		_sky_mat.set_shader_parameter("cover", 0.5)
-		_sky_mat.set_shader_parameter("aurora", 0.5)
-		_sky_mat.set_shader_parameter("wall", 0.5)
-		_sky.visible = true
-		_air_mat.set_shader_parameter("dens", 0.5)
-		_air_mat.set_shader_parameter("sheets", 0.5)
-		_air_mat.set_shader_parameter("hden", 0.01)
-		_air_mat.set_shader_parameter("hstreak", 0.5)
-		_air_mat.set_shader_parameter("hlow", 0.5)
-		_air.global_position = at
-		_air.visible = true
-		_fog_mat.set_shader_parameter("dens", 0.001)
-		_fog_mat.set_shader_parameter("shapes", 0.5)
-		_fog.global_position = at
-		_fog.visible = true
-		_post_mat.set_shader_parameter("frost", 0.5)
-		_post_mat.set_shader_parameter("tint", Color(0.3, 0.2, 0.1, 0.1))
-		_post_rect.visible = true
-		_lens_mat.set_shader_parameter("lens", 0.5)
-		_lens_rect.visible = true
-		_key.visible = true
-		_key.light_energy = 0.001
-		_key.global_position = at
-		shapes.warm(true, at)
-		locals.warm(true, at)
-		drips.warm(true, at)
-	else:
-		for p: String in POOLS:
-			var pl: Dictionary = _pools[p]
-			var g: GPUParticles3D = pl.node
-			g.amount_ratio = 0.0
-			g.emitting = false
+		else:
 			pl.cur = ""
 			pl.ratio = 0.0
-		_sky.visible = false
-		_sky_cache.clear()
-		_post_rect.visible = false
-		_lens_rect.visible = false
-		_post_cache.clear()
-		_post_mat.set_shader_parameter("frost", 0.0)
-		_post_mat.set_shader_parameter("tint", Color(0, 0, 0, 0))
-		_lens_mat.set_shader_parameter("lens", 0.0)
-		_sky_mat.set_shader_parameter("cover", 0.0)
-		_sky_mat.set_shader_parameter("aurora", 0.0)
-		_sky_mat.set_shader_parameter("wall", 0.0)
-		_air.visible = false
-		_air_cache.clear()
-		_air_mat.set_shader_parameter("dens", 0.0)
-		_air_mat.set_shader_parameter("sheets", 0.0)
-		_air_mat.set_shader_parameter("hden", 0.0)
-		_fog.visible = false
-		_fog_cache.clear()
-		_fog_mat.set_shader_parameter("dens", 0.0)
-		_key.visible = false
-		_key.light_energy = 0.0
-		shapes.warm(false)
-		locals.warm(false)
-		drips.warm(false)
+		g.amount_ratio = 1.0 if on else 0.0
+		g.emitting = on
+	# (every term a shader has a branch for, on; then all of them off again)
+	for q: Array in [[_sky_mat, {"cover": 0.5, "aurora": 0.5, "wall": 0.5}], [_fog_mat, {"dens": 0.001, "shapes": 0.5}],
+			[_air_mat, {"dens": 0.5, "sheets": 0.5, "hden": 0.01, "hstreak": 0.5, "hlow": 0.5}], [_lens_mat, {"lens": 0.5}],
+			[_post_mat, {"frost": 0.5, "tint": Color(0.3, 0.2, 0.1, 0.1)}]]:
+		for u: String in q[1]:
+			(q[0] as ShaderMaterial).set_shader_parameter(u, q[1][u] * (1.0 if on else 0.0))
+	_key.light_energy = 0.001 if on else 0.0
+	for n: Node3D in [_sky, _air, _fog, _key]:
+		n.visible = on
+		if on:
+			n.global_position = at
+	_post_rect.visible = on
+	_lens_rect.visible = on
+	if not on:
+		for c: Dictionary in [_sky_cache, _air_cache, _fog_cache, _post_cache]:
+			c.clear()
+	for w: Variant in [shapes, locals, drips]:
+		w.warm(on, at)
