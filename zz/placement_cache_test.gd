@@ -9,7 +9,7 @@ const PlacementCache := preload("res://core/world/realm/placement_cache.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 
 ## every pass that stores its picks (a new one is added here and to the load_bake checklist)
-const PASSES := ["wayside_plan", "site_dress", "terrain_settle", "camps_plant", "camps_settle", "ambush_sites"]
+const PASSES := ["wayside_plan", "site_dress", "terrain_settle", "flora_beds", "camps_plant", "camps_settle", "ambush_sites"]
 
 var main: Node
 var t := 0.0

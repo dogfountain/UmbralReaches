@@ -108,7 +108,8 @@ static func key(pass_name: String, extra: Variant = null) -> String:
 		flags.append("--stream")
 		# ... and which wayside ruins stand by then hangs on where the wanderer woke (the ring round it): picks solved round Hearthward
 		# stood a foe in a ruin's wall by a far fire. The plan itself comes before the ring and is the same from every wake
-		if pass_name != "wayside_plan":
+		# (nor do the plants under the places' floors look at anything the ring builds: flora_beds.gd)
+		if not pass_name in ["wayside_plan", "flora_beds"]:
 			flags.append(Vector2i((RealmStream.wake / RealmStream.CELL).round()))
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)

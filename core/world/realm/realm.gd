@@ -256,6 +256,7 @@ static func build(root: Node) -> void:
 	own_add("stage: terrain settle", w)
 	prof_add("stage: terrain settle", t)
 	phase("stage_terrain_settle", t)
+	preload("res://core/world/realm/flora_beds.gd").through(root)      # no plant through a rock, a stair or a root that was built after it
 	await _run("nav", root)                      # after every collider is in; waits a bounded time for the bake
 	await Phys.window(root.get_tree())
 	t = Time.get_ticks_usec()

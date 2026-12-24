@@ -26,6 +26,7 @@ const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const FloraBeds := preload("res://core/world/realm/flora_beds.gd")
 const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
 
 const CELL := 96.0
@@ -38,6 +39,11 @@ const VIGILS := ["pilgrim", "ossuant"]
 const ARMED := ["bulwark", "husk", "chanter", "tollman", "cinder"]
 const WOODS := ["thornwood", "lanternwood", "southwood", "kingsbarrows", "quarry"]
 const STONES := ["lore_headstone_cross.glb", "lore_headstone_round.glb", "lore_headstone_slab.glb", "lore_headstone_broken.glb"]
+## what lies or stands flat on the turf, [its footprint, its height]: no plant grows up through it (the racks, the stakes and the lookout have legs)
+const BEDS := {"camp_tent": [Rect2(-1.6, -1.2, 3.2, 2.6), 1.7], "camp_bedroll": [Rect2(-0.4, -0.95, 0.8, 1.9), 0.3], "camp_den": [Rect2(-1.2, -1.2, 2.4, 2.4), 1.0],
+	"camp_log": [Rect2(-0.72, -0.2, 1.44, 0.45), 0.4], "crate": [Rect2(-0.35, -0.35, 0.7, 0.7), 0.7], "crate_broken": [Rect2(-0.35, -0.35, 0.7, 0.7), 0.7],
+	"barrel": [Rect2(-0.32, -0.32, 0.64, 0.64), 0.85], "sack": [Rect2(-0.25, -0.23, 0.54, 0.46), 0.5], "sack_open": [Rect2(-0.25, -0.23, 0.58, 0.46), 0.5],
+	"firewood": [Rect2(-0.59, -0.45, 1.18, 0.9), 0.65], "handcart": [Rect2(-0.75, -0.62, 1.8, 1.24), 0.9]}
 const STORE := ["crate.glb", "barrel.glb", "sack.glb", "barrel.glb", "crate_broken.glb", "sack_open.glb", "firewood.glb"]
 
 static var last := ""
@@ -120,6 +126,7 @@ func _run(host: Node3D, camps: Array) -> void:
 			continue                                # (a rebuild took the night away while this waited: rebuild_test's !is_inside_tree)
 		_merge_props(k.host, props)
 		_solids(k.host, props)
+		FloraBeds.under(k.host, props.filter(func(pr: Array) -> bool: return BEDS.has(pr[0])).map(func(pr: Array) -> Array: return [k.host.global_transform * (pr[1] as Transform3D)] + (BEDS[pr[0]] as Array)))
 		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
