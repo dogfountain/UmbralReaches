@@ -128,6 +128,25 @@ static func gate_shapes(o: Vector3, yaw: float, k: float) -> Array:
 	return out
 
 
+## The stones fallen from a slumped bay (WallSeg_C) at the wall's foot on either side: drawn with the bay, and walked through up to the chest
+## (24 Dec). [[x, z] corners], height, in the bay's own metres.
+const SLUMP := [[[[2.3, 2.0], [4.4, 1.6], [4.7, 3.0], [4.4, 4.3], [2.7, 4.3], [2.2, 3.2]], 1.35], [[[1.0, 3.6], [1.6, 2.95], [2.45, 3.7], [1.8, 4.4]], 1.0],
+	[[[1.0, -2.0], [2.6, -2.0], [2.7, -3.2], [1.7, -3.5], [1.2, -2.9]], 0.95]]
+
+
+static func slump_shapes(xf: Transform3D) -> Array:
+	var out: Array = []
+	for h: Array in SLUMP:
+		var v := PackedVector3Array()
+		for c: Array in h[0]:
+			v.append(xf.basis * Vector3(c[0], -1.0, c[1]))
+			v.append(xf.basis * Vector3(c[0], h[1], c[1]))
+		var sh := ConvexPolygonShape3D.new()
+		sh.points = v
+		out.append([sh, Transform3D(Basis.IDENTITY, xf.origin)])
+	return out
+
+
 ## A far silhouette under `host` (core/world/far_detail.gd).
 static func far(host: Node3D, part: String, xf: Transform3D, end: float, fade_host := false) -> void:
 	var m := Kit.mesh(Kit.WALL, part)
