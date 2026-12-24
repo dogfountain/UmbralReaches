@@ -1997,7 +1997,7 @@ func _bleed(k: float) -> void:
 	if c.v >= 0.6:
 		return
 	var s := (0.5 + hp_bar_y * 0.22) * k
-	Marks.mark(Marks.Stain.SPLASH, global_position + _last_from * s * 0.35, _last_from, Vector2(s * 0.85, s * 1.25), Color(c.r * 0.26, c.g * 0.26, c.b * 0.26),
+	Marks.mark(Marks.Stain.SPLASH, global_position + _last_from * s * 0.35, _last_from, Vector2(s * 0.85, s * 1.25), Color(c.r * 0.17, c.g * 0.13, c.b * 0.06),
 		0.95, 1.0, not is_on_floor())
 
 

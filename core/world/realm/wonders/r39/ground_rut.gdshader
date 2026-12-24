@@ -6,7 +6,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_schlick_ggx;
 #include "res://core/weather/surface_cover.gdshaderinc"
 
-uniform vec3 earth = vec3(0.085, 0.064, 0.047);
+uniform vec3 earth = vec3(0.075, 0.05, 0.032);
 global uniform float wetness;
 
 varying vec3 v_w;
@@ -29,11 +29,11 @@ void fragment() {
 	float ax = abs(x);
 	float track = 1.0 - smoothstep(0.4, 0.62, ax);
 	float lip = smoothstep(0.5, 0.68, ax) * (1.0 - smoothstep(0.74, 1.0, ax));
-	float here = smoothstep(0.16, 0.5, COLOR.a * 1.6 + (n1 - 0.5) * 0.55);          // it comes and goes
+	float here = smoothstep(0.2, 0.75, COLOR.a * 1.3 + (n1 - 0.5) * 0.9 + (cv_noise(p * 0.45 + 21.0) - 0.5) * 0.7);          // it comes and goes
 	float slope = (prof(x + 0.07) - prof(x - 0.07)) / (0.14 * 0.3);
 	vec2 bump = cv_noise_grad(p * 9.7 + 5.0) * 0.09;
-	float a = here * max(track * 0.78, lip * (0.25 + 0.45 * n2)) * (1.0 - smoothstep(0.86, 1.0, abs(UV.x)));
-	vec3 col = earth * mix(1.35, 0.62, track) * (0.72 + 0.56 * n2);
+	float a = here * max(track * (0.4 + 0.3 * n2), lip * 0.4 * smoothstep(0.35, 0.75, n2)) * (1.0 - smoothstep(0.86, 1.0, abs(UV.x)));
+	vec3 col = earth * mix(1.0, 0.6, track) * (0.72 + 0.56 * n2);
 	float rough = 0.92;
 	float wet = wetness;
 	float pool = 0.0;
