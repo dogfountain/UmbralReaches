@@ -93,7 +93,7 @@ static func build(root: Node) -> void:
 	Kit.prewarm()
 	build_ms["snd"] = (Time.get_ticks_usec() - t) / 1000
 	t = Time.get_ticks_usec()
-	_clear_walks()
+	_clear_walks(root)
 	var cleared := Kit.flush_flora(root)
 	build_ms["flora"] = (Time.get_ticks_usec() - t) / 1000
 	t = Time.get_ticks_usec()
@@ -147,7 +147,7 @@ static func debug_solve(st: Dictionary, list: Array) -> void:
 ## r34 layout: the secrets' walks (route, the kneeling stones, the postern's crest and stair) are ways
 ## a player takes, so no trunk or log stands on them. The doubled Realm's flora draws its trees afresh
 ## everywhere (one seeded sequence over twice the ground), and a trunk landed on the kneeling stones' line.
-static func _clear_walks() -> void:
+static func _clear_walks(root: Node) -> void:
 	var discs: Array = []
 	var legs: Array = []                      # [from, to] of every leg walked (xz)
 	for s: Dictionary in State.sites:
@@ -188,6 +188,7 @@ static func _clear_walks() -> void:
 			var nose: Vector3 = s.crest[0]
 			discs.append(Vector3(nose.x, nose.z, 8.0))
 	discs.append_array(_wide_trunks(legs))
+	discs.append_array(_wide_stones(root.get_node_or_null("RealmFlora"), legs))
 	Kit.clear_flora(null, discs)
 
 
@@ -219,3 +220,61 @@ static func _wide_trunks(legs: Array) -> Array:
 		if d < FAR and d < Kit.FloraClear.wood_reach(String(t[1]), float(t[2])) + BODY:
 			out.append(Vector3(p.x, p.y, 0.1))
 	return out
+
+
+## The same for a log, a boulder or a cut block beside a leg that reaches over it (24 Dec: one lay with its end across the way to the
+## hollow oak, its middle off the strip): a disc on its foot, where its own solid shuts the leg.
+static func _wide_stones(host: Node, legs: Array) -> Array:
+	const FAR := 4.5
+	const CELL := 12.0
+	var out: Array = []
+	if host == null:
+		return out
+	var near := {}
+	for l: Array in legs:
+		var box := Rect2(l[0], Vector2.ZERO).expand(l[1]).grow(FAR)
+		for cx in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
+			for cz in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+				var c := Vector2i(cx, cz)
+				if not near.has(c):
+					near[c] = []
+				(near[c] as Array).append(l)
+	for body: Node in host.find_children("FloraBody", "StaticBody3D", true, false):
+		if String(body.get_parent().name).begins_with("Trees_"):
+			continue
+		for cs: Node in body.get_children():
+			var c3 := cs as CollisionShape3D
+			if c3 == null or c3.disabled or not (c3.shape is ConvexPolygonShape3D or c3.shape is BoxShape3D):
+				continue
+			var foot := Vector2(c3.global_position.x, c3.global_position.z)
+			var by: Array = near.get(Vector2i(floori(foot.x / CELL), floori(foot.y / CELL)), [])
+			if by.is_empty():
+				continue
+			var pts := PackedVector2Array()
+			var xf := c3.global_transform
+			if c3.shape is BoxShape3D:
+				var h := (c3.shape as BoxShape3D).size * 0.5
+				for k in 8:
+					var v := xf * Vector3(h.x if k & 1 else -h.x, h.y if k & 2 else -h.y, h.z if k & 4 else -h.z)
+					pts.append(Vector2(v.x, v.z))
+			else:
+				for q: Vector3 in (c3.shape as ConvexPolygonShape3D).points:
+					var v := xf * q
+					pts.append(Vector2(v.x, v.z))
+			var hull := Geometry2D.convex_hull(pts)
+			for l: Array in by:
+				if _shuts(hull, l[0], l[1]):
+					out.append(Vector3(foot.x, foot.y, 0.3))
+					break
+	return out
+
+
+## Does the outline `hull` come nearer the leg a-b than the wanderer is wide?
+static func _shuts(hull: PackedVector2Array, a: Vector2, b: Vector2) -> bool:
+	if Geometry2D.is_point_in_polygon(a, hull) or Geometry2D.is_point_in_polygon(b, hull):
+		return true
+	for i in hull.size() - 1:
+		var c := Geometry2D.get_closest_points_between_segments(a, b, hull[i], hull[i + 1])
+		if c[0].distance_to(c[1]) < BODY:
+			return true
+	return false
