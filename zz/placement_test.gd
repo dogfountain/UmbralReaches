@@ -51,6 +51,20 @@ func _process(d: float) -> void:
 		if not now.has(k):
 			fails += 1                  # a dead key would hide a later skip of the same name
 			print("PLACEMENT FAIL stale baseline key (remove it) ", k)
+	# the site index reads what a look through the whole list reads (24 Dec: stale, it laid out another world on a first boot)
+	var off := 0
+	for i in 4000:
+		var q := Vector2(-560.0 + fmod(float(i) * 79.19, 1120.0), -320.0 + fmod(float(i) * 104.729, 880.0))
+		var want := {}
+		for st: Dictionary in WorldLanes.sites:
+			if not is_nan(WorldLanes.site_floor(st, q, 3.0)):
+				want = st
+				break
+		if String(WorldLanes.site_at(q, 3.0).get("name", "")) != String(want.get("name", "")):
+			off += 1
+	if off > 0:
+		fails += 1
+		print("PLACEMENT FAIL the site index is stale at %d of 4000 points" % off)
 	print("PLACEMENT %d skips, %d in the baseline" % [now.size(), base.size()])
 	if fails == 0:
 		print("PLACEMENT TEST PASS")

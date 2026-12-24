@@ -481,6 +481,7 @@ func _move_hermit(st: Dictionary, way: Rect2) -> void:
 	if host == null:
 		return
 	WorldLanes.sites.erase(st)
+	WorldLanes.sites_changed()
 	var why := {}
 	for strict: bool in [true, false]:                         # (then only the masses: a wonder's, hall's, cave's, place's or raid's ground)
 		for ri in range(1, 61):
