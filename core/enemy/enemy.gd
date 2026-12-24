@@ -51,6 +51,8 @@ const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const EnemyRest := preload("res://core/enemy/enemy_rest.gd")
 const EnemyWeak := preload("res://core/enemy/enemy_weak.gd")
 const EnemyPack := preload("res://core/enemy/enemy_pack.gd")
+const AirPush := preload("res://core/weather/air_push.gd")
+const Marks := preload("res://core/world/reactive/footprints.gd")
 const HP_BAR_SHADER := "res://core/enemy/health_bar.gdshader"
 const HP_BAR_SIZE := Vector2(0.86, 0.1)   ## metres; same value as `size` in the shader
 const HP_BAR_TRAIL_HOLD := 0.28           ## seconds the pale "just lost" strip waits before draining
@@ -162,6 +164,7 @@ var _tell_pip := false      ## the second eye-flare of a windup has fired
 var _since_knock := 1.0      ## seconds since a light blow last pushed it, at most 1 (audit 4)
 var _perch_t := 0.0          ## seconds the wanderer has stood above its reach, right over it (audit 6)
 var _dissolve := 0.0
+var _fell_at := Vector3.ZERO                ## where it died: the killing blow slides the body on from there
 var _flank := 0.0            ## per-enemy approach angle so packs surround instead of queue
 var _sep := Vector3.ZERO     ## separation from packmates, refreshed at think rate
 var _lit_t := 0.0            ## seconds the player has been sheltering in light
@@ -433,8 +436,10 @@ func take_hit(dmg: float, from: Node = null) -> void:
 	# and damage carries every multiplier. The count still follows the hit through amount_ratio (r30).
 	var tier := 0 if dmg < 1.5 else (1 if dmg < 3.0 else 2)
 	var cap: int = [16, 22, 40][tier]
-	Vfx.burst(at, _ichor(), {"count": cap, "life": 0.55, "speed": Vector2(1.5, [4.8, 6.05, 7.8][tier]), "size": 0.07, "gravity": -9.5, "additive": false, "ratio": clampf((10.0 + dmg * 4.0) / cap, 0.25, 1.0)})
+	Vfx.burst(at, _ichor(), {"count": cap, "life": 0.55, "speed": Vector2(1.5, [4.8, 6.05, 7.8][tier]), "size": 0.07, "gravity": -9.5, "additive": false, "wet": _ichor().v < 0.6, "ratio": clampf((10.0 + dmg * 4.0) / cap, 0.25, 1.0)})
 	var big := dmg >= 3.0
+	if big and hp > 0.001:
+		_bleed(0.6)
 	BossKit.hit_feel(self, dmg, weak)
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.35), _dmg_text(dmg), HIT_BIG if big else HIT_COL, big)
 	_hitstop = maxi(_hitstop, 2 if dmg < 1.5 else (4 if dmg < 3.0 else 6))   # (BossKit.hit_feel may have set a longer one)
@@ -1930,7 +1935,7 @@ func hauled() -> void:
 func death_bursts(at: Vector3) -> void:
 	Vfx.burst(at, Color(0.03, 0.02, 0.05, 0.8), {"count": 26, "life": 1.4, "speed": Vector2(0.3, 1.4), "size": 0.32, "gravity": 0.9, "radius": 0.45, "additive": false, "turbulence": true})
 	Vfx.burst(at, glow_col, {"count": 30, "life": 1.1, "speed": Vector2(0.5, 2.2), "size": 0.05, "gravity": 1.4, "radius": 0.5, "turbulence": true})
-	Vfx.burst(at, _ichor(), {"count": 24, "life": 0.8, "speed": Vector2(2.0, 5.0), "size": 0.09, "gravity": -9.5, "additive": false})
+	Vfx.burst(at, _ichor(), {"count": 24, "life": 0.8, "speed": Vector2(2.0, 5.0), "size": 0.09, "gravity": -9.5, "additive": false, "wet": _ichor().v < 0.6})
 
 
 func _die() -> void:
@@ -1971,7 +1976,9 @@ func _die() -> void:
 	EnemyAudio.hit(_hit_sound(), at, 4.0, -3.0)           # the last blow's weight; the fall is in the die take
 	death_bursts(at)
 	Vfx.light(at, glow_col, 2.2, 4.0, 0.6, 2 if boss else 1)
-	Vfx.scorch(global_position, 0.6 + hp_bar_y * 0.35, glow_col * Color(0.42, 0.45, 0.4), 4.0)    # the stain it leaves
+	AirPush.blast(global_position, maxf(0.84 + hp_bar_y * 0.5, 1.5), 0.9)
+	_bleed(1.0)                                  # the stain it leaves (24 Dec: it was a new Decal a death, gone in 2.6 s, before the body over it was)
+	_fell_at = global_position
 	# the body folds first (HunchRig/QuadRig collapse; a ClipRig plays its whole death clip), then burns away. (30 Nov:
 	# audit EN-3) a great one's 2.6-3 s fall was cut at 1.4 s and burned by 1.8: it now falls whole, lies a second, and
 	# burns slowly; a grunt's clip (1.9 s) lands before its quick burn begins
@@ -1979,8 +1986,29 @@ func _die() -> void:
 	_fall_for = maxf(clip, 1.4)
 	var tw := create_tween()
 	tw.tween_interval((_fall_for + 1.0) if boss else maxf(0.85, clip - 0.45))     # it falls and lies a beat before the burn
+	tw.tween_callback(_char_ground)
 	tw.tween_method(_set_dissolve, 0.0, 1.0, 2.5 if boss else 0.95)
 	tw.tween_callback(queue_free)
+
+
+## Its blood on the ground under it, thrown on the way the blow went; `k` 0..1 how much. What is no blood (dust, light) leaves none.
+func _bleed(k: float) -> void:
+	var c := _ichor()
+	if c.v >= 0.6:
+		return
+	var s := (0.5 + hp_bar_y * 0.22) * k
+	Marks.mark(Marks.Stain.SPLASH, global_position + _last_from * s * 0.35, _last_from, Vector2(s * 0.85, s * 1.25), Color(c.r * 0.26, c.g * 0.26, c.b * 0.26),
+		0.95, 1.0, not is_on_floor())
+
+
+## Where it burns away it leaves soot, ash and a few embers; a body thrown along the ground, the furrow it slid.
+func _char_ground() -> void:
+	var s := 0.55 + hp_bar_y * 0.26
+	Marks.mark(Marks.Stain.BURN, global_position, Vector3.ZERO, Vector2(s, s), glow_col * 0.5, 1.0, 1.0, not is_on_floor())
+	var slid := (global_position - _fell_at) * Vector3(1.0, 0.0, 1.0)
+	var l := slid.length()
+	if l > 0.7 and l < 7.0 and is_on_floor():
+		Marks.mark(Marks.Stain.SCUFF, (global_position + _fell_at) * 0.5, slid, Vector2(0.34, l * 0.6), Marks.SOIL[0], 0.75, 0.8)
 
 
 ## The last of a pack falls: a short slow beat and a camera punch (not on top of a riposte's).

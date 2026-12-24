@@ -1424,8 +1424,9 @@ func _footstep(speed := 0.0) -> void:
 	if hero and run < 0.5 and _step_n % 2 == 0:
 		# walking, the staff is a walking stick: its iron ferrule meets the ground every other step
 		StaffSfx.play("tap", global_position + global_basis.x * -0.35, -15.0, 1.0, 0.06)
-	if hero and run > 0.55 and _foot[0] is Node3D:
-		# a scuff of dust from the planting foot at a run (pooled burst, same key every time)
+	if hero and run > 0.55 and surf in [&"stone", &"road", &"wood"] and _foot[0] is Node3D:
+		# a scuff of dust from the planting foot at a run (pooled burst, same key every time); soft ground throws up its own (ReactiveWorld:
+		# grey dust flew off wet grass, snow and the fen's water)
 		Foley.scuff(_foot[0] as Node3D, _foot[1] as Node3D)
 
 

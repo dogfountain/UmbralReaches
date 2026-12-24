@@ -7,6 +7,7 @@ extends Node
 var player: Player
 
 const Blows := preload("res://core/world/reactive/blows.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")
 const Breakables := preload("res://core/world/reactive/breakables.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
@@ -534,7 +535,8 @@ func _land(was_grounded: bool, vy_before: float) -> void:
 		CueBank.play_at("land_soft", player.global_position + Vector3.UP * 0.1, clampf((impact - 8.0) * 0.5, -6.0, 3.0))      # cloth and gear settle
 	if impact > 6.0:
 		var k := clampf((impact - 6.0) / 8.0, 0.0, 1.0)
-		Vfx.burst(player.global_position + Vector3.UP * 0.05, Color(0.16, 0.15, 0.17, 0.55), {"count": 14, "life": 0.6, "speed": Vector2(0.6, 1.8), "size": 0.22, "gravity": -0.4, "dir": Vector3.UP, "spread": 85.0, "additive": false, "radius": 0.3})
+		if absf(player.global_position.y - RL.height_at(player.global_position.x, player.global_position.z)) > 0.15:      # (on the land the ground's own stuff flies up: ReactiveWorld._blow_ground)
+			Vfx.burst(player.global_position + Vector3.UP * 0.05, Color(0.16, 0.15, 0.17, 0.55), {"count": 14, "life": 0.6, "speed": Vector2(0.6, 1.8), "size": 0.22, "gravity": -0.4, "dir": Vector3.UP, "spread": 85.0, "additive": false, "radius": 0.3})
 		Blows.add(player.global_position, 1.0 + 1.4 * k, 0.35 + 0.55 * k)      # (the grass goes down round him)
 		if k > 0.4:
 			player.camera_ctl.kick(0.15 + 0.35 * k)
