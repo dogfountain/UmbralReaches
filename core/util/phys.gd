@@ -167,8 +167,13 @@ static func timer(tree: SceneTree, sec: float, always := true) -> SceneTreeTimer
 ## window. Not a physics timer that ignores the time scale (create_timer(s, always, true, true)): the engine takes the
 ## whole frame's time off one of those on every physics tick, so under slow frames (up to 8 ticks a frame) it ran out up
 ## to 8 times early: crypt_r34_test's 400 s guard fired 53 s into a loaded suite, mid-build, and read as a hung build.
+## Where a frame is slower than 8 ticks can catch up with (two cores, the whole Realm), the night runs behind the clock: it waits for the
+## ticks those seconds should have held too, or a test read a blow before it had landed.
 static func secs(tree: SceneTree, sec: float) -> void:
+	var from := Engine.get_physics_frames()
 	await tree.create_timer(sec, true, false, true).timeout
+	while not tree.paused and float(Engine.get_physics_frames() - from) < sec * Engine.physics_ticks_per_second * minf(Engine.time_scale, 1.0) * 0.95:
+		await tree.physics_frame
 	await window(tree)
 
 
