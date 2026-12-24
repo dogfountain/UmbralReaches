@@ -535,6 +535,8 @@ static func _put_seg(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array
 	Kit.put(wh, Kit.WALL, part, xf, WALL_VIS, true, "Seg_%d_%d" % [int(mid.x), int(mid.y)])
 	_far(wh, Kit.WALL, "WallFar", xf)
 	shapes.append_array(Parts.seg_shapes(mid, by, yaw, sl, k, part))
+	if part == "WallSeg_C":
+		shapes.append_array(Parts.slump_shapes(xf))
 	if stair:
 		Parts.town_stair(wh, shapes, mid, by, yaw, k, WALL_VIS)
 	elif Parts.wants_shed(side, mid, sl):
