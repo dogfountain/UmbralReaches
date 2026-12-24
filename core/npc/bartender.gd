@@ -79,7 +79,7 @@ func _ready() -> void:
 	rotation.y = facing
 	_goal_x = global_position.x
 	_mug_mesh = make_mug()
-	_stream = Vfx.emitter(Color(1.0, 0.72, 0.28), {"count": 30, "life": 0.35, "speed": Vector2(0.05, 0.2), "size": 0.035, "gravity": 6.0, "radius": 0.01, "additive": false, "spread": 4.0})
+	_stream = Vfx.emitter(Color(1.0, 0.72, 0.28), {"count": 30, "life": 0.35, "speed": Vector2(0.05, 0.2), "size": 0.035, "gravity": -8.0, "dir": Vector3.DOWN, "radius": 0.01, "additive": false, "wet": true, "spread": 4.0})
 	if _stream:
 		_stream.name = "TapStream"
 		add_child(_stream)

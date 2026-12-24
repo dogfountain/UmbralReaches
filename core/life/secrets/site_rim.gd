@@ -466,7 +466,7 @@ static func _curtain(node: Node3D, sp: PhysicsDirectSpaceState3D, lip: Vector3, 
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.visibility_range_end = 140.0
 	node.add_child(c)
-	var e := Vfx.emitter(Color(1.7, 0.6, 0.15), {"count": 40, "life": 2.2, "speed": Vector2(0.3, 1.4), "size": 0.04, "gravity": -0.5, "radius": 0.6, "turbulence": true, "explosive": 0.0})
+	var e := Vfx.emitter(Color(1.7, 0.6, 0.15), {"count": 40, "life": 2.2, "speed": Vector2(0.3, 1.4), "size": 0.04, "gravity": 0.5, "radius": 0.6, "turbulence": true, "explosive": 0.0})
 	if e:
 		e.name = "SpillEmbers"
 		node.add_child(e)
