@@ -9,6 +9,7 @@ const Kit := preload("res://core/life/secrets/kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 
 const CLOTH := Color(0.2, 0.17, 0.13)
 const ROBE := Color(0.13, 0.1, 0.085)
@@ -78,20 +79,32 @@ static func _camp(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, 
 		return
 	kept += 1
 	var b := Lamp.LampBuilder.new()
-	# the bedroll on the lee side, the sleeper in it, the pack and the staff
-	b.box(Vector3(2.1, 0.06, 0.2), Vector3(0.9, 0.12, 2.1), Basis.IDENTITY, CLOTH)
-	b.box(Vector3(2.1, 0.22, 0.4), Vector3(0.56, 0.24, 1.3), Basis(Vector3.UP, 0.05), ROBE)
-	b.box(Vector3(2.1, 0.3, -0.55), Vector3(0.3, 0.26, 0.3), Basis.IDENTITY, Color(0.16, 0.12, 0.1))
-	b.box(Vector3(2.1, 0.22, 1.12), Vector3(0.34, 0.14, 0.28), Basis.IDENTITY, IRON)
-	b.box(Vector3(3.0, 0.2, -0.5), Vector3(0.5, 0.38, 0.32), Basis(Vector3.UP, 0.4), CLOTH * 0.8)
-	b.bar(Vector3(1.4, 0.05, 1.4), Vector3(1.6, 0.05, -1.5), 0.05, WOOD)
-	b.box(Vector3(0.9, 0.04, -1.0), Vector3(0.22, 0.06, 0.22), Basis.IDENTITY, IRON)       # a tin cup
-	b.box(Vector3(1.0, 0.03, -1.0), Vector3(0.28, 0.02, 0.2), Basis(Vector3.UP, 0.7), Color(0.55, 0.5, 0.4))    # a page, folded
 	var at := Vector3(c.x, y, c.y)
-	_mesh(parent, b, at, yaw, "Pilgrim")
 	var tr := Transform3D(Basis(Vector3.UP, yaw), at)
-	_note(parent, tr * Vector3(2.1, 0.5, 0.4), "Look in on the sleeper", "Asleep with his boots on. Someone has banked the fire for him; it is not him. He says a name, over and over: Weirford.")
-	_page(parent, "lamp_pilgrim", tr * Vector3(1.0, 0.25, -1.0))
+	# each thing lies on the ground where it is, turned with the slope (24 Dec: laid level with the fire on the Downs' slope, the pack hung
+	# 0.67 m in the air and the bed 0.3): the frame of the ground under local x, z
+	var ground := func(x: float, z: float) -> float: return RealmLayout.ground(space, x, z)
+	var on := func(x: float, z: float) -> Transform3D:
+		var w := tr * Vector3(x, 0.0, z)
+		return tr.affine_inverse() * Transform3D(GroundSeat.lie(ground, Vector2(w.x, w.z), tr.basis), Vector3(w.x, float(ground.call(w.x, w.z)), w.z))
+	var ring := fire.get_node_or_null("Body") as Node3D
+	if ring != null and ring.is_inside_tree():
+		ring.global_basis = GroundSeat.lie(ground, c, ring.global_basis)      # (the fire's stones with it: the ring stood level, its low side 0.4 m up)
+	# the bedroll on the lee side, the sleeper in it, the pack and the staff
+	var bed: Transform3D = on.call(2.1, 0.2)
+	b.box(bed * Vector3(0.0, 0.06, 0.0), Vector3(0.9, 0.12, 2.1), bed.basis, CLOTH)
+	b.box(bed * Vector3(0.0, 0.22, 0.2), Vector3(0.56, 0.24, 1.3), bed.basis * Basis(Vector3.UP, 0.05), ROBE)
+	b.box(bed * Vector3(0.0, 0.25, -0.75), Vector3(0.3, 0.26, 0.3), bed.basis, Color(0.16, 0.12, 0.1))
+	b.box(bed * Vector3(0.0, 0.17, 0.92), Vector3(0.34, 0.14, 0.28), bed.basis, IRON)
+	var pack: Transform3D = on.call(3.0, -0.5)
+	b.box(pack * Vector3(0.0, 0.18, 0.0), Vector3(0.5, 0.38, 0.32), pack.basis * Basis(Vector3.UP, 0.4), CLOTH * 0.8)
+	b.bar((on.call(1.4, 1.4) as Transform3D) * Vector3(0.0, 0.05, 0.0), (on.call(1.6, -1.5) as Transform3D) * Vector3(0.0, 0.05, 0.0), 0.05, WOOD)
+	var cup: Transform3D = on.call(0.95, -1.0)
+	b.box(cup * Vector3(-0.05, 0.04, 0.0), Vector3(0.22, 0.06, 0.22), cup.basis, IRON)       # a tin cup
+	b.box(cup * Vector3(0.05, 0.03, 0.0), Vector3(0.28, 0.02, 0.2), cup.basis * Basis(Vector3.UP, 0.7), Color(0.55, 0.5, 0.4))    # a page, folded
+	_mesh(parent, b, at, yaw, "Pilgrim")
+	_note(parent, tr * bed * Vector3(0.0, 0.44, 0.2), "Look in on the sleeper", "Asleep with his boots on. Someone has banked the fire for him; it is not him. He says a name, over and over: Weirford.")
+	_page(parent, "lamp_pilgrim", tr * cup * Vector3(0.05, 0.25, 0.0))
 
 
 # --- the Sorrow: the ferryman's lamp ------------------------------------------------------------------------
