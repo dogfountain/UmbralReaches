@@ -445,6 +445,8 @@ func is_open() -> bool:
 
 
 func _on_gained(id: String, amount: int, total: int) -> void:
+	if not is_inside_tree():                     # (the night closing: a bag left on the ground stores itself after the panel has gone)
+		return
 	if amount <= 0:                       # r33 loot: spending (a sale, a trade) is not a pickup
 		if _root.visible:
 			_rebuild()
