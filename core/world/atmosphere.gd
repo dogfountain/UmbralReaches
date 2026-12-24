@@ -74,6 +74,9 @@ const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
 const FOG_END := 520.0           ## (30 Nov: was 1000; see _fog)
 const FOG_CURVE := 0.8           ## (30 Nov: was 0.48)
+const FOG_LIGHT_ENERGY := 0.8    ## the depth haze's light and its share of the sky's radiance on a full moon's night (moon_course.gd _haze takes them down with the moon)
+const FOG_AERIAL := 0.6
+const FOG_SKY := 0.06            ## how much of the depth haze lies on the clear sky (24 Dec: was 0.18; see _fog)
 const FOG_AIR := Color(0.32, 0.38, 0.52)   ## the depth haze's own light: moonlit air, silver-blue (30 Nov, VIS-6; was the dusk ink 0.28, 0.34, 0.52 at 0.28)
 ## How much of the froxel fog's veil the clear night's sky takes (weather.gd adds the rest, up to 1, as a weather's fog comes in).
 ## It was 1.0 from 26 Nov to 28 Nov: the veil was grey then (the fog's albedo read as white, night_air.gd) and grey land under a
@@ -92,7 +95,7 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# silver-blue instead of the dusk ink: the fog's colour comes out ~(0.13, 0.175, 0.32) away from the vortex, blue over red
 	# 2.45 (was 3.2) and about 30 % lighter (the arithmetic: fix_08_visuals.md).
 	env.fog_light_color = fog_light.lerp(FOG_AIR, 0.7)
-	env.fog_light_energy = 0.8
+	env.fog_light_energy = FOG_LIGHT_ENERGY
 	env.fog_sun_scatter = 0.22                 # the moon side of the haze is the brighter
 	# Depth fog, not exponential: the near ~40 m stays clear (roofs, trunks and the player read dark and
 	# crisp), then haze builds with distance into near / mid / far layers. fog_density is the ceiling.
@@ -105,8 +108,11 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	env.fog_depth_begin = FOG_BEGIN
 	env.fog_depth_end = FOG_END
 	env.fog_depth_curve = FOG_CURVE
-	env.fog_aerial_perspective = 0.6          # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader); 0.78 -> 0.6 (30 Nov)
-	env.fog_sky_affect = 0.18
+	env.fog_aerial_perspective = FOG_AERIAL   # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader); 0.78 -> 0.6 (30 Nov)
+	# (24 Dec: 0.18 -> 0.06) the engine lays the haze's moon lobe (fog_sun_scatter) over the sky too, a flat grey disc 45 degrees wide round
+	# the moon, over the clouds in front of it as well, and a veil on the zenith. The sky shader draws its own halo and horizon haze,
+	# which know about the clouds; the land's haze is as it was
+	env.fog_sky_affect = FOG_SKY
 	# ENS art pass (docs/enshrouded/art.md): low ground haze that pools in hollows (the fen, the
 	# rift floor) and thins on high ground. Plain depth fog, so it costs nothing per froxel.
 	env.fog_height = HAZE_TOP
@@ -322,6 +328,9 @@ static func _fog_grid(env: Environment) -> void:
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it
 ## drops a LOD level, and occlusion culling. Colours, fog and light values are untouched.
 const LOD_THRESHOLD := [4.0, 1.6, 1.0]        ## pixels; Godot's default is 1.0
+## Texture sharpness at a slant (24 Dec): roads, paving and the ground seen along their length. The viewport's anisotropy sat at the
+## engine's 4x on every preset; the ground and stone shaders all ask for anisotropic sampling. A sampler setting: no compile, no memory.
+const ANISO := [Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X]
 
 
 static func _detail(cam: Camera3D) -> void:
@@ -330,6 +339,7 @@ static func _detail(cam: Camera3D) -> void:
 		return
 	var d := clampi(Settings.detail, 0, 2)
 	vp.mesh_lod_threshold = LOD_THRESHOLD[d]
+	vp.anisotropic_filtering_level = ANISO[d]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lod-k="):
 			vp.mesh_lod_threshold *= float(a.trim_prefix("--lod-k="))     # A/B in perf runs (measurement only)
