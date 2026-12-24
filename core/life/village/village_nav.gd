@@ -187,6 +187,18 @@ func _nudge(xz: Vector2) -> Vector3:
 	return Vector3.INF
 
 
+## The floor at (x, z) for one stepping from `from`: a ray can fall through the seam between two treads (Gwyn never went into his
+## stable: one sample stood on the seam of its sill), so a floor a wall's height off is asked for again a hand to each side.
+func _floor_by(x: float, z: float, from: float) -> float:
+	var y := floor_at(x, z)
+	if absf(y - from) > MAX_STEP:
+		for o: Vector2 in [Vector2(0.05, 0.0), Vector2(-0.05, 0.0), Vector2(0.0, 0.05), Vector2(0.0, -0.05)]:
+			var q := floor_at(x + o.x, z + o.y)
+			if absf(q - from) <= MAX_STEP:
+				return q
+	return y
+
+
 ## "" when a straight walk from a to b is clear, else why not. `seat`: where the one of them that is a seat stands. (Hers at Ysolt's
 ## fire, the hermit's and Lowe's stood high enough on their logs to block their own walks: those three never sat down.)
 func _edge_ok(a: Vector3, b: Vector3, seat := Vector3.INF) -> String:
@@ -197,13 +209,13 @@ func _edge_ok(a: Vector3, b: Vector3, seat := Vector3.INF) -> String:
 		var t := float(i) / float(n)
 		var x := lerpf(a.x, b.x, t)
 		var z := lerpf(a.z, b.z, t)
-		var y := floor_at(x, z)
+		var y := _floor_by(x, z, prev)
 		if absf(y - prev) > MAX_STEP:
 			# two treads inside one sample (a stable's sill) are two steps, not a wall: read finer
 			var from := prev
 			for k in range(1, 5):
 				var h := (float(i) - 1.0 + float(k) * 0.25) / float(n)
-				var my := y if k == 4 else floor_at(lerpf(a.x, b.x, h), lerpf(a.z, b.z, h))
+				var my := y if k == 4 else _floor_by(lerpf(a.x, b.x, h), lerpf(a.z, b.z, h), from)
 				if absf(my - from) > MAX_STEP:
 					return "step %.2f at %.1f,%.1f" % [my - from, lerpf(a.x, b.x, h), lerpf(a.z, b.z, h)]
 				from = my

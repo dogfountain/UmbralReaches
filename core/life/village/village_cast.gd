@@ -21,7 +21,7 @@ const PHASES := [[0.0, "dusk"], [0.12, "work"], [0.55, "midnight"], [0.66, "late
 
 const NODES := {
 	# the Kindled Keg
-	"keg": Vector2(17.6, 20.0), "keg_in": Vector2(17.6, 23.6), "keg_w": Vector2(16.1, 20.5), "keg_e": Vector2(19.1, 20.5),
+	"keg": Vector2(17.6, 20.0), "keg_in": Vector2(17.6, 24.2), "keg_w": Vector2(16.1, 20.5), "keg_e": Vector2(19.1, 20.5),
 	# the green round the spawn brazier (0, 0, 33)
 	"green_se": Vector2(5.0, 27.5), "green_sw": Vector2(-6.0, 27.0), "green_w": Vector2(-7.0, 34.0),
 	"green_nw": Vector2(-6.0, 40.0), "green_ne": Vector2(5.0, 39.0), "green_e": Vector2(6.0, 33.5),
