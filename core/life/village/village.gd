@@ -696,8 +696,7 @@ func _process(delta: float) -> void:
 
 
 ## A villager past PARK_R from the camera does not process: he is stepped from here on his own far schedule (villager.gd:
-## every fourth frame past 55 m, every sixteenth past 150 m, by his instance id) with the time saved up, exactly as his own
-## _process stepped him that far out, without the calls a frame that only counted the time (the whole Realm's people,
+## every fourth frame past 55 m, every sixteenth past 150 m) with the time saved up, as his own _process would step him that far out, without the calls a frame that only counted the time (the whole Realm's people,
 ## most of them far off). Back inside 55 m his own frames go on: the step that frame is that frame's (his own code drops
 ## the saved far time there too).
 const PARK_R := 55.0                  ## (his own far stepping begins here: villager.gd _process)
@@ -738,11 +737,11 @@ func _park_step(delta: float) -> void:
 			var since := _park_t - _pacc[i]
 			_pacc[i] = -1.0                   # near again: his own frames from here
 			v.set_process(true)
-			v._process(since)
+			v.live(since)
 		elif d2 <= FAR16_R * FAR16_R or (f / 4 + i / 4) % 4 == 0:
 			var since := _park_t - _pacc[i]
 			_pacc[i] = _park_t
-			v._process(since)
+			v.live(since)
 
 
 ## (Re)list the villagers for _park_step; one already parked keeps his clock.

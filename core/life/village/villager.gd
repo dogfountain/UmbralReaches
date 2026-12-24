@@ -610,6 +610,13 @@ func _process(delta: float) -> void:
 				return
 			delta = _far_acc
 		_far_acc = 0.0
+	live(delta)
+
+
+## `delta` seconds of his life, whoever counts them: his own frame above, or the village for one far off (village.gd _park_step, which
+## keeps the far schedule itself: through _process he was asked on frames that were not his by the schedule there, and three in four
+## far people, and fifteen in sixteen past 150 m, stood still until you came near).
+func live(delta: float) -> void:
 	var dt := delta * float(village.get("time_scale"))
 	_t += dt
 	if attend != null:
