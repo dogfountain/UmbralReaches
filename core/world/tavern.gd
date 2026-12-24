@@ -663,10 +663,13 @@ func _ember_bed(at: Vector3) -> void:
 		src.free()
 
 
-func _sign(k: OssKit) -> void:
+func _sign(_k: OssKit) -> void:
 	var at := Vector3(DOOR_X - 1.5, FY + H1 + 0.1, Z0 - JET)
-	_prop("inn_sign", Transform3D(Basis.IDENTITY, at))
-	k.box("glow", at + Vector3(0, -0.5, -0.95), Vector3(0.2, 0.26, 0.08), Basis(Vector3.UP, PI * 0.5), false, 0.7)   # painted lantern
+	var sw: Sway = load("res://core/world/realm/inn_sign.gd").hang(self, global_transform * Transform3D(Basis.IDENTITY, at))
+	var lk := OssKit.new()
+	lk.keep_lanes = false
+	lk.box("glow", Vector3(0, -0.5, -0.95), Vector3(0.2, 0.26, 0.08), Basis(Vector3.UP, PI * 0.5), false, 0.7)   # painted lantern, on the board
+	sw.take(lk, 80.0)
 
 
 ## The window glass glows warm to the street but is only drawn from outside: from inside, a lit
