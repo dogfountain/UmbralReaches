@@ -58,7 +58,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		var s := main.get_node_or_null("EnemySpawner") as EnemySpawner
 		var e := main.get_node_or_null("Encounters")

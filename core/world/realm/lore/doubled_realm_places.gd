@@ -48,7 +48,7 @@ static func build(parent: Node) -> void:
 	_field_kerb(L)
 	_notice(L, "wf_gate", "r34_wf_gate", [Vector2(-42.0, 163.0), Vector2(-32.0, 161.0), Vector2(-45.0, 159.0)])
 	_grave(L, "wf_ada", "r34_wf_ada", [Vector2(-23.0, 179.0), Vector2(-19.0, 183.0), Vector2(-27.0, 177.0)], true, 2)
-	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-49.0, 191.0), Vector2(-53.0, 187.0), Vector2(-47.0, 197.0)], true, 0)
+	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-37.0, 192.0), Vector2(-34.0, 188.0), Vector2(-49.0, 191.0), Vector2(-53.0, 187.0), Vector2(-47.0, 197.0)], true, 0)      # (clear of the Ranks' plot: its ground is cut after this, and the grave's bed hung 0.55 m over it)
 	_grave(L, "wf_soldier", "r34_wf_soldier", [Vector2(-15.0, 197.0), Vector2(-7.0, 191.0), Vector2(-21.0, 201.0)], true, 1)
 	_page_stone(L, "wf_log_3", "r34_wf_log", [Vector2(-71.0, 191.0), Vector2(-67.0, 197.0), Vector2(-3.0, 181.0)])
 	_field(L)
