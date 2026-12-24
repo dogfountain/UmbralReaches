@@ -606,7 +606,9 @@ func _build_bounce() -> void:
 func _bounce_step() -> void:
 	if _bounce == null:
 		return
-	var w := WxState.get_w("hailstorm") * (float(weather.get("outdoor")) if weather != null else 1.0) * float(_splash.emitting)
+	# (24 Dec: not scaled by what is over the wanderer: standing in a porch he watched the hail fall past the eave and strike nothing. The
+	# points under a roof are out already: Weather's _splash_step)
+	var w := WxState.get_w("hailstorm") * float(_splash.emitting)
 	if _bounce.amount_ratio != w:
 		_bounce.amount_ratio = w
 	var on := w > 0.02
@@ -614,6 +616,8 @@ func _bounce_step() -> void:
 		_bounce.emitting = on
 	if on:
 		_bounce.global_position = _splash.global_position
+		if _bounce.visibility_aabb != _splash.visibility_aabb:
+			_bounce.visibility_aabb = _splash.visibility_aabb
 
 
 # --- the loading cover ------------------------------------------------------------------------------------------------

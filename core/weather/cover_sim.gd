@@ -641,10 +641,13 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 		var st: Variant = weather.get("state")
 		var rain := float((st as Dictionary).get("rain", 0.0)) if st is Dictionary else 0.0
 		var frost := clampf(float(WxState.ground_frost), 0.0, 1.0)
+		# the sleet front lies as slush (24 Dec: the cover took the ground's own rime over, and its rain put the rime out: a cold rain that
+		# "slushes the ground white" left it as black as any other)
+		var slush := 0.2 * float(Reg.fx.get("sleet", 0.0)) * smoothstep(0.2, 0.6, rain)
 		if rain > 0.05 or frost > 0.05:
 			# (rain is no rime: ground frost held the water's ice up through a downpour, white crazed sheets on every pool in the rain:
 			# the tour, 1 Dec, 096/183/225/307; a cold rain that freezes is the sleet's and the hail's, above)
-			n = _add_event(n, Vector2.ZERO, 0.0, 0.2, {"water": rain * 0.8, "ice": frost * 0.6 * (1.0 - smoothstep(0.08, 0.4, rain))}, 1.0)
+			n = _add_event(n, Vector2.ZERO, 0.0, 0.2, {"water": rain * 0.8, "ice": frost * 0.6 * (1.0 - smoothstep(0.08, 0.4, rain)), "snow": slush}, 1.0)
 	for k in 4:
 		_since[k] = float(_since[k]) + dt_min
 	# the lit fires near the camera keep the snow and frost off round them (a brazier's bowl, a hearth's yard), every fourth step
