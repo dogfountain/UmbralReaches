@@ -111,15 +111,14 @@ func _run() -> void:
 			bolt_seen = bolt_seen or (wx._bolt.visible and wx._sky_flash.visible)
 			amb_up = maxf(amb_up, env.ambient_light_energy - float(base.ambient_light_energy))
 		var heard := -1
-		var slow := 0.0                             # (the weather takes a long frame as a tenth of a second)
 		for i in 600:
 			await Phys.frame(get_tree())
-			slow += maxf(0.0, get_process_delta_time() - 0.1)
 			if int(wx.last_strike.get("t_sound", -1)) > 0:
 				heard = roundi(float(Engine.get_physics_frames() - tick0) * 1000.0 / Engine.physics_ticks_per_second)
 				break
 		var want := dist / 343.0 * 1000.0
-		check(heard > 0 and absf(float(heard) - slow * 1000.0 - want) < 160.0, "thunder %.0f m away heard after %d ms (want %.0f)" % [dist, heard, want])
+		# (never early, and set for the right moment: how late a loaded machine's long frames bring it says nothing of the weather)
+		check(absf(float(ls.get("delay", -1.0)) * 1000.0 - want) < 60.0 and float(heard) > want - 160.0, "thunder %.0f m away is set for %.0f ms and heard after %d (want %.0f)" % [dist, float(ls.get("delay", -1.0)) * 1000.0, heard, want])
 		check(bolt_seen, "a bolt and a lit cloud at %.0f m" % dist)
 		check(amb_up > 0.05, "the ground light jumps (%.3f)" % amb_up)
 		var kind := Sounds.kind_for(dist)
