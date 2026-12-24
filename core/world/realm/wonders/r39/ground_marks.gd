@@ -1,6 +1,6 @@
 extends RefCounted
 ## GROUND MARKS (the world pass): what a used road looks like. Two thin meshes per 96 m cell, baked once:
-##   ruts     two dark cart-wheel tracks 0.7 m either side of each way's worn line (RealmLayout.way_curve), broken by a hash so they come
+##   ruts     two cart-wheel tracks (ground_rut.gdshader) 0.7 m either side of each way's worn line (RealmLayout.way_curve), broken by a hash so they come
 ##            and go, following the ground 4 cm over it (alpha-blended, no depth write), kept out of the towns' paved squares and
 ##            clear of every site whose ground is cut later
 ##   puddles  irregular glassy pools in the dips beside the ways (the ground lower than its surroundings): mirror-dark
@@ -91,15 +91,10 @@ func _run(root: Node) -> void:
 						pools[key] = []
 					(pools[key] as Array).append([q, t, rng.randf_range(0.5, 1.4)])
 					np += 1
-	var rut_mat := StandardMaterial3D.new()
-	# pressed damp earth, not paint: a dark loam brown, soft across its width and at its ends (vertex alpha), a little wet
-	# (map audit, 18 Nov: hard 0.26 m black stripes at alpha 0.5 read as tar lines painted on every way)
-	rut_mat.albedo_color = Color(0.11, 0.085, 0.065, 1.0)
-	rut_mat.vertex_color_use_as_albedo = true
-	rut_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rut_mat.roughness = 0.55
-	rut_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	rut_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# pressed earth, not paint (map audit, 18 Nov: black stripes at alpha 0.5 read as tar lines painted on every way; a soft brown
+	# stripe since, still flat): a track with walls and lips under the light, wet in the rain, buried by snow (24 Dec)
+	var rut_mat := ShaderMaterial.new()
+	rut_mat.shader = preload("res://core/world/realm/wonders/r39/ground_rut.gdshader")
 	var pool_mat := ShaderMaterial.new()          # the same dark glassy pool, and the wading rings on it (W29, ground_puddle.gdshader)
 	pool_mat.shader = preload("res://core/world/realm/wonders/r39/ground_puddle.gdshader")
 	var host := Node3D.new()
@@ -158,6 +153,8 @@ func _rut_mesh(segs: Array) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var col := PackedColorArray()
+	var uv := PackedVector2Array()           # across (-1..1), metres along; and the way across in the world
+	var uv2 := PackedVector2Array()
 	for sg: Array in segs:
 		var c0: Vector2 = sg[0]
 		var c1: Vector2 = sg[1]
@@ -170,16 +167,18 @@ func _rut_mesh(segs: Array) -> ArrayMesh:
 		var cm := (c0 + c1) * 0.5
 		var bulge := maxf(0.0, WK.h(cm.x, cm.y) - (WK.h(c0.x, c0.y) + WK.h(c1.x, c1.y)) * 0.5)
 		# across: soft edge, core, core, soft edge (four rows; the edges at alpha 0)
-		for e: Array in [[c0, a0, sg[2]], [c1, a1, sg[3]]]:
+		for e: Array in [[c0, a0, sg[2], 0.0], [c1, a1, sg[3], c0.distance_to(c1)]]:
 			var c: Vector2 = e[0]
-			var n: Vector2 = (e[2] as Vector2) * 0.2
-			for k: float in [-1.0, -0.35, 0.35, 1.0]:
+			var n: Vector2 = (e[2] as Vector2) * 0.3
+			for k: float in [-1.0, -0.5, 0.5, 1.0]:
 				var q := c + n * k
 				v.append(Vector3(q.x, WK.h(q.x, q.y) + 0.04 + bulge, q.y))
-				col.append(Color(1.0, 1.0, 1.0, float(e[1]) if absf(k) < 0.5 else 0.0))
+				col.append(Color(1.0, 1.0, 1.0, e[1]))
+				uv.append(Vector2(k, float(e[3])))
+				uv2.append(e[2])
 		for q in 3:
 			idx.append_array([i + q, i + q + 1, i + 5 + q, i + q, i + 5 + q, i + 4 + q])
-	return _arr(v, idx, col)
+	return _arr(v, idx, col, uv, uv2)
 
 
 func _pool_mesh(list: Array, rng: RandomNumberGenerator) -> ArrayMesh:
@@ -224,7 +223,7 @@ func _pool_mesh(list: Array, rng: RandomNumberGenerator) -> ArrayMesh:
 	return _arr(v, idx, col)
 
 
-func _arr(v: PackedVector3Array, idx: PackedInt32Array, col := PackedColorArray()) -> ArrayMesh:
+func _arr(v: PackedVector3Array, idx: PackedInt32Array, col := PackedColorArray(), uv := PackedVector2Array(), uv2 := PackedVector2Array()) -> ArrayMesh:
 	if v.is_empty():
 		return null
 	var nrm := PackedVector3Array()
@@ -236,6 +235,9 @@ func _arr(v: PackedVector3Array, idx: PackedInt32Array, col := PackedColorArray(
 	arr[Mesh.ARRAY_NORMAL] = nrm
 	if not col.is_empty():
 		arr[Mesh.ARRAY_COLOR] = col
+	if not uv.is_empty():
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
