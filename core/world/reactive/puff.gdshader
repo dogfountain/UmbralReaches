@@ -88,7 +88,7 @@ void fragment() {
 			vec2 e = p - at;
 			vec2 w = normalize(v + vec2(1e-4));
 			vec2 l = vec2(dot(e, w), dot(e, vec2(-w.y, w.x)));
-			float rr = 0.022 + 0.03 * h1(f + 40.0);
+			float rr = 0.012 + 0.02 * h1(f + 40.0);
 			a = max(a, 1.0 - smoothstep(rr * 0.6, rr, length(l * vec2(0.5, 1.0))));
 		}
 		float mist = (1.0 - smoothstep(0.0, 0.55, length(p * vec2(0.8, 1.2)))) * (1.0 - t) * 0.35;      // the spray at its foot

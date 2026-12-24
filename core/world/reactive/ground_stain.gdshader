@@ -93,7 +93,7 @@ void fragment() {
 		float ash = drops(s, 13.0, 0.5, 0.45) * smoothstep(0.35, 0.65, n1);
 		col = mix(vec3(0.011, 0.01, 0.011), vec3(0.17, 0.165, 0.17), ash * 0.75);
 		float live = exp(-age * 0.55) * smoothstep(0.0, 0.3, age);
-		emis = v_col.rgb * drops(s * 1.0 + 7.0, 21.0, 0.3, 0.3) * f * live * 1.4;
+		emis = v_col.rgb * drops(s * 1.0 + 7.0, 23.0, 0.32 * smoothstep(0.55, 0.8, cv_noise(s * 4.3 + 2.0)), 0.26) * f * live * 1.2;      // (a few, in clumps: even dots read as fairy lights)
 		a = f * mix(0.62, 0.85, n1);
 	} else if (kind < 2.5) {
 		float ends = 1.0 - smoothstep(0.55, 1.0, abs(q.z) + (cv_noise(vec2(m.x * 9.0 + seed, 2.0)) - 0.5) * 0.5);
