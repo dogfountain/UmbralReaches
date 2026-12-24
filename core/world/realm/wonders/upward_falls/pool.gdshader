@@ -10,7 +10,11 @@ uniform vec3 pale : source_color = vec3(0.72, 0.9, 1.0);
 
 varying vec3 wp;
 
-float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hs(vec2 p) {      // (sin-free, 24 Dec: the sine one lost its precision as TIME grew the streaks' argument through the night)
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float ns(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
