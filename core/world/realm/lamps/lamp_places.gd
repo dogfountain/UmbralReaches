@@ -451,14 +451,18 @@ static func _wall(host: Node3D, root: Node) -> void:
 			if RealmLayout.path_dist(q) >= 1.6 and _open(q) and not Land.in_water(q.x, q.y) and _clear_ground(q, "post") != Vector3.INF:      # (nor in a breach's fallen stones)
 				foot = q
 				break
-		var top_y := _top_y(c + inward * 1.4, -100.0)
+		# the cresset stands on the open part of the roof: a whole tower has its stair's cap house in one corner, a ruined one half a storey
+		# of broken wall over half its deck (whose solid lies 0.2 m over it), and at one step inward from the middle its legs went into them
+		var ruin := String((t as MeshInstance3D).mesh.resource_name).ends_with("TowerRuin")
+		var roof := m.global_transform * (Vector3(1.8, 0.0, 2.4) if ruin else Vector3(0.9, 0.0, 1.5))
+		var top_y := _top_y(Vector2(roof.x, roof.z), -100.0) - (0.2 if ruin else 0.0)
 		var s := _s("wall_t_%s" % String(m.name).trim_prefix("Tower_"), "post", foot.x, foot.y, {"face": float(hash(String(m.name)) % 628) / 100.0})
 		var lead := place(host, s)
 		if lead == null:
 			continue
 		n_tower += 1
 		if top_y > m.global_position.y + 6.0:
-			var crown := _crown(host, Vector3(c.x + inward.x * 1.4, top_y, c.y), "wall_c_%s" % String(m.name).trim_prefix("Tower_"))
+			var crown := _crown(host, Vector3(roof.x, top_y, roof.z), "wall_c_%s" % String(m.name).trim_prefix("Tower_"))
 			lead.add_follower(crown)
 	var n_gate := 0
 	for g in root.find_children("Gatehouse", "MeshInstance3D", true, false):
