@@ -14,7 +14,7 @@ uniform float glow_reach = 0.22;           // how far up the column (UV.y) the l
 // its own haze (the engine's depth fog drowned a dark column against the night sky): far off it greys into the
 // distance colour, but never all the way, so the column stands on the horizon
 uniform vec3 haze_color : source_color = vec3(0.16, 0.18, 0.28);
-uniform float haze_far = 520.0;
+uniform float haze_far = 470.0;
 // toward the moon, as it moves through the night (light_director.gd; 30 Nov, LL-58: a `moon_dir` the builder wrote once at build,
 // from the atmosphere's fixed bearing, lit the column from where the moon was at dusk)
 global uniform vec3 moon_dir_w;

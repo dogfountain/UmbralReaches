@@ -18,7 +18,7 @@ extends RefCounted
 
 ## (The far ranges by tier are StreamingQuality's: far_tree_end, far_card_end, canopy_begin. 30 Nov, the visuals audit LL-29: three
 ## Medium-tier copies here were read by nothing.)
-const VIEW_FAR := 420.0                  ## camera far plane (m); the depth fog (atmosphere.gd FOG_END 520, FOG_CURVE 0.8) is most of the
+const VIEW_FAR := 420.0                  ## camera far plane (m); the depth fog (atmosphere.gd FOG_END 470, 24 Dec) has 96 % of the
                                          ## way in by then, not whole (LL-30: "swallowed" it was not)
 const SHELL_CELL := 2.0
 
