@@ -201,7 +201,7 @@ static func build(area: Node3D) -> void:
 	shapes.append([Vector3(FRONT_X - PROUD, last, z_end - PROUD), Vector3(FRONT_X + depth + PROUD, last + plinth, z_end + T)])
 	var th := depth * 0.5
 	var cx := FRONT_X + depth * 0.5
-	fk.block("stone_big", Vector3(cx - th - 1.8, tower_base - FOUNDATION, TOWER_Z - th - 1.8), Vector3(cx + th + 1.8, tower_base + 0.05, TOWER_Z + th + 1.8), true, 0.8)
+	fk.block("stone_big", Vector3(cx - th - 1.8, tower_base - FOUNDATION, TOWER_Z - th - 1.8), Vector3(cx + th + 1.8, tower_base + 0.065, TOWER_Z + th + 1.8), true, 0.8)      # (24 Dec, flicker: 1.5 cm over the nave's footing it overlaps)
 	shapes.append([Vector3(cx - th - 1.3, tower_base, TOWER_Z - th - 1.3), Vector3(cx + th + 1.3, tower_base + 3.2, TOWER_Z + th + 1.3)])
 	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:            # its corner buttresses stand 0.4 m out of the podium
 		var q := Vector3(cx + c.x * (th + 0.4), tower_base, TOWER_Z + c.y * (th + 0.4))
