@@ -277,6 +277,11 @@ static func _nave(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bool:
 			mi.material_override = Kit37.mat(nm.get_slice("__", 1).get_slice(".", 0).get_slice("_", 0))
 	if far != null:
 		FarDetail.register(root, far, Transform3D.IDENTITY, 160.0, Kit37.mat("stone"))
+	# the west door's jambs: their clustered shafts stand up to 1.4 m out of NaveCol's piers (24 Dec: he walked into the stone)
+	var at := host.global_transform.affine_inverse() * root.global_transform
+	for s: float in [-1.0, 1.0]:
+		for b: Array in [[4.45, -28.4, 4.7, 2.2], [3.25, -29.8, 1.6, 0.9], [5.85, -29.8, 1.5, 0.9]]:          # [x, z, width, depth]
+			PropSolids.add(host, AABB(Vector3(s * float(b[0]) - float(b[2]) * 0.5, -0.4, float(b[1]) - float(b[3]) * 0.5), Vector3(b[2], 3.6, b[3])), [at], "NaveJamb")
 	Shelter.roof_of(host, root)                       # the vault where it stands, which NaveCol leaves out: the rain's shelter finds it
 	_nave_shafts(host, root)
 	return true
