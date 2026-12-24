@@ -44,7 +44,7 @@ void vertex() {
 	// is drawn up to 3 mm nearer the eye by its baked tone, along the line of sight, so nothing moves on the screen. The bake darkens
 	// what lies under a lap, so the lapping slate is the one in front. Pieces modelled proud of each other keep their order (measured).
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - w_pos) * dot(COLOR.rgb, vec3(0.001)) * use_vcol;
-	VERTEX += (to_eye * mat3(MODEL_MATRIX)) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+	VERTEX += transpose(mat3(MODEL_MATRIX)) * to_eye / max(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), 1e-6);
 }
 
 void fragment() {
