@@ -122,6 +122,7 @@ func _trunk() -> void:
 	# the hall's floor stays the kit's. (TA10, place 004: at 6.2 m its rim stood out of the sculpt's bark between the roots, a fan of
 	# twelve plank wedges seen from below on the north side, "jumbled planks"; the shell inside the bark is 6.1 .. 5.6)
 	k.disc("wood_big", _p(0.0, 0.0, 0.3), 5.7, 12, true, true, 0.8)
+	k.kit.box("wood_big", _p(DOOR, 5.95, -0.2), Vector3(1.0, 0.56, 2.6), Basis.IDENTITY, true, 0.7)      # a sill at the doorway: the floor's edge stood a bare 45 cm over the root-way outside
 	k.fire(_p(0.0, 0.0, 0.5), 1.0, 2.2)
 	k.kit.box("dark", _p(0.0, 0.0, 0.5) + Vector3.DOWN * 0.1, Vector3(1.8, 0.4, 1.8), Basis.IDENTITY, false, 0.5)
 	k.lamp(_p(0.0, 0.0, 3.8), Color(1.0, 0.66, 0.36), 1.6, 9.0)
