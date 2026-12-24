@@ -55,10 +55,6 @@ static func warm(host: Node) -> void:
 		_pool.append(f)
 
 
-static func release() -> void:
-	_pool.clear()
-
-
 ## Light one on the ground under `at`, where `body`'s prop stood a moment ago (asked in the physics window: breakables.gd is there
 ## already; the prop's own shape goes only after this step, so the ray looks through it).
 static func light_at(body: CollisionObject3D, at: Vector3) -> void:
