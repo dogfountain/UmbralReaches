@@ -124,7 +124,8 @@ fi
 say "5 of 6  Build the app"
 T0=$SECONDS
 OUT="$ROOT/build/macos/$NAME.app"
-built() { [ -x "$OUT/Contents/MacOS/$NAME" ] && [ "$(du -sk "$OUT" 2>/dev/null | awk '{print $1}')" -gt 1048576 ]; }
+PACK="$OUT/Contents/Resources/$NAME.pck"
+built() { [ -x "$OUT/Contents/MacOS/$NAME" ] && [ "$(du -sk "$PACK" 2>/dev/null | awk '{print $1}')" -gt "$(( $(du -sk art/realm_cache | awk '{print $1}') + 500000 ))" ]; }      # (the world's data and half a GB of art at least)
 rm -rf "$ROOT/build/macos"; mkdir -p "$ROOT/build/macos"
 [ -f build/.gdignore ] || touch build/.gdignore
 # in a window: the shader baker needs the graphics card, and gives the app its shaders ready made (no compiling in play)
