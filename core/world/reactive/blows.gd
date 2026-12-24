@@ -48,6 +48,7 @@ static func crossing(a: Vector3, b: Vector3, k: float) -> void:
 const TREES := 3                ## trees one blow shakes leaves from
 const AGAIN_MS := 700
 const LEAF := Color(0.13, 0.135, 0.07, 1.0)
+static var shaker := Callable()  ## (foot, how many) -> bool: LeafFall's, the wood's own leaves (core/weather/leaf_fall.gd); none in a hall or a test
 static var _shook := 0
 static var _drum: CylinderShape3D
 
@@ -79,8 +80,9 @@ static func leaves(space: PhysicsDirectSpaceState3D, p: Vector3, r: float) -> vo
 			continue
 		seen.append(at)
 		var up := Vector3(at.x, p.y + 5.0, at.y)
-		Vfx.burst(up, LEAF, {"count": 18, "life": 3.0, "speed": Vector2(0.2, 1.1), "size": 0.06, "gravity": -1.5, "damping": 0.6, "additive": false,
-			"radius": 1.7, "turbulence": true, "explosive": 0.7})
+		if not shaker.is_valid() or not shaker.call(Vector3(at.x, p.y, at.y), 16):
+			Vfx.burst(up, LEAF, {"count": 18, "life": 3.0, "speed": Vector2(0.2, 1.1), "size": 0.06, "gravity": -1.5, "damping": 0.6, "additive": false,
+				"radius": 1.7, "turbulence": true, "explosive": 0.7})
 		Sfx.play_stream(Foley.take("step_leaves"), up, -7.0, 0.85, 0.1)
 		if seen.size() >= TREES:
 			break

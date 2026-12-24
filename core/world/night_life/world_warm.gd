@@ -27,7 +27,7 @@ const COVERED := {
 	"wonder_kit.gd": "the water plane (WonderKit._water_mat) on a plane (show)",
 	"shorelines.gd": "the wet band: the same flags as its StandardMaterial3D, on a quad (show)",
 	"the_sleeper.gd": "the sculpt's stone-and-lava body and its all-molten twin (TheSleeper._mat: sleeper_body.gdshader), on a box each (show)",
-	"ground_marks.gd": "the puddles beside the ways (ground_puddle.gdshader, W29) on a quad (show); the ruts' StandardMaterial3D is the wet band's flags",
+	"ground_marks.gd": "the puddles beside the ways (ground_puddle.gdshader, W29) and the cart ruts (ground_rut.gdshader), on a quad each (show)",
 }
 
 
@@ -72,6 +72,12 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 	var pud := ShaderMaterial.new()                     # the puddles beside the ways (ground_marks.gd, W29: their rings)
 	pud.shader = preload("res://core/world/realm/wonders/r39/ground_puddle.gdshader")
 	_mesh(host, out, plane, pud, base + right * 7.2 + Vector3.UP * 0.05)
+	var rut := ShaderMaterial.new()                     # and the cart ruts (ground_marks.gd, 24 Dec)
+	rut.shader = preload("res://core/world/realm/wonders/r39/ground_rut.gdshader")
+	_mesh(host, out, plane, rut, base + right * 7.2 + fwd * 1.6 + Vector3.UP * 0.05)
+	var lv := preload("res://core/weather/leaf_fall.gd").warm_node(base - right * 1.5)      # the leaves that come down (leaf_fall.gd)
+	host.add_child(lv)
+	out.append(lv)
 	# the Sleeper's body (hewn stone, its seams of lava) and the furnace's all-molten parts
 	_mesh(host, out, BoxMesh.new(), Sleeper._mat(false), base + right * 8.0 + Vector3.UP * 0.4)
 	_mesh(host, out, BoxMesh.new(), Sleeper._mat(true), base + right * 8.8 + Vector3.UP * 0.4)
