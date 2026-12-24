@@ -11,6 +11,7 @@ extends Enemy
 @export var charge_windup := 0.9
 @export var can_slam := true
 @export var can_charge := true
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const CHARGE_SPEED := 9.5
 const SLAM_R := 2.2
 
@@ -207,6 +208,7 @@ func _special_frame(_delta: float) -> void:
 		_end_charge(false)
 	elif _state_t - _puff_at >= 0.08:
 		_puff_at = _state_t
+		Breakables.strike(self, global_position + _charge_dir * 1.2 + Vector3.UP * 0.6, 0.75, 8.0, _charge_dir)      # (through the crates, not dazed by one)
 		Vfx.burst(global_position + Vector3.UP * 0.1, Color(0.15, 0.12, 0.1, 0.8), {"count": 4, "life": 0.6, "speed": Vector2(0.3, 1.2), "size": 0.16, "gravity": -1.0, "additive": false})
 
 
