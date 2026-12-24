@@ -121,7 +121,8 @@ static func _boathouse(root: Node, host: Node3D) -> void:
 	k.box("wood", c + b * Vector3(0, h - 0.06, 0.9), Vector3(W, 0.16, 0.18), b, false, 0.62)
 	for sz: float in [-1.0, 1.0]:
 		var pp := c + b * Vector3(sz * 1.5, 0, D * 0.5 + 1.0)
-		var pg := Kit.gy(sp, pp.x, pp.z)
+		# (from under the bed as it is once the bank is cut down to the floor: footed on the bank as it was, they hung a metre over it)
+		var pg := minf(Kit.gy(sp, pp.x, pp.z), c.y - 0.6)
 		k.box("wood", Vector3(pp.x, (pg - 0.4 + WATER + 0.7) * 0.5, pp.z), Vector3(0.2, WATER + 1.1 - pg, 0.2), b, true, 0.65)
 	# the slip: boards from the door's sill down into the lake bed, where he wades in (the bed off the sill is half a metre and more
 	# under the boards: a step too tall to walk up)
