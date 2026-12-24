@@ -16,6 +16,7 @@ extends RefCounted
 ## `-- --no-oss-ground` leaves it out (A/B).
 
 const P := preload("res://core/world/realm/realm_pois.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
@@ -327,7 +328,7 @@ static func _lantern_place(host: Node3D, k: OssKit, rng: RandomNumberGenerator, 
 		var th: float = [1.75, -1.75, PI][i]
 		var c := at + hb * (Vector3(sin(th), 0.0, -cos(th)) * (3.2 * LS + 1.4))
 		c.y = RealmLayout.ground(_space, c.x, c.z)
-		_heap(k, rng, c, 1.1 + 0.25 * float(i % 2), 0.75)
+		_heap(k, rng, _space, c, 1.1 + 0.25 * float(i % 2), 0.75)
 	built.append("lantern")
 
 
@@ -581,10 +582,10 @@ static func _sorting(host: Node3D, k: OssKit, rng: RandomNumberGenerator, space:
 		k.candle_cluster(xf * Vector3(0.95, 0.27, -0.2), 2, 0.1, rng)
 	var c1 := at + b * Vector3(-3.0, 0.0, -2.6)
 	c1.y = RealmLayout.ground(space, c1.x, c1.z)
-	_heap(k, rng, c1, 1.2, 0.85, 1.0)          # skulls
+	_heap(k, rng, space, c1, 1.2, 0.85, 1.0)          # skulls
 	var c2 := at + b * Vector3(2.8, 0.0, -2.8)
 	c2.y = RealmLayout.ground(space, c2.x, c2.z)
-	_heap(k, rng, c2, 1.25, 0.6, 0.0)          # long bones
+	_heap(k, rng, space, c2, 1.25, 0.6, 0.0)          # long bones
 	P._lore(h, "oss_g_sorting", at + b * Vector3(1.4, 0.75, 1.5), at + b * Vector3(1.4, 0.35, 0.6))
 	P._lore(h, "oss_g_rule", at + b * Vector3(-1.4, 0.75, 1.5), at + b * Vector3(-1.4, 0.35, 0.6))
 	_candle_light(h, at + Vector3.UP * 1.4, 0.7, 4.5)
@@ -593,19 +594,18 @@ static func _sorting(host: Node3D, k: OssKit, rng: RandomNumberGenerator, space:
 
 ## A heap of the uncounted at `c` (its ground point): skulls and long bones in a low dome. `skulls` is the share of
 ## skulls (the rest are long bones).
-static func _heap(k: OssKit, rng: RandomNumberGenerator, c: Vector3, r: float, h: float, skulls := 0.55) -> void:
+static func _heap(k: OssKit, rng: RandomNumberGenerator, space: PhysicsDirectSpaceState3D, c: Vector3, r: float, h: float, skulls := 0.55) -> void:
 	var n := int(70.0 * r * r)
-	for i in n:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r
-		var top := h * (1.0 - (d / r) * (d / r))
-		var y := top * rng.randf_range(0.55, 1.0)
-		var p := c + Vector3(cos(a) * d, y, sin(a) * d)
+	for i in n:                                 # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 3:
+			rng.randf()
 		if rng.randf() < skulls:
-			k.skull(p, rng.randf() * TAU, rng.randf_range(0.9, 1.1), rng.randi() % 2, rng.randf_range(-0.6, 0.6))
+			for j in 4:
+				rng.randf()
 		else:
-			var bb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-			k.bone(p, bb, 0 if rng.randf() < 0.7 else 2, false)
+			for j in 3:
+				rng.randf()
+	BoneHeap.lay(k, c, r, h, n * 5 / 4, skulls, func(x: float, z: float) -> float: return RealmLayout.ground(space, x, z))
 	k.collider(c + Vector3.UP * h * 0.3, Vector3(r * 1.5, h * 0.6, r * 1.5))
 	if rng.randf() < 0.7:
 		k.candle_cluster(c + Vector3(0.0, h + 0.02, 0.0), 2 + rng.randi() % 2, 0.1, rng)

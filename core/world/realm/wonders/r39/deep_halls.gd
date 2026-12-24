@@ -21,6 +21,7 @@ extends RefCounted
 
 const SELF := "res://core/world/realm/wonders/r39/deep_halls.gd"
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const DK := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
@@ -295,12 +296,15 @@ func _crypt(d, spec: Dictionary) -> void:
 	Dress.carved_band(d.k, d.p(5.9, 3.6, 9.0), d.p(5.9, 3.6, 29.0), 20, Vector3(0.3, 0.45, 0.8), d.trim)
 	Dress.strands(d.k, d.p(-5.0, 5.9, 9.0), d.p(5.0, 5.9, 9.0), 7, 1.6)
 	Dress.rubble(d.k, d.p(1.0, 0.0, 22.0), 3.0, 14, d.wall)
-	# the ossuary chapel: heaps of skulls and bones
-	for i in 40:
-		var q: Vector3 = d.p(rng.randf_range(-14.4, -7.4), 0.2 + 0.5 * rng.randf(), rng.randf_range(12.4, 20.6))
-		d.k.kit.skull(q, rng.randf() * TAU, rng.randf_range(0.8, 1.1), rng.randi() % 2, rng.randf_range(-0.4, 0.4))
+	# the ossuary chapel: heaps of skulls and bones along its walls (forty skulls hung in its air, 24 Dec)
+	for i in 40:                                # (the throws they took: what is laid after them stands where it stood)
+		for j in 7:
+			rng.randf()
 		if i % 3 == 0:
-			d.k.kit.bone(q + Vector3(0.1, -0.05, 0.1), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 1.4), rng.randi() % 3, false)
+			for j in 2:
+				rng.randf()
+	for hp: Vector3 in [Vector3(-13.6, 13.3, 0.8), Vector3(-13.7, 19.6, 0.75), Vector3(-10.9, 20.0, 0.6), Vector3(-8.2, 13.2, 0.7), Vector3(-8.1, 19.8, 0.8)]:
+		BoneHeap.lay(d.k.kit, d.p(hp.x, 0.0, hp.y), hp.z, 0.3, int(hp.z * 44.0), 0.6)
 	d.k.kit.candle_cluster(d.p(-11.0, 1.0, 16.5), 6, 0.3, rng)
 	d.k.kit.box(d.trim, d.p(-11.0, 0.5, 16.5), Vector3(2.2, 1.0, 1.2), d.basis(), true, 0.9)
 	d.lamp(-11.0, 2.6, 16.5, 1.0, 8.0)
