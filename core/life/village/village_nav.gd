@@ -199,11 +199,14 @@ func _edge_ok(a: Vector3, b: Vector3, seat := Vector3.INF) -> String:
 		var z := lerpf(a.z, b.z, t)
 		var y := floor_at(x, z)
 		if absf(y - prev) > MAX_STEP:
-			# two treads inside one sample (a stable's sill) are two steps, not a wall
-			var h := (float(i) - 0.5) / float(n)
-			var my := floor_at(lerpf(a.x, b.x, h), lerpf(a.z, b.z, h))
-			if absf(my - prev) > MAX_STEP or absf(y - my) > MAX_STEP:
-				return "step %.2f at %.1f,%.1f" % [y - prev, x, z]
+			# two treads inside one sample (a stable's sill) are two steps, not a wall: read finer
+			var from := prev
+			for k in range(1, 5):
+				var h := (float(i) - 1.0 + float(k) * 0.25) / float(n)
+				var my := y if k == 4 else floor_at(lerpf(a.x, b.x, h), lerpf(a.z, b.z, h))
+				if absf(my - from) > MAX_STEP:
+					return "step %.2f at %.1f,%.1f" % [my - from, lerpf(a.x, b.x, h), lerpf(a.z, b.z, h)]
+				from = my
 		if _wet(x, z, y):
 			return "water at %.1f,%.1f" % [x, z]
 		if Vector2(x - seat.x, z - seat.z).length() > SEAT_ROOM and not clear(Vector3(x, y, z), true):
