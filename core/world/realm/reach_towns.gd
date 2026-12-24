@@ -23,6 +23,16 @@ const Footing := preload("res://core/world/footing.gd")
 const Walks := preload("res://core/life/village/village_reach_towns.gd")
 
 const WATER := -0.9                 ## the fen's water line (RealmLand.WATER_Y): Reedholm's decks hang from it
+## The door steps of Reedholm's stilt houses, treads only in the model: [middle x, half width, deck's edge z] (their tops 1.4, 1.2 and 1.0)
+const STEPS := {"RH_House": [-1.0, 1.1, 3.8], "RH_HouseB": [-1.0, 1.1, 3.5], "RH_HouseLong": [0.4, 1.1, 3.4], "RH_Hall": [0.0, 1.5, 5.5]}
+## Beams a model lacks, [from, to, width, height] in its frame: the strips between the layers of the cottage's stored logs
+const CARRIERS := {"FM_Cottage": [
+	[Vector3(5.3, 0.385, -2.66), Vector3(5.3, 0.385, 2.34), 0.09, 0.07], [Vector3(6.2, 0.385, -2.66), Vector3(6.2, 0.385, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 0.655, -2.66), Vector3(5.3, 0.655, 2.34), 0.09, 0.07], [Vector3(6.2, 0.655, -2.66), Vector3(6.2, 0.655, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 0.925, -2.66), Vector3(5.3, 0.925, 2.34), 0.09, 0.07], [Vector3(6.2, 0.925, -2.66), Vector3(6.2, 0.925, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 1.195, -2.66), Vector3(5.3, 1.195, 2.34), 0.09, 0.07], [Vector3(6.2, 1.195, -2.66), Vector3(6.2, 1.195, 2.34), 0.09, 0.07]]}
+const CARRIER_TINT := Color(0.72, 0.76, 0.66)      ## the vertex tint of the beams beside them
+const CARRIER_UV := 0.26                           ## and their texture's turns a metre
 const WALK_STEP_RUN := 3.0          ## RH_WalkStep's run from the walk down to the bank
 const MERGE_VIS := 200.0            ## a piece whose own fade would be this far or more goes into the town's merged mesh
 const NEAR_END := 230.0             ## the merged town fades to its far silhouette here
@@ -285,6 +295,8 @@ static func _piece(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3D
 		if m == null:
 			return
 		_add_near(merge, m, xf)
+		if CARRIERS.has(kind) or STEPS.has(kind):
+			_add_near(merge, _carriers(kind, m), xf)
 		var fm: Mesh = Kit.mesh(Plan.GLB, far) if far != "" else null
 		if fm == null:
 			fm = FarDetail.hull(m.get_aabb(), 0.45)
@@ -295,6 +307,51 @@ static func _piece(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3D
 		return
 	_cols(shapes, kind, xf)
 	placed.append({"kind": kind, "town": String(pc[0]), "xf": xf})
+
+
+## The timbers a model lacks (24 Dec: Reedholm's door steps and the cottages' stored logs hung in the air), in its own beam material and
+## the piece's frame: under a stilt house's three treads two stringers let into the deck's edge, each on a pile; between the logs' layers
+## the cross-laid strips sawn timber is stacked on.
+static func _carriers(kind: String, m: Mesh) -> ArrayMesh:
+	var beams: Array = (CARRIERS.get(kind, []) as Array).duplicate()
+	if STEPS.has(kind):
+		var s: Array = STEPS[kind]
+		for sd: float in [-1.0, 1.0]:
+			var x := float(s[0]) + sd * (float(s[1]) - 0.22)
+			var z := float(s[2])
+			beams.append([Vector3(x, 1.3, z - 0.05), Vector3(x, 0.747, z + 1.0), 0.1, 0.18])
+			beams.append([Vector3(x, -2.6, z + 0.9), Vector3(x, 0.74, z + 0.9), 0.14, 0.14])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(CARRIER_TINT)
+	for b: Array in beams:
+		var a: Vector3 = b[0]
+		var e: Vector3 = b[1]
+		var ln := a.distance_to(e)
+		var fwd := (e - a) / ln
+		var side := (Vector3.RIGHT if absf(fwd.x) < 0.9 else Vector3.BACK)
+		var up := side.cross(fwd).normalized()
+		var hs := Vector3(float(b[2]) * 0.5, float(b[3]) * 0.5, ln * 0.5)
+		var ax := [side, up, fwd]
+		for i in 3:
+			for sg: float in [-1.0, 1.0]:
+				var n: Vector3 = ax[i] * sg
+				# u runs along the timber on its long faces
+				var ui := 2 if i != 2 else 0
+				var vi := 3 - i - ui
+				var u: Vector3 = ax[ui]
+				var v := n.cross(u)
+				var c := (a + e) * 0.5 + n * hs[i]
+				for q: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+					st.set_normal(n)
+					st.set_uv(Vector2(q.x * hs[ui], q.y * hs[vi]) * CARRIER_UV)
+					st.add_vertex(c + u * (q.x * hs[ui]) + v * (q.y * hs[vi]))
+	st.index()
+	st.generate_tangents()
+	for i in m.get_surface_count():
+		if m.surface_get_material(i) != null and m.surface_get_material(i).resource_name == "RT_Beam":
+			st.set_material(m.surface_get_material(i))
+	return st.commit()
 
 
 ## A mesh's surfaces into the town's merged near mesh, one surface a material (a town is a dozen draws, not hundreds).
