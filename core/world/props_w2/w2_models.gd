@@ -28,6 +28,7 @@ const SETS := {
 	"timber": [0.65, 0.0, 0.12, 1.0, 0.7], "iron": [0.15, 0.35, 0.08, 0.8, 0.38], "wax": [0.1, 0.0, 0.1, 0.5, 0.45],
 	"cloth": [0.8, 0.0, 0.12, 0.8, 0.8], "thatch": [0.7, 0.0, 0.1, 1.0, 0.75], "daub": [0.7, 0.0, 0.08, 0.8, 0.78],
 	"slate": [0.3, 0.0, 0.14, 1.0, 0.5],
+	"bounty": [0.6, 1.0, 0.07, 1.0, 0.68], "lamps": [0.5, 1.0, 0.07, 1.0, 0.6],      # (unique bakes in weathered wood: 0.46 and 0.35 as baked, a varnished post)
 }
 ## light kind -> [colour, energy, flicker, grain, dark glass colour]
 const GLOWS := {
