@@ -19,6 +19,7 @@ const PlacementCacheRef := preload("res://core/world/realm/placement_cache.gd")
 const FloraRef := preload("res://core/world/realm/realm_flora.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
+const ClothFree := preload("res://core/world/reactive/cloth_free.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 
 const LANE_MARGIN := 0.9               ## clear of a walk lane's centreline by this plus the prop's radius
@@ -655,10 +656,17 @@ static func _line(life: Node3D, c: Vector2, r: float) -> bool:
 		var fall := ys[4] - ys[0]                        # the rope runs from post top to post top
 		k.box("iron", Vector3(mid.x, (ys[0] + ys[4]) * 0.5 + rope_y, mid.y), Vector3(0.02, 0.02, Vector2(3.2, fall).length()), Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.RIGHT, -atan2(fall, 3.2)), false, 0.7)
 		k.commit(life, "LineBody")
+		var wash: Array = []
 		for f: float in [0.12, 0.42, 0.7]:
 			var q2 := p + dir * 3.2 * f
-			# (30 Nov sweep: each cloth hangs from the rope where it is: it read the first post's ground for all three)
-			Sway.flag(life, Vector3(q2.x, lerpf(ys[0], ys[4], f) + rope_y - 0.5, q2.y), yaw, "plaster", Vector2(0.7, 0.95), 4)
+			# (30 Nov sweep: each cloth hangs from the rope where it is: it read the first post's ground for all three. 24 Dec: they were
+			# flags, held by one side: they swung off their own rope in any wind. Pegged along it now, the hem free: cloth_free.gd)
+			wash.append(Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(0.7, 0.95 - 0.12 * float(wash.size() % 2), 1.0)), Vector3(q2.x, lerpf(ys[0], ys[4], f) + rope_y + 0.01, q2.y)))
+		var lin := OssKit.multimesh(ClothFree.linen(), wash, ClothFree.mat(), true)
+		lin.name = "Washing"
+		lin.visibility_range_end = 90.0
+		lin.visibility_range_end_margin = 10.0
+		life.add_child(lin)
 		_made.append([p + dir * 1.6, 2.0])
 		return true
 	return false

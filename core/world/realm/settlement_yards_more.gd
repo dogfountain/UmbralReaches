@@ -5,6 +5,7 @@ extends RefCounted
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
+const ClothFree := preload("res://core/world/reactive/cloth_free.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 
@@ -139,8 +140,9 @@ static func _linen(k: WK, o: Vector3, b: Basis, v: int) -> void:
 		var u := x / 2.4
 		var tp := o + b * Vector3(x, 2.1 - 0.25 * (1.0 - u * u) + 0.02, 0.0)      # (30 Nov sweep: over the sagging rope, not 0.15 m above it)
 		var h := 1.2 + 0.2 * float(v)
-		for side: float in [-1.0, 1.0]:
-			k.kit.quad("chalk", tp + b * Vector3(-0.55, 0.0, 0.04 * side), tp + b * Vector3(0.55, 0.0, 0.04 * side), tp + b * Vector3(0.6, -h, 0.12 * side), tp + b * Vector3(-0.6, -h, 0.12 * side), b * Vector3(0.0, 0.0, side), false, 0.7 - 0.1 * float(v))
+		for side: float in [-1.0, 1.0]:                               # (24 Dec: stone-textured quads, stiff in a gale; the washing's linen, a fall each side)
+			k.prop_xf(ClothFree.LINEN, Transform3D((b * Basis(Vector3.UP, PI if side < 0.0 else 0.0)).scaled_local(Vector3(1.1, h * (1.0 if side > 0.0 else 0.86), 1.2)),
+				tp + b * Vector3(-0.55 * side, 0.02, 0.03 * side)), false)
 
 
 static func _geese(k: WK, o: Vector3, b: Basis, v: int) -> void:

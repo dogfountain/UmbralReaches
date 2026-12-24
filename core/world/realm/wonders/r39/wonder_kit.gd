@@ -799,6 +799,7 @@ func commit(range_end := 0.0) -> int:
 		host.add_child(wi)
 		wi.global_transform = Transform3D(Basis(Vector3.UP, float(wr[1])), wr[0] as Vector3)
 		wi.visibility_range_end = float(wr[3])
+		pools.append([wr[0], float(wr[1]), wr[2]])
 	if host.is_in_group("world_poi") and not host.has_meta("centre"):
 		# a discovery: the systems that read `world_poi` (world events, the far light signatures) want a centre and a radius
 		var bb := AABB()
@@ -875,7 +876,7 @@ func _seat(file: String, xf: Transform3D) -> Transform3D:
 
 
 ## Pieces that always hang from the kit's own work: low on a slope their origin comes near the land, and they were taken for standing on it.
-const HUNG := ["banner_cloth", "rope_seg", "chain_link", "root_knot"]
+const HUNG := ["banner_cloth", "code_linen", "rope_seg", "chain_link", "root_knot"]
 
 
 ## How each recorded prop takes the terrain settle (FinalSeat reads it off the MultiMesh, meta `rest`): 0 it stands on the land and is set
@@ -948,6 +949,8 @@ func _commit_props() -> int:
 			if pd.mat != null:
 				mmi.material_override = pd.mat
 			mmi.set_meta(&"site_owned", true)          # (placed by its builder: the scatter cull leaves it)
+			if file == "banner_cloth":
+				mmi.set_meta(&"live_pool", true)       # (its shader reads which way its wall lies off its own transform: no merge bakes that away)
 			if sb != null and pd == Props.parts(file)[0]:
 				mmi.set_meta(&"solids", sb)               # (FinalSeat moves its shapes with the instances: the prop's first batch carries it)
 			host.add_child(mmi, true)                  # (a readable name: a model's second part was renamed @MultiMeshInstance3D@N, and KitBatches merges by the Prop_ prefix)
@@ -998,22 +1001,31 @@ static func hewn_tri() -> StandardMaterial3D:
 static func release() -> void:
 	_hewn = null
 	_wmat = null
+	pools.clear()
 	_prop_box.clear()
 
 
-static var _wmat: StandardMaterial3D
+static var _wmat: ShaderMaterial
+static var pools: Array = []                 ## the water planes laid this night: [centre (world), yaw, size]
 
 
-static func _water_mat() -> StandardMaterial3D:
+## The surface of the cistern or cave pool the point stands in (its feet under the water, at most 2.5 m), NAN in none. ReactiveWorld asks it for the
+## wanderer under the land: the Realm's own water grid knows nothing of these, and he waded them without a ring or a splash.
+static func pool_at(p: Vector3) -> float:
+	for w: Array in pools:
+		var d := p - (w[0] as Vector3)
+		if d.y > 0.45 or d.y < -2.5:
+			continue
+		var q := Vector2(d.x, d.z).rotated(float(w[1]))
+		if absf(q.x) < (w[2] as Vector2).x * 0.5 and absf(q.y) < (w[2] as Vector2).y * 0.5:
+			return (w[0] as Vector3).y
+	return NAN
+
+
+## (24 Dec: it was an even see-through pane, no ripple, no reflection; the Realm's water under a roof now)
+static func _water_mat() -> ShaderMaterial:
 	if _wmat == null:
-		_wmat = StandardMaterial3D.new()
-		_wmat.albedo_color = Color(0.05, 0.13, 0.17, 0.72)
-		_wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_wmat.roughness = 0.04
-		_wmat.metallic = 0.2
-		_wmat.emission_enabled = true
-		_wmat.emission = Color(0.02, 0.06, 0.08)
-		_wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_wmat = preload("res://core/world/realm/water_flow.gd").still(Color(0.04, 0.42, 0.55))
 	return _wmat
 
 

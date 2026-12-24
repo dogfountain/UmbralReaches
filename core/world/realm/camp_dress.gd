@@ -242,7 +242,7 @@ func _merge_props(host: Node3D, props: Array) -> void:
 		var sig := PackedStringArray([mat.resource_name, key.get_slice("|", 1)])   # name and format (the material's id is this run's own)
 		for e: Array in shifted:
 			var pm := e[0] as Mesh
-			sig.append("%s|%d|%s" % [pm.resource_path, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
+			sig.append("%s|%d|%s" % [pm.resource_path if pm.resource_path != "" else pm.resource_name, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
 		var ck := "camp_props_%s" % "".join(sig).md5_text()
 		var m := GenCache.load_mesh(ck, SELF)
 		if m == null:

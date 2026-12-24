@@ -16,7 +16,7 @@ const MAX_W := 4.5                       ## m: a prop wider than this with no co
 ## Modelled props walked through by design (cloth, rope, rushes, crops, kindling, bones, fungus on a trunk, an arch's opening, the yards'
 ## open pens: a round shape would fill them), by whole name (1 Dec audit 5: words matched "prop_bed_straw", which has its own -colonly,
 ## and missed "yard_pen" and "yard_hurdles"). soft() asks.
-const SOFT_PROPS := ["lore_flag_a", "lore_flag_b", "lore_flag2_a", "lore_flag2_b", "sig_wind_flag", "banner_cloth", "rope_seg", "tavern_rushes",
+const SOFT_PROPS := ["lore_flag_a", "lore_flag_b", "lore_flag2_a", "lore_flag2_b", "sig_wind_flag", "banner_cloth", "code_linen", "rope_seg", "tavern_rushes",
 	"lore_tuft_a", "lore_tuft_b", "lore_tuft_c", "site_kindling_a", "site_kindling_b", "chain_link", "hk_wire", "prop_altar_cloth", "tavern_footstep",
 	"tavern_duckboard", "lore_field_a_m", "lore_field_a_p", "lore_field_b_m", "lore_field_b_p", "lore_field_c_m", "lore_field_c_p", "lore_field_d_m",
 	"lore_field_d_p", "yard_goose_a", "yard_goose_b", "ox_skull", "bracket_fungus", "sig_fungus_ring", "wayside_fire_ring_a", "wayside_fire_ring_b",

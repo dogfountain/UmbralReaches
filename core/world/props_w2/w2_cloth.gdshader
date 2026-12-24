@@ -35,7 +35,8 @@ void vertex() {
 	float gust = 0.5 + 0.5 * sin(ph * 0.35);
 	float heavy = 1.0 - cover_fall.y * 0.35;               // a sail in the rain hangs heavier
 	float lean = (0.25 + wind_strength * (0.6 + 0.6 * gust) + wx_shear * 0.8) * heavy;
-	float flutter = sin(TIME * (3.0 + 5.0 * wind_turbulence) + wp.y * 1.7 + wp.x * 0.9) * (0.08 + 0.35 * wind_turbulence) * (0.3 + wind_strength);
+	// (24 Dec: its rate followed the eased turbulence, which swept the phase by TIME x its change: the sails buzzed whenever the wind rose or fell)
+	float flutter = sin(TIME * 2.6 + wx_swing() * 0.55 + wp.y * 1.7 + wp.x * 0.9) * (0.08 + 0.35 * wind_turbulence) * (0.3 + wind_strength);
 	float billow = sin(ph * 0.9 + TIME * 0.7) * 0.25 * (0.3 + wind_strength);
 	vec3 off = vec3(d.x, 0.0, d.y) * lean * 0.6 + wn * (billow + flutter) * 0.5;
 	off *= f * sway;
