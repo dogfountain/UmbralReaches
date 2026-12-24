@@ -50,6 +50,16 @@ static func swallows(event: InputEvent) -> bool:
 	return a == JOY_AXIS_LEFT_X or a == JOY_AXIS_LEFT_Y
 
 
+## An axis as the connected pad pushing it hardest reads it (pads are numbered as they connect: the one in hand need not be 0).
+static func axis(a: JoyAxis) -> float:
+	var v := 0.0
+	for dev: int in Input.get_connected_joypads():
+		var x := Input.get_joy_axis(dev, a)
+		if absf(x) > absf(v):
+			v = x
+	return v
+
+
 func _process(_dt: float) -> void:
 	var v := Vector2.ZERO
 	for dev: int in Input.get_connected_joypads():

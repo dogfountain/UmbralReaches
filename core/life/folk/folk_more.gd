@@ -65,8 +65,9 @@ static func tick(a: Variant, dt: float) -> bool:
 	return false
 
 
-## The lamplighter walks his lamps in order (data["lamps"] their places, data["lamp_nodes"] the lamps), and at each: a lit one he trims,
-## the pole raised to the glass for five seconds; a dark one he looks at, his lantern held up to it, for two and a half, and goes on.
+## The lamplighter walks his lamps in order (data["lamps"] their places, data["lamp_nodes"] the lamps, data["stands"] where he can stand
+## by each: folk_stage.gd _lamp_round), and at each: a lit one he trims, the pole raised to the glass for five seconds; a dark one he
+## looks at, his lantern held up to it, for two and a half, and goes on.
 static func _lamps(a: Variant, dt: float, d: Dictionary) -> void:
 	var lamps: Array = d.get("lamps", [])
 	if lamps.is_empty():
@@ -82,7 +83,7 @@ static func _lamps(a: Variant, dt: float, d: Dictionary) -> void:
 		return
 	var here := Vector2(a.global_position.x, a.global_position.z)
 	var at: Vector2 = lamps[i]
-	var stand := at + (here - at).normalized() * 0.9          # beside the post, not in it
+	var stand: Vector2 = d.stands[i]
 	if here.distance_to(stand) < 0.35:
 		var nodes: Array = d.get("lamp_nodes", [])
 		var lamp: Variant = nodes[i] if i < nodes.size() else null
@@ -93,10 +94,7 @@ static func _lamps(a: Variant, dt: float, d: Dictionary) -> void:
 		d["i"] = i + 1
 		a.face = atan2(-(at.x - here.x), -(at.y - here.y))
 		return
-	a.goal = stand
-	a.has_goal = true
-	a.speed = 0.95
-	a.act = "walk"
+	a.go(stand, 0.95, "walk")
 
 
 ## The smith's heat (34 s): turned to his hearth for six seconds, the iron in the fire; sixteen of blows on the anvil; a quench (the hiss,
@@ -148,10 +146,7 @@ static func _guard(a: Variant, dt: float, d: Dictionary) -> void:
 		d["i"] = i + 1
 		a.face = float(d.get("face", 0.0)) + float(i % 2) * PI
 		return
-	a.goal = tgt
-	a.has_goal = true
-	a.speed = 0.8
-	a.act = "walk"
+	a.go(tgt, 0.8, "walk")
 
 
 ## The shepherd walks a loop of three or four points slowly with his crook, and stops at each to lean on it and watch the dark.
@@ -174,10 +169,7 @@ static func _shepherd(a: Variant, dt: float, d: Dictionary) -> void:
 		d["stay"] = randf_range(8.0, 16.0)
 		d["i"] = i + 1
 		return
-	a.goal = tgt
-	a.has_goal = true
-	a.speed = 0.8
-	a.act = "walk"
+	a.go(tgt, 0.8, "walk")
 
 
 ## The chips and sparks the woodcutter's and the smith's poses struck (queued in `a._fx` by _chop and _hammer, which may run on
@@ -277,8 +269,9 @@ static func _chop(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var wind := smoothstep(0.0, 0.5, cyc) * (1.0 - smoothstep(0.55, 0.6, cyc))
 	var bend := 0.1 - 0.08 * wind + 0.32 * smoothstep(0.55, 0.62, cyc) * (1.0 - smoothstep(0.75, 1.0, cyc))
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, -bend))
-	r.hold(0, g, d, Vector3(0, 0, -1).slide(d).normalized() if cyc < 0.55 or absf(d.y) > 0.95 else Vector3.DOWN.slide(d).normalized(), Vector3(0.9, -0.3, 0.4))
-	r.hold(1, g - d * 0.1 * k, d, Vector3(0, 0, -1).slide(d).normalized() if cyc < 0.55 or absf(d.y) > 0.95 else Vector3.DOWN.slide(d).normalized(), Vector3(-0.9, -0.3, 0.4))
+	var edge := d.cross(Vector3.RIGHT)           # the blade leads the swing, one turn of the wrists from the lift to the blow
+	r.hold(0, g, d, edge, Vector3(0.9, -0.3, 0.4))
+	r.hold(1, g - d * 0.1 * k, d, edge, Vector3(-0.9, -0.3, 0.4))
 	var struck := cyc >= 0.58 and cyc < 0.7
 	if struck and not bool(a.data.get("hit", false)):
 		a.data["hit"] = true                       # (the chips fly from the pose's write: folk_poses.gd pose_put)
@@ -316,7 +309,7 @@ static func _hammer(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var wind := smoothstep(0.0, 0.5, cyc) * (1.0 - smoothstep(0.55, 0.64, cyc))
 	var lean := 0.1 - 0.06 * wind + 0.18 * smoothstep(0.55, 0.66, cyc) * (1.0 - smoothstep(0.72, 1.0, cyc))
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.UP, 0.08 * wind) * Quaternion(Vector3.RIGHT, -lean))
-	r.hold(0, g, d, Vector3(0, 0, -1).slide(d).normalized(), Vector3(0.7, -0.7, 0.2))
+	r.hold(0, g, d, d.cross(Vector3.RIGHT), Vector3(0.7, -0.7, 0.2))      # (the hammer's face leads, up and down)
 	# the tongs hold the iron on the anvil
 	var tl: Vector3 = (tips[1] as Vector3) - (grips[1] as Vector3)
 	var td := Vector3(-0.1, -0.2, -1.0).normalized()
@@ -355,8 +348,8 @@ static func _lean(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var up := smoothstep(0.0, 0.08, fposmod(t * 0.14, 1.0)) * (1.0 - smoothstep(0.2, 0.3, fposmod(t * 0.14, 1.0)))
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, (-0.12 + 0.2 * up) * w) * Quaternion(Vector3.FORWARD, 0.06 * sin(t * 0.45) * w))
 	r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.UP, 0.25 * sin(t * 0.21) * w))
-	var d := Vector3(0, -1, -0.05).normalized()
-	var gp := Vector3(0.0, 1.0, -0.32)
+	var d := Vector3(0, 1, 0.12).normalized()             # upright, its foot on the ground before him, the hook past his shoulder
+	var gp := Vector3(0.13, 1.05, -0.32)
 	r.hold(0, Vector3(0.27, 1.0, -0.2).lerp(gp, w) * k, Vector3(0.04, 1.0, 0.22).normalized().slerp(d, w), Vector3(0, 0, -1), POLE_R)
 	r.arm_to("l", (gp + Vector3(-0.04, 0.06, 0.02)).lerp(Vector3(-0.22, 0.86, -0.02), 1.0 - w) * k, POLE_L, null)
 	return off

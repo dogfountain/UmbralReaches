@@ -71,6 +71,7 @@ func interact(_by: Node) -> void:
 	else:
 		npc.start_wave()
 	Trades.greet(npc)
+	npc.data["greet_t"] = Trades.GREET_S               # (they stop and turn to him: folk_trades.gd _answering)
 	var st := get_tree().get_first_node_in_group(Groups.STORY)       # (core/story/story.gd: not preloaded, it reaches far)
 	var box: Variant = st.get("ui") if st != null else null
 	if is_instance_valid(box) and not box.narrating():

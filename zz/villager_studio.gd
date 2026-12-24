@@ -38,11 +38,13 @@ class Stub extends Node:
 	func anchor(n: String) -> Vector3:
 		# the real forge's anchors (village.gd) relative to where the smith stands facing them (he faces -Z here)
 		return {"@anvil": Vector3(0.0, 0.87, -0.75), "@coals": Vector3(0.0, 0.95, -1.2), "@water": Vector3(0.0, 0.58, -1.29),
-			"@wheel": Vector3(0.0, 0.86, -0.48), "@fire": Vector3(0.0, 0.2, -1.1), "@pit": Vector3(0.0, 0.0, -0.8)}.get(n, Vector3(0.0, 0.5, -0.7))
+			"@wheel": Vector3(0.0, 0.86, -0.48), "@fire": Vector3(0.0, 0.2, -1.1), "@pit": Vector3(0.0, 0.0, -0.8)}.get(n.rsplit("_", true, 1)[0], Vector3(0.0, 0.5, -0.7))      # ("@anvil_hild": the smith's own)
 
 	func strike(_v: Node) -> void:
 		Vfx.burst(Vector3(0.0, 0.9, -0.75), Color(1.0, 0.62, 0.22), {"count": 16, "life": 0.55, "speed": Vector2(1.5, 4.2), "size": 0.022, "gravity": -9.0, "spread": 75.0, "dir": Vector3.UP, "damping": 0.6})
 
+	func dress(_v: Node) -> void:
+		pass
 	func quench(_v: Node) -> void:
 		# village.gd's own steam
 		Vfx.burst(Vector3(0.0, 0.63, -1.29), Color(0.82, 0.84, 0.9, 0.45), {"count": 22, "life": 1.8, "speed": Vector2(0.3, 1.1), "size": 0.28, "gravity": 0.5, "spread": 25.0, "dir": Vector3.UP, "additive": false, "grow": 2.0})

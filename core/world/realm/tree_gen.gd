@@ -378,7 +378,7 @@ class Gen:
 				var rk := radii[mini(k, radii.size() - 1)] * (1.0 + flute * 0.5 * clampf(1.0 - p.y / maxf(flute_h, 0.01), 0.0, 1.0))
 				var inside := p.y + rk > COL_Y0 and p.y - rk < COL_Y1 and rk >= min_r
 				if a >= 0:
-					var closes := not inside or pts[a].distance_to(p) >= COL_SEG or k == pts.size() - 1
+					var closes := not inside or pts[a].distance_to(p) >= (0.5 if i == 0 else COL_SEG) or k == pts.size() - 1
 					if inside:
 						r = maxf(r, rk)
 					if closes:

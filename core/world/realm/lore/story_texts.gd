@@ -120,22 +120,24 @@ const LANDMARKS := {
 ## Roadside scenes the wayside builders make have no host of their own: these two stand on the road itself.
 const ROAD_SCENES := [["lm_road_1", Vector2(-30.0, 82.5)], ["lm_road_2", Vector2(150.0, 88.5)]]
 
-## Where each stands: [id, Vector2 xz]. Any ground in the region; the placer finds the floor when the wanderer is near.
+## Where each stands: [id, Vector2 xz]: open ground in the region, or a floor. Dry, level, off the ways, 4 m from any fire or stone
+## with a prompt of its own, and nothing over it: the placer rays down from the sky (one stood on the Spire's roof, one on the
+## tithe barn's, one on the fallen Hierarch's head). zz/realm_lore_test.gd walks the list on the built world.
 const PLACES := [
-	["sh_hand_1", Vector2(-96.0, 63.5)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-84.0, -203.0)], ["sh_hand_4", Vector2(-10.0, -40.0) + Endgame.O2],
+	["sh_hand_1", Vector2(-96.0, 62.5)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-84.0, -203.0)], ["sh_hand_4", Vector2(-10.0, -40.0) + Endgame.O2],
 	["sh_hand_5", Vector2(4.0, -92.0) + Endgame.O2], ["sh_hand_6", Vector2(-4.0, -104.0) + Endgame.O2],
-	["sh_ledger_1", Vector2(-252.0, 7.0)], ["sh_ledger_2", Vector2(-195.5, -146.5)], ["sh_ledger_3", Vector2(201.0, -26.5)], ["sh_ledger_4", Vector2(183.5, -130.5)],
-	["sh_ledger_5", Vector2(-149.5, 151.5)], ["sh_ledger_6", Vector2(-45.0, 159.0)], ["sh_ledger_7", Vector2(163.5, 124.5)], ["sh_ledger_8", Vector2(359.0, 2.5)],
-	["sh_scratch_1", Vector2(-372.0, 81.0)], ["sh_scratch_2", Vector2(-180.0, 79.5)], ["sh_scratch_3", Vector2(-60.0, 76.5)], ["sh_scratch_4", Vector2(90.0, 79.5)],
-	["sh_scratch_5", Vector2(225.0, 88.5)], ["sh_scratch_6", Vector2(370.0, 87.0)],
-	["sh_hearth_noticeboard", Vector2(4.0, 44.0)], ["sh_hearth_mug", Vector2(-6.0, 34.0)], ["sh_chapel_psalm", Vector2(-112.0, 57.5)], ["sh_chapel_edda", Vector2(-115.0, 63.5)],
-	["sh_glade_vow", Vector2(-45.5, 38.5)], ["sh_thorn_axe", Vector2(-185.0, -5.0)], ["sh_henge_stone", Vector2(-135.0, -46.5)], ["sh_fen_marker", Vector2(105.0, 4.5)],
+	["sh_ledger_1", Vector2(-249.0, 7.0)], ["sh_ledger_2", Vector2(-195.5, -146.5)], ["sh_ledger_3", Vector2(201.0, -26.5)], ["sh_ledger_4", Vector2(180.0, -130.5)],
+	["sh_ledger_5", Vector2(-149.5, 151.5)], ["sh_ledger_6", Vector2(-45.0, 159.0)], ["sh_ledger_7", Vector2(163.5, 137.5)], ["sh_ledger_8", Vector2(359.0, -0.5)],
+	["sh_scratch_1", Vector2(-372.0, 81.0)], ["sh_scratch_2", Vector2(-180.0, 85.0)], ["sh_scratch_3", Vector2(-60.0, 76.5)], ["sh_scratch_4", Vector2(90.0, 79.5)],
+	["sh_scratch_5", Vector2(218.0, 89.5)], ["sh_scratch_6", Vector2(370.0, 87.0)],
+	["sh_hearth_noticeboard", Vector2(-4.0, 45.4)], ["sh_hearth_mug", Vector2(-6.0, 34.0)], ["sh_chapel_psalm", Vector2(-119.8, 61.0)], ["sh_chapel_edda", Vector2(-124.0, 63.6)],
+	["sh_glade_vow", Vector2(-45.5, 38.5)], ["sh_thorn_axe", Vector2(-185.0, -5.0)], ["sh_henge_stone", Vector2(-135.0, -46.5)], ["sh_fen_marker", Vector2(103.0, 3.5)],
 	["sh_barrow_lodge", Vector2(113.0, -68.4)], ["sh_ossuary_stair", Vector2(-81.5, 203.0)], ["sh_rift_last", Vector2(-4.4, -27.4) + Endgame.O2], ["sh_summit_floor", Vector2(0.0, -118.0) + Endgame.O2],
-	["sh_crags_chain", Vector2(0.0, -214.5)], ["sh_quarry_q", Vector2(-203.5, -164.5)], ["sh_holds_turf", Vector2(-235.0, -1.0)], ["sh_moor_cairn", Vector2(217.0, -44.5)],
+	["sh_crags_chain", Vector2(0.0, -203.0)], ["sh_quarry_q", Vector2(-203.5, -164.5)], ["sh_holds_turf", Vector2(-239.0, -4.0)], ["sh_moor_cairn", Vector2(217.0, -44.5)],
 	["sh_foundry_pit", Vector2(196.0, -151.5)], ["sh_orchard_graft", Vector2(-141.5, 143.5)], ["sh_field_roll", Vector2(-31.0, 171.0)], ["sh_mere_lamp", Vector2(151.5, 136.5)],
-	["sh_downs_fold", Vector2(-17.0, 259.0)], ["sh_weir_wheel", Vector2(-306.0, 80.5)], ["sh_plinth_feet", Vector2(-321.0, -164.5)], ["sh_siege_trench", Vector2(-293.0, 207.5)],
-	["sh_anchor_cell", Vector2(311.0, -186.5)], ["sh_stillwater_lamp", Vector2(367.0, -3.5)], ["sh_fallow_tithe", Vector2(-249.0, 409.5)], ["sh_arches_keeper", Vector2(60.0, 361.5)],
-	["sh_greyfell_order", Vector2(-444.0, -118.5)], ["sh_lantern_cap", Vector2(-491.0, -24.5)], ["sh_kings_lamp", Vector2(-512.5, 223.5)], ["sh_reedmere_stone", Vector2(-508.0, 519.5)],
+	["sh_downs_fold", Vector2(-17.0, 259.0)], ["sh_weir_wheel", Vector2(-294.0, 76.0)], ["sh_plinth_feet", Vector2(-298.0, -152.5)], ["sh_siege_trench", Vector2(-304.0, 207.5)],
+	["sh_anchor_cell", Vector2(310.0, -188.5)], ["sh_stillwater_lamp", Vector2(370.0, -3.5)], ["sh_fallow_tithe", Vector2(-249.0, 405.5)], ["sh_arches_keeper", Vector2(60.0, 361.5)],
+	["sh_greyfell_order", Vector2(-444.0, -118.5)], ["sh_lantern_cap", Vector2(-491.0, -24.5)], ["sh_kings_lamp", Vector2(-515.5, 230.2)], ["sh_reedmere_stone", Vector2(-502.0, 512.6)],
 	["sh_saltpans_barrel", Vector2(318.0, 259.5)],
 ]
 

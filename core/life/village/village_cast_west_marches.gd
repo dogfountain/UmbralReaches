@@ -14,7 +14,7 @@ const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const PILOT_NODES := {
 	"wf_cot_a": Vector2(-297.0, 106.1), "wf_br_ee": Vector2(-289.0, 86.7),
 	"wf_mill_foot": Vector2(-327.5, 84.9), "wf_stall": Vector2(-283.5, 90.1), "wf_stable_road": Vector2(-289.5, 110.0),
-	"wf_anvil": Vector2(-272.1, 93.85), "wf_hearth": Vector2(-276.3, 93.0),
+	"wf_anvil": Vector2(-272.15, 94.1), "wf_hearth": Vector2(-276.35, 96.9),
 	"wf_cot_b_pre": Vector2(-264.0, 90.7), "wf_cot_b_lane": Vector2(-264.3, 103.5), "wf_cot_b": Vector2(-267.5, 103.7),
 }
 
@@ -54,7 +54,7 @@ static func cast() -> Dictionary:
 		var rts: Dictionary = out[id].routines
 		for rn: String in rts:
 			for step: Dictionary in rts[rn]:
-				if step.has("face"):
+				if step.get("face") is Vector2:
 					step["face"] = Pilot.xz(step.face)
 	return out
 
@@ -126,10 +126,10 @@ const CAST := {
 		"schedule": {"dusk": "forge", "work": "forge", "midnight": "rest", "late": "forge"},
 		"routines": {
 			"forge": [
-				{"act": "heat", "at": "wf_hearth", "face": Vector2(-274.2, 93.9), "t": [5.0, 7.0]},
-				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-271.4, 94.4), "t": [9.0, 14.0]},
-				{"act": "heat", "at": "wf_hearth", "face": Vector2(-274.2, 93.9), "t": [3.0, 5.0]},
-				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-271.4, 94.4), "t": [8.0, 12.0]},
+				{"act": "heat", "at": "wf_hearth", "face": "@coals_bryn", "t": [5.0, 7.0]},
+				{"act": "hammer", "at": "wf_anvil", "face": "@anvil_bryn", "t": [9.0, 14.0]},
+				{"act": "heat", "at": "wf_hearth", "face": "@coals_bryn", "t": [3.0, 5.0]},
+				{"act": "hammer", "at": "wf_anvil", "face": "@anvil_bryn", "t": [8.0, 12.0]},
 			],
 			"rest": [
 				{"act": "warm", "at": "wf_fire_n", "face": Vector2(-294.0, 94.5), "t": [12.0, 18.0]},
@@ -199,7 +199,7 @@ const CAST := {
 			"cloth": Color(0.36, 0.32, 0.24), "cloth2": Color(0.3, 0.26, 0.2), "hair_c": Color(0.28, 0.18, 0.1),
 			"skin": Color(0.8, 0.58, 0.44), "leather": Color(0.38, 0.24, 0.13)},
 		"home": "wf_stable", "speed": 1.0, "fearless": true,
-		"schedule": {"dusk": "stable", "work": "stable", "midnight": "stable", "late": "stable"},
+		"schedule": {"dusk": "stable", "work": "stable", "midnight": "fire", "late": "stable"},
 		"routines": {
 			"stable": [
 				{"act": "tend", "at": "wf_stable", "face": Vector2(-287.0, 112.5), "t": [8.0, 12.0]},
@@ -207,5 +207,6 @@ const CAST := {
 				{"act": "lean", "at": "wf_stable", "face": Vector2(-284.0, 112.5), "t": [6.0, 9.0]},
 				{"go": "wf_stable_road"}, {"act": "look_up", "at": "wf_stable_road", "face": Vector2(-294.0, 94.5), "t": [5.0, 8.0]}, {"go": "wf_stable"},
 			],
+			"fire": [{"act": "warm", "at": "wf_fire_e", "face": Vector2(-294.0, 94.5), "t": [30.0, 45.0]}],
 		}},
 }

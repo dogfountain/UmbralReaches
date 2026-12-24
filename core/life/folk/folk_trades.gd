@@ -21,35 +21,23 @@ extends RefCounted
 ## settle_clock.gd's rule (RAIN tag: out again when it eases); the race at the Hearthward rail has its watchers
 ## (`race_at`, set by the stage). The trader sells now (trade_spot.gd), and calls and waves as before.
 
+const Cast := preload("res://core/life/village/village_cast.gd")
 const Clock := preload("res://core/life/settle/settle_clock.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 
 const HUSH_R := 34.0                       ## a foe this near: they fall quiet and look at it
 const SHELTER_R := 13.0                    ## ...and this near: they run indoors
 const SHELTER_FREE := 30.0                 ## a sheltered person comes out when the foe is this far (or gone)
-const SEAT_R := 2.6                        ## the ring of logs round a fire
-const SEATS := 6
 const SHELTER := 9                        ## the `in_shift` tag of a person indoors for a foe (the clock's shifts are 0 .. 2)
 const RAIN := 10                          ## ... and indoors for the rain
+const TIDE := 11                          ## ... and for the Gloom tide that has just broken: out as soon as the door is free
+const DOOR_GAP := [800, 1500]             ## ms between one person coming out of a door and the next
+const GREET_S := 3.0                      ## someone spoken to stands and faces the wanderer this long
 const FRIGHT_HUSH := 20.0                 ## a fight this near: quiet, and eyes on it
 const FRIGHT_SHELTER := 8.0               ## ... this near: the timid run in
 
 ## No hiding for these (a watchman stands his ground; a drunk is past caring).
 const BRAVE := ["watchman", "lamplighter", "shepherd", "priest", "drunk", "guard"]
-
-
-# --- the seats at a fire -------------------------------------------------------------------------------------------------
-
-static func seat_angle(id: String) -> float:
-	return TAU * float(absi(hash(id)) % SEATS) / float(SEATS)
-
-
-## Where this person sits at `fire` (a log of the ring, one of two places along it), `r` the ring's radius.
-static func seat_for(fire: Vector2, id: String, r: float) -> Vector2:
-	var h := absi(hash(id))
-	var ang := seat_angle(id)
-	var tang := Vector2(-sin(ang), cos(ang))
-	return fire + Vector2(cos(ang), sin(ang)) * r + tang * (0.42 if ((h >> 4) & 1) == 0 else -0.42)
 
 
 static func face_to(from: Vector2, to: Vector2) -> float:
@@ -66,7 +54,9 @@ static func routine(a: Variant, dt: float) -> bool:
 	var ctx: Dictionary = a.ctx
 	var foe := _foe_state(a, d, role)
 	if foe == 2:
-		return _go_in(a, d, SHELTER, d.get("door", d.get("home", Vector2.ZERO)), 3.2, "run")
+		return _go_in(a, d, SHELTER, _home_door(d), 3.2, "run")
+	if _answering(a, d, dt):
+		return true
 	if d.has("race_at"):
 		return _watch_race(a, d)
 	var sh: int = Clock.shift(String(a.id), role, float(ctx.get("clock", 0.0)))
@@ -76,24 +66,52 @@ static func routine(a: Variant, dt: float) -> bool:
 	d["rain_in"] = wet
 	if wet:
 		var inn: Vector2 = d.get("inn", Vector2.INF)
-		return _go_in(a, d, RAIN, inn if inn != Vector2.INF else d.get("door", d.get("home", Vector2.ZERO)), 1.6, "walk")
+		return _go_in(a, d, RAIN, inn if inn != Vector2.INF else _home_door(d), 1.6, "walk")
 	if sh == Clock.SLEEP:
-		return _go_in(a, d, sh, d.get("door", d.get("home", Vector2.ZERO)), 1.5, "walk")
+		return _go_in(a, d, sh, _home_door(d), 1.5, "walk")
 	if sh == Clock.GATHER:
 		return _gather(a, d, dt)
-	d["sitting"] = false
+	d.erase("sat")
 	if bool(d.get("away", false)):                    # back from the fire or the door: to their post before the work resumes
 		var post: Vector2 = d.get("post", d.get("home", Vector2.ZERO))
 		var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
 		if here.distance_to(post) < 0.6 or here.distance_to(post) > 60.0:
 			d["away"] = false
 			return false
-		a.goal = post
-		a.has_goal = true
-		a.speed = 1.2
-		a.act = "walk"
+		a.go(post, 1.2, _gait_act(a))
 		return true
 	return false
+
+
+static func _home_door(d: Dictionary) -> Vector2:
+	return d.get("door", d.get("post", Vector2.ZERO))
+
+
+## Where a person runs to from the Gloom tide: Hearthward's people to the Keg, a town's to their own door.
+static func refuge(a: Variant) -> Vector2:
+	var d: Dictionary = a.data
+	return d.get("inn", Cast.nodes()["keg_in"]) if String(d.get("group", "h")) == "h" else _home_door(d)
+
+
+## Someone's walk with what they carry: a sack or a bucket is carried, not swung.
+static func _gait_act(a: Variant) -> String:
+	var r := String(a.look.get("r", ""))
+	return r if r == "sack" or r == "bucket" else "walk"
+
+
+## Spoken to (folk_talk.gd sets `greet_t`): one who was on their feet stands and faces the wanderer until it runs out.
+static func _answering(a: Variant, d: Dictionary, dt: float) -> bool:
+	var left := float(d.get("greet_t", 0.0))
+	if left <= 0.0:
+		return false
+	d["greet_t"] = left - dt
+	var pp: Vector3 = (a.ctx as Dictionary).get("player", Vector3.INF)
+	if pp == Vector3.INF or not a.act in ["stand", "walk", "sack", "bucket", "lantern", "lamp", "lean", "sweep"]:
+		return false
+	a.has_goal = false
+	a.act = "stand"
+	a.face = face_to(Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z), Vector2(pp.x, pp.z))
+	return true
 
 
 ## 0: no foe near; 1: a foe near (hush: no babble, eyes on it); 2: a foe close (shelter, unless brave). A fight near them
@@ -132,54 +150,55 @@ static func _foe_state(a: Variant, d: Dictionary, role: String) -> int:
 	return 0
 
 
-## Walk to `at` and go in (the stage hides the person: `hold`). `tag` is why (a clock shift, or SHELTER).
+## Walk to `at` (a door's sill) and go in (the stage hides the person: `hold`). `tag` is why (a clock shift, or SHELTER).
 static func _go_in(a: Variant, d: Dictionary, tag: int, at: Vector2, speed: float, act: String) -> bool:
 	var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
-	if here.distance_to(at) < 1.0:
+	if here.distance_to(at) < 0.35:
 		d["indoors"] = true
 		d["in_shift"] = tag
 		d["in_at"] = at
 		d["in_t"] = 0.0
-		d["sitting"] = false
+		d.erase("sat")
 		d["away"] = true
 		a.has_goal = false
 		a.hold(true)
 		return true
-	a.goal = at
-	a.has_goal = true
-	a.speed = speed * (1.35 if String(a.look.get("age", "")) == "child" else 1.0)
-	a.act = act
+	a.go(at, speed * (1.35 if String(a.look.get("age", "")) == "child" else 1.0), act if act == "run" else _gait_act(a))
 	return true
 
 
-## To the inn (in at the door) or to a seat at the fire; with neither, home for the night.
+## To their seat at the fire while it burns (folk_stage.gd deals the seats), else to the inn, in at the door, else home for the
+## night. A boss down: those with a seat are up on their feet by it, the rest cheer where they work.
 static func _gather(a: Variant, d: Dictionary, dt: float) -> bool:
-	var h := absi(hash(String(a.id)))
-	var inn: Vector2 = d.get("inn", Vector2.INF)
+	var cheer: bool = Clock.cheering() and not bool(d.get("hush", false))
 	var fire: Vector2 = d.get("fire", Vector2.INF)
-	var to_inn: bool = inn != Vector2.INF and (fire == Vector2.INF or h % 2 == 0)
-	if to_inn:
-		return _go_in(a, d, Clock.GATHER, inn, 1.3, "walk")
-	if fire == Vector2.INF:
-		return _go_in(a, d, Clock.GATHER, d.get("door", d.get("home", Vector2.ZERO)), 1.3, "walk")
-	var seat := seat_for(fire, String(a.id), float(d.get("seat_r", SEAT_R)))
+	var node: Variant = d.get("fire_node")
+	var seat: Vector2 = d.get("seat_at", Vector2.INF)
 	var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
-	if here.distance_to(seat) > 0.35 and not bool(d.get("sitting", false)):
-		a.goal = seat
-		a.has_goal = true
-		a.speed = 1.2
-		a.act = "walk"
-		return true
-	d["sitting"] = true
+	var spot := seat
+	if seat == Vector2.INF or (is_instance_valid(node) and not bool(node.get("lit"))):
+		if not cheer:
+			var inn: Vector2 = d.get("inn", Vector2.INF)
+			return _go_in(a, d, Clock.GATHER, inn if inn != Vector2.INF else _home_door(d), 1.3, "walk")
+		spot = d.get("post", here)
+	elif cheer:
+		spot = seat + (fire - seat).normalized() * 0.6         # (off the log: they stood up through it)
 	d["away"] = true
+	if d.get("sat", Vector2.INF) != spot:
+		if here.distance_to(spot) > 0.12:
+			a.go(spot, 1.2, _gait_act(a))
+			return true
+		d["sat"] = spot
 	a.has_goal = false
-	a.face = face_to(here, fire)
-	if Clock.cheering() and not bool(d.get("hush", false)):
+	if fire != Vector2.INF:
+		a.face = face_to(here, fire)
+	if cheer:
 		a.act = "caught"                                       # the boss is down: a cheer round the fire
 		d["talk"] = 0.0
 		return true
 	a.act = "sit_talk"
 	d["seat"] = 0.4                             # (the modelled seat log's top: camp_log.glb, 0.38 m)
+	var h := absi(hash(String(a.id)))
 	var want := 1.0 if (sin(float(a._t) * 0.43 + float(h % 11)) > 0.25 and not bool(d.get("hush", false))) else 0.0
 	d["talk"] = lerpf(float(d.get("talk", 0.0)), want, 1.0 - exp(-4.0 * dt))
 	if float(d.get("talk", 0.0)) > 0.6:
@@ -190,7 +209,7 @@ static func _gather(a: Variant, d: Dictionary, dt: float) -> bool:
 # --- the stage's half: coming out -----------------------------------------------------------------------------------------
 
 ## Run by the stage on its own tick (0.4 s) for every person: whoever is indoors and whose reason has gone comes out at the door
-## they went in by; whoever is out of range at the sleeping hour is put to bed unseen. `place` is the stage's ground-setting.
+## they went in by, one at a time from each door (`_door_free`); whoever is out of range at the sleeping hour is put to bed unseen. `place` is the stage's ground-setting.
 static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 	if bool(ctx.get("alarm", false)):
 		return
@@ -214,9 +233,11 @@ static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 					out = not Clock.wet(float(ctx.get("rain", 0.0)), true)
 					if out:
 						d["rain_in"] = false
+			elif tag == TIDE:
+				out = true
 			else:
 				out = Clock.shift(String(f.id), role, c) != tag
-			if out:
+			if out and _door_free(d, folk, ctx):
 				d["indoors"] = false
 				var at: Vector2 = d.get("in_at", d.get("home", Vector2.ZERO))
 				place.call(f, at)
@@ -224,10 +245,29 @@ static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 		elif not bool(f.awake) and not bool(f.held) and not Clock.WATCH.has(role) and Clock.shift(String(f.id), role, c) == Clock.SLEEP:
 			d["indoors"] = true                                # far off and unseen: put to bed where they stand
 			d["in_shift"] = Clock.SLEEP
-			d["in_at"] = d.get("door", d.get("home", Vector2.ZERO))
+			d["in_at"] = _home_door(d)
 			d["in_t"] = 0.0
 			d["away"] = true
 			f.hold(true)
+
+
+## Is the door this person went in by free to come out of: a breath since the last one out of it, and nobody still on its step
+## (one at work beside it is not in the way)?
+## (A dozen came out of the Keg after rain on one tick, all in one body.)
+static func _door_free(d: Dictionary, folk: Array, ctx: Dictionary) -> bool:
+	var at: Vector2 = d.get("in_at", Vector2.ZERO)
+	if not ctx.has("doors"):
+		ctx["doors"] = {}
+	var doors: Dictionary = ctx["doors"]
+	var key := Vector2i(at.round())
+	var now := Time.get_ticks_msec()
+	if now < int(doors.get(key, 0)):
+		return false
+	for f: Variant in folk:
+		if f.visible and bool(f.data.get("away", false)) and Vector2(f.global_position.x, f.global_position.z).distance_to(at) < 1.0:
+			return false
+	doors[key] = now + randi_range(DOOR_GAP[0], DOOR_GAP[1])
+	return true
 
 
 ## The race's watchers: to their place behind the line, facing the course, and a cheer as the wanderer comes home.
@@ -236,10 +276,7 @@ static func _watch_race(a: Variant, d: Dictionary) -> bool:
 	var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
 	d["away"] = true
 	if here.distance_to(at) > 0.5:
-		a.goal = at
-		a.has_goal = true
-		a.speed = 1.6 * (1.3 if String(a.look.get("age", "")) == "child" else 1.0)
-		a.act = "walk"
+		a.go(at, 1.6 * (1.3 if String(a.look.get("age", "")) == "child" else 1.0), _gait_act(a))
 		return true
 	a.has_goal = false
 	a.face = float(d.get("race_face", 0.0))
@@ -349,13 +386,10 @@ static func _stroller(a: Variant, d: Dictionary, dt: float) -> void:
 		d["stay"] = randf_range(3.5, 10.0)
 		d["talk_stay"] = 1.0 if randf() < 0.4 else 0.0
 		return
-	a.goal = tgt
-	a.has_goal = true
-	a.speed = 0.95
-	a.act = "walk"
+	a.go(tgt, 0.95, "walk")
 
 
-## Two children, one chasing the other round their spot; the tagged one is it next.
+## Two children, one chasing the other round their spot; the tagged one is it next, and counts two while the other gets away.
 static func _romp(a: Variant, d: Dictionary, dt: float) -> void:
 	var mate: Variant = d.get("mate", null)
 	var home: Vector2 = d.get("home", Vector2.ZERO)
@@ -374,6 +408,12 @@ static func _romp(a: Variant, d: Dictionary, dt: float) -> void:
 	var it: bool = bool(d.get("it", String(a.id) < String((mate as Object).get("id"))))
 	d["it"] = it
 	var mp := Vector2((mate as Node3D).global_position.x, (mate as Node3D).global_position.z)
+	var count: float = float(d.get("count", 0.0))
+	if it and count > 0.0:
+		d["count"] = count - dt
+		a.has_goal = false
+		a.act = "count"
+		return
 	a.speed = 2.9 if it else 2.7               # (30 Nov: the chaser was the slower, and only tagged a runner pinned at the ring's edge)
 	a.act = "run"
 	a.has_goal = true
@@ -384,11 +424,13 @@ static func _romp(a: Variant, d: Dictionary, dt: float) -> void:
 			md["it"] = true
 			d["cheer"] = 1.8
 			md["cheer"] = 1.8
+			md["count"] = 1.6
 	else:
 		var away := (here - mp)
 		var dir := away.normalized() if away.length() > 0.05 else Vector2.RIGHT
 		var tgt := here + dir * 2.5 + Vector2(-dir.y, dir.x) * sin(float(a._t) * 0.9) * 1.4
 		var off := tgt - home
-		if off.length() > 4.6:                               # keep to the ring: turn along it, not out
-			tgt = home + off.normalized() * 4.6
+		var r := float(d.get("romp_r", 4.6))
+		if off.length() > r:                                 # keep to the ring: turn along it, not out
+			tgt = home + off.normalized() * r
 		a.goal = tgt

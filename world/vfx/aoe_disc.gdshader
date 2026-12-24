@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Circular area-of-effect disc on a flat quad. Everything is clipped to r <= 1, so the quad's
 // corners never show: the AoE reads as a true circle of the skill's radius.
 //   style 0  Umbral Nova: violet front, radial rift cracks behind it, the radius edge held lit
@@ -57,4 +58,5 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ALPHA = clamp(m, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

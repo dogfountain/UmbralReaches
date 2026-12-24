@@ -24,6 +24,8 @@ func _ready() -> void:
 	await _busy()
 	_limit()
 	_scale()
+	_covered()
+	_two_arenas()
 	print("TEXT_DIRECTOR done bad=%d (frames checked %d)" % [bad, frames])
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -179,6 +181,68 @@ func _scale() -> void:
 	_ok(TextDirector.px(20) == 17, "Text Scale 0.85 makes it 17 px")
 	Settings.text_scale = 1.0
 	_ok(TextDirector.sentence("NEW TASK") == "New task" and TextDirector.sentence("The Keep") == "The Keep", "all-capitals text is set in sentence case")
+
+
+## A lesson or a toast raised while the HUD is put away (a scene) or a menu is open keeps its time and is read after.
+func _covered() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+	var root := Control.new()
+	hud.add_child(root)
+	var d := TextDirector.new()
+	hud.add_child(d)
+	d.set_process(false)
+	d.build(root, null)
+	d.test_set(false, false)
+	d.post_lesson("What a fire does")
+	_go(d, 1.0)
+	_ok(d.lesson_text() == "What a fire does", "a lesson draws")
+	hud.visible = false
+	d.post_toast("The great one falls.")
+	_go(d, 20.0)
+	_ok(d.lesson_text() == "" and d.queued() == 2, "a scene puts the HUD away: the lesson and the toast wait (%d queued)" % d.queued())
+	hud.visible = true
+	_go(d, 0.3)
+	_ok(d.lesson_text() == "What a fire does", "...and the lesson is back when the HUD is")
+	get_tree().paused = true
+	_go(d, 20.0)
+	d.post_toast("Saved")
+	_go(d, 0.3)
+	_ok(d.lesson_text() == "" and d.queued() == 1 and (d.get("_toasts") as Array).size() == 1, "a menu holds the lesson, not a toast raised from it")
+	get_tree().paused = false
+	_go(d, 6.0)
+	_ok(d.queued() == 0, "...and it plays out once the menu shuts")
+	_go(d, 20.0)
+	hud.queue_free()
+
+
+class Arena extends Node:
+	var last_emote := ""
+
+
+## Two great ones that have both spoken: each line holds the banner lane once, not for ever.
+func _two_arenas() -> void:
+	var a := Arena.new()
+	var b := Arena.new()
+	for n: Arena in [a, b]:
+		add_child(n)
+		n.add_to_group(&"boss_arena")
+	a.last_emote = "The thorns close."
+	b.last_emote = "The bones answer."
+	td.call("_poll_world")
+	_ok(td.banner_up(), "a boss's line holds the banner lane")
+	for i in 100:
+		td.call("_poll_world")
+		_step()
+	_ok(not td.banner_up() and td.can_begin(&"toast"), "two arenas with different last lines leave the lane free after")
+	td.test_set(false, false)
+	a.queue_free()
+	b.queue_free()
+
+
+func _go(d: Node, seconds: float) -> void:
+	for i in int(seconds / 0.1):
+		d.call("tick", 0.1)
 
 
 func _ok(cond: bool, what: String) -> void:

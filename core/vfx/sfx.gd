@@ -50,8 +50,7 @@ const STACK_DB := 4.0
 const MAX_D := 34.0                      ## m: the reach of a one-shot with no kind of its own (the wanderer's own small sounds)
 const UNIT := 4.0                        ## m: the voices' unit size (full level within it, then the inverse-distance law)
 ## path prefix -> reach (m): what carries further than the default
-const REACH := {"res://art/audio/enemy/": 55.0, "res://art/audio/kit/": 45.0, "res://art/audio/ward_chime": 45.0, "res://art/audio/nova_boom": 60.0,
-	"res://art/audio/lance_impact": 50.0, "res://art/audio/bolt_impact": 45.0}
+const REACH := {"res://art/audio/enemy/": 55.0, "res://art/audio/kit/": 45.0, "res://art/audio/ward_chime": 45.0}
 const FADE_FROM := 0.55                  ## the edge fade starts at this share of the reach ...
 const FADE_DB := 48.0                    ## ... and has taken this much (dB) by the reach
 ## Sfx.chime's meanings -> the cue bank's chimes (core/audio/cue_bank.gd chime_*); "mount" is saddle foley, not a chime

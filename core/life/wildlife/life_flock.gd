@@ -59,6 +59,24 @@ func _spot_in(c: Vector3, r: float) -> Vector3:
 	return Vector3(c.x, RL.height_at(c.x, c.z), c.z)
 
 
+## A bird that stands in a trunk, a rock or a prop is stood beside it.
+func reseat(sp: PhysicsDirectSpaceState3D) -> void:
+	for b in birds:
+		if state == FEED:
+			b.pos = LifePlace.clear_spot(sp, b.pos, 0.12)
+			b.target = b.pos
+	_write()
+
+
+## The places chosen to come down on, seen to be clear (the flock is still in the air: it steers to the new ones).
+func _clear_landing() -> void:
+	var sp := Phys.space(self)
+	if sp == null or state != LAND:
+		return
+	for b in birds:
+		b.land = LifePlace.clear_spot(sp, b.land, 0.12)
+
+
 func positions() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for b in birds:
@@ -145,6 +163,7 @@ func tick(dt: float, ctx: Dictionary) -> void:
 					if not LifePlace.open_ground(q.x, q.z):
 						q = _land
 					b.land = Vector3(q.x, RL.height_at(q.x, q.z), q.z)
+				Phys.at_tick(_clear_landing)
 		LAND:
 			_t += dt
 			_wheel(dt, ctx, true)

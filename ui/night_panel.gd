@@ -38,6 +38,8 @@ var _body: VBoxContainer
 var _foot: Label
 var _opened_ms := 0
 var _acc := 0.0
+var _owed := false                     ## the credits were asked for while a menu had the night paused
+var _foot_scrolls := false             ## the summary's foot names the scroll (it is longer than the page)
 
 
 func _ready() -> void:
@@ -109,6 +111,10 @@ func _gap(h: float) -> void:
 	_body.add_child(c)
 
 
+func _scroll_text() -> String:
+	return Foot.pick("Wheel or W / S to scroll", "Either stick to scroll")
+
+
 func _go_on_text() -> String:
 	var k := InputSetup.live_label("interact", false, "E")
 	return Foot.pick("[%s] or [Esc] go on" % k, "[%s] or [B] go on" % Foot.pad_key("interact", "X"))
@@ -175,9 +181,11 @@ func show_summary() -> void:
 		"runs": int(d.get("runs", 0)), "camps": int(d.get("camps", 0)), "level": level}
 	Travel.save_soon()
 	_foot.text = _go_on_text()
+	_foot_scrolls = false
 	Foot.style(_foot)
 	_root.visible = true
 	MenuZoom.fit(_root)
+	set_process(true)
 	UiSound.play(self, "tab")
 
 
@@ -195,7 +203,11 @@ func _closing(kills: int, falls: int, places: int) -> String:
 
 func show_credits() -> void:
 	if not _begin(true):
+		# a menu opened over the last talk's silence: the credits play when it closes (they were owed once, and never came)
+		_owed = not _open
+		set_process(_open or _owed)
 		return
+	_owed = false
 	var d := Tally.data()
 	_title.text = "UMBRAL REACHES"
 	_line("Your night, as the fire kept it.", 18, DIM, true)
@@ -220,8 +232,13 @@ func show_credits() -> void:
 		_line("and %d more." % (Tally.total() - 30), 17, DIM, true)
 	_gap(60)
 	_line("Hearthward keeps its fire.", 26, GILT, true)
+	_gap(60)
+	_line("MADE WITH", 18, GILT, true)
+	for by: String in ["Godot Engine", "motion capture by Quaternius", "people from the MakeHuman community", "scans by Poly Haven and ambientCG",
+			"letters: Cinzel by Natanael Gama, EB Garamond by Georg Duffner and Octavio Pardo"]:
+		_line(by, 16, DIM, true)
 	_gap(400)
-	_foot.text = Foot.pick("Wheel or W / S to scroll     [%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "Either stick to scroll     [%s] or [B] leave" % Foot.pad_key("interact", "X"))
+	_foot.text = "%s     %s" % [_scroll_text(), Foot.pick("[%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "[%s] or [B] leave" % Foot.pad_key("interact", "X"))]
 	Foot.style(_foot)
 	_root.visible = true
 	MenuZoom.fit(_root)
@@ -230,15 +247,23 @@ func show_credits() -> void:
 
 
 func _process(delta: float) -> void:
-	if not (_open and _credits):
+	if _owed and not get_tree().paused:
+		show_credits()
+	if not _open:
 		return
-	# by hand: W / S, the left stick (move) and the right stick (look); untouched, it rolls on by itself and stops at its end
+	# by hand: W / S, the left stick (move) and the right stick (look); untouched, the credits roll on by themselves and stop at
+	# their end (a night's summary only waits)
 	var hand := Input.get_axis("move_forward", "move_back") + Input.get_axis("look_up", "look_down")
 	var bar := _scroll.get_v_scroll_bar()
 	var end := int(bar.max_value - bar.page) if bar != null else 0
 	if absf(hand) > 0.2:
 		_acc = 0.0
 		_scroll.scroll_vertical = clampi(_scroll.scroll_vertical + roundi(hand * HAND_SCROLL * delta), 0, maxi(end, 0))
+		return
+	if not _credits:
+		if end > 0 and not _foot_scrolls:           # the night was too long for the page: the foot says how to read on
+			_foot_scrolls = true
+			_foot.text = "%s     %s" % [_scroll_text(), _go_on_text()]
 		return
 	if end > 0 and _scroll.scroll_vertical >= end:
 		return                                   # the end: it holds on "Hearthward keeps its fire."

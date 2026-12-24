@@ -134,16 +134,13 @@ static func defs(site_pos: Callable, clear_line: Callable, route_fn: Callable, s
 	var stalls: Array = s.stalls
 	var faces: Array = s.stall_face
 	for i in mini(stalls.size(), 2):
-		var at: Vector2 = site_pos.call(stalls[i])
-		if at == Vector2.INF:
-			continue
-		out.append(_def(sid, "trader", n, at, float(faces[i]), dress((lk.trader as Array)[(i + k) % 2], sid), {"stall": i}))
+		out.append(_def(sid, "trader", n, stalls[i], float(faces[i]), dress((lk.trader as Array)[(i + k) % 2], sid), {"stall": i}))
 		n += 1
 	# the washer at the well
 	if (s.well as Vector2) != Vector2.INF and (s.well_c as Vector2) != Vector2.INF:
 		var at2: Vector2 = site_pos.call(s.well)
 		if at2 != Vector2.INF:
-			out.append(_def(sid, "washer", n, at2, atan2(-((s.well_c as Vector2) - at2).x, -((s.well_c as Vector2) - at2).y), dress((lk.washer as Array)[0], sid), {}))
+			out.append(_def(sid, "washer", n, at2, 0.0, dress((lk.washer as Array)[0], sid), {"toward": s.well_c}))
 			n += 1
 	# porters between stall and door
 	var hauls: Array = s.hauls
@@ -162,24 +159,23 @@ static func defs(site_pos: Callable, clear_line: Callable, route_fn: Callable, s
 	if (s.shrine as Vector2) != Vector2.INF and base.has("mourner"):
 		var at3: Vector2 = site_pos.call(s.shrine)
 		if at3 != Vector2.INF:
-			var sc: Vector2 = s.shrine_c
 			var kl := dress(base["mourner"].look as Dictionary, sid, REUSE + k)       # (not the graves' mourner kneeling at every shrine)
 			kl["sex"] = "f" if (k % 2) == 0 else "m"
 			kl["hair"] = "bun" if kl.sex == "f" else "short"
 			kl.erase("beard")
 			if kl.sex == "m":
 				kl["beard"] = "short"
-			out.append(_def(sid, "kneeler", n, at3, atan2(-(sc - at3).x, -(sc - at3).y), kl, {}))
+			out.append(_def(sid, "kneeler", n, at3, 0.0, kl, {"toward": s.shrine_c}))
 			n += 1
 	# two children at their game
 	var kids: Array = []
-	for i in 2:
+	var home: Vector2 = s.romp_c
+	for i in (2 if home != Vector2.INF else 0):
 		var kk: Dictionary = base["kid%d" % i]
-		var home: Vector2 = s.romp_c
-		var at4: Vector2 = site_pos.call(home + Vector2(3.0 * (1.0 if i == 0 else -1.0), 0.8))
+		var at4: Vector2 = site_pos.call(home + Vector2(2.4 * (1.0 if i == 0 else -1.0), 0.8))
 		if at4 == Vector2.INF:
 			continue
-		var d := _def(sid, "romp", n, at4, 0.0, dress(kk.look as Dictionary, sid, REUSE), {"home_c": home})      # (the folk children's twins, no more)
+		var d := _def(sid, "romp", n, at4, 0.0, dress(kk.look as Dictionary, sid, REUSE), {"home_c": home, "romp_r": s.romp_r})      # (the folk children's twins, no more)
 		out.append(d)
 		kids.append(d)
 		n += 1

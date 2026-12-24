@@ -12,8 +12,11 @@ extends Node
 ##                   stall's cloth, a bridge's deck; a boulder or a wall is solid to the ground and is not), else a crown. The snow, the
 ##                   wet, the puddles and their rain rings thin by its catch under it; the falling drops (weather_mote.gdshaderinc, weather_air
 ##                   .gdshader) and the splashes (catch_at) are taken out under it, so rain falls past the eave and not under it.
-##                   Swept nearest-first, PER_TICK cells a tick, again only when he walks RESWEEP off its centre or the weather turns.
-## Cost: 10 Hz x 5 up-rays, and while a sweep runs (~2.6 s) ~40-80 cell rays and one 16 KB texture upload a tick. Built by Weather
+##                   The cells it has not seen yet first (nearest him first), then the rest over again, PER_TICK cells a tick; a new
+##                   sweep only when he walks RESWEEP off its centre or the weather turns. What lies on the ground reads it blended
+##                   between cells and thinning out from 12 to 19 m of the eye (cover_roofed), inside the map's edge (never nearer
+##                   than 24 m of him), so no patch under a crown or a porch flips from white to bare as the map moves on.
+## Cost: 10 Hz x 5 up-rays, and while a sweep runs (~6 s) ~40-80 cell rays and one 36 KB texture upload a tick. Built by Weather
 ## (always, --scape-off too); `trees` is the struck-trees grid (weather_trees.gd) when the lightning runs, else no crowns. Load by path.
 
 const WxState := preload("res://core/weather/wx_state.gd")
@@ -26,11 +29,12 @@ const HEAD := 1.7                      ## m over his feet
 const RING := 0.6                      ## m: the four rays round the centre one
 const UP := 25.0                       ## m: how far up a roof counts
 const EASE_S := 0.4                    ## s from open to roofed
-const N := 32                          ## map cells a side (CV_SH_N in the include)
-const CELL := 1.25                     ## m a cell (CV_SH_CELL)
-const PER_TICK := 40                   ## cells laid a tick: a 1024-cell sweep in ~2.6 s
+const N := 48                          ## map cells a side: 60 m (the shaders ask the texture its size)
+const CELL := 1.25                     ## m a cell (cover_roofed, weather_air.gdshader and mote_roofed have it too)
+const PER_TICK := 40                   ## cells laid a tick: the 5-cell strip a step of the map uncovers in under a second
 const CROWN_K := 0.65                  ## a crown's catch at its middle
 const CROWN_MAX := 0.8                 ## overlapping crowns catch at most this
+const ROOF_LOW := 1.9                  ## m over the ground: what hangs lower is furniture while something higher stands over it
 const RESWEEP := 6.0                   ## m he walks off the sweep's centre before it starts again from him
 
 ## A roof the rays can find over cloth or boards that had no collider (1 Dec): market_stall_a/b/c.glb (props_market.py; its own -colonly
@@ -68,13 +72,20 @@ var _q := PhysicsRayQueryParameters3D.new()
 var _img: Image
 var _tex: ImageTexture
 var _order: Array[Vector2i] = []       ## window offsets, nearest the centre first
+var _todo: Array[Vector2i] = []        ## the cells this sweep still has to lay, the ones the map has not seen first
 var _i := 0
+var _laid := PackedInt32Array()        ## by slot: the cell (its key) the map holds there, -1 none
 var _c0 := Vector2i.ZERO               ## the sweep's window origin (cells)
 var _at := Vector3.INF                 ## where the sweep started
 var _wx := ""                          ## the weather (WxState.dominant) it was laid under
-var _crown := PackedFloat32Array()     ## the window's crown catch, stamped at each sweep's start
+var _top := PackedVector3Array()       ## by slot: what the rain lands on over the cell when that is not the land itself (a roof, a bridge's deck, a stall's cloth,
+                                       ## paving, steps): (its slope along x, its height at the cell's middle or NAN, its slope along z). From the same ray down
+var _hit_top := Vector3(0.0, NAN, 0.0) ## the last ray down's
+var _crown := PackedFloat32Array()     ## the crowns' catch over each cell (by slot, as the map: a cell keeps its own while it is in the window)
 var _crown_y := PackedFloat32Array()   ## the crowns' top there
+var _trees_n := 0                      ## the trees the crowns were stamped from (the grid fills in slices as the Realm comes up)
 var _kr := {}                          ## tree kind id -> [crown radius, trunk radius] at its own scale
+var _rooms: Array = []                 ## the rooms (Interiors) that reach into the window and stand on the land: under their ceilings nothing falls, whatever their colliders are
 var _sunk := false                     ## the sweep began with him under the land or a roof (a cave's or a hall's mouth and rooms): see _sweep
 
 
@@ -265,6 +276,10 @@ func _ready() -> void:
 	_order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - Vector2i(h, h)).length_squared() < (b - Vector2i(h, h)).length_squared())
 	_crown.resize(N * N)
 	_crown_y.resize(N * N)
+	_laid.resize(N * N)
+	_laid.fill(-1)
+	_top.resize(N * N)
+	_top.fill(Vector3(0.0, NAN, 0.0))
 	WxState.cover = 0.0
 
 
@@ -312,16 +327,42 @@ func _measure(sp: PhysicsDirectSpaceState3D, at: Vector3) -> void:
 	WxState.cover = cover
 
 
-## A new sweep round `at`: the window moves to him and the crowns in it are stamped (a few hundred trees at most, once a sweep).
+## A new sweep round `at`: the window moves to him. The cells it has not seen are laid first and the crowns over them stamped (a tree
+## that reaches none of them is passed over); then the rest once more.
 func _begin(at: Vector3) -> void:
-	_i = 0
+	var y0 := _at.y
 	_at = at
 	_wx = WxState.dominant
 	sweeps += 1
-	_c0 = Vector2i(floori(at.x / CELL), floori(at.z / CELL)) - Vector2i(N / 2, N / 2)
-	_crown.fill(0.0)
-	_crown_y.fill(-10000.0)
-	_sunk = _sunk_at(at)
+	var here := Rect2i(Vector2i(floori(at.x / CELL), floori(at.z / CELL)) - Vector2i(N / 2, N / 2), Vector2i(N, N))
+	var tn: int = trees.count() if trees != null else 0
+	var both := here.intersection(Rect2i(_c0, Vector2i(N, N))) if tn == _trees_n and _i > 0 else Rect2i()      # (the cells whose crowns are known)
+	_trees_n = tn
+	_i = 0
+	_c0 = here.position
+	var sunk := _sunk_at(at)
+	if sunk != _sunk or absf(at.y - y0) > 2.0:
+		_laid.fill(-1)                              # (another floor: every cell is judged again from it, nearest him first)
+	_sunk = sunk
+	var old: Array[Vector2i] = []
+	_todo.clear()
+	for o in _order:
+		var c := _c0 + o
+		var j := _slot(c)
+		if _laid[j] == _key(c):
+			old.append(c)
+		else:
+			_todo.append(c)
+		if not both.has_point(c):
+			_crown[j] = 0.0
+			_crown_y[j] = -10000.0
+	_todo.append_array(old)
+	_rooms.clear()
+	for id: String in Interiors.rooms():
+		var r: Dictionary = Interiors.rooms()[id]
+		var rc: Vector3 = r.c
+		if Vector2(rc.x - at.x, rc.z - at.z).length() < N * CELL * 0.75 + sqrt(float(r.r2)) and rc.y > RL.height_at(rc.x, rc.z) - 1.0:
+			_rooms.append(r)
 	if trees == null:
 		return
 	var half := N * CELL * 0.5
@@ -339,18 +380,28 @@ func _begin(at: Vector3) -> void:
 		var rc := clampf(float(kr[0]) * float(t[2]) / float(kr[1]), 1.0, 7.0) if float(t[2]) > 0.0 else float(kr[0])
 		var top := b.y + float(t[3])
 		var n := ceili(rc / CELL)
-		var cb := Vector2i(floori(b.x / CELL), floori(b.z / CELL)) - _c0
-		for dx in range(-n, n + 1):
-			for dz in range(-n, n + 1):
-				var c := cb + Vector2i(dx, dz)
-				if c.x < 0 or c.y < 0 or c.x >= N or c.y >= N:
+		var box := here.intersection(Rect2i(floori(b.x / CELL) - n, floori(b.z / CELL) - n, n * 2 + 1, n * 2 + 1))
+		if both.encloses(box):
+			continue                                # (every cell under it was stamped when the map first saw it)
+		for cx in range(box.position.x, box.end.x):
+			for cz in range(box.position.y, box.end.y):
+				if both.has_point(Vector2i(cx, cz)):
 					continue
-				var r := Vector2((c.x + _c0.x + 0.5) * CELL - b.x, (c.y + _c0.y + 0.5) * CELL - b.z).length() / rc
+				var r := Vector2((cx + 0.5) * CELL - b.x, (cz + 0.5) * CELL - b.z).length() / rc
 				if r >= 1.0:
 					continue
-				var j := c.y * N + c.x
+				var j := _slot(Vector2i(cx, cz))
 				_crown[j] = minf(1.0 - (1.0 - _crown[j]) * (1.0 - CROWN_K * sqrt(1.0 - r * r)), CROWN_MAX)
 				_crown_y[j] = maxf(_crown_y[j], top)
+
+
+## A cell's place in the map and the crown arrays (toroidal).
+static func _slot(c: Vector2i) -> int:
+	return posmod(c.y, N) * N + posmod(c.x, N)
+
+
+static func _key(c: Vector2i) -> int:
+	return (c.x + 4096) * 8192 + c.y + 4096
 
 
 ## Is he under the land (in a cave's or hall's rooms) or under a roof (a mouth's lintel, whose row of land is cut away)?
@@ -366,16 +417,44 @@ func catch_at(x: float, y: float, z: float) -> float:
 	return c.a if absf(c.r - cx) < 0.5 and absf(c.g - cz) < 0.5 and y < c.b else 0.0
 
 
+## The map's texel for cell `c`: (cell x, cell z, the height under which it is sheltered, its catch), all nought where it holds another.
+func cell(c: Vector2i) -> Color:
+	var v := _img.get_pixel(posmod(c.x, N), posmod(c.y, N))
+	return v if absf(v.r - c.x) < 0.5 and absf(v.g - c.y) < 0.5 else Color(0, 0, 0, 0)
+
+
+## The sweep has gone round (every cell laid).
+func swept() -> bool:
+	return _i >= _todo.size()
+
+
+## The height rain lands at over (x, z) when something of the world's stands over the land there (a roof, a deck, paving, a step); NAN on the
+## bare land, under the land, and past the middle of its cell's edge (a cell knows only its middle: no splash hangs off an eave).
+func top_at(x: float, z: float) -> float:
+	var c := Vector2i(floori(x / CELL), floori(z / CELL))
+	var k := _slot(c)
+	if _laid[k] != _key(c):
+		return NAN
+	var t := _top[k]
+	var dx := x - (c.x + 0.5) * CELL
+	var dz := z - (c.y + 0.5) * CELL
+	if is_nan(t.y) or maxf(absf(dx), absf(dz)) > CELL * 0.44:
+		return NAN
+	return t.y + t.x * dx + t.z * dz
+
+
 func _cell_i(x: float, z: float) -> int:
-	var c := Vector2i(floori(x / CELL), floori(z / CELL)) - _c0
-	return c.y * N + c.x if c.x >= 0 and c.y >= 0 and c.x < N and c.y < N else -1
+	var c := Vector2i(floori(x / CELL), floori(z / CELL))
+	return _slot(c) if Rect2i(_c0, Vector2i(N, N)).has_point(c) else -1
 
 
-## The next PER_TICK cells of the sweep, nearest him first: (cell x, cell z, the height under which it is sheltered, its catch).
+## The next PER_TICK cells of the sweep: (cell x, cell z, the height under which it is sheltered, its catch).
 func _sweep(sp: PhysicsDirectSpaceState3D) -> void:
-	var end := mini(_i + PER_TICK, _order.size())
+	if _i >= _todo.size():
+		return
+	var end := mini(_i + PER_TICK, _todo.size())
 	for j in range(_i, end):
-		var c: Vector2i = _c0 + _order[j]
+		var c := _todo[j]
 		var x := (c.x + 0.5) * CELL
 		var z := (c.y + 0.5) * CELL
 		var gy := RL.height_at(x, z)
@@ -383,14 +462,30 @@ func _sweep(sp: PhysicsDirectSpaceState3D) -> void:
 		# hill's top: the hill over a cave's room is its roof, the lintel over its mouth is one; a cell of open trench lies under him
 		if _sunk:
 			gy = minf(gy, _at.y)
-		var under := _underside(sp, x, z, gy)
+		var under := _ceiling(x, z)
+		_hit_top = Vector3(0.0, NAN, 0.0)
+		if is_nan(under):
+			under = _underside(sp, x, z, gy)
+		_top[_slot(c)] = _hit_top
 		var px := Color(c.x, c.y, under - 0.25, 1.0)
 		if is_nan(under):
-			var k := _order[j].y * N + _order[j].x
+			var k := _slot(c)
 			px = Color(c.x, c.y, _crown_y[k] * 0.6 + gy * 0.4, _crown[k])     # (under the crown's lower part: not on its own top)
 		_img.set_pixel(posmod(c.x, N), posmod(c.y, N), px)
+		_laid[_slot(c)] = _key(c)
 	_i = end
 	_tex.update(_img.duplicate() as Image)         # a copy: the render thread uploads it later (W41)
+
+
+## The ceiling of the room (x, z) stands in, NAN in none.
+func _ceiling(x: float, z: float) -> float:
+	for r: Dictionary in _rooms:
+		var c: Vector3 = r.c
+		var h: Vector3 = r.half
+		var l := (r.inv as Transform3D) * Vector3(x, c.y, z)
+		if absf(l.x) <= h.x and absf(l.z) <= h.z:
+			return c.y + h.y
+	return NAN
 
 
 ## The underside of a roof over (x, z), NAN when open sky or something solid to the ground stands there.
@@ -399,21 +494,37 @@ func _underside(sp: PhysicsDirectSpaceState3D, x: float, z: float, gy: float) ->
 	# floor slab, and every cell of the room read open: drizzle fell in the first room) sunk, a ray UP from his floor finds the room's
 	# ceiling (or the hill's underside over solid rock) first; nothing over it (the open trench) is judged as in the open below
 	if _sunk:
-		_q.from = Vector3(x, gy + 1.0, z)
-		_q.to = Vector3(x, gy + UP, z)
-		rays += 1
-		var c := sp.intersect_ray(_q)
-		if not c.is_empty():
-			return (c.position as Vector3).y
+		var c := _over_head(sp, x, z, gy, gy + UP)
+		if not is_nan(c):
+			return c
 	_q.from = Vector3(x, gy + UP, z)
 	_q.to = Vector3(x, gy - 0.5, z)
 	rays += 1
 	var h := sp.intersect_ray(_q)
+	if not h.is_empty() and not _sunk and (h.position as Vector3).y > gy + 0.06:
+		var hn: Vector3 = h.normal
+		if hn.y > 0.45:                            # (a wall's face or a steep spire: nothing splashes there)
+			_hit_top = Vector3(-hn.x / hn.y, (h.position as Vector3).y, -hn.z / hn.y)
 	if h.is_empty() or (h.position as Vector3).y < gy + 1.2:
 		return NAN
-	var top := (h.position as Vector3).y
-	_q.from = Vector3(x, gy + 1.0, z)
-	_q.to = Vector3(x, top + 0.05, z)
-	rays += 1
-	var u := sp.intersect_ray(_q)                 # from inside a boulder or a wall (convex) it sees nothing: solid, not a roof
-	return NAN if u.is_empty() else (u.position as Vector3).y
+	return _over_head(sp, x, z, gy, (h.position as Vector3).y + 0.05)      # from inside a boulder or a wall (convex) it sees nothing: solid, not a roof
+
+
+## The first underside over (x, z) from 1 m up to `top`; NAN when none. In a room a table's or a counter's top is not its roof: past
+## anything under ROOF_LOW the ray goes on (the Keg's bar read as a roof 1 m up, and the drops over it would have fallen in the room).
+func _over_head(sp: PhysicsDirectSpaceState3D, x: float, z: float, gy: float, top: float) -> float:
+	var y := gy + 1.0
+	var low := NAN
+	while y < top:
+		_q.from = Vector3(x, y, z)
+		_q.to = Vector3(x, top, z)
+		rays += 1
+		var u := sp.intersect_ray(_q)
+		if u.is_empty():
+			return low
+		y = (u.position as Vector3).y
+		if y > gy + ROOF_LOW:
+			return y
+		low = y
+		y += 0.05
+	return low

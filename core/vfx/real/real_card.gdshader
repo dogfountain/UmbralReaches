@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode blend_premul_alpha, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://core/vfx/real/real_layer.gdshaderinc"
+#include "res://core/weather/wx_haze.gdshaderinc"
 // A CARD of the real-FX kit: one quad wearing the textured layer (real_layer.gdshaderinc). Three ways to stand:
 //   0  facing the lens (a starburst at a hit, a splat), turned by `roll`
 //   1  a STRIP from the node to node + axis.xyz, turned round that line to face the lens (a lightning stroke, a beam, a trail):
@@ -36,6 +37,7 @@ void vertex() {
 
 void fragment() {
 	vec4 o = real_layer(UV, 1.0, -VERTEX.z, SCREEN_UV, INV_PROJECTION_MATRIX);
+	o *= fog_through(length(VERTEX)) * wx_through(VERTEX, INV_VIEW_MATRIX);        // (premultiplied: colour and cover fade together)
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
 }

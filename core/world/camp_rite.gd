@@ -1,12 +1,14 @@
 class_name CampRite
 extends Node
-## Making camp: the rite at a lit fire. The wanderer sits down and the world goes quiet for about eleven seconds: the lens
-## circles the fire from low down under black bars, the HUD steps back, and three lines are said (what the fire does, what
-## the Count stands at, and what the night's road asks next). At the end the wanderer is whole (Gloom gone, Wounds mended),
+## Making camp: the rite at a lit fire. The wanderer turns to it, hands out to the warmth (the rig's own fire act,
+## wanderer_idles.gd: he has no sitting clip, so no line says he sits), and the world goes quiet for about eleven seconds: the
+## lens circles the two of them from low down under black bars, the HUD steps back, and three lines are said (what the fire
+## does, what the Count stands at, and what the night's road asks next). At the end the wanderer is whole (Gloom gone, Wounds mended),
 ## the fire remembers her (checkpoint), the Count is read, the game is saved, and if enough of the night has gone (days.gd) the
 ## night turns: the dailies are open again.
-##   Any blow, or a foe waking near, breaks the camp off (no rest granted). The interact key after the first second finishes
-##   it at once with the rest granted. Never in a boss's fight, on a horse, with a foe awake close, or on the Ember Road.
+##   A foe waking near breaks the camp off (no rest granted); he stands deaf to input meanwhile, and as in any scene nothing
+##   wounds him and no Gloom gathers (Player.input_locked). The interact key after the first second finishes it at once with
+##   the rest granted. Never in a boss's fight, on a horse, with a foe awake close, or on the Ember Road.
 ## Like the opening shot it uses its own Camera3D (no mesh, material or light is made: nothing to compile). Load by path.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -20,11 +22,12 @@ const LEN := 11.0
 const SKIP_AFTER := 1.0
 const BARS := 0.1
 const OPENERS := [
-	"You set the staff down and give the fire your hands. The dark keeps to the edge of the light, where it belongs.",
-	"The fire takes the cold out of your fingers first, then the rest. Nothing out there comes closer than the glow.",
-	"You sit. Someone, once, laid these stones so a stranger could do this. You do it for them.",
-	"The coals tick. The sky turns on, far above the smoke, and for a while it is not your business.",
+	"You give the fire your hands. The dark keeps to its own side.",
+	"The fire takes the cold out of your fingers, then the rest.",
+	"Someone laid these stones so a stranger could do this.",
+	"The coals tick. For a while the sky is not your business.",
 ]
+const LINE := 3.2                              ## s each line stays: the three fit the rite (short ones: a longer line runs on over the road)
 
 signal ended(rested: bool)
 
@@ -66,7 +69,7 @@ static func begin(b: Brazier, p: Player) -> void:
 
 ## The road's reasons, in the camp's words, by FireRoad.blocked_code (30 Nov: matched by sentence prefix, so a parcel
 ## or a race read "The fires will not carry it").
-const CAMP_BLOCKED := {"flight": "You cannot sit down now.", "nobody": "You cannot sit down now.",
+const CAMP_BLOCKED := {"flight": "You cannot make camp now.", "nobody": "You cannot make camp now.",
 	"hunted": "Something hunts you. You cannot make camp with it near.", "boss": "You cannot make camp in a warden's fight.",
 	"parcel": "The parcel will not wait while you sleep. Deliver it first.", "race": "You are in a race. Finish it first."}
 
@@ -84,7 +87,7 @@ func start(b: Brazier, p: Player) -> void:
 		return
 	_pcam = p.get_node_or_null("CameraRig/Pitch/SpringArm/Camera") as Camera3D
 	if _pcam == null:
-		Events.toast.emit("You cannot sit down here.")        # (30 Nov: the press did nothing at all)
+		Events.toast.emit("You cannot make camp here.")        # (30 Nov: the press did nothing at all)
 		return
 	_fire = b
 	_player = p
@@ -94,7 +97,18 @@ func start(b: Brazier, p: Player) -> void:
 	_beat = 0
 	_was_night = Days.current()
 	_new_night = false
-	p.process_mode = Node.PROCESS_MODE_DISABLED
+	# he stands to the fire, alive (his process switched off, he stood like a statue with the press's own cast on its first frame)
+	p.input_locked = true
+	var seen := _pcam.global_position - b.global_position
+	var to := b.global_position - p.global_position
+	to.y = 0.0
+	if to.length_squared() > 0.01:
+		p.set_view(atan2(-to.x, -to.z), -0.18)
+		p._visual.rotation.y = p._yaw                # (under the black of the cut)
+	p._visual.idle_ctx["camp"] = 1.0
+	# the lens starts to one side of him, on the side the eye was: straight behind, he stood between it and the flame
+	_a0 = atan2(-to.x, -to.z)
+	_way = 1.0 if angle_difference(_a0, atan2(seen.x, seen.z)) >= 0.0 else -1.0
 	_cam = Camera3D.new()
 	_cam.name = "CampCam"
 	_cam.fov = CAMP_FOV                          # (30 Nov, CAM-17: was Settings.fov * 0.92, so the slider reframed the rite)
@@ -108,7 +122,6 @@ func start(b: Brazier, p: Player) -> void:
 	_hud = get_tree().get_first_node_in_group(&"hud") as CanvasLayer
 	if _hud != null:
 		_hud.visible = false
-	Events.player_hurt.connect(_on_hurt)
 	_bars()
 	set_process(true)
 	set_process_unhandled_input(true)
@@ -172,6 +185,7 @@ func _process(delta: float) -> void:
 	var k := smoothstep(0.0, 1.2, _t) * (1.0 - smoothstep(LEN - 1.2, LEN, _t))
 	_size(k)
 	_glow.color.a = 0.28 * k
+	_player._visual._ia_next = 0.0               # (his hands go back to the fire as soon as one warming is done)
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = TickPhase.next(_poll, 0.4)
@@ -190,39 +204,48 @@ func _unhandled_input(event: InputEvent) -> void:
 		_end(true, "")
 
 
-func _on_hurt(_amount: float, _from: Vector3) -> void:
-	if _on:
-		_end(false, "A blow breaks the camp.")
-
-
 ## The three lines, at their moments.
 func _lines() -> void:
 	var story := get_tree().get_first_node_in_group(Groups.STORY) as StoryScript
-	var ui: CanvasLayer = story.ui if story else null
-	if ui == null or not is_instance_valid(ui):
+	var ui := _voice()
+	if ui == null:
 		return
 	if _beat == 0 and _t >= 1.2:
 		_beat = 1
-		ui.narrate([OPENERS[absi(hash(str(Tally.total()) + str(_fire.name))) % OPENERS.size()]])
-	elif _beat == 1 and _t >= 4.8:
+		_say(ui, OPENERS[absi(hash(str(Tally.total()) + str(_fire.name))) % OPENERS.size()])
+	elif _beat == 1 and _t >= 4.5:
 		_beat = 2
 		var d := Tally.data()
 		var nk := int(d.get("night_kills", 0))
 		var total := Tally.total()
 		var line := "The Count stands at %d. The Bearers will want the names." % total if total > 0 else "Nothing is counted yet. The Bearers can wait."
 		if nk > 1:
-			line = "%d put down since the last fire: %s, and %d more behind them. %s" % [nk, Tally.latest(1)[0], nk - 1, line]
-		elif nk == 1:                              # (30 Nov, CAM-30 note: it read "and 0 more behind them")
-			line = "One put down since the last fire: %s. %s" % [Tally.latest(1)[0], line]
-		ui.narrate([line])
-	elif _beat == 2 and _t >= 8.3:
+			line = "%d put down since the last fire, %s the last. The Count: %d." % [nk, Tally.latest(1)[0], total]
+		elif nk == 1:
+			line = "One put down since the last fire: %s. The Count: %d." % [Tally.latest(1)[0], total]
+		_say(ui, line)
+	elif _beat == 2 and _t >= 7.8:
 		_beat = 3
 		_new_night = Days.due()
 		var next := "Tomorrow the road is where it was."
 		var objs: Array = story.objectives()
 		if not objs.is_empty():
 			next = "Then the road: %s." % String((objs[0] as Dictionary).get("text", "")).rstrip(".")
-		ui.narrate([("The night turns. " if _new_night else "") + next])
+		_say(ui, ("The night turns. " if _new_night else "") + next)
+
+
+func _say(ui: CanvasLayer, line: String) -> void:
+	ui.narrate([line], LINE)
+
+
+## The box that says the lines (ui/dialogue.gd), or null.
+func _voice() -> CanvasLayer:
+	var story := get_tree().get_first_node_in_group(Groups.STORY) as StoryScript
+	return story.ui if story != null and is_instance_valid(story.ui) else null
+
+
+var _a0 := 0.0                           ## his bearing from the fire
+var _way := 1.0                          ## which way round the lens goes
 
 
 ## The lens circles the fire low, drifting a little inward and up, and looks at the flame's heart.
@@ -246,8 +269,7 @@ func _pose() -> void:
 
 ## Where the lens wants to be at `k` of the rite, before anything solid is in the way.
 func _lens(c: Vector3, k: float) -> Vector3:
-	var a0 := atan2(_pcam.global_position.x - c.x, _pcam.global_position.z - c.z)
-	var ang := a0 + lerpf(0.0, 1.25, smoothstep(0.0, 1.0, k))
+	var ang := _a0 + _way * lerpf(0.8, 2.05, smoothstep(0.0, 1.0, k))
 	var r := lerpf(4.4, 3.3, k)
 	var h := lerpf(1.7, 1.15, k)
 	return c + Vector3(sin(ang) * r, h, cos(ang) * r)
@@ -270,11 +292,12 @@ func _end(rested: bool, why: String) -> void:
 	if not _on:
 		return
 	_on = false
-	if Events.player_hurt.is_connected(_on_hurt):
-		Events.player_hurt.disconnect(_on_hurt)
+	var ui := _voice()
+	if ui != null:
+		ui.hush()                                 # what is still to be said is not said over the road
 	if is_instance_valid(_pcam):
 		_pcam.current = true
-		_dip(self, 0.35 if rested else 0.2)       # back to the follow lens through black (shorter when a blow broke it)
+		_dip(self, 0.35 if rested else 0.2)       # back to the follow lens through black (shorter when it was broken off)
 	if is_instance_valid(_cam):
 		_cam.queue_free()
 	if _hud != null and is_instance_valid(_hud):
@@ -283,8 +306,8 @@ func _end(rested: bool, why: String) -> void:
 		_layer.queue_free()
 		_layer = null
 	if is_instance_valid(_player):
-		_player.process_mode = Node.PROCESS_MODE_INHERIT
-		_player.reset_physics_interpolation()
+		_player.input_locked = false
+		_player._visual.idle_ctx.erase("camp")
 		if rested:
 			_rest()
 	if why != "":

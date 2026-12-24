@@ -8,9 +8,10 @@ extends RefCounted
 ##            lamp posts round it carved eye, mouth, heart, hand, crown. Corvin's rite (on the post by
 ##            the door): light the eyes, the mouth, the heart, and no others. The grate rises and the
 ##            candles inside light. Elite: the Weighted (a husk) wades up once the grate is open.
-##   postern  THE LAY BROTHERS' STAIR: a stair down the abbey ridge's fen face, barred on the fen
-##            side by a postern gate. Lift the bar from below and the ridge walk (crest -> the south
-##            nose -> Hearthward) becomes a shortcut between the Ossuary's threshold and the village.
+##   postern  THE LAY BROTHERS' STAIR: the lay brothers' raised causeway from the Hearthward side to the fen's
+##            edge, and the stair down its end, barred on the fen side by a postern gate. Lift the bar from
+##            below and the walk goes through. (It stood on the abbey ridge once; the ground here is kept flat,
+##            Luke, 30 Nov, so the masonry carries the height the ridge gave it.)
 
 const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
@@ -25,6 +26,7 @@ const LAMPS := [["eye", "an eye", 200.0], ["mouth", "a mouth", 128.0], ["heart",
 const RITE := ["eye", "mouth", "heart"]
 const POSTERN_TOP := Vector2(51.8, -55.1)
 const POSTERN_DIR := Vector2(8.0, -16.0)
+const POSTERN_CROWN := 2.2         ## how high the causeway stands over the meadow: the stair and its gate come down from that
 const CREST := [Vector2(47.5, -21.1), Vector2(48.5, -25.5), Vector2(49.9, -30.5), Vector2(51.1, -34.9), Vector2(51.5, -38.5), Vector2(51.5, -46.5), Vector2(51.6, -51.5)]
 
 static var lit := {}
@@ -143,6 +145,9 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	var door := Kit.mi(node, _box(Vector3(0.28, 2.1, 1.7)), OssKit.mat("stone"), Transform3D(Basis.IDENTITY, Vector3(x0 - 0.35, g + 1.05, z)), 90.0)
 	door.name = "BarrowDoor"
 	var door_body := Kit.box_body(node, Vector3(x0 - 0.35, g + 1.05, z), Vector3(0.3, 2.2, 1.8))
+	var reliq := bier + Vector3(0.8, 0.7, 0)
+	var rb := Kit.mi(node, _box(Vector3(0.4, 0.3, 0.3)), Kit.mat("bronze"), Transform3D(Basis(Vector3.UP, 0.3), reliq + Vector3.UP * 0.15), 40.0)
+	rb.name = "Reliquary"
 	var sync := func(animate: bool) -> void:
 		var open := State.has("solved", "bells")
 		if open and State.mark("open", "barrow", false):
@@ -157,17 +162,16 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 		else:
 			door.global_position = to
 		door.visible = not open or animate
+		if State.has("looted", "barrow"):
+			rb.scale = Vector3(1, 0.4, 1)
 	State.reading(node, "sc_barrow_door", Vector3(x0 - 0.75, g + 1.6, z + 1.25))
 	State.reading(node, "sc_barrow", bier + Vector3(0.0, 0.9, -0.6))
-	var reliq := bier + Vector3(0.8, 0.7, 0)
-	var rb := Kit.mi(node, _box(Vector3(0.4, 0.3, 0.3)), Kit.mat("bronze"), Transform3D(Basis(Vector3.UP, 0.3), reliq + Vector3.UP * 0.15), 40.0)
-	rb.name = "Reliquary"
 	State.cache(node, "barrow", reliq + Vector3.UP * 0.2, "the reliquary", func(_a: bool) -> void:
 		rb.scale = Vector3(1, 0.4, 1), func() -> bool: return State.has("solved", "bells"))
 	State.elite({"id": "barrow_warden", "kind": "ossuant", "title": "The Barrow-Warden", "at": Vector3(x0 - 6.0, g + 0.3, z),
 		"when": func() -> bool: return State.has("solved", "bells")})
 	State.register({"id": "barrow", "name": "The Upturned Barrow", "at": Vector3(x0, g, z), "r": 7.0, "node": node, "sync": sync,
-		"route": {"from": Vector3(117.0, 0.0, -79.5), "pts": _v3([Vector2(123.0, -79.5), Vector2(131.0, -82.5), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
+		"route": {"from": Vector3(117.0, 0.0, -81.3), "pts": _v3([Vector2(123.0, -81.3), Vector2(131.0, -82.5), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
 		"goal": Vector3(x1 + 0.4, g, z), "door": door_body})
 
 
@@ -219,6 +223,11 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	# inside: a shelf, Corvin's niche
 	k.box("stone", Vector3(c.x + hx - 0.45, fy + 0.5, c.z), Vector3(0.6, 1.0, 2.6), Basis.IDENTITY, true, 0.8)
 	k.visual = true
+	# the fen's bed lies 40 cm under the model's lowest step (it was made for a higher one): one more step below it (24 Dec)
+	var low_step := fy - 0.42
+	if low_step - gb > 0.28:
+		var ly := (low_step + gb) * 0.5
+		k.box("stone", Vector3(c.x - 3.05 - 0.38 * 3.0, (ly + gb - 0.6) * 0.5, c.z), Vector3(0.42, ly - gb + 0.6, 2.3), Basis.IDENTITY, true, 0.8)
 	k.commit(node, "CryptBody")
 	var cm2 := WestKit.place(node, "props/ss_crypt.glb", Transform3D(Basis.IDENTITY, c))
 	if cm2 != null:
@@ -300,6 +309,7 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 			(lamps[id2][1] as MeshInstance3D).visible = on
 		cn.visible = done
 		light.visible = done
+		lamp_mi.visible = not State.has("looted", "crypt")
 		Kit.set_body(grate_body, not done)
 		var gy := 2.4 if done else 0.0
 		if animate and done and grate.position.y < 2.0:
@@ -388,26 +398,30 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	var k := GroundedKit.make()
 	k.keep_lanes = false
 	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
-	var top := Vector3(POSTERN_TOP.x, Kit.gy(sp, POSTERN_TOP.x, POSTERN_TOP.y) + 0.06, POSTERN_TOP.y)
+	# the causeway: from CREST's fourth point up to POSTERN_CROWN over the meadow and along to the stair's head
+	var d2 := Vector2(dir.x, dir.z)
+	var s2 := Vector2(side.x, side.z)
+	var line: Array = []
+	for i in range(3, CREST.size()):
+		line.append(CREST[i])
+	line.append(POSTERN_TOP + d2 * 0.12)               # (under the first step: no gap at the head)
+	var slabs := Kit.causeway(sp, k, line, 1.9, POSTERN_CROWN)
+	var top := Vector3(POSTERN_TOP.x, float(slabs[slabs.size() - 1][1]), POSTERN_TOP.y)
 	var y := top.y
 	var p := Vector2(top.x, top.z)
 	var tread := 0.46
 	var steps: Array = []
-	var d2 := Vector2(dir.x, dir.z)
-	var s2 := Vector2(side.x, side.z)
 	for i in 70:
 		var hi := -INF
-		var reach := 0.75 if y > 3.0 else 0.3      # the foot is cut into the bank's high side
-		for o: float in [-reach, 0.0, reach]:
+		for o: float in [-0.75, 0.0, 0.75]:
 			for q: float in [0.0, tread * 0.5, tread]:
 				var sp2 := p + s2 * o + d2 * q
 				hi = maxf(hi, Kit.gy(sp, sp2.x, sp2.y))
-		var ny := maxf(y - 0.41, hi + 0.06)
+		var ny := maxf(y - 0.34, hi + 0.06)
 		steps.append([p + d2 * (tread * 0.5), ny])
 		y = ny
 		p += d2 * tread
-		var gnext := Kit.gy(sp, p.x, p.y)
-		if i > 8 and (y - gnext < 0.12 or RealmLayout.path_dist(p) < 3.0):
+		if y - Kit.gy(sp, p.x, p.y) < 0.12:
 			break
 	var sb := Basis(side, Vector3.UP, dir)
 	var gate_i := -1
@@ -416,8 +430,8 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 		var sy: float = steps[i][1]
 		var gl := minf(Kit.gy(sp, c2.x + side.x * 0.8, c2.y + side.z * 0.8), Kit.gy(sp, c2.x - side.x * 0.8, c2.y - side.z * 0.8))
 		k.box("stone", Vector3(c2.x, (sy + gl - 0.5) * 0.5, c2.y), Vector3(1.5, sy - gl + 0.5, tread + 0.03), sb, true, 0.84 if i % 2 == 0 else 0.94)
-		if gate_i < 0 and sy < 4.2:
-			gate_i = i
+		if gate_i < 0 and sy - gl < POSTERN_CROWN * 0.55:
+			gate_i = i                                  # half way down: the bar is lifted from the steps below it
 	if gate_i < 0:
 		gate_i = steps.size() - 1
 	# the postern: two piers and a lintel across the stair, wing walls into the bank both sides
@@ -426,24 +440,19 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	var gc := Vector3(gc2.x, gy, gc2.y)
 	Kit.site(root, "secrets_postern", Rect2(gc.x - 2.6, gc.z - 2.6, 5.2, 5.2), gy)
 	for s: float in [-1.0, 1.0]:
-		k.box("stone", gc + side * (s * 1.05) + Vector3.UP * 1.4, Vector3(0.6, 3.4, 0.7), sb, true, 0.9)
 		var wing_out := gc + side * (s * 2.6)
 		var wg := Kit.gy(sp, wing_out.x, wing_out.z)
 		var wtop := maxf(gy + 2.6, wg + 2.0)
 		var wbot := minf(wg, gy) - 0.6
+		var pier := gc + side * (s * 1.05)
+		k.box("stone", Vector3(pier.x, (gy + 3.1 + wbot) * 0.5, pier.z), Vector3(0.6, gy + 3.1 - wbot, 0.7), sb, true, 0.9)
 		var wc := gc + side * (s * 2.35)
 		k.box("stone", Vector3(wc.x, (wtop + wbot) * 0.5, wc.z), Vector3(2.4, wtop - wbot, 0.6), sb, true, 0.82)
 	k.box("stone", gc + Vector3.UP * 3.15, Vector3(2.8, 0.5, 0.8), sb, true, 0.85)
-	# the crest walk itself: a flagged causeway with kerbs from the nose to the stair head
-	var line: Array = []
-	for i in range(3, CREST.size()):
-		line.append(CREST[i])
-	line.append(POSTERN_TOP + Vector2(-0.1, 0.6))
-	var slabs := Kit.causeway(sp, k, node, line, 1.9, 3)
-	# the ridge's south nose: a cut stair from the causeway's first flag down to the rift rim
+	# the way onto it: flags from the causeway's first slab back along the walk from Hearthward
 	var nose_top: Vector2 = CREST[3]
 	Kit.stair_down(sp, k, Vector3(nose_top.x, Kit.causeway_start(slabs), nose_top.y), Vector2(47.7, -21.7) - nose_top, 0.5, 1.6)
-	# cairns along the crest walk, and a marker at its foot by the rift rim
+	# cairns along the walk
 	for i in range(1, CREST.size() - 1, 2):
 		var cp: Vector2 = CREST[i] + Vector2(2.4, 0.0)
 		var cg := Kit.gy(sp, cp.x, cp.y)
@@ -480,7 +489,7 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 			Kit.play("clank", gc, -6.0, 0.7)
 			return
 		State.mark("open", "postern")
-		State.toast("The bar lifts. The gate swings in on the ridge stair.")
+		State.toast("The bar lifts. The gate swings in on the stair.")
 		State.banner("a way opens", "The Lay Brothers' Stair")
 		State.refresh(true), 2.4)
 	bar.name = "PosternBar"

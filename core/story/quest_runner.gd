@@ -27,6 +27,8 @@ const QuestDB := preload("res://core/story/quest_db.gd")
 const Escort := preload("res://core/story/escort.gd")
 const Defend := preload("res://core/story/defend.gd")
 const Lantern := preload("res://core/story/verb_lantern.gd")
+const Kit := preload("res://core/story/encounter_kit.gd")
+const Days := preload("res://core/story/days.gd")
 
 ## Tests: every collect step drops (1.0), or the data's chance (-1).
 static var chance_override := -1.0
@@ -178,21 +180,27 @@ func check() -> void:
 					ws = _world()
 				if QuestDB.test(String(stp.get("cond", "")), ws):
 					Book.advance(id)
+			"slay":
+				# a named foe already lying dead when it is asked for (felled on the trail that led to it, or before the task was
+				# taken up) is answered for: its haunt stands empty for eight minutes, and the pin stood on it
+				var one: Array = stp.get("rares", [])
+				if one.size() == 1 and Days.played() < float((Travel.system_state("rares").get("back", {}) as Dictionary).get(one[0], 0.0)):
+					Book.bump(id)
 			"seal":
 				var sid := String(stp.get("seal", ""))
 				var d := Book.q(id)
-				if int(d.get("of", 0)) <= 0:
-					var tot := EnemySpawner.seal_total(sid)
-					if tot > 0:
-						d["of"] = tot
-						# guards put down before the task was taken count too
-						var kills: Variant = EnemySpawner._seal_kills.get(sid, {})
-						d["n"] = maxi(int(d.get("n", 0)), (kills as Dictionary).size() if kills is Dictionary else 0)
+				var tot := EnemySpawner.seal_total(sid)
+				if tot > 0:
+					# the guards down now, whatever the save says: they count from before the task was taken, and the
+					# fallen ones are kept in the save (EnemySpawner)
+					d["of"] = tot
+					d["n"] = (EnemySpawner._seal_kills.get(sid, {}) as Dictionary).size()
 				if Travel.seals_broken.has(sid):
 					d["n"] = maxi(int(d.get("of", 1)), 1)
 					Book.advance(id)
 			"visit":
-				if pl and _near(pl, stp.at as Vector2, float(stp.get("r", 8.0))):
+				var hall := Kit.hall_at(get_tree(), stp.at as Vector2)       # (a room under a hill: reached on its own floor, not on the grass over it)
+				if pl and _near(pl, stp.at as Vector2, float(stp.get("r", 8.0))) and (hall == null or absf(pl.global_position.y - (hall.get_meta(&"reward_at") as Vector3).y) < 4.0):
 					Book.progress("%s: discovered" % String(stp.get("label", "")), true)
 					Book.advance(id)
 			"carry":
@@ -206,10 +214,18 @@ func check() -> void:
 					_encounter(id, stp)
 	for id2: String in _enc.keys():
 		if not live.has(id2):
-			var gone: Variant = _enc[id2]
-			if is_instance_valid(gone):
-				(gone as Node).queue_free()
+			_let_go(_enc[id2])
 			_enc.erase(id2)
+
+
+## A live step is over: a hold or an escort sees its last foes off before it goes (leave), a lamp just goes.
+static func _let_go(n: Variant) -> void:
+	if not is_instance_valid(n):
+		return
+	if (n as Node).has_method("leave"):
+		(n as Node).call("leave")
+	else:
+		(n as Node).queue_free()
 
 
 ## Stand up the live node for an escort / defend step if it is not there yet.
@@ -217,8 +233,7 @@ func _encounter(id: String, stp: Dictionary) -> void:
 	var have: Variant = _enc.get(id)
 	if is_instance_valid(have) and int((have as Node).get_meta(&"step", -1)) == Book.step(id):
 		return
-	if is_instance_valid(have):
-		(have as Node).queue_free()
+	_let_go(have)
 	var s := Book.step(id)
 	var key := "wp%d" % s
 	if String(stp.kind) == "lantern_walk":

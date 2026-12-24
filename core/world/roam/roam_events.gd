@@ -2,9 +2,9 @@ extends Node
 ## r36 roaming events (docs/critique/r36_plan.md, step 4): things that happen in the Realm on their
 ## own, near the wanderer but out of her sight, one at a time. Each has a map pin while it lasts and
 ## pays when it is seen through. Nothing runs while none is on (a 2 s check); an event lasts minutes.
-##   procession  a file of hollowed walking the road toward the summit, singing; put them down
+##   procession  a file of hollowed walking a way toward the summit, singing; put them down
 ##   incursion   the dark leans on a lit brazier: hollowed gather at the edge of its light
-##   tear        a rift opens and lets crawling things through until six are put down
+##   tear        a rift stands open and lets crawling things through until six are put down, then closes
 ##   pilgrim     a living pilgrim knelt in the dark; reach her and she gets up and walks to the nearest haven (a fire, a
 ##               town's edge, a post: Wayfarers.havens) and is let go only out of the wanderer's view (30 Nov, NPC-11)
 ## Built by EnemySpawner with the watch (realm only). State: none (events are of the moment).
@@ -13,6 +13,8 @@ const VillagerScript := preload("res://core/life/village/villager.gd")
 const ReachState := preload("res://core/world/night/reach_state.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const Director := preload("res://core/life/encounters/director.gd")
+const Tiers := preload("res://core/life/encounters/tiers.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const FIRST := 150.0             ## seconds before the first event of a night
@@ -39,6 +41,9 @@ var _home := Vector3.INF         ## where the found pilgrim walks
 var _home_fire := false          ## ... and whether it is a fire (she warms at it) or a town's edge / the road (she waits)
 var _found_t := 0.0
 var _village: Node
+var _rift: MeshInstance3D        ## the tear itself, while it is open
+var _way: PackedVector2Array     ## the way a procession walks, pointed toward the summit
+var _way_s := 0.0                ## ... and how far along it the file's head begins
 var _rng := RandomNumberGenerator.new()
 var history: Array[String] = []  ## kinds started (tests)
 
@@ -121,6 +126,7 @@ func start(k: String) -> bool:
 			_spawn_t = 0.5
 			Events.toast.emit("Something tears, out in the dark.")
 			Vfx.light(_at + Vector3.UP * 1.5, SpellFx.VIOLET, 6.0, 14.0, 1.2, 2)
+			_open_rift()
 		"pilgrim":
 			_pilgrim()
 	_make_pin(k)
@@ -137,39 +143,118 @@ func _place(p: Node3D, k: String) -> Vector3:
 				continue
 			if SpawnRules.safe_at(Vector2(bn.global_position.x, bn.global_position.z), 12.0) != "":
 				continue                   # a town's or the hub's own fire: the dark does not come into a safe place
-
+			if _in_sight(bn.global_position, 11.0):
+				continue
 			var d := bn.global_position.distance_to(p.global_position)
 			if d > NEAR.x * 0.6 and d < NEAR.y * 1.4 and d < bd:
 				bd = d
 				best = bn
 		return best.global_position if best else Vector3.INF
-	var space := p.get_world_3d().direct_space_state
+	if k == "procession":
+		return _place_on_way(p)
 	for i in 32:                      # the floor rules turn many points down in a wood: try more of them
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(NEAR.x, NEAR.y)
-		var c := p.global_position + Vector3(cos(a), 0.0, sin(a)) * r
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 60.0, c + Vector3.DOWN * 60.0, Layers.WORLD))
-		if hit.is_empty():
-			continue
-		var g: Vector3 = hit.position
-		if LightGrid.is_lit(g) or absf(g.y - p.global_position.y) > 12.0:
-			continue
-		# fair ground (no haven, town, water or lava; off the hub's roads); a procession walks a way, so only its
-		# file's head may stand on one, and never near Hearthward; and a floor a body stands on (no lip, slope, rock)
-		if not Director.fair_ground(g, k == "procession") or not WorldLanes.site_at(Vector2(g.x, g.z), 0.8).is_empty():
-			continue
-		if not SpawnRules.ok(space, g, {"ways": k != "procession"}):
-			continue
-		return g
+		var g := _fair_spot(p, p.global_position + Vector3(cos(a), 0.0, sin(a)) * r, false)
+		if g != Vector3.INF:
+			return g
 	return Vector3.INF
 
 
+## The ground at `c` where an event may begin, else INF: dark, near the wanderer's own height, out of her sight, on fair ground (no
+## haven, town, water or lava; off the ways unless `on_way`; never on one near Hearthward) and a floor a body stands on (no lip,
+## slope, rock).
+func _fair_spot(p: Node3D, c: Vector3, on_way: bool) -> Vector3:
+	var space := p.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 60.0, c + Vector3.DOWN * 60.0, Layers.WORLD))
+	if hit.is_empty():
+		return Vector3.INF
+	var g: Vector3 = hit.position
+	if LightGrid.is_lit(g) or absf(g.y - p.global_position.y) > 12.0:
+		return Vector3.INF
+	if not Director.fair_ground(g, on_way) or not WorldLanes.site_at(Vector2(g.x, g.z), 0.8).is_empty():
+		return Vector3.INF
+	if not SpawnRules.ok(space, g, {"ways": not on_way}) or _in_sight(g, 5.0):
+		return Vector3.INF
+	return g
+
+
+## Would something up to `wide` m either side of `g` appear before the wanderer's eyes: in the camera's view with nothing between?
+func _in_sight(g: Vector3, wide: float) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var eye := cam.global_position
+	var side := (g - eye).cross(Vector3.UP).normalized() * wide
+	var space := cam.get_world_3d().direct_space_state
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		var at := g + off + Vector3.UP * 1.3
+		if cam.is_position_in_frustum(at) and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at, Layers.WORLD)).is_empty():
+			return true
+	return false
+
+
+const WALK := 1.1                ## m/s: the procession's pace
+const STATION := 20.0            ## it stops and sings this often along the way
+const WAY_LEAST := 60.0          ## a way with less than this left before its end, or a town, is not walked
+
+
+## A spot on a way within reach, for a file that walks it toward the summit (`_way`, from `_way_s`).
+func _place_on_way(p: Node3D) -> Vector3:
+	var here := Vector2(p.global_position.x, p.global_position.z)
+	var goal := Endgame.w2(Vector2(0.0, -104.0))
+	var spots: Array = []                    # [way, metres along it]
+	for path: Dictionary in RealmLayout.PATHS:
+		var line := PackedVector2Array(path.pts as Array)
+		if line[0].distance_to(goal) < line[line.size() - 1].distance_to(goal):
+			line.reverse()
+		var s := 0.0
+		for i in line.size() - 1:
+			var n := line[i].distance_to(line[i + 1])
+			for k in ceili(n / 8.0):
+				var d := line[i].lerp(line[i + 1], float(k) / ceilf(n / 8.0)).distance_to(here)
+				if d > NEAR.x and d < NEAR.y:
+					spots.append([line, s + n * float(k) / ceilf(n / 8.0)])
+			s += n
+	for i in mini(spots.size(), 24):
+		var pick: Array = spots.pop_at(_rng.randi_range(0, spots.size() - 1))
+		_way = pick[0]
+		_way_s = pick[1]
+		if _stations().size() * STATION < WAY_LEAST:
+			continue
+		var q := _along(_way_s)
+		var g := _fair_spot(p, Vector3(q.x, p.global_position.y, q.y), true)
+		if g != Vector3.INF:
+			return g
+	return Vector3.INF
+
+
+## The point `s` metres along `_way`; INF past its end.
+func _along(s: float) -> Vector2:
+	for i in _way.size() - 1:
+		var n := _way[i].distance_to(_way[i + 1])
+		if s <= n:
+			return _way[i].lerp(_way[i + 1], maxf(s, 0.0) / maxf(n, 0.001))
+		s -= n
+	return Vector2.INF
+
+
+## The procession's stops, from its head on: as far as it can walk while it lasts, to the way's end or a town's edge.
+func _stations() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var s := _way_s + STATION
+	while s < _way_s + LAST * WALK:
+		var q := _along(s)
+		if q == Vector2.INF or SpawnRules.safe_at(q, 4.0) != "":
+			break
+		out.append(Vector3(q.x, RealmLand.height_at(q.x, q.y), q.y))
+		s += STATION
+	return out
+
+
 func _procession(_p: Node3D) -> void:
-	# a file of five walking a line through the place, toward the summit (the Crossing's north)
-	var to_summit := Endgame.w(Vector3(0.0, 0.0, -104.0)) - _at
-	to_summit.y = 0.0
-	var dir := to_summit.normalized() if to_summit.length() > 1.0 else Vector3.FORWARD
-	var route: Array[Vector3] = [_at - dir * 10.0, _at + dir * 25.0]
+	# a file of five on the way, its tail behind its head, walking on toward the summit
+	var route := _stations()
 	var at0 := _at
 	_need = 5
 	Events.toast.emit("Singing on the road. A procession of the hollowed, walking to the Stair.")
@@ -179,11 +264,41 @@ func _procession(_p: Node3D) -> void:
 		var e: Enemy = _make(Wretch if i % 2 == 0 else Husk)
 		e.set_meta(&"roam", kind)
 		get_parent().add_child(e)
-		e.global_position = _fair(_at - dir * (2.2 * float(i)), 2.5) + Vector3.UP * 0.1
+		var q := _along(_way_s - 2.2 * float(i))
+		e.global_position = _fair(Vector3(q.x, _at.y, q.y), 2.5) + Vector3.UP * 0.1
 		e.patrol.assign(route)
 		e.roam = true
-		e.patrol_speed = 1.1
+		e.patrol_speed = WALK
 		_foes.append(e)
+
+
+## The tear stands in the air (the Rift Step's own wound, held open) from its first sound until it closes.
+func _open_rift() -> void:
+	SpellFx._meshes()
+	_rift = MeshInstance3D.new()
+	_rift.name = "RiftTear"
+	_rift.mesh = SpellFx._quad
+	_rift.material_override = SpellFx._mat("tear", SpellFx.TEAR, {})
+	_rift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rift.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rift.extra_cull_margin = 1.0                              # (its card turns to the camera in the shader)
+	get_parent().add_child(_rift)
+	_rift.global_position = _at + Vector3.UP * 1.5
+	_rift.scale = Vector3(1.9, 1.5, 1.0)
+	_rift.create_tween().tween_method(_rift_open, 0.0, 1.0, 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _close_rift() -> void:
+	if not is_instance_valid(_rift):
+		return
+	var tw := _rift.create_tween()
+	tw.tween_method(_rift_open, 1.0, 0.0, 0.7).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_rift.queue_free)
+
+
+func _rift_open(k: float) -> void:
+	if is_instance_valid(_rift):
+		_rift.set_instance_shader_parameter(&"open", k)
 
 
 func _incursion() -> void:
@@ -356,6 +471,7 @@ func _end(won: bool) -> void:
 		Events.toast.emit({"procession": "The procession is broken. Nobody sings on the road.",
 			"incursion": "The fire holds. The dark draws back from it.",
 			"tear": "The tear closes like a mouth."}.get(kind, "It is over.") + "  (+%d grave ash)" % ash)
+	_close_rift()
 	if is_instance_valid(_pin):
 		_pin.queue_free()
 	if is_instance_valid(_who):
@@ -404,5 +520,8 @@ func info() -> Dictionary:
 	return {"kind": kind, "foes": _foes.size(), "done": _done_n, "need": _need, "wait": _wait}
 
 
+## One of the event's hollowed, as hard as the country it rises in (as the camps' and the tide's are).
 func _make(cls: Variant) -> Enemy:
-	return (cls as GDScript).new() as Enemy
+	var e := (cls as GDScript).new() as Enemy
+	Tiers.scale_stats(e, Tiers.tier_at(_at))
+	return e

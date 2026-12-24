@@ -162,20 +162,9 @@ static func _embers(r := 0.28, n := 14, v := 1.0, dot := 0.022) -> GPUParticles3
 	gt.gradient = g
 	m.color_ramp = gt
 	p.process_material = m
-	var q := QuadMesh.new()
-	q.size = Vector2(dot, dot)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.0, 0.85, 0.7)
-	mat.albedo_texture = _soft_dot()             # (a bare quad drew every spark as a square pixel)
-	q.material = mat
-	p.draw_pass_1 = q
-	p.visibility_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3.0, 4.0, 3.0))
+	p.draw_pass_1 = Vfx.look_quad(dot * 1.4, Vfx.Look.RISER)      # (bent down the wind; they climbed straight up through a gale)
+	p.set_instance_shader_parameter(&"air", Vector2(0.6, p.lifetime))
+	p.visibility_aabb = AABB(Vector3(-4.0, -0.5, -4.0), Vector3(8.0, 5.0, 8.0))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -184,23 +173,6 @@ static func _embers(r := 0.28, n := 14, v := 1.0, dot := 0.022) -> GPUParticles3
 ## rise; the sprite shrinks with the bed. Emitting from the start: the caller turns it off while cold.
 static func embers(r: float, n: int, v: float) -> GPUParticles3D:
 	return _embers(r, n, v, 0.022 * clampf(r / 0.14, 0.45, 1.0))
-
-
-## A soft round puff, white in the middle falling to nothing at the rim: the sparks' and the smoke's sprite (64 px; one a fire, not a
-## static, so nothing outlives the renderer at quit).
-static func _soft_dot() -> GradientTexture2D:
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.add_point(0.45, Color(1, 1, 1, 0.55))
-	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
-	var dot := GradientTexture2D.new()
-	dot.gradient = g
-	dot.fill = GradientTexture2D.FILL_RADIAL
-	dot.fill_from = Vector2(0.5, 0.5)
-	dot.fill_to = Vector2(0.5, 0.0)
-	dot.width = 64
-	dot.height = 64
-	return dot
 
 
 ## A thin drift of smoke over the tongues' tips: a few slow, growing, turning puffs, faint and dark.
@@ -227,33 +199,23 @@ static func _smoke() -> GPUParticles3D:
 	m.scale_min = 0.8
 	m.scale_max = 1.2
 	var c := Curve.new()
+	c.max_value = 2.2                             # (at the default 1 the puffs stopped growing at a third of their life)
 	c.add_point(Vector2(0.0, 0.45))
-	c.add_point(Vector2(1.0, 1.6))
+	c.add_point(Vector2(1.0, 2.0))
 	var ct := CurveTexture.new()
 	ct.curve = c
 	m.scale_curve = ct
 	var g := Gradient.new()
 	g.set_color(0, Color(0.16, 0.15, 0.14, 0.0))
-	g.add_point(0.25, Color(0.16, 0.15, 0.14, 0.2))
+	g.add_point(0.25, Color(0.2, 0.18, 0.17, 0.42))
 	g.set_color(g.get_point_count() - 1, Color(0.12, 0.12, 0.12, 0.0))
 	var gt := GradientTexture1D.new()
 	gt.gradient = g
 	m.color_ramp = gt
 	p.process_material = m
-	var q := QuadMesh.new()
-	q.size = Vector2(0.7, 0.7)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.proximity_fade_enabled = true
-	mat.proximity_fade_distance = 0.4
-	mat.albedo_texture = _soft_dot()             # (a bare quad drew the smoke as grey squares over the fire: the first after-still)
-	q.material = mat
-	p.draw_pass_1 = q
-	p.visibility_aabb = AABB(Vector3(-2.0, -0.5, -2.0), Vector3(4.0, 5.0, 4.0))
+	p.draw_pass_1 = Vfx.look_quad(0.7, Vfx.Look.SMOKE_)       # lit by the fire under it, rolling, bent down the wind
+	p.set_instance_shader_parameter(&"air", Vector2(0.8, p.lifetime))
+	p.visibility_aabb = AABB(Vector3(-8.0, -0.5, -8.0), Vector3(16.0, 6.0, 16.0))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -319,7 +281,7 @@ static func _solidify_brazier(node: Node3D, model: Node) -> void:
 		return
 	var body := StaticBody3D.new()
 	body.name = "BrazierBody"
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()

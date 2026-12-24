@@ -32,7 +32,7 @@ uniform float dens = 0.0;                 // drops 0..1
 uniform int mode = 0;                     // 0 streak (rain, sleet, hail), 1 flake (snow, ash, grit), 2 glow (embers), 3 insect
 uniform vec4 pcol : source_color = vec4(0.6, 0.7, 0.85, 0.35);
 uniform float glow_e = 0.0;               // mode 2: how hot an ember burns (bloom)
-uniform float travel = 0.0;               // metres the drops have fallen (script, wrapped at 256 m)
+uniform float travel = 0.0;               // metres the drops have fallen (script, wrapped at 512 m)
 uniform float fall_sign = 1.0;            // 1 falls, -1 rises (embers)
 uniform vec2 wdrift = vec2(0.0);          // the wind's push on the drops, world xz (m/s): it slants and carries them
 uniform float fall_speed = 9.0;           // m/s the field falls at (what `travel` is the sum of)
@@ -57,7 +57,9 @@ uniform float hden = 0.0;                 // extinction per metre
 uniform float hmax = 0.9;
 uniform float hlow = 0.0;                 // 0 everywhere .. 1 hugs the ground (fog bank)
 uniform float hstreak = 0.0;              // wind-blown streaks and rolls in it
-uniform vec2 hwind = vec2(0.0);           // xz m/s
+uniform vec2 hdir = vec2(1.0, 0.0);       // the wind's direction (xz, unit)
+uniform vec2 hphase = vec2(0.0);          // the streaks' place at the eye, metres along and across the wind, SUMMED by the script (wrapped at 500 m, a whole number of the noise at every scale below)
+uniform vec2 slant_off = vec2(0.0);       // metres (xz) the drops' field has shifted as the eye rose and sank under their slant (summed)
 uniform float hground = 0.0;              // world y of the ground under the camera
 
 // THE AIR ANSWERS THE BODY (core/weather/air_push.gd; 28 Nov): the wanderer's body holds the drops aside, wider the faster he goes,
@@ -113,16 +115,15 @@ float seg(vec2 p, vec2 b, out float q) {
 
 // haze extinction at world point p, `dist` metres along the view ray. The wind's streaks thin out from 60 m (1 Dec: one sample
 // per long far segment painted the streak noise over the sky as hard parallel bands in a tornado or a gale); their mean is kept
-float haze_at(vec3 p, float dist) {
+float haze_at(vec3 p, vec2 eye, float dist) {
 	float s = hden;
 	float sk = hstreak * (1.0 - smoothstep(60.0, 200.0, dist));
 	s *= mix(1.0, 0.65, hstreak - sk);
 	if (sk > 0.001) {
-		vec2 wd = normalize(hwind + vec2(1e-4, 0.0));
-		vec2 w2 = vec2(dot(p.xz, wd), dot(p.xz, vec2(-wd.y, wd.x)));
-		float sp = length(hwind);
-		float n = texture(noise, vec2(w2.x * 0.006 - clock * sp * 0.006, w2.y * 0.03 + p.y * 0.05)).r;
-		float n2 = texture(noise, vec2(w2.x * 0.02 - clock * sp * 0.02, w2.y * 0.09 - p.y * 0.11)).r;
+		vec2 o = p.xz - eye;
+		vec2 w2 = vec2(dot(o, hdir), dot(o, vec2(-hdir.y, hdir.x))) + hphase;
+		float n = texture(noise, vec2(w2.x * 0.006, w2.y * 0.03 + p.y * 0.05)).r;
+		float n2 = texture(noise, vec2(w2.x * 0.02, w2.y * 0.09 - p.y * 0.11)).r;
 		s *= mix(1.0, clamp((n * 0.7 + n2 * 0.3) * 2.2 - 0.45, 0.0, 2.0), sk);
 	}
 	if (hlow > 0.001) {
@@ -171,7 +172,7 @@ void fragment() {
 			float e = min(t, sd);
 			if (e > prev) {
 				vec3 pm = ro + rd * (prev + e) * 0.5;
-				float a = 1.0 - exp(-haze_at(pm, (prev + e) * 0.5) * (e - prev));
+				float a = 1.0 - exp(-haze_at(pm, ro.xz, (prev + e) * 0.5) * (e - prev));
 				C += T * a * hcol * lit * haze_gain;
 				T *= 1.0 - a;
 				prev = e;
@@ -190,10 +191,10 @@ void fragment() {
 			// (a curtain leans at most ~50 degrees: a slow fall in a gale leaned it to 3:1, its streaks lay across the sky as bands)
 			float xs = R * (yaw + th) + clamp(cslant, -1.2, 1.2) * (p.y - ro.y);
 			float ys = p.y + travel;
-			float n = texture(noise, vec2(xs * 0.045, ys * 0.0021)).r * 0.6 + texture(noise, vec2(xs * 0.11 + 0.3, ys * 0.006)).r * 0.4;
+			float n = texture(noise, vec2(xs * 0.045, ys / 512.0)).r * 0.6 + texture(noise, vec2(xs * 0.11 + 0.3, ys * 3.0 / 512.0)).r * 0.4;      // (whole turns in `travel`'s 512 m: no jump where it wraps)
 			if (mode == 3) {
 				// a swarm far off is a living cloud, not a curtain: blotches that boil and drift
-				n = texture(noise, vec2(xs * 0.012 + clock * 0.015, (p.y - travel) * 0.02 + clock * 0.01)).r * 0.7
+				n = texture(noise, vec2(xs * 0.012 + clock * 0.015, (p.y - travel) * 10.0 / 512.0 + clock * 0.01)).r * 0.7
 					+ texture(noise, vec2(xs * 0.04 - clock * 0.03, p.y * 0.06)).r * 0.3;
 			}
 			float streak = smoothstep(0.42, 0.85, n);
@@ -226,7 +227,8 @@ void fragment() {
 		float sl = sqrt(1.0 + slant * slant);
 		float acore;
 		p -= air_disp(p, acore);
-		float xs = dot(p.xz, ax) + slant * p.y;
+		// (the lean pivots at the eye: about the sea's level a gust swung the whole field sideways, 60 m up in the hills most of all)
+		float xs = dot(p.xz, ax) + slant * (p.y - ro.y) + dot(slant_off, ax);
 		float ys = p.y + travel;
 		// near the eye a drop is out of focus: wider and fainter by as much (a camera in rain shows no hard lines at arm's length)
 		float nearf = clamp(1.0 - (t - 1.2) / 5.0, 0.0, 1.0);
@@ -244,13 +246,14 @@ void fragment() {
 		float cx = floor(xs / cw);
 		float stag = h12(vec2(cx, float(i) * 7.13 + sk * 1.91));
 		float yy = ys / ch + stag;
-		// (rows wrap every 256 m, as `travel` does: the field is the same field when the script's sum wraps)
+		// (rows wrap every 256 m, half of `travel`'s turn: the field is the same field when the script's sum wraps)
 		vec2 cell = vec2(cx, mod(floor(yy), 256.0 / ch));
 		float hh = h12(cell + float(i) * 17.31 + sk * 5.77);
 		float dk = dens * (1.0 - 0.85 * acore);
-		if (textureSize(cover_shelter, 0).x >= 32) {           // (1 Dec) under a roof, a stall or a crown in the shelter map: thinned by its catch
+		int shn = textureSize(cover_shelter, 0).x;
+		if (shn >= 32) {           // (1 Dec) under a roof, a stall or a crown in the shelter map: thinned by its catch
 			vec2 rc = floor(p.xz / 1.25);
-			vec4 rs = texelFetch(cover_shelter, ivec2(mod(rc, 32.0)), 0);
+			vec4 rs = texelFetch(cover_shelter, ivec2(mod(rc, float(shn))), 0);
 			dk *= (abs(rs.x - rc.x) < 0.5 && abs(rs.y - rc.y) < 0.5 && p.y < rs.z) ? 1.0 - rs.w : 1.0;
 		}
 		if (clump > 0.001) {
@@ -314,7 +317,7 @@ void fragment() {
 	// the haze beyond the last layer, to the scene (the sky takes it to 400 m)
 	if (hden > 0.0 && sd > prev && T > 0.02) {
 		float mid = mix(prev, sd, 0.35);
-		float a = 1.0 - exp(-haze_at(ro + rd * mid, mid) * (sd - prev));
+		float a = 1.0 - exp(-haze_at(ro + rd * mid, ro.xz, mid) * (sd - prev));
 		C += T * a * hcol * lit * haze_gain;
 		T *= 1.0 - a;
 	}

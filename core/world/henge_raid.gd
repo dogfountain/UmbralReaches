@@ -31,13 +31,18 @@ const FLOOR_R := 49.6
 const ARENA_R := 46.4
 const WALL_R := 48.3
 const WALL_H := 5.6
-const MOUTH := 0.16                     ## half-angle of the raid door's opening (rad): ~9.6 m chord
+## Half the raid door's opening (rad): a 9.3 m chord, the two posts of its frame reaching to where the wall's segments begin
+## (7.5 degrees). It was 0.16 for a 31 m room: 15 m of door at this size.
+const MOUTH := 0.0965
+const POST := 1.6                       ## a post's width (m), the first POST_OFF outside the opening
+const POST_OFF := 0.1
 const STONE_R := 29.8
-const STONES := 16
+const STONES := 16                      ## evenly round, the first half a step off the door's line
 const KNOT_R := 38.8
 const KNOT_HP := 18.0
 const KNOT_ANGLES := [60.0, 180.0, 300.0]
 const OPENINGS := [0.0, 90.0, 180.0, 270.0]   ## the inner hedge's mouths (degrees from the raid door)
+const LITTER_SOLID := 0.32              ## m over the floor: a loose stone taller than this is walked round, not through
 const ERUPT := 1.6                      ## seconds a maze wall's line fills red before it grows
 const ERUPT_GLOOM := 20.0
 ## The maze: [stage, a0 deg, r0, a1 deg, r1] wall from polar (a0, r0) to (a1, r1), angles from the door.
@@ -195,6 +200,7 @@ class HeartKnot extends StaticBody3D:
 		_light.shadow_enabled = false
 		_light.position = Vector3(0, 1.6, 0)
 		_light.set_meta(&"light_class", "fill")
+		_light.set_meta(&"policy_own", true)
 		add_child(_light)
 		# a title like an elite's (elites.gd) over the same plate a foe wears
 		_label = Label3D.new()
@@ -229,7 +235,7 @@ class HeartKnot extends StaticBody3D:
 		return hp > 0.0
 
 	func take_hit(dmg: float, _from: Node = null) -> void:
-		if hp <= 0.0 or dmg <= 0.0:
+		if hp <= 0.0 or dmg <= 0.0 or not can_process():     # (the fight is held: its room stands frozen)
 			return
 		hp = maxf(0.0, hp - dmg)
 		_shake = 0.25
@@ -277,8 +283,26 @@ static func build(host: Node3D, centre: Vector3, gate_angle: float) -> Node3D:
 	host.add_child(r)
 	r.C = centre
 	r.gate_a = gate_angle
+	r._open_mouths(host)
 	r._build()
 	return r
+
+
+## The old ring's menhirs that stand in the hedge's three other mouths are taken away (two at each side, one in the middle of
+## the far one): 3 m apart, they shut the Thornwarden, 3.4 m wide and 11 long, inside its own hedge.
+func _open_mouths(host: Node3D) -> void:
+	for n in host.get_children():
+		if not (n is Node3D and String(n.name).begins_with("Menhir")):
+			continue
+		var d := (n as Node3D).global_position - C
+		var out := Vector2(d.x, d.z)
+		if absf(out.length() - ThornHenge.RING) > 0.5:
+			continue
+		var a := wrapf(out.angle() - gate_a, -PI, PI)
+		for m: float in OPENINGS:
+			if m > 0.0 and absf(angle_difference(a, deg_to_rad(m))) < 0.2:
+				n.free()
+				break
 
 
 func _dir(deg: float) -> Vector3:
@@ -306,7 +330,7 @@ func _build() -> void:
 func _cached(key: String, make: Callable) -> ArrayMesh:
 	# (14 Dec) the key carries the floor, the stone ring and the maze too: a room reshaped by any of them
 	# kept the old canes when only the centre, the door and the wall were keyed
-	var full := "henge_raid_%s_%d" % [key, hash([C.x, C.z, gate_a, WALL_R, FLOOR_R, STONES, STONE_R, MAZE, OPENINGS])]
+	var full := "henge_raid_%s_%d" % [key, hash([C.x, C.z, gate_a, WALL_R, FLOOR_R, STONES, STONE_R, MAZE, OPENINGS, MOUTH])]
 	var m := GenCache.load_mesh(full, SELF_PATH)
 	if m == null:
 		m = make.call()
@@ -346,6 +370,13 @@ func _brambles(cm: CreatureMesh, rng: RandomNumberGenerator, xf: Transform3D, le
 				cm.tube(PackedVector3Array([pts[q], pts[q] + out * rng.randf_range(0.3, 0.55)]), PackedFloat32Array([rad[q] * 0.7, 0.0]), 3, Color(0.2, 0.1, 0.07), 0.0, 0.0)
 
 
+## Does the wall's segment at `a0` (one of `segs`) reach into the raid door or the middle of its posts? (Tested by its middle
+## alone, the thicket stood through both posts and 1.5 m into the opening.)
+func _in_door(a0: float, segs: int) -> bool:
+	var near := absf(wrapf(a0 - gate_a, -PI, PI)) - PI / float(segs)
+	return near < PI * 0.5 and WALL_R * sin(near) < WALL_R * sin(MOUTH) + POST_OFF + POST * 0.5
+
+
 ## The outer bramble wall, solid and above a double jump's reach, open only at the raid door.
 func _outer_wall() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -358,7 +389,7 @@ func _outer_wall() -> void:
 	var segs := 96
 	for i in segs:
 		var a0 := gate_a + TAU * (float(i) + 0.5) / float(segs)
-		if absf(wrapf(a0 - gate_a, -PI, PI)) < MOUTH:
+		if _in_door(a0, segs):
 			continue
 		var p := Vector3(C.x + cos(a0) * WALL_R, C.y, C.z + sin(a0) * WALL_R)
 		var bas := Basis(Vector3.UP, -a0 + PI * 0.5)
@@ -450,7 +481,7 @@ func _wall_parts(lo: bool, segs: int) -> Array:
 		out.append([])
 	for i in segs:
 		var a0 := gate_a + TAU * (float(i) + 0.5) / float(segs)
-		if absf(wrapf(a0 - gate_a, -PI, PI)) < MOUTH:
+		if _in_door(a0, segs):
 			continue
 		var parts: Array = out[mini(WALL_CHUNKS - 1, i * WALL_CHUNKS / segs)]
 		var p := Vector3(C.x + cos(a0) * WALL_R, C.y, C.z + sin(a0) * WALL_R)
@@ -471,7 +502,7 @@ func _wall_mesh(rng: RandomNumberGenerator, segs: int) -> ArrayMesh:
 	var parts: Array = []
 	for i in segs:
 		var a0 := gate_a + TAU * (float(i) + 0.5) / float(segs)
-		if absf(wrapf(a0 - gate_a, -PI, PI)) < MOUTH:
+		if _in_door(a0, segs):
 			continue
 		var p := Vector3(C.x + cos(a0) * WALL_R, C.y, C.z + sin(a0) * WALL_R)
 		var bas := Basis(Vector3.UP, -a0 + PI * 0.5)
@@ -512,7 +543,7 @@ func _door_frame() -> void:
 	var gp := C + out * (WALL_R * cos(MOUTH))
 	var half := WALL_R * sin(MOUTH)
 	for s: float in [-1.0, 1.0]:
-		rk.spawn(self, rk.slab(3411 + int(s), Vector3(1.6, 7.4, 1.3), "granite", 0.08), Transform3D(gb, gp + side * (s * (half + 0.9)) + Vector3.DOWN * 0.4), true, 120.0)
+		rk.spawn(self, rk.slab(3411 + int(s), Vector3(POST, 7.4, 1.3), "granite", 0.08), Transform3D(gb, gp + side * (s * (half + POST_OFF + POST * 0.5)) + Vector3.DOWN * 0.4), true, 120.0)
 	rk.spawn(self, rk.slab(3415, Vector3(half * 2.0 + 3.6, 1.1, 1.5), "granite", 0.02), Transform3D(gb, gp + Vector3.UP * 6.6), true, 120.0)
 
 
@@ -523,7 +554,7 @@ func _stones() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3420
 	for i in STONES:
-		var deg := 18.0 + 36.0 * float(i)
+		var deg := (float(i) + 0.5) * 360.0 / float(STONES)
 		var p := at_polar(deg, STONE_R)
 		var out := _dir(deg)
 		var b := Basis(out.cross(Vector3.UP).normalized(), Vector3.UP, out).rotated(Vector3.UP, rng.randf_range(-0.2, 0.2))
@@ -540,25 +571,42 @@ func _stones() -> void:
 
 
 ## Fallen stone and thrown rock lying about the floor (EN4, the henge's floor was one flat dark disc): small boulders in three
-## shapes, no collision, in two MultiMeshes by size, seated on the floor.
+## shapes, seated on the floor, none in the hedge, against a standing stone or in the door. The few over LITTER_SOLID are solid.
 func _litter() -> void:
 	var rk := _RockKit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3470
+	var body := StaticBody3D.new()
+	body.name = "RaidLitterBody"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
 	for v in 3:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = rk.boulder(3471 + v, Vector3(1.0, 0.7, 0.9), "mossy" if v == 2 else "granite")
+		var box := mm.mesh.get_aabb()
 		var xfs: Array[Transform3D] = []
 		for q in 26:
 			var deg := rng.randf() * 360.0
 			var r := rng.randf_range(7.0, WALL_R - 4.0)
-			if absf(wrapf(deg_to_rad(deg), -PI, PI)) < MOUTH * 1.6 and r > WALL_R - 16.0:
-				continue
+			if absf(wrapf(deg_to_rad(deg), -PI, PI)) < 0.256 and r > WALL_R - 16.0:
+				continue                             # the way in from the door
 			var p := at_polar(deg, r)
 			var sc := rng.randf_range(0.35, 1.1) * (1.6 if q % 9 == 0 else 1.0)
 			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc * rng.randf_range(0.8, 1.4), sc * rng.randf_range(0.5, 0.9), sc))
+			if (r > 9.5 and r < 13.2) or stones.any(func(st: Node3D) -> bool: return Vector2(st.global_position.x - p.x, st.global_position.z - p.z).length() < 2.6):
+				continue                             # in the inner ring's menhirs and hedge, or against a great stone
 			xfs.append(Transform3D(b, p + Vector3.DOWN * 0.12 * sc))
-		mm.mesh = rk.boulder(3471 + v, Vector3(1.0, 0.7, 0.9), "mossy" if v == 2 else "granite")
+			var up := box.end.y * b.y.y - 0.12 * sc
+			if up > LITTER_SOLID:
+				var cs := CollisionShape3D.new()
+				var cyl := CylinderShape3D.new()
+				cyl.radius = (b.x.length() * box.size.x + b.z.length() * box.size.z) * 0.25 * 0.85
+				cyl.height = up + 0.3
+				cs.shape = cyl
+				cs.position = p - global_position + Vector3.UP * (up - 0.3) * 0.5
+				body.add_child(cs)
 		mm.instance_count = xfs.size()
 		for i in xfs.size():
 			mm.set_instance_transform(i, xfs[i])
@@ -613,6 +661,7 @@ func _bowls_and_lights() -> void:
 	_heart.omni_attenuation = 1.4
 	_heart.shadow_enabled = false
 	_heart.set_meta(&"light_class", "fill")
+	_heart.set_meta(&"policy_own", true)    # set_mood drives the room's lights: the policy took whatever they stood at for their base, and any setting changed put them up a third (a cold bowl out for good)
 	add_child(_heart)
 	_heart.global_position = C + Vector3.UP * 4.5
 	LightPolicy.apply_fade(_heart)
@@ -626,6 +675,7 @@ func _bowls_and_lights() -> void:
 	_moon.spot_attenuation = 0.4
 	_moon.shadow_enabled = false
 	_moon.set_meta(&"light_class", "fill")
+	_moon.set_meta(&"policy_own", true)
 	add_child(_moon)
 	_moon.global_position = C + Vector3(8.0, 44.0, 12.0)
 	_moon.look_at(C, Vector3.UP)
@@ -685,6 +735,7 @@ func _bowls_and_lights() -> void:
 		l.shadow_enabled = false
 		l.light_cull_mask &= ~Brazier.COAL_LAYER
 		l.set_meta(&"light_class", "fill")
+		l.set_meta(&"policy_own", true)
 		host.add_child(l)
 		l.global_position = p + Vector3.UP * 2.1
 		LightPolicy.apply_fade(l)
@@ -739,6 +790,8 @@ func room_won() -> void:
 
 
 func _clear(animate: bool) -> void:
+	for k: int in _calls:
+		_calls[k] += 1                      # (a line still filling as the fight ended grew its wall over the next one)
 	for w in walls:
 		w.wither(animate)
 	for kn in knots:
@@ -775,8 +828,13 @@ func set_mood(m: String) -> void:
 	tw.tween_property(_moon, "light_energy", 0.9 if m == "bloom" else 1.6, 1.2)
 
 
+var _calls := {}                        ## stage -> how often it has been called up or withered: a call overtaken since grows nothing
+
+
 ## Grow every wall of stage `k`: each line fills red for ERUPT s, then the brambles erupt along it.
 func grow_stage(k: int, boss: Node = null) -> void:
+	var turn := int(_calls.get(k, 0)) + 1
+	_calls[k] = turn
 	for w in walls:
 		if w.stage != k or w.grown:
 			continue
@@ -787,13 +845,14 @@ func grow_stage(k: int, boss: Node = null) -> void:
 		var wid := w.get_instance_id()
 		get_tree().create_timer(ERUPT, false, true).timeout.connect(func() -> void:
 			var ww := instance_from_id(wid) as Bramble
-			if ww != null and is_instance_valid(_boss) and (_boss as Enemy).is_alive():
+			if ww != null and int(_calls.get(k, 0)) == turn and is_instance_valid(_boss) and (_boss as Enemy).is_alive():
 				ww.grow())
 	if boss != null:
 		Sfx.play_stream(BossKit.Synth.get_stream("spike"), C + Vector3.UP, 2.0, 0.6)
 
 
 func wither_stage(k: int) -> void:
+	_calls[k] = int(_calls.get(k, 0)) + 1
 	for w in walls:
 		if w.stage == k:
 			w.wither(true)

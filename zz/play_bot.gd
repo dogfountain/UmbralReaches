@@ -122,8 +122,8 @@ func _process(_d: float) -> void:
 				rec.note("BOOT", "realm built at wall %.1f s" % el)
 				brain = Brain.new(self, p, rec, minutes)
 				add_child(brain)
-		elif el > 280.0:
-			rec.problem("BOOT", "the night never finished building (280 s)")
+		elif el > 900.0:
+			rec.problem("BOOT", "the night never finished building (900 s)")
 			_finish(3)
 		return
 	if brain != null and brain.running:

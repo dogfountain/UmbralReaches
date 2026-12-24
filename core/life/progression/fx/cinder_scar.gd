@@ -1,7 +1,7 @@
 extends Node3D
 ## Ember Lance rank III (progression): where a full charge bursts, the ground keeps burning for
 ## LIFE seconds. Every TICK it scorches whatever stands in it (damage x spell power) and Marks it
-## every other tick. `follow(bolt)` rides along with a fired lance and lights where it bursts.
+## every other tick (the Ember Rosary: every tick). `burn_under(near, at)` lights one on the ground under a burst.
 
 const LIFE := 3.0
 const RADIUS := 2.6
@@ -9,10 +9,9 @@ const TICK := 0.5
 const DMG := 0.5
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
-var _bolt: Node3D
-var _wait := 0.0
-var _lit := false
 var _t := 0.0
 var _tick := 0.0
 var _n := 0
@@ -20,15 +19,13 @@ var _light: OmniLight3D
 var _embers: GPUParticles3D
 
 
-## Wait for `bolt` (a MagicBolt) to burst, then light a scar on the ground under the burst.
-static func follow(bolt: Node3D) -> void:
-	var host := bolt.get_tree().current_scene
-	if host == null:
+## The Lance has burst at `at`: a scar on the ground under it (none over a drop or on a wall). On the physics tick, as the bolt is.
+static func burn_under(near: Node3D, at: Vector3) -> void:
+	if not is_instance_valid(near) or not near.is_inside_tree():
 		return
-	var s := new()
-	s.name = "CinderScar"
-	s._bolt = bolt
-	host.add_child(s)
+	var hit := Phys.floor_under(near, at)
+	if not hit.is_empty() and (hit.normal as Vector3).y >= 0.55:
+		light_at(near.get_tree().current_scene, hit.position)
 
 
 ## Light one directly (tests, renders): `at` is on the ground.
@@ -37,15 +34,11 @@ static func light_at(host: Node, at: Vector3) -> Node3D:
 	s.name = "CinderScar"
 	host.add_child(s)
 	s.global_position = at
-	s._lit = true
 	s._light_up()
 	return s
 
 
 func _physics_process(delta: float) -> void:
-	if not _lit:
-		_await_burst(delta)
-		return
 	_t += delta
 	_tick -= delta
 	_light.light_energy = 2.2 * clampf((LIFE - _t) / 0.8, 0.0, 1.0) * (1.0 + sin(_t * 19.0) * 0.08)
@@ -57,25 +50,6 @@ func _physics_process(delta: float) -> void:
 		_embers.emitting = false
 		if _t >= LIFE + 1.2:
 			queue_free()
-
-
-## Phase one: ride along until the lance bursts, then find the ground under the burst.
-func _await_burst(delta: float) -> void:
-	_wait += delta
-	if not is_instance_valid(_bolt) or _wait > 4.0:
-		queue_free()
-		return
-	if not bool(_bolt.get("_spent")):
-		return
-	var at := _bolt.global_position
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.5, Layers.WORLD | Layers.PROPS)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or (hit.normal as Vector3).y < 0.55:
-		queue_free()
-		return
-	global_position = hit.position
-	_lit = true
-	_light_up()
 
 
 func _light_up() -> void:
@@ -99,15 +73,20 @@ func _light_up() -> void:
 
 func _scorch() -> void:
 	var hurt := false
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	var rosary := bool(DB.get_mod("rosary", false))      # a foe that burns takes a Mark a second more: here, one on every tick
+	for node in FoeIndex.around(get_tree(), global_position, RADIUS):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
 		var d := e.global_position - global_position
 		if Vector2(d.x, d.z).length() <= RADIUS and absf(d.y) < 2.2:
-			if _n % 2 == 1:
+			if _n % 2 == 1 or rosary:
 				e.add_mark(1)
-			e.take_hit(DMG * float(DB.get_mod("power", 1.0)), self)
+			var cs: Variant = CombatState.of(self)
+			if cs != null:
+				cs.deal(e, DMG * float(DB.get_mod("power", 1.0)), &"ember", self, {"dot": true, "crit": false})     # Sundered and the damage feed hear it; a burn never crits (L-5)
+			else:
+				e.take_hit(DMG * float(DB.get_mod("power", 1.0)), self)
 			Vfx.burst(e.global_position + Vector3.UP * 0.4, Color(2.6, 1.0, 0.3), {"count": 10, "life": 0.4, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": -3.0, "dir": Vector3.UP, "spread": 40.0})
 			hurt = true
 	if hurt:

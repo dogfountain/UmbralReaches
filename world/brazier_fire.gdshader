@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/weather/wind.gdshaderinc"
 // A brazier's flame (30 Nov, W32: "the fire is blinding and does not look like a real fire"; it was two crossed cards of one soft
 // tongue over 26 additive discs). One card turned to the camera about Y (no crossed-card seam from any side), drawing three tongues
@@ -88,4 +89,5 @@ void fragment() {
 	float a = smoothstep(0.02, 0.32, body) * (1.0 - smoothstep(0.86, 0.99, rise)) * smoothstep(0.0, 0.1, uv.x) * (1.0 - smoothstep(0.9, 1.0, uv.x));
 	ALBEDO = col * intensity;
 	ALPHA = a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

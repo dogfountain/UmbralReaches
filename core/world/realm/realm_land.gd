@@ -7,7 +7,7 @@ extends RefCounted
 ##   1 RealmLayout.macro_height + detail (ridged/eroded hills, meadow undulation, fen hummocks,
 ##     horizon ridges); hollows are floored (no stray ponds) and fen pools kept <= 0.55 m deep
 ##   2 the PATHS are levelled across (flat at their smoothed centreline profile) with soft shoulders
-##   3 flat at the spawn brazier (r 9) and round the tavern site
+##   3 flat at the spawn brazier (r 9), and level under the Keg at the height its site is cut to
 ##   4 the kept core (rift rect, Ossuary AABB, summit circle) takes the OLD baked heights exactly,
 ##     blended over KEEP_FALL metres outside them
 ##   5 (fen_descent no longer ends at the Ossuary's door; its pin went with the old site)
@@ -20,7 +20,7 @@ extends RefCounted
 ## (no collision); Zone/RealmBounds holds invisible walls just outside BOUNDS.
 ##
 ## API for other modules (load this script by path; no class_name by rule):
-##   height_at(x, z)        designed ground height before site stamps (bilinear, BOUNDS + 10 m)
+##   height_at(x, z)        the ground on its drawn triangles (as designed; as built once the Realm is: land_as_built.gd), BOUNDS + 10 m
 ##   old_height_at(x, z)    the old baked terrain's height (kept core reference, Endgame.back_x), NAN outside it
 ##   biome_weights(x, z)    {"meadow", "loam", "mud", "ash", "heath", "crag", "ruin", "salt"} -> 0..1
 ##   in_water(x, z)         true where a fen pool covers the ground; WATER_Y is its surface
@@ -45,8 +45,11 @@ const POOL_DEPTH := 0.55
 const SPAWN_R := 9.0
 const SPAWN_FALL := 12.0
 const SPAWN_Y := -0.02
-const TAVERN_FLAT := Rect2(8.5, 24.0, 21.5, 12.4)    ## TAVERN + its east yard, a little margin
-const TAVERN_FALL := 7.0
+## The Keg's ground, level at the figure its own site cuts to (tavern.gd: FY - 0.3), so what is set round it stands on the ground it keeps:
+## levelled at its own average it was cut 1.4 m down once the porch lamp, the rail and the benches stood there. Its yard to the east stays
+## the Keg's cut (the retaining wall reads the bank behind it). FALL: m the level eases back over to the west, north, east and south.
+const TAVERN_FLAT := Rect2(9.0, 24.0, 18.0, 12.4)
+const TAVERN_FALL := [4.0, 7.0, 1.0, 4.0]
 const SUMMIT_C := Vector2(0.0, -95.0) + Endgame.O2
 const SUMMIT_R := 30.0
 const MAT := "res://art/materials/realm_ground.tres"
@@ -137,6 +140,7 @@ static func build(root: Node) -> void:
 	var t3 := Time.get_ticks_msec()
 	var pools := _pools(zone, md.p)
 	_bounds(zone)
+	load("res://core/world/realm/pit_face.gd").build(zone, height_at)      # the Ossuary quarry's worked face over the raw cells of its cut
 	if old_mi != null:
 		old_mi.queue_free()
 	if old_body != null:
@@ -369,22 +373,20 @@ static func _designed_w(x: float, z: float) -> float:
 static func _make_profiles() -> void:
 	_profiles = []
 	for path: Dictionary in RealmLayout.PATHS:
-		var pts: Array = path.pts
+		var pts := RealmLayout.way_curve(path.pts)
 		var w: float = path.w
-		var res: Array[Vector2] = []
+		var res: Array[Vector2] = []           # a sample every metre along it (the smoothing below counts samples), and its end
 		var ss := PackedFloat32Array()
 		var acc := 0.0
 		for i in pts.size() - 1:
-			var a: Vector2 = pts[i]
-			var b: Vector2 = pts[i + 1]
-			var n := maxi(1, ceili(a.distance_to(b)))
-			for k in n:
-				var p := a.lerp(b, float(k) / n)
-				if not res.is_empty():
-					acc += p.distance_to(res[-1])
-				res.append(p)
-				ss.append(acc)
-		acc += (pts[-1] as Vector2).distance_to(res[-1])
+			var ln := pts[i].distance_to(pts[i + 1])
+			while float(res.size()) < acc + ln:
+				ss.append(float(res.size()))
+				res.append(pts[i].lerp(pts[i + 1], (ss[-1] - acc) / ln))
+			acc += ln
+		if res.size() > 1 and acc - ss[-1] < 0.5:
+			res.resize(res.size() - 1)
+			ss.resize(ss.size() - 1)
 		res.append(pts[-1])
 		ss.append(acc)
 		var pin: Array = PATH_PIN.get(path.id, [])
@@ -398,7 +400,7 @@ static func _make_profiles() -> void:
 			for o in [-w - 1.0, -w * 0.5, 0.0, w * 0.5, w + 1.0]:
 				var q := p + nrm * float(o)
 				sum += _base(q.x, q.y, _bw(q.x, q.y), false)       # (the river is crossed on a bridge, not filled)
-			raw[k] = maxf(sum / 5.0, WATER_Y + 0.28)      # causeways over the fen pools
+			raw[k] = maxf(sum / 5.0, water_y_at(p.x, p.y) + 0.28)      # causeways over the fen pools and the river's banks
 		# in the kept core's blend band the base shape means nothing: hold the last free value (or the pin)
 		var last := NAN
 		for k in raw.size():
@@ -502,8 +504,6 @@ static func _pre_row(j: int) -> Array:
 
 static func _heights() -> void:
 	_h.resize(GNX * GNZ)
-	var tav_sum := 0.0
-	var tav_n := 0
 	var pre := PackedFloat32Array()
 	pre.resize(GNX * GNZ)
 	_wear_g.resize(GNX * GNZ)
@@ -521,19 +521,16 @@ static func _heights() -> void:
 		for i in GNX:
 			pre[j * GNX + i] = hr[i]
 			_wear_g[j * GNX + i] = wr[i]
-			if TAVERN_FLAT.has_point(Vector2(GX0 + i * STEP, GZ0 + j * STEP)):
-				tav_sum += hr[i]
-				tav_n += 1
-	var tav_y := tav_sum / maxi(tav_n, 1)
 	for j in GNZ:
 		for i in GNX:
 			var x := GX0 + i * STEP
 			var z := GZ0 + j * STEP
 			var h := pre[j * GNX + i]
-			var ts := 1.0 - smoothstep(0.0, TAVERN_FALL, _rect_d(TAVERN_FLAT, x, z))
-			h = lerpf(h, tav_y, ts)
 			var sp := 1.0 - smoothstep(SPAWN_R, SPAWN_R + SPAWN_FALL, Vector2(x, z).distance_to(Vector2(RealmLayout.SPAWN.x, RealmLayout.SPAWN.z)))
 			h = lerpf(h, SPAWN_Y, sp)
+			var td := Vector2(maxf(maxf((TAVERN_FLAT.position.x - x) / TAVERN_FALL[0], (x - TAVERN_FLAT.end.x) / TAVERN_FALL[2]), 0.0),
+				maxf(maxf((TAVERN_FLAT.position.y - z) / TAVERN_FALL[1], (z - TAVERN_FLAT.end.y) / TAVERN_FALL[3]), 0.0))
+			h = lerpf(h, RealmLayout.TAVERN_FY - 0.3, 1.0 - smoothstep(0.0, 1.0, td.length()))
 			var k := keep_weight(x, z)
 			if k > 0.0:
 				var o := old_height_at(x - preload("res://core/world/realm/rift/pit.gd").shift(x, z), z)      # (the lava pit's wider bowl: rift/pit.gd)
@@ -551,6 +548,7 @@ static func _heights() -> void:
 					if near.x < INF:
 						h = lerpf(h, near.y, _carve_w(near.x, pr.w))
 			_h[j * GNX + i] = h
+	_h = GridMesh.no_lone_steps(_h, GNX, GNZ, 0.6)      # (the ledges' and benches' edges wander between two vertices of nearly level ground)
 	# outer rows: odd vertices follow their even neighbours so the 4 m ring meets them without cracks
 	for i in range(1, GNX - 1, 2):
 		for j in [0, GNZ - 1]:
@@ -563,13 +561,7 @@ static func _heights() -> void:
 static func height_at(x: float, z: float) -> float:
 	if _h.is_empty():
 		return RealmLayout.macro_height(x, z)
-	var fx := clampf((x - GX0) / STEP, 0.0, GNX - 1.001)
-	var fz := clampf((z - GZ0) / STEP, 0.0, GNZ - 1.001)
-	var i := floori(fx)
-	var j := floori(fz)
-	var tx := fx - i
-	var tz := fz - j
-	return lerpf(lerpf(_h[j * GNX + i], _h[j * GNX + i + 1], tx), lerpf(_h[(j + 1) * GNX + i], _h[(j + 1) * GNX + i + 1], tx), tz)
+	return GridMesh.tri_height(_h, GNX, GNZ, (x - GX0) / STEP, (z - GZ0) / STEP)
 
 
 ## The surface of the water at xz (the fen's WATER_Y unless a reach / the lake / the Well gives one).
@@ -608,12 +600,11 @@ static func ground_digest() -> String:
 
 ## Vertex splat for one point: COLOR, UV, UV2.
 static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool, damp := 0.0) -> Array:
-	var bw: PackedFloat32Array
-	if ring:
-		var b := RealmLayout.BOUNDS
-		bw = _bw(clampf(x, b.position.x + 4.0, b.end.x - 4.0), clampf(z, b.position.y + 4.0, b.end.y - 4.0))
-	else:
-		bw = preload("res://core/world/realm/rift/scorch.gd").splat(_bw(x, z), x, z)      # the rift's burn is ash country
+	# the ground beyond BOUNDS wears what lies at its edge, on the grid's own last 12 m as on the ring (a region's weight has faded there)
+	var b := RealmLayout.BOUNDS.grow(-4.0) if ring or not RealmLayout.BOUNDS.has_point(Vector2(x, z)) else RealmLayout.BOUNDS
+	var bw := _bw(clampf(x, b.position.x, b.end.x), clampf(z, b.position.y, b.end.y))
+	if not ring:
+		bw = preload("res://core/world/realm/rift/scorch.gd").splat(bw, x, z)      # the rift's burn is ash country
 	# ruins: flagstone only in patches, meadow/heath between
 	var ruin := bw[6]
 	if ruin > 0.0:
@@ -854,6 +845,10 @@ static func _pools(zone: Node3D, d: Array) -> int:
 	box.position.y -= 3.0
 	box.size.y += 6.0
 	mi.custom_aabb = box
+	# drawn before every other see-through thing (24 Dec). What is blended is sorted by its box, and the night's own pools (the mist banks,
+	# the moths at the fires, the far light cards, the motes in the air) carry boxes of +-2000 m so they are never culled: they counted as the
+	# farthest things there are, were drawn first, and this sheet, blended up to 0.97, painted them out wherever water lay behind them.
+	mi.sorting_offset = -4000.0
 	zone.add_child(mi)
 	return int(d[3])
 
@@ -882,6 +877,7 @@ static func _pool_data() -> Array:
 				wet[k] = 2              # (30 Nov, Luke: the bell-fall crater stays dry) its floor dips under the fen's line: no pool, no flood
 			elif lo < lvl[k] - 0.01 and keep_weight(x, z) < 0.05:
 				wet[k] = 1
+	wet = GridMesh.drop_skins(wet, _h, lvl, GNX, GNZ, 0.1)      # (a square's turf dipping 2 cm under the river's level lay as a loose blue triangle on it)
 	# pools reaching into the kept core's blend band follow their own shore (flood fill), never down into the chasm (only shallow ground
 	# joins); 3: ground a flood reaches (0.2 m, realm_water FLOOD_RISE_MAX), drawn only (30 Nov tour, 162: a sheet cut short stood as blocks)
 	var front: Array[int] = []
@@ -926,6 +922,8 @@ static func _pool_data() -> Array:
 			if lo > wy + 0.22:
 				continue
 			water[k] = 1 if m & 2 and lo <= wy + 0.02 else 0
+			if Vector2(GX0 + (i + 0.5) * STEP, GZ0 + (j + 0.5) * STEP).distance_to(LandmarkSites.POOL_C) < RealmLayout.FALL_POOL_R:
+				continue                           # (the plunge pool draws its own water over these cells: fall_water.gd)
 			on_cell[k] = 1
 			cells += 1
 			var x := GX0 + i * STEP

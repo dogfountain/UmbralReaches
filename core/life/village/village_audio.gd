@@ -1,14 +1,14 @@
 extends RefCounted
 ## Village sounds, synthesised once at load (village system; no class_name, no asset files):
 ## the anvil's ring (inharmonic partials, a hard transient), the quench's hiss (filtered noise
-## with a falling bubble), an axe biting wood, a spade in earth, a slow knock on a plank door.
+## with a falling bubble), an axe biting wood, a cutter's hammer on stone, a spade in earth, a slow knock on a plank door.
 ## (30 Nov, NPC-1: the street was mute) and the street's own: the fiddler's reel (a bowed string over an open-string drone, one
 ## 6.4 s phrase played phrase after phrase while he plays), a dog's bark, a hen's cluck and her alarm, a goat's bleat, a pig's grunt.
 ## Played through Sfx.play_stream (pooled positional voices). Load by path.
 
 const RATE := 22050
 
-const KINDS := ["anvil", "quench", "chop", "dig", "knock", "fiddle", "bark", "cluck", "squawk", "bleat", "grunt"]
+const KINDS := ["anvil", "quench", "chop", "dress", "dig", "knock", "fiddle", "bark", "cluck", "squawk", "bleat", "grunt"]
 const FIDDLE_LEN := 6.4                  ## s: one phrase of the reel (folk_roles.gd plays the next as one ends)
 ## The reel in eighth notes, semitones from D4 (a dorian tune that turns on itself: two bars out, two home).
 const REEL := [0, 2, 4, 7, 9, 7, 4, 2, 0, 2, 4, 2, 0, -3, -5, -3, 0, 2, 4, 7, 9, 12, 9, 7, 4, 7, 4, 2, 0, 0, -5, 0]
@@ -59,6 +59,10 @@ static func stream(kind: String) -> AudioStreamWAV:
 				var thud := sin(TAU * (160.0 - 90.0 * t) * t) * exp(-t * 22.0)
 				var crack := (rng.randf() * 2.0 - 1.0) * exp(-t * 60.0)
 				return (thud * 0.7 + crack * 0.5) * 0.6)
+		"dress":
+			s = _make(0.22, func(t: float, rng: RandomNumberGenerator) -> float:
+				var tick := sin(TAU * 1480.0 * t) * 0.5 * exp(-t * 48.0) + sin(TAU * 2370.0 * t) * 0.3 * exp(-t * 70.0)
+				return (tick + (rng.randf() * 2.0 - 1.0) * exp(-t * 110.0) * 0.7 + sin(TAU * 210.0 * t) * 0.35 * exp(-t * 40.0)) * 0.6)
 		"dig":
 			var lp2 := [0.0]
 			s = _make(0.45, func(t: float, rng: RandomNumberGenerator) -> float:

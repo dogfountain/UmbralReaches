@@ -519,6 +519,7 @@ static func carve(cold := false) -> StandardMaterial3D:
 const STONE_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+#include "res://core/weather/surface_cover.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_roughness_r, filter_linear_mipmap, repeat_enable;
@@ -608,6 +609,19 @@ void fragment() {
 	ROUGHNESS = mix(clamp(rough, 0.5, 1.0), 0.98, moss);
 	nw = normalize(mix(nw, n, moss * 0.6));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	// the weather's cover (24 Dec: the saints, shrines, graves and field walls stood bare and dry in snow and rain)
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = vec3(0.0);
+		vec3 cv_n = nw;
+		cover_surface(cover_at(wpos), wpos, n, (1.0 - ao) * 0.9, 0.6, 0.25, cv_a, cv_r, cv_m, cv_e, cv_n);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+	}
 }
 """
 

@@ -195,6 +195,12 @@ def ramps():
     return out
 
 
+def tread_len(ti, rr, steps):
+    """A tread reaches the next one: the arc between two steps of its tier."""
+    a = [st[1] for st in steps if st[0] == ti]
+    return rr * abs(a[1] - a[0])
+
+
 def tower():
     bm, col, uv = new_bm()
     steps = ramps()
@@ -236,7 +242,7 @@ def tower():
         tier = TIERS[ti]
         rf = tier_r(tier, min(z, tier[1]))
         rr = rf + RAMP_W * 0.5 - 0.05
-        slab(bm, col, uv, (math.cos(a) * rr, math.sin(a) * rr, z - 0.14), (RAMP_W + 0.2, 0.62, 0.28), a, 70000 + i, 0, 0, 0.35)
+        slab(bm, col, uv, (math.cos(a) * rr, math.sin(a) * rr, z - 0.14), (RAMP_W + 0.2, tread_len(ti, rr, steps) + 0.06, 0.28), a, 70000 + i, 0, 0, 0.35)
         if i % 2 == 0:
             ro = rf + RAMP_W - 0.1
             slab(bm, col, uv, (math.cos(a) * ro, math.sin(a) * ro, z + 0.12), (0.3, 0.55, 0.3), a, 80000 + i, 0, 0, 0.3)
@@ -327,16 +333,21 @@ def collision():
     bm = bmesh.new()
     for tier in TIERS:
         prism(bm, tier[0], tier[1], tier[2] + 0.05, tier[3] + 0.05)
-    for (ti, a, z) in ramps():
-        rf = tier_r(TIERS[ti], min(z, TIERS[ti][1]))
-        rr = rf + RAMP_W * 0.5 - 0.05
-        tmp = bmesh.new()
-        bmesh.ops.create_cube(tmp, size=1.0)
-        m = Matrix.Translation((math.cos(a) * rr, math.sin(a) * rr, z - 0.14)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Diagonal((RAMP_W + 0.3, 0.7, 0.28, 1.0))
-        mp = {v: bm.verts.new(m @ v.co) for v in tmp.verts}
-        for f in tmp.faces:
-            bm.faces.new([mp[v] for v in f.verts])
-        tmp.free()
+    # one smooth ramp a tier under the treads: the body has no step up
+    steps = ramps()
+    for p, q in zip(steps, steps[1:]):
+        if p[0] != q[0]:
+            continue
+        v = []
+        for (ti, ang, z) in (p, q):
+            rf = tier_r(TIERS[ti], min(z, TIERS[ti][1]))
+            for r, dz in ((rf - 0.2, 0.0), (rf + RAMP_W + 0.1, 0.0), (rf + RAMP_W + 0.1, -0.28), (rf - 0.2, -0.28)):
+                v.append(bm.verts.new((math.cos(ang) * r, math.sin(ang) * r, z + dz)))
+        for i in range(4):
+            bm.faces.new((v[i], v[(i + 1) % 4], v[4 + (i + 1) % 4], v[4 + i]))
+        bm.faces.new((v[3], v[2], v[1], v[0]))
+        bm.faces.new((v[4], v[5], v[6], v[7]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     prism(bm, TIERS[-1][1], TIERS[-1][1] + 2.4, 1.9, 0.6, 10)
     return bm
 

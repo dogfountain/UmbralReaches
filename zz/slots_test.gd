@@ -158,8 +158,27 @@ func _title() -> void:
 	t3.call("_slot_pressed", 2)
 	_ok(got3.is_empty(), "New Game on an occupied slot asks first")
 	t3.call("_slot_pressed", 2)
-	_ok(got3 == [[2, true]], "...and wipes it on the second press")
+	_ok(got3.is_empty(), "...a double-click is not a second answer")
+	OS.delay_msec(760)      # (the guard counts by the clock on the wall, the offer lapses by the game's: a runner's frames run ahead of the wall)
+	t3.call("_slot_pressed", 2)
+	_ok(got3 == [[2, true]], "...and it is wiped on the second press")
+	_ok(FileAccess.file_exists("user://slot_2/savegame.cfg.erased"), "...with the old save kept as .erased")
+	_rm("user://slot_2/savegame.cfg.erased")
 	t3.queue_free()
+	# where Enter lands: an empty slot for a new game, the save played last to continue
+	_write("user://slot_1/savegame.cfg", 4)
+	_write("user://slot_2/savegame.cfg", 6)                  # (the wipe above emptied it)
+	Travel.slot = 2
+	for want: Array in [["new", 3], ["continue", 2]]:
+		var t4: CanvasLayer = TitleScreen.new()
+		add_child(t4)
+		await get_tree().process_frame
+		t4.call("_open_slots", want[0])
+		for i in 3:
+			await get_tree().process_frame
+		var f := get_viewport().gui_get_focus_owner() as Button
+		_ok(f != null and f.text.begins_with("Slot %d" % int(want[1])), "%s: the focus is on slot %d (%s)" % [want[0], want[1], f.text if f else "none"])
+		t4.queue_free()
 	# the first scene: the title shows when forced (Travel.to_title), and the flag is spent
 	Travel.forced_title = true
 	var boot: Node = (load("res://ui/title_boot.tscn") as PackedScene).instantiate()

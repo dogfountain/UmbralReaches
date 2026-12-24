@@ -1,7 +1,7 @@
 extends RefCounted
-## The villagers that can be near a point, for the scans a villager makes as it walks (villager.gd: who blocks the
-## way, whom to step apart from, who walks past): the group is every villager in the Realm (~60 with the Far
-## Reaches' towns and the roads' parties), and each scan walked all of it, every step of every walker. Their places
+## The people that can be near a point, for the scans a villager makes as it walks (villager.gd: who blocks the
+## way, whom to step apart from, who walks past): every villager in the Realm (~60 with the Far Reaches' towns and the
+## roads' parties) and the settlements' folk who are awake (group `street_folk`), and each scan walked all of them, every step of every walker. Their places
 ## are taken once a frame; `near()` gives those that stood within reach, plus MARGIN (far more than a villager walks
 ## in a frame), in the group's own order, and the caller tests each one live as before: the same one is found
 ## first and the same pushes add up. One per scene (its meta), freed with it. Load by path (no class_name).
@@ -33,6 +33,7 @@ func near(tree: SceneTree, at: Vector3, r: float) -> Array:
 	if f != _frame:
 		_frame = f
 		_nodes = tree.get_nodes_in_group(&"villager")
+		_nodes.append_array(tree.get_nodes_in_group(&"street_folk"))
 		_pos.resize(_nodes.size())
 		_grid.clear()
 		for i in _nodes.size():

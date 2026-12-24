@@ -33,6 +33,13 @@ static func buf(sec: float) -> PackedFloat32Array:
 	return b
 
 
+## Samples a note takes to let go: a tone or a breath of noise that is still sounding when its length is up fades over its last 120 ms
+## (a fifth of a short one) instead of stopping in one sample (the beacon's horn, the eclipse's choir ended like a cut tape). Held
+## material (a loop's hum and its air: a decay of 1e6) has no end to fade: its last sample runs on into its first.
+static func _let_go(cnt: int, dec: float) -> int:
+	return 0 if dec > 1000.0 else mini(int(0.12 * float(RATE)), cnt / 5)
+
+
 static func partial(out: PackedFloat32Array, t: float, dur: float, f: float, a: float, atk := 0.005, dec := 0.3, f_end := -1.0) -> void:
 	var n := out.size()
 	var s0 := int(t * float(RATE))
@@ -42,9 +49,12 @@ static func partial(out: PackedFloat32Array, t: float, dur: float, f: float, a: 
 	var an := maxf(1.0, atk * float(RATE))
 	var k := exp(-1.0 / maxf(dec * float(RATE), 1.0))
 	var env := 1.0
+	var rel := _let_go(cnt, dec)
 	var ph := 0.0
 	var f1 := f if f_end <= 0.0 else f_end
 	for i in cnt:
+		if cnt - i < rel:
+			env *= float(cnt - i) / float(cnt - i + 1)
 		var fi := lerpf(f, f1, float(i) / float(cnt))
 		ph += TAU * fi / float(RATE)
 		out[s0 + i] += sin(ph) * a * minf(1.0, float(i) / an) * env
@@ -76,7 +86,10 @@ static func noise(out: PackedFloat32Array, t: float, dur: float, a: float, lo :=
 	var an := maxf(1.0, atk * float(RATE))
 	var k := exp(-1.0 / maxf(dec * float(RATE), 1.0))
 	var env := 1.0
+	var rel := _let_go(cnt, dec)
 	for i in cnt:
+		if cnt - i < rel:
+			env *= float(cnt - i) / float(cnt - i + 1)
 		var x := rng.randf() * 2.0 - 1.0
 		h1 += ah * (x - h1)
 		h2 += ah * (h1 - h2)
@@ -236,7 +249,10 @@ static func sweep(out: PackedFloat32Array, t: float, dur: float, a: float, f0: f
 	var an := maxf(1.0, atk * float(RATE))
 	var k := exp(-1.0 / maxf(dec * float(RATE), 1.0))
 	var env := 1.0
+	var rel := _let_go(cnt, dec)
 	for i in cnt:
+		if cnt - i < rel:
+			env *= float(cnt - i) / float(cnt - i + 1)
 		var fc := exp(lerpf(log(f0), log(f1), float(i) / float(cnt)))
 		var ah := clampf(TAU * fc * 1.5 / float(RATE), 0.0, 0.95)
 		var al := clampf(TAU * fc * 0.6 / float(RATE), 0.0, 0.95)

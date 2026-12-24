@@ -59,6 +59,7 @@ func _physics_process(d: float) -> void:
 	_bounds()
 	_regions()
 	_roads()
+	_roads_clear()
 	_raids()
 	_void()
 	_r37()
@@ -191,6 +192,46 @@ func _regions() -> void:
 
 
 # --- roads ----------------------------------------------------------------------------------------
+
+## Nothing solid stands in a way: the wanderer's capsule, 30 cm over the surface (curbs and steps pass), every half metre.
+func _roads_clear() -> void:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.3
+	shape.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	var hit_by := {}                  # body path -> where
+	for path: Dictionary in RealmLayout.PATHS:
+		var pts: Array = Array(path.pts)
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+			for k in n:
+				var p := a.lerp(b, float(k) / float(n))
+				var g := _terrain(p.x, p.y)
+				if is_nan(g):
+					continue
+				var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, g + 2.5, p.y), Vector3(p.x, g - 0.5, p.y), q.collision_mask))
+				var top: float = (down.position as Vector3).y if not down.is_empty() else g
+				q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, top + 0.3 + shape.height * 0.5, p.y))
+				for h: Dictionary in space.intersect_shape(q, 4):
+					var body := h.collider as Node
+					if body == null or String(body.name).begins_with("Terrain") or hit_by.has(body.get_path()):
+						continue
+					var bp := String(body.get_path())
+					# (people walk the ways; the rocks and Lastlight's East Gate close the road where the world ends)
+					if bp.contains("/Villager_") or bp.contains("/Wayfarers/") or bp.contains("/EdgeRocks/") or (path.id == "road" and p.x > 512.0 and bp.contains("/Town_lastlight/")):
+						continue
+					hit_by[body.get_path()] = "%s at (%.1f, %.1f)" % [path.id, p.x, p.y]
+	var listed := 0
+	for body: Variant in hit_by:
+		print("LAYOUT34 road blocked: %s by %s" % [hit_by[body], body])
+		listed += 1
+		if listed >= 30:
+			break
+	check("the ways are clear of solid things (%d in them)" % hit_by.size(), hit_by.is_empty())
 
 func _roads() -> void:
 	var paths: Array = RealmLayout.PATHS
@@ -454,6 +495,8 @@ func _void() -> void:
 				things.append(n as Node3D)
 	for n: Node3D in things:
 		var p := n.global_position
+		if n.name.begins_with("QuestMark") or n.name == &"Poi_r37s_well":
+			continue                    # a mark over a giver's head; the Well's middle, at its rim's height over the shaft
 		if RealmLayout.in_ossuary(p) or p.y < -4.0:
 			continue                    # underground (the crypt) or down in the rift: not on the surface
 		if not RealmLayout.BOUNDS.has_point(Vector2(p.x, p.z)):
@@ -464,6 +507,8 @@ func _void() -> void:
 			bad.append("%s over nothing at %s" % [n.name, p])
 		elif p.y < g - 1.5:
 			bad.append("%s %.1f m under the ground at %s" % [n.name, g - p.y, p])
+		elif p.y > g + 1.5 and get_viewport().find_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 1.5, Layers.WORLD | Layers.PROPS)).is_empty():
+			bad.append("%s %.1f m in the air at %s" % [n.name, p.y - g, p])     # (on a tower or a bridge there is stone under it)
 	for cp: Dictionary in EnemySpawner.REALM_CAMPS:
 		var at: Vector3 = cp.at
 		if not RealmLayout.BOUNDS.grow(-4.0).has_point(Vector2(at.x, at.z)):

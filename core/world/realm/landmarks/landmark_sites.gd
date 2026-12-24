@@ -13,7 +13,7 @@ extends RefCounted
 ##   RealmWonders.LIST += falling_mountain.gd, drowned_tower.gd, moonbridge.gd (after upward_falls.gd): build(root) each
 ##   Tiers.REGION_BASE falls back to REGIONS' "tier": nothing to add. LoreDB takes landmark_texts.gd (done in lore_db.gd).
 ## Moved from landmarks.md (checked against master's regions, slots, paths and WorldLanes sites):
-##   the mountain 35 m west of (-330, -200), so its skirt clears the Empty Plinth's feet (-321, -172.5);
+##   the mountain 35 m west of (-330, -200); its cliff's foot reaches x -326, so the Empty Plinth stands east of that (-306, -172.5);
 ##   the river's head routed round the Greyfell's Broken Keep and its west bailey camp (RealmReaches rows are not spread
 ##   yet: they land far west of here once they are, but the head keeps 20 m off their old figures);
 ##   the Moonbridge from (0, 470), which in the spread Realm is the Long Arches' valley bed and arches_way (old z 322 is
@@ -62,7 +62,7 @@ const REGIONS := [
 
 const SLOTS := {
 	"fallmtn": [
-		{"kind": "poi", "at": POOL_C, "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
+		{"kind": "poi", "at": POOL_C, "note": "the plunge pool: the fall, the hermit's camp on its east bank, the ledge path's foot"},
 		# (30 Nov, the assets audit: the slot was (-358, -190) after the cave moved to the model, 15 m off it; the cave's middle as
 		# built is fall_xf() * (-11.5, 33, -26.6) = (-366.1, -176.1))
 		{"kind": "poi", "at": CAVE_AT, "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
@@ -113,7 +113,8 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 ##   the mountain  a steep cone at the summit and a long cliff mass running from it to behind the fall's head (a plateau
 ##                 CLIFF_ADD high that drops over 12 m on the pool's side, inside the model: its own cliff faces stand in front)
 ##   the pool      a round bowl to POOL_BED, its rim easing up over 5 m (only ever lowers: the river's outlet stays open)
-##   the isle      a rock island lifted to ISLE_TOP in the lake, its slope reaching the lake bed over 8 m
+##   the isle      a rock island lifted to ISLE_TOP in the lake, its slope reaching the lake bed by ISLE_R + 6 m: inside the modelled
+##                 rock all the way down (it eased out to + 8 and turf stood through the rock's south-east side)
 ##   the crest     the downs lifted into a broad crest under the arch
 static func landmark_shape(x: float, z: float, h: float) -> float:
 	var p := Vector2(x, z)
@@ -129,36 +130,12 @@ static func landmark_shape(x: float, z: float, h: float) -> float:
 			var w := 1.0 - smoothstep(POOL_R, POOL_R + 5.0, dp)
 			h = lerpf(h, POOL_BED + 0.8 * smoothstep(0.0, 1.0, dp / POOL_R), w)
 	var di := p.distance_to(ISLE)
-	if di < ISLE_R + 8.0:
-		h = lerpf(h, ISLE_TOP, 1.0 - smoothstep(ISLE_R - 2.0, ISLE_R + 8.0, di))
+	if di < ISLE_R + 6.0:
+		h = lerpf(h, ISLE_TOP, 1.0 - smoothstep(ISLE_R - 4.0, ISLE_R + 6.0, di))
 	var da := p.distance_to(ARCH_C)
 	if da < ARCH_R:
 		h += 5.5 * pow(1.0 - smoothstep(10.0, ARCH_R, da), 1.4)
 	return h
-
-
-## The Sorrow's new head: RIVER_HEAD from the pool down to where the old river began (sp of its first point, (-318, -100.5)).
-## The stretched land (land_q) knows only the old river, so RealmLayout._land carves this stretch, floods it and masks it.
-const HEAD_JOIN := Vector2(-318.0, -100.5)
-const HEAD_HALF_W := 4.5                      ## half the spread river's width (RealmLayout.RIVER.w 9)
-const HEAD_BANK := 6.0                        ## m the banks ease back to the land over
-
-static func head_dist(p: Vector2) -> float:
-	var d := INF
-	var pts: Array = RIVER_HEAD + [HEAD_JOIN]
-	for i in pts.size() - 1:
-		d = minf(d, _seg_dist(p, pts[i], pts[i + 1]))
-	return d
-
-
-## The head's bed under `h` (final shape): the channel cut to the river's bed (RIVER_L0 - RIVER_DEPTH), its banks eased.
-static func head_shape(x: float, z: float, h: float) -> float:
-	var d := head_dist(Vector2(x, z))
-	if d > HEAD_HALF_W + HEAD_BANK:
-		return h
-	var bed := RealmLayout.RIVER_L0 - RealmLayout.RIVER_DEPTH
-	var w := 1.0 - smoothstep(HEAD_HALF_W, HEAD_HALF_W + HEAD_BANK, d)
-	return minf(h, lerpf(h, bed, w))
 
 
 # --- the sites and the sightlines -----------------------------------------------------------------------------

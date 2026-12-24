@@ -80,10 +80,10 @@ const QUESTS := {
 			{"kind": "order", "at": Vector2(-507.0, 519.5), "label": "The herons",
 				"text": "Touch the four herons in the order the verse gave: first the eel's, then whatever follows it, down to the oar",
 				"things": [
-					{"key": "eel", "at": Vector2(-511.5, 515.5), "prop": "mark", "name": "the eel's heron", "text": "The eel's heron is cold and wet under your palm, and the ring of water round its stone goes still."},
-					{"key": "net", "at": Vector2(-503.0, 514.5), "prop": "mark", "name": "the net's heron", "text": "The net's heron. A breath of reed-smoke from nowhere, and the smell of tar."},
-					{"key": "lamp", "at": Vector2(-501.0, 523.0), "prop": "mark", "name": "the lamp's heron", "text": "The lamp's heron. For a moment the lamp in its beak is lit, and the stone beside it has a shadow it did not have."},
-					{"key": "oar", "at": Vector2(-510.5, 524.5), "prop": "mark", "name": "the oar's heron", "text": "The oar's heron. The fourth stone, the bare one, is not bare: for the length of a breath there is a heron on it, grey as the water, with an oar across its beak."},
+					{"key": "eel", "at": Vector2(-511.5, 515.5), "prop": "place", "name": "the eel's heron", "text": "The eel's heron is cold and wet under your palm, and the ring of water round its stone goes still."},
+					{"key": "net", "at": Vector2(-503.0, 514.5), "prop": "place", "name": "the net's heron", "text": "The net's heron. A breath of reed-smoke from nowhere, and the smell of tar."},
+					{"key": "lamp", "at": Vector2(-501.0, 523.0), "prop": "place", "name": "the lamp's heron", "text": "The lamp's heron. For a moment the lamp in its beak is lit, and the stone beside it has a shadow it did not have."},
+					{"key": "oar", "at": Vector2(-510.5, 524.5), "prop": "place", "name": "the oar's heron", "text": "The oar's heron. The fourth stone, the bare one, is not bare: for the length of a breath there is a heron on it, grey as the water, with an oar across its beak."},
 				],
 				"order": ["eel", "net", "lamp", "oar"],
 				"wrong": "Nothing answers. The heron under your hand turns its head away, the ring goes quiet, and the others turn away one by one. You will have to begin from the verse.",
@@ -123,11 +123,11 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wr_satchel": {"quest": "wr_stand_down", "step": 0, "near": Vector2(-489.0, 480.5), "kind": "page", "name": "the courier's satchel", "verb": "Take",
+	"wr_satchel": {"quest": "wr_stand_down", "step": 0, "near": Vector2(-497.0, 520.0), "kind": "page", "name": "the courier's satchel", "verb": "Take",
 		"say": "A satchel of the Order's black leather, the strap eaten through and the flap sealed with wax the water never reached. COURIER. WEST. BY HAND. Inside, folded small, the order, and a slip in another hand with the route on it: BY THE LANTERN RING, NOT THE WOOD'S EDGE. THE EDGE IS HUNTED."},
 	"wr_shrine": {"quest": "wr_stand_down", "step": 3, "near": Vector2(-420.5, -196.0), "kind": "place", "name": "the fell shrine", "verb": "Set the order at", "conv": "wr_order",
 		"say": "The fell shrine."},
-	"wr_king_lamp": {"quest": "wr_kings_lamp", "step": 0, "near": Vector2(-480.5, 439.0), "kind": "lantern_lit", "name": "the king's lamp", "verb": "Take",
+	"wr_king_lamp": {"quest": "wr_kings_lamp", "step": 0, "near": Vector2(-484.4, 446.9), "kind": "lantern_lit", "name": "the king's lamp", "verb": "Take",
 		"say": "A hooded boat-lamp of the old pattern, a heron cut in the tin of the hood and a nick in the foot where it was set down on the same threshold for three hundred years. The wick is new. Siany trimmed it this morning, and does not say why."},
 	"wr_king_door": {"quest": "wr_kings_lamp", "step": 2, "near": Vector2(-517.5, 225.5), "kind": "place", "name": "the open door", "verb": "Set the lamp on",
 		"say": "You set the lamp on the threshold, hood to the road, where three hundred years of lamps stood. The flame leans in, once, and then stands straight. The door has no latch and no hinge, and the stone that shut it lies rolled to one side with its marks on the inside face. The lamp shows the first ten feet of the passage. After that, the dark is listening."},

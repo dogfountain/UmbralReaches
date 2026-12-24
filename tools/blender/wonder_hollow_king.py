@@ -65,6 +65,32 @@ class Cyl(Q.Prim):
         return out + np.minimum(np.maximum(dr, dy), 0.0) - self.rd
 
 
+class Way(Q.Prim):
+    """The room over one flight of the stair: a sloping passage from p0 to p1, half as wide as `hw`, `under` below the treads' line to `over` above it,
+    with a round landing at its head."""
+
+    def __init__(self, p0, p1, hw, under, over):
+        self.a, self.b = Q._n(p0), Q._n(p1)
+        d = self.b - self.a
+        self.L = float(np.hypot(d[0], d[2]))
+        self.t = np.array([d[0] / self.L, d[2] / self.L], dtype=np.float32)
+        self.rise = float(d[1]) / self.L
+        self.hw, self.under, self.over = float(hw), float(under), float(over)
+        m = hw * 1.5 + 0.2
+        self.lo = np.minimum(self.a, self.b) - Q._n((m, under, m))
+        self.hi = np.maximum(self.a, self.b) + Q._n((m, over, m))
+
+    def __call__(self, P):
+        x, z = P[:, 0] - self.a[0], P[:, 2] - self.a[2]
+        s = x * self.t[0] + z * self.t[1]
+        q = np.abs(z * self.t[0] - x * self.t[1]) - self.hw
+        line = self.a[1] + self.rise * np.clip(s, 0.0, self.L)
+        h = np.maximum(line - self.under - P[:, 1], P[:, 1] - line - self.over)
+        run = np.maximum(np.maximum(-s, s - self.L), q)
+        land = np.hypot(P[:, 0] - self.b[0], P[:, 2] - self.b[2]) - self.hw * 1.3
+        return np.maximum(np.minimum(run, land), h)
+
+
 def P3(x, y, z):
     return np.array([x, y, z], dtype=np.float32)
 
@@ -146,12 +172,26 @@ def hall(F):
         F.add(Q.Ell(at(a, 4.9, 0.7), (0.95, 0.5, 0.65), (0, -a, 0)), 0.5, "frame")
 
 
+def stairway(F):
+    """The stair (hollow_king.gd _flights: 28 flights of 30 degrees from bearing 45, 1.08 m each, 2.3 m off the bark, 2.4 wide) goes through what
+    it meets on its way up, not into it: the first flights through the buttresses, the last under the limb that springs from the fork. The
+    deck's outer walk (its boards r 4.3 to 7.7 at 30.54) passes under the other two limbs that start there."""
+    for i in list(range(7)) + [25, 26, 27]:
+        y = 0.3 + 1.08 * i
+        a0, a1 = math.pi / 4 + math.pi / 6 * i, math.pi / 4 + math.pi / 6 * (i + 1)
+        F.sub(Way(at(a0, rprof(y) + 2.3, y), at(a1, rprof(y + 1.08) + 2.3, y + 1.08), 1.45, 0.4 if i else 0.2, 2.9 if i < 7 else 2.4), 0.25)
+    for i in (0, 6):
+        a = math.tau * i / 9.0 + 0.3
+        F.sub(Way(at(a - 0.4, 7.1, 30.54), at(a + 0.4, 7.1, 30.54), 0.95, 0.1, 2.35), 0.25)
+
+
 def build_field():
     F = Tree()
     trunk(F)
     roots(F)
     limbs(F)
     hall(F)
+    stairway(F)
     return F
 
 
@@ -261,6 +301,10 @@ def asset():
     P, N, quads = P[used], N[used], remap[quads]
     ao = occlusion(D, origin, P, N)
     P2, ridge = displace(P, N)
+    # the threshold: the cut's own floor lies under the earth all the way in (a ripple of it stood up in the doorway as a loose splinter)
+    sill = (P[:, 0] > 4.5) & (P[:, 0] < 9.6) & (np.abs(P[:, 2]) < 1.75) & (P[:, 1] < 0.7) & (N[:, 1] > 0.5)
+    P2[sill, 1] = np.minimum(P2[sill, 1], -0.15)
+    P[sill, 1] = np.minimum(P[sill, 1], -0.15)
     col = tones(P, N, ridge, ao)
     rgba = np.concatenate([col, np.ones((len(col), 1), dtype=np.float32)], 1)
     print("HOLLOW KING sculpt: %d verts, %d quads" % (len(P2), len(quads)))

@@ -83,6 +83,7 @@ func _staff_tip() -> Vector3:
 
 func _think() -> void:
 	_update_separation()
+	_update_detour()
 	var step := 1.0 / think_hz
 	_shot_cd = maxf(0.0, _shot_cd - step)
 	_shroud_cd = maxf(0.0, _shroud_cd - step)
@@ -97,7 +98,7 @@ func _think() -> void:
 	var from_home := _home_planar()
 	match _state:
 		IDLE:
-			if _dist <= chase_range and _calm_t <= 0.0:
+			if _notices():
 				_set_state(CALL if _should_call() else CHASE)
 			else:
 				_calm_t = maxf(0.0, _calm_t - step)
@@ -108,9 +109,8 @@ func _think() -> void:
 			if _state_t >= 0.85:
 				_set_state(CHASE)
 		CHASE:
-			if _dist > chase_range * 1.25 or from_home > hunt_leash:
-				_set_state(IDLE)
-				_hold_post(from_home)
+			if _lets_go(from_home):
+				_go_home(from_home)
 			elif _slip_cd <= 0.0 and _dist < 3.5 and _start_slip():
 				pass
 			elif _shroud_cd <= 0.0 and can_cast() and _pick_ally():
@@ -125,8 +125,8 @@ func _think() -> void:
 			_wish = Vector3.ZERO
 			_face_dir = _to / maxf(_dist, 0.001)
 			if _state_t >= SIGIL_CAST + SIGIL_FALL:                 # the arms stay up while the disc is live
-				if _rig and _rig.has_method("strike"):
-					_rig.call("strike")
+				if _rig is HunchRig:                                # (a clip rig brings them down by itself as it erupts)
+					(_rig as HunchRig).strike()
 				_shot_cd = spit_cooldown + randf_range(-0.3, 0.5)
 				_set_state(RECOVER)
 		SPECIAL:
@@ -164,16 +164,16 @@ func _on_state(next: int) -> void:
 
 func _pick_ally() -> bool:
 	_ally = null
-	var best := 81.0
+	var best := INF
 	for node in FoeIndex.around(get_tree(), global_position, 9.0):     # (a lone Chanter asked every think: the foes within its 9 m, not all ~370)
 		var e := node as Enemy
 		if e == null or e == self or not e.is_alive() or e.boss or e.role == &"support" or e._shroud_t > 0.5:
 			continue
-		if e._state == IDLE:
+		if e._state == IDLE or e._dist > 12.0 or e.global_position.distance_squared_to(global_position) > 81.0:
 			continue
-		var d2 := e.global_position.distance_squared_to(global_position)
-		if d2 < best:
-			best = d2
+		var need := e._hp_ratio() + 0.08 * e._dist        # the one hurt, or in the thick of it: not whoever stands beside it
+		if need < best:
+			best = need
 			_ally = e
 	return _ally != null
 
@@ -192,14 +192,11 @@ func _start_shroud() -> void:
 
 func _start_slip() -> bool:
 	var away := -_to / maxf(_dist, 0.001)
-	var space := get_world_3d().direct_space_state
 	for k in 5:
-		var dir := away.rotated(Vector3.UP, [0.0, 0.6, -0.6, 1.2, -1.2][k])
-		var p := global_position + dir * 8.0
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p + Vector3.DOWN * 6.0, Layers.WORLD))
-		if hit.is_empty() or LightGrid.is_lit(hit.position) or absf((hit.position as Vector3).y - global_position.y) > 3.0:
+		var spot := _clear_spot(away.rotated(Vector3.UP, [0.0, 0.6, -0.6, 1.2, -1.2][k]), 8.0)
+		if spot == Vector3.INF:
 			continue
-		_slip_to = hit.position
+		_slip_to = spot
 		_act = &"slip"
 		_slip_cd = 7.0
 		_drive = Vector3.ZERO
@@ -240,3 +237,11 @@ func _special_think() -> void:
 				_state_t = 0.2
 		_:
 			_set_state(RECOVER)
+
+
+## The sigil is thrown once its cast is up: from there it falls whatever happens to the Chanter, so the bar ends there too
+## (bound to the raised arms it stayed for another second, and a blow in it read "interrupted" over a disc that still erupted).
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if _state == WINDUP and casting() and cast_elapsed >= cast_time:
+		_finish_cast(false)

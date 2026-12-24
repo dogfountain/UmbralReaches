@@ -288,6 +288,11 @@ static func danger(at: Vector3, life: float, opts := {}) -> MeshInstance3D:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 2.0
+	# what it is and when it lands, for whoever draws the blow arriving (telegraph_glow.gd)
+	mi.add_to_group(&"danger_zone")
+	mi.set_meta(&"lands", Time.get_ticks_msec() + int(life * 1000.0 / maxf(Engine.time_scale, 0.05)))
+	mi.set_meta(&"lane", shape == 1)
+	mi.set_meta(&"half_angle", half)
 	if parent != null and is_instance_valid(parent) and parent.is_inside_tree():
 		parent.add_child(mi)
 	else:

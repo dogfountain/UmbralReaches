@@ -158,11 +158,13 @@ func _run() -> void:
 	var trace := []
 	for i in 61:
 		var p := a.lerp(b, float(i) / 60.0)
+		var ms := Time.get_ticks_msec()
 		await _put(p)
 		await _secs(0.12)
+		var slow := maxf((Time.get_ticks_msec() - ms) / 160.0, 1.0)      # (a machine that takes longer over a step hears more of the ease in it)
 		var g: Dictionary = amb.bed_gain
 		for k: String in g:
-			jump = maxf(jump, absf(float(g[k]) - float(prev.get(k, 0.0))))
+			jump = maxf(jump, absf(float(g[k]) - float(prev.get(k, 0.0))) / slow)
 		prev = g.duplicate()
 		if i % 10 == 0:
 			trace.append("%s %.2f/%.2f" % [amb.scape, float(g.get("crickets", 0.0)), float(g.get("leaves", 0.0))])

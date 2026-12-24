@@ -22,6 +22,7 @@ var _sub_a := 0.0
 var _sub_want := 0.0
 var _card_a := 0.0
 var _card_want := 0.0
+var _words_rate := 0.0                ## at least this fast (1/s): the words of a scene that is over
 var _veil_a := 0.0
 var _veil_to := 0.0
 var _veil_rate := 0.0
@@ -142,13 +143,22 @@ func fade_to(a: float, secs: float, color := Color.BLACK) -> void:
 func subtitle(text: String, who := "") -> void:
 	if _sub == null:
 		return
-	_sub.text = ("%s: %s" % [who, text]) if who != "" else text
 	_sub_want = 1.0 if text != "" else 0.0
+	if text != "":                                    # (none: the last words fade, they are not wiped)
+		_sub.text = ("%s: %s" % [who, text]) if who != "" else text
 
 
 func card(text: String, sub := "") -> void:
-	_card.text = text if sub == "" else "%s\n%s" % [text, sub]
 	_card_want = 1.0 if text != "" else 0.0
+	if text != "":
+		_card.text = text if sub == "" else "%s\n%s" % [text, sub]
+
+
+## The scene is ending: whatever words are up go quickly (a skip's black is drawn under them).
+func hush() -> void:
+	_sub_want = 0.0
+	_card_want = 0.0
+	_words_rate = 5.0
 
 
 ## The skip prompt eased in or out (per second: it was 0.03 a frame, so twice as fast at 120 fps as at 60; CAM-25).
@@ -162,7 +172,7 @@ func _process(delta: float) -> void:
 	_veil_a = move_toward(_veil_a, _veil_to, _veil_rate * delta)
 	_veil.color.a = _veil_a
 	if _sub != null:
-		_sub_a = move_toward(_sub_a, _sub_want, delta * 4.0)
+		_sub_a = move_toward(_sub_a, _sub_want, delta * maxf(4.0, _words_rate))
 		_sub.modulate.a = _sub_a
-	_card_a = move_toward(_card_a, _card_want, delta * 1.2)
+	_card_a = move_toward(_card_a, _card_want, delta * maxf(1.2, _words_rate))
 	_card.modulate.a = _card_a

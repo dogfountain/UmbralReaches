@@ -7,6 +7,7 @@ state back, like the Abbot's face (`../abbot_face/README.md`, docs/PROBLEMS.md B
 | script | what | file it makes |
 |---|---|---|
 | `tw_eyes_fix.py in out` | Thornwarden F-09: the two eye spheres (G_Gear, 252 tris at x +-0.083) pressed in to flat lenses 2 mm proud of the head's tube (half of each stood outside the skull) | vb_thornwarden.glb |
+| `tw_forelegs_fix.py in out` | Thornwarden (23 Dec): the elbows flicked over the shoulders and back in "mend" and "thornstorm"; both clips' forelegs re-solved. Plain and self-contained (no scratchpad): run it on any glb that carries the old clips; it stops if a joint of any clip still jumps on its own. The cause is fixed in `../../aaa/quad_rig.py` for the next bake | vb_thornwarden.glb |
 | `wa_toes_rm.py in out` | Warden F-15/BM9: the gold "comb" at the cone's edge was a foot: the toes and ankle bits (G_Body, 2906 tris, y 0.2-0.25) poking out of the slit | vb_ascended_warden.glb |
 | `wa_gloss.py out.jpg` | Warden F-16: hands/forearms were metal 0.99 / roughness 0.28 (a mirror): roughness floored at 0.47 on their body-atlas texels | ascended_warden_body_orm.jpg |
 | `wa_cone_dither.py out_albedo out_emit` | Warden F-14: luminance noise (sigma 2.2) on the light cone's texels breaks the 8-bit banding rings (only the emission file is installed: the albedo is flat) | ascended_warden_gear_emit.jpg |

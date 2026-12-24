@@ -12,8 +12,13 @@ extends Node
 ## When: every MeshInstance3D and MultiMeshInstance3D that enters the tree is looked at once at the end of its frame (builders set their
 ## materials just after add_child), as FadeGuard does; a material is converted once and shared (the cache is keyed on the material), and a
 ## mesh resource's own surfaces are converted in place (so every instance of a GLB shares one). Left as they are: transparent and
-## additive materials, unshaded ones, billboards, triplanar, detail, refraction, subsurface, rim, clearcoat, anisotropy, height maps,
-## distance and proximity fades, per-vertex shading, and anything already a ShaderMaterial. `--no-cover-mat` leaves everything alone (A/B).
+## additive materials, unshaded ones, billboards, detail, refraction, subsurface, clearcoat, anisotropy, height maps,
+## distance and proximity fades, per-vertex shading, a bed of coals (`can`), and anything already a ShaderMaterial. `--no-cover-mat` leaves
+## everything alone (A/B).
+##
+## WHAT BURNS, OVER THE STORM'S AIR: the haze pass (weather_fx.gd) hazes a flame by the depth of the land behind it. A material whose shader
+## includes wx_haze.gdshaderinc dims itself instead, and is lifted over that pass here (OVER_AIR); the particles' StandardMaterial3D
+## (Vfx's sparks, dust and trails) are remade as a shader that does (`to_through`).
 ## Cost: one extra uniform branch per pixel on a clear night; the cover's reads while a cover lies. Variants made so far are listed by
 ## `shaders()` for the loading cover (stream_warm.gd draws each once). Load by path (no class_name).
 
@@ -25,6 +30,10 @@ static var _shaders := {}                ## variant key -> Shader
 static var _mats := {}                   ## StandardMaterial3D (instance id) -> ShaderMaterial
 static var _mesh_done := {}              ## Mesh (instance id) -> true
 static var _src := ""
+static var _hazed := {}                  ## Shader (instance id) -> it dims itself by the storm's haze
+static var _through := {}                ## render state -> the particle shader for it (to_through)
+const HAZE_INC := "res://core/weather/wx_haze.gdshaderinc"
+const OVER_AIR := 12                     ## added to such a material's render priority: 0 .. 10 come over the air pass (10) in their own order
 static var converted := 0                ## (tests, the report)
 static var skipped := 0
 
@@ -57,7 +66,7 @@ func _scan(n: Node) -> void:
 
 
 func _on_added(n: Node) -> void:
-	if n is MeshInstance3D or n is MultiMeshInstance3D:
+	if n is MeshInstance3D or n is MultiMeshInstance3D or n is GPUParticles3D:
 		_queue.append(weakref(n))
 
 
@@ -73,6 +82,11 @@ func _process(_dt: float) -> void:
 
 ## Give one node's materials the cover.
 static func cover(g: GeometryInstance3D) -> void:
+	_lift(g.material_override)
+	_lift(g.material_overlay)
+	if g is GPUParticles3D:
+		_sparks(g as GPUParticles3D)
+		return
 	if g.has_meta(&"no_cover"):
 		return
 	# a skinned mesh is a person or a beast: the people's cover (snow on the shoulders, wet cloth), never puddles
@@ -90,6 +104,7 @@ static func cover(g: GeometryInstance3D) -> void:
 		var mi := g as MeshInstance3D
 		for s in mi.get_surface_override_material_count():
 			var so := mi.get_surface_override_material(s)
+			_lift(so)
 			if so is StandardMaterial3D:
 				var m2 := to_cover(so as StandardMaterial3D, ch)
 				if m2 != null:
@@ -107,21 +122,129 @@ static func cover_mesh(mesh: Mesh, ch := false) -> void:
 	_mesh_done[id] = true
 	for s in mesh.get_surface_count():
 		var sm := mesh.surface_get_material(s)
+		_lift(sm)
 		if sm is StandardMaterial3D:
 			var m := to_cover(sm as StandardMaterial3D, ch)
 			if m != null:
 				mesh.surface_set_material(s, m)
 
 
+## A material that dims itself by the storm's haze is drawn after the haze.
+static func _lift(m: Material) -> void:
+	var sm := m as ShaderMaterial
+	if sm == null or sm.shader == null or sm.render_priority > 10:
+		return
+	var id := sm.shader.get_instance_id()
+	if not _hazed.has(id):
+		_hazed[id] = sm.shader.code.contains(HAZE_INC)
+	if _hazed[id]:
+		sm.render_priority += OVER_AIR
+
+
+## A particle system's draw materials: lifted, or remade so that they can be.
+static func _sparks(g: GPUParticles3D) -> void:
+	if g.material_override is StandardMaterial3D:
+		var m := to_through(g.material_override as StandardMaterial3D)
+		if m != null:
+			g.material_override = m
+	for i in g.draw_passes:
+		var mesh := g.get_draw_pass_mesh(i)
+		if mesh == null or _mesh_done.has(mesh.get_instance_id()):
+			continue
+		_mesh_done[mesh.get_instance_id()] = true
+		for s in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(s)
+			_lift(sm)
+			if sm is StandardMaterial3D:
+				var m := to_through(sm as StandardMaterial3D)
+				if m != null:
+					mesh.surface_set_material(s, m)
+
+
+## An unlit see-through particle StandardMaterial3D as a shader that dims itself by the storm's haze (cached), or null when it asks for
+## something this does not draw. Its values are copied as they are now: not for a material that is animated.
+static func to_through(m: StandardMaterial3D) -> ShaderMaterial:
+	var id := -m.get_instance_id()                     # (apart from to_cover's keys)
+	if _mats.has(id):
+		return _mats[id]
+	_mats[id] = null
+	if m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or m.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or m.render_priority != 0 or m.next_pass != null:
+		return null
+	if m.blend_mode != BaseMaterial3D.BLEND_MODE_ADD and m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
+		return null
+	if m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED and m.billboard_mode != BaseMaterial3D.BILLBOARD_PARTICLES:
+		return null
+	if m.no_depth_test or m.proximity_fade_enabled or m.grow or m.fixed_size or m.use_point_size or m.refraction_enabled or m.uv1_triplanar or m.detail_enabled or m.vertex_color_is_srgb:
+		return null
+	if m.particles_anim_h_frames > 1 or m.particles_anim_v_frames > 1 or m.uv1_scale != Vector3.ONE or m.uv1_offset != Vector3.ZERO:
+		return null
+	if m.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED and m.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA:
+		return null
+	var key := "%d|%d|%d|%d|%s|%s|%s|%s" % [m.blend_mode, m.cull_mode, m.depth_draw_mode, m.billboard_mode, m.billboard_keep_scale, m.use_particle_trails, m.disable_fog, m.vertex_color_use_as_albedo]
+	if not _through.has(key):
+		var sh := Shader.new()
+		sh.code = _through_code(m)
+		_through[key] = sh
+	var out := ShaderMaterial.new()
+	out.shader = _through[key]
+	out.resource_name = m.resource_name
+	out.render_priority = OVER_AIR
+	out.set_shader_parameter("albedo", m.albedo_color)
+	out.set_shader_parameter("tex", m.albedo_texture)
+	if m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA:
+		out.set_shader_parameter("near", Vector2(m.distance_fade_min_distance, m.distance_fade_max_distance))
+	_mats[id] = out
+	return out
+
+
+static func _through_code(m: StandardMaterial3D) -> String:
+	var modes: Array[String] = ["blend_add" if m.blend_mode == BaseMaterial3D.BLEND_MODE_ADD else "blend_mix", "unshaded", "shadows_disabled",
+		["cull_back", "cull_front", "cull_disabled"][m.cull_mode], ["depth_draw_opaque", "depth_draw_always", "depth_draw_never"][m.depth_draw_mode]]
+	if m.use_particle_trails:
+		modes.append("particle_trails")
+	if m.disable_fog:
+		modes.append("fog_disabled")
+	var v := ""
+	if m.billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES:
+		v = """	float c = cos(INSTANCE_CUSTOM.x), s = sin(INSTANCE_CUSTOM.x);
+	mat4 turned = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3])
+		* mat4(vec4(c, -s, 0.0, 0.0), vec4(s, c, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * turned;
+"""
+		if m.billboard_keep_scale:
+			v += "	VERTEX *= vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));\n"
+	return """shader_type spatial;
+render_mode %s;
+#include "%s"
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec2 near = vec2(-1.0, 0.0);
+void vertex() {
+%s}
+void fragment() {
+	vec4 a = albedo * texture(tex, UV)%s;
+	ALBEDO = a.rgb;
+	ALPHA = a.a * smoothstep(near.x, near.y, length(VERTEX)) * wx_through(VERTEX, INV_VIEW_MATRIX);
+}
+""" % [", ".join(modes), HAZE_INC, v, " * COLOR" if m.vertex_color_use_as_albedo else ""]
+
+
 ## Whether the master shader draws this material as the engine would.
 static func can(m: BaseMaterial3D) -> bool:
+	# a bed of coals (its ember mask is drawn in code: Brazier.ember_mask) is lit and put out through its own material, and holds no snow
+	if m.emission_enabled and m.emission_texture != null and m.emission_texture.resource_path == "":
+		return false
 	if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and m.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+		return false
+	if m.has_meta(&"no_cover"):
 		return false
 	if m.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL or m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
 		return false
 	if m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or m.uv2_triplanar or m.detail_enabled:
 		return false
-	if m.refraction_enabled or m.subsurf_scatter_enabled or m.backlight_enabled or m.rim_enabled or m.clearcoat_enabled:
+	if m.refraction_enabled or m.subsurf_scatter_enabled or m.backlight_enabled or m.clearcoat_enabled:
+		return false
+	if m.rim_enabled and m.rim_texture != null:
 		return false
 	if m.anisotropy_enabled or m.heightmap_enabled or m.grow or m.proximity_fade_enabled or m.no_depth_test or m.use_point_size:
 		return false
@@ -137,8 +260,14 @@ static func can(m: BaseMaterial3D) -> bool:
 
 
 static func _key(m: BaseMaterial3D) -> String:
-	return "%d|%d|%d|%d|%d|%d|%d|%d" % [(2 if m.uv1_world_triplanar else 1) if m.uv1_triplanar else 0, m.cull_mode, 1 if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0, 1 if m.vertex_color_use_as_albedo else 0,
-		1 if m.disable_receive_shadows else 0, 1 if m.specular_mode == BaseMaterial3D.SPECULAR_DISABLED else 0, m.texture_filter, 1 if m.texture_repeat else 0]
+	return "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [1 if _is_cloth(m) else 0, (2 if m.uv1_world_triplanar else 1) if m.uv1_triplanar else 0, m.cull_mode, 1 if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0, 1 if m.vertex_color_use_as_albedo else 0,
+		1 if m.disable_receive_shadows else 0, 1 if m.specular_mode == BaseMaterial3D.SPECULAR_DISABLED else 0, m.texture_filter, 1 if m.texture_repeat else 0, 1 if m.rim_enabled else 0]
+
+
+## The world's one cloth (west_marches_kit.gd's "cloth", by its map: caches and merges carry no meta): its shader lets go of what hangs free
+## (core/world/reactive/cloth_free.gd).
+static func _is_cloth(m: BaseMaterial3D) -> bool:
+	return m.vertex_color_use_as_albedo and m.albedo_texture != null and m.albedo_texture.resource_path.ends_with("r37_cloth_albedo.png")
 
 
 ## The master shader for a render state (made once).
@@ -160,10 +289,14 @@ static func shader_for(m: BaseMaterial3D) -> Shader:
 		code = code.replace("// #define COVER_SCISSOR", "#define COVER_SCISSOR")
 	if m.vertex_color_use_as_albedo:
 		code = code.replace("// #define COVER_VCOL", "#define COVER_VCOL")
+	if m.rim_enabled:
+		code = code.replace("// #define COVER_RIM", "#define COVER_RIM")
 	if m.uv1_triplanar:
 		code = code.replace("// #define COVER_TRI\n", "#define COVER_TRI\n")
 		if m.uv1_world_triplanar:
 			code = code.replace("// #define COVER_TRI_WORLD", "#define COVER_TRI_WORLD")
+	if _is_cloth(m):
+		code = code.replace("// #define COVER_CLOTH", "#define COVER_CLOTH")
 	var sh := Shader.new()
 	sh.code = code
 	_shaders[key] = sh
@@ -208,6 +341,12 @@ static func to_cover(m: StandardMaterial3D, character := false) -> ShaderMateria
 	sm.set_shader_parameter("uv1_blend_sharpness", m.uv1_triplanar_sharpness)
 	sm.set_shader_parameter("alpha_scissor", m.alpha_scissor_threshold)
 	sm.set_shader_parameter("cover_mode", 1 if character else 0)
+	if m.rim_enabled:
+		sm.set_shader_parameter("rim", m.rim)
+		sm.set_shader_parameter("rim_tint", m.rim_tint)
+	if m.roughness_texture != null:
+		sm.set_shader_parameter("rough_min", float(GLOSSY.get(m.roughness_texture.resource_path.get_file(), 0.0)))
+	sm.set_shader_parameter("plain", 1.0 if not character and is_plain(m) else 0.0)
 	# the close-up grain a plaster asks for and how much of its stains' contrast it gives up (cover_master.gdshader): by its meta, and
 	# for the lime daub and the abbey's bone-white render by their maps (they reach here from caches and merges that carry no meta)
 	var tex := m.albedo_texture.resource_path.get_file() if m.albedo_texture != null else ""
@@ -217,6 +356,22 @@ static func to_cover(m: StandardMaterial3D, character := false) -> ShaderMateria
 	_mats[id] = sm
 	converted += 1
 	return sm
+
+
+## Baked prop atlases whose wood and stone came out varnished: they were baked from the photoscans' own roughness (0.45 for weathered
+## timber, a lit studio's; w2_models.gd gives those sets a floor, the bakes had none), so every yard fence, grave, fire ring and heap of
+## litter shone like wet plastic by a fire. Roughness map -> the bottom of the range its roughness is moved into. By file, as the plaster's grain is.
+const GLOSSY := {"easyfences_orm.png": 0.48, "easygraves_orm.png": 0.48, "easyclutter_orm.png": 0.45, "easyfires_orm.png": 0.45, "easyclues_orm.png": 0.45}
+
+
+## A flat colour with no map at all, lit as a surface: hoops and hinges, bronze, rope, net, hide. It takes the master's procedural pits,
+## rust and mottle. Not glass or water (glossy and still), a black void behind an opening, a light part, or the wanderer's own gear.
+static func is_plain(m: StandardMaterial3D) -> bool:
+	if m.albedo_texture != null or m.roughness_texture != null or m.metallic_texture != null or m.emission_enabled or (m.normal_enabled and m.normal_texture != null):
+		return false
+	var c := m.albedo_color
+	var nm := m.resource_name
+	return maxf(c.r, maxf(c.g, c.b)) > 0.03 and m.roughness > 0.3 and not (nm.begins_with("Hero") or nm.begins_with("Staff") or nm.begins_with("WA_") or nm.begins_with("SH_"))
 
 
 static func _ch(c: int) -> Vector4:
@@ -241,6 +396,17 @@ static func warm_materials() -> Array[Material]:
 	shader_for(base)
 	base.uv1_triplanar = false
 	base.uv1_world_triplanar = false
+	# the kit's masonry (OssKit after RealmAssets.material_pass): world-triplanar, anisotropic, tinted, with a lit rim
+	var kit := StandardMaterial3D.new()
+	kit.uv1_triplanar = true
+	kit.uv1_world_triplanar = true
+	kit.vertex_color_use_as_albedo = true
+	kit.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for rim in [false, true]:
+		for cull in [BaseMaterial3D.CULL_BACK, BaseMaterial3D.CULL_DISABLED]:
+			kit.rim_enabled = rim
+			kit.cull_mode = cull
+			shader_for(kit)
 	for cull in [BaseMaterial3D.CULL_BACK, BaseMaterial3D.CULL_DISABLED]:
 		for sc in [false, true]:
 			for vc in [false, true]:
@@ -248,6 +414,11 @@ static func warm_materials() -> Array[Material]:
 				base.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR if sc else BaseMaterial3D.TRANSPARENCY_DISABLED
 				base.vertex_color_use_as_albedo = vc
 				shader_for(base)
+	base.cull_mode = BaseMaterial3D.CULL_DISABLED
+	base.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	base.vertex_color_use_as_albedo = true
+	base.albedo_texture = load("res://art/textures/r37_cloth_albedo.png")
+	shader_for(base)
 	for key: String in _shaders:
 		var sm := ShaderMaterial.new()
 		sm.shader = _shaders[key]
@@ -259,3 +430,4 @@ static func warm_materials() -> Array[Material]:
 static func reset() -> void:
 	_mats.clear()
 	_mesh_done.clear()
+	_hazed.clear()

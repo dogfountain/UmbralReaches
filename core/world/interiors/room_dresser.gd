@@ -10,7 +10,9 @@ extends RefCounted
 ## spec: id, archetype, origin (world: the room's centre on its floor), yaw, half (Vector2: inner half extents x, z), s (scale),
 ##       height (inner ceiling), door_x / door_w, hearth_x (INF when none), taken (Array[Rect2], room frame), lit (bool),
 ##       candles (Callable(world Vector3): a table's candle cluster; optional).
-## Optional: lane (Rect2: replaces the walk in from the door), skip (logical names left out), mount_walls (the walls that may carry hung things).
+## Optional: lane (Rect2: replaces the walk in from the door), skip (logical names left out), mount_walls (the walls that may carry hung things),
+##       mounted (Array[Rect2], room frame: wall spans nothing hung may cover: windows), hearth_top (the hearthstone's height over the floor),
+##       spots (logical name -> [Vector2 room pos, yaw, height over the floor]: one of that thing put exactly there, in place of its rule).
 ## Returns {placed: n, lights: n, kinds: [..]}.
 
 const Props := preload("res://core/world/interiors/room_props.gd")
@@ -20,7 +22,8 @@ const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 const PAD := 0.14                     ## the gap kept round floor pieces (a body's width, near enough)
 const VIS_END := 30.0                 ## a room's props are not drawn beyond this (plus its own size) from the camera
 const MAX_LIGHTS := 3                 ## warm lights a room's dressing may add (the director budgets them further)
-const TRIES := 10
+const TRIES := 24
+const KIN := 2.5                      ## two hung things of one kind keep this far apart (m)
 const FACE := {"back": PI, "front": 0.0, "left": -PI * 0.5, "right": PI * 0.5}    ## the yaw that turns a model's front (-z) into the room
 
 
@@ -28,34 +31,53 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 	var arch := Sets.archetype(String(spec.archetype))
 	if arch.is_empty():
 		return {}
-	var id := String(spec.id)
-	var s := float(spec.get("s", 1.0))
+	var placed := plan(spec, arch)
+	for e: Dictionary in arch.items:
+		if e.get("must", false) and not placed.any(func(c: Dictionary) -> bool: return c.key == e.k):
+			push_warning("RoomDresser: no place for the %s in %s" % [e.k, spec.id])
+	var lit: bool = bool(spec.get("lit", true)) and bool(arch.get("lit", true))
+	return _commit(host, spec, float(spec.get("s", 1.0)), float(spec.get("height", 2.6)), lit, placed)
+
+
+## Where everything goes (no node is made): the pieces in the order they were laid.
+static func plan(spec: Dictionary, arch: Dictionary) -> Array[Dictionary]:
 	var half: Vector2 = spec.half
 	var hx := half.x
 	var hz := half.y
-	var height := float(spec.get("height", 2.6))
 	var door_x := float(spec.get("door_x", 0.0))
 	var door_w := float(spec.get("door_w", 1.4))
 	var hearth_x := float(spec.get("hearth_x", INF))
-	var lit: bool = bool(spec.get("lit", true)) and bool(arch.get("lit", true))
 	var wear := float(arch.get("wear", 0.0))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(id + "|" + String(spec.archetype))
+	rng.seed = hash(String(spec.id) + "|" + String(spec.archetype))
 	var room := Rect2(-hx + 0.03, -hz + 0.03, hx * 2.0 - 0.06, hz * 2.0 - 0.06)
 	var occ: Array[Rect2] = []
 	occ.append(spec.get("lane", Rect2(door_x - door_w * 0.5 - 0.3, 0.0, door_w + 0.6, hz)))      # the walk in from the door
+	occ.append_array(_people(spec))
+	var by_fire := occ.duplicate()                       # what a thing that belongs on the hearth's apron (`apron`) must still keep off
 	if hearth_x != INF:
 		occ.append(Rect2(hearth_x - 1.3, -hz, 2.6, 2.1))                                 # the hearth's apron
 	for r: Rect2 in spec.get("taken", []):
 		occ.append(r)
+		if not r.has_point(Vector2(hearth_x, -hz + 0.4)):                                # (the hearth itself, where the room lists it)
+			by_fire.append(r)
 	var mounted: Array[Rect2] = []
+	mounted.append_array(spec.get("mounted", []))
+	var spots: Dictionary = spec.get("spots", {})
+	for k: String in spots:                               # hand-put things are there first: the rules lay round them
+		var sc := Props.resolve(k)
+		if not sc.is_empty() and not sc.get("flat", false):
+			var r := _rect(Props.aabb(sc), float(spots[k][1]), spots[k][0])
+			occ.append(r)
+			by_fire.append(r)
 	var placed: Array[Dictionary] = []
 	var cloth_pal: Array = arch.get("cloth", [Color.WHITE])
 	var paint_pal: Array = arch.get("paint", [])
 	for e: Dictionary in arch.items:
-		var n := _count(e, rng)
+		var spot: Array = spots.get(e.k, [])
+		var n := 1 if not spot.is_empty() else _count(e, rng)
 		for i in n:
-			if rng.randf() > float(e.get("p", 1.0)):
+			if spot.is_empty() and rng.randf() > float(e.get("p", 1.0)):
 				continue
 			var cat := Props.resolve(String(e.k), rng.randi())
 			if cat.is_empty() or (spec.get("skip", []) as Array).has(String(e.k)):
@@ -64,22 +86,29 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 			var tries := 0
 			while tries < TRIES:
 				tries += 1
-				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed, spec.get("mount_walls", ["back", "left", "right"]))
+				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed, spec.get("mount_walls", ["back", "left", "right"]), tries) if spot.is_empty() \
+					else {"pos": spot[0], "yaw": spot[1], "y": float(cat.get("dy", 0.0)) + float(spot[2]), "rect": _rect(box, float(spot[1]), spot[0]), "tipped": false, "key": String(cat.key)}
 				if c.is_empty():
 					continue
 				var rect: Rect2 = c.rect
 				var is_mount: bool = cat.has("mount") and String(e.get("rule", "")) == "wall"
-				if not room.grow(0.02).encloses(rect) and e.get("rule", "") != "on":
+				var tip: bool = c.tipped
+				c["tall"] = Vector2(c.y, c.y + 0.56) if tip else Vector2(float(c.y) + box.position.y, float(c.y) + box.end.y)     # from and to over the floor
+				if not spot.is_empty():
+					pass
+				elif not room.grow(0.02).encloses(rect) and e.get("rule", "") != "on":
 					continue
-				if e.get("rule", "") == "on":
+				elif e.get("rule", "") == "on":
 					pass                                                        # stands on a piece already placed
 				elif is_mount:
-					if _hits(rect, mounted, 0.05):
+					if _hits(rect, mounted, 0.05) or _meets(c, placed) or _kin_near(c, String(cat.key), placed):
 						continue
-				elif cat.get("flat", false):
-					pass                                                        # a rug lies under everything
-				elif _hits(rect, occ, PAD):
+				elif cat.get("flat", false) or cat.has("hang"):
+					pass                                                        # a rug lies under everything, a chandelier hangs over it
+				elif _hits(rect, by_fire if e.get("apron", false) else occ, PAD) or _meets(c, placed):
 					continue
+				if e.get("apron", false) and spot.is_empty():
+					c.y = float(c.y) + float(spec.get("hearth_top", 0.0))
 				# accepted
 				c["cat"] = cat
 				c["tag"] = String(e.get("tag", ""))
@@ -87,19 +116,42 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 				var painted: bool = bool(cat.get("paint", false)) and not paint_pal.is_empty() and rng.randf() < float(arch.get("paint_p", 0.0))
 				c["timber"] = _wear(paint_pal[rng.randi() % paint_pal.size()] as Color, wear * 0.7) if painted else _wear(Color.WHITE, wear)
 				placed.append(c)
-				if is_mount:
-					mounted.append(rect)
-				elif e.get("rule", "") != "on" and not cat.get("flat", false) and not cat.has("hang"):
+				if not is_mount and e.get("rule", "") != "on" and not cat.get("flat", false) and not cat.has("hang"):
 					occ.append(rect)
+					by_fire.append(rect)
 				break
-	return _commit(host, spec, s, height, lit, placed)
+	return placed
+
+
+## The floor the room's own people stand on and walk between (Weirford's walking network comes indoors: Dorrit warmed herself
+## standing in the guest bed).
+static func _people(spec: Dictionary) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var cast: Variant = load("res://core/life/village/village_cast_west_marches.gd")       # (not preloaded: the cast reaches the towns, which dress rooms)
+	var nodes: Dictionary = cast.nodes()
+	var half: Vector2 = spec.half
+	var room := Rect2(-half, half * 2.0)
+	var to_room := Transform3D(Basis(Vector3.UP, float(spec.yaw)), spec.origin).affine_inverse()
+	var s := float(spec.get("s", 1.0))
+	var inside := {}
+	for id: String in nodes:
+		var l := to_room * Vector3((nodes[id] as Vector2).x, 0.0, (nodes[id] as Vector2).y) / s
+		if room.has_point(Vector2(l.x, l.z)):
+			inside[id] = Vector2(l.x, l.z)
+			out.append(Rect2(l.x - 0.35, l.z - 0.35, 0.7, 0.7))
+	for e: Array in cast.edges():
+		if inside.has(e[0]) and inside.has(e[1]):
+			var a: Vector2 = inside[e[0]]
+			var b: Vector2 = inside[e[1]]
+			var n := ceili(a.distance_to(b) / 0.4)
+			for i in range(1, n):
+				out.append(Rect2(a.lerp(b, float(i) / n) - Vector2(0.2, 0.2), Vector2(0.4, 0.4)))
+	return out
 
 
 ## The floor rect of a model already placed by hand in the room's frame (`xs`: its x stretch): what `taken` is made of.
 static func footprint(file: String, x: float, z: float, yaw: float, xs := 1.0) -> Rect2:
-	var box := Props.aabb({"file": file})
-	box.position.x *= xs
-	box.size.x *= xs
+	var box := Props.aabb({"file": file, "xs": xs})
 	return _rect(box, yaw, Vector2(x, z))
 
 
@@ -116,6 +168,23 @@ static func _hits(r: Rect2, list: Array[Rect2], pad: float) -> bool:
 		if g.intersects(o):
 			return true
 	return false
+
+
+## Does a piece meet one already laid, at a height they share (a cloth nailed up over a barrel does not; one hung down behind it does)?
+static func _meets(c: Dictionary, placed: Array[Dictionary]) -> bool:
+	var g := (c.rect as Rect2).grow(0.05)
+	var t: Vector2 = c.tall
+	for o: Dictionary in placed:
+		if (o.cat as Dictionary).get("flat", false) or (o.cat as Dictionary).has("hang"):
+			continue
+		var u: Vector2 = o.tall
+		if t.x < u.y and u.x < t.y and g.intersects(o.rect as Rect2):
+			return true
+	return false
+
+
+static func _kin_near(c: Dictionary, key: String, placed: Array[Dictionary]) -> bool:
+	return placed.any(func(o: Dictionary) -> bool: return o.key == key and (o.pos as Vector2).distance_to(c.pos) < KIN)
 
 
 ## Cloth and paint dull toward grey-brown and dark as a room is neglected (wear 0..1).
@@ -147,7 +216,7 @@ static func _rect(box: AABB, yaw: float, pos: Vector2, tipped := false) -> Rect2
 
 
 ## One candidate placement for an item by its rule: {pos, yaw, y, rect} or {} when the rule has nowhere to put it.
-static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNumberGenerator, hx: float, hz: float, hearth_x: float, placed: Array[Dictionary], mount_walls: Array) -> Dictionary:
+static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNumberGenerator, hx: float, hz: float, hearth_x: float, placed: Array[Dictionary], mount_walls: Array, tries: int) -> Dictionary:
 	var rule := String(e.get("rule", "scatter"))
 	var tipped: bool = cat.get("tipped", false)
 	var y := float(cat.get("dy", 0.0)) + float(cat.get("mount", 0.0))
@@ -166,7 +235,9 @@ static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNum
 				wall = String(mount_walls[rng.randi() % mount_walls.size()])      # the door's and the windows' walls carry nothing hung
 			yaw = float(FACE[wall]) + (PI if cat.get("plus", false) else 0.0) + float(e.get("yaw", 0.0))
 			var r0 := _rect(box, yaw, Vector2.ZERO, tipped)
-			var f := float(e.get("at", rng.randf()))
+			var f := rng.randf()
+			if e.has("at"):
+				f = float(e.at[(tries - 1) % (e.at as Array).size()]) if e.at is Array else float(e.at)
 			match wall:
 				"back", "front":
 					var lo := -hx + 0.05 - r0.position.x
@@ -177,8 +248,10 @@ static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNum
 					if e.has("x_hearth"):
 						if hearth_x == INF:
 							return {}
-						pos.x = clampf(hearth_x + float(e.x_hearth) - (r0.position.x + r0.end.x) * 0.5, lo, hi)
-					pos.y = (-hz + 0.03 - r0.position.y) if wall == "back" else (hz - 0.03 - r0.end.y)
+						var side := -1.0 if tries % 2 == 0 else 1.0             # that far to one side of the fire, or to the other
+						pos.x = clampf(hearth_x + side * float(e.x_hearth) - (r0.position.x + r0.end.x) * 0.5, lo, hi)
+					var out := float(e.get("out", 0.03))
+					pos.y = (-hz + out - r0.position.y) if wall == "back" else (hz - out - r0.end.y)
 				_:
 					var lo2 := -hz + 0.05 - r0.position.y
 					var hi2 := hz - 0.05 - r0.end.y
@@ -208,14 +281,15 @@ static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNum
 			var hr: Rect2 = host.rect
 			var cr := _rect(box, 0.0, Vector2.ZERO)
 			var side := rng.randi() % 4
-			var gap := 0.3
+			var gap := 0.12
+			var along := (0.25 * hr.size.x if hr.size.x > 1.2 else 0.0) * (1.0 if rng.randf() < 0.5 else -1.0)      # two to a long side
 			match side:                                         # a sitter faces the table: front (-z) toward it
 				0:
 					yaw = 0.0
-					pos = Vector2(hr.get_center().x, hr.end.y + gap + cr.size.y * 0.5)
+					pos = Vector2(hr.get_center().x + along, hr.end.y + gap + cr.size.y * 0.5)
 				1:
 					yaw = PI
-					pos = Vector2(hr.get_center().x, hr.position.y - gap - cr.size.y * 0.5)
+					pos = Vector2(hr.get_center().x + along, hr.position.y - gap - cr.size.y * 0.5)
 				2:
 					yaw = PI * 0.5
 					pos = Vector2(hr.end.x + gap + cr.size.x * 0.5, hr.get_center().y)
@@ -272,7 +346,7 @@ static func _commit(host: Node3D, spec: Dictionary, s: float, height: float, lit
 			lb = lb * Basis(Vector3.RIGHT, PI * 0.5)
 			y += 0.28
 		var world := origin + b * (Vector3(pos.x, y, pos.y) * s)
-		var xf := inv * Transform3D(lb.scaled(Vector3.ONE * s), world)
+		var xf := inv * Transform3D(lb.scaled(Vector3.ONE * s) * Basis.from_scale(Vector3(float(cat.get("xs", 1.0)), 1.0, 1.0)), world)
 		kinds.append(String(c.key))
 		for p: Dictionary in Props.parts(cat):
 			var set_name := String(p.set)

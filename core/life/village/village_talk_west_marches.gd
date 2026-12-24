@@ -91,10 +91,10 @@ const CONV := {
 		"meet": {"say": "You've the look of someone with a head for heights. Good. Mine's gone, and I built half of what you'll see from the tower.", "next": "meet2"},
 		"meet2": {"say": "Tolliver. Engineer to the Marches. I raised the Lines, and a few of the engines on them. The rest of my life's been a long apology to a very large head.", "do": "met:tolliver", "next": "hub"},
 		"hub": {"say_if": [
+			["qp:wf_crown:end,qd:wf_crown,boss:r37_hierarch,!v:tolliver_crown", "It stopped. I heard it stop, from the stall, and sat there. No fight: the boy just let go. There's a lamp in the skull's mouth, lit. I put the rubbings on the fire, and then I went and looked at the lamp. It's the first thing I've done for him.", "v:tolliver_crown"],
+			["qp:wf_crown:silence,qd:wf_crown,boss:r37_hierarch,!v:tolliver_crown", "The horn's quiet. You went in and ended it, and the boy with it, I'd say, though I never saw him. A slate stands in the skull's mouth now. I cut Elias on it myself. It was the least of what I owed.", "v:tolliver_crown"],
 			["boss:r37_hierarch", "Silence. I'd forgotten the shape of it. Thank you. I'd tell you what I owe you, but I'd say it badly, and it'd take until morning."],
-			["qp:wf_crown:end,qd:wf_crown", "It stopped. I heard it stop, from the stall, and sat there. No fight: the boy just let go. There's a lamp in the skull's mouth, lit. I put the rubbings on the fire, and then I went and looked at the lamp. It's the first thing I've done for him."],
-			["qp:wf_crown:silence,qd:wf_crown", "The horn's quiet. You went in and ended it, and the boy with it, I'd say, though I never saw him. A slate stands in the skull's mouth now. I cut the name on it myself. I didn't know it. I cut it anyway."],
-			["qd:wf_crown", "The horn's done. All of it. The Hierarch's voice is where it belongs now: in the stone, saying nothing. You took the last of the First Edict out of it."],
+			["qd:wf_crown", "Still going. I hear it from the stall. You know what the note is now, and Lowe knows whose, and it'll stop when one of you goes back in. I'll sit here and listen for it."],
 			["qat:wf_crown:4", "The skull's open on the far side. The crown stands in the middle of the floor. It talks. It'll talk to you, and then it'll stop you."],
 			["qat:wf_crown:3", "You've looked at where he sat. A stool, and the days. Now it's yours to say. Silence it, and be done: or tell him he can stop. I helped cut the hollow. I'll not tell you which."],
 			["qat:wf_crown:2", "Look at where the boy sat, in the skull's mouth. The stool. The tally. Whatever the Order left him to eat. Then you'll know what the note is."],

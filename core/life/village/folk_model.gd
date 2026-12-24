@@ -34,7 +34,7 @@ const THUMB_FIST := [0.5, 0.6, 0.8]      ## the thumb folds down onto the fist's
 const THUMB_OPEN := [0.55, 0.3, 0.2]    ## ...and lies relaxed by an empty hand
 const HANDLE_R := 0.011                 ## the bar a fist closes round (rig m): the tankard's handle, the keep's wadded cloth (a chunky hand's hook is deep: a thinner bar leaves daylight under the knuckles)
 const BAR_AT := Vector2(0.0, 0.23)     ## ...its axis from the knuckles' middle, in hand lengths out along the fingers and off the palm (searched: every part of every finger on it)
-const CARRY_FAR := 62.0                 ## past this from the camera (m) no body is drawn (their ranges end by 60): its pose is not carried
+const CARRY_FAR := 150.0                ## past this from the camera (m), or past the body's own range if it ends sooner, no pose is carried
 const FOOT_R := 19                       ## CHAIN rows of the feet
 const FOOT_L := 23
 enum { TORSO, PIN, LIDS, ARM_R, ARM_L, LEG }
@@ -54,6 +54,7 @@ const CHAIN := [
 ]
 const NECK := 4
 
+static var _bodies := {}               ## body -> its PackedScene: with nothing holding it, each person of a body read the file again
 static var _mats := {}                 ## "piece|pictures|...|tint|face" -> the piece's material in that colour (_sig)
 static var _maps := {}                 ## body -> {bone, pre, rest}: the chain on that body's skeleton
 static var _stride := {}               ## the walk: {anim, track (per CHAIN row), pos, ref, length, metres}
@@ -90,6 +91,7 @@ var _dr: Array[Vector3] = DIRS          ## the rig's rest directions (its own, w
 
 
 static func release() -> void:
+	_bodies.clear()
 	_mats.clear()
 	_maps.clear()
 	_tools.clear()
@@ -265,7 +267,9 @@ func build(rig: Variant, body: StringName) -> void:
 	var fit: Vector2 = rig.fit
 	transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * fit.x), Vector3(0, fit.y, 0))
 	_rig.add_child(self)
-	var inst := (load(DIR + "folk_%s.gltf" % body) as PackedScene).instantiate() as Node3D
+	if not _bodies.has(body):
+		_bodies[body] = load(DIR + "folk_%s.gltf" % body)
+	var inst := (_bodies[body] as PackedScene).instantiate() as Node3D
 	add_child(inst)
 	_sk = inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for hem: String in ["LeftHem", "RightHem", "LeftHemTop", "RightHemTop"]:          # a seated one's seat and hems lie flat on the bench (aaa_folk.py hem_bones())
@@ -389,7 +393,7 @@ func _dress(cfg: Dictionary, body: StringName, inst: Node3D) -> void:
 		var casts := skin or String(nm).begins_with("Top_") or String(nm).begins_with("Legs_") or String(nm).begins_with("Hood_")
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shown.append(mi)
-	_free = [String(cfg.get("r", "")) == "", String(cfg.get("l", "")) == "" and String(cfg.get("r", "")) != "candle"]
+	_free = _arms_free(cfg)
 
 
 ## One material per look, not per body: the bodies' same piece in the same pictures and colour (teeth, brows, lashes, an eye, a boot,
@@ -433,6 +437,21 @@ func set_range(end: float, margin: float) -> void:
 	for mi in all:
 		mi.visibility_range_end = minf(mi.visibility_range_end, end)
 		mi.visibility_range_end_margin = minf(mi.visibility_range_end_margin, margin)
+
+
+static func _arms_free(cfg: Dictionary) -> Array:
+	return [String(cfg.get("r", "")) == "", String(cfg.get("l", "")) == "" and String(cfg.get("r", "")) != "candle"]
+
+
+## The hands' things as the rig's `cfg` has them now (VillagerRig.take_up).
+func regrip(rig: Variant) -> void:
+	for at in _grip:
+		var held: Node = at.get_node_or_null(^"Tool") if at != null else null
+		if held != null:
+			at.remove_child(held)
+			held.queue_free()
+	_hands(rig)
+	_free = _arms_free(rig.cfg as Dictionary)
 
 
 ## Fingers (a fist round a tool, half curled when empty) and the rig's tools on the body's hands.
@@ -854,9 +873,26 @@ func carry_glow(glow: Node3D, side: int, rest: Transform3D) -> void:
 	glow.transform = _grip_x[side] * rest
 
 
+## The one clip of the folk's library they use, cleaned as aaa_clips.gd cleans a set (that cleaned all 35 and kept them the whole night).
+static func _walk_anim() -> Animation:
+	var ps := load(String(AaaClips.Folk.LIBRARY[&"folk"])) as PackedScene
+	if ps == null:
+		return null
+	var inst := ps.instantiate()
+	var ap := inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var a: Animation = ap.get_animation(&"folk_walk") if ap.has_animation(&"folk_walk") else null
+	if a != null:
+		AaaClips._keep_proportions(a)
+		AaaClips._despike(a)
+		a.loop_mode = Animation.LOOP_LINEAR
+		AaaClips._close_loop(a)
+	inst.free()
+	return a
+
+
 static func _walk_clip() -> Dictionary:
 	if _stride.is_empty():
-		var a: Animation = AaaClips.clips(&"folk").get(&"walk")
+		var a := _walk_anim()
 		if a == null:
 			_stride = {"anim": null}
 			return _stride
@@ -886,8 +922,12 @@ func _carry() -> void:
 	if not _rig.visible:
 		return
 	var cam := _rig.get_viewport().get_camera_3d() if _rig.is_inside_tree() else null
-	if cam != null and cam.global_position.distance_squared_to(_rig.global_position) > CARRY_FAR * CARRY_FAR:
-		return
+	if cam != null:
+		# (the range as it stands: FadeGuard draws the pieces' 60 m out to 72-96)
+		var end := shown[0].visibility_range_end if not shown.is_empty() else 0.0
+		var far := minf(end + shown[0].visibility_range_end_margin + 2.0, CARRY_FAR) if end > 0.0 else CARRY_FAR
+		if cam.global_position.distance_squared_to(_rig.global_position) > far * far:
+			return
 	for b in _g.size():
 		var q := _vsk.get_bone_global_pose(b).basis.get_rotation_quaternion()
 		_g[b] = Quaternion(-q.x, q.y, -q.z, q.w)             # (the body stands turned half round under the rig)
@@ -925,7 +965,7 @@ func _carry() -> void:
 			av = _g[DwarfRig.B_CHEST].slerp(_g[DwarfRig.B_HEAD], 0.5) * _pre[i]
 		else:
 			av = _g[vb] * _pre[i]
-			if toes > 0.0 and (i == FOOT_R or i == FOOT_L):
+			if toes != 0.0 and (i == FOOT_R or i == FOOT_L):
 				av = Quaternion(Vector3.RIGHT, toes) * av          # (a seated dwarf's soles do not reach the floor: the feet point)
 		_av[i] = av
 		var local := ((_av[par] if par >= 0 else _root).inverse() * av).normalized()

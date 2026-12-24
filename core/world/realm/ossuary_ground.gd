@@ -16,6 +16,7 @@ extends RefCounted
 ## `-- --no-oss-ground` leaves it out (A/B).
 
 const P := preload("res://core/world/realm/realm_pois.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
@@ -28,10 +29,10 @@ const Abbey := preload("res://world/areas/ossuary/oss_abbey.gd")
 const LANTERN_C := Vector2(-90.0, 201.5)        ## the Lantern of the Dead (RealmLayout.SLOTS "ossuary")
 const SORT_C := Vector2(-109.0, 220.0)           ## the sorting ground on the pit's west rim (its flattest ground)
 const CROSS_C := Vector2(-107.6, 76.5)           ## the Lych Cross, beside the way's head
-const HOLLOW := Vector2(45.5, 67.5)             ## the walled hollow way: arc length along lych_way (z ~101 .. ~123; the orchard watch's stakes stand clear of it)
+const HOLLOW := Vector2(45.5, 67.5)             ## the walled hollow way: arc length along lych_way (z ~115 .. ~135; the orchard watch's stakes stand clear of it)
 const WALL_D := 2.15                            ## a niche wall's face from the way's centreline
 const STONES := [14.0, 25.0, 36.0]              ## the coffin stones' arc lengths (before the hollow way; the third by the orchard watch)
-const GATE_S := 74.0                            ## the lych gate on lych_way (arc length): the last of it before south_track
+const GATE_BEFORE := 8.0                        ## the lych gate stands this far short of lych_way's end, the crossing with south_track
 const COLD := Color(0.62, 0.8, 1.0)             ## the count-light
 const VIS := 160.0                              ## the kit's small parts end here
 ## A coffin stone's body: its top at the model's (oss_ground.py: the slab's top at y 0.26, its plinth's foot at -0.43).
@@ -73,7 +74,10 @@ static func reserve(root: Node) -> void:
 	# floor under it; its front (the bell's gable, the beam's writing) looks back up the way at the bearers
 	var way0 := LK.path_pts("lych_way")
 	if way0.size() >= 2:
-		var a := LK.along(way0, GATE_S)
+		var length := 0.0
+		for i in way0.size() - 1:
+			length += (way0[i] as Vector2).distance_to(way0[i + 1])
+		var a := LK.along(way0, length - GATE_BEFORE)
 		var gc: Vector2 = a[0]
 		var gd: Vector2 = a[1]
 		var gy := _ground_med(space, gc, 1.6)
@@ -105,9 +109,9 @@ static func reserve(root: Node) -> void:
 	WorldLanes.register_lane("oss_lych_walls", band, WALL_D + 1.4)
 	for q2: Vector2 in band:
 		Flora.tree_clear.append([q2, WALL_D + 2.4])
-	# the sorting ground: a cut pad on the west rim
+	# the sorting ground: a level pad on the west rim, cut and filled (the rim falls some metres across it: only cut, it lay on the slope)
 	var sy := _ground_med(space, SORT_C, 2.0)
-	WorldLanes.register_site("poi_oss_sorting", Rect2(SORT_C - Vector2(4.0, 5.0), Vector2(8.0, 10.0)), sy + 0.05, sy - 0.1)
+	WorldLanes.register_terrace("poi_oss_sorting", SORT_C, 6.0, sy)
 	Flora.tree_clear.append([SORT_C, 7.0])
 	spots["sorting"] = {"at": Vector3(SORT_C.x, sy, SORT_C.y), "yaw": PI * 0.5}
 	print("REALM_POI ossuary ground reserved %s" % [spots.keys()])
@@ -324,7 +328,7 @@ static func _lantern_place(host: Node3D, k: OssKit, rng: RandomNumberGenerator, 
 		var th: float = [1.75, -1.75, PI][i]
 		var c := at + hb * (Vector3(sin(th), 0.0, -cos(th)) * (3.2 * LS + 1.4))
 		c.y = RealmLayout.ground(_space, c.x, c.z)
-		_heap(k, rng, c, 1.1 + 0.25 * float(i % 2), 0.75)
+		_heap(k, rng, _space, c, 1.1 + 0.25 * float(i % 2), 0.75)
 	built.append("lantern")
 
 
@@ -578,10 +582,10 @@ static func _sorting(host: Node3D, k: OssKit, rng: RandomNumberGenerator, space:
 		k.candle_cluster(xf * Vector3(0.95, 0.27, -0.2), 2, 0.1, rng)
 	var c1 := at + b * Vector3(-3.0, 0.0, -2.6)
 	c1.y = RealmLayout.ground(space, c1.x, c1.z)
-	_heap(k, rng, c1, 1.2, 0.85, 1.0)          # skulls
+	_heap(k, rng, space, c1, 1.2, 0.85, 1.0)          # skulls
 	var c2 := at + b * Vector3(2.8, 0.0, -2.8)
 	c2.y = RealmLayout.ground(space, c2.x, c2.z)
-	_heap(k, rng, c2, 1.25, 0.6, 0.0)          # long bones
+	_heap(k, rng, space, c2, 1.25, 0.6, 0.0)          # long bones
 	P._lore(h, "oss_g_sorting", at + b * Vector3(1.4, 0.75, 1.5), at + b * Vector3(1.4, 0.35, 0.6))
 	P._lore(h, "oss_g_rule", at + b * Vector3(-1.4, 0.75, 1.5), at + b * Vector3(-1.4, 0.35, 0.6))
 	_candle_light(h, at + Vector3.UP * 1.4, 0.7, 4.5)
@@ -590,19 +594,18 @@ static func _sorting(host: Node3D, k: OssKit, rng: RandomNumberGenerator, space:
 
 ## A heap of the uncounted at `c` (its ground point): skulls and long bones in a low dome. `skulls` is the share of
 ## skulls (the rest are long bones).
-static func _heap(k: OssKit, rng: RandomNumberGenerator, c: Vector3, r: float, h: float, skulls := 0.55) -> void:
+static func _heap(k: OssKit, rng: RandomNumberGenerator, space: PhysicsDirectSpaceState3D, c: Vector3, r: float, h: float, skulls := 0.55) -> void:
 	var n := int(70.0 * r * r)
-	for i in n:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r
-		var top := h * (1.0 - (d / r) * (d / r))
-		var y := top * rng.randf_range(0.55, 1.0)
-		var p := c + Vector3(cos(a) * d, y, sin(a) * d)
+	for i in n:                                 # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 3:
+			rng.randf()
 		if rng.randf() < skulls:
-			k.skull(p, rng.randf() * TAU, rng.randf_range(0.9, 1.1), rng.randi() % 2, rng.randf_range(-0.6, 0.6))
+			for j in 4:
+				rng.randf()
 		else:
-			var bb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-			k.bone(p, bb, 0 if rng.randf() < 0.7 else 2, false)
+			for j in 3:
+				rng.randf()
+	BoneHeap.lay(k, c, r, h, n * 5 / 4, skulls, func(x: float, z: float) -> float: return RealmLayout.ground(space, x, z))
 	k.collider(c + Vector3.UP * h * 0.3, Vector3(r * 1.5, h * 0.6, r * 1.5))
 	if rng.randf() < 0.7:
 		k.candle_cluster(c + Vector3(0.0, h + 0.02, 0.0), 2 + rng.randi() % 2, 0.1, rng)

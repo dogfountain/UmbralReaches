@@ -8,15 +8,17 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const LeafFall := preload("res://core/weather/leaf_fall.gd")
 const TREE_CELL := 32.0                      ## the lookup grid (m)
 const BURNING := 3                           ## trees burning at once at most
 ## the same burst options the bolts throw (Vfx pools an emitter per colour and options: warmed by the bolts)
-const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": 9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
-const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": 9.5, "spread": 60.0, "damping": 0.3, "additive": false}
-const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": -1.1, "spread": 22.0, "damping": 0.7, "additive": false}
+const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": -9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
+const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": -9.5, "spread": 60.0, "damping": 0.3, "additive": false}
+const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": 1.1, "spread": 22.0, "damping": 0.7, "additive": false}
 const COL_SMOKE := Color(0.16, 0.145, 0.135, 0.55)
 
 var bolts: Node
+var leaves: Node3D                          ## what comes down out of the crowns (leaf_fall.gd)
 var rng := RandomNumberGenerator.new()
 var _tree_grid := {}                        ## Vector2i cell -> PackedInt32Array of RealmFlora.trees indices (built in slices)
 var _tree_i := 0
@@ -27,6 +29,9 @@ func setup(b: Node) -> void:
 	name = "StruckTrees"
 	bolts = b
 	rng.seed = 7151
+	leaves = LeafFall.new()
+	add_child(leaves)
+	leaves.setup(self, LightingQuality.tier())
 
 
 func step(dt: float) -> void:
@@ -54,6 +59,11 @@ func _index() -> void:
 		arr.append(i)
 		_tree_grid[c] = arr
 	_tree_i = end
+
+
+## How many trees the grid holds so far.
+func count() -> int:
+	return _tree_i
 
 
 ## The tallest tree within r of p (an index into RealmFlora.trees), -1 when none.
@@ -100,10 +110,11 @@ func strike(i: int, col: Color) -> void:
 	bolts.strike(base, col, {"fire": true, "crown": top})
 	Vfx.burst(base + Vector3(0, h * 0.55, 0), Color(2.2, 1.4, 0.6), FRAGMENTS)
 	Vfx.burst(base + Vector3(0, h * 0.45, 0), Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
+	leaves.shake(base, 40)
 	if _burning.size() >= BURNING:
 		WxState.set_local(String(_burning[0].key), {})
 		_burning.remove_at(0)
-	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % (bolts.strikes % 4), "light": {}})
+	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % bolts.strikes, "light": {}})
 
 
 func _burn(dt: float) -> void:

@@ -10,8 +10,8 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const SH := preload("res://core/life/wildlife/track.gdshader")
 
-const N := 192
-const SIGNS := 40               ## slots kept for lasting signs
+const SIGNS := 160              ## slots kept for lasting signs: the roosts', the owls' (old Realm, then the Marches) and the dead horses'
+const N := SIGNS + 152
 const SIZE := {0: 0.12, 1: 0.08, 2: 0.15, 3: 0.16, 4: 0.05}
 
 var now := 0.0                  ## the director's clock (s)
@@ -46,7 +46,8 @@ func _init() -> void:
 	set_meta("site_owned", true)
 	add_to_group(Groups.CULL_SKIP)
 	# the prints are scattered over the whole Realm: one box for all of them
-	mm.custom_aabb = AABB(Vector3(-210, -40, -250), Vector3(420, 120, 430))
+	var b := RealmLayout.BOUNDS
+	mm.custom_aabb = AABB(Vector3(b.position.x, -60, b.position.y), Vector3(b.size.x, 200, b.size.y))
 	_rows.resize(N * 16)
 	for i in N:
 		_put(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3(0, -500, 0)), Color(0, -1e6, 1.0, 0))
@@ -55,6 +56,8 @@ func _init() -> void:
 
 ## Lay a print or a sign at p (on the ground under it), facing yaw. life in seconds (INF: lasting).
 func print_at(p: Vector3, yaw: float, kind: int, life := 90.0, on_floor := NAN) -> void:
+	if RL.in_water(p.x, p.z):
+		return
 	var i := 0
 	if life == INF:
 		if signs >= SIGNS:
@@ -69,8 +72,6 @@ func print_at(p: Vector3, yaw: float, kind: int, life := 90.0, on_floor := NAN) 
 			_next = SIGNS
 		laid += 1
 	var y := on_floor if not is_nan(on_floor) else RL.height_at(p.x, p.z)
-	if RL.in_water(p.x, p.z):
-		return
 	# lie on the slope
 	var gx := RL.height_at(p.x + 0.4, p.z) - RL.height_at(p.x - 0.4, p.z)
 	var gz := RL.height_at(p.x, p.z + 0.4) - RL.height_at(p.x, p.z - 0.4)

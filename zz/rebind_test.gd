@@ -31,6 +31,12 @@ func _key(code: Key) -> InputEventKey:
 	return e
 
 
+func _pad(button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	return e
+
+
 func _first_key(action: String) -> int:
 	var ev: InputEvent = InputSetup.first_event(action, "key")
 	return int((ev as InputEventKey).physical_keycode) if ev is InputEventKey else -1
@@ -79,6 +85,18 @@ func _model() -> void:
 	_ok(_first_key("jump") == KEY_SPACE and _first_key("skill_nova") == KEY_Q and _clashes().is_empty(), "jump refused (J is the Journal's) keeps Space, so nova does not take it %s" % [_clashes()])
 	InputSetup.apply_overrides({"sprint": {"key": {"t": "key", "c": int(KEY_B)}}, "slide": {"key": {"t": "key", "c": int(KEY_B)}}})
 	_ok(_first_key("sprint") == KEY_B and _first_key("slide") == KEY_CTRL and _clashes().is_empty(), "two entries asking for one key: the first has it %s" % [_clashes()])
+	InputSetup.reset_bindings()
+	# a rebound slot keeps only what the Controls page shows
+	_ok(InputSetup.rebind("inventory", "key", _key(KEY_B)) == "" and not _bound("inventory", KEY_TAB) and not _bound("inventory", KEY_I), "Character goes to B: neither Tab nor I opens it still")
+	_ok(InputSetup.rebind("skill_nova", "key", _key(KEY_I)) == "", "...and the freed I can be given away")
+	# a pair that ships on one button may have it back
+	_ok(InputSetup.rebind("dodge", "pad", _pad(JOY_BUTTON_PADDLE1)) == "" and InputSetup.rebind("dodge", "pad", _pad(JOY_BUTTON_B)) == "", "dodge goes to a paddle and back to B, the slide's too")
+	# the hold that opens the menus is a button
+	InputSetup.rebind("skill_bolt", "pad", _pad(JOY_BUTTON_PADDLE2))
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	_ok(InputSetup.refusal(InputSetup.LAYER_HOLD, rt) != "", "a freed trigger is refused for the hold")
 	InputSetup.reset_bindings()
 
 

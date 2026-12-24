@@ -25,6 +25,7 @@ OUT = os.path.join(ROOT, "art", "models")
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
 rnd = random.Random(19)
+PLACED = []                      # every stone set, for the collider
 
 L, W, H = 34.0, 15.0, 6.0        # the mound
 DOOR_X = L * 0.5                 # the door at the +X end (the builder turns +X to face the way)
@@ -104,6 +105,7 @@ def mound():
 
 def stone(bm, col, uv, c, size, yaw=0.0, lean=(0.0, 0.0), seed=0, tone=0.72, warp=0.08):
     warp *= 1.9
+    PLACED.append((c, size, yaw, lean))
     tmp = bmesh.new()
     bmesh.ops.create_cube(tmp, size=1.0)
     bmesh.ops.subdivide_edges(tmp, edges=list(tmp.edges), cuts=2, use_grid_fill=True)
@@ -206,25 +208,20 @@ def stones():
     return bm, cx
 
 
-def collision(cx):
-    """Walls you cannot walk through and a floor you can: the mound as boxes left and right of the passage and over it,
-    the passage and chamber open."""
-    bm = bmesh.new()
-    def box(c, s):
+def collision():
+    """The mound as it is drawn (its mouth open) and every standing or lying stone as a box, so passage and chamber stay open.
+    Floor flags and the roof overhead are left out."""
+    bm = mound()
+    for c, size, yaw, lean in PLACED:
+        if size[2] <= 0.2 or c[2] - size[2] * 0.5 > 1.9:
+            continue
+        m = Matrix.Translation(Vector(c)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(lean[0], 4, 'X') @ Matrix.Rotation(lean[1], 4, 'Y')
         tmp = bmesh.new()
         bmesh.ops.create_cube(tmp, size=1.0)
-        mp = {v: bm.verts.new(Vector(c) + Vector((v.co.x * s[0], v.co.y * s[1], v.co.z * s[2]))) for v in tmp.verts}
+        mp = {v: bm.verts.new(m @ Vector((v.co.x * size[0] * 0.92, v.co.y * size[1] * 0.94, v.co.z * size[2]))) for v in tmp.verts}
         for f in tmp.faces:
             bm.faces.new([mp[v] for v in f.verts])
         tmp.free()
-    # the mound's body except a corridor (passage + chamber) along y = 0 at the door end
-    open_x0 = cx - CH_R - 0.6
-    box(((open_x0 - L * 0.5) * 0.5, 0.0, H * 0.4), (open_x0 + L * 0.5, W * 0.9, H * 0.8))
-    for side in (-1, 1):
-        box((0.5 * (open_x0 + DOOR_X), side * (0.5 * (W * 0.45 + PASS_W * 0.5 + 0.4)), H * 0.4), (DOOR_X - open_x0, W * 0.45 - PASS_W * 0.5 - 0.4, H * 0.8))
-    box((0.5 * (open_x0 + DOOR_X), 0.0, PASS_H + 0.3 + (H * 0.8 - PASS_H) * 0.5), (DOOR_X - open_x0, PASS_W + 0.8, H * 0.8 - PASS_H))
-    for side in (-1, 1):
-        box((DOOR_X, side * (PASS_W * 0.5 + 0.4), 1.3), (0.9, 0.8, 3.0))
     return bm
 
 
@@ -314,7 +311,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sbm, cx = stones()
     objs = [mk(mound(), "Mound__daub"), mk(sbm, "Stones__hewn")]
-    co = mk(collision(cx), "Barrow-colonly", False)
+    co = mk(collision(), "Barrow-colonly", False)
     export(objs + [co], os.path.join(OUT, "vista_barrow.glb"))
     print("CHAMBER_X", cx)
     if PREVIEW:

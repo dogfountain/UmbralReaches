@@ -72,8 +72,14 @@ static func badge(key: String, size := 16) -> PanelContainer:
 	return kc
 
 
-## An action button: its name and its key chip on one line, the cost (or what it does) beneath.
-static func action(name: String, key: String, cb: Callable) -> Button:
+## A key's badge; a PlayStation face button is its painted shape ("Triangle" in words is wider than a button's name).
+static func key_mark(word: String) -> Control:
+	return KeyCap.make("button", word, 30.0) if KeyCap.SHAPES.has(word) else badge(word)
+
+
+## An action button: its name and its key chip on one line, the cost (or what it does) beneath. `longest`: the longest name it
+## ever shows, when that is not the first; the button is never narrower than that and its chip, whichever it says now.
+static func action(name: String, key: String, cb: Callable, longest := "") -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_ALL
 	b.custom_minimum_size = Vector2(0, 86)
@@ -91,23 +97,32 @@ static func action(name: String, key: String, cb: Callable) -> Button:
 	b.add_child(col)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 4)
 	col.add_child(top)
 	var nm := label(name, 18, INK, UIType.title())
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(nm)
-	var kc := badge(key)
-	kc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(kc)
+	top.add_child(key_mark(key))
 	var sub := label("", 16, QUIET)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sub)
 	b.set_meta(&"name", nm)
 	b.set_meta(&"sub", sub)
-	b.set_meta(&"key", kc.get_child(0))
+	b.set_meta(&"key", key)
 	b.set_meta(&"keys", [key, String(PAD_KEYS.get(key, key))])
+	b.set_meta(&"longest", longest if longest != "" else name)
+	b.ready.connect(func() -> void: _fit_action(b), CONNECT_ONE_SHOT)      # (in the tree: the chip measures short before it has its theme)
 	return b
+
+
+## Wide enough for its longest name and the chip beside it (a button takes no width from what is laid inside it, so the chip hung
+## off "Take off" onto the next button).
+static func _fit_action(b: Button) -> void:
+	var nm := b.get_meta(&"name") as Label
+	var w := UIType.title().get_string_size(String(b.get_meta(&"longest")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	b.custom_minimum_size.x = ceilf(26.0 + w + 4.0 + (nm.get_parent().get_child(1) as Control).get_combined_minimum_size().x)
 
 
 ## The pad's face for each key chip on the Gear page (gear_panel.gd `_input`): keys U Y R X are Raise, Reforge, Line and Salvage.
@@ -118,7 +133,16 @@ static func set_action(b: Button, name: String, sub: String) -> void:
 	if b.has_meta(&"key"):
 		# the chip names the key on the device in hand, a pad's in its own family's words (30 Nov: Xbox letters on every pad)
 		var k := String((b.get_meta(&"keys") as Array)[1 if Settings.using_pad else 0])
-		(b.get_meta(&"key") as Label).text = KeyCap.pad_text("[%s]" % k).trim_prefix("[").trim_suffix("]") if Settings.using_pad else k
+		if Settings.using_pad:
+			k = KeyCap.pad_text("[%s]" % k).trim_prefix("[").trim_suffix("]")
+		if k != String(b.get_meta(&"key")):
+			var row := (b.get_meta(&"name") as Label).get_parent()
+			var old := row.get_child(1)
+			row.remove_child(old)
+			old.queue_free()
+			row.add_child(key_mark(k))
+			b.set_meta(&"key", k)
+			_fit_action(b)
 	(b.get_meta(&"name") as Label).text = name
 	(b.get_meta(&"sub") as Label).text = sub
 	var disabled := b.disabled

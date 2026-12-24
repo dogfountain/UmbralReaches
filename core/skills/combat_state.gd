@@ -40,9 +40,10 @@ extends Node
 ##   grace); a hard blow (>= HARD_HIT Wounds after the guard) interrupts a cast or a Lance charge and
 ##   locks that slot for LOCKOUT (the player is SHAKEN); a lighter blow pushes the cast back.
 ## - Resonance (builder -> spender): each Rift Bolt that lands (+2 for a Lash) and each staff blow
-##   builds a stack (max 5, 8 s, refreshed). Ember Lance and Umbral Nova spend them all: +10 % damage a
-##   stack, 1.5 Wounds mended a stack, the staff's heat vented, and at 3+ stacks Breath back and a
-##   stronger debuff (Ember Scar x2 / Sundered).
+##   builds a stack (max 5, 8 s, refreshed). Umbral Nova spends them all, an Ember Lance as many as its
+##   charge is worth (a tap one, a full charge all): +6 % damage a stack. A spend of 3 or more also vents
+##   the staff's heat, scars twice, and once it STRIKES a foe mends 1.5 Wounds and gives back 4 Breath a
+##   stack, at most every MEND_CD (a Lance tapped once a second at nothing mended 7 to 12 Wounds a second).
 ## - Debuffs on foes: EMBER SCAR (Lance; a burn that stacks to 3, 6 s), SUNDERED (Nova; +15 % damage
 ##   taken from the wanderer, 6 s).
 ## - Rift Surge (proc, "clearcasting"): a crit (40 %, 3 s internal cooldown) or any parry / perfect
@@ -54,17 +55,19 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Hints := preload("res://ui/hints.gd")
 const RES_MAX := 5
-const RES_PER := 0.10           ## spender damage per Resonance stack spent
+const RES_PER := 0.06           ## spender damage per Resonance stack spent (0.10 with every other multiplier on top felled a great one in 15 s)
+const RES_BIG := 3              ## a spend of this many vents the heat, scars twice, and mends when it strikes
 const RES_MEND := 1.5           ## Wounds mended per stack spent (it pushed Gloom back before the Wounds were split from it)
 const RES_GLOOM := RES_MEND     ## (the old name: zz/combat_r33_test reads it)
-const RES_BREATH := 4.0         ## Breath back per stack spent, at 3+
+const RES_BREATH := 4.0         ## Breath back per stack spent
+const MEND_CD := 3.5            ## seconds between two such mends
 const CRIT_BASE := 0.08
 const CRIT_PER_RES := 0.01
 const CRIT_MULT := 1.6
 const SURGE_ON_CRIT := 0.4
 const SURGE_ICD := 3.0
 const SURGE_LANCE := 1.25
-const NOVA_BURST := 0.35        ## Resonant burst per stack spent (Nova), per foe in the ring
+const NOVA_BURST := 0.35        ## Resonant burst per stack spent (Nova), per foe in the ring, x spell power
 const SUNDER_VULN := 0.15
 const TARGET_KEEP := 52.0       ## a remembered target further than this is forgotten
 
@@ -73,7 +76,7 @@ const DEFS := {
 	&"surge": {"name": "Rift Surge", "kind": &"buff", "max": 1, "dur": 10.0, "icon": &"surge", "color": Color(2.4, 1.6, 0.8)},
 	&"shaken": {"name": "Shaken", "kind": &"debuff", "max": 1, "dur": 1.5, "icon": &"shaken", "color": Color(1.4, 0.4, 0.35)},
 	&"ember_scar": {"name": "Ember Scar", "kind": &"debuff", "max": 3, "dur": 6.0, "icon": &"ember_scar", "color": Color(2.6, 0.9, 0.3),
-		"tick": 1.0, "tick_dmg": 0.25, "school": &"ember"},
+		"tick": 1.0, "tick_dmg": 0.25, "school": &"ember"},      # (x spell power)
 	&"sundered": {"name": "Sundered", "kind": &"debuff", "max": 1, "dur": 6.0, "icon": &"sundered", "color": Color(0.9, 0.6, 1.4)},
 }
 const MARK_DEF := {"name": "Umbral Mark", "kind": &"debuff", "icon": &"mark", "color": Color(1.4, 0.6, 3.0)}
@@ -87,6 +90,8 @@ var procs := 0                  ## tests
 
 var _recs := {}                 ## instance id -> {"node": Node, "st": {id -> rec}}
 var _surge_icd := 0.0
+var _owed := 0                   ## stacks a big spend has still to earn by striking (owe, _pay)
+var _mend_cd := 0.0
 var _scar_said := false          ## the word "scar" shows once a night
 var _target_t := 0.0
 
@@ -146,8 +151,8 @@ func apply(node: Node, id: StringName, stacks := 1, dur := -1.0) -> int:
 	return int(r["stacks"])
 
 
-## Remove status `id`; returns the stacks it had.
-func consume(node: Node, id: StringName) -> int:
+## Take `n` stacks of status `id` (all of them: the default); returns the stacks taken.
+func consume(node: Node, id: StringName, n := 99) -> int:
 	if node == null:
 		return 0
 	var key := node.get_instance_id()
@@ -156,11 +161,16 @@ func consume(node: Node, id: StringName) -> int:
 	var st: Dictionary = _recs[key]["st"]
 	if not st.has(id):
 		return 0
-	var n := int((st[id] as Dictionary)["stacks"])
+	var r: Dictionary = st[id]
+	var held := int(r["stacks"])
+	if n < held:
+		r["stacks"] = held - n
+		Events.status_changed.emit(node, id, held - n, float(r["left"]))
+		return n
 	st.erase(id)
 	if is_instance_valid(node):
 		Events.status_changed.emit(node, id, 0, 0.0)
-	return n
+	return held
 
 
 func has(node: Node, id: StringName) -> bool:
@@ -217,6 +227,7 @@ func clear(node: Node) -> void:
 
 func _physics_process(delta: float) -> void:
 	_surge_icd = maxf(0.0, _surge_icd - delta)
+	_mend_cd = maxf(0.0, _mend_cd - delta)
 	_target_t -= delta
 	if _target_t <= 0.0:
 		_target_t = TickPhase.next(_target_t, 0.5)
@@ -242,7 +253,7 @@ func _physics_process(delta: float) -> void:
 				r["tick"] = float(r["tick"]) - delta
 				if float(r["tick"]) <= 0.0:
 					r["tick"] = float(d["tick"])
-					deal(node, float(d["tick_dmg"]) * float(r["stacks"]), d["school"], null, {"dot": true, "crit": false})     # (a burn tick never crits: L-5)
+					deal(node, float(d["tick_dmg"]) * float(r["stacks"]) * Skill.spell_power(), d["school"], null, {"dot": true, "crit": false})     # (a burn tick never crits: L-5)
 					if not is_instance_valid(node):
 						break
 			if float(r["left"]) <= 0.0:
@@ -285,6 +296,8 @@ func deal(node: Node, dmg: float, school: StringName, from: Node = null, opts :=
 		if after is float:
 			dealt = maxf(0.0, float(before) - float(after))
 	Events.combat_damage.emit(node, dealt, crit, school, at)
+	if _owed > 0 and from is MagicBolt and (from as MagicBolt).heavy and node is Enemy:
+		_pay()                                         # the Lance that spent it has landed
 	var tv: Variant = target
 	if node is Enemy and (node as Enemy).is_alive() and not _target_ok(tv):
 		set_target(node as Node3D)
@@ -316,13 +329,52 @@ func build(n := 1) -> void:
 		apply(player, &"resonance", n)
 
 
+## A spender went off with `stacks` spent: what a big spend gives back (_pay) waits for it to strike a foe. Every throw
+## and Nova calls this, so a miss loses what it owed.
+func owe(spent: int) -> void:
+	_owed = spent if spent >= RES_BIG else 0
+
+
+## The big spend has struck: Wounds mended and Breath back, at most every MEND_CD.
+func _pay() -> void:
+	if _owed <= 0:
+		return
+	var n := float(_owed)
+	var word := "RESONANCE x%d" % _owed
+	_owed = 0
+	if _mend_cd <= 0.0:
+		_mend_cd = MEND_CD
+		var closed := minf(RES_MEND * n, maxf(0.0, float(player.get("wounds"))))
+		var gain := "mends %s" % _num(closed) if closed > 0.0 else ""
+		player.call("mend", RES_MEND * n)
+		var st: Node = player.call("stamina") if player.has_method("stamina") else null
+		if st != null:
+			st.call("refund", RES_BREATH * n)
+			gain += ("  " if gain != "" else "") + "breath %s" % _num(RES_BREATH * n)
+		if gain != "":
+			word += "\n" + gain                          # a line of its own: one long line ran off the screen
+	if not player.is_inside_tree():
+		return
+	# beside the wanderer on the screen's left, small and muted: centred at the shoulder it sat big and pink over the
+	# foe for its whole life (combat V1/warden_s41; 19 Nov, the visual pass)
+	var side := Vector3.ZERO
+	var cam := player.get_viewport().get_camera_3d()
+	if cam != null:
+		side = -cam.global_basis.x * 0.9
+	HitText.pop(player.global_position + Vector3.UP * 1.6 + side, word, Color(0.92, 0.66, 1.55), false)
+
+
+static func _num(v: float) -> String:
+	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+
+
 ## Umbral Nova's spend: a Resonant burst on every foe in the ring (NOVA_BURST a stack, doubled by a
 ## Surge), and Sundered on each. Called by the SkillBook after the Nova went off.
 func nova_burst(radius: float, spent: int, surged: bool) -> int:
 	if player == null or not player.is_inside_tree():
 		return 0
 	var hit := 0
-	var dmg := NOVA_BURST * float(spent) * (2.0 if surged else 1.0) + (1.0 if surged else 0.0)
+	var dmg := (NOVA_BURST * float(spent) * (2.0 if surged else 1.0) + (1.0 if surged else 0.0)) * Skill.spell_power()
 	var r2 := radius * radius
 	var space := Phys.try_space(player)
 	var eye := player.global_position + Vector3.UP * 1.1
@@ -339,6 +391,8 @@ func nova_burst(radius: float, spent: int, surged: bool) -> int:
 		if dmg > 0.0:
 			deal(e, dmg, &"umbral", player)
 		hit += 1
+	if hit > 0:
+		_pay()
 	return hit
 
 

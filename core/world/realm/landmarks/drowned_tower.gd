@@ -42,7 +42,7 @@ const WINDOW_N := Vector3(0.7071, 0.0, 0.7071)
 const LAMP := Vector3(1.56, 22.35, 0.0)
 const CHEST := Vector3(-0.03, 20.85, 1.34)
 const TABLE_PAGE := Vector3(2.71, 21.48, -1.0)
-const STAIR_PAGE := Vector3(-0.34, 10.95, 2.02)
+const STAIR_PAGE := Vector3(2.94, 10.72, 0.72)
 const AMBER := Color(1.0, 0.6, 0.2)
 const SHORE_R := 13.5                  ## where the island's rock meets the water on the south: the steps down it end here, the causeway begins
 
@@ -90,7 +90,21 @@ func _causeway(host: Node3D) -> void:
 	var a := Vector3(LandmarkSites.ISLE.x, RealmLayout.LAKE_Y, LandmarkSites.ISLE.y + SHORE_R)
 	var b := Vector2(LandmarkSites.CAUSEWAY_FROM.x, LandmarkSites.CAUSEWAY_FROM.y)
 	var d := b - Vector2(a.x, a.z)
-	LM.place(host, "drowned_causeway", Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), a), 170.0)
+	var cw := LM.place(host, "drowned_causeway", Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), a), 170.0)
+	var stones := cw.find_child("Causeway__stone", true, false) as MeshInstance3D if cw != null else null
+	if stones == null or stones.mesh == null:
+		return
+	# (24 Dec, the clipping pass: the model's own solid is a box a quarter metre under each stone's crown and half its width, so he sank
+	# to the ankles in the stones, fell through their rims into the lake, and what lay on the first one lay inside it)
+	var body := StaticBody3D.new()
+	body.name = "CausewayStones"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = stones.mesh.create_trimesh_shape()
+	body.add_child(cs)
+	host.add_child(body)
+	body.global_transform = stones.global_transform
 
 
 ## The window's spill on the stones and the water, and the lamp inside.

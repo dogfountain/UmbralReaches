@@ -26,6 +26,11 @@ const DIM := Med.BONE_DIM
 const GILT := Med.GILT
 const PAGE_TITLES := ["THE COUNT", "THE CHRONICLE", "THE BELLS", "THE LONG NIGHT"]
 const MenuZoom := preload("res://ui/menu_zoom.gd")
+const PageGrid := preload("res://ui/page_grid.gd")
+const StickStep := preload("res://ui/stick_step.gd")
+const Acts := preload("res://core/story/acts.gd")
+const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
+const SCROLL := 60                    ## px a press of up or down moves a page longer than the panel
 
 var _open := false
 var _was_captured := false
@@ -33,6 +38,7 @@ var _armed_until := 0
 var _root: Control
 var _left: VBoxContainer
 var _right: VBoxContainer
+var _scroll: ScrollContainer          ## holds the two columns: a long night (vows, a horse, races) is longer than the panel
 var _opened_ms := 0
 var _led_sel := 0                    ## the posting under the cursor on the Long Night page
 var _page := 0                        ## 0 the Count, 1 the Chronicle, 2 the Bells, 3 the Long Night
@@ -55,6 +61,7 @@ func _ready() -> void:
 	layer = 48
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"tally_panel")
+	StickStep.attach(self)
 	_build()
 	_root.visible = false
 
@@ -93,10 +100,15 @@ func _build() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	col.add_child(Med.rule())
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.follow_focus = true
+	col.add_child(_scroll)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 40)
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(cols)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(cols)
 	_left = VBoxContainer.new()
 	_left.add_theme_constant_override("separation", 3)
 	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -119,6 +131,14 @@ func _label(text: String, size: int, color: Color) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## A sentence in a column: wrapped to it (set on one line, it pushed the panel off both sides of the screen).
+func _para(text: String, size: int, color: Color) -> Label:
+	var l := _label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 380.0
 	return l
 
 
@@ -153,6 +173,9 @@ func _fill() -> void:
 	_credits = null
 	Foot.style(_foot_l)
 	_foot_l.text = "%s (%d of %d)     %s" % [Foot.page(), _page + 1, PAGES, Foot.leave("tally", "P")]
+	if _page != 3:                                # (the Long Night's own keys keep the page where it stands)
+		_scroll.scroll_vertical = 0
+		_more_hint()
 	if _page == 1:
 		_fill_chronicle()
 		return
@@ -180,13 +203,16 @@ func _fill() -> void:
 	if great.is_empty():
 		_row(_left, "None has fallen", "")
 	for g in great:
-		_row(_left, Tally.kind_name(String(g)), "fallen")
+		_row(_left, String((Acts.BOSSES.get(String(g), {}) as Dictionary).get("name", Tally.kind_name(String(g)))), "fallen")
 	_left.add_child(Control.new())
 	_head(_right, "THE NIGHT")
 	_row(_right, "Watch", str(Days.current() + 1))
 	_row(_right, "Camps made", str(int(d.get("camps", 0))))
 	_row(_right, "Times hollowed", str(int(d.get("falls", 0))))
-	_row(_right, "Places found", str(int(d.get("places", 0))))
+	var found := RealmLayout.REGIONS.filter(func(r: Dictionary) -> bool: return CodexStore.discovered(String(r.id))).size()
+	_row(_right, "Places found", "%d of %d" % [found, RealmLayout.REGIONS.size()])       # (as the map counts them)
+	var spots: Variant = Travel.system_state("world_discovery").get("sub")
+	_row(_right, "Spots within them", str((spots as Dictionary).size() if spots is Dictionary else 0))
 	_row(_right, "Bells answered", "%d of %d" % [QuestBook.bells(), Chains.BELLS.size()])
 	_row(_right, "Fires burning", str(_lit(Groups.BRAZIER)))
 	_row(_right, "Lamps you lit", str(_lit(&"lamp")))
@@ -220,13 +246,25 @@ func _fill() -> void:
 		_row(_right, "and %d more" % (Tally.total() - names.size()), "")
 
 
+## A page longer than the panel says how to read on (asked once its rows are laid out).
+func _more_hint() -> void:
+	for i in 2:                                   # (a wrapped line knows its height a frame after its width)
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	var bar := _scroll.get_v_scroll_bar()
+	var more := Foot.pick("[Up] [Down] more     ", "[D-pad] more     ")
+	if _open and _page != 3 and bar.max_value > bar.page + 1.0 and not _foot_l.text.begins_with(more):
+		_foot_l.text = more + _foot_l.text
+
+
 ## The eight bells of the Founder: where each hangs, and what has been done (rung where it hangs, carried home, or not yet).
 func _fill_bells() -> void:
 	var got := QuestBook.bells()
 	_head(_left, "THE PEAL")
 	_row(_left, "Bells answered", "%d of %d" % [got, Chains.BELLS.size()])
 	_row(_left, "The door needs", "one")
-	_left.add_child(_label("Every bell after the first takes a hand off the Warden: three in a hundred if rung where it hangs, five if its tongue is carried to the Keg.", 16, DIM))
+	_left.add_child(_para("Every bell after the first takes a hand off the Warden: three in a hundred if rung where it hangs, five if its tongue is carried to the Keg.", 16, DIM))
 	_head(_right, "THE EIGHT")
 	for i in Chains.BELLS.size():
 		var id: String = Chains.BELLS[i]
@@ -240,9 +278,9 @@ func _fill_bells() -> void:
 func _fill_ledger() -> void:
 	_head(_left, "THE LONG LEDGER")
 	if not LongLedger.unlocked():
-		_left.add_child(_label("The ledger is kept at the Keg and opens when the door is shut: when the Ascended Warden has fallen. After that the night does not end. It asks more, and pays.", 17, DIM))
+		_left.add_child(_para("The ledger is kept at the Keg and opens when the door is shut: when the Ascended Warden has fallen. After that the night does not end. It asks more, and pays.", 17, DIM))
 		_head(_right, "TONIGHT'S POSTING")
-		_right.add_child(_label("Nothing is posted. The door is still open.", 17, DIM))
+		_right.add_child(_para("Nothing is posted. The door is still open.", 17, DIM))
 		return
 	var r := LongLedger.rank()
 	var marks := LongLedger.marks()
@@ -254,11 +292,11 @@ func _fill_ledger() -> void:
 		_row(_left, "No rank is left above you", "")
 	_row(_left, "Bounties done", str(int(LongLedger.st().get("done", 0))))
 	_row(_left, "Deeper Nights rung", str(LongLedger.ng()))
-	_left.add_child(_label("Each Deeper Night makes the ledger ask a third more and pay a third more. Each rank pays in ember shards and adds a twentieth to every purse. A camp at a lit fire renews the posting.", 16, DIM))
+	_left.add_child(_para("Each Deeper Night makes the ledger ask a third more and pay a third more. Each rank pays in ember shards and adds a twentieth to every purse. A camp at a lit fire renews the posting.", 16, DIM))
 	_head(_right, "TONIGHT'S POSTING")
 	var list: Array = LongLedger.st().list
 	if list.is_empty():
-		_right.add_child(_label("Nothing is posted yet. It is written within a breath or two.", 17, DIM))
+		_right.add_child(_para("Nothing is posted yet. It is written within a breath or two.", 17, DIM))
 	_led_sel = clampi(_led_sel, 0, maxi(list.size() - 1, 0))
 	for i in list.size():
 		var b: Dictionary = list[i]
@@ -269,7 +307,7 @@ func _fill_ledger() -> void:
 		var rw := LongLedger.reward(b)
 		_right.add_child(Control.new())
 		_head(_right, "THE POSTING")
-		_right.add_child(_label(LongLedger.text_of(b), 18, INK))
+		_right.add_child(_para(LongLedger.text_of(b), 18, INK))
 		var need := int(b.n)
 		var got := mini(LongLedger.progress(b), need)
 		var prog := HBoxContainer.new()                 # (30 Nov, UI-25: a drawn bar, not ASCII "[######----]")
@@ -282,7 +320,7 @@ func _fill_ledger() -> void:
 		prog.add_child(_label("%d of %d" % [got, need], 17, DIM))
 		_right.add_child(prog)
 		var st := "Done and paid." if int(b.s) == 1 else ("Struck from the ledger: you fell. Tomorrow's posting is fresh." if int(b.s) == 2 else "Pays %d grave ash and %d ember shards, %d mark%s." % [rw.x, rw.y, 2 if bool(b.hard) else 1, "s" if bool(b.hard) else ""])
-		_right.add_child(_label(st + ("  Counts only if you do not fall." if String(LongLedger.Data.POOL[String(b.t)][0]) == "clean" and int(b.s) == 0 else ""), 16, DIM))
+		_right.add_child(_para(st + ("  Counts only if you do not fall." if String(LongLedger.Data.POOL[String(b.t)][0]) == "clean" and int(b.s) == 0 else ""), 16, DIM))
 		var how := _label(Foot.pick("[Up] [Down] choose a posting", "[D-pad] choose a posting"), 16, DIM)
 		Foot.style(how)
 		_right.add_child(how)
@@ -310,10 +348,7 @@ func _fill_chronicle() -> void:
 			break
 		var e: Dictionary = list[i]
 		var box := _left if shown < 8 else _right
-		var l := _label("Watch %d.  %s" % [int(e.get("n", 1)), String(e.get("t", ""))], 17, INK)    # (30 Nov, ST-16: the one night is kept in watches, as the credits and the night panel say)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 400.0
-		box.add_child(l)
+		box.add_child(_para("Watch %d.  %s" % [int(e.get("n", 1)), String(e.get("t", ""))], 17, INK))    # (30 Nov, ST-16: the one night is kept in watches, as the credits and the night panel say)
 		shown += 1
 	if list.size() > shown:
 		_row(_right, "and %d earlier lines" % (list.size() - shown), "")
@@ -420,8 +455,11 @@ func open_hosted(page: int) -> void:
 	_armed_until = 0
 	layer = 60                                   # among the hosted pages (59-62), over the screen's dim (58), under its band (63)
 	_dim.visible = false
-	_panel.offset_top = -350.0 + 70.0            # clear of the screen's tab band
-	_panel.offset_bottom = 350.0 + 70.0
+	_panel.custom_minimum_size.y = 0.0           # from under the screen's tab band to its foot, as every page of it
+	_panel.anchor_top = 0.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_top = PageGrid.TOP
+	_panel.offset_bottom = -PageGrid.BOTTOM
 	show_page(page)
 	_root.visible = true
 	MenuZoom.fit(_root)
@@ -439,18 +477,23 @@ func set_hosted(on: bool) -> void:
 	if not on:
 		layer = 48
 		_dim.visible = true
+		_panel.custom_minimum_size.y = 700.0
+		_panel.anchor_top = 0.5
+		_panel.anchor_bottom = 0.5
 		_panel.offset_top = -350.0
 		_panel.offset_bottom = 350.0
 
 
 func _input(event: InputEvent) -> void:
 	if hosted:
-		if _open and _page == 3:
-			_ledger_keys(event)                  # the screen owns the tabs, the pages and the close; the ledger's cursor is ours
+		if _open:
+			_page_keys(event)                    # the screen owns the tabs, the pages and the close; the ledger's cursor and the scroll are ours
 		return
 	if event.is_action_pressed("tally") and not event.is_echo():
 		if _open:
 			close()
+		elif get_tree().paused:
+			return                               # another menu has the night: a key being rebound to it in Settings is heard there
 		else:
 			open()
 		get_viewport().set_input_as_handled()
@@ -467,7 +510,7 @@ func _input(event: InputEvent) -> void:
 		_fill()
 		get_viewport().set_input_as_handled()
 		return
-	if _page == 3 and _ledger_keys(event):
+	if _page_keys(event):
 		return
 	if event is InputEventJoypadButton and event.pressed and ((event as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]):
 		var back := (event as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT]
@@ -482,14 +525,24 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Up / down (W / S, the d-pad) move the Long Night's cursor. True when the event was one of them.
-func _ledger_keys(event: InputEvent) -> bool:
-	if not ((event is InputEventKey and event.pressed and not event.is_echo() and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]) \
+## Up / down (W / S, the d-pad, the stick) scroll the page; on the Long Night they move its cursor. True when the event was one of them.
+func _page_keys(event: InputEvent) -> bool:
+	if event is InputEventAction and event.is_pressed() and event.action in [&"ui_up", &"ui_down"]:      # (the left stick's step, ui/stick_step.gd)
+		_turn(event.action == &"ui_up")
+		return true
+	if not ((event is InputEventKey and event.pressed and (_page != 3 or not event.is_echo()) and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]) \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN])):
 		return false
 	var up := (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_W]) or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_DPAD_UP)
+	_turn(up)
+	get_viewport().set_input_as_handled()
+	return true
+
+
+func _turn(up: bool) -> void:
+	if _page != 3:
+		_scroll.scroll_vertical += -SCROLL if up else SCROLL
+		return
 	_led_sel = maxi(0, _led_sel + (-1 if up else 1))
 	UiSound.play(self, "move")
 	_fill()
-	get_viewport().set_input_as_handled()
-	return true

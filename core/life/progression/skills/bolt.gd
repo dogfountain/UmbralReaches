@@ -4,7 +4,7 @@ extends SkillBolt
 ##   I   Keen: faster, wider, and bolts bend toward a foe near the aim (MagicBolt.seek); a hotter
 ##       streak and a thin whistle over the shot.
 ##   II  Deep Marks: the Lash leaves 3 Marks, bursts wider, and its rune drags foes in to the burst.
-##   III Through: ordinary bolts pass through bodies (the Lash still bursts).
+##   III Through: ordinary bolts burst on a body and fly on through it (MagicBolt._pass; the Lash still bursts for good).
 ## Oath of the Lash: the Lash comes every 2nd bolt. Rift Step II (Slip) and a riposte make the
 ## next bolt a Lash (combos SLIP LASH / RIPOSTE LASH). The staff core (Prism, Lodestar, Cinder,
 ## Rime) rides along on every bolt.
@@ -44,13 +44,10 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var r := int(DB.get_mod("bolt", 0))
 	var power := float(DB.get_mod("power", 1.0))
 	var now := _clock(book)
-	_chain = _chain + 1 if now - _last <= CHAIN_WINDOW else 1
-	_last = now
-	var riposte := p.consume_riposte()
+	var n := _chain + 1 if now - _last <= CHAIN_WINDOW else 1
+	var riposte := p._riposte_ready
 	var slip := not riposte and _slip(p)
-	if slip:
-		p.remove_meta(&"slip_lash_until")
-	var lash := riposte or slip or _chain % _every() == 0
+	var lash := riposte or slip or n % _every() == 0
 	var cfg: Dictionary = (LASH if lash else SHOT).duplicate()
 	if r >= 1:
 		cfg.speed = float(cfg.speed) * 1.2
@@ -67,7 +64,13 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		cfg["thorn"] = thorn
 	var b := p.fire_bolt(cfg)
 	if b == null:
-		return false
+		return false                              # no bolt to be had: the riposte, the slip and the chain wait for the next press
+	_chain = n
+	_last = now
+	if riposte:
+		p.consume_riposte()
+	elif slip:
+		p.remove_meta(&"slip_lash_until")
 	if r >= 3 and not lash:
 		b.pierce = true          # set after arming: keeps the violet core (arm_with would whiten it)
 	if r >= 1:

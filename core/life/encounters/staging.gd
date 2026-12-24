@@ -16,8 +16,12 @@ extends Node
 ## Load by path (no class_name).
 
 const BUILD_R := 170.0                 ## the builder looks this far for what to build
-const ROOM_MS := 10.0                  ## a build goes on a frame whose last frame took less than this
+const ROOM_MS := 10.0                  ## a build goes on a frame whose last frame took less than this,
+const ROOM_K := 1.2                    ## or no longer than this many of the last second's usual frames: 60 Hz, a frame cap or a
+                                       ## 4K view is 16 ms or more every frame, and nothing was ever built ahead there
+const SLOW_MS := 45.0                  ## (never after a frame slower than this: that was a hitch, whatever the average)
 const GAP := 4                         ## and at least this many frames after the last build
+const SEEN_R := 120.0                  ## m: a body at rest is drawn to ~112, so nothing is stopped or taken away nearer than this in mid-hunt
 const STAGED := &"staged"
 const HIDDEN := &"stage_hide"          ## a child shown only while its foe has risen (a rare's shimmer and motes)
 const LAYER := &"stage_layer"          ## the collision layer a waiting foe had (it has none while it waits)
@@ -47,12 +51,17 @@ static func claim(n: Node) -> bool:
 	if OFF:
 		return false
 	var f := Engine.get_process_frames()
-	if f - _built_at < GAP or n.get_process_delta_time() * 1000.0 > ROOM_MS:
+	if f - _built_at < GAP or n.get_process_delta_time() * 1000.0 > room_ms():
 		return false
 	if n.get_tree().get_first_node_in_group(&"loading_screen") != null:
 		return false                         # nothing built under the cover (the load is as before)
 	_built_at = f
 	return true
+
+
+## How long the last frame may have taken for this one to have room: the display's or the cap's own interval and a little.
+static func room_ms() -> float:
+	return clampf(ROOM_K * 1000.0 / maxf(Engine.get_frames_per_second(), 1.0), ROOM_MS, SLOW_MS)
 
 
 ## Waiting: asleep, hidden, no collision, out of the foes' group.
@@ -136,6 +145,23 @@ static func stand_down(group: Array) -> bool:
 	for m: Variant in group:
 		stage(m as Enemy)
 	return true
+
+
+## Hunting, or on its way home, where it can be seen: its owner lets it finish. (Put to sleep or taken away by distance alone it froze in
+## mid-stride, or went out like a lamp, in plain view.)
+static func finishing(e: Enemy, d: float) -> bool:
+	return d < SEEN_R and e.process_mode != Node.PROCESS_MODE_DISABLED and e.unsettled()
+
+
+## Awake inside its sleep range, asleep past it (`d`: how far the wanderer is), as the camps' foes are (EnemySpawner).
+static func tend(e: Enemy, d: float) -> void:
+	if d <= e.sleep_range:
+		e.wake()
+	elif e.unsettled():
+		if not finishing(e, d):
+			e.rest_at_home()
+	else:
+		e.sleep()
 
 
 static func _extras(e: Enemy, on: bool) -> void:

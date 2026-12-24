@@ -43,6 +43,7 @@ const VIEWS := [
 ## r28 additions to the combat set (by path: no class_name). Missing files are skipped.
 const MORE_KIN := ["res://core/enemy/bulwark.gd", "res://core/enemy/chanter.gd", "res://core/enemy/burrower.gd", "res://core/enemy/mite.gd",
 	"res://core/enemy/gaunt.gd", "res://core/enemy/quiller.gd", "res://core/enemy/pilgrim.gd", "res://core/enemy/tollman.gd",
+	"res://core/enemy/brood_mother.gd",      # (a guardian's body, no camp's: her first rise beside a boss's arena was a 20 ms frame)
 	"res://core/enemy/cinder_caster.gd"]
 ## The great ones: their own materials (boss_pbr) and parts, shown once so a pull compiles nothing.
 const PanelWarm := preload("res://ui/panel_warm.gd")
@@ -98,6 +99,7 @@ var _cam: Camera3D
 var _view := 0
 var _dir := 0
 var _frame := 0
+var _scoped_all := false            ## the scenery built in the steady phase is marked for the pause too
 var _cine_warm := false             ## the cutscene system's one-time warm (core/cine/cine_warm.gd) has run
 var _warm_nodes: Array[Node] = []
 var _warm_bolts: Array[Node] = []
@@ -309,7 +311,7 @@ func _process(delta: float) -> void:
 			_target = 0.98
 			var swept := _sweep_step()
 			# (9 Dec: the sweep had no cap, so one that never finished held the cover for good; 120 s, and the steady phase clears it)
-			if ((_pw == null or _pw.done or _phase_t > 20.0) and swept) or _phase_t > 120.0:
+			if ((_pw == null or _pw.done or _phase_t > 20.0) and swept) or _phase_t > 120.0:      # (panels still opening: the steady phase waits on)
 				_next("steady")
 		"steady":
 			_stage.text = "Almost there"
@@ -322,13 +324,18 @@ func _process(delta: float) -> void:
 				_paces.remove_at(0)
 			var pace := _median(_paces)
 			var lw := get_tree().get_first_node_in_group(&"lava_works") as LavaWorks
-			var busy := (lw != null and lw.mapping > 0) or (not zone.has_meta("post_done") and _phase_t < 25.0)
+			# (the townsfolk are stood up one a tick from the build's end, a body each: on a slow machine the rest came up in play)
+			var folk: Variant = get_tree().get_first_node_in_group(&"folk_stage")
+			var busy: bool = (lw != null and lw.mapping > 0) or ((not zone.has_meta("post_done") or (_pw != null and not _pw.done) or (folk != null and not folk.all_up())) and _phase_t < 25.0)
 			# the far wayside is built here, behind the cover, once the post-build pass is done (W24, 30 Nov: pumped from the
 			# lift it was the first 13 s of play at 60-140 ms frames); held to STREAM_CAP_S, what is left goes on in play
 			var rs := RealmStream.of(zone)
 			if rs != null and zone.has_meta("post_done"):
 				rs.start_pumping()
 			var streaming := rs != null and rs.pending() > 0 and _phase_t < STREAM_CAP_S
+			if not _scoped_all and rs != null and zone.has_meta("post_done") and rs.pending() == 0:
+				_scoped_all = true
+				PauseScope.mark(zone)         # the far wayside was not there for the first marking: every window opened walked it
 			_steady = _steady + 1 if not busy and not streaming and _paces.size() >= 10 and delta < maxf(pace * 1.35, 0.012) and delta < 0.05 else 0
 			# (while the post-build pass or the lava's map is still at work the cover holds to 25 s: at 12 s whatever, it
 			# lifted on a world still busy, and the wait for "post_done" above could never run its 25 s)

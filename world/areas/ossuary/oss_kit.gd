@@ -24,7 +24,7 @@ var rejected := 0
 ## The Ossuary's own walkways, in its own (local) coordinates: [name, [Vector3(x, floor y, z) ...], half width].
 ## Floor clutter (candles, bones) is kept off them by any kit with `always_lanes`.
 const FIXED_LANES := [
-	["oss_bridge", [Vector3(-9.0, 12.6, -34), Vector3(19.6, 12.6, -34), Vector3(20.2, 12.6, -36.6), Vector3(23, 12.6, -36.6), Vector3(23, 12.6, -39.5)], 0.8],
+	["oss_bridge", [Vector3(-9.0, 12.6, -34), Vector3(20.0, 12.6, -34), Vector3(23, 12.6, -35.6), Vector3(23, 12.6, -39.5)], 0.8],
 	["oss_stair1", [Vector3(23, 12.6, -39.5), Vector3(23, 8.4, -49.5), Vector3(23, 8.4, -52.5)], 1.0],
 	["oss_gallery", [Vector3(23, 8.4, -52.5), Vector3(20, 8.4, -58), Vector3(20, 8.4, -65.5), Vector3(21, 8.4, -67.5)], 0.8],
 	["oss_stair2", [Vector3(21, 8.4, -68.5), Vector3(21, 4.2, -78), Vector3(21, 4.2, -81.5)], 0.9],
@@ -301,7 +301,8 @@ static func _inset(c: Vector3, h: Vector3) -> float:
 	return 0.0006 + 0.0012 * r + 0.0008 * log(1.0 + maxf(h.x, maxf(h.y, h.z)) * 4.0)
 
 
-var candle_lights := true   ## commit() puts a small warm light at each cluster of candles (a few metres apart, at most 28), so a crypt's candles light the stone round them
+var candle_lights := true   ## commit() puts a small warm light at each cluster of candles (a few metres apart, at most CANDLE_LIGHTS), so a crypt's candles light the stone round them
+const CANDLE_LIGHTS := 28
 var _cluster_pts: Array[Vector3] = []
 const FLOOR_LIFT := 0.022         ## floor slabs stand this much proud of the masonry they sit on (no coplanar tops). 22 Nov: was 0.015;
                                   ## box()'s face inset (to 4 mm) and GroundedKit's grow (to 9 mm) could bring the two within 12 mm again
@@ -489,6 +490,10 @@ func arch_panel(key: String, c: Vector3, along: Vector3, w: float, spring: float
 		if down.y > 0.0:
 			down = -down
 		quad(key, p.call(a.x, ya, -1.0), p.call(b.x, yb, -1.0), p.call(b.x, yb, 1.0), p.call(a.x, ya, 1.0), down)
+	# a panel without jambs ends flush on the wall beside it, whose eased arris left a slit into the hollow spandrel: its ends are closed
+	if jamb <= 0.0:
+		for s: float in [-half, half]:
+			quad(key, p.call(s, spring, -1.0), p.call(s, spring, 1.0), p.call(s, top_y, 1.0), p.call(s, top_y, -1.0), along * s, false)
 	# top cap
 	quad(key, p.call(-half, top_y, -1.0), p.call(half, top_y, -1.0), p.call(half, top_y, 1.0), p.call(-half, top_y, 1.0), Vector3.UP)
 	if ring_key != "":
@@ -543,6 +548,119 @@ func stairs(key: String, lo: Vector3, hi: Vector3, width: float, steps: int, bas
 	var rb := Basis(side, u, f)
 	col_box((lo2 + hi2) * 0.5 - u * 0.15, Vector3(width, 0.3, (hi2 - lo2).length()), rb)
 	col_box(hi - back * 0.5 + Vector3.DOWN * 0.15, Vector3(width, 0.3, tread * 0.5 + 0.04), bas)
+	# the treads are drawn as one mass down to their base: its two cheeks and its head are solid from there to the ramp (a body and
+	# the camera walked into the masonry under the high end). Not for a flight whose look is a model's (visual off).
+	if visual:
+		var foot := (lo.y - 0.5) if is_nan(base_y) else base_y
+		var a := lo2 - u * 0.3
+		var b := hi2 - u * 0.3
+		var e := hi + Vector3.DOWN * 0.3
+		for s: Vector3 in [side * (width * 0.5), side * (-width * 0.5)]:
+			_wall_col(a + s, b + s, foot)
+			_wall_col(b + s, e + s, foot)
+		_wall_col(e - side * (width * 0.5), e + side * (width * 0.5), foot)
+
+
+## Collision only: the upright face under the line a -> b down to `foot`.
+func _wall_col(a: Vector3, b: Vector3, foot: float) -> void:
+	var a0 := Vector3(a.x, minf(foot, a.y), a.z)
+	var b0 := Vector3(b.x, minf(foot, b.y), b.z)
+	_quad_col([a, b, b0, a, b0, a0])
+
+
+## Worn flags (DungeonKit's FloorFlag) are the floor's look: a slab drawn at the same height hid every one of them. The slab under
+## them keeps its solid at the floor's height and is drawn FLAG_BED lower, under the flags' deepest wear (at 0.045 it lay 3 mm from the
+## bottom of their joints and flickered through them: 215 m2 of the Lower Count, measured 24 Dec).
+const FLAG_BED := 0.135
+const FLAG_TOP := 0.058                   ## the tile's top over its own origin
+
+
+## A floor slab for flags to lie on (min corner to max corner, its top at hi.y).
+func flag_bed(lo: Vector3, hi: Vector3) -> void:
+	var was := visual
+	visual = false
+	block("stone", lo, hi)                # (not "floor": that key is lifted)
+	visual = was
+	block("floor", lo, Vector3(hi.x, hi.y - FLAG_BED - FLOOR_LIFT, hi.z), false)
+
+
+## One quad of a round floor's top, likewise.
+func flag_bed_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var was := visual
+	visual = false
+	quad("floor", a, b, c, d, Vector3.UP)
+	visual = was
+	var dn := Vector3.DOWN * FLAG_BED
+	quad("floor", a + dn, b + dn, c + dn, d + dn, Vector3.UP, false)
+
+
+## Worn flags over a round floor about `c`: the ring r0 .. r1, or the sector a0 .. a1 of it (rad, under a half turn). `tile` is the
+## FloorFlag (2 m square). A tile that crosses the edge is cut to it (its vertices outside are drawn in onto the edge), so the
+## stones end exactly where the floor does: a flag over a fallen sector's hole would be a step that is not there.
+func pave(tile: ArrayMesh, c: Vector3, r0: float, r1: float, a0 := 0.0, a1 := TAU) -> void:
+	if tile == null:
+		return
+	var d0 := Vector2(cos(a0), sin(a0))
+	var d1 := Vector2(cos(a1), sin(a1))
+	var whole := a1 - a0 > TAU - 0.01
+	var src: Array = CpuMesh.of(tile).surface_get_arrays(0)
+	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var cut: Array = []                       # the crossing tiles' vertices, floor-local
+	var n := ceili(r1 * 0.5)
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			var o := Vector2(i, j) * 2.0
+			var inside := 0
+			for q in 9:
+				var p := o + Vector2(q % 3 - 1, q / 3 - 1)
+				if p.distance_squared_to(_onto_floor(p, r0, r1, d0, d1, whole)) < 1e-6:
+					inside += 1
+			if inside == 9:
+				append_mesh("floor", tile, Transform3D(Basis.IDENTITY, c + Vector3(o.x, -FLAG_TOP, o.y)))
+			elif inside > 0:
+				var vs := sv.duplicate()
+				for q in vs.size():
+					var e := _onto_floor(Vector2(vs[q].x, vs[q].z) + o, r0, r1, d0, d1, whole)
+					vs[q] = Vector3(e.x, vs[q].y, e.y)
+				cut.append(vs)
+	if cut.is_empty():
+		return
+	var arrays := src.duplicate()
+	var verts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var si: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	for vs: PackedVector3Array in cut:
+		var base := verts.size()
+		verts.append_array(vs)
+		for q in si:
+			idx.append(base + q)
+	for ch in Mesh.ARRAY_MAX:
+		if src[ch] == null or ch == Mesh.ARRAY_VERTEX or ch == Mesh.ARRAY_INDEX:
+			continue
+		var all: Variant = src[ch].duplicate()
+		for q in cut.size() - 1:
+			all.append_array(src[ch])
+		arrays[ch] = all
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	append_mesh("floor", m, Transform3D(Basis.IDENTITY, c + Vector3.DOWN * FLAG_TOP))
+
+
+## The point of pave()'s floor nearest `p` (p itself when it lies on the floor).
+static func _onto_floor(p: Vector2, r0: float, r1: float, d0: Vector2, d1: Vector2, whole: bool) -> Vector2:
+	if not whole:
+		if d0.cross(p) < 0.0:
+			p = d0 * maxf(p.dot(d0), 0.0)
+		elif d1.cross(p) > 0.0:
+			p = d1 * maxf(p.dot(d1), 0.0)
+	var r := p.length()
+	if r > r1:
+		return p * (r1 / r)
+	if r < r0:
+		return p * (r0 / r) if r > 0.001 else d0 * r0
+	return p
 
 
 ## A collision box only: no solid for the clutter's checks, nothing drawn (the stairs' ramps; the Pilgrims' Bridge's walk, 30 Nov: was _ramp_faces).
@@ -711,6 +829,11 @@ func candelabrum(at: Vector3, h: float, rng: RandomNumberGenerator) -> void:
 		(candles[0 if o == Vector3.ZERO else 1] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), cup + Vector3.UP * 0.02))
 
 
+## The yaw that turns a skull's face to `dir` (the model looks down its own -z).
+static func facing(dir: Vector3) -> float:
+	return atan2(-dir.x, -dir.z)
+
+
 func skull(at: Vector3, yaw: float, s := 1.0, jaw := -1, tilt := 0.0) -> void:
 	if blocked(at + Vector3.UP * 0.08):
 		rejected += 1
@@ -778,7 +901,7 @@ static func candle_mesh(v: int) -> ArrayMesh:
 static func puddle_mesh() -> ArrayMesh:
 	if _puddle == null:
 		var cm := CreatureMesh.new(97)
-		cm.blob(Vector3(0, 0.0, 0), Vector3(1.0, 0.01, 1.0), Basis.IDENTITY, Color(0.62, 0.56, 0.45), 0.0, 0.35, 0.0, 3, 14)
+		cm.blob(Vector3(0, 0.0, 0), Vector3(1.0, 0.032, 1.0), Basis.IDENTITY, Color(0.62, 0.56, 0.45), 0.0, 0.35, 0.0, 3, 14)
 		_puddle = cm.commit()
 	return _puddle
 
@@ -961,20 +1084,15 @@ func _debris() -> void:
 		made += 1
 
 
-## One unshadowed warm light per few clustered candles (fade past 14 m): the wax lights the walls and the floor round it.
+## One unshadowed warm light per few clustered candles (fade past 14 m): the wax lights the walls and the floor round it. A kit
+## with more clusters than lights spaces them wider over all of it: taken in build order they ran out before the last rooms.
 func _light_clusters(parent: Node3D) -> void:
-	var kept: Array[Vector3] = []
-	for p: Vector3 in _cluster_pts:
-		if kept.size() >= 28:
-			break
-		var near := false
-		for q: Vector3 in kept:
-			if q.distance_squared_to(p) < 5.0:
-				near = true
-				break
-		if near:
-			continue
-		kept.append(p)
+	var apart := 5.0                          # m squared
+	var kept := _apart(_cluster_pts, apart)
+	while kept.size() > CANDLE_LIGHTS:
+		apart *= 1.2
+		kept = _apart(_cluster_pts, apart)
+	for p: Vector3 in kept:
 		var l := OmniLight3D.new()
 		l.name = "CandleLight"
 		l.light_color = Color(1.0, 0.72, 0.38)
@@ -992,3 +1110,12 @@ func _light_clusters(parent: Node3D) -> void:
 		parent.add_child(l)
 		l.position = p
 		Interiors.Flicker.auto(l)                # a candle's light shivers
+
+
+## The points that stand at least sqrt(`d2`) from every one kept before them.
+static func _apart(pts: Array[Vector3], d2: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for p in pts:
+		if not out.any(func(q: Vector3) -> bool: return q.distance_squared_to(p) < d2):
+			out.append(p)
+	return out

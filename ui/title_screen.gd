@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## The title screen: shown on a real launch, before the world is built. Built in code (no scene).
 ##   Continue    (if a save exists)  -> the save slots that hold one; one tap if only one does
-##   New Game                         -> a slot; an occupied slot asks twice before it is wiped
+##   New Game                         -> a slot (the first empty one has the focus); an occupied slot asks twice before it is
+##                                       wiped, and its old save is kept beside the new one as savegame.cfg.erased
 ##   Settings                         -> the settings menu (its own instance)
 ##   Quit
 ## The slot list deletes a slot too (two presses, named: UI-16), and a first launch opens on the brightness card (ui/calibrate.gd,
@@ -21,6 +22,7 @@ const MenuZoom := preload("res://ui/menu_zoom.gd")
 const Calibrate := preload("res://ui/calibrate.gd")
 const SaveDir := preload("res://core/util/save_dir.gd")
 const MusicBank := preload("res://core/audio/music_bank.gd")
+const ARM_GAP := 700                       ## ms: a press this soon after the one that armed a wipe or a delete is a double-click, not an answer
 ## Launch flags that mean "a harness is running this": the title would only stand in its way.
 const SKIP_FLAGS := ["--bench", "--perf-baseline", "--test-shade", "--walk-rec",
 	"--save-dir", "--fresh", "--no-title", "--loading", "--dev-start"]
@@ -33,6 +35,8 @@ var _settings: CanvasLayer
 var _mode := ""                   ## "continue" or "new" while the slot list is up
 var _armed := -1                  ## the occupied slot a New Game is waiting to wipe
 var _del_armed := -1              ## the slot a Delete is waiting to remove (the second press removes it)
+var _armed_ms := 0                ## when either was armed
+var _card: Control                ## the brightness card while it is up (it stands in a layer of its own)
 var _sums := {}                   ## slot -> Travel.slot_summary, read once per visit (each read parses the whole save file)
 var _center: Control
 var _buttons: Array[Button] = []
@@ -46,7 +50,7 @@ const MUSIC_DB := 10.0
 
 ## Should this launch open on the title screen?
 static func wanted() -> bool:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or "--boot-only" in OS.get_cmdline_user_args():      # (a release build too: tools/deploy_mac.sh starts it once)
 		return false
 	for a in (OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()):
 		for f: String in SKIP_FLAGS:
@@ -157,8 +161,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: MenuZoom.fit(_center))
 	Settings.changed.connect(func() -> void: MenuZoom.fit(_center))
 	if not Settings.calibrated and wanted():
-		var card := Calibrate.show_on(self, true)    # a first launch: the brightness card, with the word on flashes, before the menu
-		card.done.connect(func() -> void:
+		_card = Calibrate.show_on(self, true)        # a first launch: the brightness card, with the word on flashes, before the menu
+		_card.done.connect(func() -> void:
 			if _menu.visible:
 				_focus_later(_menu.get_child(0) as Control if not (_menu.get_child(0) as Button).disabled else _menu.get_child(1) as Control))
 	# (9 Dec) the title was silent. The home fire's theme at rest (Hearthward's "rest" stem, the score's quietest state), on the
@@ -467,11 +471,14 @@ func _rebuild_slots(keep := 0, on_delete := false) -> void:
 	_note.text = "Choose a slot to continue." if _mode == "continue" else "Choose a slot for a new game."
 	var first: Button = null
 	var kept: Button = null
+	var found := false                     # New Game: an empty slot has the focus already
 	for n in range(1, Travel.SLOTS + 1):
 		var info: Dictionary = _summary(n)
 		var occupied := bool(info.exists)
 		var slot := n
 		var text := "Slot %d   ·   %s" % [n, String(info.text) if occupied else "empty"]
+		if _mode == "continue" and occupied and n == Travel.slot:
+			text = "Slot %d, last played   ·   %s" % [n, String(info.text)]
 		if occupied and String(info.get("last", "")) != "":
 			text += "\n        " + String(info.last)
 		if _mode == "new" and occupied and _armed == n:
@@ -492,8 +499,9 @@ func _rebuild_slots(keep := 0, on_delete := false) -> void:
 				b.text = "Slot %d   ·   delete it for good?  Press Delete again." % n
 			if on_delete and n == keep:
 				kept = del
-		if first == null and not b.disabled:
-			first = b
+		if not b.disabled and (first == null or (_mode == "new" and not occupied and not found) or (_mode == "continue" and n == Travel.slot)):
+			first = b                      # the save played last, or an empty slot for a new game; else the first that can be pressed
+			found = _mode == "new" and not occupied
 		if n == keep and not b.disabled and kept == null:
 			kept = b
 	_button(_slots, "Back", _show_main, 22)
@@ -507,11 +515,14 @@ func _rebuild_slots(keep := 0, on_delete := false) -> void:
 func _delete_pressed(n: int) -> void:
 	if _del_armed != n:
 		_del_armed = n
+		_armed_ms = Time.get_ticks_msec()
 		_rebuild_slots(n, true)
 		get_tree().create_timer(4.0, true).timeout.connect(func() -> void:
 			if _del_armed == n and is_inside_tree() and not _done:
 				_del_armed = -1
 				_rebuild_slots(n, true))
+		return
+	if Time.get_ticks_msec() - _armed_ms < ARM_GAP:
 		return
 	_del_armed = -1
 	for f: String in ["savegame.cfg", "savegame.cfg.bak", "savegame.cfg.tmp", "codex.cfg"]:
@@ -540,14 +551,26 @@ func _slot_pressed(n: int) -> void:
 	elif not occupied:
 		_choose(n, true)
 	elif _armed == n:
-		_choose(n, true)                                     # the second press: wipe it
+		if Time.get_ticks_msec() - _armed_ms >= ARM_GAP:
+			_keep_old(n)
+			_choose(n, true)                                 # the second press: wipe it
 	else:
 		_armed = n
+		_armed_ms = Time.get_ticks_msec()
 		_rebuild_slots(n)
 		get_tree().create_timer(4.0, true).timeout.connect(func() -> void:
 			if _armed == n and is_inside_tree() and not _done:
 				_armed = -1
 				_rebuild_slots(n))
+
+
+## The save a New Game is about to wipe, kept beside it (Travel.use_slot removes the save, its backup and its Journal). Renamed,
+## not copied: on a full disk a copy comes out cut short with no error, and the whole one was then wiped.
+func _keep_old(n: int) -> void:
+	for f: String in ["savegame.cfg", "savegame.cfg.bak", "codex.cfg"]:
+		var path := SaveDir.dir() + f if n == 1 and f == "codex.cfg" else SaveDir.slot_path(n, f)
+		if FileAccess.file_exists(path):
+			SaveDir.move(path, path + ".erased")
 
 
 func _choose(n: int, fresh: bool) -> void:
@@ -574,7 +597,7 @@ func _open_settings() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _done or (_settings != null and bool(_settings.get("_root").visible)) or get_child(get_child_count() - 1) is Calibrate:
+	if _done or (_settings != null and bool(_settings.get("_root").visible)) or is_instance_valid(_card):
 		return
 	if event.is_action_pressed("ui_cancel") and _slots.visible:
 		_show_main()

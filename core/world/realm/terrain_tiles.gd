@@ -168,7 +168,7 @@ func _cut() -> void:
 	while up != null and fs.moon == null:
 		fs.moon = up.get_node_or_null(^"Moon") as DirectionalLight3D      # the night's Moon (Main/Moon; Terrain is Main/Zone/Terrain)
 		up = up.get_parent()
-	fs.setup(verts, nx, nz, float(g[0]), float(g[1]), float(g[2]))
+	fs.setup(verts, nx, nz, float(g[0]), float(g[1]), float(g[2]), terrain.get_parent().find_children("TerrainRing*", "MeshInstance3D", false, false))
 	add_child(fs)
 	# (30 Nov: the geomorph's per-vertex data is GDScript work over every vertex; this line prices it on the target machine)
 	print("TERRAIN_TILES %d tiles cut in %d ms (geomorph %s)" % [get_child_count(), Time.get_ticks_msec() - t0, "on" if _morph else "off"])

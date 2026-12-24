@@ -2,8 +2,9 @@ extends Node
 ## Afflictions on enemies (skills, r28):
 ##   burn   ember damage every TICK for a while (Cinder Core bolts, Kindled Rift, a Maelstrom)
 ##   chill  rime: slows by CHILL_SLOW for CHILL_TIME; the third chill inside that freezes the foe in
-##          place for FREEZE_TIME (Rime Core). A frozen foe takes double from the Lance and the
-##          Nova (shatter(), the SHATTER combo) and thaws.
+##          place for FREEZE_TIME (Rime Core): its tell or charge is broken and it does nothing until it
+##          thaws. A frozen foe takes double from the Lance and the Nova (shatter(), the SHATTER combo)
+##          and thaws. The great ones only slow; for the rest the ice takes less well each time (_freeze_at).
 ## Enemies carry no extra script: one manager node per scene ("Afflictions", made on first use)
 ## keeps a record per afflicted enemy and ticks them at 10 Hz. Speed changes share the Briar
 ## metas (`briar_until`, `anchor_until`) so the Thorn Heart's roots and the rime never fight.
@@ -15,13 +16,16 @@ const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const Hints := preload("res://ui/hints.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
 
 const TICK := 0.5
 const BURN_DMG := 0.3
 const CHILL_SLOW := 0.7
 const CHILL_TIME := 2.0
-const FREEZE_TIME := 1.2
+const FREEZE_TIME := 2.0         ## (1.2 was gone before a full Lance, 0.9 s to charge and 0.3 s in the air, could reach the ice it was told to break)
 const FREEZE_AT := 3
+const NUMB := 8.0                ## seconds after a freeze in which the next takes twice the chills of the last
+const NUMB_NAMED := 12.0         ## and in which a named foe (elite, rare) does not freeze again at all
 const EMBER := Color(2.8, 1.0, 0.3)
 const RIME := Color(1.4, 2.4, 3.4)
 
@@ -65,7 +69,7 @@ static func _rec_of(e: Node) -> Dictionary:
 	if not recs.has(id):
 		recs[id] = {"e": e, "burn": 0.0, "burn_dmg": BURN_DMG, "burn_tick": TICK, "burn_n": 0,
 			"chill": 0.0, "stacks": 0, "frozen": 0.0, "fx_burn": null, "fx_chill": null, "ice": null,
-			"slow": 0.0, "slow_f": 1.0, "mist": 0.0}
+			"slow": 0.0, "slow_f": 1.0, "mist": 0.0, "numb": 0.0, "froze": 0}
 		m.set_physics_process(true)
 	return recs[id]
 
@@ -82,7 +86,7 @@ static func burn(e: Node, secs := 2.0, dmg := BURN_DMG) -> void:
 	r.burn_dmg = maxf(float(r.burn_dmg) if not fresh else 0.0, dmg)
 	if fresh:
 		r.burn_tick = TICK * 0.5
-		AfflictFx.burn_start(_chest(e))               # pooled real-FX plays, re-issued by the tick (no emitter per foe)
+		AfflictFx.burn_start(_chest(e), e as Node3D)               # pooled real-FX plays, re-issued by the tick (no emitter per foe)
 
 
 ## A plain slow (an Umbral Well's drag): speed x `factor` for `secs` (the stronger one wins).
@@ -107,18 +111,39 @@ static func chill(e: Node, secs := CHILL_TIME) -> void:
 	var en := e as Node3D
 	if float(r.frozen) > 0.0:
 		return
-	r.stacks = int(r.stacks) + 1 if float(r.chill) > 0.0 else 1
+	var at := _freeze_at(e, r)
+	r.stacks = mini(int(r.stacks) + 1 if float(r.chill) > 0.0 else 1, maxi(at, FREEZE_AT))
 	r.chill = secs
 	AfflictFx.chill(en.global_position, int(r.stacks), secs)       # a frost crust that grows with each stack, mist at the feet
-	if int(r.stacks) >= FREEZE_AT:
+	if at > 0 and int(r.stacks) >= at:
 		_freeze(r)
 	(_mgr() as Node).call("_apply_speed", r)
+
+
+## The chills that freeze `e` now, 0 when none will. (Every third bolt froze anything again: a held trigger kept the
+## Abbot and the Warden at a quarter of their pace for the whole fight.)
+static func _freeze_at(e: Node, r: Dictionary) -> int:
+	if e.get("boss") == true:
+		return 0
+	if float(r.numb) > 0.0:
+		return 0 if e is Enemy and (e as Enemy).rank() != "normal" else FREEZE_AT << mini(int(r.froze), 4)
+	return FREEZE_AT
 
 
 static func _freeze(r: Dictionary) -> void:
 	var en := r.get("e") as Node3D
 	r.frozen = FREEZE_TIME
 	r.stacks = 0
+	r.froze = int(r.froze) + 1 if float(r.numb) > 0.0 else 1
+	r.numb = FREEZE_TIME + (NUMB_NAMED if en is Enemy and (en as Enemy).rank() != "normal" else NUMB)
+	if en is Enemy:
+		# held as a landed blow holds it (Enemy._hitstop: no think, no step, no strike), for as long as the ice lasts; what it
+		# was winding up or running is broken first, or a Wretch raked and a Husk charged from inside the ice
+		(en as Enemy).hauled()
+		(en as Enemy).velocity = Vector3.ZERO
+		(en as Enemy)._hitstop = maxi((en as Enemy)._hitstop, ceili(FREEZE_TIME * Engine.physics_ticks_per_second))
+		if not (en as Enemy).is_on_floor():
+			_drop_to_floor(en as Enemy)
 	_ensure_ice()
 	var ice := MeshInstance3D.new()
 	ice.name = "Rime"
@@ -133,6 +158,17 @@ static func _freeze(r: Dictionary) -> void:
 	StaffSfx.play("chill_hit", en.global_position, 0.0, 0.7)
 	HitText.pop(en.global_position + Vector3.UP * (h + 0.5), "frozen", Color(0.7, 0.9, 1.0))
 	Hints.once(&"frozen_shatter", "Frozen: the Lance, the Nova and a well's Event Horizon shatter the ice for double. The staff does not.")
+
+
+## Caught in a leap: its own tick is held, and with it its fall, so it is let down here (it hung in the air in its ice).
+static func _drop_to_floor(e: Enemy) -> void:
+	var under := Phys.floor_under(e, e.global_position, 0.6, 12.0)
+	var y: float = (under.position as Vector3).y if not under.is_empty() else e.global_position.y
+	var drop := e.global_position.y - y
+	if drop < 0.2:
+		return
+	var tw := e.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(e, "global_position:y", y, sqrt(2.0 * drop / maxf(e.gravity, 1.0))).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 ## Briar and Anchor each keep their own clock (`briar_until`, `anchor_until`, in game seconds: now()). `kind` is
@@ -200,7 +236,6 @@ static func shatter(e: Node) -> float:
 	if not is_frozen(e):
 		return 1.0
 	var r: Dictionary = (_inst.get("_rec") as Dictionary)[e.get_instance_id()]
-	r.frozen = 0.0
 	r.chill = 0.0
 	r.stacks = 0
 	_inst.call("_thaw", r)
@@ -279,6 +314,7 @@ func _physics_process(delta: float) -> void:
 	_step = 0.0
 	var rosary := bool(DB.get_mod("rosary", false))
 	var power := float(DB.get_mod("power", 1.0))
+	var cinder := String(DB.get_mod("core", "")) == "core_cinder"
 	for id: int in _rec.keys():
 		var r: Dictionary = _rec[id]
 		var ev: Variant = r.get("e")
@@ -291,13 +327,19 @@ func _physics_process(delta: float) -> void:
 			r.burn_tick = float(r.burn_tick) - dt
 			if float(r.burn_tick) <= 0.0:
 				r.burn_tick = TICK
-				AfflictFx.burn_tick(_chest(e))
+				AfflictFx.burn_tick(_chest(e), e as Node3D)
 				r.burn_n = int(r.burn_n) + 1
 				if int(r.burn_n) == 1:
 					HitText.pop((e as Node3D).global_position + Vector3.UP * (float(e.get("hp_bar_y")) + 0.35), "burning", Color(2.4, 1.0, 0.4))
-				HitText.hush = true
-				e.call("take_hit", float(r.burn_dmg) * power, null)
-				HitText.hush = false
+				# the Cinder Core's fire adds itself to a hotter one (a kindled Mark's): under it, it was worth nothing
+				var dmg := (float(r.burn_dmg) + (BURN_DMG if cinder and float(r.burn_dmg) > BURN_DMG else 0.0)) * power
+				var cs: Variant = CombatState.of(e)
+				if cs != null:
+					cs.deal(e, dmg, &"ember", null, {"dot": true, "crit": false})       # Sundered and the damage feed count it, as the Ember Scar's tick
+				else:
+					HitText.hush = true
+					e.call("take_hit", dmg, null)
+					HitText.hush = false
 				if rosary and int(r.burn_n) % 2 == 0 and _alive(e):
 					e.call("add_mark", 1)
 			if float(r.burn) <= 0.0:
@@ -317,12 +359,14 @@ func _physics_process(delta: float) -> void:
 			if float(r.chill) <= 0.0:
 				r.stacks = 0
 				_stop_fx(r, "fx_chill")
+		if float(r.numb) > 0.0:
+			r.numb = float(r.numb) - dt
 		if float(r.slow) > 0.0:
 			r.slow = float(r.slow) - dt
 			if float(r.slow) <= 0.0:
 				r.slow_f = 1.0
 		_apply_speed(r)
-		if float(r.burn) <= 0.0 and float(r.chill) <= 0.0 and float(r.frozen) <= 0.0 and float(r.slow) <= 0.0:
+		if float(r.burn) <= 0.0 and float(r.chill) <= 0.0 and float(r.frozen) <= 0.0 and float(r.slow) <= 0.0 and float(r.numb) <= 0.0:
 			_drop(id, r, true)
 
 
@@ -343,6 +387,7 @@ func _apply_speed(r: Dictionary) -> void:
 
 func _thaw(r: Dictionary) -> void:
 	r.frozen = 0.0
+	_let_go(r)
 	if r.ice != null and is_instance_valid(r.ice):
 		var ice := r.ice as MeshInstance3D
 		var at := ice.global_position + Vector3.UP
@@ -350,6 +395,13 @@ func _thaw(r: Dictionary) -> void:
 		AfflictFx.thaw(at, ice.global_position)
 	r.ice = null
 	_apply_speed(r)
+
+
+## The ice's hold on its body ends (it thaws, shatters, or it died in the ice and has to fall).
+func _let_go(r: Dictionary) -> void:
+	var e: Variant = r.get("e")
+	if is_instance_valid(e) and e is Enemy:
+		(e as Enemy)._hitstop = mini((e as Enemy)._hitstop, 6)
 
 
 func _stop_fx(r: Dictionary, key: String) -> void:
@@ -365,6 +417,8 @@ func _drop(id: int, r: Dictionary, restore: bool) -> void:
 	_stop_fx(r, "fx_chill")
 	if r.ice != null and is_instance_valid(r.ice):
 		(r.ice as Node).queue_free()
+	if float(r.frozen) > 0.0:
+		_let_go(r)
 	if restore and is_instance_valid(r.get("e")):
 		var e := r.get("e") as Node
 		e.set("slow_mult", held(e))

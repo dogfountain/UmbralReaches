@@ -20,7 +20,7 @@ const CHURN_R := 10.0                          ## m: the boil under the fall's f
 ## The curtains' centrelines (local), top to bottom, with their widths. The model's cliff face stands 0.3 to 0.6 m behind them.
 const STAGE1 := [Vector3(0.0, 45.0, -24.0), Vector3(0.0, 40.0, -23.2), Vector3(0.0, 34.0, -22.0), Vector3(0.0, 28.0, -20.8), Vector3(0.0, 23.2, -19.8)]
 const STAGE1_W := [5.5, 6.5, 7.2, 7.8, 8.4]
-const STAGE2 := [Vector3(0.0, 22.8, -19.0), Vector3(0.0, 18.0, -17.8), Vector3(0.0, 12.0, -15.8), Vector3(0.0, 6.0, -13.6), Vector3(0.0, 0.6, -11.9)]
+const STAGE2 := [Vector3(0.0, 22.8, -19.0), Vector3(0.0, 18.0, -17.8), Vector3(0.0, 12.0, -15.8), Vector3(0.0, 6.0, -13.6), Vector3(0.0, 0.02, -11.72)]      # (to the pool's face: it ended 0.6 m over it, a straight hem with the rock showing under)
 const STAGE2_W := [9.0, 10.0, 11.0, 12.0, 13.0]
 const BOW := 0.18                              ## how far each curtain bellies out from the cliff at its middle, of its half width (1 Dec, the tour: flat from the side)
 const FOOT := Vector3(0.0, 0.6, -11.9)         ## where stage 2 lands
@@ -92,22 +92,53 @@ static func _curtains(h: Node3D, xf: Transform3D) -> void:
 static func _pool(h: Node3D, xf: Transform3D) -> void:
 	var xf_foot := xf * FOOT
 	# the surface: the realm's own water (dark, sky-mirroring), sapphire and teal, a livelier ripple than a fen's
-	var water := PlaneMesh.new()
-	water.size = Vector2(POOL_R * 2.0 + 10.0, POOL_R * 2.0 + 10.0)
 	var wm := LM.shader_mat(REALM_WATER, {"deep_color": DEEP, "shallow_color": SHALLOW,
 		"ripple": 0.42, "sky_strength": 0.75, "vortex_tint": Vector3(0.12, 0.45, 0.72), "fade_depth": 0.6,
 		# 24 Nov water AAA: luminous turquoise, a boil at the foot (white water, bubbles, rings going out), plankton, the wind's chop
 		"tint_force": Vector4(0.0, 0.62, 0.66, 1.0), "churn": Vector4(xf_foot.x, xf_foot.z, CHURN_R, 1.0), "bio_floor": 1.0,
-		"shore_foam": 1.0, "caustic_gain": 1.3, "wind_strength": 0.5})
+		"shore_foam": 1.0, "caustic_gain": 1.3})
 	preload("res://core/world/realm/water_flow.gd").apply_tier(wm)
 	# (30 Nov, the assets audit: card() takes a WORLD point, and Vector3.ZERO put this 36 m plane, its churn, caustics and glints at
 	# the world's origin instead of on the pool)
-	LM.card(h, "PlungePool", water, wm, xf.origin)
+	# (square to the world, not to the fall: its cells are the Realm's own water cells, which are left out under it)
+	LM.card(h, "PlungePool", _sheet(), wm, xf.origin).global_basis = Basis.IDENTITY
 	# the white on it
 	var fm := PlaneMesh.new()
 	fm.size = Vector2((POOL_R + 1.0) * 2.0, (POOL_R + 1.0) * 2.0)
 	var imp := Vector2(FOOT.x, FOOT.z) / (POOL_R + 1.0)
-	LM.card(h, "PoolFoam", fm, LM.shader_mat(FOAM, {"impact": imp}), xf * Vector3(0.0, 0.05, 0.0), 230.0)
+	LM.card(h, "PoolFoam", fm, LM.shader_mat(FOAM, {"impact": imp, "lace_tex": preload("res://core/world/realm/water_flow.gd").patterns()[1]}), xf * Vector3(0.0, 0.05, 0.0), 230.0)
+
+
+## The pool's surface, round POOL_C: the cells of the land's grid that RealmLand leaves out of its water sheet for it (the same test),
+## so the two meet edge to edge and neither lies over the other.
+static func _sheet() -> ArrayMesh:
+	var land: GDScript = load("res://core/world/realm/realm_land.gd")
+	var st: float = land.STEP
+	var c := LandmarkSites.POOL_C
+	var i0 := floori((c.x - RealmLayout.FALL_POOL_R - float(land.GX0)) / st)
+	var j0 := floori((c.y - RealmLayout.FALL_POOL_R - float(land.GZ0)) / st)
+	var n := ceili(RealmLayout.FALL_POOL_R * 2.0 / st) + 1
+	var verts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for j in range(j0, j0 + n):
+		for i in range(i0, i0 + n):
+			var at := Vector2(float(land.GX0) + float(i) * st, float(land.GZ0) + float(j) * st) - c
+			if (at + Vector2(st, st) * 0.5).length() >= RealmLayout.FALL_POOL_R:
+				continue
+			var b := verts.size()
+			verts.append_array(PackedVector3Array([Vector3(at.x, 0.0, at.y), Vector3(at.x + st, 0.0, at.y), Vector3(at.x, 0.0, at.y + st), Vector3(at.x + st, 0.0, at.y + st)]))
+			idx.append_array(PackedInt32Array([b, b + 1, b + 2, b + 1, b + 3, b + 2]))
+	var up := PackedVector3Array()
+	up.resize(verts.size())
+	up.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = up
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
 
 
 static func _spray(h: Node3D, xf: Transform3D) -> void:
@@ -125,6 +156,14 @@ static func _spray(h: Node3D, xf: Transform3D) -> void:
 	up.scale_max = 1.6
 	up.color_ramp = LM.ramp(0.6, 0.8)
 	LM.emit(h, "FootSpray", foot + Vector3.UP * 0.5, 260, 2.6, up, LM.quad(Vector2(0.2, 0.2), Color(0.75, 0.97, 1.0, 1.0)), AABB(Vector3(-16, -3, -16), Vector3(32, 22, 32)), 240.0)
+	# and the cloud it throws up: the vistas' spray card (turned to the eye, boiling, soft against what it stands in), three across the foot
+	for k in 3:
+		var qm := QuadMesh.new()
+		qm.size = Vector2(8.5, 6.0)
+		qm.center_offset = Vector3(0.0, 2.2, 0.0)
+		var sc := LM.card(h, "FootCloud%d" % k, qm, LM.shader_mat("res://core/world/realm/vistas/fall_spray.gdshader", {"density": 0.42}), xf * Vector3(-4.2 + 4.2 * float(k), 0.2, -10.6 + 0.5 * float(k % 2)), 230.0)
+		sc.extra_cull_margin = 6.0
+		sc.set_instance_shader_parameter("seed", 1.7 * float(k))
 	# glints of moonlight in the spray (small bright motes, blown with it)
 	var gl := ParticleProcessMaterial.new()
 	gl.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -158,7 +197,7 @@ static func _spray(h: Node3D, xf: Transform3D) -> void:
 	mist.gravity = Vector3(0.0, 0.08, 0.3)
 	mist.scale_min = 0.9
 	mist.scale_max = 2.0
-	mist.color_ramp = LM.ramp(0.8, 0.085)
+	mist.color_ramp = LM.ramp(0.8, 0.05)      # (0.085: each puff stood out as a round teal blob)
 	LM.emit(h, "PoolMist", xf * Vector3(0.0, 1.5, -2.0), 60, 8.0, mist, LM.quad(Vector2(5.0, 5.0), Color(0.40, 0.85, 0.88, 1.0)), AABB(Vector3(-24, -3, -24), Vector3(48, 14, 48)), 220.0)
 	# luminous spores lifting from the moss on the banks: teal and a little green, slow
 	var sp := ParticleProcessMaterial.new()

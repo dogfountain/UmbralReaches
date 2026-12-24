@@ -8,6 +8,10 @@ extends Node
 ## Ends CODEX TEST PASS / FAIL n.
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
+const StoryReadables := preload("res://core/world/realm/lore/story_readables.gd")
+const StoryTexts := preload("res://core/world/realm/lore/story_texts.gd")
+const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const TEST_PATH := "user://codex_test.cfg"
 ## Entries the signature landmarks place on their Blender models (drowned_tower.gd _inside, moonbridge.gd, falling_mountain.gd _cave):
 ## id -> the model file whose absence leaves them out.
@@ -25,6 +29,23 @@ func _ready() -> void:
 	CodexStore.reset(true)
 	var main: Node = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
+
+
+## Every spot given to one of the story's readables (story_texts.gd) can take it: ground under it that is dry, level and off the ways,
+## and no roof (the placer comes down from the sky). The summit's and the rift's stand on their own floors, high over the land.
+func _story_places(main: Node3D) -> void:
+	await get_tree().physics_frame
+	var space := main.get_world_3d().direct_space_state
+	for pl: Array in StoryTexts.all_places():
+		var id := String(pl[0])
+		var at: Vector2 = pl[1]
+		var pos: Variant = StoryReadables.ground(space, at)          # (the placer's own search: a step aside off a tree, a boulder, a way)
+		if not (pos is Vector3) or pos == Vector3.INF:
+			fail("%s: no floor to lie on within 3.4 m of %s" % [id, at])
+			continue
+		var up := (pos as Vector3).y - RealmLand.height_at((pos as Vector3).x, (pos as Vector3).z)
+		if up > 2.5 and not String(LoreIndex.entry(id).region) in ["summit", "rift"]:
+			fail("%s at %s stands %.1f m over the land" % [id, pos, up])
 
 
 func fail(msg: String) -> void:
@@ -65,6 +86,10 @@ func _process(d: float) -> void:
 			fail("%s region %s has no place info" % [id, e.region])
 		if String(e.text).length() > 320:
 			fail("%s is %d chars" % [id, String(e.text).length()])
+	for r: String in LoreDB.PLACE_INFO:
+		if not r in LoreDB.REGION_ORDER:
+			fail("region %s is not in REGION_ORDER: its writings and its place never show in the Journal" % r)
+	await _story_places(main as Node3D)
 	var scraps := {}
 	for s in get_tree().root.find_children("Lore_*", "", true, false):
 		scraps[String(s.get("lore_id"))] = s

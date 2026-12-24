@@ -11,7 +11,7 @@ extends RefCounted
 const QUESTS := {
 	"plinth_lamp": {"name": "A Lamp for the Palm", "giver": "tolliver", "zone": "plinth", "offer": true,
 		"where": "a mason's grave under the Empty Plinth",
-		"found_at": Vector2(-357.0, -157.5), "found_r": 12.0,
+		"found_at": Vector2(-291.0, -149.5), "by": "lore:hr_mason", "found_r": 9.0,
 		"found_say": "A mason's grave in the moss under the plinth, a chisel laid across the stone with its edge turned. Beside it someone has left a lamp, trimmed and filled, and not lit.",
 		"text": "Somebody leaves a lamp at the mason's grave under the Empty Plinth, trimmed and filled and unlit, and nobody has said who. The mason's cousin cut a line in the Hierarch's palm: the palm was to face down. It has always faced up, and nothing has ever been put in it. The furrow of the haul runs south from the plinth to the hand.",
 		"steps": [
@@ -31,9 +31,9 @@ const QUESTS := {
 		"text": "Jory says the cutters were dismissed the day the four-thousandth step was set, and he has said it for nine winters. There was a roll kept in the clerk's hut of who stood and who went home. The quarry's ghosts are still working the benches, and a shelter above the crane deck can only be reached by those who do not take the stairs.",
 		"steps": [
 			{"kind": "find", "text": "Take the clerk's roll from the hut under the high bench"},
-			{"kind": "slay", "of": 5, "region": "quarry", "label": "Cutters still at work", "at": Vector2(-187.5, -168.5),
+			{"kind": "slay", "of": 4, "region": "quarry", "label": "Cutters still at work", "at": Vector2(-174.0, -168.0),
 				"text": "Put down the cutters still working the benches, so the roll can be read in quiet ({n}/{of})"},
-			{"kind": "cond", "cond": "secret:found:cutters_nook", "at": Vector2(-187.5, -178.5), "label": "The cutters' nook", "past": "The cutters' nook is already found.",
+			{"kind": "cond", "cond": "secret:found:cutters_nook", "at": Vector2(-191.9, -183.2), "label": "The cutters' nook", "past": "The cutters' nook is already found.",
 				"text": "Find the cutters' shelter on the offcuts by the crane deck; the Tether or a long glide from the deck reaches it"},
 			{"kind": "turnin", "who": "jory", "text": "Read Jory the roll"},
 		],
@@ -76,11 +76,11 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"plinth_lamp": {"quest": "plinth_lamp", "step": 0, "near": Vector2(-343.0, -164.5), "kind": "lantern_lit", "name": "the lamp at the mason's grave", "verb": "Take",
+	"plinth_lamp": {"quest": "plinth_lamp", "step": 0, "near": Vector2(-289.6, -148.6), "by": "lore:hr_mason", "off": Vector2(1.4, 0.9), "kind": "lantern_lit", "name": "the lamp at the mason's grave", "verb": "Take",
 		"say": "The lamp is cold, but the wick is fresh and the oil is sweet, and it takes your flame at the first touch. Whoever trimmed it meant it carried, and carried south."},
 	"plinth_palm": {"quest": "plinth_lamp", "step": 2, "near": Vector2(-341.0, 251.5), "kind": "place", "palm": true, "name": "the open palm", "verb": "Set the lamp in",
 		"say": "You climb the fallen blocks to the palm and set the lamp in the hollow of it, facing up, as the hand was always meant to hold nothing. The flame stands straight. Somewhere in the skull the held note wavers, and does not stop, and for the length of a breath is not alone."},
-	"cutters_roll": {"quest": "cutters_pledge", "step": 0, "near": Vector2(-199.5, -168.5), "kind": "page", "name": "the clerk's roll", "verb": "Take",
+	"cutters_roll": {"quest": "cutters_pledge", "step": 0, "near": Vector2(-201.5, -178.3), "kind": "page", "name": "the clerk's roll", "verb": "Take",
 		"say": "The roll is a long strip of parchment, rolled on a peg of ash and tied with a bootlace. Sixty-one names down the left, a mark by each, a line at the foot in the clerk's hand. A dry hand has smoothed the foot flat many times, and put it back."},
 	"staff_a": {"quest": "landing_staves", "step": 0, "near": Vector2(-127.0, 177.5), "kind": "staff", "name": "a pilgrim's staff", "verb": "Take",
 		"say": "A staff leaning in the hedge of the south track, a name burned in its crook and BACK AT DUSK under it. The ferrule is bright. It was stood here carefully, upright, by someone who meant to return."},

@@ -1,12 +1,14 @@
 class_name Ossuant
 extends Husk
-## Bone-plated husk. At 0 HP it collapses into a heap and knits back together after 4 s with
+## Bone-plated husk. At 0 HP it falls into a heap and knits back together after 4 s with
 ## half its health -- unless it was Marked when it fell, or anything hits the heap (a bolt, the
 ## Lance's fire, a Nova). Teaches the follow-up: mark it first, or finish what you drop.
 
 const REFORM_TIME := 4.0
+const KNIT := 1.1                  ## the last of those seconds: the bones draw up and it stands (the fall, played backwards)
 var _heap := false
 var _heap_t := 0.0
+var _broken_up := false            ## the heap was struck: it is going to pieces
 var _rig_xf := Transform3D.IDENTITY
 
 
@@ -73,6 +75,9 @@ func _die() -> void:
 	_heap = true
 	_heap_t = REFORM_TIME
 	cancel_moves()
+	if is_instance_valid(_danger):
+		_danger.queue_free()                     # felled in its wind-up: no red finishes in front of a heap
+	_finish_cast(true, false)
 	_release_token()
 	_state = DEAD
 	_wish = Vector3.ZERO
@@ -85,14 +90,20 @@ func _die() -> void:
 	Vfx.burst(at, Color(0.85, 0.78, 0.65), {"count": 22, "life": 0.6, "speed": Vector2(1.5, 3.5), "size": 0.06, "gravity": -9.0, "additive": false})
 	HitText.pop(global_position + Vector3.UP * 1.4, "it will rise", Color(0.85, 0.7, 1.0))
 	Hints.once(&"ossuant_heap", "The bones will knit. Strike the heap, or kill it while it carries a Mark.")
-	if _rig:
+	if on_aaa_body():
+		_rig.call("collapse", false)             # it falls like any other and lies there, on the ground, in plain sight
+	elif _rig:
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(_rig, "rotation:x", -1.35, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		tw.tween_property(_rig, "position:y", _rig_xf.origin.y - 0.55, 0.35).set_ease(Tween.EASE_IN)
+		tw.tween_property(_rig, "position:y", _rig_xf.origin.y + 0.1, 0.35).set_ease(Tween.EASE_IN)
 
 
 func _physics_process(delta: float) -> void:
 	if _heap:
+		if on_aaa_body():
+			if _heap_t > KNIT and _heap_t - delta <= KNIT:
+				(_rig as AaaClipRig).rise(KNIT)
+			_rig.animate(Vector3.ZERO, true, delta)
 		_heap_t -= delta
 		var urgency := 1.0 - _heap_t / REFORM_TIME
 		if _hp_bar:
@@ -114,7 +125,7 @@ func _reform() -> void:
 	if _hp_bar:
 		_hp_bar.visible = true
 	Vfx.burst(global_position + Vector3.UP * 0.8, Color(2.2, 1.3, 0.35), {"count": 30, "life": 0.5, "speed": Vector2(0.3, 1.0), "size": 0.05, "radius": 0.9, "radial": -6.0, "gravity": 0.0})
-	if _rig:
+	if _rig and not on_aaa_body():
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(_rig, "rotation:x", _rig_xf.basis.get_euler().x, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_rig, "position:y", _rig_xf.origin.y, 0.45).set_ease(Tween.EASE_OUT)
@@ -128,6 +139,12 @@ func _shatter() -> void:
 	_shatter_fx()
 	_state = IDLE        # let the base death run its full path (events, dissolve, free)
 	super._die()
+	_broken_up = true
+	create_tween().tween_method(_set_dissolve, 0.0, 1.0, 0.4)      # the heap breaks up where it lies: there is no second fall
+
+
+func _set_dissolve(v: float) -> void:
+	super._set_dissolve(maxf(v, _dissolve) if _broken_up else v)   # (the base death's own slower burn starts later and must not bring it back)
 
 
 func _shatter_fx() -> void:

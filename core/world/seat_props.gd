@@ -58,7 +58,7 @@ static func _commit(mm: MultiMesh, buf: PackedFloat32Array) -> void:
 
 ## Copy of a MultiMesh with its layout set before its buffer (Resource.duplicate() restores the
 ## buffer first on some, which fails with "different size from the existing buffer").
-static func _clone_mm(src: MultiMesh) -> MultiMesh:
+static func _clone_mm(src: MultiMesh, filled := true) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = src.transform_format
 	mm.use_colors = src.use_colors
@@ -67,7 +67,7 @@ static func _clone_mm(src: MultiMesh) -> MultiMesh:
 	mm.custom_aabb = src.custom_aabb
 	mm.instance_count = src.instance_count
 	mm.visible_instance_count = src.visible_instance_count
-	if DisplayServer.get_name() == "headless":
+	if not filled or DisplayServer.get_name() == "headless":
 		return mm                               # the dummy renderer refuses its own buffer back
 	var b := src.buffer
 	if b.size() == mm.buffer.size():

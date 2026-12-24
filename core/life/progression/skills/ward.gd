@@ -6,10 +6,28 @@ extends SkillWard
 ##       recover 30% faster (WardAura.kindred -> SkillBook.boost_until).
 ##   III Mirror Flame: spit reaching the light is turned on the nearest spitter.
 ## Rite of the Thorn Heart: Bramble Ward roots what crosses it.
+## Every second it is made to burn longer counts (glass, affix, charms, Edda's Hands, the night-ward), and it is always dark
+## GAP s before the next: its recovery waits for the burn. (The burn was cut to fit the recovery, so haste shortened the
+## Ward and cancelled every "burns longer" line, and enough of it left a Ward that never went out.)
 
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const WardAura := preload("res://core/life/progression/fx/ward_aura.gd")
 const WardRite := preload("res://core/life/progression/fx/ward_rite.gd")
+const GAP := 4.0
+
+
+## Seconds it burns past LanternWard.LIFE at rank `r` under the modifiers `m`.
+static func burn_more(r: int, m: Dictionary) -> float:
+	return (3.0 if r >= 1 else 0.0) + float(m.get("ward_life", 0.0))
+
+
+## The least it takes to come back: its own burn and GAP.
+static func floor_s(r: int, m: Dictionary) -> float:
+	return LanternWard.LIFE + burn_more(r, m) + GAP
+
+
+func min_recovery(_book: SkillBook) -> float:
+	return floor_s(int(DB.get_mod("ward", 0)), DB.live)
 
 
 func cast(book: SkillBook, _charge: float) -> bool:
@@ -17,7 +35,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	if w == null:
 		return false
 	var r := int(DB.get_mod("ward", 0))
-	var extra := (3.0 if r >= 1 else 0.0) + float(DB.get_mod("ward_life", 0.0))
+	var extra := burn_more(r, DB.live)
 	if extra > 0.0:
 		w.set("_t", -extra)          # LanternWard counts _t up to LIFE: starting below 0 burns longer
 	var a := WardAura.new()

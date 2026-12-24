@@ -47,17 +47,17 @@ func _init(p: Player) -> void:
 ## Lava: a heavy burn (Wounds) and a throw back to the last solid ground (see Lava). `star`: a pool of dark
 ## water that gives you back with a lighter wound and no fire (the Ossuary's pool, oss_pool.gd).
 func lava_burn(amount: float, star := false) -> void:
+	player._burn_near = 0.2
 	if player._burn_cd > 0.0 or player._hollowing:
 		return
 	player._burn_cd = 1.0
 	var from := player.global_position
+	var to := player._safe_ground if player._safe_ground != Vector3.INF else player.checkpoint      # (read before he is off the horse: down from the saddle he is far from it, and it is forgotten)
 	add_wounds(amount)                        # r35: lava wounds (it filled the Gloom before the split)
 	Events.player_hurt.emit(amount, from)
 	player.mount.get_down()                   # (from the saddle the horse's drive put him back in it each tick)
 	player.traversal._end_traverse()
 	Vfx.burst(from + Vector3.UP * 0.6, Color(0.75, 0.62, 1.7) if star else SpellFx.EMBER_HOT, {"count": 50, "life": 0.7, "speed": Vector2(3.0, 8.0), "size": 0.05, "gravity": -8.0, "trail": 0.08, "dir": Vector3.UP, "spread": 50.0})
-	player.locomotion._end_slide()
-	var to := player._safe_ground if player._safe_ground != Vector3.INF else player.checkpoint
 	player.locomotion.teleport(to + Vector3.UP * 0.1)
 	SpellFx.rift_in(to)
 	player.camera_ctl.kick(0.8)
@@ -166,7 +166,7 @@ func _update_gloom(delta: float) -> void:
 		rate = -want if player.ward_drain_left > 0.0 and player.gloom > 0.0 else 0.0
 		player.ward_drain_left = maxf(0.0, player.ward_drain_left + rate * delta)
 	else:
-		var sprinting := (player._sprint_held and player._run_blend > 0.6 and player._grounded) or player._sliding   # a slide is as loud (WAN-16)
+		var sprinting := (player._sprint_held and player._run_blend > 0.6 and player._grounded) or player._sliding or player._wade > Player.WADE_DEEP   # a slide is as loud (WAN-16), and black water to the chest as cold: no foe follows him in, the dark does
 		rate = Player.place_gather(rate, _in_fight, sprinting) * night_gather()
 		if player.input_locked:
 			rate = 0.0                           # (14 Dec: audit 13) a scene holds him: the dark does not gather meanwhile
@@ -272,8 +272,8 @@ func note_shade_passed() -> void:
 ## Two strikes inside HURT_GRACE count once; a held guard turns most of a blow from the front.
 
 func take_wound(amount: float, from_pos := Vector3.INF) -> void:
-	if player._hollowing or player.input_locked:
-		return                                   # (a scene holds him: the hail and a seek strike fell on a wanderer who could not step aside)
+	if player._hollowing or player.input_locked or player.process_mode == Node.PROCESS_MODE_DISABLED:
+		return                                   # (a scene holds him: the hail and a seek strike fell on a wanderer who could not step aside; or he is on the Ember Road, his body already at the far fire)
 	var now := player.now()                          # (game seconds: WAN-19, 30 Nov)
 	var inside := now < player._hurt_grace_until
 	if inside and amount <= _grace_amount:
@@ -329,6 +329,9 @@ func hollow() -> void:
 		return
 	player._hollowing = true
 	player.mount.get_down()                      # on your feet for the fade to the fire; the horse stays
+	if player._hang:
+		player.traversal._let_go(0.0)            # (he fell where he hung, half way up the wall, on thin air)
+	player._climb_t = -1.0
 	if player._visual != null:
 		player._visual.play_death()               # the collapse (authored clips only), held until the respawn
 	player.hollow_count += 1
@@ -462,8 +465,8 @@ func restore_mound() -> void:
 
 func _fell_out() -> void:
 	player._fall_t = 0.0
+	var to := player._safe_ground if player._safe_ground != Vector3.INF else player.checkpoint      # (before he is off the horse, as lava_burn)
 	player.mount.get_down()
-	var to := player._safe_ground if player._safe_ground != Vector3.INF else player.checkpoint
 	if to.y < -58.0:
 		to = player.checkpoint
 	player.locomotion.teleport(to + Vector3.UP * 0.1)

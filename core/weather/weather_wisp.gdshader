@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/vfx/additive_fog.gdshaderinc"
 // WILL-O'-THE-WISPS (weather_fx.gd; Luke: "faint will-o'-the-wisp lights low over the fen that drift, hesitate and lead somewhere, few and
 // small, their light touching the reeds and water"). Each is a pale cold flame the size of a candle's: a hot pin-point core, a small
@@ -36,4 +37,5 @@ void fragment() {
 	vec4 o = add_rgba(col * (core * 1.4 + tongue * 0.35 + halo) * win * energy * v_b * breathe);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

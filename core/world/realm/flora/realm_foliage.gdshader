@@ -135,13 +135,13 @@ void vertex() {
 		float along = dot(VERTEX.xz, wd);
 		float wave = sin((along - tg) * TAU / wave_length);
 		float phase = dot(VERTEX.xz, vec2(0.13, 0.11));
-		float tw = tg * (wind_speed / max(wave_speed, 0.01));
+		float tw = wx_swing() * (wind_speed / max(wave_speed, 0.01));
 		float gust = sin(tw + phase) * 0.6 + sin(tw * 2.1 + phase * 1.9) * 0.4;
 		vec3 off = vec3(wd.x, 0.0, wd.y) * mix(gust, wave, 0.5) * sway * amp * w;
 		vwind = smoothstep(0.15, 0.95, wave * 0.75 + gust * 0.25) * w * clamp(sway * amp * 8.0, 0.0, 1.8);
 		if (wx_shear > 0.001) {
 			// a wind shear: a hard crest runs down the wind and flattens the field as it passes
-			float crest = smoothstep(0.3, 1.0, sin((along - tg * 1.6) * 0.04 + 1.0));
+			float crest = smoothstep(0.3, 1.0, sin((along - tg - wx_swing() * 0.6) * 0.04 + 1.0));
 			off += (vec3(wd.x, -0.12, wd.y) * crest * 1.1 + vec3(wd.x, 0.0, wd.y) * 0.25) * wx_shear * w;
 			vwind = clamp(vwind + crest * wx_shear * w, 0.0, 1.9);
 		}
@@ -182,6 +182,9 @@ void fragment() {
 	float boost = (UV.x > 0.75 && (UV.y < 0.25 || UV.y > 0.75)) ? mip_boost * 0.2 : mip_boost;
 	ALPHA = clamp(t.a * (1.0 + lod * boost), 0.0, 1.0) * edge;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
+	if (ALPHA < alpha_cut) {
+		discard;                            // (the scissor's own test, taken here: the empty texels skip the shading and the weather's cover, which only ever thins a leaf)
+	}
 	// a crown or willow curtain the camera has backed into filled half the frame with leaves (the
 	// camera collides with the world only): cards dither away inside ~1.6 m of the camera. In a
 	// directional shadow pass the "camera" is far off, so shadows are untouched.

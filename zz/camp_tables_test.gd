@@ -1,7 +1,7 @@
 extends Node
-## The wonders' camp keep-outs (wonder_kit.gd CAMP_TABLES) name every camp table there is. The list replaced a DirAccess scan
-## of res://core/enemy that found nothing in a packed build (its scripts are listed as .gdc / .gd.remap there), so a new
-## realm_camps*.gd must be added to it by hand: this test is what catches a missing one (30 Nov, the assets audit).
+## The wonders keep off every hostile camp: WK.camps() (wonder_kit.gd, read by protect()) holds the whole of EnemySpawner.REALM_CAMPS,
+## and every constant camp of a core/enemy/realm_camps*.gd table is in it, so a new table left out of the spawner's fails here. (The
+## list named two of the tables until 23 Dec and left the valley's own 69 packs without a keep-out: 23 stood where a set piece could.)
 ##   godot --headless --path . res://zz/camp_tables_test.tscn
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
@@ -9,33 +9,28 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 
 func _ready() -> void:
 	var bad := 0
-	var listed: Array = WK.CAMP_TABLES
+	var held := {}
+	for q: Vector2 in WK.camps():
+		held[q] = true
+	WK.protect()
+	for c: Dictionary in EnemySpawner.REALM_CAMPS:
+		var at: Vector3 = c.at
+		if not held.has(Vector2(at.x, at.z)) or not WK.site_hit(Rect2(at.x - 1.0, at.z - 1.0, 2.0, 2.0), 0.0):
+			print("FAIL the pack at (%.1f, %.1f) has no keep-out" % [at.x, at.z])
+			bad += 1
 	for fn: String in DirAccess.get_files_at("res://core/enemy"):
 		var f := fn.trim_suffix(".remap").trim_suffix(".gdc").trim_suffix(".gd")
-		if f.begins_with("realm_camps") and not fn.ends_with(".uid"):
-			var path := "res://core/enemy/%s.gd" % f
-			if not listed.has(path):
-				print("FAIL camp table %s is not in WK.CAMP_TABLES" % path)
-				bad += 1
-	# (a table may fill a static at Realm build instead, as realm_camps_explore.gd does: protect() reads constants only, so only the
-	# total is required, as in the editor)
-	var camps := 0
-	for path: String in listed:
-		var s := load(path) as GDScript
-		if s == null:
-			print("FAIL WK.CAMP_TABLES names %s, which does not load" % path)
-			bad += 1
+		if not f.begins_with("realm_camps") or fn.ends_with(".uid"):
 			continue
-		var n := 0
-		for v: Variant in s.get_script_constant_map().values():
-			if v is Array:
-				for e: Variant in (v as Array):
-					if e is Dictionary and (e as Dictionary).has("at"):
-						n += 1
-		print("camp table %s: %d constant camps" % [path.get_file(), n])
-		camps += n
-	if camps == 0:
-		print("FAIL the camp tables hold no camp with an \"at\": protect() would keep nothing out")
+		for v: Variant in (load("res://core/enemy/%s.gd" % f) as GDScript).get_script_constant_map().values():
+			if not (v is Array):
+				continue
+			for e: Variant in (v as Array):
+				if e is Dictionary and (e as Dictionary).has("at") and not held.has(Vector2(e.at.x, e.at.z)):
+					print("FAIL %s.gd holds a camp at %s that WK.camps() does not" % [f, e.at])
+					bad += 1
+	if held.size() < 60:
+		print("FAIL only %d camps found" % held.size())
 		bad += 1
-	print("CAMP TABLES %s (%d listed, %d camps)" % ["PASS" if bad == 0 else "FAIL", listed.size(), camps])
+	print("CAMP TABLES %s (%d camps)" % ["PASS" if bad == 0 else "FAIL", held.size()])
 	get_tree().quit(1 if bad > 0 else 0)

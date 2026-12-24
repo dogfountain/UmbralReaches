@@ -32,6 +32,7 @@ var _was_captured := false
 var _was_paused := false
 var _tick_ms := 0
 var _refreshing := false
+var _card: Control                    ## the brightness card while it is up (it stands in a layer of its own under _root)
 
 var _fullscreen_btn: CheckButton
 var _res_option: OptionButton
@@ -227,8 +228,8 @@ func _build_display(p: VBoxContainer) -> void:
 	Med.style_button(cal, 17, 16, 5)
 	cal.pressed.connect(func() -> void:
 		UiSound.play(self, "confirm")
-		var card := Calibrate.show_on(_root)
-		card.done.connect(func() -> void:
+		_card = Calibrate.show_on(_root)
+		_card.done.connect(func() -> void:
 			_refresh()
 			_focus_first(_pages[_tab])))
 	brow.add_child(cal)
@@ -276,10 +277,10 @@ func _build_graphics(p: VBoxContainer) -> void:
 		_custom())
 	# (30 Nov: the hint is the tooltip too; it now lists what the switch really holds: core/world/night_life/night_life.gd and
 	# every system that reads night_registry `enabled`, folk_stage.gd's thinner crowd and moon_course.gd's hour included)
-	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
+	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats, motes in the air and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
 		Settings.night_life = v
 		Settings.apply())
-	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette", func(v: bool) -> void:
+	_grade_btn = _check(p, "Colour Grade", "The night's tint, and what closes in from the frame's edge: the Gloom, a blow, Wounds near the end", func(v: bool) -> void:
 		Settings.grade_enabled = v
 		_custom())
 	_ssr_btn = _check(p, "Screen Reflections", "The engine's screen reflections on wet stone, metal and lava; costly. The water's own reflection follows the Quality Preset's lighting tier (Balanced and Cinematic), not this box", func(v: bool) -> void:
@@ -428,6 +429,7 @@ func _footer() -> HBoxContainer:
 			_b.listen = ""
 			_refresh()                          # (the Interface page too: Subtitles and Colour Palette kept the old choice, UI-15)
 			_b.refresh()
+			_fit()                              # Text Scale went back to 100% with the rest
 			Events.toast.emit("Settings reset to defaults")
 		else:
 			reset.text = RESET_ASK
@@ -745,7 +747,7 @@ func _input(event: InputEvent) -> void:
 	if _b.listen != "" and _root.visible:
 		_b.input(event)
 		return
-	if _root.visible and _root.get_child(_root.get_child_count() - 1) is Calibrate:
+	if _root.visible and is_instance_valid(_card):
 		return                                   # the brightness card has the keys (it closes on Esc / B itself)
 	if event.is_action_pressed("toggle_settings"):
 		if not _root.visible and get_tree().paused:
@@ -864,10 +866,26 @@ func close() -> void:
 # --- the night pauses by itself (UI-20) ----------------------------------------------------------------
 
 ## The window lost focus (alt-tab mid-fight: the Gloom kept rising): the pause page opens. Not in --dev runs or the tests
-## (_may_auto_pause): their windows are often unfocused.
+## (_may_auto_pause): their windows are often unfocused. Left while the night loads or he is hollowing, when no page may open,
+## it opens as soon as one may: the night began, and the Gloom rose, with nobody at the window.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _may_auto_pause():
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true
+		_pause_away()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = false
+
+
+var _away := false                     ## another window is in front
+
+
+func _pause_away() -> void:
+	if not _away or on_title or not is_inside_tree():
+		return
+	if _may_auto_pause():
 		open_pause()
+	if not _root.visible:
+		get_tree().create_timer(0.5, true).timeout.connect(_pause_away)
 
 
 ## The pad in use was unplugged: the pause page opens until it is back (or the keyboard is used).

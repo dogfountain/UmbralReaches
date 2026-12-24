@@ -29,6 +29,10 @@ const FRAMES := 2
 
 var done := false
 var zone: Node3D
+var _running := false
+var _mouse := Input.MOUSE_MODE_VISIBLE
+var _was_paused := false
+var _up: Node                           ## the panel being shown now
 
 
 ## A stand-in loot bag: the loot window reads a title and entries from it.
@@ -38,10 +42,15 @@ class WarmBag extends Node3D:
 
 
 func run() -> void:
-	var mouse := Input.mouse_mode
-	var was_paused := get_tree().paused
+	_mouse = Input.mouse_mode
+	_was_paused = get_tree().paused
+	_running = true
 	UiSound.muted = true
 	var t0 := Time.get_ticks_usec()
+	get_tree().paused = true                   # the pause alone, apart from any window's own work: what every open pays (PANEL_WARM)
+	_lap("pause alone", t0)
+	get_tree().paused = _was_paused
+	t0 = Time.get_ticks_usec()
 	await IconArt.warm(get_tree())
 	_lap("icons", t0)
 	while not UiSound.prewarm_one():           # every interface sound, one a frame (quest_done alone took 0.62 s)
@@ -54,10 +63,25 @@ func run() -> void:
 	await _shop()
 	await _map()
 	await _boss_cards()
-	UiSound.muted = false
-	get_tree().paused = was_paused
-	Input.mouse_mode = mouse
+	_put_back()
 	done = true
+
+
+func _put_back() -> void:
+	_running = false
+	UiSound.muted = false
+	get_tree().paused = _was_paused
+	Input.mouse_mode = _mouse
+
+
+## Freed before the last panel was done (the loading screen gave up on a slow machine): the open one is closed and the night's
+## sounds, pause and mouse go back, or the game began paused under a panel, with every menu silent.
+func _exit_tree() -> void:
+	if not _running:
+		return
+	if is_instance_valid(_up) and _up.is_inside_tree():
+		_up.call(&"close")
+	_put_back()
 
 
 ## A great one's name card and the bar's labels, made once with every letter (19 Nov, the visual pass: the first pull of the
@@ -117,6 +141,7 @@ func _character_screen() -> void:
 	var cs := get_tree().get_first_node_in_group(&"character_screen") as CharacterScreen
 	if cs == null:
 		return
+	_up = cs
 	for pg: Array in PAGES:
 		var t0 := Time.get_ticks_usec()
 		cs.open_at(String(pg[0]), String(pg[1]))
@@ -131,6 +156,7 @@ func _settings() -> void:
 	var sm := _child_by_script("settings_menu.gd") as SettingsMenu
 	if sm == null:
 		return
+	_up = sm
 	var t0 := Time.get_ticks_usec()
 	sm.open()
 	_lap("settings open call", t0)
@@ -158,6 +184,7 @@ func _loot() -> void:
 	rng.seed = 11
 	bag.entries = [{"kind": "gear", "piece": GearDB.make(rng, {"rarity": 2, "slot": "focus"})}, {"kind": "item", "id": "grave_ash", "n": 3}]
 	add_child(bag)
+	_up = lw
 	var t0 := Time.get_ticks_usec()
 	lw.open_bag(bag)
 	_lap("loot call", t0)
@@ -172,6 +199,7 @@ func _offer() -> void:
 	var qo := get_tree().get_first_node_in_group(&"quest_offer") as QuestOffer
 	if qo == null:
 		return
+	_up = qo
 	var t0 := Time.get_ticks_usec()
 	if qo.open_offer("edda_tongs", "Edda"):
 		_lap("offer call", t0)
@@ -202,6 +230,7 @@ func _dialogue() -> void:
 			await get_tree().process_frame
 	_lap("portrait rigs %d" % n, t0)
 	t0 = Time.get_ticks_usec()
+	_up = dlg
 	dlg.open("Warm", {"seated": true, "seed": 911, "hat": "helm"})
 	dlg.set_mood(2)
 	dlg.line("Warm", "The quick brown fox jumps over the lazy dog, and the night comes on: 0123456789 'x' (no).", ["Ask about the road", "Leave it be"])
@@ -223,6 +252,7 @@ func _shop() -> void:
 		return
 	_lap("shop call", t0)
 	var sh := st.shop as ShopPanel
+	_up = sh
 	await _frames()
 	for t in 3:
 		sh.set_tab(t)
@@ -241,6 +271,7 @@ func _map() -> void:
 		await get_tree().process_frame
 	if not wm.is_baked():
 		return
+	_up = wm
 	var t0 := Time.get_ticks_usec()
 	wm.open(true)
 	_lap("map call", t0)

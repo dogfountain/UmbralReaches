@@ -4,10 +4,21 @@ extends RefCounted
 ## piece's origin (the Saltmarket houses are the old hamlet models at 1.5x, the works' sheds are modelled at size).
 ## Used by realm_pois_east_works.gd and realm_pois_east_saltmarket.gd. Load by path (no class_name).
 
+const WestMaps := preload("res://core/world/realm/west_marches_kit.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const LitGlass := preload("res://core/world/lit_glass.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
+## What the generated tables leave out, by piece, in their own form (24 Dec): a salt bin's boxes stopped 1.2 m short of its front, and he
+## stood in the heap's foot and the board across it.
+const MORE_BOXES := {"Salt_Bin": [[0, 0.95, 2.05, 5, 1.9, 0.9, 0, 0, 0, 1], [0, 0.5, 2.85, 6.4, 1, 0.2, 0, 0, 0, 1]],
+	"Salt_Shed": [[-1.15, 2.1, 8.05, 2.1, 3.5, 0.14, 0, 0.409, 0, 0.912], [2.0, 2.1, 7.95, 2.06, 3.5, 0.2, 0, 0, 0, 1]]}      # its two door leaves, standing half open
+## The salt heaped in a Salt_Shed (its outline in the shed's frame): 2.6 m high, and it had no body.
+const SHED_HEAP: PackedVector3Array = [Vector3(4.0, 0.6, -1.0), Vector3(3.2, 0.6, 2.2), Vector3(-0.1, 0.6, 3.4), Vector3(-2.9, 0.6, 1.8), Vector3(-4.1, 0.6, -1.0),
+	Vector3(-3.0, 0.6, -4.0), Vector3(-0.1, 0.6, -5.5), Vector3(2.8, 0.6, -3.9), Vector3(3.7, 1.6, -1.0), Vector3(2.7, 1.6, 1.7), Vector3(-0.1, 1.6, 3.1),
+	Vector3(-2.7, 1.6, 1.6), Vector3(-3.4, 1.6, -1.0), Vector3(-2.9, 1.6, -3.8), Vector3(-0.1, 1.6, -5.2), Vector3(2.7, 1.6, -3.8), Vector3(3.3, 2.5, -1.0),
+	Vector3(1.5, 2.5, 1.6), Vector3(-1.7, 2.5, 1.7), Vector3(-2.8, 2.5, -1.0), Vector3(-1.6, 2.5, -3.7), Vector3(1.4, 2.5, -3.7), Vector3(0.4, 3.2, -1.0),
+	Vector3(-0.1, 3.2, -0.6), Vector3(-1.6, 3.2, -1.0), Vector3(-0.1, 3.2, -2.3)]
 static var _meshes := {}
 
 
@@ -46,10 +57,10 @@ static func mesh(path: String, nm: String) -> Mesh:
 					# The hamlet's slate (tavern_slate, mean value 24 of 255) and beams (25) stayed black under the moon even
 					# lifted 1.55x (a flat black roof slab): they take the west kit's slate and timber albedo (value 71 and 86)
 					if sm.resource_name == "slate":
-						m2.albedo_texture = load("res://art/textures/r37_slate_albedo.png")
+						WestMaps.reskin(m2, "slate")
 						m2.albedo_color = Color(0.95, 0.95, 1.0)
 					elif sm.resource_name == "timber":
-						m2.albedo_texture = load("res://art/textures/r37_timber_albedo.png")
+						WestMaps.reskin(m2, "timber")
 						m2.albedo_color = Color(1.1, 1.08, 1.05)
 					out.surface_set_material(i, m2)
 		inst.free()
@@ -93,8 +104,28 @@ static func piece(host: Node3D, path: String, nm: String, t: Transform3D, lod :=
 	return mi
 
 
-## Many instances of one piece as one MultiMesh (kerbs, trestle bents, racks): one draw.
-static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0) -> void:
+## The heap in a shed standing at `t` (unscaled), as a hull.
+static func shed_heap(host: Node3D, t: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "ShedHeapBody"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = ConvexPolygonShape3D.new()
+	(cs.shape as ConvexPolygonShape3D).points = SHED_HEAP
+	body.add_child(cs)
+	host.add_child(body)
+	body.global_transform = t
+
+
+## A drying rack's lowest rail along each long side and the salted cloths hung on it: what stops the wanderer between the posts
+## (DRYING_RACK_BOXES). The ends and the aisle between the rows stay open.
+const RACK_SIDES: Array[AABB] = [AABB(Vector3(-5.9, 0.35, -1.3), Vector3(11.8, 1.25, 0.2)), AABB(Vector3(-5.9, 0.35, 1.1), Vector3(11.8, 1.25, 0.2))]
+
+
+## Many instances of one piece as one MultiMesh (kerbs, racks): one draw. Each is solid as its whole drawn box, or as `boxes`
+## (in the piece's frame) where that box holds more air than wood.
+static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs: Array, view_end := 240.0, boxes: Array[AABB] = []) -> void:
 	var m := mesh(path, nm)
 	if m == null or xfs.is_empty():
 		return
@@ -112,7 +143,54 @@ static func multi(host: Node3D, node_name: String, path: String, nm: String, xfs
 	mmi.visibility_range_end_margin = view_end * 0.12
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	host.add_child(mmi)
-	PropSolids.add(host, m.get_aabb(), xfs, node_name + "Solids")     # (1 Dec, the collide audit: the pans' kerbs and racks had none)
+	if boxes.is_empty():
+		boxes = [m.get_aabb()]
+	for box in boxes:
+		PropSolids.add(host, box, xfs, node_name + "Solids")     # (1 Dec, the collide audit: the pans' kerbs and racks had none)
+
+
+## The ground a piece covers when it stands at `t` (xz).
+static func foot(path: String, nm: String, t: Transform3D) -> Rect2:
+	var m := mesh(path, nm)
+	var b := t * (m.get_aabb() if m else AABB())
+	return Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+
+
+## The board, lectern or stone that carries a reading (a model of art/models/props) at `t`; `box` is its solid where the model
+## brings none of its own (none at all: a book).
+static func carrier(host: Node3D, file: String, t: Transform3D, box := AABB()) -> void:
+	var ps := SiteProps.parts(file)
+	for pr: Dictionary in ps:
+		var mi := MeshInstance3D.new()
+		mi.name = file.to_pascal_case()
+		mi.mesh = pr.mesh
+		mi.material_override = pr.mat
+		mi.visibility_range_end = 120.0
+		mi.visibility_range_end_margin = 12.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		host.add_child(mi)
+		mi.global_transform = t
+	if box.size != Vector3.ZERO:
+		PropSolids.add(host, box, [t], file.to_pascal_case() + "Solid")
+	elif file != "lore_lectern_book":
+		PropSolids.add_file(host, file, ps, [t], file.to_pascal_case() + "Solid")
+
+
+const BOARD := AABB(Vector3(-1.0, 0.0, -0.12), Vector3(2.0, 2.0, 0.22))      ## sig_notice_board's posts and panel (its little roof overhangs them)
+
+
+## A notice board standing on `at`, its papers toward `yaw`'s +z. Returns [where it is read from, the papers' middle].
+static func notice(host: Node3D, at: Vector3, yaw: float) -> Array[Vector3]:
+	var b := Basis(Vector3.UP, yaw)
+	carrier(host, "sig_notice_board", Transform3D(b * Basis(Vector3.UP, PI), at), BOARD)
+	return [at + b * Vector3(0.0, 1.1, 0.7), at + b * Vector3(0.0, 1.45, 0.06)]
+
+
+## A stone lectern with an open book at `t`, read from its -z side. Returns the same pair.
+static func lectern(host: Node3D, t: Transform3D) -> Array[Vector3]:
+	carrier(host, "lore_lectern", t)
+	carrier(host, "lore_lectern_book", t)
+	return [t * Vector3(0.0, 1.0, -0.8), t * Vector3(0.0, 1.2, 0.0)]
 
 
 ## Many instances of one piece as separate nodes under one parent (a few dozen, each with its own range): for pieces the

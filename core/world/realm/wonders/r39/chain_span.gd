@@ -22,6 +22,7 @@ const LEN := 56.0
 const SAG := 2.4
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const GULF_DEPTH := 11.0                 ## the gulf's floor under the lower pier's ground
 const GULF_HALF := 6.0                   ## the floor's half width (the stamp's 4 m falloff makes the walls: ~20 m at the lip)
 const GULF_ARMS := [[0.12, 16.0, 44.0], [-0.1, 16.0, 34.0]]     ## [bend (rad) off square, deep run, full run] west and east
@@ -65,11 +66,56 @@ func _run(root: Node) -> void:
 	var frame := Basis(-sd, Vector3.UP, d)
 	var m := W2.place(k.host, "chain_span.glb", Transform3D(frame, a), {"name": "Model_chain_span", "lod": [110.0, 300.0]})
 	W2.place(k.host, "chain_span_toll.glb", Transform3D(frame, Vector3(tb.x, tg, tb.z)), {"name": "Model_chain_span_toll", "lod": [60.0, 160.0], "far": 320.0})
+	# what its own collision leaves out (24 Dec: walked through): the counter, the lit window that hangs over it, the two casks outside
+	var toll := Transform3D(frame, Vector3(tb.x, tg, tb.z))
+	# (the counter's +x end stays open: it is too narrow to climb onto under the roof, and the chest stands behind it)
+	PropSolids.add(k.host, AABB(Vector3(-2.1, 0.7, -2.0), Vector3(2.8, 0.36, 0.5)), [toll], "TollCounter")
+	PropSolids.add(k.host, AABB(Vector3(-0.8, 1.3, -1.9), Vector3(1.6, 1.0, 0.14)), [toll], "TollWindow")
+	PropSolids.add(k.host, AABB(Vector3(-0.38, 0.0, -0.38), Vector3(0.76, 0.9, 0.76)), [toll.translated_local(Vector3(-3.4, 0.45, 0.0)), toll.translated_local(Vector3(-3.4, 0.45, 1.0))], "TollCasks")
 	if m != null:
+		_flight_solids(Transform3D(frame, a))
 		k.host.set_meta("centre", _pt(0.5, 0.0, 0.0))
 		k.host.set_meta("no_surge", true)
 		k.host.set_meta("radius", 34.0)
 	print("WONDER chain_span at %s deck %.1f: model %s, %d meshes, %d fires, %d lights, %d chests" % [c, yd, m != null, n, k.fires, k.lights, k.chests])
+
+
+## The masonry under the two approach flights, and their parapets (24 Dec): the model's own collision is a thin ramp over the treads, so
+## from beside a flight he walked into the stone and stood under it. `xf` is the model's frame (chain_span.py: the deck at y 0, the
+## flights 4 m wide from 2.5 m out, 0.34 down a 0.95 tread).
+const FLIGHT_RUN := 14.0                 ## the ground covers the rest
+const FLIGHT_SLOPE := 0.34 / 0.95
+
+
+func _flight_solids(xf: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "FlightSolids"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	k.host.add_child(body)
+	body.global_transform = xf
+	for e: Array in [[0.0, -1.0], [LEN, 1.0]]:
+		var z0: float = e[0]
+		var o: float = e[1]
+		var low := -FLIGHT_SLOPE * FLIGHT_RUN
+		var near := z0 + o * 2.5
+		var off := z0 + o * (2.5 + FLIGHT_RUN)
+		_hull(body, 0.0, 1.98, [[z0 + o * 0.1, -0.2], [near, -0.2], [z0 + o * 0.1, low - 1.0], [near, low - 1.0]])       # the block under the landing
+		_hull(body, 0.0, 1.98, [[near, -0.2], [off, low - 0.2], [near, low - 1.0], [off, low - 1.0]])                    # the wedge under the treads
+		for side: float in [-1.0, 1.0]:
+			_hull(body, side * 1.9, 0.15, [[near, 0.5], [off, low + 0.5], [near, -0.3], [off, low - 0.3]])                   # a parapet
+
+
+## A prism across the span: `half` wide either side of x, its outline `pts` as [z, y].
+static func _hull(body: StaticBody3D, x: float, half: float, pts: Array) -> void:
+	var v := PackedVector3Array()
+	for p: Array in pts:
+		v.append(Vector3(x - half, float(p[1]), float(p[0])))
+		v.append(Vector3(x + half, float(p[1]), float(p[0])))
+	var cs := CollisionShape3D.new()
+	cs.shape = ConvexPolygonShape3D.new()
+	(cs.shape as ConvexPolygonShape3D).points = v
+	body.add_child(cs)
 
 
 ## The ravine's flights (WorldLanes: the stamp cuts the ground to them): per arm a deep run at `floor_y` and a climb to the ground at its

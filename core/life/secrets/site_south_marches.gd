@@ -58,21 +58,21 @@ static func _crown(root: Node, host: Node3D, oak: Node3D) -> void:
 	# plank lid; a lean of roots over it
 	var kn := crown
 	k.box("wood", kn + Vector3(0, 0.3, 0), Vector3(1.3, 0.6, 0.9), b, true, 0.7)
-	k.box("wood", kn + Vector3(0, 0.62, 0), Vector3(1.4, 0.1, 1.0), b, false, 0.6)
+	k.box("dark", kn + Vector3(0, 0.605, 0), Vector3(1.0, 0.02, 0.6), b, false, 0.3)       # the hollow, under the lid
 	k.box("iron", kn + Vector3(0, 0.42, 0.46), Vector3(0.9, 0.06, 0.04), b, false, 0.7)
-	for i in 3:
-		k.box("wood", kn + b * Vector3(-0.9 + 0.9 * float(i), 1.1, -0.5), Vector3(0.1, 2.2, 0.1), b * Basis(Vector3.BACK, 0.12 * float(i - 1)), false, 0.5)
+	for i in 3:                                    # (the third stood in the trunk's wall)
+		k.box("wood", kn + b * Vector3(-0.9 + 0.75 * float(i), 1.1, -0.5), Vector3(0.1, 2.2, 0.1), b * Basis(Vector3.BACK, 0.12 * float(i - 1)), false, 0.5)
+	k.box("wood", kn + b * Vector3(-0.92, 1.0, -0.42), Vector3(0.22, 0.32, 0.02), b, false, 0.9)      # the leaf, pinned to the first post
 	k.commit(node, "CrownBody")
-	var lid := Kit.mi(node, _bx(Vector3(1.4, 0.1, 1.0)), OssKit.mat("wood"), Transform3D(b, kn + Vector3(0, 0.67, 0)), 80.0)
+	var lid := Kit.mi(node, _bx(Vector3(1.4, 0.1, 1.0)), OssKit.mat("wood"), Transform3D(b, kn + Vector3(0, 0.655, 0)), 80.0)
 	var open_lid := func(_animate: bool) -> void:
 		if is_instance_valid(lid):
-			lid.position = kn + b * Vector3(0.7, 0.9, 0.0)
-			lid.rotation = Vector3(0.0, 0.0, -0.7)
+			lid.transform = Transform3D(b * Basis(Vector3.BACK, -1.1), kn + b * Vector3(0.69, 0.66, 0.0))      # stood on the deck, leant on the knot's side
 	var sync := func(animate: bool) -> void:
 		if State.has("looted", "oak_crown"):
 			open_lid.call(animate)
 	State.cache(node, "oak_crown", kn + Vector3(0, 0.9, 0), "the Rooted's casket", open_lid)
-	State.reading(node, "sc_oak_top", crown + b * Vector3(1.2, 0.9, 0.8))
+	State.reading(node, "sc_oak_top", crown + b * Vector3(-0.95, 0.95, -0.2))
 	Kit.site(root, "secrets_oak_crown", Rect2(crown.x - 2.0, crown.z - 2.0, 4.0, 4.0), crown.y - 30.0)
 	var ground := crown
 	ground.y = RealmLayout.ground(Kit.space(root), crown.x, crown.z)

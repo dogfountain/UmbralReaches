@@ -35,6 +35,7 @@ var _top := {}                             ## id -> its top dB (recorded or synt
 var _lvl := {}
 var _want := {}
 var _tick := 0.0
+var _acc := 0.0
 var _out := 1.0
 var _gloom := 0.0
 
@@ -75,6 +76,11 @@ func setup(w: Variant) -> void:
 
 
 func _process(delta: float) -> void:
+	_acc += delta
+	if _acc < 1.0 / 30.0:                      # (a bed eased over 0.9 s: thirty steps a second, not one for each of the frames)
+		return
+	delta = _acc
+	_acc = 0.0
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = TickPhase.next(_tick, 0.2)

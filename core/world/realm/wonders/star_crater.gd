@@ -19,6 +19,7 @@ const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const Shaders := preload("res://core/world/realm/wonders/star_crater/crater_shaders.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const LandmarkSound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
 
 const C := Vector2(267.0, 202.5)       ## the crater's centre (xz): flat salt between the hills and the salt track
 const FLOOR_R := 8.0                   ## the glass floor
@@ -73,6 +74,7 @@ func _run(root: Node) -> void:
 	# flora and camps keep out; the land is NOT cut (1 Dec): cut to g0 + 0.05 (the stamp runs after the wonders) it sliced the pans'
 	# dunes and the west hill's foot flat under a sheet laid on the land as it was, which then stood off the ground as a lip
 	WorldLanes.register_site("star_crater_ground", Rect2(233.0, 176.5, 58.0, 60.0), g0 + 0.05, g0 + 60.0)
+	WorldLanes.register_zone("star_crater_glass", C, 28.5, g0 + 0.05, g0 + 60.0)      # (the rect is not centred on the crater: its glass reaches 3.5 m past the east side)
 	_stand_ins(root)
 	await root.get_tree().physics_frame
 	var glass := _glass()
@@ -148,14 +150,13 @@ func _surface(x: float, z: float) -> float:
 	# on a flat base out to r 14 and on the ground by ray beyond (clamped to 2.5 m), and then the terrain stamp, which runs after
 	# the wonders, cut the whole site rect flat to the centre's level: the pans' dunes (0.5-1.4 m) and the west hill's foot
 	# (3-6 m) sliced away under the skirt, which stood off the salt as a wavy lip with a hard seam. Now the site does not cut
-	# (_run), only the terrace (r 14, + 4 m falloff) levels the ground under the bowl, and from the floor's edge the sheet rides
+	# (_run), only the terrace (r 14, + 4 m falloff) levels the ground under the bowl, and past the terrace the sheet rides
 	# the land (RealmLand: the ground as it stays out there, no rock or roof in the way), never under it: the rim rises off it,
 	# the skirt comes down onto it tangentially by r 19.5 (_profile), lies 5 cm over it out to r 27 while the shader breaks it
 	# into flakes and salt (GLASS), and only past r 27, where nothing is drawn, drops under.
 	var land := RealmLand.height_at(x, z) + 0.05
-	var base := lerpf(g0 + 0.06, land, smoothstep(FLOOR_R, 13.0, r))
-	if r > FLOOR_R:
-		base = maxf(base, land)
+	# (inside the terrace the ground IS g0: riding the land there, the sheet stepped up a metre over mounds that are cut away)
+	var base := maxf(lerpf(g0 + 0.06, land, smoothstep(13.0, 17.0, r)), lerpf(g0 + 0.06, land, smoothstep(14.0, 18.0, r)))
 	base -= 0.4 * smoothstep(27.0, 28.5, r)
 	return base + _profile(x, z)
 
@@ -379,7 +380,21 @@ func _put(file: String, node: String, xf: Transform3D, mat: Material, label: Str
 	host.add_child(mi)
 	_far(file, node, mi, mat)
 	if solid:
-		var sh := _hull(file, node, sy)
+		# a cluster and a ray are many points: their own faces (one hull held only the main spire, and he walked through the rest)
+		var sh: Shape3D = null
+		if label.begins_with("shard_great") or label.begins_with("shard_ray") or label == "shelf":      # (the shelf's crown of points too: only its table was solid)
+			var tri := ConcavePolygonShape3D.new()
+			tri.backface_collision = true
+			var fs := mesh.get_faces()
+			if sy != 1.0:
+				fs = Transform3D(Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3.ZERO) * fs
+			tri.set_faces(fs)
+			sh = tri
+			if label.begins_with("shard_ray"):                    # it lies far outside the glass: ground of its own
+				var over := (xf * bb).abs()
+				WorldLanes.register_site("star_crater_" + label, Rect2(over.position.x, over.position.z, over.size.x, over.size.z).grow(0.5), over.position.y, over.end.y + 60.0)
+		else:
+			sh = _hull(file, node, sy)
 		if sh != null:
 			var body := StaticBody3D.new()
 			body.name = mi.name + "_Body"
@@ -402,7 +417,9 @@ func _shards() -> void:
 		var th: float = g[1]
 		var rr := _rim(th).x + 0.6
 		var p := Vector3(C.x + cos(th) * rr, 0.0, C.y + sin(th) * rr)
-		p.y = _surface(p.x, p.z) - 0.5
+		# (rooted 1.5 m down: the rim falls away on both sides of its crest, and at 0.5 m a third of the small crystals round each foot
+		# hung a metre over the pans)
+		p.y = _surface(p.x, p.z) - 1.5
 		if _put("star_crater_shards.glb", String(g[0]), Transform3D(Basis(Vector3.UP, -th), p), glass, String(g[0]), true, 1.0, 5.0):
 			_stats["great"] = int(_stats.get("great", 0)) + 1
 	# rays: a long crystal thrown low across the pans, lying along the line out from the impact
@@ -588,7 +605,7 @@ func _motes() -> void:
 		rain.emitting = true
 
 
-func _hum() -> void:
+static func _hum_pcm() -> PackedByteArray:
 	var rate := 11025
 	var n := rate * 4
 	var pcm := PackedByteArray()
@@ -598,14 +615,11 @@ func _hum() -> void:
 		var trem := 0.8 + 0.2 * sin(TAU * 0.5 * t)
 		var v := 0.5 * sin(TAU * 55.0 * t) + 0.3 * sin(TAU * 82.5 * t + sin(TAU * 0.25 * t)) + 0.14 * sin(TAU * 110.25 * t) + 0.05 * sin(TAU * 660.0 * t + 2.0 * sin(TAU * 0.25 * t))
 		pcm.encode_s16(i * 2, clampi(int(v * trem * 11000.0), -32000, 32000))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = rate
-	wav.stereo = false
-	wav.data = pcm
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
+	return pcm
+
+
+func _hum() -> void:
+	var wav := LandmarkSound.loop("star_hum", _hum_pcm, "res://core/world/realm/wonders/star_crater.gd", 11025)      # (made once, then read from disk)
 	# a landmark's voice (landmark_voice.gd): stopped out of reach and occluded by what stands between, as the other landmarks'
 	# (30 Nov, the assets audit: an autoplay player that ran the whole night wherever the listener was)
 	LM.voice(host, "StarHum", heart, wav, -9.0, 14.0, 110.0)

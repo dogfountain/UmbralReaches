@@ -303,7 +303,7 @@ func _strip_frame(d: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"wind_strength", s)
 	RenderingServer.global_shader_parameter_set(&"wind_turbulence", float(strip.turb))
 	RenderingServer.global_shader_parameter_set(&"wx_shear", float(strip.shear))
-	RenderingServer.global_shader_parameter_set(&"wind_gust", Vector2(float(strip.gx), speed))
+	RenderingServer.global_shader_parameter_set(&"wind_gust", Vector2(float(strip.gx), float(strip.gx)))
 	var i: int = strip.i
 	strip.i = i + 1
 	if i >= 0:

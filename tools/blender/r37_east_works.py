@@ -345,6 +345,7 @@ def salt_cart():
     for sx in (-1, 1):
         beam(mb, (sx * 0.55, 1.2, 0.8), (sx * 0.5, 0.95, 3.6), 0.14, 0.16, "timber")
     mb.box((0, 0.95, 3.6), (1.1, 0.1, 0.1), "timber")
+    beam(mb, (0, 0.94, 3.58), (0, -0.35, 3.2), 0.11, 0.13, "timber")                     # the prop an unhitched cart's shafts rest on, its foot in the ground
     for r in range(2):
         for i in range(4):
             mb.box((-0.6 + i * 0.4 + 0.2 * (r % 2), 1.6 + r * 0.38, -0.7 + r * 0.25), (0.34, 0.34, 0.5), "salt")

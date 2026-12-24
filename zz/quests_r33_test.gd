@@ -210,7 +210,8 @@ func _marks_and_accept() -> void:
 		if String(n.get_meta("map_kind", "")) == "quest_target" and String(n.get_meta("quest", "")) == "thorn_door":
 			tg = true
 	ok(tg, "the thorn seal is a quest_target on the map")
-	# seal guards count from the spawner's progress
+	# seal guards count from the spawner's own tally of the fallen (the runner reads it again each check, whatever the event said)
+	EnemySpawner._seal_kills["henge"] = {"test#0": true, "test#1": true}
 	Events.seal_progress.emit("henge", 2, 6)
 	await _frames(1)
 	ok(int(Book.q("thorn_door").get("n", 0)) == 2 and int(Book.q("thorn_door").get("of", 0)) == 6, "seal guards counted 2/6")
@@ -225,6 +226,7 @@ func _marks_and_accept() -> void:
 		ol.call("show_lines", lines)
 		var txt := " ".join(ol.call("lines"))
 		ok(txt.contains("2/6"), "the HUD tracker draws the count (%s)" % txt)
+	EnemySpawner._seal_kills.erase("henge")
 	Travel.seals_broken["henge"] = true
 	runner.call("check")
 	await _frames(1)
@@ -311,9 +313,10 @@ func _slay_region() -> void:
 	Book.drop("road_clear")
 	Book.accept("unpaid_toll")
 	Book.advance("unpaid_toll", 2)             # past the trail and the bell-post's signs: the tollmen
-	runner.call("note_kill", "wretch", Vector2(-135.0, -58.5))
-	runner.call("note_kill", "tollman", Vector2(-135.0, -58.5))    # sheet 193: tollmen count where they stand (thornwood, henge)
-	ok(int(Book.q("unpaid_toll").get("n", 0)) == 1, "only tollmen count for the toll")
+	runner.call("note_kill", "wretch", Vector2(-228.0, -73.5))
+	ok(Book.step("unpaid_toll") == 2, "a wretch does not answer for the toll")
+	runner.call("note_kill", "tollman", Vector2(64.5, -25.5))      # one is asked for, wherever he rides: few stand, and none by the bell-post
+	ok(Book.step("unpaid_toll") == 3, "one tollman does, wherever he rides")
 	Book.drop("unpaid_toll")
 
 

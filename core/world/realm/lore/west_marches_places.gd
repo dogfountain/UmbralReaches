@@ -20,8 +20,8 @@ static func build(parent: Node) -> void:
 	DoubledPlaces._page_stone(L, "sr_boats", "r37w_sr_boats", [Vector2(-333.0, -4.5), Vector2(-339.0, -19.5), Vector2(-312.0, 44.5)])
 	# --- the empty plinth (the old valley) -------------------------------------------------------------------
 	DoubledPlaces._notice(L, "hr_warning", "r37w_hr_warning", [Vector2(-290.5, -136.5), Vector2(-294.5, -128.5), Vector2(-286.5, -142.5)])
-	DoubledPlaces._grave(L, "hr_mason", "r37w_hr_mason", [Vector2(-309.0, -163.5), Vector2(-312.0, -181.5), Vector2(-300.0, -166.5)], false, 1)       # (the plinth's east side: its west is the Falling Mountain's pool site)
-	DoubledPlaces._page_stone(L, "hr_boy", "r37w_hr_boy", [Vector2(-306.0, -190.5), Vector2(-312.0, -198.0), Vector2(-298.0, -186.0)])
+	DoubledPlaces._grave(L, "hr_mason", "r37w_hr_mason", [Vector2(-291.0, -149.5), Vector2(-288.0, -152.0), Vector2(-283.0, -158.0)], false, 1)       # (south of the plinth by the track's end; A Lamp for the Palm sends you here)
+	DoubledPlaces._page_stone(L, "hr_boy", "r37w_hr_boy", [Vector2(-283.0, -187.5), Vector2(-297.0, -194.5), Vector2(-291.0, -194.5)])
 	# --- the Siege Lines -------------------------------------------------------------------------
 	DoubledPlaces._page_stone(L, "sg_roll_1", "r37w_sg_roll_1", [Vector2(-319.0, 177.5), Vector2(-323.0, 181.5), Vector2(-317.0, 171.5)])
 	DoubledPlaces._page_stone(L, "sg_roll_2", "r37w_sg_roll_2", [Vector2(-279.0, 175.5), Vector2(-283.0, 169.5), Vector2(-273.0, 179.5)])

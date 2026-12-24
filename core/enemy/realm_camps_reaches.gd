@@ -61,10 +61,10 @@ const CAMPS: Array[Dictionary] = [
 	{"name": "the wood's north-east edge", "at": Vector3(364.5, 60.0, 373.5), "kinds": ["leaper", "crawler", "crawler"], "probe": 0.0},
 	{"name": "the deep wood's nest", "at": Vector3(261.0, 60.0, 559.5), "kinds": ["mite", "mite", "mite", "mite", "mite"], "probe": 0.0, "r": 1.6},
 	# --- the Bellfall (under Lastlight's south wall since the Stair took the Crowns' east corner): the bell's heat on the
-	# crater's west lip (cinder casters, a bulwark), tollmen on the east floor who ring when you come (the Eighth Ringer
+	# crater's east lip (cinder casters, a bulwark), tollmen on the east floor who ring when you come (the Eighth Ringer
 	# holds the bell); and a round on bell_link under the rift's west berm.
-	{"name": "the crater's west lip", "at": Vector3(506.0, 60.0, 114.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
-	{"name": "the crater's east floor", "at": Vector3(502.0, 60.0, 168.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
+	{"name": "the crater's east lip", "at": Vector3(537.0, 60.0, 110.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
+	{"name": "the crater's east floor", "at": Vector3(543.0, 60.0, 156.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
 	{"name": "the round below bell_link", "at": Vector3(375.0, 60.0, -88.5), "kinds": ["husk", "gaunt", "wretch"], "probe": 0.0,
 		"patrol": [Vector2(375.0, -88.5), Vector2(381.0, -80.5), Vector2(373.0, -70.5), Vector2(367.0, -80.5)]},
 	# --- Lastlight (tier 2): the walled waystation is a safe place, and the road from Saltmarket to its gate is the

@@ -38,6 +38,7 @@ const Props := preload("res://core/life/village/village_props.gd")
 const Talk := preload("res://core/life/village/village_talk.gd")
 const VAudio := preload("res://core/life/village/village_audio.gd")
 const VillagerScript := preload("res://core/life/village/villager.gd")
+const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Watch := preload("res://core/world/watch/watch.gd")
 const RoamEvents := preload("res://core/world/roam/roam_events.gd")
@@ -53,11 +54,15 @@ const FRIGHT_MS := 4000               ## for this long after the blow
 const BEGINS := 2                     ## people who begin a new routine in one frame (_process)
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const Staging := preload("res://core/life/encounters/staging.gd")
+const COME_WAIT := 2.0                ## s a person who is due waits at most for a frame with room to be built in (_process)
 const FORGE := Vector2(11.0, 60.0)
 const WELL := Vector2(-10.0, 48.5)
-## The Thornwood's far west, clear of the enemy camps (r31: in from -102, where the r30 edge cliffs and
-## boulders now stand, so no clear spot was found and Wyck had no camp)
-const HERMIT_NEAR := Vector2(-90.0, 103.5)            ## (18 Nov: (-93, 9) is on the henge's 1.6x raid floor; deeper in the Thornwood now)
+const WEIRFORD_FLOOR := 0.71          ## the smithy's floor (realm_pois_west_marches.gd: its slab)
+## Wyck's fire: the Thornwood's south edge, clear ground 30 m from the nearest foe camp (it was across the road from the wood, 3 m from one,
+## and was pushed only as far as that camp's own reach: a talk with him was a fight). HERMIT_CAMP_R: no camp nearer than this, wherever it settles.
+const HERMIT_NEAR := Vector2(-105.5, 28.5)
+const HERMIT_CAMP_R := 26.0
 const SEXTON_NEAR := Vector2(-93.0, 50.1)
 
 var time_scale := 1.0                 ## tests speed the village up
@@ -69,6 +74,7 @@ var lamps := {}                       ## id -> {pos, glass, halo, lit, want, fue
 var lamp_spots := {}                  ## id -> node id
 var anchors := {}                     ## "@x" -> Vector3
 var overlays := {}                    ## restoration id -> Node3D
+var doors := {}                       ## node by a door -> the doorway itself (Vector3), where who goes in there is lost to sight
 var lights: Array[OmniLight3D] = []
 var talker: Node
 var forge_flare: OmniLight3D
@@ -80,6 +86,9 @@ var _burning := {}                    ## lamp ids lit (their fuel burns: lamp_wa
 var _easing := {}                     ## lamp ids whose glow is moving toward its target
 var _pending := {}
 var _well := {}
+var _shut := {}                       ## the shuttered cottages' models (Props.windows hides one for its lit twin; held here, so the merges leave them whole)
+var _coming: Array[String] = []       ## people who are due, not built yet: one a frame that has room for it (_process)
+var _come_t := 0.0
 var _ready_done := false
 var quests: Node                      ## the tasks' world side (core/story/quest_world.gd)
 var outpost_at := {}                  ## r34: giver id -> their outpost fire (Vector3)
@@ -129,21 +138,32 @@ func _build() -> void:
 	anchors["@cart"] = cart.anchor
 	lights.append(cart.light)
 	var fy := Props.site_y("hw_forge", 0.4)
-	anchors["@anvil"] = Vector3(11.8, fy + 0.87, 60.2)
-	anchors["@coals"] = Vector3(9.6, fy + 0.95, 61.3)
-	anchors["@water"] = Vector3(13.2, fy + 0.58, 60.9)
-	anchors["@wheel"] = Vector3(13.4, fy + 0.86, 59.12)
-	forge_flare = Props.forge_flare(self, Vector3(11.2, fy + 1.5, 60.3))
+	# where each smith's work is, on the forge as it is modelled (hw_forge.glb, Weirford's works_smithy.glb; measured on the built
+	# world): the anvil's face, the near edge of the coals, the trough's water, the grindstone's rim. "@anvil_<id>" is that person's
+	# (villager.gd work_at); the bare names are Hearthward's
+	anchors["@anvil"] = Vector3(12.0, fy + 1.24, 60.25)
+	anchors["@coals"] = Vector3(9.25, fy + 1.29, 61.45)
+	anchors["@water"] = Vector3(13.5, fy + 0.91, 60.55)
+	anchors["@wheel"] = Vector3(14.0, fy + 1.07, 58.42)
+	for key: String in ["@anvil", "@coals", "@water", "@wheel"]:
+		anchors[key + "_hild"] = anchors[key]
+	if Pilot.on():
+		anchors["@anvil_bryn"] = Vector3(-272.2, WEIRFORD_FLOOR + 1.0, 95.05)
+		anchors["@coals_bryn"] = Vector3(-276.5, WEIRFORD_FLOOR + 1.25, 98.25)
+	doors = {"keg_in": Vector3(17.6, Props.site_y("tavern", -0.7), 25.6), "reed_door": Props.cottage_door("reed"), "wright_door": Props.cottage_door("south")}
+	forge_flare = Props.forge_flare(self, Vector3(11.95, fy + 1.75, 60.25))
 	lights.append(forge_flare)
 	var chop: Vector2 = Cast.nodes().chop
 	anchors["@block_col"] = Props.block(self, space, chop + Vector2(0, 0.85))
 	_well = Props.well(self, space, WELL)
+	for cid: String in ["south", "reed"]:
+		_shut[cid] = get_parent().get_node_or_null("RealmLore/Hearthward/Cottage_" + cid)
 	await Phys.frame(get_tree())                    # (the build carries on in the physics window: its rays)
 	# camps: the hermit's in the Thornwood, the sexton's grave by the Kindlers' Yard
 	# the camp's own walks (fire to grave, fire to seat) must be clear too, not just its ring
 	# ... and his walk round the fire (h_w1, h_w2, h_w3 below): with bigger trees a stop was walled off wherever the wood shifted
 	var hw: Array[Vector2] = [Vector2(0.2, 1.05), Vector2(4.0, -3.0), Vector2(6.0, 2.0), Vector2(2.5, 4.0)]
-	var hc := _find_clear(HERMIT_NEAR, 3.0, 3.5, 15.0, [[Vector2.ZERO, Vector2(-2.1, 2.35)], [Vector2.ZERO, Vector2(1.5, 0.3)], [Vector2(-2.1, 2.35), Vector2(1.5, 0.3)],
+	var hc := _find_clear(HERMIT_NEAR, 3.0, 3.5, HERMIT_CAMP_R, [[Vector2.ZERO, Vector2(-2.1, 2.35)], [Vector2.ZERO, Vector2(1.5, 0.3)], [Vector2(-2.1, 2.35), Vector2(1.5, 0.3)],
 		[hw[0], hw[1]], [hw[1], hw[2]], [hw[2], hw[3]], [hw[3], hw[0]]], "", true)
 	if hc != Vector2.INF:
 		var camp: Dictionary = Props.hermit(self, space, hc)
@@ -156,6 +176,7 @@ func _build() -> void:
 		anchors["@out"] = f + Vector3(8, 0, 6)
 		node_xz["h_fire"] = Vector2(f.x + 0.2, f.z + 1.05)
 		node_xz["h_seat"] = Vector2(seat.x, seat.z)
+		node_xz["h_round"] = Vector2(f.x, f.z) + OUT_ROUND
 		node_xz["h_grave"] = Vector2(g.x + 0.1, g.z + 0.75)
 		# his walk's three stops: each the first of a few spots the network can walk to from the fire (the Thornwood's
 		# trees and boulders are big: a fixed stop was walled off wherever the wood shifted)
@@ -175,7 +196,7 @@ func _build() -> void:
 					pick = o
 					break
 			node_xz[sid] = Vector2(f.x, f.z) + pick
-		edges.append_array([["h_fire", "h_seat"], ["h_fire", "h_grave"], ["h_fire", "h_w1"], ["h_fire", "h_w2"], ["h_w1", "h_w2"], ["h_w2", "h_w3"], ["h_w3", "h_fire"], ["h_seat", "h_w1"],
+		edges.append_array([["h_fire", "h_seat"], ["h_fire", "h_grave"], ["h_fire", "h_round"], ["h_round", "h_w1"], ["h_round", "h_w2"], ["h_w1", "h_w2"], ["h_w2", "h_w3"], ["h_w3", "h_fire"],
 			["h_grave", "h_seat"], ["h_grave", "h_w3"]])      # spare ways to the grave: the Thornwood fills up
 	else:
 		report.append("no clear spot for the hermit's camp")
@@ -184,6 +205,7 @@ func _build() -> void:
 		var dig: Dictionary = Props.sexton(self, space, sc, 0.0)
 		lights.append(dig.light)
 		anchors["@pit"] = dig.pit
+		anchors["@pit_abel"] = dig.pit
 		node_xz["s_dig"] = sc + Vector2(-1.0, 0.25)
 		node_xz["s_gate_out"] = Vector2(-97.2, 53.2)
 		node_xz["s_gate_in"] = Vector2(-102.2, 53.6)
@@ -206,6 +228,7 @@ func _build() -> void:
 	# --- the east marches ---
 	var east_pois: Variant = load("res://core/world/realm/realm_pois_east_marches.gd")    # no preload: a cycle
 	east_pois.hamlet(self, space, node_xz, edges)
+	_chop_blocks(space, node_xz)
 	await Phys.frame(get_tree())
 	# --- the walking network ------------------------------------------------------------------
 	nav.call("build", space, node_xz, edges)
@@ -227,7 +250,7 @@ func _build() -> void:
 	phase = _phase_name()
 	await _prewarm_rigs()
 	await Phys.window(get_tree())
-	_spawn_present()
+	_spawn_present(true)
 	talker = Talk.new()
 	talker.name = "VillageTalk"
 	talker.set("director", self)
@@ -245,8 +268,8 @@ func _build() -> void:
 	Events.enemy_killed.connect(func(e: Node) -> void:
 		if is_instance_valid(e) and e is Node3D:
 			_fright((e as Node3D).global_position))
-	Events.boss_slain.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))      # (a restoration's rays: on the tick)
-	Events.seal_broken.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))
+	Events.boss_slain.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true, false)))      # (a restoration's rays: on the tick)
+	Events.seal_broken.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true, false)))
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: _later_refresh())
 	# a task that moves on changes who is where (Iorweth's six stages are `when` q:/qat:): only a boss, a seal or a brazier
 	# looked again, so his next stage never stood where the task sent you
@@ -264,6 +287,7 @@ func _build() -> void:
 ## The night is torn down: the village's static caches (sounds, lamp glass, people's meshes) go.
 func _exit_tree() -> void:
 	VAudio.release()
+	VillagerScript.Idle.Fidgets.release()
 	Props.release()
 	(load("res://core/life/village/villager_rig.gd") as GDScript).call("release")
 
@@ -283,6 +307,7 @@ func _edge_count() -> int:
 const OUT_WALKS := [Vector2(0.2, 1.05), Vector2(3.4, -2.4), Vector2(4.8, 1.4), Vector2(2.2, 3.6)]
 const OUT_WALKS_SMALL := [Vector2(0.2, 1.05), Vector2(2.4, -1.5), Vector2(3.2, 1.0), Vector2(1.4, 2.5)]
 const OUT_SEAT := Vector2(1.5, 0.3)
+const OUT_ROUND := Vector2(2.1, 1.75)         ## round the log's end: straight from the fire to w1 is through the seat
 const OUT_BLOCK := Vector2(-1.9, 2.2)          ## the quarry's dressing spot (the block is 0.85 m on)
 
 func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Array) -> void:
@@ -318,10 +343,11 @@ func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Arr
 		anchors["@out_" + id] = f + Vector3(dir.x, 0.0, dir.y) * 12.0 + Vector3.UP * 1.2
 		node_xz[id + "_fire"] = Vector2(f.x, f.z) + (walks[0] as Vector2)
 		node_xz[id + "_seat"] = Vector2(seat.x, seat.z)
+		node_xz[id + "_round"] = Vector2(f.x, f.z) + OUT_ROUND
 		for i in 3:
 			node_xz["%s_w%d" % [id, i + 1]] = Vector2(f.x, f.z) + (walks[i + 1] as Vector2)
-		edges.append_array([[id + "_fire", id + "_seat"], [id + "_fire", id + "_w1"], [id + "_w1", id + "_w2"],
-			[id + "_w2", id + "_w3"], [id + "_w3", id + "_fire"], [id + "_seat", id + "_w1"]])
+		edges.append_array([[id + "_fire", id + "_seat"], [id + "_fire", id + "_round"], [id + "_round", id + "_w1"], [id + "_w1", id + "_w2"],
+			[id + "_w2", id + "_w3"], [id + "_w3", id + "_fire"]])
 		# the outpost's walk is claimed, so what is placed after the village keeps off it (the Singing Stones landed on
 		# Perrin's round and he climbed over them: village_test, 23 Nov). A claim only, no terrain cut: TerrainStamp cuts a
 		# site's ground DOWN to cut_y and skips any point already below it, so cut_y sits far above (a far-below one dug a pit).
@@ -329,6 +355,12 @@ func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Arr
 		for i in 4:
 			claim = claim.expand(Vector2(f.x, f.z) + (walks[i] as Vector2))
 		WorldLanes.register_site("outpost_" + id, claim.grow(1.5), f.y, 1000.0, false)
+		if id == "ione":                             # the seat across her fire, for whoever comes to it (iorweth_6)
+			var s2 := Vector3(f.x + 0.15, 0.0, f.z - 1.9)
+			s2.y = Props.ground(space, s2.x, s2.z)
+			Props.log_seat(self, space, Transform3D(Basis(Vector3.UP, PI * 0.5 - 0.1), s2))
+			node_xz["ione_seat2"] = Vector2(s2.x, s2.z)
+			edges.append(["ione_w1", "ione_seat2"])
 		if camp.has("block"):
 			var b: Vector3 = camp.block
 			anchors["@block_" + id] = b
@@ -338,6 +370,21 @@ func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Arr
 		# r34 flora: no grass through the camp wherever it settled (RealmFlora grows before the village;
 		# secrets.gd flushes this queue after its own sites)
 		(load("res://core/life/secrets/kit.gd") as GDScript).call("clear_flora", null, [Vector3(f.x, f.z, 4.2), Vector3(f.x + 2.4, f.z + 0.6, 4.2)])
+
+
+## A round to split wood on before everyone else whose night has a `chop` in it, 0.85 m from where he stands (as Col's), on the floor there:
+## the axe swung, chips flew and nothing stood in front of him.
+func _chop_blocks(space: PhysicsDirectSpaceState3D, node_xz: Dictionary) -> void:
+	var everyone := cast_all()
+	for id: String in everyone:
+		if anchors.has("@block_" + id):
+			continue
+		for steps: Array in ((everyone[id] as Dictionary).get("routines", {}) as Dictionary).values():
+			for s: Dictionary in steps:
+				if String(s.get("act", "")) == "chop" and s.get("face") is Vector2 and node_xz.has(s.at) and not anchors.has("@block_" + id):
+					var from: Vector2 = node_xz[s.at]
+					var at := from + ((s.face as Vector2) - from).normalized() * 0.85
+					anchors["@block_" + id] = Props.block(self, space, at, float(nav.call("floor_at", at.x, at.y)))
 
 
 ## A spot near `near` whose `r`-metre disc is clear floor, `path_off` off every Realm path and out
@@ -465,29 +512,53 @@ func _prewarm_rigs() -> void:
 	if h.is_empty():
 		h = warm_start()
 	await DwarfRig.warm_finish(h, get_tree())
+	# whoever comes later in the night, made once here and let go: their hats, shawls, aprons and shadows stay in the rigs' own caches, and
+	# the frame they come in only hangs them on
+	var everyone := cast_all()
+	var made := {}
+	var t := Time.get_ticks_msec()
+	for id: String in everyone:
+		var rd: Variant = (everyone[id] as Dictionary).get("rig")
+		if rd is Dictionary and not _present(id) and not made.has(str(rd)):
+			made[str(rd)] = true
+			Rig.create((rd as Dictionary).duplicate()).free()
+			if Time.get_ticks_msec() - t > 60:
+				await Phys.frame(get_tree())       # (the loading screen draws)
+				t = Time.get_ticks_msec()
 
 
 var _gone: Array = []                  ## ids whose `when` no longer holds: freed by the 1 s tick once out of the wanderer's sight
 
-func _spawn_present() -> void:
+## Who is due comes: all of them now while the world is built, else one a frame with room for it (_process).
+func _spawn_present(now := false) -> void:
 	var everyone := cast_all()
 	for vid: String in villagers:          # (a `when` of the moment, "@...", is a bark's kind: never a reason to leave)
 		if everyone.has(vid) and not _gone.has(vid) and not String((everyone[vid] as Dictionary).get("when", "")).contains("@") and not _present(vid):
 			_gone.append(vid)
 	for id: String in everyone:
-		if villagers.has(id) or not _present(id):
+		if villagers.has(id) or _coming.has(id) or not _present(id):
 			continue
-		var d: Dictionary = QuestWorld.override(id, everyone[id])
-		if d.is_empty():
-			continue
-		if d.has("camp") and not nav.call("has", String(d.home)):
-			report.append("%s: camp not built, not spawned" % id)
-			continue
-		var v: Node3D = VillagerScript.new()
-		v.call("setup", id, d, self)
-		add_child(v)
-		villagers[id] = v
-		v.call("begin", routine_for(id), true)
+		var nm := String((everyone[id] as Dictionary).get("name", ""))
+		if _gone.any(func(g: String) -> bool: return String((everyone[g] as Dictionary).get("name", "")) == nm):
+			continue                               # his other self is still walking off in sight (Iorweth): once he is gone
+		if now:
+			_spawn(id)
+		else:
+			_coming.append(id)
+
+
+func _spawn(id: String) -> void:
+	var d: Dictionary = QuestWorld.override(id, cast_all()[id])
+	if d.is_empty() or villagers.has(id) or not _present(id):
+		return
+	if d.has("camp") and not nav.call("has", String(d.home)):
+		report.append("%s: camp not built, not spawned" % id)
+		return
+	var v: Node3D = VillagerScript.new()
+	v.call("setup", id, d, self)
+	add_child(v)
+	villagers[id] = v
+	v.call("begin", routine_for(id), true)
 
 
 var _ph_lo := 1.0
@@ -557,18 +628,29 @@ func _process(delta: float) -> void:
 			var was := _danger.has(id2)
 			var now := hot.has(id2)
 			if all or was != now:
-				if routine_for(id2, now) != String((villagers[id2] as Node).get("routine")):
+				var rt := routine_for(id2, now)
+				if rt != String((villagers[id2] as Node).get("routine")):
 					_pending[id2] = true
-				(villagers[id2] as Node).set("hurry", 1.9 if (m == "danger" or now) else 1.0)
+				(villagers[id2] as Node).set("hurry", 1.9 if rt == "flee" else 1.0)      # (who takes no cover does not run about either)
 		_danger = hot
 		var cam := get_viewport().get_camera_3d()
+		var left := false
 		for gid: String in _gone.duplicate():
 			var gv := villagers.get(gid) as Node3D
-			if gv == null or cam == null or cam.global_position.distance_to(gv.global_position) > 60.0 or not cam.is_position_in_frustum(gv.global_position + Vector3.UP):
+			var gd := cam.global_position.distance_to(gv.global_position) if gv != null and cam != null else INF
+			if gd > 60.0 or (gd > 25.0 and not cam.is_position_in_frustum(gv.global_position + Vector3.UP)):      # (not the moment you turn your back on him)
 				_gone.erase(gid)
 				villagers.erase(gid)
 				if gv != null:
 					gv.queue_free()
+				left = true
+		if left:
+			_spawn_present()
+	if not _coming.is_empty():
+		_come_t += delta
+		if Staging.claim(self) or _come_t > COME_WAIT:
+			_come_t = 0.0
+			_spawn(_coming.pop_front())
 	# a few a frame: at a change of phase all ~85 people began their next routine in one frame (each a walk planned over the
 	# network, villager.gd _walk_to), every few minutes; the rest begin in the next frames
 	var begun := 0
@@ -614,16 +696,16 @@ func _process(delta: float) -> void:
 
 
 ## A villager past PARK_R from the camera does not process: he is stepped from here on his own far schedule (villager.gd:
-## every fourth frame past 55 m, every sixteenth past 150 m, by his instance id) with the time saved up, exactly as his own
-## _process stepped him that far out, without the calls a frame that only counted the time (the whole Realm's people,
+## every fourth frame past 55 m, every sixteenth past 150 m) with the time saved up, as his own _process would step him that far out, without the calls a frame that only counted the time (the whole Realm's people,
 ## most of them far off). Back inside 55 m his own frames go on: the step that frame is that frame's (his own code drops
 ## the saved far time there too).
 const PARK_R := 55.0                  ## (his own far stepping begins here: villager.gd _process)
 const FAR16_R := 150.0                ## (and every sixteenth frame from here)
-## The villagers in the dict's order and each one's time saved up while parked (-1: not parked): packed, since this walk
-## runs over every villager of the Realm every frame (a dict walk and two dict lookups a villager were most of its cost).
+## The villagers in the dict's order and the clock (_park_t) at each one's last step while parked (-1: not parked): packed, since
+## this walk runs over a quarter of the Realm's villagers every frame (a dict walk and two dict lookups a villager were most of its cost).
 var _pv: Array[Object] = []
 var _pacc := PackedFloat64Array()
+var _park_t := 0.0
 
 
 func _park_step(delta: float) -> void:
@@ -634,36 +716,35 @@ func _park_step(delta: float) -> void:
 		_park_list()
 	var cp := cam.global_position
 	var f := Engine.get_process_frames()
-	for i in _pv.size():
+	_park_t += delta
+	# a quarter of them a frame, each on his own fourth: the look at one who is only waiting was most of what he cost
+	for i in range(f % 4, _pv.size(), 4):
 		var o: Object = _pv[i]
 		if o == null or not is_instance_valid(o):
 			continue
 		var v := o as Node3D
 		var d2 := cp.distance_squared_to(v.global_position)
 		var far := d2 > PARK_R * PARK_R
-		var acc := _pacc[i]
-		if acc < 0.0:
+		if _pacc[i] < 0.0:
 			if not (far and v.is_processing() and v.get(&"attend") == null):     # (talking, attend, is never this far)
 				continue
 			v.set_process(false)              # (he comes after the village in the frame: this frame is stepped from here)
-			acc = 0.0
+			_pacc[i] = _park_t - delta
 		elif v.is_processing():
-			_pacc[i] = -1.0                   # woken by another hand: his own frames from here, time kept
-			v._process(acc + delta)
+			_pacc[i] = -1.0                   # woken by another hand: his own frames from here
 			continue
-		acc += delta
 		if not far:
-			_pacc[i] = -1.0                   # near again: his own frames from here, this one's step his own (his code's way)
+			var since := _park_t - _pacc[i]
+			_pacc[i] = -1.0                   # near again: his own frames from here
 			v.set_process(true)
-			v._process(delta)
-			continue
-		if (f + v.get_instance_id()) % (16 if d2 > FAR16_R * FAR16_R else 4) == 0:
-			v._process(acc)
-			acc = 0.0
-		_pacc[i] = acc
+			v.live(since)
+		elif d2 <= FAR16_R * FAR16_R or (f / 4 + i / 4) % 4 == 0:
+			var since := _park_t - _pacc[i]
+			_pacc[i] = _park_t
+			v.live(since)
 
 
-## (Re)list the villagers for _park_step; one already parked keeps his saved time.
+## (Re)list the villagers for _park_step; one already parked keeps his clock.
 func _park_list() -> void:
 	var kept := {}
 	for i in _pv.size():
@@ -820,25 +901,31 @@ func _lit_count() -> int:
 
 # --- anchors and work events -----------------------------------------------------------------------
 
+## The doorway behind a node people go in at (INF: none known; they are gone on the spot).
+func door_of(node: String) -> Vector3:
+	return doors.get(node, Vector3.INF)
+
+
 func anchor(key: String) -> Vector3:
 	return anchors.get(key, Vector3.INF)
 
 
-func strike(_v: Node3D) -> void:
-	var at: Vector3 = anchors["@anvil"] + Vector3.UP * 0.03
+func strike(v: Node3D) -> void:
+	var at: Vector3 = v.call("work_at", "@anvil") + Vector3.UP * 0.03
 	Vfx.burst(at, Color(1.0, 0.62, 0.22), {"count": 16, "life": 0.55, "speed": Vector2(1.5, 4.2), "size": 0.022, "gravity": -9.0, "spread": 75.0, "dir": Vector3.UP, "damping": 0.6})
 	VAudio.play("anvil", at, -7.0, randf_range(0.96, 1.04))
-	_flare = 1.0
+	if String(v.get("id")) == "hild":
+		_flare = 1.0                       # (the light over her anvil)
 
 
-func quench(_v: Node3D) -> void:
-	var at: Vector3 = anchors["@water"]
+func quench(v: Node3D) -> void:
+	var at: Vector3 = v.call("work_at", "@water")
 	Vfx.burst(at + Vector3.UP * 0.05, Color(0.82, 0.84, 0.9, 0.45), {"count": 22, "life": 1.8, "speed": Vector2(0.3, 1.1), "size": 0.28, "gravity": 0.5, "spread": 25.0, "dir": Vector3.UP, "additive": false, "grow": 2.0})
 	VAudio.play("quench", at, -8.0)
 
 
-func grind_sparks(_v: Node3D) -> void:
-	var at: Vector3 = anchors["@wheel"]
+func grind_sparks(v: Node3D) -> void:
+	var at: Vector3 = v.call("work_at", "@wheel")
 	Vfx.burst(at, Color(1.0, 0.75, 0.35), {"count": 10, "life": 0.4, "speed": Vector2(2.0, 4.0), "size": 0.015, "gravity": -9.0, "spread": 25.0, "dir": Vector3(0, 0.3, -1).normalized()})
 
 
@@ -848,8 +935,15 @@ func chop(v: Node3D) -> void:
 	VAudio.play("chop", at, -6.0, randf_range(0.92, 1.06))
 
 
+## Jory at his stone: a hammer's tick on it, grey chips.
+func dress(v: Node3D) -> void:
+	var at: Vector3 = anchors.get("@block_" + String(v.get("id")), v.global_position)
+	Vfx.burst(at, Color(0.56, 0.55, 0.52), {"count": 5, "life": 0.5, "speed": Vector2(0.8, 2.4), "size": 0.022, "gravity": -9.0, "spread": 55.0, "additive": false})
+	VAudio.play("dress", at, -9.0, randf_range(0.9, 1.1))
+
+
 func dig(v: Node3D) -> void:
-	var at: Vector3 = anchors.get("@pit", v.global_position)
+	var at: Vector3 = anchors.get("@pit_" + String(v.get("id")), v.global_position - v.global_basis.z * 0.55)
 	Vfx.burst(at + Vector3.UP * 0.1, Color(0.38, 0.31, 0.24), {"count": 10, "life": 0.8, "speed": Vector2(0.8, 2.2), "size": 0.05, "gravity": -9.0, "spread": 40.0, "dir": Vector3(1, 1, 0).normalized(), "additive": false})
 	VAudio.play("dig", at, -8.0, randf_range(0.9, 1.05))
 
@@ -866,11 +960,12 @@ func talk(v: Node3D, by: Node) -> void:
 func _later_refresh() -> void:
 	# the story director counts the brazier on the same signal: look once it has (in the physics window: its rays)
 	await Phys.frame(get_tree())
-	refresh(true)
+	refresh(true, false)
 
 
-## Check the world against what can come back; build and announce what just did.
-func refresh(announce := true) -> void:
+## Check the world against what can come back; build and announce what just did. `now`: whoever is due stands there at once (in play they
+## come one a frame: _spawn_present).
+func refresh(announce := true, now := true) -> void:
 	var fresh := VState.refresh(get_tree())
 	for id: String in fresh:
 		_apply(id, true)
@@ -883,7 +978,9 @@ func refresh(announce := true) -> void:
 	if not fresh.is_empty():
 		VState.save()
 		(nav as VNav).forget()             # what was restored may stand on a walk: its floors are read again
-	_spawn_present()
+	_spawn_present(now)
+	for v: Node in villagers.values():
+		v.call("relight")                      # (Odile's lantern, Wenna's candle: lit once their task is done)
 
 
 func _apply(id: String, live := false) -> void:
@@ -892,14 +989,14 @@ func _apply(id: String, live := false) -> void:
 	var space := get_world_3d().direct_space_state
 	match id:
 		"wrights_home":
-			var h := Props.windows(self, "south")
+			var h := Props.windows(self, "south", _shut.get("south") as Node3D)
 			var xf := Props.cottage_xf("south")
 			var c: Dictionary = Props.COTTAGES.south
 			var l := Props.light(h, "WrightsWindow", xf * Vector3(-float(c.w) * 0.5 + float(c.w) * 0.72, 1.35, -float(c.d) * 0.5 - 0.7), Color(1.0, 0.58, 0.27), 0.55, 4.0)
 			lights.append(l)
 			overlays[id] = h
 		"reed_home":
-			overlays[id] = Props.windows(self, "reed")
+			overlays[id] = Props.windows(self, "reed", _shut.get("reed") as Node3D)
 		"reed_roof":
 			overlays[id] = Props.reed_roof(self, space)
 		"well":
@@ -907,7 +1004,7 @@ func _apply(id: String, live := false) -> void:
 				(_well.shut as Node3D).visible = false
 				overlays[id] = _well.open
 		"harrow_frame":
-			overlays[id] = Props.harrow_frame(self)
+			overlays[id] = Props.harrow_frame(self, space)
 		"harrow_roof":
 			overlays[id] = Props.harrow_roof(self)
 		"lamps_more", "lamps_all":

@@ -37,7 +37,7 @@ const KEG_THIEF := {"name": "The Keg's Missing Ale", "giver": "keep", "where": "
 				{"at": Vector2(26.5, 36.8), "text": "Ale in drops along the flags, dry at the edges. In one of them a bare heel. Whoever it is carries the mug in both hands and does not hurry."},
 				{"at": Vector2(17.0, 37.0), "text": "A chalk circle on the flags with a mug-ring in it, empty. The chalk is a child's, thick and sure. The drops go on west, toward the fire."},
 				{"at": Vector2(8.5, 36.2), "text": "A second circle. The drops step over it, not through. Whoever draws them keeps their feet out of them."},
-				{"at": Vector2(0.0, 35.4), "text": "The drops end in the last circle, by the green's fire. There is a mug in it."},
+				{"prop": "mug", "at": Vector2(0.0, 35.4), "text": "The drops end in the last circle, by the green's fire. There is a mug in it."},
 			]},
 		{"kind": "find", "text": "Look at the mug standing in the last circle"},
 		{"kind": "talk", "who": "nan", "text": "Ask Nan Wright about the chalk circles"},
@@ -62,7 +62,7 @@ const SLOW_WAY := {"name": "The Slow Way Down", "giver": "harrow", "where": "Ost
 				{"at": Vector2(84.0, 4.5), "text": "A drip of lantern oil on a grave-marker's lip, dried to a skin. Another, a long stride on, going north."},
 				{"at": Vector2(87.0, -22.5), "text": "Oil again, and a bootprint pressed in it, the heel dragged. He was not hurrying. He was not stopping, either."},
 				{"at": Vector2(90.0, -52.5), "text": "The drops leave the high ground here and go into the reeds. The reeds lie all one way, as if something was pulled through them."},
-				{"at": Vector2(99.0, -75.5), "text": "The oil ends. A lantern lies in the reeds ahead, and a man stands over it who is not looking at it."},
+				{"prop": "lantern_cold", "at": Vector2(99.0, -75.5), "text": "The oil ends. A lantern lies in the reeds ahead, and a man stands over it who is not looking at it."},
 			]},
 		{"kind": "kill", "text": "Put the hollowed man by the lantern to rest", "at": Vector2(97.0, -84.5)},
 		{"kind": "find", "text": "Take Father Harrow's lantern"},
@@ -102,7 +102,7 @@ const SPIRE_LAMPS := {"name": "A Lamp on the Spire", "giver": "fennick", "where"
 	"alt": {"burning": {4: "Tell Old Fennick the lamp is burning"}, "out": {4: "Tell Old Fennick the lamp is out"}},
 	"reward": {"ash": 14},
 	"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 2}],
-	"leaves": {"burning": {"at": Vector2(-78.0, -168.9), "prop": "lantern_lit"}, "out": {"at": Vector2(-78.0, -168.9), "prop": "lantern"}},
+	"leaves": {"burning": {"at": Vector2(-78.0, -168.9), "prop": "lantern_lit"}, "out": {"at": Vector2(-78.0, -168.9), "prop": "lantern_cold"}},
 	"outcome": {"burning": "Fennick listened with his eyes shut. \"Burning,\" he said, and went out to the green's edge with his pole and stood looking north until his own lamp guttered. The Spire is too far to see from there. He looked anyway.",
 		"out": "Fennick listened with his eyes shut. \"Out,\" he said. \"It would be.\" He lit the next lamp on his round from his own pole and did not look north."}}
 
@@ -129,7 +129,7 @@ const DROWNED_BELL := {"name": "The Drowned Bell", "giver": "brannoc", "where": 
 	"text": "My grandfather cast the bell in the fen tower. It rang for the sunk. When the water came up it rang by itself for a week. Then it stopped. He taught me how he rang them down, one slate at a time, in the order they went under: the ferryman, then the choir, then the child on the stair. Wrong, and the water remembers the wrong one. Go and ring them for him, and bring me the tongue. A bell that can't ring can't be made to.",
 	"steps": [
 		{"kind": "find", "text": "Light a lamp at the Landing's fire to see the belfry by"},
-		{"kind": "lantern_walk", "from": "belfry_flame", "to": Vector2(121.0, -57.5), "r": 8.0, "label": "The Drowned Belfry",
+		{"kind": "lantern_walk", "from": "belfry_flame", "to": Vector2(121.0, -55.5), "r": 2.5, "label": "The Drowned Belfry",
 			"relight": "Light another at the Landing's fire.",
 			"arrive": "The belfry stands up out of the black water ahead. By the lamp you see three slates set in its sill, and the water round them moving.",
 			"text": "Walk the lit lamp out to the Drowned Belfry in the Hollow Fen. A run, a roll, a blow or deep water puts it out: keep to the shallows"},

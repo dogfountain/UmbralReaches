@@ -235,14 +235,18 @@ def mushroom(name, H, R, lean, seed, warts=40, gills=72):
                         stack.append(g)
         if all(len(e.link_faces) == 2 for f in isl for e in f.edges):
             bmesh.ops.recalc_face_normals(bm, faces=isl)
-    # collision: the stem as a prism, the cap as a flat disc
+    # collision: the stem as prisms that follow its bend, the cap as a flat disc
     cb = bmesh.new()
-    for (z0, z1, r0, r1, c0) in ((0.0, H, sr * 1.6, sr * 0.85, Vector((0, 0, 0))),):
-        n = 10
-        lo = [cb.verts.new(Vector((math.cos(2 * math.pi * k / n) * r0, math.sin(2 * math.pi * k / n) * r0, z0))) for k in range(n)]
-        hi = [cb.verts.new(top + Vector((math.cos(2 * math.pi * k / n) * r1, math.sin(2 * math.pi * k / n) * r1, 0))) for k in range(n)]
-        for k in range(n):
-            cb.faces.new((lo[k], lo[(k + 1) % n], hi[(k + 1) % n], hi[k]))
+    n = 10
+    prev = None
+    for t in (0.0, 0.1, 0.25, 0.45, 0.65, 0.85, 1.0):
+        foot = 1.0 + 1.3 * (1.0 - sstep(0.0, 0.16, t)) ** 2
+        r = sr * min(foot, 1.7) * (1.0 - 0.18 * t)
+        ring = [cb.verts.new(axis(t) + Vector((math.cos(2 * math.pi * k / n) * r, math.sin(2 * math.pi * k / n) * r, 0.0))) for k in range(n)]
+        if prev:
+            for k in range(n):
+                cb.faces.new((prev[k], prev[(k + 1) % n], ring[(k + 1) % n], ring[k]))
+        prev = ring
     n = 12
     rim = [cb.verts.new(cap_pt(0.95, 2 * math.pi * k / n)) for k in range(n)]
     cap_c = cb.verts.new(cap_pt(0.0, 0.0))

@@ -18,6 +18,7 @@ const CREATURE_SH := preload("res://core/life/wildlife/creature.gdshader")
 const ORBIT_SH := preload("res://core/life/wildlife/orbit.gdshader")
 const FIREFLY_SH := preload("res://core/life/wildlife/firefly.gdshader")
 const RIPPLE_SH := preload("res://core/life/wildlife/ripple.gdshader")
+const FISH_SH := preload("res://core/life/wildlife/fish.gdshader")
 const GHOST_SH := preload("res://core/life/wildlife/ghost.gdshader")
 const VERSION := 12
 
@@ -35,10 +36,10 @@ const THROAT := 9.0
 
 const ELK_S := 1.75
 
-## Rig pivots per kind (creature.gdshader uniforms), in mesh space.
+## Rig pivots per kind (creature.gdshader uniforms), in mesh space. flap_hz: wingbeats a second.
 const RIG := {
-	"crow": {"head_pivot": Vector3(0, 0.22, -0.08), "wing_hinge": Vector3(0.035, 0.215, -0.03), "flap_hz": 6.5, "wing_amp": 0.95, "wing_fold": 1.45, "wing_roll": 1.25},
-	"owl": {"head_pivot": Vector3(0, 0.25, -0.01), "wing_hinge": Vector3(0.07, 0.235, -0.03), "flap_hz": 3.4, "wing_amp": 0.8, "wing_fold": 1.4, "wing_roll": 1.35},
+	"crow": {"head_pivot": Vector3(0, 0.22, -0.08), "wing_hinge": Vector3(0.035, 0.215, -0.03), "flap_hz": 4.2, "wing_amp": 0.95, "wing_fold": 1.45, "wing_roll": 1.25},
+	"owl": {"head_pivot": Vector3(0, 0.25, -0.01), "wing_hinge": Vector3(0.07, 0.235, -0.03), "flap_hz": 3.0, "wing_amp": 0.8, "wing_fold": 1.4, "wing_roll": 1.35},
 	"heron": {"head_pivot": Vector3(0, 0.62, -0.13), "wing_hinge": Vector3(0.07, 0.63, -0.07), "flap_hz": 2.3, "wing_amp": 0.8, "wing_fold": 1.45, "wing_roll": 1.3,
 		"hip_front": Vector2(0.44, 0.03), "leg_amp": 0.4},
 	"frog": {"throat_c": Vector3(0, 0.013, -0.036)},
@@ -60,10 +61,10 @@ const RIG := {
 		"knee_front": Vector2(0.09, -0.105), "knee_back": Vector2(0.1, 0.17), "knee_flex": 0.6, "pair_gait": 1.0},
 	"boar": {"head_pivot": Vector3(0, 0.55, -0.4), "hip_front": Vector2(0.58, -0.28), "hip_back": Vector2(0.6, 0.34), "leg_amp": 0.5, "tail_sway": 0.25,
 		"knee_front": Vector2(0.4, -0.29), "knee_back": Vector2(0.42, 0.4), "knee_flex": 0.6},
-	"plover": {"head_pivot": Vector3(0, 0.17, -0.06), "wing_hinge": Vector3(0.03, 0.165, -0.02), "flap_hz": 5.2, "wing_amp": 0.9, "wing_fold": 1.45, "wing_roll": 1.25,
+	"plover": {"head_pivot": Vector3(0, 0.17, -0.06), "wing_hinge": Vector3(0.03, 0.165, -0.02), "flap_hz": 4.6, "wing_amp": 0.9, "wing_fold": 1.45, "wing_roll": 1.25,
 		"hip_front": Vector2(0.1, 0.0), "leg_amp": 0.55},
 	# the settlements' stock (30 Nov, NPC-6: life_pet_mesh.gd hen / goat / pig; drawn at scale 1 by settle_stock.gd)
-	"hen": {"head_pivot": Vector3(0, 0.32, -0.11), "wing_hinge": Vector3(0.09, 0.3, 0.0), "flap_hz": 7.0, "wing_amp": 0.7, "wing_fold": 1.45, "wing_roll": 1.25,
+	"hen": {"head_pivot": Vector3(0, 0.32, -0.11), "wing_hinge": Vector3(0.09, 0.3, 0.0), "flap_hz": 6.0, "wing_amp": 0.7, "wing_fold": 1.45, "wing_roll": 1.25,
 		"hip_front": Vector2(0.17, 0.02), "leg_amp": 0.5, "tail_sway": 0.12},
 	"goat": {"head_pivot": Vector3(0, 0.66, -0.3), "hip_front": Vector2(0.56, -0.3), "hip_back": Vector2(0.56, 0.32), "leg_amp": 0.55, "tail_sway": 0.35,
 		"knee_front": Vector2(0.3, -0.31), "knee_back": Vector2(0.3, 0.37), "knee_flex": 0.7},
@@ -125,6 +126,8 @@ static func mesh(kind: String) -> Mesh:
 			var pl := PlaneMesh.new()
 			pl.size = Vector2(2, 2)
 			m = pl
+		"fish":
+			m = _fish()
 		_:
 			# a Blender body (art/models/life/<kind>.glb, tools/blender/pets.py: 1 Dec, the model check's family 9) carrying the creature
 			# shader's own channels (UV2.x part, UV2.y eye, COLOR): it replaces the lofted one whole
@@ -161,7 +164,7 @@ static func material(kind: String) -> ShaderMaterial:
 			mat.set_shader_parameter("detail_tex", detail_tex())
 			mat.set_shader_parameter("detail_scale", 30.0)
 			mat.set_shader_parameter("wing_hinge", Vector3(0.004, 0, 0))
-			mat.set_shader_parameter("flap_hz", 26.0)
+			mat.set_shader_parameter("flap_hz", 9.0)
 			mat.set_shader_parameter("wing_amp", 0.9)
 			mat.set_shader_parameter("jink", 0.32)
 			mat.set_shader_parameter("ellipse", 0.85)
@@ -174,7 +177,7 @@ static func material(kind: String) -> ShaderMaterial:
 			mat.set_shader_parameter("detail_tex", detail_tex())
 			mat.set_shader_parameter("detail_scale", 6.0)
 			mat.set_shader_parameter("wing_hinge", Vector3(0.016, 0.0, 0.0))
-			mat.set_shader_parameter("flap_hz", 11.0)
+			mat.set_shader_parameter("flap_hz", 7.0)
 			mat.set_shader_parameter("wing_amp", 0.85)
 			mat.set_shader_parameter("jink", 0.08)
 			mat.set_shader_parameter("ellipse", 0.6)
@@ -187,6 +190,8 @@ static func material(kind: String) -> ShaderMaterial:
 			mat.shader = FIREFLY_SH
 		"ripple":
 			mat.shader = RIPPLE_SH
+		"fish":
+			mat.shader = FISH_SH
 		"ghost_stag":
 			mat.shader = GHOST_SH
 			mat.set_shader_parameter("detail_tex", detail_tex())
@@ -270,6 +275,38 @@ static func group(kind: String, count: int, mat_kind := "") -> MultiMeshInstance
 
 
 # --- builders ------------------------------------------------------------------------------------
+
+## A small fish one long, head at -Z: a deep-flanked body, a forked tail, a back fin. Dark over the back, silver under.
+static func _fish() -> ArrayMesh:
+	const Z := [-0.5, -0.44, -0.3, -0.1, 0.12, 0.28, 0.37]
+	const H := [0.006, 0.045, 0.092, 0.115, 0.082, 0.04, 0.026]
+	const W := [0.005, 0.03, 0.05, 0.056, 0.036, 0.015, 0.007]
+	const SIDES := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in Z.size():
+		for j in SIDES:
+			var a := TAU * float(j) / SIDES
+			var up := sin(a)
+			st.set_color(Color(0.68, 0.72, 0.76).lerp(Color(0.07, 0.1, 0.11), smoothstep(0.0, 0.75, up)))
+			st.add_vertex(Vector3(cos(a) * float(W[i]), up * float(H[i]), float(Z[i])))
+	for i in Z.size() - 1:
+		for j in SIDES:
+			var a0 := i * SIDES + j
+			var a1 := i * SIDES + (j + 1) % SIDES
+			for v: int in [a0, a1, a0 + SIDES, a1, a1 + SIDES, a0 + SIDES]:
+				st.add_index(v)
+	var n := Z.size() * SIDES
+	st.set_color(Color(0.1, 0.12, 0.13))
+	for q: Vector3 in [Vector3(0, 0, 0.34), Vector3(0, 0.125, 0.52), Vector3(0, 0.0, 0.44), Vector3(0, -0.125, 0.52),
+			Vector3(0, 0.1, -0.1), Vector3(0, 0.15, 0.05), Vector3(0, 0.075, 0.14)]:
+		st.add_vertex(q)
+	for v: int in [n, n + 1, n + 2, n, n + 2, n + 3, n + 4, n + 5, n + 6]:
+		st.add_index(v)
+	st.generate_normals()
+	return st.commit()
+
+
 
 static func _build(kind: String) -> ArrayMesh:
 	var cm := CM.new(hash(kind) % 997)

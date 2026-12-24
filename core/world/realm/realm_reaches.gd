@@ -113,7 +113,7 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(483.0, 127.5), "note": "bellfall_way at the crater's west lip"},
 		{"kind": "poi", "at": Vector2(525.0, 136.5), "note": "the fallen bell in its crater"},
 		{"kind": "camp", "at": Vector2(498.0, 148.5), "note": "the crater's west lip"},
-		{"kind": "camp", "at": Vector2(502.0, 168.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
+		{"kind": "camp", "at": Vector2(543.0, 156.0), "note": "the crater's east floor (dry, 25 m from the nave's shore camp)"}],
 	"lastlight": [
 		{"kind": "fire", "at": Vector2(477.75, 66.75), "note": "the town's yard, inside the gate (off bell_track)"},
 		{"kind": "poi", "at": Vector2(483.0, 43.5), "note": "Lastlight: the inn, the lamp tower, the watch"},
@@ -134,20 +134,21 @@ const SLOTS := {
 ## Ways (RealmLayout.BASE_PATHS' schema). The road itself runs on to the new edges (RealmLayout's road entry).
 ## Junctions sit exactly on another way's vertex.
 const PATHS := [
-	{"id": "fell_track", "w": 1.4, "pts": [Vector2(-450.0, 68.1), Vector2(-447.0, 28.5), Vector2(-450.0, -16.5), Vector2(-459.0, -61.5), Vector2(-468.0, -90.0), Vector2(-475.5, -99.0)]},     # (map audit: ends at the keep stair's foot; it ended 6 m east of the stair's middle, among the crag's boulders)
+	{"id": "fell_track", "w": 1.4, "pts": [Vector2(-450.0, 68.1), Vector2(-447.0, 28.5), Vector2(-450.0, -16.5), Vector2(-459.0, -61.5), Vector2(-468.0, -90.0), Vector2(-475.5, -99.0), Vector2(-477.0, -115.0), Vector2(-477.0, -130.5)]},     # (to the keep stair's foot, on the stair's own middle)
 	{"id": "barrow_track", "w": 1.4, "pts": [Vector2(-495.0, 61.5), Vector2(-489.0, 103.5), Vector2(-477.0, 148.5), Vector2(-480.0, 208.5), Vector2(-477.0, 268.5), Vector2(-480.0, 331.5), Vector2(-477.0, 391.5), Vector2(-474.0, 427.5)]},
-	{"id": "reed_ford", "w": 1.4, "pts": [Vector2(-474.0, 427.5), Vector2(-438.0, 439.5), Vector2(-399.0, 442.5), Vector2(-354.0, 436.5), Vector2(-294.0, 430.5), Vector2(-228.0, 427.5)]},
+	# (straight over Reedholm's footbridge, (-442.8, 439): legs under 12 m take no meander, and the deck is 2 m wide between its rails)
+	{"id": "reed_ford", "w": 1.4, "pts": [Vector2(-474.0, 427.5), Vector2(-464.8, 433.4), Vector2(-454.6, 438.09), Vector2(-442.8, 439.0), Vector2(-431.0, 439.91), Vector2(-399.0, 442.5), Vector2(-354.0, 436.5), Vector2(-294.0, 430.5), Vector2(-228.0, 427.5)]},
 	{"id": "fallow_way", "w": 1.6, "pts": [Vector2(-225.0, 277.5), Vector2(-225.0, 328.5), Vector2(-222.0, 376.5), Vector2(-228.0, 427.5)]},
 	{"id": "arches_way", "w": 1.6, "pts": [Vector2(-228.0, 427.5), Vector2(-165.0, 448.5), Vector2(-90.0, 460.5), Vector2(0.0, 466.5), Vector2(90.0, 460.5), Vector2(165.0, 442.5), Vector2(225.0, 436.5), Vector2(300.0, 427.5)]},
 	{"id": "arches_link", "w": 1.4, "pts": [Vector2(165.0, 262.5), Vector2(156.0, 322.5), Vector2(126.0, 376.5), Vector2(99.0, 424.5), Vector2(90.0, 460.5)]},
 	{"id": "salt_south", "w": 1.4, "pts": [Vector2(294.0, 301.5), Vector2(306.0, 343.5), Vector2(309.0, 385.5), Vector2(300.0, 427.5)]},
 	{"id": "southwood_way", "w": 1.4, "pts": [Vector2(300.0, 427.5), Vector2(354.0, 415.5), Vector2(405.0, 406.5), Vector2(450.0, 403.5), Vector2(480.0, 433.5), Vector2(486.75, 449.25)]},     # (map audit: ends at the Cairn Tower's foot, not 3 m into its stepped base)
 	# Lastlight's yard out through the north postern to the rift's forecourt (rift_rim, RealmLayout): the end of the road
-	{"id": "bell_track", "w": 1.4, "pts": [Vector2(477.0, 82.5), Vector2(456.0, 37.5), Vector2(465.0, 16.5)]},
-	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(481.0, 159.0), Vector2(475.0, 181.5), NAVE_DOOR]},     # (the turn 14 m east round a 7 m pit; ends at the nave's dry door)
+	{"id": "bell_track", "w": 1.4, "pts": [Vector2(477.25, 77.25), Vector2(462.0, 41.0), Vector2(462.0, 33.0), Vector2(465.0, 16.5)]},
+	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(492.0, 156.0), Vector2(482.0, 169.0), Vector2(475.0, 181.5), NAVE_DOOR]},     # (east round a 7 m pit and the head of the crypt's stair; ends at the nave's dry door)
 	{"id": "cairn_track", "w": 1.4, "pts": [NAVE_DOOR, Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
-	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(420.0, 2.0), Vector2(438.0, 6.0), Vector2(464.0, 4.0)]},     # (its last turns are the endgame's, moved rigidly with Endgame.O (+154): (266, 2) (284, 6) (310, 4) of the old Realm; the spread points ran it over the rift's west berm)
+	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(318.0, -122.5), Vector2(331.0, -116.0), Vector2(343.0, -106.0), Vector2(366.0, -100.0), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(420.0, 2.0), Vector2(438.0, 6.0), Vector2(464.0, 4.0)]},     # (its last turns are the endgame's, moved rigidly with Endgame.O (+154): (266, 2) (284, 6) (310, 4) of the old Realm; the spread points ran it over the rift's west berm)
 	# nave_track to the Bellfall's crater (the Order's bell) under Lastlight's south wall
 	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(447.0, 124.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},     # (30 Nov, MAP-12: it began at (438, 127.5), 9.5 m off nave_track's turn, which moved 14 m east round the pit: it starts on that vertex now)
 ]
@@ -155,10 +156,6 @@ const PATHS := [
 ## These ways wander between their vertices (RealmLayout.MEANDER_IDS' schema: metres of swing).
 const MEANDER := {"fell_track": 2.4, "barrow_track": 2.6, "reed_ford": 2.0, "fallow_way": 2.2, "arches_way": 2.4, "arches_link": 2.0,
 	"salt_south": 2.0, "southwood_way": 2.4, "bell_track": 2.2, "nave_track": 2.0, "cairn_track": 2.4, "bell_link": 2.0, "bellfall_way": 1.4}
-
-## The Sorrow runs on from the Marches' south edge (-381, 343.5) across the Reedmere to the new south edge
-## (RealmLayout.RIVER takes these after its own points).
-const RIVER_ON := [Vector2(-393.0, 385.5), Vector2(-420.0, 427.5), Vector2(-447.0, 472.5), Vector2(-474.0, 520.5), Vector2(-492.0, 580.5)]
 
 ## Landform anchors the region agents build on.
 const KEEP_C := Vector2(-477.0, -178.5)      ## the Broken Keep's crag (a knoll ~13 m over the fell)

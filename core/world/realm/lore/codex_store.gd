@@ -78,10 +78,7 @@ static func save() -> void:
 	cfg.set_value("codex", "version", VERSION)
 	cfg.set_value("codex", "read", read)
 	cfg.set_value("codex", "places", places)
-	cfg.set_value("codex", "n", _n)
-	var err := SaveDir.save_atomic(cfg, path)   # through a temp file: a crash mid-write keeps the old journal
-	if err != OK:
-		push_warning("Codex: could not save %s (%s)" % [path, err])
+	SaveDir.save_atomic(cfg, path)         # through a temp file: a crash mid-write keeps the old journal (it logs a failure)
 
 
 ## The player's journal is only written by the game itself: a zz/ test harness that loads the
@@ -97,14 +94,26 @@ static func _writable() -> bool:
 static func load_file() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
+		SaveDir.set_aside(path)            # (one that is there: the next page read wrote an empty journal over it)
 		return
 	if int(cfg.get_value("codex", "version", 0)) > VERSION:
 		push_warning("Codex: %s is from a newer build; reading what it can" % path)
-	var r: Variant = cfg.get_value("codex", "read", {})
-	var p: Variant = cfg.get_value("codex", "places", {})
-	read = (r as Dictionary).duplicate() if r is Dictionary else {}
-	places = (p as Dictionary).duplicate() if p is Dictionary else {}
-	_n = int(cfg.get_value("codex", "n", read.size() + places.size()))
+	read = _orders(cfg.get_value("codex", "read", {}))
+	places = _orders(cfg.get_value("codex", "places", {}))
+	_n = 0                                 # the next entry comes after every one kept, whatever the file says
+	for d: Dictionary in [read, places]:
+		for id: String in d:
+			_n = maxi(_n, int(d[id]))
+
+
+## An id -> order table from the file: anything else in it is dropped.
+static func _orders(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k: Variant in v:
+			if (k is String or k is StringName) and (v[k] is int or v[k] is float):
+				out[String(k)] = int(v[k])
+	return out
 
 
 ## Forget everything in memory (and on disk when `wipe_file`). Tests and "erase progress".

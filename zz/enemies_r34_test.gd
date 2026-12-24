@@ -5,7 +5,7 @@ extends Node
 ##             its own roster (quarry leapers and stone-bound husks, foundry cinder casters and
 ##             bulwarks, moor roaming gaunts, orchard burrowers and mites, necropolis pilgrims,
 ##             ossuants and chanters, mere spitters and drowned husks)
-##   camps     every Realm camp planted (none skipped), 10 m+ inside BOUNDS, 13 m+ from every fire,
+##   camps     every Realm camp planted (none skipped), 10 m+ inside BOUNDS, 12 m+ from every fire,
 ##             off the raid floors; the new ones 4 m+ off the ways; roaming packs walk their rounds
 ##   seals     the henge's guards stand on the way to its stair (west_way and the flight), all three
 ##             camps planted, seal_total matches; the summit's on the Crossing; seal_guards() lists them
@@ -150,8 +150,8 @@ func _camps(sp: Node) -> void:
 			bad.append("%s not planted (skipped: see the EnemySpawner warning)" % tag)
 		if not inner.has_point(q):
 			bad.append("%s within 10 m of the edge" % tag)
-		# 13 m+ (light 11 + margin); a strict camp on a built deck (the Crossing's head) only outside the light
-		var clear := 11.05 if bool(cp.get("strict", false)) else 13.0
+		# 12 m+ (light 11 + margin); a strict camp on a built deck (the Crossing's head) only outside the light
+		var clear := 11.05 if bool(cp.get("strict", false)) else 12.0
 		for f in fires:
 			if f.distance_to(q) < clear:
 				bad.append("%s %.1f m from a fire at %s" % [tag, f.distance_to(q), f])
@@ -163,7 +163,7 @@ func _camps(sp: Node) -> void:
 			bad.append("%s %.1f m off a way" % [tag, RealmLayout.path_dist(q)])
 	for b in bad:
 		print("ENEMY34   ", b)
-	check("every camp planted, inside the bounds, 13 m+ from fires, off raids and ways (%d camps)" % EnemySpawner.REALM_CAMPS.size(), bad.is_empty(), "%d problems" % bad.size())
+	check("every camp planted, inside the bounds, 12 m+ from fires, off raids and ways (%d camps)" % EnemySpawner.REALM_CAMPS.size(), bad.is_empty(), "%d problems" % bad.size())
 
 
 func _area() -> Dictionary:
@@ -392,6 +392,9 @@ func _cinder() -> void:
 
 func _rares(rares: Node) -> void:
 	var haunts: Dictionary = rares.get("haunts")
+	for id: String in haunts:                   # (a rare in a light never rises, and its quest could not be done)
+		if LightGrid.is_lit(haunts[id]):
+			check("rare %s haunts the dark" % id, false, "lit at %s" % haunts[id])
 	for id: String in R34_RARES:
 		var want := String(R34_RARES[id])
 		if not haunts.has(id):

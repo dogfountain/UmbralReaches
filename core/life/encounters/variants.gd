@@ -125,6 +125,10 @@ static func dress(e: Node, variant: String) -> void:
 	if not is_equal_approx(s, 1.0):
 		rig.scale *= s
 		en.hp_bar_y *= s
+		if en._hp_bar != null:                         # (its bar and marks were placed before it grew: they stood across its face)
+			en._hp_bar.position.y = en.hp_bar_y
+		for pip in en._pips:
+			pip.position.y = en.hp_bar_y + 0.16
 	if quad and variant == "ironclad" and "leap_cooldown" in e:
 		e.set("leap_cooldown", float(e.get("leap_cooldown")) + 0.6)
 

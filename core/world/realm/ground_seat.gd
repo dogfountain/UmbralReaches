@@ -10,6 +10,7 @@ const Footing := preload("res://core/world/footing.gd")
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 
 const STAND := 0.2                   ## an origin this far over the ground or less is 'on the ground'
+const LIE_MAX := 0.82                ## the steepest a piece is laid to the ground's slope (the cosine: 35 degrees)
 
 static var _mesh_pts := {}           ## Mesh -> PackedVector3Array (its lowest vertices, SLAB deep)
 static var _file_pts := {}           ## glb file -> PackedVector3Array (the model's footing, every part)
@@ -90,8 +91,8 @@ static func parts_points(key: String, meshes: Array) -> PackedVector3Array:
 	return out
 
 
-## `xf` with its origin lowered (never more than `cap`) so the footing `pts` stands on the ground; raised by up to `raise` when every
-## point is buried deeper than `allow`.
+## `xf` with its origin lowered (never more than `cap`; on a slope steeper than that it is laid to the slope) so the footing `pts`
+## stands on the ground; raised by up to `raise` when every point is buried deeper than `allow`.
 static func seat_pts(ground: Callable, pts: PackedVector3Array, xf: Transform3D, cap := 1.0, allow := 0.55, raise := 0.4) -> Transform3D:
 	if pts.is_empty():
 		return xf
@@ -100,7 +101,13 @@ static func seat_pts(ground: Callable, pts: PackedVector3Array, xf: Transform3D,
 		return xf                                # its origin is set above the ground on purpose (on a plinth, a deck, a step): not the land's to seat
 	var y := Footing.seat_y(ground, pts, xf.basis, at, xf.origin.y, cap)
 	if y <= xf.origin.y - cap + 0.001:
-		return xf                                # further up than `cap`: it stands on a wall, a step or a rise of its own, not on the land
+		# a slope that outruns `cap` (a 2.4 m cart on 21 degrees): straight down, it would be buried on one side and still hang on the other,
+		# so it lies to the slope. What still hangs then (or would lie past LIE_MAX) is over an edge of its own, a wall's or a step's: left as set
+		var b := lie(ground, at, xf.basis)
+		if b.y.normalized().dot(xf.basis.y.normalized()) < LIE_MAX:
+			return xf
+		y = Footing.seat_y(ground, pts, b, at, xf.origin.y, cap)
+		return xf if y <= xf.origin.y - cap + 0.001 else Transform3D(b, Vector3(xf.origin.x, y, xf.origin.z))
 	if y >= xf.origin.y - 0.0001:
 		# nothing lowered: are all points buried? lift to `allow` under the lowest-gap point
 		var gap := INF

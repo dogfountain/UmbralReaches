@@ -30,6 +30,14 @@ const POOL_FADE_A := 34.0
 const POOL_FADE_B := 72.0
 const TICK := 0.25                        ## the rows' hash read this often; a change rebuilds the buffers
 
+## Landmarks the words below misread or do not know: the great ones that burn nothing glow cold, as old places do.
+const KIND_OF := {
+	"foundry_pits": Reg.Kind.FIRE, "charcoal": Reg.Kind.FIRE, "mere_chapel": Reg.Kind.WINDOW,
+	"hierarch_statue": Reg.Kind.MYSTERY, "hierarch_plinth": Reg.Kind.MYSTERY, "necro_mausoleum": Reg.Kind.MYSTERY, "moor_tor": Reg.Kind.MYSTERY,
+	"giant_caps": Reg.Kind.MYSTERY, "orchard_heart": Reg.Kind.MYSTERY, "anchorholds": Reg.Kind.MYSTERY,
+}
+## Places that are meant to be found: no light of theirs shows from afar, whatever burns inside.
+const UNSEEN := ["hidden_find", "cave_", "climb_stair"]
 const MYSTERY_WORDS := ["barrow", "crypt", "henge", "stones", "circle", "grave", "cairn", "well", "spring", "altar", "falls", "fall", "crater",
 	"chain", "oak", "hollow", "rune", "sigil", "cist", "tomb", "sunk", "mere", "ring", "wisp", "star", "ossuary", "vault", "pit_gate"]
 const FIRE_WORDS := ["furnace", "forge", "kiln", "camp", "fire", "hearth", "bonfire", "smithy", "smelter", "lava", "cinder", "pyre"]
@@ -51,6 +59,7 @@ var _tick := 0.0
 var _scan := 0.0
 var _ground_q: Array[String] = []
 var _hold := 0.0
+var _paths := {}                          ## instance id -> hash of its path (get_path builds a string: once a node)
 static var _spark_tex: ImageTexture
 static var _pool_tex: ImageTexture
 
@@ -139,6 +148,13 @@ func _process(delta: float) -> void:
 	_boosts()
 
 
+func _path_hash(n: Node) -> int:
+	var id := n.get_instance_id()
+	if not _paths.has(id):
+		_paths[id] = hash(n.get_path())
+	return _paths[id]
+
+
 ## Rows from the groups the world already keeps. A cheap pass (a few hundred nodes), every six seconds.
 func _discover() -> void:
 	var tree := get_tree()
@@ -146,7 +162,7 @@ func _discover() -> void:
 		var b := n as Brazier
 		if b == null or not b.is_inside_tree():
 			continue
-		var key := "br_%s_%d" % [b.name, hash(b.get_path())]
+		var key := "br_%s_%d" % [b.name, _path_hash(b)]
 		var p := b.global_position + Vector3(0.0, 1.5, 0.0)
 		var fresh := not Reg.has(key)
 		if b.lit:
@@ -155,19 +171,32 @@ func _discover() -> void:
 			Reg.put(key, p + Vector3(0.0, 0.3, 0.0), Reg.Kind.COLD, 0.7, b.global_position.y, true)
 		if fresh:
 			_ground_q.append(key)
+	var looks := 6                               # hosts looked through for a flame this pass (the rest a moment later)
 	for n: Node in tree.get_nodes_in_group(&"world_poi"):
 		var h := n as Node3D
 		if h == null or not h.is_inside_tree():
 			continue
-		var key := "poi_%d" % hash(h.get_path())
-		if Reg.has(key):
+		var key := "poi_%d" % _path_hash(h)
+		if Reg.has(key) or _dark.has(key):
 			continue
 		var c := h.global_position
 		var cm: Variant = h.get_meta("centre") if h.has_meta("centre") else null      # (a null default still errors when absent)
 		if cm is Vector3 and (cm as Vector3).length_squared() > 0.01:
 			c = cm
-		var id := String(h.get_meta("poi", String(h.name))).to_lower()
-		var k := _classify(id + " " + String(h.name).to_lower())
+		var id := String(h.get_meta("poi", String(h.name))).to_lower().trim_prefix("poi_")
+		var k: int = int(h.get_meta("sig_kind")) if h.has_meta("sig_kind") else _classify(id)
+		if k < 0:
+			if looks <= 0:
+				_scan = 0.1
+				continue
+			looks -= 1
+			var flame := _flame(h) if not UNSEEN.any(func(w: String) -> bool: return id.begins_with(w)) else Vector3.INF
+			if flame == Vector3.INF:
+				_dark[key] = true
+			else:
+				Reg.put(key, flame, Reg.Kind.FIRE, 0.62, flame.y - 1.0, true)       # (a light of its own: no pool, none lent)
+				_ground_q.append(key)
+			continue
 		var height := 4.5 if k == Reg.Kind.TOWER else 2.2
 		Reg.put(key, c + Vector3(0.0, height, 0.0), k, 0.62 if k != Reg.Kind.MYSTERY else 0.8, c.y)
 		_ground_q.append(key)
@@ -175,7 +204,7 @@ func _discover() -> void:
 		var sn := n as Node3D
 		if sn == null or not sn.is_inside_tree():
 			continue
-		var skey := "sig_%d" % hash(sn.get_path())
+		var skey := "sig_%d" % _path_hash(sn)
 		if Reg.has(skey):
 			continue
 		var sp := sn.global_position
@@ -186,7 +215,7 @@ func _discover() -> void:
 			var h := n as Node3D
 			if h == null or not h.is_inside_tree():
 				continue
-			var key := "%s_%d" % [g, hash(h.get_path())]
+			var key := "%s_%d" % [g, _path_hash(h)]
 			if Reg.has(key):
 				continue
 			var c := h.global_position
@@ -194,7 +223,16 @@ func _discover() -> void:
 			_ground_q.append(key)
 
 
+var _dark := {}                           ## keys of the landmarks with no light of their own: no card, no pool
+
+
+## What a landmark's light is, by its id; -1 when nothing says it has one (_flame looks for one then). A cave, a hidden
+## cache, a siege line had a hearth's orange light and its moths with nothing burning there.
 static func _classify(s: String) -> int:
+	if KIND_OF.has(s):
+		return KIND_OF[s]
+	if s.begins_with("town_"):
+		return Reg.Kind.WINDOW
 	for w: String in FIRE_WORDS:
 		if s.contains(w):
 			return Reg.Kind.FIRE
@@ -207,15 +245,23 @@ static func _classify(s: String) -> int:
 	for w: String in WINDOW_WORDS:
 		if s.contains(w):
 			return Reg.Kind.WINDOW
-	return Reg.Kind.FIRE
+	return -1
+
+
+## Where a warm lamp or flame burns among the landmark's own nodes, or INF.
+static func _flame(h: Node3D) -> Vector3:
+	for l: OmniLight3D in h.find_children("*", "OmniLight3D", true, false):
+		if l.light_color.r > 0.85 and l.light_color.b < 0.5 and l.light_energy > 0.1:
+			return l.global_position
+	return Vector3.INF
 
 
 ## Six ground raycasts a frame at most: a source's pool lies on the real ground under it.
 func _ground_step() -> void:
+	if _ground_q.is_empty():
+		return
 	if not Phys.open():
 		Phys.at_tick(_ground_step)               # its rays on the physics tick (physics on its own thread)
-		return
-	if _ground_q.is_empty():
 		return
 	var world := get_world_3d()
 	if world == null:

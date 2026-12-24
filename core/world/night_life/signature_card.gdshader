@@ -5,6 +5,7 @@ shader_type spatial;
 // shimmer of its kind and a mystery's slow drift are worked out per vertex. A card out of its band collapses to nothing.
 // The same picture the script used to write per instance 16 times a second (Living Night costs, 21 Nov).
 render_mode unshaded, blend_add, cull_disabled, fog_disabled, depth_draw_never, skip_vertex_transform;
+#include "res://core/weather/wx_haze.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.5, 1.5, 1.5, 1.0);   // over 1: the glow pass (threshold 1.15) blooms the point
 uniform sampler2D spark : source_color, filter_linear, repeat_disable;
@@ -64,4 +65,5 @@ void fragment() {
 	vec4 tex = texture(spark, UV);
 	ALBEDO = albedo.rgb * tex.rgb * v_col.rgb;
 	ALPHA = albedo.a * tex.a * v_col.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

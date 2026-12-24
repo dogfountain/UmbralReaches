@@ -41,14 +41,14 @@ static func build(parent: Node) -> void:
 	_rune(L, "co_row", "r34_co_row", [Vector2(-182.0, 161.5), Vector2(-188.0, 167.5), Vector2(-172.0, 185.5)], 0.0)
 	_grave(L, "co_kindler", "r34_co_kindler", [Vector2(-145.5, 147.5), Vector2(-153.0, 193.5), Vector2(-135.0, 180.5)], true, 1)
 	_page_stone(L, "co_child", "r34_co_child", [Vector2(-123.0, 156.5), Vector2(-139.5, 145.5), Vector2(-117.0, 172.5)])
-	_gate(L, "co_gate", "r34_co_gate", "orchard_lane", 30.0)
+	_gate(L, "co_gate", "r34_co_gate", "orchard_lane", _enters("orchard_lane", "orchard"))
 	_row_stones(L, Rect2(-210.0, 143.5, 72, 52), 12)
 	# --- the Waiting Field -----------------------------------------------------------------------
 	_field_gate(L)
 	_field_kerb(L)
 	_notice(L, "wf_gate", "r34_wf_gate", [Vector2(-42.0, 163.0), Vector2(-32.0, 161.0), Vector2(-45.0, 159.0)])
 	_grave(L, "wf_ada", "r34_wf_ada", [Vector2(-23.0, 179.0), Vector2(-19.0, 183.0), Vector2(-27.0, 177.0)], true, 2)
-	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-49.0, 191.0), Vector2(-53.0, 187.0), Vector2(-47.0, 197.0)], true, 0)
+	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-37.0, 192.0), Vector2(-34.0, 188.0), Vector2(-49.0, 191.0), Vector2(-53.0, 187.0), Vector2(-47.0, 197.0)], true, 0)      # (clear of the Ranks' plot: its ground is cut after this, and the grave's bed hung 0.55 m over it)
 	_grave(L, "wf_soldier", "r34_wf_soldier", [Vector2(-15.0, 197.0), Vector2(-7.0, 191.0), Vector2(-21.0, 201.0)], true, 1)
 	_page_stone(L, "wf_log_3", "r34_wf_log", [Vector2(-71.0, 191.0), Vector2(-67.0, 197.0), Vector2(-3.0, 181.0)])
 	_field(L)
@@ -206,6 +206,23 @@ static func _way(L: RefCounted, id: String, site: String, path: String, arcs: Ar
 	L.scrap(id, fp, fp + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.25))
 
 
+## Arc length at which way `path` first comes into `region`'s own ground (its gate stands there; authored in metres, both gates
+## stayed 11 and 33 m short of their fields when the spread stretched the ways).
+static func _enters(path: String, region: String) -> float:
+	var pts := LK.path_pts(path)
+	var r := Rect2()
+	for d: Dictionary in RealmLayout.REGIONS:
+		if String(d.id) == region:
+			r = d.rect
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += (pts[i] as Vector2).distance_to(pts[i + 1])
+	var s := 0.0
+	while s < total and not r.has_point(LK.along(pts, s)[0]):
+		s += 0.5
+	return s
+
+
 ## The orchard gate: two posts beside the lane, no gate between them.
 static func _gate(L: RefCounted, id: String, site: String, path: String, s: float) -> void:
 	var k: OssKit = L.k
@@ -232,7 +249,7 @@ static func _gate(L: RefCounted, id: String, site: String, path: String, s: floa
 	if last != Vector3.INF:
 		var face := last + Vector3.UP * 1.3
 		var out := Vector3(c.x - last.x, 0, c.y - last.z).normalized()
-		L.scrap(id, face + out * 0.9, face)
+		L.scrap(id, face + out * 0.9, face + out * 0.36)      # (the mote before the post's face, not in the post's middle)
 
 
 ## The Waiting Field's gate: two tomb-stone posts across necropolis_way where the paving begins, a low
@@ -240,41 +257,40 @@ static func _gate(L: RefCounted, id: String, site: String, path: String, s: floa
 ## grave-lamp on the road side of each wall. Without them the paved apron read as an empty yard.
 static func _field_gate(L: RefCounted) -> void:
 	var k: OssKit = L.k
-	var a := LK.along(LK.path_pts("necropolis_way"), 44.0)
+	var a := LK.along(LK.path_pts("necropolis_way"), _enters("necropolis_way", "necropolis"))
 	var c: Vector2 = a[0]
 	var t: Vector2 = a[1]
 	var nrm := Vector2(-t.y, t.x)
 	var yaw := atan2(t.x, t.y)
 	var b := Basis(Vector3.UP, yaw)
 	for side: float in [1.0, -1.0]:
-		var q := c + nrm * side * 2.9
+		var q := c + nrm * side * 3.1            # (2.9 stood 3 cm inside the way's margin where it bends here: both posts and their walls were left out)
 		var at: Vector3 = L.gv(q.x, q.y)
 		if not L.spot("r34_wf_post_%d" % int(side), at, 0.6, 0.3):
 			continue
 		k.box("lore_tstone", at + Vector3.UP * 1.05, Vector3(0.62, 2.4, 0.62), b, true, 0.86)
 		k.box("lore_tstone", at + Vector3.UP * 2.3, Vector3(0.8, 0.2, 0.8), b, false, 0.9)
 		k.box("lore_char", at + Vector3.UP * 1.4, Vector3(0.66, 0.45, 0.66), b, false, 0.55)
+		# a lit grave-lamp on the road side, off the wall's line (first: the wall's claim is the box round a slanting run, and took the lamp's ground)
+		var lat: Vector3 = L.spot_any("r34_wf_lamp_%d" % int(side), [4.6, 5.3, 6.0, 6.8].map(func(u: float) -> Vector2: return c + nrm * side * u - t * 1.7), 0.5, 0.3)
+		if lat != Vector3.INF:
+			var lc: Vector3 = L.lamp_post(lat, yaw, true)
+			L.light("r34_wf_lamp_light_%d" % int(side), lc + Vector3.UP * 0.1, Color(1.0, 0.62, 0.34), 0.9, 6.5)
 		# the boundary: out from the post, away from the way
-		var w0 := c + nrm * side * 3.6
+		var w0 := c + nrm * side * 3.8
 		var w1 := c + nrm * side * 12.0
 		var span := Rect2(minf(w0.x, w1.x), minf(w0.y, w1.y), absf(w1.x - w0.x), absf(w1.y - w0.y)).grow(0.5)
 		var wlen := 12.0
-		while wlen > 6.0 and not LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side)]):
+		while wlen > 6.0 and not LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side), "r34_wf_lamp_%d" % int(side)]):
 			wlen -= 1.5
 			w1 = c + nrm * side * wlen
 			span = Rect2(minf(w0.x, w1.x), minf(w0.y, w1.y), absf(w1.x - w0.x), absf(w1.y - w0.y)).grow(0.5)
-		if LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side)]):
+		if LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side), "r34_wf_lamp_%d" % int(side)]):
 			L.site("r34_wf_wall_%d" % int(side), span, minf(L.g(w0.x, w0.y), L.g(w1.x, w1.y)))
 			L.drystone(L.gv(w0.x, w0.y), L.gv(w1.x, w1.y), 0.85, 0.45, "lore_tstone")
 		else:
 			print("REALM_LORE r34 skip field gate wall %d (%s) at %s" % [int(side), LK.blocker(span, 0.5), str(c)])
 			PlacementLog.skip("lore", "r34_wf_wall_%d" % int(side), Vector3(c.x, 0, c.y), "blocked by " + LK.blocker(span, 0.5))
-		# a lit grave-lamp on the road side, off the wall's line
-		var lq := c + nrm * side * 4.6 - t * 1.6
-		var lat: Vector3 = L.gv(lq.x, lq.y)
-		if L.spot("r34_wf_lamp_%d" % int(side), lat, 0.5, 0.3):
-			var lc: Vector3 = L.lamp_post(lat, yaw, true)
-			L.light("r34_wf_lamp_light_%d" % int(side), lc + Vector3.UP * 0.1, Color(1.0, 0.62, 0.34), 0.9, 6.5)
 
 
 ## Worn kerb stones along necropolis_way across the paved apron: low, set a little off the way's edge,
@@ -283,8 +299,9 @@ static func _field_kerb(L: RefCounted) -> void:
 	var k: OssKit = L.k
 	var rng: RandomNumberGenerator = L.rng
 	var pts: Array = LK.path_pts("necropolis_way")
-	var s := 30.0
-	while s < 60.0:
+	var gate := _enters("necropolis_way", "necropolis")
+	var s := gate - 14.0
+	while s < gate + 16.0:
 		var a := LK.along(pts, s)
 		var c: Vector2 = a[0]
 		var t: Vector2 = a[1]
@@ -360,17 +377,16 @@ static func _field(L: RefCounted) -> void:
 	for r: Rect2 in blocks:
 		bi += 1
 		var name := "r34_field_%d" % bi
-		if not _free_rect(r) or not LK.clear_of(r, 0.8):
-			r = Rect2(r.position + Vector2(3, -3), r.size)
-			if not _free_rect(r) or not LK.clear_of(r, 0.8):
-				print("REALM_LORE r34 skip field block %d (%s)" % [bi, LK.blocker(r, 0.8)])
-				PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "blocked by " + LK.blocker(r, 0.8))
-				continue
-		var gr: Vector2 = L.g_range(r)
-		if gr.y - gr.x > 2.5 or gr.x < -0.6:
-			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "ground not level or under water (%.1f..%.1f)" % [gr.x, gr.y])      # (dropped with no word)
+		var off := _field_off(L, r)
+		if off == Vector2.INF:                    # (a smaller plot, then)
+			r = r.grow_individual(-1.6, -1.2, -1.6, -1.2)
+			off = _field_off(L, r)
+		if off == Vector2.INF:
+			print("REALM_LORE r34 skip field block %d (%s)" % [bi, LK.blocker(r, 0.8)])
+			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "no level clear ground within 18 m (%s)" % LK.blocker(r, 0.8))
 			continue
-		L.site(name, r, gr.x)
+		r = Rect2(r.position + off, r.size)
+		L.site(name, r, (L.g_range(r) as Vector2).x)
 		var x := r.position.x + 1.0
 		while x < r.end.x - 0.6:
 			var z := r.position.y + 1.2
@@ -381,6 +397,25 @@ static func _field(L: RefCounted) -> void:
 					L.headstone(at, yaw + rng.randf_range(-0.08, 0.08), rng.randi() % 4, rng.randf_range(0.7, 1.05), Vector2(rng.randf_range(-0.1, 0.12), rng.randf_range(-0.08, 0.08)), "lore_tstone", rng.randf() < 0.3)
 				z += 2.4
 			x += 1.6
+
+
+## Where a block of ranks goes: its own ground, else the nearest level, dry, clear ground within 18 m, in the field. (24 Dec: it tried one
+## step of 4 m and gave up, and what was built on the field since, the Ossuary's ground, the tomb, the ranks, left three blocks of fifteen:
+## a field of the waiting dead with one plot of graves in it.)
+static func _field_off(L: RefCounted, r: Rect2) -> Vector2:
+	var in_field := func(q: Vector2) -> bool: return String(RealmLayout.region_at(q.x, q.y).get("id", "")) in ["necropolis", "ossuary"]
+	var offs: Array[Vector2] = [Vector2.ZERO, Vector2(3, -3)]
+	for d: float in [5.0, 8.0, 11.0, 14.5, 18.0]:
+		for i in 12:
+			offs.append(Vector2.from_angle(TAU * float(i) / 12.0) * d)
+	for o in offs:
+		var q := Rect2(r.position + o, r.size)
+		if o.length() > 4.5 and not (in_field.call(q.position) and in_field.call(q.end)) or not _free_rect(q) or not LK.clear_of(q, 0.8):
+			continue
+		var gr: Vector2 = L.g_range(q)
+		if gr.y - gr.x <= (2.5 if o.length() < 4.5 else 1.6) and gr.x >= -0.6:
+			return o
+	return Vector2.INF
 
 
 static func _free_rect(r: Rect2) -> bool:

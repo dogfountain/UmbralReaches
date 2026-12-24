@@ -36,7 +36,8 @@ static var here := PackedFloat32Array()  ## the 16 cover channels under the wand
 static var underfoot := ""               ## what lies under his feet: "", "snow", "puddle", "ice", "ash", "mud", "dust"
 static var ground_speed := 1.0           ## x his ground speed from what he wades through (deep snow, flood): 0.85..1
 static var heard := 1.0                  ## x how far the foes hear him come (puddles and mud splash louder, snow and ash muffle): 0.8..1.25
-static var slip := Vector3.ZERO          ## m/s down a slope while he stands on ice
+static var slip := Vector3.ZERO          ## m/s added to his footing: down a slope while he stands on ice, and a tornado's drag (cover_sim.gd _ground_from)
+static var drag := Vector3.ZERO          ## m/s a tornado's wind asks of his footing (weather_play.gd)
 
 # gameplay (readable and fair: each is a smooth multiplier of something the world already shows: fog you can see, wind you can hear)
 static var sight := 1.0                  ## x the foes' chase range (fog, blizzard, ash shorten it, a blood moon lengthens it)
@@ -58,7 +59,7 @@ static var strike_risk := 0.0            ## 0..1 how likely a strike seeks the h
 # the surfaces (surface_cover) read wet_spec, sparkle and flash. Clear night = these identity values. Colours named *_tint / *_color /
 # fog_albedo are MULTIPLIERS on the lighting's own (white = unchanged); fog_emission and sky_tint are added light; fog_aniso is added to
 # the base anisotropy; cloud_speed is m/s of the cloud shadows; sky_dir and flash_dir point FROM the camera TOWARD the light;
-# ember 0..1 is hot embers falling and landing (ember hail, ash storm, fire sky: the surfaces' ember glow; not in the lighting doc's table).
+# wet_spec, sparkle and ember multiply the cover's own shine, glitter and ember glow (ember: not in the lighting doc's table).
 # local_lights: [{pos, color, energy, range}] short-lived real lights the weather wants (wisps, a meteor's head and its glowing stone,
 # a burning struck tree); the LightDirector's budget decides which it renders. Set `lit_by_director` true once the lighting renders
 # this contract: the weather's own stand-in lights (weather_fx's key and fallback omnis, the bolts' flash key) then stand down.
@@ -67,7 +68,7 @@ const LIGHT_CLEAR := {
 	"ambient_mul": 1.0, "ambient_tint": Color(1, 1, 1), "sky_emission": 0.0, "sky_tint": Color(0, 0, 0), "sky_dir": Vector3(0, 1, 0),
 	"fog_density_add": 0.0, "fog_albedo": Color(1, 1, 1), "fog_emission": Color(0, 0, 0), "fog_aniso": 0.0, "shaft_mul": 1.0,
 	"flash": 0.0, "flash_dir": Vector3(0, 0.5, -1), "flash_color": Color(0.8, 0.86, 1.0), "exposure_bias": 0.0,
-	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 0.0, "sparkle": 0.0, "ember": 0.0, "local_lights": [],
+	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 1.0, "sparkle": 1.0, "ember": 1.0, "local_lights": [],
 }
 static var light := LIGHT_CLEAR.duplicate(true)
 static var light_rev := 0                ## counts the frames on which an eased field of `light` moved (wx_light.gd): a reader that eases it again can rest while it holds
@@ -143,6 +144,7 @@ static func reset() -> void:
 	funnel = Vector3.INF
 	shake = 0.0
 	open_sky = 1.0
+	drag = Vector3.ZERO
 	_locals.clear()
 	light = LIGHT_CLEAR.duplicate(true)
 	light_rev += 1

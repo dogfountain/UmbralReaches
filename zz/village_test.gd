@@ -22,6 +22,8 @@ const Cast := preload("res://core/life/village/village_cast.gd")
 const VState := preload("res://core/life/village/village_state.gd")
 const TalkDB := preload("res://core/life/village/village_talk_db.gd")
 const Props := preload("res://core/life/village/village_props.gd")
+const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const VillagerScript := preload("res://core/life/village/villager.gd")
 
 var fails := 0
 var t := 0.0
@@ -154,7 +156,7 @@ func _data() -> void:
 # --- network --------------------------------------------------------------------------------------
 
 func _route_nodes(vid: String) -> Array:
-	var d: Dictionary = Cast.CAST[vid]
+	var d: Dictionary = VillageScript.cast_all()[vid]
 	var out := [String(d.home)]
 	for rname: String in d.routines:
 		for s: Dictionary in d.routines[rname]:
@@ -172,10 +174,13 @@ func _route_nodes(vid: String) -> Array:
 func _network() -> void:
 	print("network")
 	var nav: RefCounted = village.get("nav")
-	for vid: String in Cast.CAST:
-		var d: Dictionary = Cast.CAST[vid]
+	# (24 Dec: everyone, not Hearthward's own alone: Tansy and Marra walked a tenth of their roads, and three never reached their seats)
+	for vid: String in VillageScript.cast_all():
+		var d: Dictionary = VillageScript.cast_all()[vid]
 		var home := String(d.home)
 		if not nav.call("has", home):
+			if not Cast.CAST.has(vid) and String(d.get("when", "")) != "":
+				continue                       # not here tonight: his spots are laid when he comes
 			ok(false, "%s: home %s on the network" % [vid, home])
 			continue
 		var reach: Dictionary = nav.call("reachable", home)
@@ -271,7 +276,9 @@ func _sample(vs: Dictionary) -> void:
 				var under := village.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p - Vector3.UP * 2.0, 0xFFFF, ex))
 				print("    off floor: %s at %s (floor %.2f; under the feet %s)" % [vid2, p, fy, String((under.collider as Node).get_path()) + " y %.2f" % (under.position as Vector3).y if under else "nothing"])
 		# (30 Nov) a wall or a prop: people passing (a walking folk figure, another villager) are not that
-		if String(v.get("state")) == "walk" and not bool(nav.call("clear", Vector3(p.x, fy, p.z), true)):
+		# walking or standing (on a seat or the knees she is at her prop by design)
+		var low := String(v.get("state")) == "act" and String(v.get("act")) in VillagerScript.LOW
+		if not low and not bool(nav.call("clear", Vector3(p.x, fy, p.z), true)):
 			bad_clear += 1
 			if bad_clear < 6:
 				print("    in a wall or prop: %s at %s (goal %s), in %s; path %s at %d" % [vid2, p, (v.call("info") as Dictionary).get("goal", ""), String(nav.get("blocker")), str(v.get("path")), int(v.get("path_i"))])
@@ -284,7 +291,8 @@ func _sample(vs: Dictionary) -> void:
 
 
 func _inside_building(p: Vector3) -> String:
-	var homes := [["maud", Vector2(-17, 42), 6.6, 5.0, Vector2(0, 33), 0.0], ["cobb", Vector2(-33, 37.5), 7.0, 5.4, Vector2.INF, PI * 0.5 + 0.15]]
+	# Maud's and Cobb's houses where the scale pilot stands them, at its size (the old plan's centre and face give the yaw)
+	var homes := [["maud", "hw_maud", Vector2(-17, 42), 6.6, 5.0, Vector2(0, 33), 0.0], ["cobb", "hw_cobb", Vector2(-33, 37.5), 7.0, 5.4, Vector2.INF, PI * 0.5 + 0.15]]
 	for id: String in Props.COTTAGES:
 		var xf := Props.cottage_xf(id)
 		var c: Dictionary = Props.COTTAGES[id]
@@ -292,13 +300,15 @@ func _inside_building(p: Vector3) -> String:
 		if absf(l.x) < float(c.w) * 0.5 - 0.35 and absf(l.z) < float(c.d) * 0.5 - 0.35:
 			return id
 	for h: Array in homes:
-		var ctr: Vector2 = h[1]
-		var yaw: float = h[5]
-		if h[4] != Vector2.INF:
-			var dd: Vector2 = (h[4] as Vector2) - ctr
+		var old: Vector2 = h[2]
+		var yaw: float = h[6]
+		if h[5] != Vector2.INF:
+			var dd: Vector2 = (h[5] as Vector2) - old
 			yaw = atan2(-dd.x, -dd.y)
+		var ctr: Vector2 = Pilot.hw_at(String(h[1]), old)
+		var k := Pilot.hw_scale(String(h[1]))
 		var l2 := Transform3D(Basis(Vector3.UP, yaw), Vector3(ctr.x, 0, ctr.y)).affine_inverse() * Vector3(p.x, 0, p.z)
-		if absf(l2.x) < float(h[2]) * 0.5 - 0.35 and absf(l2.z) < float(h[3]) * 0.5 - 0.35:
+		if absf(l2.x) < float(h[3]) * k * 0.5 - 0.35 and absf(l2.z) < float(h[4]) * k * 0.5 - 0.35:
 			return String(h[0])
 	if Rect2(10.5, 26.1, 15.0, 8.2).has_point(Vector2(p.x, p.z)):
 		return "the Keg"

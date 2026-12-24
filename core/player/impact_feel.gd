@@ -19,17 +19,17 @@ const HEAVY := 0.85
 static func blow(p: Player, strength: float, dir: Vector3, foes := 1, finisher := false) -> void:
 	if p == null or not p.is_inside_tree():
 		return
+	var s := clampf(strength, 0.0, 1.0)
+	rumble(0.15 + 0.4 * s, 0.1 + 0.8 * s, 0.05 + 0.12 * s)
 	var k: float = Settings.impact_scale
 	if k <= 0.0:
 		return
-	var s := clampf(strength, 0.0, 1.0)
 	var sec := lerpf(0.05, 0.15, s) * (1.3 if finisher else 1.0)
 	var depth := lerpf(0.45, 0.08, s)
 	depth = lerpf(depth, 1.0, clampf(float(foes - 1) * 0.18, 0.0, 0.5))     # a sweep through many drags, it does not freeze N times
 	depth = lerpf(1.0, depth, minf(k, 1.0))
 	TimeSlow.request_eased(p.get_tree(), depth, sec)
 	p.camera_ctl.kick_dir(s * k, dir)
-	rumble(0.15 + 0.4 * s, 0.1 + 0.8 * s, 0.05 + 0.12 * s)
 
 
 ## A wound the wanderer took from `from_pos` (Vector3.INF: from nowhere in particular). `amount` is hp lost.

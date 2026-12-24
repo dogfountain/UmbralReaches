@@ -26,7 +26,6 @@ const CPS := 52.0                          ## typed characters per second
 const DwarfRigScript := preload("res://core/npc/dwarf_rig.gd")
 const FolkPortrait := preload("res://core/life/village/folk_portrait.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
-const FaceBus := preload("res://core/face/face_bus.gd")
 const UiSound := preload("res://ui/ui_sound.gd")   ## quiet menu sounds (F)
 const StickStep := preload("res://ui/stick_step.gd")
 const VOICE_DB := -6.0                     ## the speaker's babble under the typing (SFX bus)
@@ -46,6 +45,8 @@ var _rig: Node3D
 var _rig_key := ""
 var _sub: Label
 var _sub_queue: Array[String] = []
+var _sub_life: Array[float] = []           ## the seconds each queued line stays up
+var _sub_len := 0.0                        ## ... and the one on screen
 var _sub_t := 0.0
 var _sub_tw: Tween
 var _open := false
@@ -73,7 +74,8 @@ var _syl_last := -1.0
 func _ready() -> void:
 	Settings.input_device_changed.connect(func(_pad: bool) -> void:
 		if _open:
-			_refresh_hint())
+			_refresh_hint()
+			_mark())                             # (the choices' words move in over the keycaps a pad does not have)
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	StickStep.attach(self)                    # the choices on the left stick, once a push (14 Dec: the stick did nothing)
@@ -222,12 +224,20 @@ class _Choice extends Button:
 	var lit := false
 	var mark := ""                          ## "offer" / "turnin": the painted quest mark before the text ("" = a plain choice)
 
+	## Where the words begin: past the keycap (none on a pad, which picks with the d-pad) and the task's mark.
+	func inset() -> float:
+		return (20.0 if Settings.using_pad else 66.0) + (30.0 if mark != "" else 0.0)
+
 	func _draw() -> void:
 		var cy := size.y * 0.5
-		if Settings.using_pad:
-			return                              # a pad picks with the d-pad: no number keys to paint
-		var cap := Rect2(16.0, cy - 15.0, 34.0, 30.0)
 		var hot := lit or is_hovered()
+		if mark != "":
+			var tex := IconArt.art("mark", "quest_turnin" if mark == "turnin" else "quest_available")
+			if tex != null:
+				draw_texture_rect(tex, Rect2(inset() - 34.0, cy - 13.0, 26.0, 26.0), false, Color(1, 1, 1, 1.0 if hot else 0.85))
+		if Settings.using_pad:
+			return
+		var cap := Rect2(16.0, cy - 15.0, 34.0, 30.0)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.16, 0.1, 0.05, 0.95) if not hot else Color(0.45, 0.28, 0.1, 0.95)
 		sb.border_color = Color(0.95, 0.78, 0.4) if hot else Color(0.62, 0.45, 0.2, 0.8)
@@ -239,10 +249,6 @@ class _Choice extends Button:
 		var ts := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 		draw_string(f, Vector2(cap.position.x + (cap.size.x - ts.x) * 0.5, cy + ts.y * 0.3), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19,
 			Color(1.0, 0.9, 0.6) if hot else Color(0.8, 0.7, 0.5))
-		if mark != "":
-			var tex := IconArt.art("mark", "quest_turnin" if mark == "turnin" else "quest_available")
-			if tex != null:
-				draw_texture_rect(tex, Rect2(62.0, cy - 13.0, 26.0, 26.0), false, Color(1, 1, 1, 1.0 if hot else 0.85))
 
 
 # --- portrait ---------------------------------------------------------------------------------
@@ -365,7 +371,6 @@ func close() -> void:
 	_open = false
 	remove_from_group(&"dialogue_open")
 	_voice_stop()
-	FaceBus.clear_talker()                   # the speaker's face goes back to the world
 	_panel.visible = false
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _paused_it:
@@ -477,11 +482,10 @@ func _mark() -> void:
 		if lit:
 			sb = Med.plaque("hover", 66, 4)
 			sb.modulate_color = Color(1.15, 1.08, 1.0)
-			sb.content_margin_left = 66 + (30 if task else 0)
 		else:
 			sb = Med.inset(4)
 			sb.modulate_color = Color(1, 1, 1, 0.55)
-			sb.content_margin_left = 66 + (30 if task else 0)
+		sb.content_margin_left = b.inset()
 		sb.content_margin_right = 16
 		for st: String in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, sb)
@@ -700,25 +704,43 @@ func _animate_portrait() -> void:
 
 # --- narration (no box, no pause) -------------------------------------------------------------
 
-func narrate(lines: Array) -> void:
+## `secs`: how long each line stays up (0: by its length).
+func narrate(lines: Array, secs := 0.0) -> void:
 	for l in lines:
 		_sub_queue.append(String(l))
+		_sub_life.append(secs if secs > 0.0 else 4.2 + float(String(l).length()) / CPS * 1.2)
+
+
+## Whoever was speaking has gone (the camp is struck): the lines still waiting are dropped and the one on screen fades.
+func hush() -> void:
+	_sub_queue.clear()
+	_sub_life.clear()
+	_sub_t = minf(_sub_t, 0.6)
 
 
 func narrating() -> bool:
 	return not _sub_queue.is_empty() or _sub_t > 0.0
 
 
+var _covered := false                      ## a box or a menu was over the subtitles last frame
+
+
 func _subtitles(delta: float) -> void:
-	# a conversation box covers the subtitles' place: they wait (not lost) until it closes
-	_sub.visible = not _open
-	var td := TextDirector.of(self)
-	if _open:
+	# a conversation box, or a menu over the paused night, covers the subtitles' place: they wait (not lost) until it closes
+	var over := _open or get_tree().paused
+	_sub.visible = not over
+	if over:
+		_covered = true
 		return
+	var td := TextDirector.of(self)
+	if _covered:
+		_covered = false
+		if _sub_t > 0.0 and td:
+			td.begin(&"narration", _sub_t + 1.0, td.lane_rect(&"sub"), true)      # its claim on the lane ran on meanwhile
 	if _sub_t > 0.0:
 		_sub_t -= delta
 		var n := _sub.text.length()
-		_sub.visible_characters = mini(n, int((4.2 + float(n) / CPS * 1.2 - _sub_t) * CPS * 0.8))
+		_sub.visible_characters = mini(n, int((_sub_len - _sub_t) * CPS * 0.8))
 		if _sub_t <= 0.6 and _sub.modulate.a > 0.0 and (_sub_tw == null or not _sub_tw.is_running()):
 			_sub_tw = create_tween()
 			_sub_tw.tween_property(_sub, "modulate:a", 0.0, 0.55)
@@ -727,10 +749,11 @@ func _subtitles(delta: float) -> void:
 		return
 	if _sub_queue.is_empty():
 		return
-	var life := 4.2 + float(_sub_queue[0].length()) / CPS * 1.2
+	var life := _sub_life[0]
 	if td and not td.begin(&"narration", life + 1.0, td.lane_rect(&"sub"), td.is_up(&"narration")):
 		return                                 # the lane is not ours yet (a boss's emote): wait
 	_sub.text = _sub_queue.pop_front()
+	_sub_len = _sub_life.pop_front()
 	Access.subtitle(_sub)
 	if td:
 		td.plate_low(_sub, _sub.text, 960.0, -270.0)       # in a fight: the left column, off the foe and the ground round you

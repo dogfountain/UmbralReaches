@@ -5,15 +5,17 @@ extends RefCounted
 ## A course is an ellipse laid on the ground from the Hearthward rail: `a` along `ang` (radians from north, clockwise), `b` across,
 ## `n` gates, `dir` the way round (1 clockwise, -1 not). The gates are chosen when the ritual starts (dry ground, no cliff) so a
 ## course never runs through a lake or up a wall. `pace` is the base speed of the field in m/s; the player's palfrey gallops 14.
+## `pay` is the winner's ash a metre of it: 4 to 12 for a win. (23 Dec: ten times that, so a minute's race, run as often as one
+## liked, paid what two great ones do. The first win of each course still pays its own purse, horse_race.gd _reward.)
 
 const COURSES := {
-	"green": {"name": "The Green Round", "a": 58.0, "b": 48.0, "n": 5, "ang": 0.6, "dir": 1, "pace": 10.4, "pay": 0.12,
+	"green": {"name": "The Green Round", "a": 58.0, "b": 48.0, "n": 5, "ang": 0.6, "dir": 1, "pace": 10.4, "pay": 0.012,
 		"line": "Once about the green and the keg's back wall. Children's race, said Fennick; the children are losing."},
-	"hollow": {"name": "The Hollow Loop", "a": 92.0, "b": 62.0, "n": 6, "ang": 2.4, "dir": -1, "pace": 11.2, "pay": 0.13,
+	"hollow": {"name": "The Hollow Loop", "a": 92.0, "b": 62.0, "n": 6, "ang": 2.4, "dir": -1, "pace": 11.2, "pay": 0.013,
 		"line": "Out through the oaks and round the hollow ground. Two bends are blind and one is a bog in a wet year."},
-	"dash": {"name": "The Hearthward Dash", "a": 118.0, "b": 22.0, "n": 4, "ang": 4.0, "dir": 1, "pace": 12.0, "pay": 0.14,
+	"dash": {"name": "The Hearthward Dash", "a": 118.0, "b": 22.0, "n": 4, "ang": 4.0, "dir": 1, "pace": 12.0, "pay": 0.014,
 		"line": "Out along the old lane, round a cairn, back. A long thin race, won in the straight and lost at the turn."},
-	"long": {"name": "The Long Circuit", "a": 150.0, "b": 108.0, "n": 8, "ang": 5.3, "dir": -1, "pace": 12.5, "pay": 0.15,
+	"long": {"name": "The Long Circuit", "a": 150.0, "b": 108.0, "n": 8, "ang": 5.3, "dir": -1, "pace": 12.5, "pay": 0.015,
 		"line": "The whole country about the town. Eight gates, a hill, a ford. The Hearthward Cup is won here or nowhere."},
 }
 const ORDER := ["green", "hollow", "dash", "long"]

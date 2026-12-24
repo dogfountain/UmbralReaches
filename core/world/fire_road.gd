@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## r33 world: the Ember Road (WoW's flight paths, in our own fire). Every lit brazier is a stop: at
-## the ember-post beside a lit fire (ember_post.gd) this menu lists the other fires, lit ones to
-## choose and cold ones greyed; choosing one flies you there as an ember (fire_flight.gd) and the
+## the ember-post beside a lit fire (ember_post.gd) this menu lists the other lit fires to choose
+## (the cold ones in one line under them); choosing one flies you there as an ember (fire_flight.gd) and the
 ## fire there remembers you (it becomes your checkpoint). Never mid-fight: a boss fight, or anything
 ## hunting you within FIGHT_R, closes the road (blocked_reason()).
 ## Opened with FireRoad.open(brazier) (static: it finds or makes the one menu under the scene).
@@ -24,6 +24,7 @@ const WARN := Color(1.0, 0.45, 0.38)
 var from: Brazier
 var _root: Control
 var _list: VBoxContainer
+var _scroll: ScrollContainer            ## round the list: three dozen fires stood 1,980 px tall on a 1,080 px screen
 var _title: Label
 var _sub: Label
 var _warn: Label
@@ -161,9 +162,14 @@ func _ready() -> void:
 	rule.custom_minimum_size = Vector2(0, 1)
 	col.add_child(rule)
 	_warn = _label(col, "", 21, WARN, UIType.body(), HORIZONTAL_ALIGNMENT_CENTER)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	col.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
-	col.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_list)
 	var foot := _label(col, "Choose a lit fire. Cold fires wake the road when you kindle them.", 17, QUIET, UIType.body(), HORIZONTAL_ALIGNMENT_CENTER)
 	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var stay := _button(col, "Stay by this fire", true)
@@ -196,29 +202,49 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## The rows: one per other fire, nearest first; lit ones go, cold ones are named and greyed.
+const LIST_MAX := 560.0                  ## the list's tallest (px); it scrolls past that
+const AROUND := 330.0                    ## what the title, the lines, the button and the margins take of the screen
+const COLD_NAMED := 3                    ## the nearest cold fires named
+
+
+## The rows: one per other lit fire, nearest first; then the cold ones in one line, the nearest named.
 func _rebuild() -> void:
 	for c in _list.get_children():
+		_list.remove_child(c)
 		c.queue_free()
 	_first = null
 	_sub.text = "From %s" % from.display_name()
 	var why := blocked_reason(get_tree())
 	_warn.text = why
 	_warn.visible = why != ""
+	var cold: Array[Brazier] = []
 	for b in fires(get_tree(), from.global_position):
 		if b == from:
 			continue
+		if not b.lit:
+			cold.append(b)
+			continue
 		var d := b.global_position.distance_to(from.global_position)
 		var where := region_name(b)
-		var txt := "%s   ·   %s   ·   %d m" % [b.display_name(), where, roundi(d)] if where != "" else "%s   ·   %d m" % [b.display_name(), roundi(d)]
-		txt += "   ·   " + Danger.plate(b.global_position) + "   ·   " + ("free" if toll(d) == 0 else "%d ash" % toll(d))
-		if not b.lit:
-			txt += "   (cold)"
-		var btn := _button(_list, txt, b.lit and why == "")
-		if b.lit and why == "":
+		var txt := b.display_name()
+		if where != "" and not txt.contains(where.trim_prefix("The ")):
+			txt += "   ·   " + where
+		txt += "   ·   %d m   ·   %s   ·   %s" % [roundi(d), Danger.plate(b.global_position), "free" if toll(d) == 0 else "%d ash" % toll(d)]
+		var btn := _button(_list, txt, why == "")
+		if why == "":
 			btn.pressed.connect(_go.bind(b))
 			if _first == null:
 				_first = btn
+	if not cold.is_empty():
+		var near := PackedStringArray()
+		for b in cold.slice(0, COLD_NAMED):
+			near.append("%s (%d m)" % [b.display_name(), roundi(b.global_position.distance_to(from.global_position))])
+		var more := cold.size() - near.size()
+		var l := _label(_list, "Cold: %s%s." % [", ".join(near), ", and %d more" % more if more > 0 else ""], 19, COLD, UIType.body())
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var room := minf(LIST_MAX, get_viewport().get_visible_rect().size.y - AROUND)
+	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, room)
+	_scroll.scroll_vertical = 0
 	if _first == null:
 		_warn.visible = true
 		if why == "":

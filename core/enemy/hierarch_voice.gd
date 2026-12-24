@@ -36,8 +36,11 @@ const EDICT_R := 27.0              ## (18 Nov: x1.6 with the fight's yard; 17 be
 const EDICT_EVERY := 11.0
 const FALL_EVERY := 8.5
 const CHOIR_EVERY := 30.0
-## Casts it stands still through, and for how long: the Toll and Verdict bars run to their last lane/ring but it moves again at its old time.
-const SPEECH_HOLD := {"Edict of Silence": INF, "Double Edict": INF, "Toll of the Crown": 2.6, "Verdict": 1.6}
+## Casts it stands still through, and starts nothing else in (each of its own clips plants it for its length too, BossKit.plant).
+const SPEECH_HOLD := ["Edict of Silence", "Double Edict", "Toll of the Crown", "Verdict", "Echo", "Falling Crown"]
+const TOLL_LANES := 19           ## the clock hand goes all the way round: its last lane falls where you stood when it began
+const TOLL_FIRST := 1.6          ## seconds to the first lane, and
+const TOLL_STEP := 0.18          ## from each to the next
 const TOLL_EVERY := 24.0
 const VERDICT_EVERY := 17.0
 const CANTOR := preload("res://core/enemy/chanter.gd")
@@ -132,9 +135,19 @@ func _absorb(dmg: float, from: Node) -> float:
 	return BossKit.absorb(self, dmg, from, BossKit.phase_floor(self, phase, phase_marks(), _sig))
 
 
-## One of its own moves when the model has it (a clip of that name, timed to the cast), else false.
-func _rite(clip: StringName) -> bool:
-	return _rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0)
+## One of its own moves when the model has it (a clip of that name, `dur` s long or its own length), else false. It stands for
+## all of it.
+func _rite(clip: StringName, dur := 0.0) -> bool:
+	if not (_rig is ClipRig and (_rig as ClipRig).boss_move(clip, dur)):
+		return false
+	BossKit.plant(self, (_rig as ClipRig)._lock_t)
+	return true
+
+
+## The fight was held mid-edict (BossKit.hold): no echo comes of it, and the horn is shut.
+func on_held() -> void:
+	_open_t = 0.0
+	_echo_pending = 0.0
 
 
 ## Its body acts each move (18 Nov: in the trailer it stood still through every attack; this drove only the old
@@ -154,12 +167,12 @@ func _tell(t: float) -> void:
 
 
 func _strike_after(after: float) -> void:
-	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike)
+	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike.bind(move_serial))
 
 
-func _rig_strike() -> void:
-	if not is_alive():
-		return
+func _rig_strike(serial: int) -> void:
+	if not is_alive() or serial != move_serial:
+		return                                   # (broken out of it, or the fight was held)
 	if _rig is ClipRig:
 		(_rig as ClipRig).strike()
 	elif _rig is HunchRig:
@@ -217,12 +230,12 @@ func _physics_process(delta: float) -> void:
 		_echo_pending -= delta
 		if _echo_pending <= 0.0:
 			_echo()
-	if casting() and cast_elapsed < float(SPEECH_HOLD.get(cast_name, -1.0)):
-		_state_t = minf(_state_t, 0.0)           # it holds still while it speaks
-		velocity.x = 0.0
-		velocity.z = 0.0
-		return
-	if casting() and not SPEECH_HOLD.has(cast_name):
+		return                                   # nothing else is begun over the echo of an edict
+	if casting():
+		if cast_name in SPEECH_HOLD:
+			_state_t = minf(_state_t, 0.0)       # it holds still while it speaks
+			velocity.x = 0.0
+			velocity.z = 0.0
 		return
 	if not is_on_floor():
 		return
@@ -298,6 +311,7 @@ func _echo() -> void:
 	if not is_alive() or _ward_t > 0.0:
 		return
 	BossKit.cast(self, "Echo", 1.3)
+	BossKit.plant(self, 1.3)                 # its own feet are the safe ground: it does not walk off them
 	if not _rite(&"echo"):                   # it shudders, the petals rattling, as the ring breaks
 		_tell(1.0)
 		_strike_after(1.0)
@@ -338,12 +352,13 @@ func _falling_crown() -> void:
 	var space := get_world_3d().direct_space_state
 	var c: Vector3 = _arena_c if _arena_c != Vector3.INF else global_position
 	BossKit.cast(self, "Falling Crown", 1.5)
+	BossKit.plant(self, 1.5)
 	if not _rite(&"falling_crown"):          # it hunches; the horn jerks side to side; the stones go
 		_tell(1.2)
 		_strike_after(1.2)
 	BossKit.emote(self, "The skull sheds its crown.", Color(1.0, 0.7, 0.4))
 	for i in n:
-		var at := _p.global_position
+		var at := BossKit.at_feet(_p)
 		if i > 0:
 			var a := randf() * TAU
 			at += Vector3(cos(a), 0.0, sin(a)) * randf_range(5.0, 17.6)
@@ -370,29 +385,28 @@ func _choir() -> void:
 
 ## Toll of the Crown: lanes from the centre, one after another, a clock hand round the floor.
 func _toll() -> void:
-	_set_state(RECOVER)
-	_state_t = -2.6
+	var last := TOLL_FIRST + TOLL_STEP * float(TOLL_LANES - 1)
+	BossKit.plant(self, last)
 	velocity = Vector3.ZERO
 	_glint = 1.0
-	if not _rite(&"toll"):                   # the horn bowed, the trunk turning like the clock hand of its lanes
+	var clip := (_rig as ClipRig)._len(&"toll") if _rig is ClipRig else 0.0
+	if not _rite(&"toll", clip * last / 4.2):     # the horn bowed, the trunk turning like the clock hand of its lanes (4.2 s of the clip)
 		_howl(2.4)
-	var steps := 14
-	BossKit.cast(self, "Toll of the Crown", 1.6 + 0.2 * float(steps - 1))    # the bar runs to the last lane (it ended at 2.4 s, 1.8 s before it)
+	BossKit.cast(self, "Toll of the Crown", last)    # the bar runs to the last lane (it ended at 2.4 s, 1.8 s before it)
 	BossKit.emote(self, "The crown sheds its tines one after another, round the floor.", Color(1.0, 0.6, 0.35))
 	var c: Vector3 = _arena_c if _arena_c != Vector3.INF else global_position
 	var from := atan2(_p.global_position.z - c.z, _p.global_position.x - c.x)
 	var dirn := -1.0 if randf() < 0.5 else 1.0
-	for i in steps:
-		var a := from + dirn * (0.32 * float(i) + 0.4)
+	for i in TOLL_LANES:
+		var a := from + dirn * (0.4 + (TAU - 0.4) * float(i) / float(TOLL_LANES - 1))
 		var yaw := atan2(-cos(a), -sin(a))                        # the lane runs from the centre out along `a`
-		var delay := 1.6 + 0.2 * float(i)
+		var delay := TOLL_FIRST + TOLL_STEP * float(i)
 		BossKit.zone(get_parent(), c, delay, 26.0, {"by": self, "rect": Vector2(1.2, _arena_r * 0.5), "yaw": yaw, "spikes": "", "color": Color(1.9, 1.0, 0.45), "h": 3.0})
 
 
 ## Verdict: three rings out from it, one after another; the gaps between are safe.
 func _verdict() -> void:
-	_set_state(RECOVER)
-	_state_t = -1.6
+	BossKit.plant(self, 3.2)
 	velocity = Vector3.ZERO
 	_glint = 1.0
 	if not _rite(&"verdict"):                # three blasts from the open horn, a jolt at each ring

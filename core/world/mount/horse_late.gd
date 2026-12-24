@@ -30,12 +30,22 @@ func ground(at: Vector3) -> Vector3:
 	return Vector3(at.x, _at.y - dy, at.z)
 
 
+## The ground's normal under `at` (now on a tick, else the latest tick's).
+func normal(at: Vector3) -> Vector3:
+	_want = at
+	if Phys.open():
+		_sample()
+	else:
+		Phys.at_tick(_sample)
+	return _n
+
+
 func _sample() -> void:
 	var sp := Phys.space(h)
 	if sp == null or _want == Vector3.INF:
 		return
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_want + Vector3.UP * 3.0, _want + Vector3.DOWN * 8.0, Layers.WORLD))
-	_at = (hit.position as Vector3) if not hit.is_empty() else _want
+	_at = (hit.position as Vector3) if not hit.is_empty() else _want + Vector3.DOWN * 60.0
 	_n = (hit.normal as Vector3) if not hit.is_empty() else Vector3.UP
 
 

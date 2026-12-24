@@ -14,9 +14,7 @@ const LOOT := {
 	"fell_shrine": ["reliquary", {"grave_ash": 16, "relic_fragment": 1}],
 	"caps_ring": ["wood", {"grave_ash": 12}],
 	"milestone_toll": ["wood", {"grave_ash": 9, "grave_iron": 1}],
-	"king_barrow": ["reliquary", {"grave_ash": 26, "relic_fragment": 2}],
 	"row_cist": ["iron", {"grave_ash": 14, "grave_iron": 1}],
-	"reedholm_loft": ["wood", {"grave_ash": 9}],
 	"heron_cache": ["wood", {"grave_ash": 12, "relic_fragment": 1}],
 }
 

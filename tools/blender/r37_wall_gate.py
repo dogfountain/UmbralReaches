@@ -91,8 +91,8 @@ def gatehouse(mats, seed):
             x0, x1 = -x1, -x0
         bat = (0.0, 0.2, 0.0, 0.0) if s > 0 else (0.2, 0.0, 0.0, 0.0)
         foot = (0.0, 0.7, 0.7, 0.0) if s > 0 else (0.7, 0.0, 0.7, 0.0)
-        # plinth: coarse stone, battered
-        b.rect_solid(x0, x1, ZB - 0.2, DZ, 0.0, T_PL, bat=(0.0, 0.5, 0.45, 0.0) if s > 0 else (0.5, 0.0, 0.45, 0.0), foot=(0.0, 0.5, 0.45, 0.0) if s > 0 else (0.5, 0.0, 0.45, 0.0), uv=0.6, tint=T["damp"], jit=0.05, seed=seed + s)
+        # plinth: coarse stone, battered: it narrows to the shaft's face, never inside it
+        b.rect_solid(x0, x1, ZB - 0.2, DZ, 0.0, T_PL, foot=(0.0, 0.5, 0.45, 0.0) if s > 0 else (0.5, 0.0, 0.45, 0.0), uv=0.6, tint=T["damp"], jit=0.05, seed=seed + s)
         # the shaft
         b.rect_solid(x0, x1 - 0.0, ZB - 0.2 + 0.0, DZ, T_PL, SHAFT_TOP, bat=(0.0, 0.2, 0.2, 0.0) if s > 0 else (0.2, 0.0, 0.2, 0.0), uv=1.0, tint=T["plain"], jit=0.04, seed=seed + 3 + s)
         # the drum: its passage side stays on x = 2.8 at every height (the ring's centre moves out as the plinth flares)

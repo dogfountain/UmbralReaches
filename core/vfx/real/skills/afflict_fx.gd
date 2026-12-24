@@ -9,7 +9,7 @@ extends RefCounted
 ##   FREEZE  the crust forms: a pale starburst, slivers of ice, a ring of cold run out over the ground
 ##   SHATTER the Lance/Nova bonus: a starburst, slivers of ice in every direction (real shards, lit), a cold light and a shock
 ##   THAW    the ice lets go: a few slivers and a puff of mist
-## `at` is the foe's feet unless it says chest; `h` the foe's height (hp_bar_y). The kit's lights and decals are shared and
+## `at` is the foe's feet unless it says chest; `foe` the one it burns on: the fire rides it, and is as tall as it is (hp_bar_y). The kit's lights and decals are shared and
 ## capped (4 and 6): the effects here use the lowest priority and short lives.
 
 const BURN := &"ember"
@@ -22,25 +22,34 @@ const ICE := {"mesh": &"shard", "tint": Color(0.5, 0.62, 0.72), "rough": 0.15, "
 
 ## A tongue of fire licking up a burning foe.
 ## A lick of fire up a body (also the Ember Scar: core/world/night_life/vfx_library.gd).
-static func lick(chest: Vector3, k: float) -> void:
-	RealFx.pillar(chest - Vector3.UP * 0.6, BURN, &"fire", 0.42, 0.1, 1.7 * k, 0.65, {"body": 0.14, "tile": Vector2(2.0, 0.7), "scroll": Vector2(0.1, -1.8),
+static func lick(chest: Vector3, k: float, foe: Node3D = null) -> void:
+	var h := _size(foe)
+	RealFx.pillar(chest - Vector3.UP * 0.6 * h, BURN, &"fire", 0.42 * h, 0.1 * h, 1.7 * k * h, 0.65, {"follow": foe, "body": 0.14, "tile": Vector2(2.0, 0.7), "scroll": Vector2(0.1, -1.8),
 		"erode": Vector2(0.1, 0.55), "taper": 0.35, "fade": Vector3(0.15, 0.5, 0.0), "tin": 0.15, "tout": 0.5, "distort": 0.14, "edge": 0.14, "fresnel": 0.0,
 		"depth": 0.6, "twist": 1.0, "soft": 0.05})            # (soft: the flame is ON the body)
 
 
+## A foe's height against a man's (1.9 m): a mite's fire is knee-high, a great one's climbs it.
+static func _size(foe: Node3D) -> float:
+	return clampf(float(foe.get("hp_bar_y")) / 1.9, 0.25, 2.4) if foe != null and "hp_bar_y" in foe else 1.0
+
+
 ## Ignition: the first frame a foe catches.
-static func burn_start(chest: Vector3) -> void:
+static func burn_start(chest: Vector3, foe: Node3D = null) -> void:
+	var h := _size(foe)
 	RealFx.flash(chest, BURN, 0.2, 2, 0.4)
-	RealFx.card(chest, BURN, &"star", 0.5, 0.2, {"to": 1.2, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0})
-	RealFx.light(chest, BURN, 2.5, 4.0, 0.3, RealCurves.PULSE, {"pri": 0, "flicker": 0.4})
-	lick(chest, 1.3)
-	burn_tick(chest)
+	RealFx.card(chest, BURN, &"star", 0.5 * h, 0.2, {"follow": foe, "to": 1.2 * h, "erode": Vector2(0.04, 0.6), "tin": 0.0, "tout": 0.7, "solid": 0.0})
+	RealFx.light(chest, BURN, 2.5, 4.0, 0.3, RealCurves.PULSE, {"pri": 0, "flicker": 0.4, "follow": foe})
+	lick(chest, 1.3, foe)
+	burn_tick(chest, foe)
 
 
 ## Every 0.5 s while the foe burns: a tongue of fire and embers off its body (no smoke: at night it was a black clump over the fire).
-static func burn_tick(chest: Vector3) -> void:
-	lick(chest, 1.0)
-	RealFx.embers(chest, BURN, {"count": 0.08, "life": 1.3, "speed": Vector2(0.2, 0.9), "cone": 1.3, "lift": 1.6, "radius": 0.3})
+static func burn_tick(chest: Vector3, foe: Node3D = null) -> void:
+	lick(chest, 1.0, foe)
+	if foe != null:                  # (a body on fire lit nothing round it after its first third of a second)
+		RealFx.light(chest, BURN, 1.3, 3.2 + 1.2 * _size(foe), 0.8, RealCurves.HOLD, {"pri": 0, "flicker": 0.35, "follow": foe, "renew": true})
+	RealFx.embers(chest, BURN, {"count": 0.08, "life": 1.3, "speed": Vector2(0.2, 0.9), "cone": 1.3, "lift": 1.6, "radius": 0.3 * _size(foe)})
 
 
 ## The fire dies: ash.

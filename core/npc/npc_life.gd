@@ -10,10 +10,12 @@ extends RefCounted
 ##               jaw opening and a gesture "beat" (0..1) that peaks on stressed words, for nods/hands
 ## And the update-rate policy (`interval`): every frame within 4 m (conversation range), 30 Hz to 11 m
 ## (every frame while walking), 20 Hz to 20 m (30 while walking), 12 Hz to 35 m, 2 Hz off
-## screen, frozen past FREEZE_R (the pose holds; the mesh is range-culled further out anyway).
+## screen. Past FREEZE_R the pose holds out of view; in view it goes on at 5 Hz to SLOW_R and 2 Hz beyond (people are drawn
+## to ~100 m: held there, the smith stood in mid-stroke and jumped into his work at 35 m).
 ## Load by path: const Life := preload("res://core/npc/npc_life.gd")
 
 const FREEZE_R := 35.0
+const SLOW_R := 60.0                 ## a person is about 20 pixels tall here: past it two poses a second, unblended
 const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 var rng := RandomNumberGenerator.new()
@@ -127,7 +129,7 @@ func beat() -> float:
 
 
 ## Seconds between pose updates for an NPC at `pos` seen from `cam` (0 = every frame,
-## -1 = frozen). `moving` NPCs (walking) never freeze, they drop to 5 Hz.
+## -1 = frozen: past FREEZE_R and out of view). `moving` NPCs (walking) never freeze, they drop to 5 Hz.
 static var every_frame := false     ## tools: pose every NPC every frame (zz/npc_perf --nolod)
 
 ## The Kindled Keg's walls (Tavern X0..X1, Z0..Z1): from outside them its patrons are hidden (the
@@ -160,10 +162,13 @@ static func _drawn_r(g: GeometryInstance3D) -> float:
 
 ## Like interval(), plus the Keg's walls: `in_keg` = the NPC is inside the tavern.
 static func interval_keg(cam: Camera3D, pos: Vector3, in_keg: bool, moving := false) -> float:
+	var apart := cam != null and inside_keg(cam.global_position) != in_keg
+	if apart and in_keg and not moving and not every_frame and cam.global_position.distance_to(pos) > FREEZE_R:
+		return -1.0                     # behind the Keg's walls, out of sight
 	var iv := interval(cam, pos, moving)
 	if iv < 0.0 or cam == null or every_frame:
 		return iv
-	if inside_keg(cam.global_position) != in_keg and cam.global_position.distance_to(pos) > 2.5:
+	if apart and cam.global_position.distance_to(pos) > 2.5:
 		return maxf(iv, 1.0 / 12.0 if moving and not in_keg else 0.33)
 	return iv
 
@@ -195,7 +200,9 @@ static func interval(cam: Camera3D, pos: Vector3, moving := false) -> float:
 		return 0.0
 	var d := cam.global_position.distance_to(pos)
 	if d > FREEZE_R:
-		return 0.2 if moving else -1.0
+		if moving:
+			return 0.2
+		return (0.2 if d < SLOW_R else 0.5) if _in_frustum(cam, pos + Vector3.UP) else -1.0
 	if d > 3.0 and not _in_frustum(cam, pos + Vector3.UP):
 		return 0.5
 	if d < 4.0:
@@ -267,18 +274,39 @@ static func walk_legs(rig: DwarfRig, p: float, amt: float, swing: float, knee: f
 	for side in 2:
 		var dy := lf[side] - h
 		var dz := z0 - zf[side]
-		var dist := clampf(sqrt(dy * dy + dz * dz), absf(l1 - l2) + 0.02, lg * 0.999)
-		var cd := clampf((dist * dist - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)
-		var d_rest := angle_difference(atan2(a.y, a.x), atan2(b.y, b.x))
-		var aa := atan2(a.y, a.x)
-		var flex := maxf(d_rest + acos(cd), 0.0)
-		var del := d_rest - flex
-		var f0 := Vector2(cos(aa), sin(aa)) * l1 + Vector2(cos(aa + del), sin(aa + del)) * l2
-		var th := atan2(dz, dy) - atan2(f0.y, f0.x)
-		var bt := 11 if side == 0 else 13
-		rig.q(bt, Quaternion(Vector3.RIGHT, th))
-		rig.q(bt + 1, Quaternion(Vector3.RIGHT, -flex))
+		_leg_to(rig, side, a, b, dy, dz, 0.0)
 	return h - d0
+
+
+## Two-bone IK in the leg's plane: put the ankle (dy, dz) from the hip. `a`, `b`: the thigh's and the shin's (y, z) at rest;
+## `least`: the least the knee may bend from its rest (0: a standing leg never past straight; a seated rest is bent, -INF lets it open).
+static func _leg_to(rig: DwarfRig, side: int, a: Vector2, b: Vector2, dy: float, dz: float, least: float) -> void:
+	var l1 := a.length()
+	var l2 := b.length()
+	var dist := clampf(sqrt(dy * dy + dz * dz), absf(l1 - l2) + 0.02, (l1 + l2) * 0.999)
+	var cd := clampf((dist * dist - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)
+	var aa := atan2(a.y, a.x)
+	var d_rest := angle_difference(aa, atan2(b.y, b.x))
+	var flex := maxf(d_rest + acos(cd), least)
+	var f0 := Vector2(cos(aa), sin(aa)) * l1 + Vector2(cos(aa + d_rest - flex), sin(aa + d_rest - flex)) * l2
+	var th := atan2(dz, dy) - atan2(f0.y, f0.x)
+	var bt := 11 if side == 0 else 13
+	rig.q(bt, Quaternion(Vector3.RIGHT, th))
+	rig.q(bt + 1, Quaternion(Vector3.RIGHT, -flex))
+
+
+## Both feet on given points while the pelvis moves over them (getting out of a chair, dwarf_npc.gd): `at` is the ankles' height
+## and place fore-aft (-z ahead) in the rig's parent's space. Returns the shins' pitch (rad, < 0 leaning over the toes): DwarfRig.toes
+## at that value keeps the soles level.
+static func plant_feet(rig: DwarfRig, at: Vector2) -> float:
+	var hip: Vector3 = rig.rests[11]
+	var kn: Vector3 = rig.rests[12]
+	var ank: Vector3 = rig.ankle(1.0)
+	var off: Vector3 = (rig as Node3D).position
+	for side in 2:
+		_leg_to(rig, side, Vector2(kn.y - hip.y, kn.z - hip.z), Vector2(ank.y - kn.y, ank.z - kn.z),
+			at.x - off.y - hip.y, at.y - off.z - hip.z, -INF)
+	return (rig.get_q(11) * rig.get_q(12)).get_euler().x
 
 
 ## Turning on the spot, on steps. A body that yaws over planted feet drags them round (30 cm of skate for a half turn), so the
@@ -407,16 +435,7 @@ func turn_legs(rig: DwarfRig, yaw: float, dt: float) -> float:
 	for side in 2:
 		var dy: float = lift[side] - h
 		var dz: float = z0 - _tf[side]
-		var dist := clampf(sqrt(dy * dy + dz * dz), absf(l1 - l2) + 0.02, (l1 + l2) * 0.999)
-		var cd := clampf((dist * dist - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)
-		var d_rest := angle_difference(atan2(av.y, av.x), atan2(bv.y, bv.x))
-		var aa := atan2(av.y, av.x)
-		var flex := maxf(d_rest + acos(cd), 0.0)
-		var f0 := Vector2(cos(aa), sin(aa)) * l1 + Vector2(cos(aa + d_rest - flex), sin(aa + d_rest - flex)) * l2
-		var th := atan2(dz, dy) - atan2(f0.y, f0.x)
-		var bt := 11 if side == 0 else 13
-		rig.q(bt, Quaternion(Vector3.RIGHT, th))
-		rig.q(bt + 1, Quaternion(Vector3.RIGHT, -flex))
+		_leg_to(rig, side, av, bv, dy, dz, 0.0)
 	return h - d0
 
 
@@ -449,6 +468,13 @@ func blend_from(rig: DwarfRig) -> void:
 		_bf[i] = sk.get_bone_pose_rotation(i)
 	_bo.x = (rig as Node3D).position.y
 	_bp = (rig as Node3D).position
+
+
+## The poses kept are another rig's (a dwarf's seated and standing builds change places): nothing to ease from.
+func blend_drop() -> void:
+	_bf.clear()
+	_bspan = 0.0
+	_xf_t = 1.0
 
 
 func blend_to(rig: DwarfRig, span: float) -> void:

@@ -32,6 +32,10 @@ instance uniform vec3 hole1 = vec3(0.0, 0.0, -1.0);
 instance uniform vec3 hole2 = vec3(0.0, 0.0, -1.0);
 instance uniform vec3 hole3 = vec3(0.0, 0.0, -1.0);
 const vec3 SAFE = vec3(0.8, 0.95, 1.0);
+// A disc that ends at whatever stands in its way (the Thornwarden's storm): how far it reaches at each bearing, a share of its
+// radius, the bearings from -Z round by +X. The ground behind is left as it is, edged like the rim.
+uniform bool shadowed = false;
+uniform sampler2D reach : filter_nearest, repeat_enable, hint_default_white;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 const float HIDE_M = 1.4;       // more than this in front of the zone hides it
 
@@ -75,6 +79,16 @@ void fragment() {
 			// distance to the cone's straight sides
 			float side = rm * sin(half_angle - a);
 			edge_m = min(edge_m, side);
+		}
+		if (shadowed) {
+			float u = atan(p.x, -p.y) / 6.2831853 + 0.5;
+			float far = texture(reach, vec2(u, 0.5)).r;
+			if (r > far) {
+				discard;
+			}
+			float du = 0.08 / max(rm, 0.5) / 6.2831853;       // 8 cm to either side: the edge of a shadow
+			float by = min(texture(reach, vec2(u - du, 0.5)).r, texture(reach, vec2(u + du, 0.5)).r);
+			edge_m = min(edge_m, r > by ? 0.03 : (far - r) * size_m.x);
 		}
 		t = r;
 	} else {

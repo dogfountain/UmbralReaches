@@ -34,6 +34,12 @@ var _g := Vector2.ZERO             ## the ground under each a tick ago
 var _out := NAN                    ## the height last given: another one now, and the horse was set down, landed or moved
 var _hoof: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]      ## where each hoof was a tick ago
 var _hoof_d: Array[float] = [NAN, NAN, NAN, NAN]                                      ## and its ground over the plane
+var _lie := Vector2.ZERO           ## lie(): the last reading, where it was taken, and the frames still to read
+var _lie_at := Vector3.INF
+var _lie_left := 0
+var _rest_at := Vector3.INF        ## rest(): the place and tilt the hooves were last read for, and the readings still due
+var _rest_tilt := Vector2.ZERO
+var _rest_left := 0
 
 
 ## The tick's standing, after the Horse `h` (heading `f`) has moved: on the ground its height is set from the two supports;
@@ -91,6 +97,40 @@ func _step(y: float, to: Vector2, fore_at: float, hind_at: float, speed: float, 
 	_g = to
 	_out = (_h.x * hind_at + _h.y * fore_at) / (fore_at + hind_at)
 	return _out
+
+
+## The lie of the ground under a horse nobody rides (pitch + nose up, roll + right side up), from the ground's normal. Read
+## only while it has moved since the last reading (and a few frames after: off the physics tick the ray answers late).
+func lie(h: Variant) -> Vector2:
+	var node := h as Node3D
+	var at := node.global_position
+	if at.distance_squared_to(_lie_at) > 0.0025:
+		_lie_at = at
+		_lie_left = 4
+	if _lie_left > 0:
+		_lie_left -= 1
+		var n: Vector3 = h.late.normal(at)
+		var b := node.global_basis.orthonormalized()
+		_lie = Vector2(atan2(n.dot(b.z), n.y), atan2(-n.dot(b.x), n.y))
+	return _lie
+
+
+## A horse nobody rides, standing: its hooves' ground is read while it moves or settles to the slope, a few times more,
+## and then held (no rays).
+func rest(h: Variant) -> void:
+	var node := h as Node3D
+	if node.global_position.distance_squared_to(_rest_at) > 0.0001 or (h._tilt as Vector2).distance_squared_to(_rest_tilt) > 0.00001:
+		_rest_at = node.global_position
+		_rest_tilt = h._tilt
+		_rest_left = 8             # (the legs are posed after the first reading: the later ones are of where they are drawn)
+	if _rest_left > 0:
+		Phys.at_tick(_read.bind(h))
+
+
+func _read(h: Variant) -> void:
+	if is_instance_valid(h):
+		_rest_left -= 1
+		hooves(h)
 
 
 ## The pitch the two supports stand at (rad, + nose up), `base` metres apart.

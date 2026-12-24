@@ -135,24 +135,29 @@ static var _fam_name := ""
 static var _fam := "xbox"
 
 
-## "xbox", "ps" or "nintendo": the family of the pad last used (Settings.pad_device; else the first connected pad). Read from
-## the pad's name once per device; Xbox's words when the name says nothing.
+## "xbox", "ps" or "nintendo": the family of the pad last used (Settings.pad_device; else the first connected pad). Worked out
+## once for each device and name (another make of pad plugged in takes the old one's number); Xbox's words when the name says nothing.
 static func pad_family() -> String:
 	var d: int = Settings.pad_device
 	if d < 0:
 		var pads := Input.get_connected_joypads()
 		d = pads[0] if not pads.is_empty() else -1
-	if d == _fam_dev:
+	var joy := Input.get_joy_name(d).to_lower() if d >= 0 else ""
+	if d == _fam_dev and joy == _fam_name:
 		return _fam
 	_fam_dev = d
-	_fam_name = Input.get_joy_name(d).to_lower() if d >= 0 else ""
+	_fam_name = joy
 	_fam = family_of(_fam_name)
 	return _fam
 
 
 static func family_of(joy_name: String) -> String:
-	var n := joy_name.to_lower()
-	for w: String in ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony", "wireless controller"]:
+	var n := joy_name.to_lower().strip_edges()
+	if n.contains("xbox") or n.contains("x-box"):
+		return "xbox"
+	if n == "wireless controller":            # a DualShock 4's whole name; "Xbox Wireless Controller" is not one
+		return "ps"
+	for w: String in ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony"]:
 		if n.contains(w):
 			return "ps"
 	for w2: String in ["nintendo", "switch", "pro controller", "joy-con", "joycon"]:

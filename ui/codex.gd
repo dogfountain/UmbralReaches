@@ -15,6 +15,7 @@ extends CanvasLayer
 ## Data: core/world/realm/lore/codex_store.gd (user://codex.cfg); texts: lore_db.gd.
 
 const PageGrid := preload("res://ui/page_grid.gd")
+const CharScreen := preload("res://ui/character_screen.gd")
 const KeyCap := preload("res://ui/key_cap.gd")
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
@@ -98,7 +99,7 @@ func is_open() -> bool:
 
 func open_book(tab := -1) -> void:
 	if not hosted and _cs() != null:
-		_cs().call("open_at", "journal", PAGE_IDS[clampi(tab, 0, PAGE_IDS.size() - 1)] if tab >= 0 else "")
+		_cs().open_at("journal", PAGE_IDS[clampi(tab, 0, PAGE_IDS.size() - 1)] if tab >= 0 else "")
 		return
 	close_reading()
 	var sat := get_tree().current_scene.get_node_or_null("Satchel") if get_tree().current_scene else null
@@ -233,7 +234,10 @@ func _input(event: InputEvent) -> void:
 			close_book()
 			get_viewport().set_input_as_handled()
 			return
-	if step != 0:
+	if step != 0 and hosted and _cs() != null:
+		_cs().step_page(step)                   # A / D and the arrows turn the screen's page: turned here, its strip kept the old one lit
+		get_viewport().set_input_as_handled()
+	elif step != 0:
 		UiSound.play(self, "tab")
 		_show_tab((_tab + step + TABS.size()) % TABS.size())
 		get_viewport().set_input_as_handled()
@@ -244,8 +248,18 @@ func _satchel_open() -> bool:
 	return sat != null and sat.has_method("is_open") and bool(sat.call("is_open"))
 
 
+var _filled := false                 ## the page was just filled: its rows are laid out by the next _process
+const ROWS_NOW := 40                 ## rows of the Writings made as the page opens (more than it shows); the rest follow, ROWS_FRAME a frame:
+const ROWS_FRAME := 12               ## late in the night there are some 380, and all of them at once held the page back
+var _page_n := 0                     ## counts the pages shown: one still filling stops when another is
+
+
 ## The reading panel closes when you walk away from the stone.
 func _process(_delta: float) -> void:
+	if _filled:
+		_filled = false
+		if is_instance_valid(_first_button) and _first_button.has_focus():
+			_list_scroll.ensure_control_visible(_first_button)      # (a first found row can be far down the Stories)
 	if get_tree().paused or not _reader.visible or _r_id == "":
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
@@ -367,6 +381,7 @@ func _build_book() -> void:
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.custom_minimum_size = Vector2(420, 300)
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list_scroll.follow_focus = true                   # W / S and the d-pad walk the rows: the lit one stays in view
 	well.add_child(_list_scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 2)
@@ -396,6 +411,7 @@ func _build_book() -> void:
 
 func _show_tab(i: int) -> void:
 	_tab = i
+	_page_n += 1
 	_tab_hint.text = "   " + Foot.page()
 	for j in _tab_buttons.size():
 		_tab_buttons[j].button_pressed = j == i
@@ -416,12 +432,18 @@ func _show_tab(i: int) -> void:
 			_fill_places()
 		"relics":
 			_fill_relics()
+	if _first_button == null:                  # nothing found yet: the cursor starts on what is still to find, or a pad has none at all
+		for c in _list.get_children():
+			if c is Button and not c.is_queued_for_deletion():
+				_first_button = c
+				break
 	if _first_button:
 		_first_button.grab_focus()
 		_first_button.pressed.emit()
 	else:
 		_page("", "", "Nothing here yet.", "")
 	_list_scroll.scroll_vertical = 0
+	_filled = true
 
 
 func _fill_series(s: String, header: bool) -> void:
@@ -444,6 +466,8 @@ func _fill_series(s: String, header: bool) -> void:
 
 
 func _fill_writings() -> void:
+	var page_n := _page_n
+	var made := 0
 	for region: String in LoreDB.REGION_ORDER:
 		var all := LoreIndex.ids_in(region)
 		var got: Array[String] = []
@@ -460,6 +484,11 @@ func _fill_writings() -> void:
 		got.sort_custom(func(a: String, b: String) -> bool: return int(CodexStore.read[a]) < int(CodexStore.read[b]))
 		for id in got:
 			_entry(_label_for(id), func() -> void: _show_lore(id), false, IconArt.art("lore", String(LoreIndex.entry(id).get("kind", ""))))
+			made += 1
+			if made >= ROWS_NOW and (made - ROWS_NOW) % ROWS_FRAME == 0:
+				await get_tree().process_frame
+				if page_n != _page_n or not _book.visible or not is_inside_tree():
+					return
 
 
 func _fill_places() -> void:
@@ -564,11 +593,7 @@ func _entry(t: String, on_pick: Callable, missing := false, icon: Texture2D = nu
 func _label_for(id: String) -> String:
 	var e := LoreIndex.entry(id)
 	var title := String(e.title)
-	var same := 0
-	for other: String in LoreIndex.texts():
-		if String(LoreIndex.texts()[other].title) == title:
-			same += 1
-	if same < 2:
+	if LoreIndex.titled(title) < 2:
 		return title
 	var words := String(e.text).split(" ", false)
 	var lead := " ".join(words.slice(0, mini(5, words.size()))).trim_suffix(".").trim_suffix(",")
@@ -696,5 +721,5 @@ func set_hosted(on: bool) -> void:
 
 
 ## r35: the one character screen (ui/character_screen.gd), when the night has one.
-func _cs() -> Node:
-	return get_tree().get_first_node_in_group(&"character_screen") if is_inside_tree() else null
+func _cs() -> CharScreen:
+	return get_tree().get_first_node_in_group(&"character_screen") as CharScreen if is_inside_tree() else null

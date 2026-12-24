@@ -1,7 +1,8 @@
 extends Node
 ## THE MOON'S COURSE AND THE ECLIPSE. The night is one long hour (Reg.NIGHT_LEN, 25 minutes, then it comes round
 ## again): the moon sets its course slowly across the sky, so every shadow in the Realm creeps round the things that cast
-## it; it rides higher and whiter at midnight and lower and bluer at the ends; slow cloud veils pass over it (its light
+## it (out across the sky until the middle of the night and back after it, so it stands where it began when the night comes
+## round); it rides higher and whiter at midnight and lower and bluer at the ends; slow cloud veils pass over it (its light
 ## breathes a tenth, now and then a quarter). Landmarks are the point of the night, so the moon only ever shows the shape
 ## of the dark.
 ##
@@ -15,6 +16,9 @@ extends Node
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
+const FILL_SHUT := 0.3                    ## the fill's share under a roof or the land (24 Dec: it casts no shadow, so its cold light from the
+                                          ## north-west lay on every room's and crypt's walls through the stone; a little stays, for form)
 
 const ECLIPSE_AT := 0.5
 const APPROACH := 25.0 / Reg.NIGHT_LEN
@@ -23,12 +27,14 @@ const RETURN := 20.0 / Reg.NIGHT_LEN
 const BEARING_SWING := 20.0               ## degrees either side of the old fixed bearing
 const COPPER := Color(0.95, 0.42, 0.24)
 
-static var eclipse_done := false
+static var eclipse_done := false          ## this run has had its eclipse (kept in the save with the clock: night_life.gd)
 
 var moon: DirectionalLight3D
 var env: Environment
 var fill: DirectionalLight3D
 var _sky_dim := -1.0
+var _air := 1.0                           ## the depth haze's share of the moon's light last set (air_level)
+var _air_ecl := 0.0
 var _t := 0.0
 var _tick := 0.0
 var _boss := false
@@ -61,9 +67,6 @@ func clock_text() -> String:
 func _ready() -> void:
 	add_to_group(Groups.NIGHT_CLOCK)
 	_tick = TickPhase.first(self, 0.1)
-	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
-	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)
-	Events.respawned.connect(func(_at: Vector3) -> void: _boss = false)
 
 
 func _process(delta: float) -> void:
@@ -82,6 +85,7 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = TickPhase.next(_tick, 0.1)
+	_boss = Player.boss_fight_active(get_tree())      # (asked, not kept from the events: a fight walked out of or rested off sends none, and the clock stood still)
 	_apply()
 
 
@@ -103,6 +107,11 @@ func _eclipse_amount(c: float) -> float:
 	return 1.0 - smoothstep(ECLIPSE_AT + TOTAL, z, c)
 
 
+## Degrees east of north the moon stands at, at hour `c`.
+static func bearing_at(c: float) -> float:
+	return Atmosphere.MOON_BEARING - BEARING_SWING * cos(TAU * c)
+
+
 func _apply() -> void:
 	if moon == null or not is_instance_valid(moon):
 		return
@@ -120,8 +129,9 @@ func _apply() -> void:
 	var e := _eclipse_amount(c) * (1.0 - _bk)
 	_toasts(c)
 	_eclipse = e
-	# the course: bearing swings across the night, the moon rides highest at midnight
-	var bearing := Atmosphere.MOON_BEARING - BEARING_SWING + 2.0 * BEARING_SWING * c
+	# the course: bearing swings out and back over the night (straight across, it jumped 40 degrees back in one tick when the
+	# night came round, and every shadow with it), the moon rides highest at midnight
+	var bearing := bearing_at(c)
 	var elev := Atmosphere.MOON_ELEVATION - 6.0 + 9.0 * sin(PI * c)
 	var el := deg_to_rad(elev)
 	var b := deg_to_rad(bearing)
@@ -141,7 +151,7 @@ func _apply() -> void:
 		var fe := deg_to_rad(Atmosphere.FILL_ELEVATION)
 		var to_fill := Vector3(sin(fb) * cos(fe), sin(fe), -cos(fb) * cos(fe))
 		fill.global_basis = Basis.looking_at(-to_fill, Vector3.UP)
-		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e)
+		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e) * lerpf(1.0, FILL_SHUT, WxState.shelter)
 	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
 		# (F0, 2 Dec) the sky follows the moon through the global `moon_dir_w` (light_director.gd), not its `moon_dir` uniform:
 		# a uniform write re-baked the radiance, and the half-degree writes here were the ~20 ms frame about every 32 s of play.
@@ -151,7 +161,26 @@ func _apply() -> void:
 		if absf(dim - _sky_dim) > 0.0005:
 			_sky_dim = dim
 			RenderingServer.global_shader_parameter_set("sky_dim", dim)
+	_haze(air_level(e, Reg.moon_gain), e)
 	Reg.gain_mul = 1.0 + 0.55 * e
+
+
+## How much of its light the night's air keeps: 1 under a full moon, 0.75 on a moonless night, 0.3 in the eclipse (vortex.gdshader sky_air is
+## its twin for the sky). `gain` is Reg.moon_gain, 0.6 at a new moon to 1 at a full one.
+static func air_level(e: float, gain: float) -> float:
+	return lerpf(1.0, 0.3, e) * lerpf(0.75, 1.0, clampf((gain - 0.6) / 0.4, 0.0, 1.0))
+
+
+## (24 Dec) The depth haze is moonlit air, and it stood at one brightness whatever the moon did: in the eclipse the land went black and
+## every far hill glowed a flat blue, brighter than the ground at your feet. Its own light follows the moon, and its share of the sky's
+## radiance (a bake no eclipse reaches) gives way with it. Nothing else writes these two.
+func _haze(air: float, e: float) -> void:
+	if env == null or (absf(air - _air) < 0.002 and absf(e - _air_ecl) < 0.002):
+		return
+	_air = air
+	_air_ecl = e
+	env.fog_light_energy = Atmosphere.FOG_LIGHT_ENERGY * air * lerpf(1.0, 0.7, e)
+	env.fog_aerial_perspective = lerpf(Atmosphere.FOG_AERIAL, 0.2, e)
 
 
 func _toasts(c: float) -> void:
@@ -184,4 +213,5 @@ func _restore() -> void:
 	if _sky_dim != 1.0:
 		_sky_dim = 1.0
 		RenderingServer.global_shader_parameter_set("sky_dim", 1.0)
+	_haze(1.0, 0.0)
 	Reg.gain_mul = 1.0

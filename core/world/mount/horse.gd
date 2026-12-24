@@ -1,4 +1,5 @@
 extends Interactable
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
 ## r36 a horse (core/world/mount): a skinned glTF (art/models/horse_*.glb, built by
 ## tools/blender/horse_build.py) posed by horse_rig.gd from the gait phase, a state, and the ride. Stands at its
@@ -15,7 +16,6 @@ const CueBank := preload("res://core/audio/cue_bank.gd")
 const Foley := preload("res://core/vfx/foley.gd")
 const HorseRig := preload("res://core/world/mount/horse_rig.gd")
 const DB := preload("res://core/world/mount/horse_db.gd")
-const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Move := preload("res://core/world/mount/horse_move.gd")
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
@@ -25,6 +25,7 @@ const Care := preload("res://core/world/mount/horse_care.gd")       ## the tack'
 const Call := preload("res://core/world/mount/horse_call.gd")       ## the run to a whistle
 const Ground := preload("res://core/world/mount/horse_ground.gd")   ## how it stands on the ground: two supports, followed
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const StepUp := preload("res://core/enemy/step_up.gd")        ## water over the hooves (a bridge's deck is dry)
 var care := Care.new()
 @onready var late := HorseLate.new(self)    ## its rays for rendered frames (physics runs on its own thread)
 var _wd := {}
@@ -228,6 +229,10 @@ func mount(p: Player) -> void:
 	# (30 Nov, B1.1) the heading from the node, which the paddock, the stables and the whistle turn: drive() writes it from the first tick
 	_yaw = global_rotation.y
 	care.seated()
+	# no scan runs while riding: the "[E] Ride" prompt would stand for the whole ride, and what he stood by when he whistled for the
+	# horse (a villager, a chest, another horse for sale) stayed under the key, so [E] in the saddle used that from afar
+	p.interaction.drop_target()
+	Events.interact_hint.emit("")
 	Sfx.chime("mount", global_position + Vector3.UP * 1.3 * _scale(), 0.0, pow(float(_d.get("heft", 1.0)), -0.2))   # the saddle's leather and the bit (cue_bank
 	# "mount_saddle", the weather and audio seat's WX-16: it played the ward chime, a spell's sound)
 
@@ -285,7 +290,8 @@ func _foot_spot(p: Player, off: Vector3) -> Vector3:
 			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * (float(_d.seat) + 0.4), at + Vector3.DOWN * 1.5, Layers.WORLD))
 			if not hit.is_empty() and p.locomotion._headroom(hit.position as Vector3):
 				return hit.position as Vector3
-	return _ground(global_position + off)
+	var g := _ground(global_position + off)
+	return g if g.y > global_position.y - 8.0 else global_position
 
 
 ## The brake is on and the horse has slowed: the rider swings off from here.
@@ -380,9 +386,11 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	_speed_prev_tick = speed
 	_tilt_prev = _tilt
 	if _dis_wait > 0.0:
-		_dis_wait -= dt
-		if speed < 1.2 or _dis_wait <= 0.0:
-			_begin_dismount()
+		_gather = 0.0                          # (a leap asked for in the same breath is let go)
+		if not _air:                           # he swings off a horse that stands, not one in the middle of a leap
+			_dis_wait = maxf(_dis_wait - dt, 0.0)
+			if speed < 1.2 or _dis_wait <= 0.0:
+				_begin_dismount()
 	var want := 0.0
 	var w := Vector3(wish.x, 0.0, wish.z)
 	if _mount_t < MOUNT_T or _dis_t >= 0.0 or _dis_wait > 0.0:
@@ -412,7 +420,7 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	if rider != null:
 		# the tack's work, and a shy at a foe close or the tide: no faster than a walk for a moment (horse_care.gd)
 		want = minf(want, care.tick(self, p, breed, float(_d.walk), float(_d.trot), float(_d.get("heft", 1.0)), dt))
-	var wading := RealmLand.in_water(global_position.x, global_position.z)
+	var wading := StepUp.water_depth(global_position) > 0.05      # (over the hooves: a bridge's deck over the river is dry)
 	if wading and not bool(_d.get("wade", false)):
 		want = minf(want, float(_d.walk))
 	if _air or _gather > 0.0:
@@ -433,6 +441,8 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	elif _land > 0.0:
 		lean_want = -0.12 * _land
 	_lean = lerpf(_lean, lean_want, 1.0 - exp(-14.0 * dt))
+	if speed > 7.0 and Engine.get_physics_frames() % 4 == 0:            # at a gallop it goes through what a crate is made of
+		Breakables.strike(self, global_position + fwd * 1.3 * _scale() + Vector3.UP * 0.6, 0.8 * _scale(), 6.5, fwd)
 	if bool(_d.get("trample", false)) and speed > 6.0:
 		_trample(fwd)
 	global_basis = Basis(Vector3.UP, _yaw)
@@ -462,15 +472,19 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 			m = clampf(_mount_t / MOUNT_T, 0.0, 1.0)
 		var sc := _scale()
 		var left := -global_basis.x.normalized()
-		var side := global_position + left * 0.7 * sc + fwd * 0.03 * sc
+		var near := left
+		if _dis_t < 0.0 and (_mount_from - global_position).dot(left) < 0.0:
+			near = -left                          # from the off side the climb goes up that side, not through the barrel
+		var side := global_position + near * 0.7 * sc + fwd * 0.03 * sc
 		side.y = global_position.y
-		var stand := global_position + left * float(_d.stirrup_x) + fwd * 0.03 * sc + Vector3.UP * float(_d.stirrup_y)
-		var over := seat + Vector3.UP * 0.16 + left * 0.06 * sc
+		var stand := global_position + near * float(_d.stirrup_x) + fwd * 0.03 * sc + Vector3.UP * float(_d.stirrup_y)
+		var over := seat + Vector3.UP * 0.16 + near * 0.06 * sc
 		var at := _climb_at(lerpf(m, smoothstep(0.0, 1.0, m), 0.7), _mount_from if _dis_t < 0.0 else _dis_to, [side, stand, over, seat])      # eased at both ends only
 		settle = smoothstep(0.7, 1.0, m)
 		if vis and "mount" in vis:
 			var d := at - seat
 			vis.set("mount", m if m < 1.0 else -1.0)
+			vis.set("mount_mirror", near != left)
 			vis.set("mount_off", Vector3(d.dot(-left), d.y, -d.dot(fwd)))
 		seat = at
 	elif vis and "mount" in vis and float(vis.get("mount")) >= 0.0:
@@ -612,7 +626,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 		_vy = 0.0
 		_air_t = 0.0
 		_air_y0 = g.y
-		_air_from = Vector3(global_position.x, g.y, global_position.z)
+		_air_from = global_position
 	global_position = Vector3(next.x, global_position.y, next.z)          # (its height: Ground.stand, this tick)
 	_phase += TAU * _rig.freq(speed) * dt            # unwrapped: a wrap would swing the legs back a frame
 
@@ -715,9 +729,15 @@ func _process(dt: float) -> void:
 		if rider != null:
 			tl = _tilt_prev.lerp(_tilt, Engine.get_physics_interpolation_fraction())
 		else:
-			_tilt = _tilt.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
+			# nobody on it: it lies to the ground it stands, strolls or runs on (level, its feet hung over a slope)
+			var lie := _gnd.lie(self) if not _air and _near_camera() else Vector2.ZERO
+			_tilt = _tilt.lerp(lie.clamp(Vector2(-TILT_MAX, -TILT_MAX), Vector2(TILT_MAX, TILT_MAX)), 1.0 - exp(-3.0 * dt))
 			_tilt_prev = _tilt
 			tl = _tilt
+			# its hooves stand on their own ground too, standing or running to a whistle (not strolling stock or rivals: rays)
+			_ik_free = not rival and not _air and not bool(_wd.get("moving", false)) and _near_camera()
+			if _ik_free and _call_who == null and speed <= 0.0:
+				_gnd.rest(self)
 		_rig.global_transform = get_global_transform_interpolated() * Transform3D(_tilt_basis(tl), Vector3.ZERO)
 	# a rider that died, was hollowed or was moved off (a respawn, travel) is no longer riding
 	if rider != null and (not is_instance_valid(rider) or rider.get("riding") != self):
@@ -748,6 +768,7 @@ func _process(dt: float) -> void:
 
 
 var _pose_acc := 0.0
+var _ik_free := false                   ## a riderless horse's legs are on the ground under each hoof
 
 
 func _pose_gap() -> float:
@@ -761,7 +782,8 @@ func _pose_gap() -> float:
 ## Posed only when the camera could see it (the rig is a skeleton, 30 bones a frame).
 func _near_camera() -> bool:
 	var cam := get_viewport().get_camera_3d()
-	return cam == null or cam.global_position.distance_squared_to(global_position) < 110.0 * 110.0
+	var far := float(_rig.drawn_to()) if _rig != null else 110.0      # (the fade guard pushes its drawn range out)
+	return cam == null or cam.global_position.distance_squared_to(global_position) < far * far
 
 
 ## The rider's seat clips (the wanderer on clips) follow the horse's gait and stride phase.
@@ -773,7 +795,7 @@ func _seat_clock(v: Node3D, ph: float) -> void:
 func _write(ph := NAN, dt := 0.0, spd := -1.0) -> void:
 	if _rig == null:
 		return
-	_rig.ik_on = rider != null                      # hoof IK probes the ground under a ridden horse only (4 rays a tick)
+	_rig.ik_on = rider != null or _ik_free
 	if is_nan(ph):
 		ph = _phase
 	_rig.air = 1.0 if _air else 0.0
@@ -913,14 +935,15 @@ func _ground(at: Vector3) -> Vector3:
 	if sp == null:
 		return at
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 8.0, Layers.WORLD))
-	return (hit.position as Vector3) if not hit.is_empty() else at
+	return (hit.position as Vector3) if not hit.is_empty() else at + Vector3.DOWN * 60.0      # (nothing within 8 m: a drop, not ground at this height)
 
 
 # --- the whistle: the horse runs to its rider -------------------------------------------------------
 
 var _call_who: Node3D = null            ## the wanderer it is running to (null: standing)
 var _call_t := 0.0                      ## seconds it has been running
-var _stuck_t := 0.0                     ## seconds without getting anywhere
+var _stuck_t := 0.0                     ## seconds into the window the ground covered is measured over
+var _stuck_from := Vector3.ZERO          ## where that window began
 const CALL_STOP := 3.2                  ## it halts this far from the wanderer
 const CALL_GIVE_UP := 45.0              ## a run longer than this ends where the old whistle did: beside the wanderer
 const CALL_FAR := 320.0                 ## farther than this it is too far to hear: the whistle brings it beside her at once
@@ -934,6 +957,7 @@ func call_to(who: Node3D) -> bool:
 	set_physics_process(true)
 	_call_t = 0.0
 	_stuck_t = 0.0
+	_stuck_from = global_position
 	at_post = false
 	_gather = 0.0
 	Foley.horse_sfx("snort", global_position + Vector3.UP * 1.3, -8.0, pow(float(_d.get("heft", 1.0)), -0.3))
@@ -955,6 +979,8 @@ func _stop_call() -> void:
 ## The run to a whistle, on the physics tick (horse_call.gd: kept out of this file, which the lint holds under 1000 lines).
 func _physics_process(dt: float) -> void:
 	Call.run(self, dt)
+	if _call_who != null and _ik_free:
+		_gnd.hooves(self)
 
 
 func _arrive_beside() -> void:              # (gave up on the way: horse_call.gd)

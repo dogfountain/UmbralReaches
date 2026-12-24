@@ -33,6 +33,7 @@ const LANTERN := Med.GILT
 const QUIET := Med.BONE_DIM
 const ASH_TINT := Color(0.62, 0.58, 0.66)
 const CPS := 55.0
+const OPEN_DEAF := 400                   ## ms after opening in which a buy press is ignored
 
 var who := ""
 var rows: Array = []
@@ -62,6 +63,7 @@ var _ash_icon: Control
 var _hint: Label
 var _items: Array[Control] = []
 var _open := false
+var _opened_ms := 0
 var _paused_it := false
 var _was_captured := false
 var _shown := 0.0
@@ -262,6 +264,7 @@ func open(merchant: String, npc: Node3D = null) -> void:
 	_panel.visible = true
 	MenuZoom.fit(_root)
 	_open = true
+	_opened_ms = Time.get_ticks_msec()
 	set_process(true)
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -541,10 +544,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_settings") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
-		if int(_shown) < _line.text.length():
-			_shown = float(_line.text.length())
-			_line.visible_characters = -1
-		else:
+		# a press acts whatever she is still saying (it used to end her sentence first, so the question's quick second press was lost);
+		# only the first moment is deaf: the key that ended the conversation, pressed once too often, asks for nothing
+		if Time.get_ticks_msec() - _opened_ms >= OPEN_DEAF:
 			_press_buy()
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
 		set_tab((tab + 1) % TABS.size())

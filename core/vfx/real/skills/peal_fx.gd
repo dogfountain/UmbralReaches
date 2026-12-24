@@ -23,6 +23,7 @@ static func _front(feet: Vector3, f: Vector3, arc: float, far: float, life: floa
 		"energy": 0.5 * k, "distort": 0.1, "depth": 0.9})
 	RealFx.ring(feet, Vector3.UP, EL, &"wisp", far * 0.25, far, life, rays)        # (wisp: as streaks the drag was a comb of hatch lines)
 	var wall := o.duplicate()
+	wall["normal"] = RealFx.slope(feet, far)
 	wall.merge({"size": Vector3(far * 0.25, 1.6 * k, far * 0.25), "to": Vector3(far, 1.6 * k, far), "body": 0.26, "tile": Vector2(arc * 1.4, 0.45),
 		"scroll": Vector2(0.0, -0.9), "erode": Vector2(0.1, 0.6), "taper": 0.3, "fade": Vector3(0.03, 0.8, 0.08), "energy": 0.5 * k, "fresnel": 0.0, "distort": 0.08,
 		"edge": 0.3, "depth": 1.0})

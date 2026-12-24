@@ -10,6 +10,7 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 #define CL_CAVITY 0.55
 #define CL_BREAKUP 0.12
 #include "res://core/vfx/char_look.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather on them (cover_character)
 uniform sampler2D tile : source_color, filter_linear_mipmap_anisotropic, repeat_enable;      // a = roughness
 uniform sampler2D tile_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // atlas mode: the whole model is one surface; UV2.x picks its layer, and the layer its tile and finish
@@ -119,4 +120,16 @@ void fragment() {
 		+ cl_accent(NORMAL, VIEW, rim_col, rim_amount) * (1.0 - glint * 0.6)
 		+ vec3(1.4, 1.25, 1.2) * hit_flash * (0.35 + 0.65 * pow(1.0 - ndv, 1.5))
 		+ burn_col * edge * 3.0;
+	// ---- the weather's cover on them, as on the folk (24 Dec: a foe stood dry in the rain and bare in the snow). Not on the light it gives:
+	// the eyes, a tell and a hit read the same in any weather ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_al = ALBEDO;
+		float cv_ro = ROUGHNESS;
+		vec3 cv_em = vec3(0.0);
+		cover_character(cover_at(cv_w), cv_w, cv_nw, mix(0.35, 0.9, smoothstep(0.55, 0.9, cv_ro)) * (1.0 - METALLIC), cv_al, cv_ro, cv_em);
+		ALBEDO = cv_al;
+		ROUGHNESS = cv_ro;
+	}
 }

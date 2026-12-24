@@ -52,6 +52,8 @@ var _skel_in_rig := Transform3D.IDENTITY
 # masks
 var _m_upper := PackedFloat32Array()
 var _m_lower := PackedFloat32Array()
+var _m_arms := PackedFloat32Array()
+var _m_arm_r := PackedFloat32Array()
 # bones
 var _b_hips := -1
 var _b_spine := -1
@@ -64,6 +66,7 @@ var _sock_bone := PackedInt32Array()
 var _sock_node: Array[Node3D] = []
 var _prop_staff := -1
 var _prop_lantern := -1
+var _prop_orb := -1
 # locomotion
 var _gn := 0
 var _g_speed := PackedFloat32Array()
@@ -136,11 +139,7 @@ var _c_t := -1.0
 var _c_len := 0.4
 var _c_w := 0.0
 var _c_planted := false
-var _c2_clip: Animation
-var _c2_t := 0.0
-var _c2_len := 0.4
-var _c2_w := 0.0
-var _c2_planted := false
+var _c_skip := 0.0                          ## s of a heavy's clip its draw has already done (cast)
 var _h_clip: Animation
 var _h_t := -1.0
 var _h_w := 0.0
@@ -164,6 +163,10 @@ var _twist_v := 0.0
 var _kick := Vector2.ZERO
 var _kick_v := Vector2.ZERO
 var _tuck := 0.0
+var _crouch := 0.0                          ## a slide held for the landing (hold_tuck, each tick it is held)
+var _tired := 0.0                           ## 0..1: out of breath, standing (the idle leans over)
+var room := Layers.Room.new()               ## the stone ahead of him, and his hands on a ledge (wanderer_layers.gd)
+var _lift := 0.0                            ## m: his soles' depth under his own origin, stood up out of the ground (Layers.SOLE)
 # foot IK
 var _ik_dy := PackedFloat32Array([0.0, 0.0])
 var _ik_n := PackedVector3Array([Vector3.UP, Vector3.UP])
@@ -248,6 +251,8 @@ func setup(r: Variant) -> bool:
 	if rig._lantern_light != null and _b_lglass[0] >= 0 and _b_lglass[1] >= 0:
 		rig._lantern_light.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # placed each drawn frame
 	_b_hand_r = mx.bone("RightHand")
+	if _prop_staff >= 0:
+		mx._mark_pos(_prop_staff)                       # it slides in his grip (Layers.staff_room)
 	active = true
 	if rig._skel != null:
 		rig._skel.visible = false                       # the procedural body's merged mesh: the model replaces it
@@ -272,6 +277,9 @@ func _bones() -> void:
 		mx.bone("RightLowerLeg"), _b_foot[1]]))                # each model's own toe height is its ground contact, its legs' reach
 	_prop_staff = mx.bone(Spec.BONE_STAFF)
 	_prop_lantern = mx.bone(Spec.BONE_LANTERN)
+	_prop_orb = mx.bone(Spec.BONE_ORB)
+	_m_arms = mx.make_mask({"LeftShoulder": 1.0, "RightShoulder": 1.0})
+	_m_arm_r = mx.make_mask({"RightShoulder": 1.0})
 	_m_upper = mx.make_mask({"Hips": 0.0, "Spine": 0.55, "Chest": 1.0, "LeftUpperLeg": 0.0, "RightUpperLeg": 0.0, "Prop_Staff": 1.0, "Prop_Lantern": 1.0})
 	_m_lower = mx.make_mask({"Hips": 1.0, "Spine": 0.45, "Chest": 0.0, "LeftUpperLeg": 1.0, "RightUpperLeg": 1.0})
 	for k: String in Spec.SOCKET_BONES:
@@ -346,6 +354,22 @@ func jump() -> void:
 
 func tuck() -> void:
 	_tuck_t = 0.0
+	if _state == S_MOVE and _mv != clips.get(Spec.MOVES[&"roll"]):       # a second jump out of a wall kick or a backstep: at once
+		_to_air()
+		mx.inertialize(0.1)
+
+
+func _to_air() -> void:
+	_mv = null
+	_mv_t = -1.0
+	_os = null
+	_state = S_AIR
+	_air_t = 0.0
+
+
+## The slide key held in the air: knees up into the crouch the landing will slide in (asked each tick it is held).
+func hold_tuck(v: float) -> void:
+	_crouch = v
 
 
 ## A cast, strike or interaction pose (CharacterRig.cast_pose): `len` and `peak` are the rig's gameplay numbers.
@@ -356,20 +380,27 @@ func cast(kind: StringName, len: float, peak: float) -> void:
 	var a: Animation = Spec.pick(clips, row[0])
 	if a == null:
 		return
-	if kind == _c_kind and _c_t >= 0.0 and _c_w > 0.05:
-		_c_t = minf(_c_t, peak)                 # a repeat while the last is still out: pick up from the held beat
-		return
-	if _c_clip != null and _c_t >= 0.0:          # the one before fades out under the new
-		_c2_clip = _c_clip
-		_c2_t = _c_t
-		_c2_len = _c_len
-		_c2_w = _c_w
-		_c2_planted = _c_planted
+	if _c_t >= 0.0 and _c_w > 0.05:
+		mx.inertialize(0.05)                     # one is still out: the arm goes over to the new from where it is (cut to, the orb jumped about a metre)
+		if kind == _c_kind:
+			_c_t = minf(_c_t, peak)              # a repeat: pick up from the held beat
+			return
+	_c_skip = 0.0
+	if kind == &"heavy" and _wind_w > 0.5:        # out of its draw: the clip's own raising of the staff is done (played again, it pumped forward and back)
+		mx.inertialize(0.05)
+		_c_skip = HEAVY_UP
+		_c_w = 1.0
+		_wind_w = 0.0
+		_hold_v[1] = 0.0
 	_c_clip = a
 	_c_kind = kind
 	_c_t = 0.0
 	_c_len = maxf(len, 0.1)
 	_c_planted = bool(row[1])
+
+
+const HEAVY_UP := 0.16                      ## s into the heavy's clip the staff stands raised ...
+const HEAVY_AT := 0.28                      ## ... and it lands (StaffArts.heavy's blow): from a draw the clip runs between the two in the same time
 
 
 func move(kind: StringName, len: float, side: float) -> void:
@@ -398,7 +429,6 @@ func die() -> void:
 	_dead_t = 0.0
 	_c_t = -1.0
 	_c_w = 0.0
-	_c2_clip = null
 	_h_t = -1.0
 	_act = null
 	mx.inertialize(0.06)
@@ -487,6 +517,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 
 	if _dead:                                           # the collapse, held on its last frame; nothing layered over it
 		_dead_t += dt
+		_lift = 0.0                                     # (the soles' lift is a layer too)
 		mx.begin()
 		var dc: Animation = clips[&"death"]
 		mx.blend(dc, minf(_dead_t, dc.length), 1.0)
@@ -503,7 +534,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		S_ONE:
 			_one_shot(lv, speed, dt)
 		S_MOVE:
-			_move_tick(speed, dt)
+			_move_tick(lv, speed, on_floor, vel.y, dt)
 		_:
 			_loco(lv, speed, dyaw, dt)
 	_overlays(speed, dt)
@@ -511,7 +542,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	var rw := float(rig.ride)
 	_ov[5] = lerpf(_ov[5], rw, 1.0 - exp(-10.0 * dt)) if absf(rw - _ov[5]) > 0.002 else rw
 	WandererGear.seat(mx, clips, rig, _t, _ov[5])
-	_acts(speed, on_floor, dt)
+	Idles.clip_acts(self, speed, on_floor, dt)
 	_upper(speed, dt)
 	_hold(dt)
 	Layers.procedural(self, lv, acc, speed, dt)
@@ -521,6 +552,8 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		motion.bob = 0.0
 		mx.rotate_global(_b_chest, Layers.rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))     # (the breath before the layers)
 	WandererGear.stirrups(self, _ov[5])
+	Layers.hands(self, dt)
+	Layers.staff_room(self, on_floor, dt)
 	mx.commit(dt)
 	_sockets()
 	Layers.ik_tick(self, on_floor, dt)
@@ -575,10 +608,8 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 			_state = S_LOCO
 			mx.inertialize(0.12)
 		return
-	if not on_floor and _was_floor and _state != S_AIR:    # walked off an edge (a jump has already set AIR)
-		_state = S_AIR
-		_air_t = 0.0
-		_os = null
+	if not on_floor and (_was_floor or _state == S_LOCO) and _state != S_AIR:    # walked off an edge (a jump has already set AIR)
+		_to_air()
 		mx.inertialize(0.15)
 		return
 	if _state != S_LOCO or not on_floor or _cool > 0.0:
@@ -652,7 +683,8 @@ func _one_shot(lv: Vector3, speed: float, dt: float) -> void:
 	mx.blend(_os, _os_t, 1.0)
 
 
-func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
+## `snap`: the gait's weights go straight to this speed's own (out of a move: they still held what he ran in with).
+func _loco(lv: Vector3, speed: float, dyaw: float, dt: float, snap := false) -> void:
 	var n := _gn
 	# gait weights by speed: idle <-> the slowest cycle, then neighbours on the ladder
 	_gt.fill(0.0)
@@ -673,7 +705,7 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 				break
 		if not placed:
 			_gt[n - 1] = 1.0
-	var a := 1.0 - exp(-12.0 * dt)
+	var a := 1.0 if snap else 1.0 - exp(-12.0 * dt)
 	var moving := 0.0
 	for i in n + 1:
 		_gw[i] = lerpf(_gw[i], _gt[i], a)
@@ -683,7 +715,7 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 	# turned toward the stick's at a limited rate, so a swing of the stick walks the feet round rather than swapping them
 	if speed > 0.3:
 		var want_ang := atan2(lv.x, -lv.z)
-		if _ang_f > 9.0:
+		if _ang_f > 9.0 or snap:
 			_ang_f = want_ang
 		var dang := wrapf(want_ang - _ang_f, -PI, PI)
 		_ang_f = wrapf(_ang_f + clampf(dang * (1.0 - exp(-14.0 * dt)), -DIR_RATE * dt, DIR_RATE * dt), -PI, PI)
@@ -736,8 +768,9 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 		if speed > 0.8 and floorf(_phase * 2.0) != floorf(_phase_prev * 2.0) and _was_floor:
 			rig._footstep(speed)
 	_idle_t += dt
-	var idle: Animation = clips.get(&"idle_tired") if float(rig.idle_ctx.get("tired", 0.0)) > 0.5 and clips.has(&"idle_tired") else clips[&"idle"]
-	mx.blend(idle, _idle_t, _gw[n])
+	_tired = lerpf(_tired, smoothstep(0.3, 0.7, float(rig.idle_ctx.get("tired", 0.0))), 1.0 - exp(-4.0 * dt))
+	mx.blend(clips[&"idle"], _idle_t, _gw[n] * (1.0 - _tired))
+	mx.blend(Spec.pick(clips, &"idle_tired"), _idle_t, _gw[n] * _tired)
 	for i in n:
 		if _gw[i] < 0.01:
 			continue
@@ -791,24 +824,25 @@ func _air(vy: float, dt: float) -> void:
 				_tuck_t = -1.0
 
 
-func _move_tick(speed: float, dt: float) -> void:
+func _move_tick(lv: Vector3, speed: float, on_floor: bool, vy: float, dt: float) -> void:
 	_mv_t += dt
 	if _mv == null or _mv_t >= _mv_len:
+		if not on_floor:                                 # out of a kick, or a roll off an edge: he falls (he ran on the air until he landed)
+			_to_air()
+			mx.inertialize(0.12)
+			_air(vy, dt)
+			return
 		_mv = null
 		_mv_t = -1.0
 		_state = S_LOCO
-		if _mv_phase >= 0.0 and speed > 1.5:             # a move that ends in the run's stance hands to it in step
+		var step := _mv_phase >= 0.0 and speed > 1.5      # a move that ends in the run's stance hands to it in step
+		if step:
 			_phase = _mv_phase
-			for i in _gn + 1:
-				_gw[i] = 0.0
-			_gw[mini(2, _gn - 1)] = 1.0
-			mx.inertialize(0.06)
-			_loco(Vector3(0.0, 0.0, -speed), speed, 0.0, dt)
-			return
-		mx.inertialize(0.12)
-		mx.blend(clips[&"idle"], _idle_t, 1.0)
+		mx.inertialize(0.06 if step else 0.12)
+		_loco(lv, speed, 0.0, dt, true)
 		return
 	mx.blend(_mv, _mv_t / _mv_len * _mv.length, 1.0)
+	Layers.tuck_roll(self)
 
 
 # --- layers over the base -----------------------------------------------------------------------------------------------
@@ -816,7 +850,8 @@ func _move_tick(speed: float, dt: float) -> void:
 func _overlays(speed: float, dt: float) -> void:
 	_ov_in[0] = rig.hang
 	_ov_in[1] = rig.steep
-	_ov_in[2] = rig.slide
+	_ov_in[2] = maxf(rig.slide, _crouch)
+	_crouch = 0.0
 	_ov_in[3] = rig.beam
 	_ov_in[4] = rig.glide
 	var a := 1.0 - exp(-14.0 * dt)
@@ -838,46 +873,11 @@ func _overlays(speed: float, dt: float) -> void:
 			mx.over(sh, _ov_t, _ov[0] * absf(_shimmy))
 
 
-func _acts(speed: float, on_floor: bool, dt: float) -> void:
-	# idle acts: after a while standing, one of the ten (chosen by the night round him) plays over the body
-	var still: bool = on_floor and speed < 0.2 and _c_t < 0.0 and rig.hang < 0.01 and rig.ride < 0.01 and not rig.lock and _state == S_LOCO
-	rig._still = rig._still + dt if still else 0.0
-	if _act == null:
-		if still and rig._still > rig._ia_next:
-			var k: int = Idles._choose(rig, rig.idle_ctx)
-			var a: Animation = clips.get(Spec.IDLE_ACTS[k]) as Animation
-			rig._ia_last = k
-			rig._ia_next = rig._still + rig._rng.randf_range(4.0, 9.0)
-			if a != null:
-				_act = a
-				_act_t = 0.0
-		return
-	_act_t += dt
-	var u := _act_t / maxf(_act.length, 0.1)
-	var tgt := 1.0 if still and u < 0.8 else 0.0
-	var sa := Smooth.spring(_act_w, _act_wv, tgt, 11.0 if tgt > 0.5 else 13.0, dt)
-	_act_w = clampf(sa.x, 0.0, 1.0)
-	_act_wv = sa.y
-	if u >= 1.0 or (not still and _act_w < 0.01):
-		_act = null
-		_act_w = 0.0
-		_act_wv = 0.0
-		return
-	mx.over(_act, _act_t, _act_w)
-
-
 func _upper(speed: float, dt: float) -> void:
-	var lower := 1.0 - smoothstep(0.4, 2.0, speed)
-	if _c2_clip != null:
-		_c2_t += dt
-		_c2_w = lerpf(_c2_w, 0.0, 1.0 - exp(-16.0 * dt))
-		if _c2_w < 0.01 or _c2_t >= _c2_len:
-			_c2_clip = null
-		else:
-			_layer(_c2_clip, _c2_t / _c2_len, _c2_w, lower if _c2_planted else 0.0)
+	var lower := (1.0 - smoothstep(0.4, 2.0, speed)) * (1.0 - _ov[5])      # (in the saddle his seat and legs are the horse's)
 	if _c_t >= 0.0:
 		_c_t += dt
-		var u := _c_t / _c_len
+		var u := (_c_t + _c_skip * maxf(1.0 - _c_t / HEAVY_AT, 0.0)) / _c_len
 		_c_w = lerpf(_c_w, 1.0 if u < 0.8 else 0.0, 1.0 - exp(-(24.0 if u < 0.8 else 12.0) * dt))
 		rig._cast_glow = sin(clampf(u, 0.0, 1.0) * PI)
 		rig._cast_k = _c_w
@@ -915,8 +915,8 @@ func _hold(dt: float) -> void:
 	var sw := Smooth.spring(_wind_w, _hold_v[1], float(rig.wind), 26.0, dt)
 	_wind_w = clampf(sw.x, 0.0, 1.0)
 	_hold_v[1] = sw.y
-	if _guard_w > 0.01:
-		mx.over(clips.get(Spec.HOLD_GUARD) as Animation, _t, _guard_w, _m_upper)
+	if _guard_w > 0.01:                                    # (a parry shows over the held guard it came from)
+		mx.over(clips.get(Spec.HOLD_GUARD) as Animation, _t, _guard_w * (1.0 - _c_w), _m_upper)
 	if _wind_w > 0.01:
 		mx.over(clips.get(Spec.HOLD_WIND) as Animation, _t, _wind_w, _m_upper)
 	var sc := Smooth.spring(_charge_w, _hold_v[2], smoothstep(0.0, 0.3, float(rig.charge)), 26.0, dt)
@@ -924,9 +924,6 @@ func _hold(dt: float) -> void:
 	_hold_v[2] = sc.y
 	if _charge_w > 0.01:
 		mx.over(clips.get(Spec.HOLD_CHARGE) as Animation, _t, _charge_w, _m_upper)
-
-
-# --- procedural layers ----------------------------------------------------------------------------------------------------
 
 
 ## The rig's socket nodes (the gameplay's hand, head, chest, staff, lantern) follow their bones, in rig space.
@@ -950,15 +947,14 @@ func _bone_xf(i: int) -> Transform3D:
 	return _skel_in_rig * xf
 
 
-# --- feet ------------------------------------------------------------------------------------------------------------------
-
-
 # --- the rig's tick -------------------------------------------------------------------------------------------------------
 
 ## CharacterRig.animate on clips: the clips pose the model; the rig's clocks, landing sound and gear (WandererGear) run on.
 func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	var r: Variant = rig
 	r._vy = vel.y
+	r._rune = move_toward(r._rune, 0.0, delta * 1.1)       # (the cast's glow in the trims dies away; only the procedural body's path did it)
+	Idles.exert(r, Vector2(vel.x, vel.z).length(), delta)
 	if on_floor and not r._was_floor:
 		r._land = clampf(-r._prev_vel.y / 9.0, 0.25, 1.0)
 		if r._land > 0.3:

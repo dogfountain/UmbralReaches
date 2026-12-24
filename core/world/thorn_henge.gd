@@ -143,6 +143,8 @@ func _build(root: Node) -> void:
 		# by the flight's end cap and falls a few tenths short of the floor on a 3 m grid, so the join is built, not left to the ground)
 		var ap_len := 6.0
 		k.box("stone", head - dir3 * (ap_len * 0.5) + Vector3.DOWN * 1.0, Vector3(4.6, 2.0, ap_len), lb, true, 0.9)
+		# and one at the foot: the flight's cut runs a metre past it, so the first riser stood half a metre over the turf right in front
+		k.box("stone", foot + dir3 * 1.1 + Vector3.DOWN * 0.58, Vector3(4.7, 1.2, 2.2), lb, true, 0.9)
 	k.box("stone", (land_a + land_b) * 0.5 + Vector3.DOWN * ((land_c.y - flight_min + 0.6) * 0.5), Vector3(3.9, land_c.y - flight_min + 0.6, mid_land + 0.04), lb, true, 0.92)
 	for s: float in [-1.0, 1.0]:                                     # low cheek walls with copings
 		for seg: Array in [[foot, land_a], [land_b, head]]:
@@ -182,7 +184,10 @@ func _build(root: Node) -> void:
 		var a := TAU * float(i) / 22.0 + gate_a
 		if i == 0:
 			continue                                                   # the gate gap
-		stones.append([Vector3(C.x + cos(a) * RING, C.y - 0.45, C.z + sin(a) * RING), _rng.randf_range(4.0, 5.8)])
+		var tall := _rng.randf_range(4.0, 5.8)
+		if i == 1 or i == 21:
+			continue                                                   # the gate's uprights stand here (a menhir grew out of each)
+		stones.append([Vector3(C.x + cos(a) * RING, C.y - 0.45, C.z + sin(a) * RING), tall])
 	for i in 7:
 		var a := gate_a + PI + (float(i) - 3.0) * 0.42
 		stones.append([Vector3(C.x + cos(a) * 5.4, C.y - 0.45, C.z + sin(a) * 5.4), _rng.randf_range(3.0, 3.8)])
@@ -261,7 +266,8 @@ func _build(root: Node) -> void:
 	# comparison here flipped with west_way's last turn and stood the fire 7 m from a camp
 	if not realm and _ground(space, land_c.x - side.x * 3.4, land_c.z - side.z * 3.4) < _ground(space, rest.x, rest.z):
 		rest = land_c - side * 3.4                                     # the rest on the downhill side
-	k.block("stone", rest + Vector3(-1.3, flight_min - 0.6 - rest.y, -1.3), rest + Vector3(1.3, 0.0, 1.3), true, 0.9)
+	if not realm:                                                  # (the Realm lays no fire here: an empty slab, askew to the flights)
+		k.block("stone", rest + Vector3(-1.3, flight_min - 0.6 - rest.y, -1.3), rest + Vector3(1.3, 0.0, 1.3), true, 0.9)
 	k.commit(self, "HengeBody")
 	# rune circle on the floor: a faint torus, and a cold light over the altar
 	var rune := MeshInstance3D.new()
@@ -275,7 +281,7 @@ func _build(root: Node) -> void:
 	rm.albedo_color = Color(0.9, 0.25, 0.3)
 	rune.material_override = rm
 	add_child(rune)
-	rune.global_position = C + Vector3.UP * 0.03
+	rune.global_position = C + Vector3.UP * -0.04       # (on the earth, which a terrace lays 0.05 under its floor)
 	var raid: Node3D = null
 	if realm:
 		# r34 raids: the raid room round the old henge (core/world/henge_raid.gd): its wall, raid door,
@@ -325,7 +331,7 @@ func _build(root: Node) -> void:
 	# (24 Nov, the placement audit: "why are there 2 braziers at thornwood boss") the pilgrims' rest had its own fire,
 	# HengeFire, on the mid landing: 7.9 m from the Glimmer Glade's checkpoint (Shrine) at the stair's foot, two kindled
 	# fires side by side for one fight. The Shrine is the checkpoint before the henge (outside the arena, so a fall
-	# never resets inside the fight); the rest's platform stays as a landing. A save that rested at HengeFire keeps
+	# never resets inside the fight); A save that rested at HengeFire keeps
 	# its checkpoint (Travel stores the spot, not the fire). The kit's _fire stays for a non-Realm henge.
 	if not realm:
 		_fire(rest, gate_a)

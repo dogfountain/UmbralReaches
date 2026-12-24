@@ -12,6 +12,8 @@ extends RefCounted
 
 const LEN := [3.8, 3.4, 4.4, 2.6, 4.6, 4.2, 3.0, 4.0, 4.0, 3.4]
 const SPRINT_FRAC := 0.8
+const Smooth := preload("res://core/enemy/pose_smooth.gd")
+const Spec := preload("res://core/player/wanderer_clip_spec.gd")
 
 
 static func tick(r: Variant, speed: float, on_floor: bool, dt: float) -> void:
@@ -48,6 +50,8 @@ static func _begin(r: Variant, id: int) -> void:
 
 ## A weighted pick: the plain acts always, the others by what is round him; never the same act twice running.
 static func _choose(r: Variant, ctx: Dictionary) -> int:
+	if float(ctx.get("camp", 0.0)) > 0.5:
+		return 4                               # making camp (camp_rite.gd): his hands to the fire, again and again
 	var w: Array[float] = [3.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
 	if float(ctx.get("fire", 0.0)) > 0.5:
 		w[4] = 8.0
@@ -74,9 +78,9 @@ static func _choose(r: Variant, ctx: Dictionary) -> int:
 	return 0
 
 
-## What he carries whatever he is doing.
-static func _conditions(r: Variant, ctx: Dictionary, speed: float, dt: float) -> void:
-	# exertion: a run builds it, standing lets it go (a breath is caught after about five seconds)
+## Exertion: a run builds it, standing lets it go (a breath is caught after about five seconds). The clips' tick keeps it too.
+static func exert(r: Variant, speed: float, dt: float) -> void:
+	var ctx: Dictionary = r.idle_ctx
 	var ex: float = float(ctx.get("ex", 0.0))
 	if speed > r.sprint_speed * SPRINT_FRAC:
 		ex = minf(1.0, ex + dt * 0.3)
@@ -84,6 +88,12 @@ static func _conditions(r: Variant, ctx: Dictionary, speed: float, dt: float) ->
 		ex = maxf(0.0, ex - dt * (0.2 if speed < 0.3 else 0.08))
 	ctx["ex"] = ex
 	ctx["tired"] = ex if speed < 0.3 else 0.0
+
+
+## What he carries whatever he is doing.
+static func _conditions(r: Variant, ctx: Dictionary, speed: float, dt: float) -> void:
+	exert(r, speed, dt)
+	var ex: float = ctx["ex"]
 	if ex > 0.02:
 		var pulse := sin(float(r._t) * 6.5)
 		r._chest.scale += Vector3(0.012, 0.035, 0.012) * ex * pulse
@@ -104,6 +114,38 @@ static func _conditions(r: Variant, ctx: Dictionary, speed: float, dt: float) ->
 		r._torso.rotation.z += sin(float(r._t) * 31.0) * 0.004 * cold
 		r._sh[1].rotation.z -= 0.06 * cold
 		r._sh[0].rotation.z += 0.06 * cold
+
+
+## The acts as clips (`wc`: the WandererClips): after a while standing, one of the ten (chosen by the night round him) plays over the body.
+static func clip_acts(wc: Variant, speed: float, on_floor: bool, dt: float) -> void:
+	var rig: Variant = wc.rig
+	var still: bool = on_floor and speed < 0.2 and (wc._c_t < 0.0 or wc._c_kind == &"reach") and rig.hang < 0.01 and rig.ride < 0.01 and not rig.lock and wc._state == wc.S_LOCO
+	if not still and rig._still > 0.0:
+		rig._ia_next = rig._rng.randf_range(4.0, 9.0)      # (he stands afresh: the wait only ever grew, and after about three acts none came)
+	rig._still = rig._still + dt if still else 0.0
+	if wc._act == null:
+		var spent: bool = rig._still > 0.5 and float(rig.idle_ctx.get("tired", 0.0)) > 0.75 and rig._ia_last != 7 and not rig.idle_ctx.has("camp")      # a long run behind him: he catches his breath first
+		if still and wc._c_t < 0.0 and (spent or rig._still > rig._ia_next):
+			var k: int = 7 if spent else _choose(rig, rig.idle_ctx)
+			var a: Animation = wc.clips.get(Spec.IDLE_ACTS[k]) as Animation
+			rig._ia_last = k
+			rig._ia_next = rig._still + rig._rng.randf_range(4.0, 9.0)
+			if a != null:
+				wc._act = a
+				wc._act_t = 0.0
+		return
+	wc._act_t += dt
+	var u: float = wc._act_t / maxf(wc._act.length, 0.1)
+	var tgt := 1.0 if still and u < 0.8 else 0.0
+	var sa := Smooth.spring(wc._act_w, wc._act_wv, tgt, 11.0 if tgt > 0.5 else 13.0, dt)
+	wc._act_w = clampf(sa.x, 0.0, 1.0)
+	wc._act_wv = sa.y
+	if u >= 1.0 or (not still and wc._act_w < 0.01):
+		wc._act = null
+		wc._act_w = 0.0
+		wc._act_wv = 0.0
+		return
+	wc.mx.over(wc._act, wc._act_t, wc._act_w)
 
 
 static func _act(r: Variant, id: int, k: float, u: float, ctx: Dictionary, dt: float) -> void:

@@ -11,6 +11,8 @@ const Check := preload("res://core/debug/check.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const MeshChunksS := preload("res://core/world/mesh_chunks.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const Footing := preload("res://core/world/footing.gd")
 
 ## Existing summit disc ~r=5.4 at z=-73.5. Seat cathedral behind it so the
 ## climb stays clear; approach stairs face +Z onto that disc.
@@ -93,11 +95,12 @@ static func dress(root: Node) -> void:
 
 	Realm.prof_add("summit: statue", tp)
 	tp = Time.get_ticks_usec()
-	# Outer cathedral pillars on the mid terrace only — top dais already has the ref rail.
+	# Outer cathedral pillars on the mid terrace only — top dais already has the ref rail. The terrace is a ring 6.45 to 8.95 m
+	# out: each 1.4 m foot stands on its middle, clear of the top deck's drum, the way onto the raid deck and the raid deck's rim.
 	if Check.res(PILLAR, PackedScene) != null:
 		var spots := [
-			Vector3(-7.2, 2.05, -6.8),
-			Vector3(7.2, 2.05, -6.8),
+			Vector3(-6.35, 2.05, -4.3),
+			Vector3(6.35, 2.05, -4.3),
 		]
 		for i in spots.size():
 			var pillar := Check.attach_glb(holder, PILLAR, "SummitPillar%d" % i)
@@ -107,6 +110,7 @@ static func dress(root: Node) -> void:
 			pillar.rotation.y = fposmod(float(i) * 1.3 + 0.5, TAU)
 			pillar.scale = Vector3.ONE * 0.85
 			_paint_pillar(pillar)
+			PropSolids.trimesh(pillar.find_child("Stone", true, false) as MeshInstance3D, "SummitPillarBody%d" % i, holder)
 
 	Realm.prof_add("summit: pillars", tp)
 	tp = Time.get_ticks_usec()
@@ -144,7 +148,7 @@ static func dress(root: Node) -> void:
 	# (place() takes the holder's own space: by the ward, on the last step, and before the dais)
 	lore_more.call("place", holder, "bs_ward", holder.to_local(RealmLayout.SUMMIT_WARD + Vector3(1.9, 0.4, 0.6)))
 	lore_more.call("place", holder, "bs_last_step", holder.to_local(RealmLayout.SUMMIT_WARD + Vector3(-1.7, 0.4, 1.5)))
-	lore_more.call("place", holder, "bs_dais", Vector3(DAIS_C.x, TOP_DECK_Y + 0.25, DAIS_C.y + DAIS_R + 0.9))
+	lore_more.call("place", holder, "bs_dais", DAIS_STONE + Vector3.UP * 0.6)
 	# the "where do I go" for the whole map: a pale column from above the dais into the vortex eye
 	Wayfinding.beacon(holder, dais, "ascended_warden", Color(1.0, 0.86, 0.62), 170.0, 1.1, 9.0, true)
 	arena.on_slain = func(_fresh: bool) -> void:
@@ -213,10 +217,12 @@ const DAIS_R := 28.0                          ## the deck's depth (north-south h
 const DAIS_SX := 1.6
 const DAIS_THICK := 1.0
 const DAIS_GAP := 3.2                        ## half width of the opening onto the top deck
+const DECK_EDGE := 6.3                       ## just inside the top deck's round edge (6.4): the way onto the raid deck starts under its paving, a finger lower
+const DAIS_STONE := Vector3(4.5, TOP_DECK_Y, -3.7)      ## the dais stone (lore "bs_dais"): on the top deck, beside the way onto the raid deck
 const SCREEN_H := 2.5                        ## rim wall height where it borders the platform (GRAB_MAX 2.25)
 const SummitRaid := preload("res://core/world/summit_raid.gd")
 static var mouth: Array[Vector3] = [Vector3(-3.8, TOP_DECK_Y, -7.2), Vector3(3.8, TOP_DECK_Y, -7.2)]   ## holder: the opening's two ends
-const JUNCTION := AABB(Vector3(-3.3, 1.8, -7.6), Vector3(6.6, 3.0, 2.0))   ## deck -> dais, cleared
+const JUNCTION := AABB(Vector3(-5.5, 1.8, -7.8), Vector3(9.7, 3.0, 4.0))   ## deck -> dais, cleared (the opening's whole width: it is 3 of the rim's 96 lengths, x -5.0 .. 3.8)
 
 
 static func _in_dais(p: Vector3, grow := 0.0) -> bool:
@@ -226,6 +232,11 @@ static func _in_dais(p: Vector3, grow := 0.0) -> bool:
 ## A direction on the deck stretched to its ellipse (holder x is east-west).
 static func _st(d: Vector3) -> Vector3:
 	return Vector3(d.x * DAIS_SX, d.y, d.z)
+
+
+## Outward from the ellipse's rim at holder angle `a` (its own normal: the direction from the centre is up to 26 degrees off it).
+static func _rim_out(a: float) -> Vector3:
+	return Vector3(cos(a) / DAIS_SX, 0.0, sin(a)).normalized()
 
 
 ## Is the rim segment at holder angle `a` (0 = east, PI/2 = south) one of the broken edges?
@@ -276,10 +287,8 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 		# rim face and soffit
 		var o0 := c + d0 * DAIS_R
 		var o1 := c + d1 * DAIS_R
-		k.quad("stone", o0 + Vector3.UP * bot, o1 + Vector3.UP * bot, o1 + Vector3.UP * top, o0 + Vector3.UP * top, ((d0 + d1) * 0.5).normalized(), true, 0.86)
+		k.quad("stone", o0 + Vector3.UP * bot, o1 + Vector3.UP * bot, o1 + Vector3.UP * top, o0 + Vector3.UP * top, _rim_out((a0 + a1) * 0.5), true, 0.86)
 		k.quad("stone", c + Vector3.UP * bot, o0 + Vector3.UP * bot, o1 + Vector3.UP * bot, c + Vector3.UP * bot, Vector3.DOWN, false, 0.7)
-	# the step from the deck: a slab over the rear opening, flush with both floors
-	k.block("floor", Vector3(-DAIS_GAP, top - 0.3, -7.4), Vector3(DAIS_GAP, top, -6.2), true, 0.95)
 	# parapet: coped wall round the edge, open onto the deck, at the lift jetty and at the broken edges
 	var space := holder.get_world_3d().direct_space_state
 	var wall_r := DAIS_R - 0.3
@@ -292,6 +301,23 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 		var mid: Vector3 = at.call(am)
 		opening.append(absf(mid.x) < DAIS_GAP + 0.6 and mid.z > DAIS_C.y)       # (the Ossuary's lift jetty left the rail is whole)
 		broken.append(_edge_gap(am))
+	# the way from the top deck: paving from the deck's round edge to the rim, the opening's whole width, flush with both floors,
+	# its sides walled down into the terrace under it
+	var ends: Array[Vector3] = []
+	for s in segs:
+		if not opening[s]:
+			continue
+		var r0 := c + _st(Vector3(cos(TAU * float(s) / float(segs)), 0, sin(TAU * float(s) / float(segs)))) * DAIS_R + Vector3.UP * top
+		var r1 := c + _st(Vector3(cos(TAU * float(s + 1) / float(segs)), 0, sin(TAU * float(s + 1) / float(segs)))) * DAIS_R + Vector3.UP * top
+		ends.append_array([r0, r1])
+		for j in 3:
+			var q0 := r0.lerp(r1, float(j) / 3.0)
+			var q1 := r0.lerp(r1, float(j + 1) / 3.0)
+			k.quad("floor", _deck_edge(q0.x), q0, q1, _deck_edge(q1.x), Vector3.UP, true, 0.95)
+	ends.sort_custom(func(p: Vector3, q: Vector3) -> bool: return p.x < q.x)
+	for e: Vector3 in [ends.front(), ends.back()] if not ends.is_empty() else []:
+		var d := _deck_edge(e.x)
+		k.quad("stone", d + Vector3.DOWN * 0.95, e + Vector3.DOWN * 0.95, e, d, Vector3.LEFT if e.x < 0.0 else Vector3.RIGHT, true, 0.86)
 	var piers := 0
 	for s in segs:
 		var a0 := TAU * float(s) / float(segs)
@@ -306,8 +332,9 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			mouth_ends.append(p0)
 			mouth_ends.append(p1)
 		if not open:
-			var out := Vector3(mid.x - DAIS_C.x, 0, mid.z - DAIS_C.y).normalized()
-			var bas := Basis(out.cross(Vector3.UP).normalized(), Vector3.UP, out)
+			# each length lies along its own chord (turned by the direction from the centre, as on a circle, the ellipse's rim stood in steps)
+			var along := (p1 - p0).normalized()
+			var bas := Basis(along, Vector3.UP, along.cross(Vector3.UP))
 			var len := p0.distance_to(p1) + 0.1
 			# where the rim borders the platform's mid terrace (not the chasm) it is a screen wall
 			# above the hands' reach, so the mouth veil is the only way out of the fight
@@ -330,7 +357,7 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			var gy: float = (inv * (hit.position as Vector3)).y - 1.0
 			if bot - gy < 2.5:
 				continue                                  # the cut ground of the cirque: the deck sits on it
-			var out2 := Vector3(foot.x - DAIS_C.x, 0, foot.z - DAIS_C.y).normalized()
+			var out2 := _rim_out(am2)
 			var bas2 := Basis(out2.cross(Vector3.UP).normalized(), Vector3.UP, out2)
 			var thick := 2.0 if ring > 20.0 else 2.6
 			# the pier stands on the lowest ground under its footprint (grounding check: on the cirque's slope its downhill side hung up to 6 m)
@@ -343,6 +370,8 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			k.box("stone", Vector3(foot.x, (bot + gy) * 0.5, foot.z), Vector3(thick, bot - gy, thick + 0.6), bas2, true, 0.8)
 			k.box("stone", foot + Vector3.UP * -0.35, Vector3(thick + 0.5, 0.7, thick + 1.2), bas2, true, 0.9)    # corbel under the deck
 			piers += 1
+	_platform_tower(k, space, holder)
+	_dais_stone(k)
 	var host := Node3D.new()
 	host.name = "ExtendedDais"
 	host.set_meta("site", "summit_dais")
@@ -362,6 +391,60 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			if e.x > hi.x: hi = e
 		mouth = [lo, hi]
 	print("SUMMIT_DRESS raid deck r=%.1f, %d piers, mouth %s" % [DAIS_R, piers, mouth])
+
+
+## Where the way onto the raid deck starts, at holder x.
+static func _deck_edge(x: float) -> Vector3:
+	return Vector3(x, TOP_DECK_Y - 0.012, -sqrt(DECK_EDGE * DECK_EDGE - x * x))
+
+
+## What the round platform stands on: it was made for level ground, and here the chasm is 40 m under its flat foot. Three corbel
+## courses under the disc gather it onto a round tower, buttressed eight ways, down through the lava to the chasm's bed.
+const TOWER_R := 7.6
+const TOWER_COURSES := [Vector3(11.4, 0.1, -0.9), Vector3(10.2, -0.9, -1.9), Vector3(9.0, -1.9, -3.1)]       ## radius, top and foot (holder y)
+const TOWER_SIDES := 24
+
+
+static func _platform_tower(k: OssKit, space: PhysicsDirectSpaceState3D, holder: Node3D) -> void:
+	var bed := INF
+	for i in 8:
+		var w := holder.global_transform * Vector3(cos(TAU * float(i) / 8.0) * TOWER_R, -4.0, sin(TAU * float(i) / 8.0) * TOWER_R)
+		var y := Footing.terrain_y(space, w.x, w.z, NAN)
+		if not is_nan(y):
+			bed = minf(bed, y - holder.global_position.y)
+	if bed == INF or bed > -6.0:
+		return                                               # (ground right under the disc: it stands on it)
+	bed -= 1.0
+	var drums: Array[Vector3] = []
+	drums.assign(TOWER_COURSES)
+	var y0: float = drums[drums.size() - 1].z
+	var bands := 3                                           # the shaft in three drums, a string course at each joint
+	for b in bands:
+		drums.append(Vector3(TOWER_R, lerpf(y0, bed, float(b) / float(bands)), lerpf(y0, bed, float(b + 1) / float(bands))))
+	for n in drums.size():
+		var d := drums[n]
+		var inner := drums[n + 1].x if n + 1 < drums.size() else d.x
+		var shade := 0.88 if n < TOWER_COURSES.size() else 0.84 - 0.08 * float(n - TOWER_COURSES.size())
+		for s in TOWER_SIDES:
+			var u0 := Vector3(cos(TAU * float(s) / float(TOWER_SIDES)), 0.0, sin(TAU * float(s) / float(TOWER_SIDES)))
+			var u1 := Vector3(cos(TAU * float(s + 1) / float(TOWER_SIDES)), 0.0, sin(TAU * float(s + 1) / float(TOWER_SIDES)))
+			k.quad("stone", u0 * d.x + Vector3.UP * d.y, u1 * d.x + Vector3.UP * d.y, u1 * d.x + Vector3.UP * d.z, u0 * d.x + Vector3.UP * d.z, u0 + u1, true, shade)
+			if inner < d.x:
+				k.quad("stone", u0 * inner + Vector3.UP * d.z, u1 * inner + Vector3.UP * d.z, u1 * d.x + Vector3.UP * d.z, u0 * d.x + Vector3.UP * d.z, Vector3.DOWN, true, 0.6)
+			if n > TOWER_COURSES.size():
+				var m := (u0 + u1) * 0.5 * (TOWER_R + 0.08) + Vector3.UP * d.y
+				k.box("stone", m, Vector3((u1 - u0).length() * TOWER_R + 0.14, 0.7, 0.5), Basis((u1 - u0).normalized(), Vector3.UP, (u1 - u0).normalized().cross(Vector3.UP)), false, 0.92)
+	for i in 8:
+		var out := Vector3(cos(TAU * (float(i) + 0.5) / 8.0), 0.0, sin(TAU * (float(i) + 0.5) / 8.0))
+		k.box("stone", out * (TOWER_R + 0.2) + Vector3.UP * (y0 + bed) * 0.5, Vector3(1.7, y0 - bed, 1.9), Basis(Vector3.UP.cross(out), Vector3.UP, out), true, 0.84)
+
+
+## The dais stone: a low lectern of dressed stone with a smooth slate face, turned to whoever comes up the stair.
+static func _dais_stone(k: OssKit) -> void:
+	var b := Basis(Vector3.UP, -0.35)
+	k.box("stone", DAIS_STONE + Vector3.UP * 0.08, Vector3(1.1, 0.24, 0.7), b, true, 0.85)
+	k.box("stone", DAIS_STONE + Vector3.UP * 0.5, Vector3(0.8, 0.7, 0.42), b, true, 0.92)
+	k.box("slate", DAIS_STONE + Vector3.UP * 0.92, Vector3(1.0, 0.12, 0.66), b * Basis(Vector3.RIGHT, 0.5), true, 0.95)
 
 
 ## Drop the back rail's triangles that the dais covers (and those across the deck -> dais step).
@@ -531,8 +614,22 @@ static func _share_meshes(model: Node) -> void:
 			_rock_meshes[key] = mi.mesh
 
 
+## The top deck's paving and the rail on it were modelled 0.16 m over the stone they lie on, which is the floor everything here stands
+## on (TOP_DECK_Y: the collision, the statue, the fire, the stair's head, the raid deck). Let down to 2 cm over it.
+const PAVING_DROP := 0.14
+
+
 static func _paint_platform(model: Node) -> void:
 	_share_meshes(model)
+	for n: String in ["CobbleDais", "StoneDaisRail"]:
+		var top := model.find_child(n, true, false) as Node3D
+		if top != null:
+			top.position.y -= PAVING_DROP
+	# the four stepped landings at the terraces' corners and the flight up the back belong to the monument's first, ground-standing
+	# design: the landings jutted past the disc over the chasm, and into the crag; the flight came up through the way onto the raid deck
+	for old: String in ["StoneStepAccent*", "StoneApproach"]:
+		for mi in model.find_children(old, "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).visible = false
 	var moss := _moss_material()
 	var stone := _stone_material()
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -615,4 +712,6 @@ static func _summit_fire(holder: Node3D) -> void:
 	b.global_position = at
 	if b.lit:
 		b._set_lit(false, false)
+	if Travel.was_lit("SummitFire"):
+		b.kindle_quiet()                         # (the zone's own restore ran long before this fire was built)
 	print("SUMMIT_DRESS checkpoint fire at %s" % at.snapped(Vector3.ONE * 0.1))

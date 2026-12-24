@@ -237,6 +237,38 @@ vec2 layer_cs(int i) {
 	return vec2(cos(a), sin(a));
 }
 
+// A rock wall's texture without its repeat (24 Dec: a 9 m tile stood five times side by side along one cliff). The wall is shared out by a
+// slow field into patches, each reading the tile from its own place, and where two meet the taller stone of the two wins; the strata bend a
+// little as they run. One read more on the seams between patches only. Low reads the tile as it lies.
+void rock_tex(vec2 uv, float layer, vec2 gx, vec2 gy, float fk, out vec4 c, inout vec4 n) {
+#if GROUND_TIER >= 1
+	uv.y += (vnoise(vec2(uv.x * 0.6, uv.y * 0.25) + 5.0) - 0.5) * 0.3;
+	float k = vnoise(uv * vec2(0.62, 0.8) + 3.0) * 7.0;
+	float i = floor(k);
+	float f = smoothstep(0.32, 0.68, k - i);
+	vec2 ua = uv + vec2(hash21(vec2(i, 3.7)), hash21(vec2(i, 9.2)));
+	vec2 ub = uv + vec2(hash21(vec2(i + 1.0, 3.7)), hash21(vec2(i + 1.0, 9.2)));
+	bool both = f > 0.01 && f < 0.99;
+	vec2 u1 = f < 0.5 ? ua : ub;
+	c = textureGrad(alb, vec3(u1, layer), gx, gy);
+	vec4 t = fk < 0.999 ? textureGrad(nrm, vec3(u1, layer), gx, gy) : n;
+	if (both) {
+		vec2 u2 = f < 0.5 ? ub : ua;
+		vec4 c2 = textureGrad(alb, vec3(u2, layer), gx, gy);
+		float share = f < 0.5 ? f : 1.0 - f;                     // of the second (0..0.5)
+		float m = smoothstep(-0.12, 0.12, (c2.a - c.a) * 0.6 - (0.5 - share) * 0.9);
+		c = mix(c, c2, m);
+		if (fk < 0.999) {
+			t = mix(t, textureGrad(nrm, vec3(u2, layer), gx, gy), m);
+		}
+	}
+	n = mix(t, n, fk);
+#else
+	c = textureGrad(alb, vec3(uv, layer), gx, gy);
+	n = fk < 0.999 ? mix(textureGrad(nrm, vec3(uv, layer), gx, gy), n, fk) : n;
+#endif
+}
+
 void fragment() {
 	// each layer's mean nrm texel (flat tilt; b roughness, a AO): what the far field uses instead of a fetch (tools/terrain_library.py prints it)
 	const vec4 NRM_MEAN[NL] = vec4[](vec4(0.5, 0.5, 0.938, 0.800), vec4(0.5, 0.5, 0.758, 0.799), vec4(0.5, 0.5, 0.932, 0.800), vec4(0.5, 0.5, 0.853, 0.800), vec4(0.5, 0.5, 0.519, 0.800), vec4(0.5, 0.5, 0.769, 0.800), vec4(0.5, 0.5, 0.833, 0.806), vec4(0.5, 0.5, 0.649, 0.800), vec4(0.5, 0.5, 0.862, 0.845), vec4(0.5, 0.5, 0.463, 0.887), vec4(0.5, 0.5, 0.740, 0.800), vec4(0.5, 0.5, 0.900, 0.800), vec4(0.5, 0.5, 0.808, 0.799), vec4(0.5, 0.5, 0.578, 0.797), vec4(0.5, 0.5, 0.544, 0.800), vec4(0.5, 0.5, 0.700, 0.800), vec4(0.5, 0.5, 0.966, 0.800), vec4(0.5, 0.5, 0.737, 0.800), vec4(0.5, 0.5, 0.742, 0.806), vec4(0.5, 0.5, 0.923, 0.800), vec4(0.5, 0.5, 0.940, 0.800), vec4(0.5, 0.5, 0.634, 0.801));
@@ -280,6 +312,11 @@ void fragment() {
 	float damp = clamp((1.0 - w_rest) * 2.5, 0.0, 1.0);
 	float steep = 1.0 - smoothstep(0.84, 0.95, wnrm.y);
 	float path = clamp(w_b.w, 0.0, 1.0);
+	// the worn path's edge is ragged: tufts lean in, bare earth runs out between them (24 Dec: the 2 m grid's weight drew it as one clean
+	// curve, a ribbon laid on the grass). Only where the edge runs
+	float path_rag = path > 0.01 && path < 0.99 && cdist < 150.0 ? ((vnoise(p * 1.15 + 4.0) - 0.5) * 0.95 + (vnoise(p * 3.9 + 9.0) - 0.5) * 0.5) * 4.0 * path * (1.0 - path)
+		* (1.0 - smoothstep(90.0, 150.0, cdist)) : 0.0;
+	path = clamp(path + path_rag, 0.0, 1.0);
 
 	// ---- patches that share each biome out over its layers (15 m and 6 m, warped; a 30 m one picks clay or soil)
 	float pA = v_pac.x;
@@ -457,7 +494,8 @@ void fragment() {
 			a = textureGrad(alb, vec3(fuv, float(L)), ux * fs_, uy * fs_);
 			n = NRM_MEAN[L];
 #if GROUND_TIER >= 1
-			if (k == 0) {
+			if (k == 0 && fz < 1.0) {
+				// (past 150 m its weight is 0: the mean above is the same texel without the read)
 				// the heaviest layer keeps its relief far off (its normal map at the far tiling): without it every slope past 32 m
 				// was a smooth plastic plane under the moon. The far tiling's own turn is taken back here, the layer's below
 				vec4 fn = textureGrad(nrm, vec3(fuv, float(L)), ux * fs_, uy * fs_);
@@ -639,12 +677,18 @@ void fragment() {
 		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - pathv) * (1.0 - w[6] * 0.85) * (1.0 - w[7]) * (1.0 - shore * 0.7);
 		col *= mix(vec3(1.0), pc, mix(patch_strength, patch_chalk, smoothstep(0.2, 0.5, chalk)) * gate);
 		// small flower meadows: a hue over the patch, flecks of it near
-		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
-		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
-		col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.3), mead);
-		if (fz < 0.5) {
-			float fleck = step(0.86, vnoise(p * 6.5)) * mead * (1.0 - fk);
-			col = mix(col, fcol * 0.07, fleck * 0.75);
+		// (they grow on turf and heath only, on a twentieth of it: the rest of the ground skips their noises)
+		float mead = (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
+		if (mead > 0.0) {
+			mead *= smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06));
+		}
+		if (mead > 0.0) {
+			vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
+			col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.3), mead);
+			if (near_on) {
+				float fleck = step(0.86, vnoise(p * 6.5)) * mead * (1.0 - fk);
+				col = mix(col, fcol * 0.07, fleck * 0.75);
+			}
 		}
 	}
 	// a mid-scale drift: moss-green and cold slate
@@ -677,13 +721,15 @@ void fragment() {
 		vec3 rn = vec3(0.0);
 		float rr = 0.0;
 		float ra = 0.0;
+		float rh = 0.0;
 		if (bw.x > 0.01) {
 			vec2 gx = dwx.zy * csc;
 			vec2 gy = dwy.zy * csc;
-			vec4 c = textureGrad(alb, vec3(wpos.zy * csc, float(CL)), gx, gy);
-			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.zy * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec4 c;
+			vec4 n = NRM_MEAN[CL];
+			rock_tex(wpos.zy * csc, float(CL), gx, gy, fk, c, n);
 			vec2 t = n.rg * 2.0 - 1.0;
-			rc += c.rgb * bw.x; rn += vec3(0.0, t.y, t.x) * bw.x; rr += n.b * bw.x; ra += n.a * bw.x;
+			rc += c.rgb * bw.x; rn += vec3(0.0, t.y, t.x) * bw.x; rr += n.b * bw.x; ra += n.a * bw.x; rh += c.a * bw.x;
 		}
 		if (bw.y > 0.01) {
 			vec2 gx = dwx.xz * csc;
@@ -691,17 +737,24 @@ void fragment() {
 			vec4 c = textureGrad(alb, vec3(wpos.xz * csc, float(CL)), gx, gy);
 			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.xz * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
 			vec2 t = n.rg * 2.0 - 1.0;
-			rc += c.rgb * bw.y; rn += vec3(t.x, 0.0, t.y) * bw.y; rr += n.b * bw.y; ra += n.a * bw.y;
+			rc += c.rgb * bw.y; rn += vec3(t.x, 0.0, t.y) * bw.y; rr += n.b * bw.y; ra += n.a * bw.y; rh += c.a * bw.y;
 		}
 		if (bw.z > 0.01) {
 			vec2 gx = dwx.xy * csc;
 			vec2 gy = dwy.xy * csc;
-			vec4 c = textureGrad(alb, vec3(wpos.xy * csc, float(CL)), gx, gy);
-			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.xy * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec4 c;
+			vec4 n = NRM_MEAN[CL];
+			rock_tex(wpos.xy * csc, float(CL), gx, gy, fk, c, n);
 			vec2 t = n.rg * 2.0 - 1.0;
-			rc += c.rgb * bw.z; rn += vec3(t.x, t.y, 0.0) * bw.z; rr += n.b * bw.z; ra += n.a * bw.z;
+			rc += c.rgb * bw.z; rn += vec3(t.x, t.y, 0.0) * bw.z; rr += n.b * bw.z; ra += n.a * bw.z; rh += c.a * bw.z;
 		}
 		vec3 rock_n = normalize(wnrm + rn * normal_strength * 1.1);
+		// water has run down it: dark streaks under the brows, a metre or so apart
+		float along = pn3.x > pn3.z ? wpos.z : wpos.x;
+		rc *= 1.0 - 0.34 * smoothstep(0.5, 0.82, vnoise(vec2(along * 0.9 + vnoise(vec2(along * 0.3, wpos.y * 0.4)) * 1.5, wpos.y * 0.11))) * (1.0 - fz * 0.5);
+		// where rock and soil meet, the taller of the two stands out of the other, in the shade of the crease between them (it was a fade)
+		float meet = 4.0 * flat_k * (1.0 - flat_k);
+		flat_k = clamp(flat_k + (hgt - rh) * 0.9 * meet * (1.0 - fk), 0.0, 1.0);
 		rc *= mix(vec3(1.0), gt.rgb * 2.0, region_tint);
 		rc *= mix(0.82, 1.15, macro);
 		if (fz > 0.001) {
@@ -714,6 +767,7 @@ void fragment() {
 		rough = mix(rr, rough, flat_k);
 		ao = mix(ra, ao, flat_k);
 		hgt = mix(0.5, hgt, flat_k);
+		col *= 1.0 - 0.22 * meet * (1.0 - fk);
 	}
 
 	// ---- water, rain and frost

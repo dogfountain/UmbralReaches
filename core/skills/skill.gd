@@ -79,6 +79,11 @@ func min_recovery(_book: SkillBook) -> float:
 	return 0.0
 
 
+## Pressed again while it recovers: true when that does something of its own (the Rift Tether hurls what it holds).
+func again(_book: SkillBook) -> bool:
+	return false
+
+
 ## Do the thing. `charge` is 0..1 for CHARGE skills, else 0. Return false to refund the cooldown.
 func cast(_book: SkillBook, _charge: float) -> bool:
 	return false

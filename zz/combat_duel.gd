@@ -209,9 +209,12 @@ func _pack() -> void:
 	for i in 5:
 		var a := TAU * float(i) / 5.0
 		pack.append(_spawn(KINDS["wretch"], Vector3(cos(a) * 6.0, 0.1, sin(a) * 6.0)))
+	for e in pack:
+		e.combo_chance = 0.0                    # (a chain's own blows follow each other closer than two foes' may)
 	var most := 0
 	var waited := false
 	var spread := 0.0
+	var lands: Array[Vector2i] = []             # (frame, foe) as each blow is loosed
 	for i in 360:
 		await get_tree().physics_frame
 		p.gloom = 0.0; p.wounds = 0.0
@@ -221,6 +224,11 @@ func _pack() -> void:
 				n += 1
 			if is_instance_valid(e) and e._waiting:
 				waited = true
+			if is_instance_valid(e) and e._state == Enemy.STRIKE and not e.has_meta(&"loosed"):
+				e.set_meta(&"loosed", true)
+				lands.append(Vector2i(i, pack.find(e)))
+			elif is_instance_valid(e) and e._state != Enemy.STRIKE:
+				e.remove_meta(&"loosed")
 		most = maxi(most, n)
 	# bearings round the player: the widest empty arc must be well under a half circle's worth
 	var angs: Array[float] = []
@@ -237,6 +245,12 @@ func _pack() -> void:
 		var nxt := angs[(i + 1) % angs.size()] + (TAU if i == angs.size() - 1 else 0.0)
 		gap = maxf(gap, nxt - angs[i])
 	spread = rad_to_deg(gap)
+	var unfair := 0
+	for a: Vector2i in lands:
+		for b: Vector2i in lands:
+			if b.y != a.y and b.x - a.x > 16 and b.x - a.x < 45:      # 0.27-0.75 s after another's: no roll left for it
+				unfair += 1
+	check("pack: blows of two foes land together or a roll apart", lands.size() >= 3 and unfair == 0, "%d blows, %d on another's heels" % [lands.size(), unfair])
 	check("pack: at most 2 attack at once", most <= 2 and most >= 1, "max %d" % most)
 	check("pack: the rest circle for an opening", waited)
 	check("pack: they surround rather than stack", spread < 170.0 and closest > 0.35, "widest gap %.0f deg, closest pair %.2f m" % [spread, closest])

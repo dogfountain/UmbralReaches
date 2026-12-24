@@ -7,6 +7,7 @@ extends Control
 
 const Med := preload("res://ui/medieval_style.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
+const StickStep := preload("res://ui/stick_step.gd")
 
 const VIEW := Vector2i(440, 680)
 const REST_YAW := 0.42
@@ -125,7 +126,7 @@ func _process(delta: float) -> void:
 	if _rig == null:
 		return
 	_t += delta
-	var stick := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+	var stick := StickStep.axis(JOY_AXIS_RIGHT_X)
 	if absf(stick) > 0.25:
 		_yaw -= stick * 2.6 * delta
 		_drag = true

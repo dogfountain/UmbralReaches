@@ -79,6 +79,7 @@ var strength := 0.25:
 ## nothing: the quad is left out of the frame (no screen copy, no taps). The shader drops pixels under
 ## half a pixel of smear the same way.
 const STILL_PX := 0.5
+const CUT_M := 4.0
 var _moving := true
 
 var _mat: ShaderMaterial
@@ -123,7 +124,9 @@ func _process(delta: float) -> void:
 		_have_prev = false
 		return
 	var now := _cam.get_camera_transform()
-	if not _have_prev or get_tree().paused:
+	# a cut (a scene's shot, a respawn, the Ember Road) is no motion: its one frame smeared the whole new view at the longest
+	# length. Nothing carries the camera CUT_M in a frame, or turns it past a right angle.
+	if not _have_prev or get_tree().paused or _prev.origin.distance_squared_to(now.origin) > CUT_M * CUT_M or _prev.basis.z.dot(now.basis.z) < 0.0:
 		_prev = now
 		_have_prev = true
 	var frame_scale := clampf((1.0 / 60.0) / maxf(delta, 0.0001), 0.25, 2.0)

@@ -21,6 +21,7 @@ var _phase := 0           ## 0 dig in, 1 tunnel, 2 tell, 3 up
 var _under := false
 var _tell_at := 0.0
 var _trail_t := 0.0
+var _seam := 0
 var _dig_tw: Tween
 
 
@@ -127,7 +128,9 @@ func _special_frame(delta: float) -> void:
 		_trail_t -= delta
 		if _trail_t <= 0.0:
 			_trail_t = TickPhase.next(_trail_t, 0.09)
-			Vfx.scorch(global_position, 0.45, Color(0.05, 0.03, 0.02), 0.4)       # the path is a seam in the ground
+			_seam = (_seam + 1) % 3
+			if _seam == 0:                       # the path is a seam torn in the ground (24 Dec: it was a new Decal eleven times a second, each gone in 0.4 s)
+				Marks.mark(Marks.Stain.SCUFF, global_position, _drive, Vector2(0.4, TUNNEL_SPEED * 0.27 * 0.75), Marks.SOIL[0], 0.9, 0.35)
 			Vfx.burst(global_position + Vector3.UP * 0.05, Color(0.2, 0.15, 0.11, 0.9), {"count": 5, "life": 0.7, "speed": Vector2(0.6, 2.2), "size": 0.1, "gravity": -7.0, "additive": false, "radius": 0.25})
 	elif _phase == 2:
 		_drive = Vector3.ZERO

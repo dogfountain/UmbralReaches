@@ -96,8 +96,9 @@ func _think() -> void:
 	if _state == CHASE and _p != null and _dist < 4.0 and _hop_back_cd <= 0.0 and is_on_floor() and not _ballistic:
 		_spring_back()
 		return
-	if _state == CHASE and _p != null and _shot_cd <= 0.0 and _dist <= fire_range and _dist <= chase_range * 1.25 and not _strike_clear(_p):
+	if _state == CHASE and _p != null and _shot_cd <= 0.0 and _dist <= fire_range and not _lets_go(_home_planar()) and not _strike_clear(_p):
 		_update_separation()
+		_update_detour()
 		_strafe_for_line()
 		return
 	super._think()
@@ -119,13 +120,21 @@ func _strafe_for_line() -> void:
 func _spring_back() -> void:
 	_hop_back_cd = 5.0
 	var away := -_to / maxf(_dist, 0.001)
-	var land := LightGrid.outside(global_position + away.rotated(Vector3.UP, randf_range(-0.5, 0.5)) * HOP_BACK, LIGHT_MARGIN, _wardproof())
+	var land := Vector3.INF
+	for turn: float in [randf_range(-0.5, 0.5), 0.9, -0.9, 1.4, -1.4]:
+		land = _clear_spot(away.rotated(Vector3.UP, turn), HOP_BACK)
+		if land != Vector3.INF:
+			break
+	if land == Vector3.INF:
+		_hop_back_cd = 1.5                       # its back to a wall, a lip or the water: it stands and throws
+		return
+	_shot_cd = maxf(_shot_cd, 0.8)               # no draw begins on the spot it is leaving
 	var to_land := land - global_position
 	to_land.y = 0.0
 	if to_land.length() > 0.5:      # a short thread along the jump, painted before the body leaves
 		SpellFx.danger(global_position, 0.3, {"rect": Vector2(0.42, to_land.length() * 0.5), "yaw": atan2(-to_land.x, -to_land.z), "color": QUILL})
 	get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
-		if is_inside_tree() and _state != DEAD:
+		if is_inside_tree() and _state == CHASE:
 			launch_at(land, 1.0))
 	say("flee", global_position + Vector3.UP, -6.0, _voice_pitch())
 	Vfx.burst(global_position + Vector3.UP * 0.1, Color(0.3, 0.27, 0.22, 0.9), {"count": 10, "life": 0.5, "speed": Vector2(1.0, 2.5), "size": 0.1, "gravity": -6.0, "additive": false})
@@ -157,10 +166,14 @@ func _cur_wind() -> float:
 	return DRAW
 
 
+func _lands_in() -> float:
+	return DRAW                                  # the shard is there the moment it is loosed: this one is rolled
+
+
 ## Replaces the spit (Spitter's WINDUP ends in _spit / _lob): the zone resolves the hit itself.
 func _spit() -> void:
-	if _rig and _rig.has_method("strike"):
-		_rig.call("strike")
+	if _rig is HunchRig:                          # (a clip rig's arm comes through by itself, as the shard leaves)
+		(_rig as HunchRig).strike()
 
 
 func _lob() -> void:

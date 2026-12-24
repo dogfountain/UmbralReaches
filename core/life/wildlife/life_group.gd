@@ -34,6 +34,45 @@ func rest() -> void:
 	pass
 
 
+## The Realm is finished: stand everything on the ground and the props as they are now (the director calls it once, in the
+## physics window). Nothing by default.
+func reseat(_sp: PhysicsDirectSpaceState3D) -> void:
+	pass
+
+
+## The top of whatever solid stands at p now, looked for from `up` over it to as far under it; p when there is nothing (a
+## tree's crown has no collider). In the physics window.
+static func stand_on(sp: PhysicsDirectSpaceState3D, p: Vector3, up: float) -> Vector3:
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0.0037, up, 0.0029), p + Vector3(0.0037, -up, 0.0029), Layers.WORLD | Layers.PROPS))
+	return p if hit.is_empty() else Vector3(p.x, (hit.position as Vector3).y, p.z)
+
+
+## Whether the camera may see something `h` m tall standing at p: near enough to be drawn, inside the picture, and no hill
+## between (the height grid, sampled along the line; trees and walls are not looked for, so it errs towards "seen"). What
+## leaves or comes back does it where this is false.
+func seen(p: Vector3, h: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var cp := cam.global_position
+	var d := cp.distance_to(p)
+	if d > active_r:
+		return false
+	var mid := p + Vector3(0.0, h * 0.5, 0.0)
+	for pl: Plane in cam.get_frustum():
+		if pl.distance_to(mid) > h:
+			return false
+	var top := p + Vector3(0.0, h, 0.0)
+	var n := clampi(int(d / 6.0), 2, 24)
+	for i in range(1, n):
+		var q := cp.lerp(top, float(i) / float(n))
+		if RL.height_at(q.x, q.z) > q.y:
+			return false
+	return true
+
+
 ## Something is moving (flying, running, leaping): the director then ticks it every frame.
 func busy() -> bool:
 	return false

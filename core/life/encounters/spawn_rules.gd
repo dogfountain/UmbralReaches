@@ -19,11 +19,11 @@ const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const SAFE := [
 	{"id": "hearthward", "c": Vector2(4.0, 36.0), "r": 34.0, "camp": 10.0},
 	{"id": "holds", "c": Vector2(-250.0, 1.0), "r": 21.0, "camp": 6.0},
-	{"id": "weirford", "c": Vector2(-301.0, 86.5), "r": 30.0},
+	{"id": "weirford", "c": Vector2(-301.0, 92.0), "r": 42.0},          # from the watch hut to the east cottage
 	{"id": "saltmarket", "c": Vector2(322.0, 127.5), "r": 22.0},
-	{"id": "lastlight", "c": Vector2(485.25, 57.25), "r": 40.0},
-	{"id": "fallowmere", "c": Vector2(-231.0, 429.5), "r": 30.0},
-	{"id": "reedholm", "c": Vector2(-482.0, 432.5), "r": 22.0},
+	{"id": "lastlight", "c": Vector2(483.75, 64.75), "r": 40.0},        # its walls' middle (reach_towns_plan.gd TOWNS)
+	{"id": "fallowmere", "c": Vector2(-231.0, 429.5), "r": 42.0},       # the tithe barn to the south-east cottage
+	{"id": "reedholm", "c": Vector2(-476.0, 419.5), "r": 37.0},         # the long house to the landing and its fire
 ]
 ## The towns among the safe places (the Holds' clearing is safe-ish: nothing rises in it, but the Gloom may well up
 ## at its hall and the wanderer fights it at the clearing's edge).
@@ -39,6 +39,7 @@ const LIP_R := 1.6
 const LIP_DROP := 1.8
 const WADE := 0.2                  ## water deeper than this over the floor is water
 const LAVA_CLEAR := 3.0            ## above the rift's lava
+const LAVA := Rect2(-46.0 + Endgame.O.x, -132.0, 92.0, 130.0)      ## where that lava is (the Well's floor lies deeper, and is dry)
 
 static var _cap: CapsuleShape3D
 
@@ -72,6 +73,10 @@ static func berth(p: Vector2) -> float:
 	return HUB_BERTH if p.distance_to(HUB) < HUB_ROADS_R else WAY_BERTH
 
 
+static func over_lava(p: Vector3) -> bool:
+	return p.y < RealmLayout.LAVA_Y + LAVA_CLEAR and LAVA.has_point(Vector2(p.x, p.z))
+
+
 static func on_way(p: Vector2) -> bool:
 	return RealmLayout.path_dist(p) < berth(p)
 
@@ -84,8 +89,8 @@ static func water_depth(at: Vector3) -> float:
 
 
 ## The first walkable floor straight down at xz (a tree's trunk or the top of a rock face is no floor).
-## Vector3.INF when there is none. `n` gets the floor's normal when given.
-static func floor_at(space: PhysicsDirectSpaceState3D, xz: Vector2, from_y := 90.0, depth := 150.0) -> Vector3:
+## Vector3.INF when there is none, or when it is steeper than `min_ny` (its normal.y).
+static func floor_at(space: PhysicsDirectSpaceState3D, xz: Vector2, from_y := 90.0, depth := 150.0, min_ny := -1.0) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(xz.x + 0.0037, from_y, xz.y + 0.0029), Vector3(xz.x + 0.0037, from_y - depth, xz.y + 0.0029), Layers.WORLD)
 	var hit := space.intersect_ray(q)
 	var skipped: Array[RID] = []
@@ -93,7 +98,7 @@ static func floor_at(space: PhysicsDirectSpaceState3D, xz: Vector2, from_y := 90
 		skipped.append(hit.rid)
 		q.exclude = skipped
 		hit = space.intersect_ray(q)
-	if hit.is_empty():
+	if hit.is_empty() or (hit.normal as Vector3).y < min_ny:
 		return Vector3.INF
 	var at: Vector3 = hit.position
 	at.x = xz.x
@@ -106,7 +111,7 @@ static func floor_at(space: PhysicsDirectSpaceState3D, xz: Vector2, from_y := 90
 ## nearest way's edge), safe (the safe place it is in, if any), solid (a collider in the body's room),
 ## prop (a prop in it)}. `opts`: "ways": false skips the way rule (a seal guard on the Crossing's deck,
 ## an ambush's trigger point on the road), "safe": false the safe places (a rare that walks the Holds' edge by
-## design), "safe_margin": metres beyond the safe rings. Light is the caller's (LightGrid).
+## design), "safe_margin": metres beyond the safe rings, "wade": deeper water than WADE (a drowned one in its pool). Light is the caller's (LightGrid).
 static func assess(space: PhysicsDirectSpaceState3D, at: Vector3, opts := {}) -> Dictionary:
 	var out := {"ok": true, "why": "", "ny": 1.0, "drop": 0.0, "water": 0.0, "way": INF, "safe": "", "solid": "", "prop": ""}
 	var why := PackedStringArray()
@@ -124,12 +129,12 @@ static func assess(space: PhysicsDirectSpaceState3D, at: Vector3, opts := {}) ->
 	out.way = RealmLayout.path_dist(xz)
 	if bool(opts.get("ways", true)) and float(out.way) < berth(xz):
 		why.append("on a way (%.1f m)" % float(out.way))
-	if at.y < RealmLayout.LAVA_Y + LAVA_CLEAR:
+	if over_lava(at):
 		why.append("over lava")
 	if RealmLayout.in_ossuary(at):
 		why.append("in the Ossuary")
 	out.water = water_depth(at)
-	if float(out.water) > WADE:
+	if float(out.water) > float(opts.get("wade", WADE)):
 		why.append("in water (%.2f m)" % float(out.water))
 	if space != null:
 		# the floor's slope where it stands
@@ -179,6 +184,17 @@ static func assess(space: PhysicsDirectSpaceState3D, at: Vector3, opts := {}) ->
 
 static func ok(space: PhysicsDirectSpaceState3D, at: Vector3, opts := {}) -> bool:
 	return bool(assess(space, at, opts).ok)
+
+
+## Where a body that steps through the dark, or is called, may land beside `by` (a point on the floor there): the floor `off` away,
+## within `dy` of by's height, through the rules (it may stand on a way or a town's edge: the fight is where the wanderer took it).
+## Vector3.INF when a wall, a tomb, water or a drop is there: try another side.
+static func beside(space: PhysicsDirectSpaceState3D, by: Vector3, off: Vector3, dy := 2.0) -> Vector3:
+	var g := floor_at(space, Vector2(by.x + off.x, by.z + off.z), by.y + dy, dy * 2.0)
+	if g == Vector3.INF or not ok(space, g, {"ways": false, "safe": false}):
+		return Vector3.INF
+	# (nor through a wall: the ray down starts inside a tall one and finds the floor under it)
+	return g if space.intersect_ray(PhysicsRayQueryParameters3D.create(by + Vector3.UP, g + Vector3.UP, Layers.WORLD)).is_empty() else Vector3.INF
 
 
 ## The nearest point to `c` (itself, then rings out to `reach` m) whose floor passes the rules, from `from_y`

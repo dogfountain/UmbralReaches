@@ -158,7 +158,7 @@ static func slam(g: Vector3, radius: float, heavy: bool) -> void:
 	RealFx.dust(f, Vector3.UP, EL, radius, 0.5 if heavy else 0.25, {"life": 1.3})
 	RealFx.debris(f + Vector3.UP * 0.1, Vector3.UP, EL, {"count": 0.6 if heavy else 0.3, "ground": fy, "life": 1.1})
 	if heavy:
-		RealFx.pillar(f, EL, &"fire", 0.4, 1.0, 0.7, 0.45, {"size": radius * 0.25, "to": radius * 0.7, "body": 0.2, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
+		RealFx.pillar(f, EL, &"fire", 0.4, 1.0, 0.7, 0.45, {"normal": RealFx.slope(f, radius), "size": radius * 0.25, "to": radius * 0.7, "body": 0.2, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
 			"erode": Vector2(0.08, 0.5), "taper": 0.45, "fade": Vector3(0.04, 0.4, 0.0), "tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.16, "fresnel": 0.0})
 		RealFx.decal(f, Vector3.UP, &"crack", minf(radius * 0.8, 2.0), 6.0, EL, 0.9)
 		RealFx.light(f + Vector3.UP * 0.5, EL, 4.0, radius * 2.2, 0.3, RealCurves.PULSE, {"pri": 2})

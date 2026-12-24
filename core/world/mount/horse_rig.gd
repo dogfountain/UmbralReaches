@@ -156,13 +156,13 @@ func setup(b: String, d: Dictionary) -> void:
 		mesh_inst.material_override = material(b)
 		mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mesh_inst.extra_cull_margin = 1.5
-		mesh_inst.visibility_range_end = 120.0
+		_range(mesh_inst)
 	if tail_inst:
 		tail_inst.material_override = tail_material(b)
 		tail_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		tail_inst.extra_cull_margin = 1.5
 		tail_inst.lod_bias = 4.0                    # (cards: the importer's own LODs would close them up)
-		tail_inst.visibility_range_end = 80.0       # (a hair's width by then; the body's own range is the caller's to shorten)
+		_range(tail_inst)                           # (the body's own range: a horse seen running in from afar has its tail)
 	if skel == null:
 		return
 	for i in skel.get_bone_count():
@@ -196,6 +196,28 @@ func setup(b: String, d: Dictionary) -> void:
 		var line := fp - hip
 		var side := signf((knee - hip).z * line.y - (knee - hip).y * line.z)
 		_legs[l] = {"up": up, "low": low, "fet": fet, "hip": hip, "knee": knee, "fet_p": fp, "l1": (knee - hip).length(), "l2": (fp - knee).length(), "side": side}
+
+
+## The horse is drawn this far, and dissolves over the last of it: body and tail alike.
+const DRAWN := 120.0
+
+
+static func _range(m: MeshInstance3D, end := DRAWN) -> void:
+	m.visibility_range_end = end
+	m.visibility_range_end_margin = end * 0.1
+	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+## A caller's shorter range, for the whole horse (a carcass in the wild: life_signs.gd).
+func draw_to(end: float) -> void:
+	for m: MeshInstance3D in [mesh_inst, tail_inst]:
+		if m != null:
+			_range(m, end)
+
+
+## How far off the horse is still seen (the fade guard pushes the range out by the quality tier): it is posed that far.
+func drawn_to() -> float:
+	return mesh_inst.visibility_range_end if mesh_inst != null else DRAWN
 
 
 static func material(b: String) -> StandardMaterial3D:

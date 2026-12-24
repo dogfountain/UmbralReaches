@@ -12,6 +12,7 @@ extends RefCounted
 ## <id>_META. Materials are the game's own, by the surface material's name (bark_<kind>, flora_leaf, flora_ground, flora_impostor).
 ## Load by path (no class_name):  const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 
+const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const DIR := "res://art/models/flora/"
 const MAT_DIR := "res://art/materials/flora/"
 ## authored variants per species (tools/blender/flora/flora_tree.py SPECIES, flora_ground.py KINDS)
@@ -20,11 +21,12 @@ const GROUND := {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 
 	"deadbush": 2, "stump": 3, "log": 3, "roots": 1,      # (stump, log, roots: easy models, 25 Nov: flora_ground.py; META's z is the collision radius)
 	"mushroom": 3, "glowcap": 1, "lily": 1, "cinders": 1, "scaffold": 2,      # (1 Dec, the model check's family 7: tools/blender/flora/flora_solid.py)
 	"flowers": 4, "litter": 1, "moss": 1, "ashdrift": 1}      # (1 Dec: cards on the floor atlas, flora_cards.py FLOOR / flora_ground.py floor_cards)
-const TALL := ["oak", "birch", "pine", "willow", "snag", "fruit", "cypress", "yew", "windtree"]
+const TALL := ["oak", "birch", "pine", "willow", "snag", "fruit", "cypress", "yew", "windtree", "sapling"]      # (a sapling stands 10 m since the
+	# scale pilot: drawn as undergrowth it threw no shadow and was gone at 110 m with the wood behind it still there)
 ## grass_<b * 3 + k>: the biome sets (flora_ground.py BIOMES); a biome not here grows the nearest set
 const GRASS_BIOMES := ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
 const GRASS_OF := {"meadow": 0, "glade": 0, "ruin": 0, "heath": 1, "fen": 2, "ash": 3, "oldforest": 4, "crag": 5, "salt": 5}
-## LOD ranges (authored metres; FadeGuard pushes them out by StreamingQuality.RANGE_K): LOD0 to the kind's fade_end (30-38),
+## LOD ranges (authored metres; FadeGuard pushes them out by StreamingQuality.RANGE_K): LOD0 to the kind's fade_end (30-48),
 ## LOD1 to LOD1_END, LOD2 to LOD2_END, the impostor to the far tree end (the canopy shell carries on past it)
 const LOD1_END := 72.0
 const LOD2_END := 125.0
@@ -37,6 +39,10 @@ const GRASS_SWAP := 18.0
 const FOOTPRINTS := "res://art/models/flora/footprints.json"
 static var _foot := {}
 static var _foot_read := false
+
+## the undergrowth with canes: its bark and cards bow in the wind and part for a walker as a bush does (wind.gdshaderinc wx_bush,
+## flora_push.gdshaderinc), by the uniform `bush` on their own copies of the trees' materials
+const BUSHES := ["shrub", "bramble", "gorse", "deadbush"]
 
 static var _kinds := {}
 static var _has := {}
@@ -157,7 +163,8 @@ static func _tree(id: String) -> Dictionary:
 		d.spread = s.x
 		d.h = s.y
 		d.r = s.z
-	d.fade_end = clampf(26.0 + float(d.spread) * 1.2, 30.0, 38.0)
+	# (or 14 m outside the crown as it stands, scaled: the greatest oaks re-formed their leaves a few metres overhead)
+	d.fade_end = maxf(clampf(26.0 + float(d.spread) * 1.2, 30.0, 38.0), minf(14.0 + float(d.spread) * Pilot.tree(0.0, 0.0, sp).x, 48.0))
 	for m: Variant in [d.solid, d.cards]:
 		if m != null:
 			d.tris = int(d.tris) + _tris(m as Mesh)
@@ -185,7 +192,7 @@ static func _ground(id: String, sp: String) -> Dictionary:
 		var leaf := root.find_child(vid + "_leaf", true, false) as MeshInstance3D
 		var bark := root.find_child(vid + "_bark", true, false) as MeshInstance3D
 		if leaf != null:
-			d.cards = _dress(leaf.mesh)
+			d.cards = _dress(leaf.mesh, sp in BUSHES)
 			_stamp(leaf.mesh, "ground_" + sp, String(leaf.name))
 		var far := root.find_child(vid + "_far", true, false) as MeshInstance3D
 		if far != null:
@@ -193,14 +200,16 @@ static func _ground(id: String, sp: String) -> Dictionary:
 			d.far = _dress(far.mesh)                  # the grass's far clump: flora_emit swaps to it per plant past GRASS_SWAP
 		if bark != null:
 			_stamp(bark.mesh, "ground_" + sp, String(bark.name))
-			d.solid = _dress(bark.mesh)
+			d.solid = _dress(bark.mesh, sp in BUSHES)
 		var meta := root.find_child(vid + "_META", true, false) as Node3D
 		if meta != null:
 			var sc := _xf(meta, root).basis.get_scale()
 			d.spread = sc.x
 			d.h = sc.y
 			if sp == "stump" or sp == "log":
-				d.r = sc.z                            # the trunk's radius: flora_emit's collision for a stump (a cylinder) and a log (a box)
+				d.r = sc.z                            # the trunk's radius: flora_emit's collision for a stump (a cylinder)
+			if sp == "log":
+				d.col = _stem(d.solid as Mesh, sc.z)
 		for m: Variant in [d.solid, d.cards]:
 			if m != null:
 				d.tris = int(d.tris) + _tris(m as Mesh)
@@ -209,6 +218,32 @@ static func _ground(id: String, sp: String) -> Dictionary:
 		out[vid] = d
 	root.free()
 	return out.get(id, _blank_ground())
+
+
+## A log's own wood as TreeBody capsules, `r` thick: four along the middle of its bark (the median of each fifth of its length, so the
+## snags along it count for nothing). Its box, branches and all, stopped the wanderer half a metre off a bent trunk and held him up over it.
+static func _stem(bark: Mesh, r: float) -> Array:
+	if bark == null:
+		return []
+	var box := bark.get_aabb()
+	var ys: Array[PackedFloat32Array] = []
+	var zs: Array[PackedFloat32Array] = []
+	for i in 5:
+		ys.append(PackedFloat32Array())
+		zs.append(PackedFloat32Array())
+	for v in bark.get_faces():
+		var i := clampi(int((v.x - box.position.x) / box.size.x * 5.0), 0, 4)
+		ys[i].append(v.y)
+		zs[i].append(v.z)
+	var mid: Array[Vector3] = []
+	for i in 5:
+		ys[i].sort()
+		zs[i].sort()
+		mid.append(Vector3(box.position.x + box.size.x * [0.06, 0.28, 0.5, 0.72, 0.94][i], ys[i][ys[i].size() / 2], zs[i][zs[i].size() / 2]))
+	var out: Array = []
+	for i in 4:
+		out.append([mid[i], mid[i + 1], r * 0.85])
+	return out
 
 
 static var _ground_read := {}          ## kind -> {variant id -> kind dictionary}
@@ -229,13 +264,20 @@ static func _xf(n: Node3D, root: Node3D) -> Transform3D:
 
 
 ## The game's material on each surface, by the Blender material's name.
-static func _dress(m: Mesh) -> Mesh:
+static func _dress(m: Mesh, bush := false) -> Mesh:
 	if m == null:
 		return null
 	for i in m.get_surface_count():
 		var src := m.surface_get_material(i)
 		var nm := String(src.resource_name) if src != null else ""
 		var mat := material(nm)
+		if bush and mat is ShaderMaterial:
+			var bk := nm + "|bush"
+			if not _mats.has(bk):
+				var bm := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+				bm.set_shader_parameter(&"bush", true)
+				_mats[bk] = bm
+			mat = _mats[bk]
 		if mat != null:
 			m.surface_set_material(i, mat)
 	return m
@@ -275,16 +317,19 @@ static func ranged(mat: Material, fade_end: float, lod_swap := 0.0) -> Material:
 
 
 ## The material `mat` for one LOD of a Blender tree: `band` = (fade in from, fully in at, fade out from, gone at), metres from the
-## camera to the tree's root (flora_leaf / flora_bark .gdshader lod_band). One copy per kind and band, shared by every chunk.
-static func ranged_lod(mat: Material, band: Vector4) -> Material:
+## camera to the tree's root (flora_leaf / flora_bark .gdshader lod_band). `crown`: a casting crown's middle height and radius
+## (flora_leaf.gdshader crown), or zero. One copy per kind and band, shared by every chunk.
+static func ranged_lod(mat: Material, band: Vector4, crown := Vector2.ZERO) -> Material:
 	var sm := mat as ShaderMaterial
 	if sm == null:
 		return mat
-	var key := [mat.get_instance_id(), snappedf(band.x, 0.01), snappedf(band.y, 0.01), snappedf(band.z, 0.01), snappedf(band.w, 0.01)]
+	var key := [mat.get_instance_id(), snappedf(band.x, 0.01), snappedf(band.y, 0.01), snappedf(band.z, 0.01), snappedf(band.w, 0.01), crown.snappedf(0.01)]
 	var out: Variant = _ranged.get(key)
 	if out == null:
 		var m := sm.duplicate() as ShaderMaterial
 		m.set_shader_parameter(&"lod_band", band)
+		if crown != Vector2.ZERO:
+			m.set_shader_parameter(&"crown", crown)
 		_ranged[key] = m
 		out = m
 	return out as Material

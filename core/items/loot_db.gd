@@ -36,6 +36,7 @@ const ITEM_QUALITY := {
 	"grave_ash": 0, "ember_shard": 1, "relic_fragment": 2, "ash_bloom": 1, "grave_iron": 1,
 	# elite bounties (core/life/encounters/elites.gd): a cut above the found charms
 	"hobbs_knuckles": 3, "lisles_tally": 3, "briar_antler": 3, "heart_stone": 3, "cinder_censer": 3, "scraped_face": 3,
+	"oak_heartwood": 3, "echo_bell": 3, "varrs_signet": 3, "brine_censer": 3,
 }
 const KIND_QUALITY := {"material": 1, "charm": 2, "core": 3, "relic": 4, "trophy": 4}
 

@@ -151,6 +151,7 @@ func _ready() -> void:
 func _on_title_card(_t: String, _s: String) -> void:
 	_hold_until = _clock + 4.6
 	if _plate.modulate.a > 0.01:
+		_keep(0.5)
 		if _tw:
 			_tw.kill()
 		_tw = create_tween()
@@ -196,8 +197,7 @@ func _process(delta: float) -> void:
 			_cut = true
 			if _tw:
 				_tw.kill()
-			if not _cur.is_empty() and bool(_cur.fresh):
-				_queue.push_front(_cur)
+			_keep(1.0)
 			_tw = create_tween()
 			_tw.tween_property(_plate, "modulate:a", 0.0, 0.35)
 			_busy_until = _clock + 0.35
@@ -213,7 +213,17 @@ func _process(delta: float) -> void:
 	_show(b)
 
 
+## A first discovery cut short goes back in the queue to be shown again, unless it was up for `share` of its time already (one that
+## was fading out after its full time played twice).
+func _keep(share: float) -> void:
+	if not _cur.is_empty() and _cur_fresh and _clock < _cur_from + _cur_hold * share:
+		_queue.push_front(_cur)
+	_cur = {}
+
+
 var _cur_fresh := false
+var _cur_from := 0.0                   ## when it was put up, and how long it stands before it fades
+var _cur_hold := 0.0
 var _cur: Dictionary = {}              ## the banner on screen (kept to show again if a fight cuts it short)
 var _cut := false
 
@@ -273,6 +283,8 @@ func _show(b: Dictionary) -> void:
 	if kind == "event":
 		hold = 4.4
 	var fade_out := 1.2 if fresh else 0.5
+	_cur_from = _clock
+	_cur_hold = (0.7 if fresh else 0.3) + hold
 	_busy_until = _clock + (0.9 if fresh else 0.3) + hold + fade_out
 	if _tw:
 		_tw.kill()

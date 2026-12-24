@@ -80,6 +80,8 @@ var _rng := RandomNumberGenerator.new()
 var _hits: Array[int] = []          ## msec of each blow dealt or taken, last six seconds
 var _near_d := 999.0
 var _sense_t := 0.0
+var _acc := 0.0                        ## s since the last step of the fades
+var _act_n := 0                     ## sense ticks since the act was last read
 var _after_until := 0
 var _was_fight := false
 var _motif_t := 75.0
@@ -130,7 +132,9 @@ func _ready() -> void:
 		var at := hurt.global_position                # (around() is a superset: every awake foe anywhere, so each is measured)
 		if FoeIndex.around(get_tree(), at, 40.0).any(func(f: Node3D) -> bool: return f.global_position.distance_squared_to(at) < 1600.0):
 			_hit())
-	Events.boss_slain.connect(func(_id: String) -> void: silence(7.0))
+	Events.boss_slain.connect(func(_id: String) -> void:
+		silence(7.0)
+		_refresh_act.call_deferred())                  # the act turns as the great one falls (deferred: Travel notes the kill on the same signal)
 	Events.boss_engaged.connect(func(_b: Node, _t: String) -> void: _preload_next())
 	Events.hollowed.connect(func() -> void: silence(6.0))
 	_suites = Suites.new()
@@ -160,12 +164,11 @@ func _ensure_bus() -> void:
 	AudioServer.set_bus_mute(i, v <= 0.001)
 
 
-## Step every stem back for `sec` seconds (eased) and duck the Music bus under it.
-func silence(sec: float) -> void:
+## Step every stem back for `sec` seconds (eased) and duck the Music bus under it. Returns the duck (MixDirector.let_go).
+func silence(sec: float) -> Array:
 	silence_until = maxi(silence_until, Time.get_ticks_msec() + int(sec * 1000.0))
 	var md := get_tree().get_first_node_in_group(&"mix_director") as MixDirector if is_inside_tree() else null
-	if md != null:
-		md.duck_music(-14.0, sec, 1.2)
+	return md.duck_music(-14.0, sec, 1.2) if md != null else []
 
 
 func _hit() -> void:
@@ -180,6 +183,13 @@ func _hit() -> void:
 func cue(kind: String, secs: float) -> void:
 	cue_kind = kind
 	_cue_until = Time.get_ticks_msec() + int(secs * 1000.0)
+
+
+## A scene was skipped: its colour ends with it, and its silence (the one it asked to last until `quiet_until`; another's stands). Both ease back.
+func cue_over(quiet_until: int) -> void:
+	_cue_until = 0
+	if silence_until == quiet_until:
+		silence_until = 0
 
 
 func _refresh_act() -> void:
@@ -201,11 +211,16 @@ func _theme_playing() -> bool:
 
 
 func _process(dt: float) -> void:
+	_acc += dt
+	if _acc < 1.0 / 30.0:                       # (its fastest fade is a second long: thirty steps of it, not one for every frame)
+		return
+	dt = _acc
+	_acc = 0.0
 	var now := Time.get_ticks_msec()
 	_sense_t -= dt
 	if _sense_t <= 0.0:
 		_sense_t = TickPhase.next(_sense_t, 1.0)
-		_sense(now)
+		_sense()
 	while not _hits.is_empty() and now - _hits[0] > 6000:
 		_hits.pop_front()
 	var fight: bool = not _hits.is_empty() and now - int(_hits.back()) < 5000
@@ -341,7 +356,7 @@ func _level(id: String, k: float) -> void:
 
 
 ## The nearest awake hostile, and the act (after a fight or a boss the act may have turned).
-func _sense(now: int) -> void:
+func _sense() -> void:
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if pl == null:
 		return
@@ -355,7 +370,8 @@ func _sense(now: int) -> void:
 		best = minf(best, n3.global_position.distance_to(p))
 	_near_d = best
 	_wx_want = Vector3(_wx_max(STORMS), _wx_max(DREADS), _wx_max(WONDERS))
-	if now % 5000 < 600:
+	_act_n = (_act_n + 1) % 5
+	if _act_n == 0:                                    # every fifth tick, not a window of the wall clock: a tick keeps its phase, and four in ten never fell in it
 		_refresh_act()
 	var was := _use_suite
 	var suite_ready := _suites != null and bool(_suites.ready_for(SUITE_OF_ACT[act]))

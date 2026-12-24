@@ -1,7 +1,8 @@
 class_name HorseRace
 extends Node
-## The Hearthward horse race. Begun from the Race page of the stable panel (ui/horse_panel.gd) while mounted on a horse you
-## own, within sight of the Hearthward rail. Four courses (horse_race_data.gd), laid on the ground when the ritual starts; three
+## The Hearthward horse race. Begun from the Race page of the stable panel (ui/horse_panel.gd) at the Hearthward rail with a horse
+## of your own: the panel opens on foot ([E] in the saddle gets you down), so the horse you last rode is brought to you and you
+## mount as the ritual starts. Four courses (horse_race_data.gd), laid on the ground when the ritual starts; three
 ## rivals wake from where they were parked (horse_race_field.gd), line up beside you, and Fennick calls the start: a herald line,
 ## Ready, Hold, Now (a sound on each beat). Leaving the line before Now costs two seconds. Gates are passed in order (the next is a
 ## beacon on the compass and the dial, the one after a dimmer one); the last gate is the line again. Place, medal and a purse
@@ -29,6 +30,8 @@ const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const RaceVoice := preload("res://core/audio/race_voice.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Footing := preload("res://core/world/footing.gd")
+const Arrive := preload("res://core/world/mount/horse_arrive.gd")
 
 static var _live := false
 static var line_at := Vector3.INF          ## the start line while a race is on (the folk and Fennick come to watch), else INF
@@ -89,6 +92,8 @@ func _ready() -> void:
 	name = "HorseRace"
 	add_to_group(&"horse_race")
 	_live = false
+	line_at = Vector3.INF                      # (statics: a race left for the title kept its watchers waiting at the line next night)
+	cheer_until = 0
 	Events.hollowed.connect(func() -> void:
 		if _live:
 			_end("You fall, and the race goes on without you."))
@@ -139,27 +144,48 @@ func why_not() -> String:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	if p == null:
 		return "No one to ride."
-	var h := p.riding as Horse
-	if h == null or not h.owned():
-		return "Mount a horse of your own first, then come back to the rail."
+	if _ride(p) == null:
+		return "You have no horse of your own to race. The stables sell them."
 	if p.global_position.distance_to(rail.global_position) > 36.0:
 		return "Take the line at the Hearthward rail."
 	return ""
 
 
-## Begin the ritual for a course. "" on success, else why not.
+## The horse `p` would race: the one ridden, else the one last ridden (null when none of them is yours).
+func _ride(p: Player) -> Horse:
+	var h := p.riding as Horse
+	if h == null and _stables() != null:
+		h = (_stables().get("horses") as Dictionary).get(String(Horse.state().ride)) as Horse
+	return h if h != null and h.owned() else null
+
+
+## Begin the ritual for a course (on the next physics tick). "" when it may, else why not.
 func begin(id: String) -> String:
 	var why := why_not()
 	if why != "":
 		return why
 	if not Data.COURSES.has(id):
 		return "No such course."
+	Phys.at_tick(_begin.bind(id))      # the panel's button is pressed outside the physics window, and the gates and the places on the line are found by ray
+	return ""
+
+
+func _begin(id: String) -> void:
+	if why_not() != "":
+		return
 	var rail := _rail()
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
+	var h := _ride(p)
+	if p.riding == null and h.global_position.distance_to(p.global_position) > h.interact_reach():
+		if not h.land_beside(p):
+			Events.toast.emit("There is no room for your horse here. Step clear of the rail.")
+			return
+		p.teleport(h._foot_spot(p, -h.global_basis.x.normalized() * 1.1 * h._scale()))      # at its near side, as he would have walked round to it
 	_start = _line_for(p, rail)
 	var pts := _lay(id, _start)
 	if pts.size() < 3:
-		return "The ground will not make that course from here tonight."
+		Events.toast.emit("The ground will not make that course from here tonight.")
+		return
 	_course = id
 	_pts = pts
 	var ring: Array[Vector3] = [_start]
@@ -175,8 +201,10 @@ func begin(id: String) -> String:
 	_count = 0.0
 	_after = 0.0
 	_results.clear()
-	_mount = p.riding
-	_line_at = p.global_position
+	if p.riding == null:
+		h.mount(p)
+	_mount = h
+	_line_at = h.global_position
 	_phase = "line"
 	_live = true
 	_line_up(p)
@@ -185,7 +213,6 @@ func begin(id: String) -> String:
 	Events.toast.emit("%s. %s" % [String(Data.COURSES[id].name), String(Data.HERALD[randi() % Data.HERALD.size()])])
 	RaceVoice.begin(self)                                   # the start bell and the green's murmur
 	set_process(true)
-	return ""
 
 
 ## The start line: where the player stands, nudged onto the rail's side of the yard.
@@ -196,12 +223,13 @@ func _line_for(p: Player, rail: Node3D) -> Vector3:
 	return at
 
 
+## The land at `at`, whatever stands on it (from the top of a roof a gate could not be reached by any rider), else null.
 func _ground(at: Vector3) -> Variant:
 	var sp := Phys.space(self)
 	if sp == null:
 		return null
-	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, at.y + 60.0, at.z), Vector3(at.x, at.y - 80.0, at.z), Layers.WORLD))
-	return hit.position if not hit.is_empty() else null
+	var y := Footing.terrain_y(sp, at.x, at.z, NAN)
+	return Vector3(at.x, y, at.z) if not is_nan(y) else null
 
 
 ## The gates of a course from the line: an ellipse laid on the ground, each point kept on dry ground no more than 22 m above or
@@ -239,7 +267,7 @@ func _lay(id: String, s: Vector3) -> Array[Vector3]:
 
 
 ## Wake the rivals and line them up beside the player, facing the first gate.
-func _line_up(_p: Player) -> void:
+func _line_up(p: Player) -> void:
 	var st := _stables()
 	_rh.clear()
 	_rs.clear()
@@ -259,14 +287,33 @@ func _line_up(_p: Player) -> void:
 	var pool_h := range(Data.MOUNTS.size())
 	pool_h.shuffle()
 	var pace := float(Data.COURSES[_course].pace)
+	var skip: Array[RID] = [p.get_rid()]
+	var own := _mount.get_node_or_null("HorseBody") as CollisionObject3D
+	if own != null:
+		skip.append(own.get_rid())
+	var used: Array[Vector3] = [_mount.global_position]
 	for i in _rh.size():
-		var at := _start + side * (4.0 + 3.6 * float(i)) * (1.0 if i % 2 == 0 else -1.0) + back * 1.5
-		var g: Variant = _ground(at)
-		Field.wake(_rh[i], g as Vector3 if g != null else at, yaw)
+		used.append(_place(_rh[i], side, back, used, skip))
+		Field.wake(_rh[i], used[i + 1], yaw)
 		_rs.append(Rival.start(_rh[i], pace * float(Data.FIELD[i])))
 		var pool: Array = pool_f if String(_rh[i].get_meta(&"rider_sex", "m")) == "f" else pool_m     # the name fits the rider in the saddle
 		_names.append("%s on %s" % [String(pool.pop_back()), String(Data.MOUNTS[pool_h[i]])])
 	_stop_rivals(true)
+
+
+## Where a rival stands: abreast of the wanderer, else in the rows behind, the first place clear of the horses set down already
+## where it fits with open ground between it and the line (a house stands behind the rail).
+func _place(h: Node3D, side: Vector3, back: Vector3, used: Array[Vector3], skip: Array[RID]) -> Vector3:
+	for row in 5:
+		for k: float in [1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 0.0]:
+			var at := _start + side * k * 3.6 + back * (1.5 + 4.0 * float(row))
+			if used.any(func(u: Vector3) -> bool: return Vector2(u.x - at.x, u.z - at.z).length() < 2.8):
+				continue
+			var g := Arrive.fits(h, at, _start, -back, (h as Horse)._scale(), skip)
+			if g != Vector3.INF:
+				return g
+	var land: Variant = _ground(_start + back * 4.0 * float(used.size()))
+	return land as Vector3 if land != null else _start
 
 
 func _stop_rivals(stand: bool) -> void:

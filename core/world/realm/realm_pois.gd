@@ -46,6 +46,7 @@ const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 ## Tree-free round kept round a place so it reads from afar and its top has a view (RealmFlora).
 const RealmFloraWater := -0.9          ## RealmFlora.WATER_Y: the fen's pools
 const VISTA := {"belfry": 13.0, "spire": 36.0}
@@ -153,6 +154,11 @@ static func reserve(root: Node) -> void:
 		var yaw := _yaw_for(id, q)
 		spots[id] = {"at": Vector3(q.x, lo, q.y), "yaw": yaw, "rect": rect}
 		WorldLanes.register_site("poi_" + id, rect, lo + 0.05, lo)
+		if id == "almonry":
+			# the turned yard's front corner stands past the plot: claim the wall's line (60 m up, so nothing is cut for it)
+			var fb := Basis(Vector3.UP, yaw)
+			var mid := Vector3(q.x, 60.0, q.y)
+			WorldLanes.register_flight("poi_side_almonry", mid + fb * Vector3(-7.5, 0.0, 7.3), mid + fb * Vector3(7.5, 0.0, 7.3), 0.6)
 		if VISTA.has(id):
 			Flora.tree_clear.append([q, float(VISTA[id])])
 	if spots.has("belfry"):
@@ -350,6 +356,8 @@ static func _miniboss(host: Node3D, id: String, at: Vector3, radius: float, regi
 static func _open_floor(space: PhysicsDirectSpaceState3D, xf: Transform3D, offsets: Array, r: float) -> Vector3:
 	var best := Vector3.INF
 	var best_s := -INF
+	var bosses: Dictionary = (load("res://core/world/realm/realm_bosses.gd") as GDScript).get_script_constant_map()     # (no preload: a cycle)
+	var fires: Array = (bosses.BRAZIERS as Dictionary).values() + (bosses.R34_FIRES as Dictionary).values()
 	for off: Vector3 in offsets:
 		var c: Vector3 = xf * off
 		c.y = RealmLayout.ground(space, c.x, c.z)
@@ -367,6 +375,10 @@ static func _open_floor(space: PhysicsDirectSpaceState3D, xf: Transform3D, offse
 		if not RealmLayout.BOUNDS.grow(-8.0).has_point(Vector2(c.x, c.z)):
 			bad += 20
 		var sc := minf(near, 30.0) - float(bad) * 6.0
+		# a guardian does not rise in a light: off every fire by the widest a tended hearth throws (19.5 m: the Sexton of the Fen
+		# lay 15.9 m from the Barrow Field's fire: once the hearth had grown it could not rise)
+		if fires.any(func(f: Array) -> bool: return (f[0] as Vector2).distance_to(Vector2(c.x, c.z)) < 19.5):
+			sc -= 30.0
 		if sc > best_s:
 			best_s = sc
 			best = c
@@ -515,9 +527,32 @@ static func _ring_plants(items: Dictionary, space: PhysicsDirectSpaceState3D, rn
 			continue                                       # on the ground; moss on a flat top too, not a flight's ramp (it floated over the treads: tour, 83)
 		var id: String = ids[rng.randi() % ids.size()]
 		var s := rng.randf_range(0.8, 1.25)
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		if kind == "moss" and not String((hit.collider as Node).name).begins_with("Terrain"):
+			s *= _mat_fit(space, id, hit.position as Vector3, b.scaled(Vector3(s, s, s)))
+			if s == 0.0:
+				continue
 		if not items.has(id):
 			items[id] = []
-		(items[id] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), hit.position as Vector3))
+		(items[id] as Array).append(Transform3D(b.scaled(Vector3(s, s, s)), hit.position as Vector3))
+
+
+## How much of its size the moss mat `id` keeps on the built top at `at`: a mat is a flat card 2-3 m wide, and on a block or a wall top
+## most of it stood out over nothing. The largest share whose four corners lie on that same top, 0 when even a third does not.
+static func _mat_fit(space: PhysicsDirectSpaceState3D, id: String, at: Vector3, b: Basis) -> float:
+	var d: Dictionary = TreeGen.kind(id)
+	var box := ((d.cards if d.cards != null else d.solid) as Mesh).get_aabb()
+	for f: float in [1.0, 0.7, 0.5, 0.35]:
+		var lies := true
+		for c: Vector2 in [Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.position.z), Vector2(box.position.x, box.end.z), Vector2(box.end.x, box.end.z)]:
+			var q := at + b * Vector3(c.x, 0.0, c.y) * f * 0.85          # (0.85: the leaves' edge is ragged, its corners are bare)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 0.3, q + Vector3.DOWN * 0.05, Layers.WORLD))
+			if hit.is_empty() or absf((hit.position as Vector3).y - at.y) > 0.05:
+				lies = false
+				break
+		if lies:
+			return f
+	return 0.0
 
 
 static func _light(host: Node3D, at: Vector3, col: Color, e: float, r: float) -> OmniLight3D:
@@ -538,9 +573,43 @@ static func _light(host: Node3D, at: Vector3, col: Color, e: float, r: float) ->
 	return l
 
 
+## A small lantern on its iron arm (lamp_hang.glb) and the light it gives: `at` is the arm's root on a beam or a wall, `out` the way
+## the arm points. For a place's own cold light, which hung in the air with nothing to give it.
+static func _lamp(host: Node3D, at: Vector3, out: Vector3, col: Color, e: float, r: float) -> OmniLight3D:
+	var xf := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at)
+	var d: Dictionary = Lamp._kit("lamp_hang.glb")
+	var pane := StandardMaterial3D.new()
+	pane.albedo_color = col * 0.5
+	pane.emission_enabled = true
+	pane.emission = col
+	pane.emission_energy_multiplier = 0.9            # (under the glow's threshold: a pale pane, no bloom)
+	var parts: Array = [[d.get("glass"), pane]]
+	for p: Dictionary in d.get("parts", []):
+		parts.append([p.mesh, WestKit.prop_mat(String(p.set))])
+	for p: Array in parts:
+		if p[0] == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "PoiLamp"
+		mi.mesh = p[0]
+		mi.material_override = p[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 60.0
+		mi.visibility_range_end_margin = 6.0
+		host.add_child(mi)
+		mi.global_transform = xf
+	return _light(host, xf * (d.get("flame_pt", Vector3.ZERO) as Vector3), col, e, r)
+
+
 ## A bell (lathe), for the belfry.
 static func _bell_mesh() -> ArrayMesh:
 	return BellMesh.mesh()
+
+
+## A hung bell's collision in kit `k`: two crossed boxes in its skirt (`xf`: the frame of its mouth, `s` its scale), so it is walked round.
+static func _bell_body(k: OssKit, xf: Transform3D, s: float) -> void:
+	for a: float in [0.0, PI * 0.25]:
+		k.collider(xf * Vector3(0.0, 0.62 * s, 0.0), Vector3(1.05, 1.24, 1.05) * s, xf.basis * Basis(Vector3.UP, a))
 
 
 # --- the Drowned Belfry ------------------------------------------------------------------------
@@ -548,6 +617,7 @@ static func _bell_mesh() -> ArrayMesh:
 const BELFRY_W := 4.6
 const BELFRY_FLOOR := 9.0               ## the bell stage, above the fen
 const BELFRY_TOP := 12.4
+const BELL_S := 0.7
 
 static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
@@ -593,7 +663,10 @@ static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionar
 	k.box("stone", at.call(Vector3(0, BELFRY_FLOOR + 0.35, -(w - 0.4) * 0.5)), Vector3(w - 2.0 * pier, 0.7, 0.4), b, true, 0.9)
 	# the bell beam and the bell, cracked, hanging still
 	k.box("wood", at.call(Vector3(0, BELFRY_TOP - 1.25, 0)), Vector3(w - 0.4, 0.32, 0.36), b, true, 0.85)
-	k.append_mesh("iron", _bell_mesh(), Transform3D(b * Basis(Vector3.RIGHT, 0.08), at.call(Vector3(0.0, BELFRY_TOP - 1.42 - 1.25, -0.2))))
+	# (0.7 of the mesh's size, on the beam's own line: at full size it filled the middle of the stage, 0.37 m from the chest)
+	var bell := Transform3D(b, at.call(Vector3(0.0, BELFRY_TOP - 1.42 - 1.25 * BELL_S, 0.0)))
+	k.append_mesh("iron", _bell_mesh(), Transform3D(bell.basis * Basis(Vector3.RIGHT, 0.08) * Basis.from_scale(Vector3.ONE * BELL_S), bell.origin))
+	_bell_body(k, bell, BELL_S)
 	# fallen pieces of the broken pier and cornice on the stage floor and in the fen
 	k.box("stone", at.call(Vector3(1.1, BELFRY_FLOOR + 0.22, 1.2)), Vector3(0.9, 0.44, 0.7), b * Basis(Vector3.UP, 0.5), true, 0.85)
 	# the climb: rubble of the nave that once leaned on this face, then the old roof corbel ledge,
@@ -611,6 +684,9 @@ static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionar
 		k.box("stone", at.call(Vector3(sx, top + 0.05, face + depth * 0.5)), Vector3(sz.x + 0.1, 0.12, depth + 0.08), b, false, 0.96)
 		route.append(at.call(Vector3(sx, top, face + depth * 0.5)))
 	route.append(at.call(Vector3(-0.35, BELFRY_FLOOR, face - 0.9)))       # over the sill-less lip onto the stage
+	# the plaque, on the first block's front where the causeway comes in (on the tower's face the climb's own blocks walled it up)
+	var plaque := Vector3(4.25, 1.05, face + 1.15)
+	k.box("stone", at.call(plaque), Vector3(0.8, 0.5, 0.1), b, false, 0.62)
 	# rubble and drowned grave-slabs round the foot
 	for i in 7:
 		var a := rng.randf() * TAU
@@ -633,15 +709,15 @@ static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionar
 	host.set_meta("approach", at.call(Vector3(4.25, 0.0, face + 3.0)))
 	var stage: Vector3 = at.call(Vector3(-0.35, BELFRY_FLOOR, 1.3))
 	_chest(host, "belfry_bell", at.call(Vector3(0.0, BELFRY_FLOOR, -1.55)), float(s.yaw))
-	_lore(host, "poi_belfry", at.call(Vector3(0.9, 1.3, face + 0.05)))
+	_lore(host, "poi_belfry", at.call(plaque + Vector3(0.0, 0.0, 0.08)))
 	_lore(host, "poi_belfry_top", at.call(Vector3(0, BELFRY_TOP - 1.25, 0.2)))
 	_grapple(host, at.call(Vector3(0, BELFRY_TOP - 1.05, 0)), stage)
 	_perch(host, at.call(Vector3(0.0, BELFRY_FLOOR, face - 0.3)), b.z, BELFRY_FLOOR - o.y)
 	# the fighting floor: the open fen behind the tower
-	var mb := _open_floor(space, xf, [Vector3(0, 0, -11.0), Vector3(-11.0, 0, -2.0), Vector3(11.0, 0, -2.0), Vector3(-9.0, 0, 8.0), Vector3(9.0, 0, 9.0)], 7.0)
+	var mb := _open_floor(space, xf, [Vector3(0, 0, -11.0), Vector3(-11.0, 0, -2.0), Vector3(11.0, 0, -2.0), Vector3(9.0, 0, 9.0)], 7.0)      # (not at -9, 8: the bell's tongue lies there, quest_chains_verbs.gd)
 	_miniboss(host, "belfry_fen", mb, 7.0, "fen", "sexton")
-	# a pale lamp left in the bell stage: the tower reads from east_way at night
-	_light(host, stage + Vector3.UP * 1.4, Color(0.75, 0.85, 1.0), 0.9, 7.0)
+	# a pale lamp left in the bell stage, hung from the bell beam: the tower reads from east_way at night
+	_lamp(host, at.call(Vector3(-1.0, BELFRY_TOP - 1.2, 0.18)), b.z, Color(0.75, 0.85, 1.0), 0.9, 7.0)
 	# reeds and moss round its knees
 	var items := {}
 	var avoid := func(q: Vector2) -> bool:
@@ -713,13 +789,13 @@ static func _charcoal(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 		var p: Vector3 = at.call(q)
 		clamps.append(p)
 		_rock(host, p, Vector3(3.4, 1.3, 3.0), "ash", 11 + i, rng.randf() * TAU, true, 110.0)
-		var smoke := Vfx.emitter(Color(0.32, 0.3, 0.3), {"count": 10, "life": 4.5, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.15, "radius": 0.8, "additive": false, "damping": 0.2})
+		var smoke := Vfx.emitter(Color(0.32, 0.3, 0.3), {"count": 10, "life": 4.5, "speed": Vector2(0.45, 0.8), "size": 0.9, "gravity": 0.15, "radius": 0.8, "additive": false, "damping": 0.05})
 		host.add_child(smoke)
 		smoke.global_position = p + Vector3.UP * 1.0
 		smoke.emitting = true
 		_updraft(host, p + Vector3.UP * 0.6, 2.2, 14.0, 5.5)          # the clamp's heat lifts a spread robe
 	_light(host, (clamps[0] + clamps[1] + clamps[2]) / 3.0 + Vector3.UP * 0.8, Color(1.0, 0.45, 0.2), 1.1, 9.0)
-	# the burners' lean-to on the near side: two forked posts, a ridge pole, a slope of slabs
+	# the burners' lean-to on the near side: two forked posts, a ridge pole, a slope of slabs from the pole down to the ground behind
 	var lt := Vector3(-4.6, 0, 3.4)
 	var ly: float = (at.call(lt) as Vector3).y
 	var lb := b * Basis(Vector3.UP, 0.5)
@@ -729,13 +805,15 @@ static func _charcoal(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 	k.box("wood", lp.call(Vector3(0, 2.25, 0.6)), Vector3(3.8, 0.18, 0.18), lb, false, 0.8)
 	for j in 6:
 		var x := -1.65 + 0.66 * float(j)
-		k.box("wood", lp.call(Vector3(x, 1.2, -0.4)), Vector3(0.6, 0.08, 2.5), lb * Basis(Vector3.RIGHT, 0.85 + rng.randf_range(-0.05, 0.05)), false, rng.randf_range(0.6, 0.85))
+		var tilt := 0.85 + rng.randf_range(-0.05, 0.05)
+		var up := Vector3(0.0, sin(tilt), cos(tilt))                  # up the slab: its head lies on the pole, 0.15 m past it
+		k.box("wood", lp.call(Vector3(x, 2.4, 0.6) - up * (3.45 * 0.5 - 0.15)), Vector3(0.6, 0.08, 3.45), lb * Basis(Vector3.RIGHT, -tilt), true, rng.randf_range(0.6, 0.85))
 	k.box("wood", lp.call(Vector3(0, 0.15, 0.1)), Vector3(2.6, 0.3, 1.0), lb, true, 0.65)          # a sleeping bench of split logs
 	# the woodpile and an axe in a stump
 	for row in 3:
 		for j in 4 - row:
 			var v := Vector3(4.6 + 0.0, 0.18 + 0.32 * float(row), 3.6 + (float(j) - (3.0 - row) * 0.5) * 0.34)
-			k.box("wood", at.call(v), Vector3(1.8, 0.3, 0.3), b * Basis(Vector3.UP, rng.randf_range(-0.05, 0.05)), row == 0, rng.randf_range(0.7, 0.9))
+			k.box("wood", at.call(v), Vector3(1.8, 0.3, 0.3), b * Basis(Vector3.UP, rng.randf_range(-0.05, 0.05)), true, rng.randf_range(0.7, 0.9))
 	var stump: Vector3 = at.call(Vector3(2.2, 0.0, 5.4))
 	var sd: Dictionary = TreeGen.kind("stump_0")
 	if sd.solid != null:
@@ -748,8 +826,8 @@ static func _charcoal(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 	k.box("wood", post + b * Vector3(0, 1.55, 0.1), Vector3(0.8, 0.5, 0.05), b, false, 0.9)
 	k.commit(host, "CharcoalBody")
 	_lore(host, "poi_charcoal", post + b * Vector3(0, 1.55, 0.14))
-	var chest_at: Vector3 = lp.call(Vector3(0.9, 0.0, -0.1))
-	_chest(host, "charcoal_box", chest_at, float(s.yaw) + 0.5 + PI)
+	var chest_at: Vector3 = lp.call(Vector3(0.78, 0.3, 0.1))          # on the end of the bench, its front to the open side
+	_chest(host, "charcoal_box", chest_at, float(s.yaw) + 0.5)
 	# the fighting floor: the clearing between the lean-to and the clamps
 	_miniboss(host, "charcoal_clearing", at.call(Vector3(0, 0, 0.4)), 5.6, "thornwood", "brood_mother")
 	# bracken and brambles ring the clearing, ash and litter on its floor
@@ -933,7 +1011,11 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		for j in 3:
 			var q := p0.lerp(p1, (float(j) + 0.5) / 3.0)
 			var qy := lerpf(y0, y1, (float(j) + 0.5) / 3.0) - 0.9
-			if qy > 0.6:
+			if i == 1 and j == 2:
+				# the broken flight's head slab: a corbel under it, built into the wall
+				var side := dir.cross(Vector3.UP)
+				k.box("stone", at.call(q - side * 0.2 + Vector3(0, y1 - 0.83, 0)), side.abs() * 0.4 + Vector3(0.55, 0.5, 0.55), b, false, 0.8)
+			elif qy > 0.6 and not (i == 1 and j == 1) and not (i == 3 and j == 2):      # (none in the two gaps: nothing over them to carry)
 				k.box("stone", at.call(q + Vector3(0, qy, 0)), Vector3(0.55, 0.5, 0.55), b, false, 0.8)
 		# the landing at the far corner
 		var ly: float = y1
@@ -980,7 +1062,7 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 	host.set_meta("walk", walk)
 	host.set_meta("approach", at.call(C[0] + Vector3(0, 0, 2.2)))
 	var roof := Vector3(0.8, SPIRE_TOP, 0.8)
-	_chest(host, "spire_cage", at.call(Vector3(1.4, SPIRE_TOP, -1.6)), float(s.yaw) + PI)
+	_chest(host, "spire_cage", at.call(Vector3(1.4, SPIRE_TOP, -1.6)), float(s.yaw))
 	_lore(host, "poi_watch", at.call(C[0] + Vector3(0.9, 1.3, 0.0) + Vector3(0, 0, -STAIR_W * 0.5 - 0.02)))
 	_lore(host, "poi_watch_log", at.call(cage + Vector3(1.0, 0.9, 0.8)))
 	_grapple(host, at.call(Vector3(-h + 0.2, SPIRE_TOP + ph, h - 0.2)), at.call(roof))

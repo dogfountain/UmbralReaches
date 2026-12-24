@@ -41,7 +41,7 @@ Four project shader globals, written by `weather_wind.gd` **every frame, eased**
 |---|---|
 | `wind_dir` (vec2) | wind direction on the ground, unit length |
 | `wind_strength` (float) | 0 calm to 1 gale (a clear night is 0.2) |
-| `wind_gust` (vec2) | x: how far the gust field has travelled (m), INTEGRATED each frame from the eased speed, so waves never jump; y: speed m/s. Phase = `dot(pos, wind_dir) - wind_gust.x` |
+| `wind_gust` (vec2) | x: how far the gust field has travelled (m), INTEGRATED each frame from the eased speed, and holding still at the camera as the wind veers, so waves never jump or run backwards: phase = `dot(pos, wind_dir) - wind_gust.x` (`wx_clock`). y: the same travel without the veer, the clock of what swings in its own place (`wx_swing`) |
 | `wind_turbulence` (float) | 0..1: leaves flutter harder, gusts lose order |
 | `wx_shear` (float) | a wind shear: a hard crest running down the wind that flattens the field as it passes |
 
@@ -68,7 +68,7 @@ out, then its slot rests 20-75 s: calm and a clear starry night come back betwee
 | 3 | Wind shear and gale | air, 8, roams (9 m/s) | shear crests flatten the field, trees lean, flying leaves and dust | gale howl | none | glide pushed 5 m/s along the wind, speed x0.96 |
 | 4 | Ash storm | air, 6, rift / foundry / orchard | falling ash, brown veil, orange-lit deck | ash roar | orange ember key | sight x0.55, glide push 2.5 |
 | 5 | Fire sky | sky, 5, rift / foundry | burning horizon, deck lit from below, embers rising, orange wash | fire roar | strong orange key from below | fires x1.15 (the fire feeds the fires) |
-| 6 | Ember hail | air, 4, rift / foundry / orchard | bright embers falling, ash, fire sky | fire, hail | orange | open-air stones: 3 wounds every ~2.4 s while exposed; a roof ends it |
+| 6 | Ember hail | air, 4, rift / foundry / orchard | bright embers falling, ash, fire sky | fire, hail | orange | open-air stones: 3 wounds every ~4.8 s while exposed, none past 60 % of his wounds (hail too); a roof ends it |
 | 7 | Blizzard | air, 6, crags / anchorholds / plinth / quarry / summit | whiteout flakes, frost creeping in from the screen edge, fog to metres | blizzard howl | pale blue | sight x0.45, speed x0.86, push 3, fires x0.85 |
 | 8 | Freezing sleet and frost | air, 6, crags / moor / holds / sorrow | sleet streaks, ice glaze (the frost global), frost at the lens | hail ticks | cold | speed x0.93, fires x0.85 |
 | 9 | Hailstorm | air, 6, roams | green-grey storm, hail stones, some lightning | hail clatter | sickly green | 2 wounds every ~3 s in the open; cover ends it |
@@ -77,11 +77,11 @@ out, then its slot rests 20-75 s: calm and a clear starry night come back betwee
 | 12 | Blood moon | sky, 3, global, mid-night | red sky and land wash, vignette | slow heartbeat | red key | foes stirred: sight x1.4 (they notice from further), Breath regen x0.9 |
 | 13 | Aurora storm | sky, 4, global | curtains of green and violet over the north, motes rising | shimmering chords | green key | Breath regen x1.35 |
 | 14 | Void storm | sky, 3, summit / rift / henge | violet veins crawl over the sky, gravity-defying motes, violet lightning | low detuned drone | violet key | fires x0.85, sight x0.8, speed x1.04 |
-| 15 | Starfall | sky, 5, global | falling-star streaks (36/min), craters glowing on the ground | soft shimmer | pale | none: a wonder, and the glowing craters are landmarks |
+| 15 | Starfall | sky, 5, global | falling-star streaks (96/min, up to six at once), craters glowing on the ground | soft shimmer | pale | none: a wonder, and the glowing craters are landmarks |
 | 16 | Bone-grey ghost mist | ground, 5, ossuary / necropolis / barrows / chapel | huge pale wraith shapes drifting, sallow fog | whispers | sickly teal | sight x0.5 |
 | 17 | Will-o'-wisp swarm | ground, 5, fen / mere / barrows / stillwater | hundreds of green lights roaming | chimes | green | sight x0.9 |
-| 18 | Tornado | air, 3, stillwater / moor / pans / downs | a nested spiralling funnel in the sky layer, debris, shear and gale | low roar and whine | storm | pulls a wanderer within 0.8 r (up to 7 m/s, sprint outruns it), sight x0.6 |
-| 19 | Dry lightning | air, 6, moor / downs / road / holds / saltmarket | dust-gold sky, lightning with no rain | rumble | gold | strikes scorch and start grass fires: 22-34 s, within 2.4 m wounds 4 per 1.1 s |
+| 18 | Tornado | air, 3, stillwater / moor / pans / downs | a nested spiralling funnel in the sky layer, debris, shear and gale | low roar and whine | storm | drags his footing toward and round its foot (WxState.drag: 5 m/s within 12 m, none past 60 m or indoors; a sprint beats it), sight x0.6 |
+| 19 | Dry lightning | air, 6, moor / downs / road / holds / saltmarket | dust-gold sky, lightning with no rain | rumble | gold | strikes scorch and start grass fires on open ground (CoverSim.wild): 22-34 s, their ring of flames wounds 4 per 1.1 s |
 | 20 | Eclipse storm | sky, 2, global | black deck with a copper edge, void veins, copper-violet lightning, ember rain | rumble, void | dim copper | the moon's light x0.55, sight x0.7, fires x1.1 |
 | 21 | Volcanic tremors | ground, 4, rift / foundry / quarry / well | rock dust rising, falling rock, camera shake | deep rumble and crumble | ember | a rock lands near him: dust marks the spot 1.1 s before, hurts within 2.5 m |
 | 22 | Locust swarm | ground, 4, orchard / downs / road / saltmarket | a dark living cloud round you | buzzing | sallow | sight x0.7, fires x0.9, Breath regen x0.85 |
@@ -158,7 +158,7 @@ Separate from the lighting budget, only while an intense weather holds the camer
 | wisps / figures | 5 / 2 | 8 / 4 | 11 / 5 |
 
 Everything is pooled and built once; the shaders and pipelines are drawn once behind the loading cover (`Weather.warm`): the four pools, the air, the body,
-the sky, both lens rects, the funnel and its debris, the wisps, a figure, the tremor dust, a bolt in both layers, a meteor, a scorch, the flash light, and every
+the sky, both lens rects, the funnel and its debris, the wisps, a figure, the tremor dust, a bolt in both layers, a meteor, the flash light, and every
 impact burst at each of its three sizes.
 
 ## Debugging and what to capture

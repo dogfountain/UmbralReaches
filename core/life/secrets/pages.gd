@@ -126,7 +126,7 @@ const TEXTS := {
 		"text": "RING. One pull, and let go. The slabs come up on their own. Under it, in a miller's hand: the river does not mind. It was never the river's lamp."},
 	# --- the east marches ---
 	"sc_boat_lamp": {"title": "Scratched on a rafter", "kind": "carved beam",
-		"text": "When the lamp went dark the boats stopped coming in. We left ours here, roof-deep, tied to the posts, so the lake would remember where the shore was. Oil in the loft. Take it. Carry it up."},
+		"text": "When the lamp went dark the boats stopped coming in. We left ours here, eaves-deep, tied to the posts, so the lake would remember where the shore was. Oil in the chest. Take it. Carry it up."},
 	"sc_boat_log": {"title": "The boat-keeper's tin", "kind": "letter",
 		"text": "Forty-one nights I rowed out to see the Spire's flame from the water. It always looked nearer than it was. That is the lamp's whole art."},
 	"sc_vault_slate": {"title": "The brine-clerk's slate", "kind": "slate",
@@ -183,7 +183,7 @@ const REWARDS := {
 const VERB_GATE := {
 	"corvin_sluice": ["tether", "Corvin's lamp-box hangs off the lamp-post's arm, out over the water. A thrown chain could fetch it."],
 	"well_listener": ["peal", "The listener's box is shut with a bell-founder's lock. It opens to a struck note."],
-	"boathouse": ["knives", "The oil-chest is lashed under the sunk deck with wet rope. Something must cut it free."],
+	"boathouse": ["knives", "The oil-chest is lashed to the sunk boards with wet rope. Something must cut it free."],
 }
 
 

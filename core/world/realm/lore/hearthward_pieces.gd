@@ -111,10 +111,13 @@ func forge(c: Vector2) -> void:
 	var p: OssKit = L.p
 	var r := Rect2(c - Vector2(4.5, 3.4), Vector2(9.0, 6.8))
 	var gr: Vector2 = L.g_range(r)
-	var fy := gr.y + 0.1
-	L.site("hw_forge", r, fy, fy - 0.25)
+	# (24 Dec, the clipping pass: the flags of its floor lie 0.13 over `fy` and had no solid, so whoever stood in the forge stood 0.38 m
+	# deep in them on the cut land. The floor is solid, and the whole forge 0.2 lower: one step up from the road, in a walker's reach)
+	var fy := gr.y - 0.1
+	L.site("hw_forge", r, fy, fy - 0.05)
 	var o := Vector3(c.x, fy, c.y)
 	var cols: Array = [
+		[Vector3(0, -0.12, 0), Vector3(8.5, 0.5, 6.4)],
 		[Vector3(0, 2.5, 2.85), Vector3(8.0, 4.8, 0.62)],
 		[Vector3(-3.85, 0.85, 1.07), Vector3(0.52, 1.7, 2.95)], [Vector3(3.85, 0.85, 1.07), Vector3(0.52, 1.7, 2.95)],
 		[Vector3(-3.85, 1.7, -2.75), Vector3(0.34, 3.4, 0.34)], [Vector3(-1.3, 1.7, -2.75), Vector3(0.34, 3.4, 0.34)],

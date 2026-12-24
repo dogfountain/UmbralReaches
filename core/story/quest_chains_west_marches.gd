@@ -50,7 +50,7 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-310.0, -74.3), "kind": "mark", "name": "the sluice key", "verb": "Take",
+	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-313.8, -66.5), "by": "r37w_shrine", "off": Vector2(-2.3, -1.0), "kind": "key", "name": "the sluice key", "verb": "Take",
 		"say": "An iron key as long as a forearm, wedged between two stones of the shrine's plinth. OSK, scratched on the bow. The river has worn it smooth and left it exactly where a miller would look."},
 	"wf_signal_lamp": {"quest": "wf_watch", "step": 0, "near": Vector2(-326.0, 87.5), "kind": "lantern_lit", "name": "a signal lamp", "verb": "Take",
 		"say": "A hooded lamp on the Watch's rack, filled and lit, the flame leaning south as though it knew. Cassel's mark on the hood. Go."},
@@ -58,6 +58,6 @@ const PICKUPS := {
 		"say": "Cut in the thumb's side, in the Order's square hand, backwards: THE FIRST EDICT. LET NONE LOOK DOWN. You take it on a leaf of bark with the heel of a coal. It comes up black and perfect."},
 	"wf_rub_shoulder": {"quest": "wf_crown", "step": 0, "near": Vector2(-286.3, 231.5), "kind": "page", "name": "an edict, on the shoulder", "verb": "Rub",
 		"say": "Along the collar of the stone cope, the Second: LET NONE SPEAK BUT THROUGH ME. The mason ran out of room and the last word is carved on the fold below, where nobody would read it."},
-	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-294.1, 210.4), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
+	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-289.3, 216.4), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
 		"say": "Cut small along the jaw's rim, almost under the moss: THE THIRD. HOLD THE NOTE. There is a child's thumbprint in the wet stone at the end of the line, a long time dry."},
 }

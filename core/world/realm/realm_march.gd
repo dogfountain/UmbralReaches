@@ -11,11 +11,14 @@ extends RefCounted
 ## (map audit, 18 Nov: the west line bent out past the Rooted Holds and west_track between z -40 and 52 -- the arenas'
 ## 1.6x growth had moved both onto the wall's old line (-163..-155), so the track ran inside the curtain for ~80 m and the
 ## Holds' hall, houses, camp and fire stood in or against it; it now runs 9-10 m east of weir_track)
-const WALL_WEST := [Vector2(-220.5, -180.5), Vector2(-228.5, -158.5), Vector2(-258.0, -115.5), Vector2(-262.5, -76.5), Vector2(-268.5, -37.5),
+## (the east line's bend stood at (237, 49.5), half way down a hill's side: 7 m of fall under the tower a bend gets, and the bank up
+## to its door's arch; it bends at the hill's foot, z 58.5, now)
+## (both lines run north until they die into the Crowns' rock: they stopped as a cut face in open grass)
+const WALL_WEST := [Vector2(-214.0, -206.0), Vector2(-220.5, -180.5), Vector2(-228.5, -158.5), Vector2(-258.0, -115.5), Vector2(-262.5, -76.5), Vector2(-268.5, -37.5),
 	Vector2(-267.0, -1.5), Vector2(-259.5, 31.5), Vector2(-232.5, 61.5), Vector2(-232.5, 106.5), Vector2(-228.0, 139.5), Vector2(-261.0, 185.5),
 	Vector2(-265.0, 207.5), Vector2(-235.5, 241.5), Vector2(-247.5, 277.5), Vector2(-244.5, 304.5), Vector2(-237.0, 328.5), Vector2(-234.0, 346.5)]
-const WALL_EAST := [Vector2(235.5, -184.5), Vector2(244.5, -154.5), Vector2(256.5, -121.5), Vector2(240.0, -85.5), Vector2(238.5, -49.5),
-	Vector2(244.5, -4.5), Vector2(249.0, 28.5), Vector2(237.0, 49.5), Vector2(232.5, 67.5), Vector2(232.5, 109.5), Vector2(228.0, 142.5),
+const WALL_EAST := [Vector2(248.0, -212.0), Vector2(235.5, -184.5), Vector2(244.5, -154.5), Vector2(256.5, -121.5), Vector2(240.0, -85.5), Vector2(238.5, -49.5),
+	Vector2(244.5, -4.5), Vector2(249.0, 28.5), Vector2(232.5, 58.5), Vector2(232.5, 109.5), Vector2(228.0, 142.5),
 	Vector2(237.0, 175.5), Vector2(229.5, 208.5), Vector2(243.0, 241.5), Vector2(249.0, 277.5), Vector2(249.0, 304.5), Vector2(240.0, 328.5), Vector2(235.5, 346.5)]
 ## Short spurs: the wall runs out from its line to a tower on a knoll (the land lifts under the tip).
 ## (map audit: the west spur stood across the Holds' fire and kin-caller ground (its wall ran through (-167, 15)); the east
@@ -61,6 +64,15 @@ static func wall_dist(p: Vector2) -> float:
 		var ab := (pts[i + 1] as Vector2) - a
 		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 		best = minf(best, p.distance_to(a + ab * t))
+	return best
+
+
+## ... with its spurs: what is placed near the wall asks this (a Cut Stair ran into the east spur's tower and its viewpoint stood through
+## the wall behind it: they asked wall_dist, 24 Dec). The land's own shape keeps to wall_dist.
+static func barrier_dist(p: Vector2) -> float:
+	var best := wall_dist(p)
+	for sp: Dictionary in SPURS:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sp.base as Vector2, sp.tip as Vector2)))
 	return best
 
 

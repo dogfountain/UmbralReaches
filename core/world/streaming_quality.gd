@@ -20,8 +20,8 @@ extends RefCounted
 ## SHADOWS              (not here: LightPolicy.MOON_FAR 22 / 28 / 44 m by Settings.shadow_quality, the atlas by LightingQuality.moon_atlas();
 ##                      past MOON_FAR the land's far shadows are a baked mask: far_shadow.gd)
 ##
-## Why these numbers: at 1110 m across the camera still sees VIEW_FAR 420 m and the depth fog is most of the way in by then (~0.82
-## at 420 m since the 30 Nov fog: atmosphere.gd FOG_END 520, FOG_CURVE 0.8; LL-30), so the spread
+## Why these numbers: at 1110 m across the camera still sees VIEW_FAR 420 m and the depth fog is most of the way in by then (~0.96
+## at 420 m since the 24 Dec fog: atmosphere.gd FOG_END 470), so the spread
 ## does not lengthen what is drawn; it lowers the density in it. The ranges stay what the 14 Nov hill test set (woods bare
 ## between 85 and 200 m); Low gives 40 m back of each (a hill view reads thinner, the walk through the woods is the same).
 const LAND_FAR_BEGIN := [120.0, 150.0, 190.0]

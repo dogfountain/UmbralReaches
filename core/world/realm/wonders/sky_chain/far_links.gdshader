@@ -36,6 +36,7 @@ void vertex() {
 
 void fragment() {
 	float f = 1.0 - smoothstep(fade_start, fade_end, v_h);
+	f *= 1.0 - smoothstep(340.0, 415.0, length(VERTEX));          // and by distance: the camera ends at 420 m (FarDetail.VIEW_FAR)
 	float sky_k = smoothstep(sky_from, sky_to, v_h);
 	vec3 base = COLOR.rgb * mix(iron_low, iron, sky_k) * 2.6;
 	// the higher, the more of the vortex's colour: it is lit from behind by the sky

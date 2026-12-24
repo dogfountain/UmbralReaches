@@ -100,6 +100,19 @@ func _run() -> void:
 	_ok(float(wm.call("fog_at", far.x, far.y)) > 0.95, "after walking the pans they are uncovered")
 	_action("world_map")
 	await _frames(2)
+	# every country found: no ground is left a smudge (the meadow north of Hearthward lay in no country and stayed one for good)
+	for r: Dictionary in RealmLayout.REGIONS:
+		CodexStore.places[String(r.id)] = 3
+	_action("world_map")
+	await _frames(2)
+	var grey := 0
+	var b := RealmLayout.BOUNDS
+	for x in range(int(b.position.x) + 5, int(b.end.x) - 5, 10):
+		for z in range(int(b.position.y) + 5, int(b.end.y) - 5, 10):
+			grey += int(float(wm.call("fog_at", x, z)) < 0.5)
+	_ok(grey == 0, "with every country found the whole Realm is inked (%d spots still grey)" % grey)
+	_action("world_map")
+	await _frames(2)
 
 	var mm := get_tree().root.find_child("Minimap", true, false)
 	_ok(mm != null, "the minimap is there")

@@ -2,10 +2,15 @@ class_name MagicBolt
 extends CharacterBody3D
 ## Violet bolt from the staff. Flies until it hits the world or a shade, then bursts.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
+const Blows := preload("res://core/world/reactive/blows.gd")
+const BREAKS_AT := 1.6                 ## m of blast at which a bolt breaks the crates in it (a charged Lance, not a Rift Bolt)
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const CoverMats := preload("res://core/weather/cover_materials.gd")
 const SPEED := 28.0
 const LIFE := 2.6
+const SHARD_LIFE := 1.0           ## a Prism's shards: 34 m, past the assist's reach (loosed at the sky they held the pool dry for 2.6 s)
 const BLAST := 1.2
 const HIT_DMG := 1.0
 const FLARE_SHADER := preload("res://world/flare.gdshader")
@@ -66,6 +71,7 @@ var _seek_target: Node3D
 var _seek_scan := 0
 var _fresh := false
 var _combo := false
+var _through := false           ## a piercing bolt has burst on its way through a body (_pass)
 var _look: Array = CORE_LOOK[""]
 static var _core_mats := {}
 
@@ -86,7 +92,7 @@ var _heat: MeshInstance3D
 var _energy: MeshInstance3D          ## the shot's burning heart: shaped energy (CastFx, energy_fx.gdshader) round the core
 var _hit_normal := Vector3.UP
 
-static var _streak_mat: StandardMaterial3D
+static var _streak_mat: Material
 static var _heat_mesh: SphereMesh
 static var _heat_mat: ShaderMaterial
 static var _glow_pierce: StandardMaterial3D
@@ -163,6 +169,7 @@ func arm(is_heavy: bool) -> void:
 	_split = false
 	_seek_target = null
 	_combo = false
+	_through = false
 	_look = CORE_LOOK[""]
 	for b in _excepted:
 		if is_instance_valid(b):
@@ -286,7 +293,7 @@ func _physics_process(delta: float) -> void:
 	if _spent:
 		return
 	_age += delta
-	if _age >= LIFE:
+	if _age >= (SHARD_LIFE if shard else LIFE):
 		explode(global_position)
 		return
 	if core == "core_prism" and not shard and not empowered and not _split and _age >= SPLIT_AT:
@@ -294,15 +301,20 @@ func _physics_process(delta: float) -> void:
 	if seek > 0.0:
 		_steer(delta)
 	_fresh = false
-	if _hurt_near() and not pierce:
-		if core == "core_lodestar":
+	if _hurt_near():
+		if pierce:
+			if _fresh:
+				_pass(global_position)
+		elif core == "core_lodestar":
 			if _fresh and not _leap(global_position):
 				explode(global_position)
 				return
 		else:
 			explode(global_position)
 			return
+	var was := global_position
 	var hit := move_and_collide(direction * speed * delta)
+	Blows.crossing(was, global_position, 1.0 if heavy else (0.7 if empowered else 0.4))      # (into the fen: the water rings)
 	_push_hist()
 	if hit:
 		_hit_normal = hit.get_normal()
@@ -312,12 +324,46 @@ func _physics_process(delta: float) -> void:
 		if pierce and hurt and col is PhysicsBody3D:
 			add_collision_exception_with(col)
 			_excepted.append(col as PhysicsBody3D)
+			if _fresh:
+				_pass(hit.get_position())
 		elif hurt and core == "core_lodestar" and col is PhysicsBody3D and (not _fresh or _leap(hit.get_position())):
 			# a body already struck (the leap starts inside it) or a fresh strike that leaps on
 			add_collision_exception_with(col)
 			_excepted.append(col as PhysicsBody3D)
 		else:
+			Breakables.hit(col as Node, hit.get_collider_shape_index(), hit.get_position(), 5.0, direction, school == &"ember")      # (the crate it met, not those round it)
 			explode(hit.get_position())
+
+
+## A piercing bolt at a body it has just struck: what a burst does is done there, and it flies on. The full Lance bursts whole
+## at its first body (blast, cinders, brand, scar: it burst only where it met the world, 10 to 30 m past the foe). A plain bolt
+## (Rift Bolt III) leaps on with the Lodestar while it can, else splashes round each body and splinters at the first.
+func _pass(at: Vector3) -> void:
+	if _on_shade:
+		_on_shade = false                         # a shade takes no burst: the bolt goes through it to the foe behind
+		return
+	if heavy:
+		if not _through:
+			_through = true
+			_blast(at, blast)
+			_impact_fx(at)
+			_run_hooks(at)
+			_kindle_wells(at)
+		return
+	if core == "core_lodestar" and _leap(at):
+		return
+	_blast(at, blast)
+	if thorn == "splinter" and not _through:
+		_splinter(at)
+	_through = true
+	BoltFx.impact(at, _hit_normal, blast, 1.0, false, true, fx_element())
+
+
+func _run_hooks(at: Vector3) -> void:
+	for hook in burst_hooks:
+		if hook.is_valid():
+			hook.call(at)
+	burst_hooks.clear()
 
 
 func explode(at: Vector3) -> void:
@@ -326,7 +372,7 @@ func explode(at: Vector3) -> void:
 	_spent = true
 	global_position = at
 	_blast(at, blast)
-	if thorn == "splinter" and not _hit_ids.is_empty():
+	if thorn == "splinter" and not _hit_ids.is_empty() and not _through:
 		_splinter(at)                             # (L-21, 30 Nov: only a bolt that struck something splinters)
 	if _core:
 		_core.visible = false
@@ -339,10 +385,7 @@ func explode(at: Vector3) -> void:
 	_stop_stream()
 	_impact_fx(at)
 	_play_impact()
-	for hook in burst_hooks:
-		if hook.is_valid():
-			hook.call(at)
-	burst_hooks.clear()
+	_run_hooks(at)
 	if heavy:
 		_kindle_wells(at)
 	var flash := _light
@@ -351,7 +394,7 @@ func explode(at: Vector3) -> void:
 		flash.omni_range = 7.0
 		var tw := create_tween()
 		tw.tween_property(flash, "light_energy", 0.0, 0.28)
-	await get_tree().create_timer(0.55, true, true).timeout
+	await get_tree().create_timer(0.3, true, true).timeout          # (its flash is out)
 	if not is_inside_tree():
 		return
 	var pool := get_tree().get_first_node_in_group("bolt_pool") as BoltPool
@@ -364,6 +407,8 @@ func explode(at: Vector3) -> void:
 ## Blast damage as a direct shape query: resizing the Area3D and reading its overlaps in the same
 ## frame (the old way) only sees bodies on the next physics step, so blasts mostly missed.
 func _blast(at: Vector3, radius: float) -> void:
+	if radius >= BREAKS_AT:
+		Breakables.strike(self, at, radius * 0.8, 6.0, direction, school == &"ember")
 	var space := Phys.space(self)
 	if space == null:
 		return
@@ -500,8 +545,13 @@ func _apply_hit(node: Object) -> bool:
 		if n.has_method("take_hit"):
 			var id := n.get_instance_id()
 			if _hit_ids.has(id):
+				if _splash or bool(_hit_ids[id]):
+					return true
+				_hit_ids[id] = true               # a splash on the way caught it: flown into, it takes the rest of the blow
+				_fresh = true
+				_strike(n, hit_dmg * (1.0 - SPLASH))
 				return true
-			_hit_ids[id] = true
+			_hit_ids[id] = not _splash or heavy or empowered      # false: only the splash's share so far
 			_fresh = true
 			var dmg := hit_dmg
 			if _first_dmg <= 0.0:
@@ -660,6 +710,8 @@ static func _ensure_shared() -> void:
 		bm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if bm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		bm.distance_fade_min_distance = 0.5
 		bm.distance_fade_max_distance = 1.8
+	_shell = _over_air(_shell as StandardMaterial3D)
+	_shell_h = _over_air(_shell_h as StandardMaterial3D)
 	_trail_pm = _particle_mat(false)
 	_burst_pm = _particle_mat(true)
 	_trail_quad = QuadMesh.new()
@@ -677,16 +729,17 @@ static func _ensure_shared() -> void:
 	_shock_mat = ShaderMaterial.new()
 	_shock_mat.shader = SHELL_SHADER
 	_shock_mat.set_shader_parameter("color", Color(0.85, 0.45, 2.2))
-	_streak_mat = StandardMaterial3D.new()
-	_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_streak_mat.vertex_color_use_as_albedo = true
-	_streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_streak_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_streak_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # a ribbon passing the lens is a fat white bar
-	_streak_mat.distance_fade_min_distance = 0.5
-	_streak_mat.distance_fade_max_distance = 3.0
+	var ribbon := StandardMaterial3D.new()
+	ribbon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ribbon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ribbon.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ribbon.vertex_color_use_as_albedo = true
+	ribbon.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ribbon.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ribbon.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # a ribbon passing the lens is a fat white bar
+	ribbon.distance_fade_min_distance = 0.5
+	ribbon.distance_fade_max_distance = 3.0
+	_streak_mat = _over_air(ribbon)
 	_heat_mesh = SphereMesh.new()
 	_heat_mesh.radius = 0.3
 	_heat_mesh.height = 0.6
@@ -694,12 +747,20 @@ static func _ensure_shared() -> void:
 	_heat_mesh.rings = 6
 	_heat_mat = ShaderMaterial.new()
 	_heat_mat.shader = HEAT_SHADER
+	_heat_mat.render_priority = -1                # (it draws the solid scene again: before the bolt's own fire, not over it)
 	_flare_mesh = QuadMesh.new()
 	_flare_mesh.size = Vector2(0.9, 0.9)
 	var fmat := ShaderMaterial.new()
 	fmat.shader = FLARE_SHADER
 	fmat.set_shader_parameter("color", Color(1.05, 0.62, 2.8))
 	_flare_mesh.material = fmat
+
+
+## A see-through glow over the storm's air, with its own share of the haze: under that pass it was hazed by the depth of the land behind,
+## and 5 m off in a fog bank the halo and the tail were all but gone.
+static func _over_air(m: StandardMaterial3D) -> Material:
+	var over := CoverMats.to_through(m)
+	return over if over != null else m
 
 
 static func make_particles(burst: bool) -> GPUParticles3D:
@@ -745,7 +806,7 @@ static func _core_mat(c: String) -> Array:
 	for fm: BaseMaterial3D in [glow, shell]:
 		fm.distance_fade_min_distance = 0.5
 		fm.distance_fade_max_distance = 1.8
-	_core_mats[c] = [glow, shell]
+	_core_mats[c] = [glow, _over_air(shell)]
 	return _core_mats[c]
 
 
@@ -783,18 +844,19 @@ func _do_split() -> void:
 	if pool == null:
 		return
 	var each := hit_dmg * 0.45
-	hit_dmg = each
 	marks = maxi(marks, 1)
 	var axis := global_basis.y.normalized()
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as PhysicsBody3D
 	for sgn: float in [-1.0, 1.0]:
-		var b := pool.take()
+		var b := pool.take(BoltPool.SHARD_KEEP)
 		if b == null:
-			break                                     # the pool is at its cap: no split
+			break                                     # the pool is near its cap: no split, and the bolt keeps its whole blow
+		hit_dmg = each
 		var dir := direction.rotated(axis, SPLIT_ANGLE * sgn).normalized()
 		b.transform = Transform3D(Basis.looking_at(dir, axis), global_position + dir * 0.1)
 		b.direction = dir
-		b.arm_with({"dmg": each, "blast": 1.2, "speed": speed, "marks": 1, "core": core, "shard": true, "power": power})
+		b.arm_with({"dmg": each, "blast": 1.2, "speed": speed, "marks": 1, "core": core, "shard": true, "power": power, "seek": seek})
+		b.pierce = pierce                         # (after arming, as bolt.gd sets it: arm_with whitens a piercing core)
 		if p:
 			b.add_collision_exception_with(p)
 		for id in _hit_ids:

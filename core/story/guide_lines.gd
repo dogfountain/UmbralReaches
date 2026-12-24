@@ -41,7 +41,7 @@ const WHERE := {
 	"summit_seal": "East along the road, past Saltmarket to Lastlight, then north to the Rift's lip and down the Cinder Way.",
 	"warden": "Through the ward, up the summit's stairs, onto the dais under the sky.",
 	"return": "The Kindled Keg. The keep is behind the bar.",
-	"walk": "The Stair's old foot, the Chapel, the Glade, Maud's door and the first lamp-post, in any order the night allows.",
+	"walk": "The forty-first stone first, then the Chapel, the Glade, Maud's door and the first lamp-post, one after another.",
 }
 
 ## step id -> lines a passer-by calls out (one is picked per person)

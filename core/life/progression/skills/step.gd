@@ -42,14 +42,14 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		&"harrow":
 			_harrow(book.player)
 			var i := book.slots.find(self)
-			(func() -> void: book.refund(i, cooldown * HARROW_CD)).call_deferred()
+			(func() -> void: book.refund(i, cooldown * HARROW_CD)).call_deferred()     # (the SkillBook lets no refund pass min_recovery)
 		&"mist":
 			_mist(book.player, from)
 	return true
 
 
 const HARROW_R := 3.5
-const HARROW_CD := 0.3          ## share of the recovery handed back
+const HARROW_CD := 0.3          ## share of the recovery handed back, as far as min_recovery lets it
 const MIST_R := 3.0
 const MIST_LIFE := 3.0
 

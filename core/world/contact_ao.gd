@@ -2,7 +2,7 @@ extends Node
 ## Contact occlusion without SSAO (Luke, 24 Nov: "lighting is so important"; SSAO is out of the game, 0.6 ms of a fight
 ## frame): a small POOL of soft dark blob Decals on the ground right under what stands on it, near the camera only.
 ##   props      trunks, root flares, rocks and standing stones (the static bodies the flora, rock and stone kits already
-##              make: their CollisionShape3Ds), the nearest few within LightingQuality.CONTACT_R metres, so a tree
+##              make, and the props, walls and huts since 24 Dec: their CollisionShape3Ds), the nearest few within LightingQuality.CONTACT_R metres, so a tree
 ##              sits IN the ground instead of on it;
 ##   characters a foot shadow under the wanderer (always) and the nearest folk and foes.
 ## Cost: the decals are clustered (a pool of 12 / 24 at Medium / High, 2 at Low); the sweep reads a packed position array,
@@ -14,7 +14,10 @@ extends Node
 
 const SWEEP := 220                          ## cached shapes looked at per frame
 const MAX_CACHE := 60000
-const BODY_NAMES := ["TreeBody", "FloraBody", "RockBody", "StoneBody"]
+## (24 Dec: only the first four were read, so every crate, post, lantern, wall and hut stood on the ground with no shade under it)
+const BODY_NAMES := ["TreeBody", "FloraBody", "RockBody", "StoneBody", "PropSolids", "PropsBody", "TownBody", "HutBody", "FoldBody", "GateBody",
+	"StatueBody", "MonumentBody", "BrazierBody", "WayLanternBody", "LanternBody", "PostBody", "ChestBody", "TableBody", "CrossBody", "CairnBody",
+	"OutcropBody", "RiftRockBody", "ScorchRockBody", "ShedHeapBody"]
 const PROP_ALPHA := 0.8
 const FOOT_ALPHA := 0.55
 const FOOT_REFRESH := 1.0                   ## s between looking for the nearest folk and foes
@@ -26,6 +29,7 @@ const NodeHooks := preload("res://core/util/node_hooks.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 static var _tex: GradientTexture2D
+static var _tex_box: ImageTexture           ## the same shade with a box's foot: a wall's, a crate's
 
 var _holder: Node3D
 var _props: Array[Decal] = []
@@ -35,6 +39,7 @@ var _pos := PackedVector3Array()            ## where each stood when it joined
 var _cur := 0
 var _taken := {}                            ## shape -> true while a decal stands under it
 var _p_src: Array = []                      ## prop slot -> its shape
+var _look_again := 0                        ## the prop slot whose shape is asked after next
 var _p_pos := PackedVector3Array()
 var _f_src: Array = []                      ## foot slot -> its character (slot 0: the wanderer)
 var _f_t := 0.0
@@ -57,6 +62,7 @@ func _ready() -> void:
 		_props.append(_decal())
 		_p_src.append(null)
 		_p_pos.append(Vector3.ZERO)
+	_decal().texture_albedo = _box_tex()         # (never shown: it keeps the box's shade in the decal atlas, so no swap in play packs it again)
 	for i in foot_n:
 		_foot.append(_decal())
 		_f_src.append(null)
@@ -89,6 +95,19 @@ func _decal() -> Decal:
 	d.visible = false
 	_holder.add_child(d)
 	return d
+
+
+static func _box_tex() -> ImageTexture:
+	if _tex_box == null:
+		var im := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var u := absf((x + 0.5) / 32.0 - 1.0)
+				var v := absf((y + 0.5) / 32.0 - 1.0)
+				var d := pow(pow(u, 4.0) + pow(v, 4.0), 0.25)       # a square with round corners
+				im.set_pixel(x, y, Color(0.01, 0.008, 0.014, 0.9 * (1.0 - smoothstep(0.42, 1.0, d))))
+		_tex_box = ImageTexture.create_from_image(im)
+	return _tex_box
 
 
 func _on_added(n: Node) -> void:
@@ -131,6 +150,13 @@ func _process(dt: float) -> void:
 				_foot[i].visible = false
 				_f_src[i] = null
 	var at := cam.global_position
+	_look_again = (_look_again + 1) % maxi(_props.size(), 1)
+	if _look_again < _props.size() and _props[_look_again].visible:
+		var src: Variant = _p_src[_look_again]
+		if not is_instance_valid(src) or (src as CollisionShape3D).disabled:       # broken or taken away: its shadow goes with it
+			_props[_look_again].visible = false
+			_taken.erase(src)
+			_p_src[_look_again] = null
 	_sweep(at, t)
 	_feet(at, t, dt)
 
@@ -171,8 +197,9 @@ func _sweep(at: Vector3, t: int) -> void:
 			break
 	if slot < 0:
 		return
-	var node := _nodes[best] as CollisionShape3D
-	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+	var held: Variant = _nodes[best]
+	var node := held as CollisionShape3D if is_instance_valid(held) else null       # (a cast of a freed one is an error: a raid's pillars go)
+	if node == null or not node.is_inside_tree() or node.disabled:
 		_drop(best)
 		return
 	if node.global_position.distance_squared_to(_pos[best]) > 1.0:
@@ -198,6 +225,7 @@ func _place(slot: int, node: CollisionShape3D) -> bool:
 	var sc := gt.basis.get_scale().x
 	var r := 0.0
 	var half := 0.0
+	var box := Vector2.ZERO                                # a box's own foot, half its width and depth
 	if sh is CapsuleShape3D:
 		r = (sh as CapsuleShape3D).radius * sc
 		half = (sh as CapsuleShape3D).height * 0.5 * sc
@@ -209,7 +237,8 @@ func _place(slot: int, node: CollisionShape3D) -> bool:
 		half = r
 	elif sh is BoxShape3D:
 		var bs := (sh as BoxShape3D).size
-		r = maxf(bs.x, bs.z) * 0.5 * sc
+		box = Vector2(bs.x, bs.z) * 0.5 * sc
+		r = maxf(box.x, box.y) if minf(box.x, box.y) > 1.6 else minf(maxf(box.x, box.y), 3.5 if maxf(box.x, box.y) <= 5.5 else 9.0)      # (a wall is long, not big)
 		half = bs.y * 0.5 * sc
 	else:
 		return false
@@ -227,7 +256,14 @@ func _place(slot: int, node: CollisionShape3D) -> bool:
 	if old != null:
 		_taken.erase(old)
 	var size := clampf(r * 3.8 + 0.7, 1.4, 6.0)
-	d.size = Vector3(size, 1.0, size)
+	if box != Vector2.ZERO:
+		# (it was a round blob as wide as the box is long: a disc of shade beside a wall's middle, none at its ends)
+		d.size = Vector3(box.x * 2.0 + 0.9, 1.0, box.y * 2.0 + 0.9)
+		d.texture_albedo = _box_tex()
+		d.global_basis = Basis(Vector3.UP, atan2(-gt.basis.x.z, gt.basis.x.x))
+	else:
+		d.size = Vector3(size, 1.0, size)
+		d.texture_albedo = _tex
 	d.modulate = Color(1.0, 1.0, 1.0, PROP_ALPHA)
 	d.distance_fade_begin = maxf(LightingQuality.CONTACT_R[_tier] - 6.0, 2.0)
 	d.global_position = Vector3(c.x, ground + 0.25, c.z)
@@ -255,7 +291,8 @@ func _feet(at: Vector3, t: int, dt: float) -> void:
 			continue
 		var p := (src as Node3D).global_position
 		var th := RealmLand.height_at(p.x, p.z)
-		var gy := th if absf(p.y - th) < 1.0 else p.y        # on the terrain: its height (a jump leaves its shadow on the ground)
+		var air := src is Player and not (src as Player).is_on_floor()
+		var gy := th if air or absf(p.y - th) < 1.0 else p.y        # on the terrain: its height (a jump leaves its shadow on the ground)
 		var a := FOOT_ALPHA * clampf(1.0 - (p.y - gy) / 1.8, 0.0, 1.0)
 		d.global_position = Vector3(p.x, gy + 0.2, p.z)
 		d.modulate = Color(1.0, 1.0, 1.0, a)

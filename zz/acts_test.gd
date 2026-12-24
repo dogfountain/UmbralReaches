@@ -159,12 +159,14 @@ func _great_ones() -> void:
 	ok(Acts.why_not("thornwarden").contains("level 5"), "the Thornwarden waits for level 5: %s" % Acts.why_not("thornwarden"))
 	_mem(900)
 	# 30 Nov (fix_01_story.md: the gear check warns, why_not no longer says "item level")
-	ok(Acts.level() == 5 and Acts.why_not("thornwarden") == "" and Acts.gear_warning("thornwarden").contains("item level 6"), "level 5, no gear: he wakes, with the gear warning (%s)" % Acts.gear_warning("thornwarden"))
+	ok(Acts.level() == 5 and Acts.why_not("thornwarden") == "" and Acts.gear_warning("thornwarden").contains("item level %d " % int(Acts.BOSSES.thornwarden.ilvl)), "level 5, no gear: he wakes, with the gear warning (%s)" % Acts.gear_warning("thornwarden"))
 	var st := Travel.system_state("gear")
-	st["bag"] = [{"uid": 1, "slot": "focus", "rarity": 1, "level": 0, "aff": [], "set": "", "legend": ""},
-		{"uid": 2, "slot": "girdle", "rarity": 1, "level": 0, "aff": [], "set": "", "legend": ""}]
-	st["worn"] = {"focus": 1, "girdle": 2}
-	ok(Acts.gear() == 8 and Acts.why_not("thornwarden") == "" and Acts.gear_warning("thornwarden") == "", "two Kindled pieces (item level %d): no warning" % Acts.gear())
+	st["bag"] = []
+	st["worn"] = {}
+	for slot: String in ["focus", "vestment", "lantern", "girdle"]:
+		st.worn[slot] = st.bag.size() + 1
+		st.bag.append({"uid": st.worn[slot], "slot": slot, "rarity": 1, "level": 0, "aff": [], "set": "", "legend": ""})
+	ok(Acts.gear() == 15 and Acts.why_not("thornwarden") == "" and Acts.gear_warning("thornwarden") == "", "a Kindled piece in every slot (item level %d): no warning" % Acts.gear())
 	ok(Acts.why_not("bone_abbot").contains("Thornwarden falls first"), "the Bone Abbot waits for the Thornwarden: %s" % Acts.why_not("bone_abbot"))
 	Travel.bosses_slain["thornwarden"] = true
 	ok(Acts.why_not("bone_abbot").contains("level 9"), "...then for level 9")
@@ -175,8 +177,8 @@ func _great_ones() -> void:
 	Travel.bosses_slain["r37_anchoress"] = true
 	ok(Acts.why_not("ascended_warden").contains("Siege Lines"), "...and for the Speaking Crown: %s" % Acts.why_not("ascended_warden"))
 	Travel.bosses_slain["r37_hierarch"] = true
-	ok(Acts.why_not("ascended_warden").contains("level 18"), "the Warden wants level 18: %s" % Acts.why_not("ascended_warden"))
-	ok(Danger.boss_level(get_tree(), "bone_abbot") == 9 and Acts.note("thornwarden").contains("level 5") and Acts.note("thornwarden").contains("item level 6"), "the map and the danger plate read the checks")
+	ok(Acts.why_not("ascended_warden").contains("level %d " % int(Acts.BOSSES.ascended_warden.level)), "then the Warden wants his level: %s" % Acts.why_not("ascended_warden"))
+	ok(Danger.boss_level(get_tree(), "bone_abbot") == 9 and Acts.note("thornwarden").contains("level 5") and Acts.note("thornwarden").contains("item level %d " % int(Acts.BOSSES.thornwarden.ilvl)), "the map and the danger plate read the checks")
 	var levels: Array = []
 	for id: String in ["thornwarden", "bone_abbot", "r37_anchoress", "r37_hierarch", "ascended_warden"]:
 		levels.append(int(Acts.BOSSES[id].level))
@@ -202,5 +204,6 @@ func _curve() -> void:
 	var at := {5: 900, 9: 2340, 13: 4420, 15: 5700, 18: 7920, 30: 20400}
 	for lv: int in at:
 		ok(int(PathsDB.level_of(int(at[lv])).level) == lv and int(PathsDB.level_of(int(at[lv]) - 1).level) == lv - 1, "level %d at %d" % [lv, at[lv]])
-	ok(LevelDB.xp_for("kill") == 2 and LevelDB.xp_for("discover") == 15 and LevelDB.xp_for("discover_spot") == 5 and LevelDB.xp_for("boss") == 250, "the XP table's new rates")
+	ok(LevelDB.xp_for("kill") == 2 and LevelDB.xp_for("discover") == 15 and LevelDB.xp_for("discover_spot") == 5 and LevelDB.xp_for("boss") == 400, "the XP table's rates")
+	ok(LevelDB.xp_for("tough") == 4 and LevelDB.xp_for("tough", 1) == 4 and LevelDB.xp_for("tough", 5) == 8 and LevelDB.xp_for("elite", 5) == LevelDB.XP.elite, "a tough foe teaches more on deeper ground, a named one its own")
 	ok(LevelDB.quest_xp(20) == 54, "a task still pays 24 + 1.5 x its ash (%d)" % LevelDB.quest_xp(20))

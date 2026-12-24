@@ -60,6 +60,7 @@ void fragment() {
 	col = mix(col, foam, fo);
 	col += moon * max(gl, 0.0) * 0.55 * lip;
 	float a = (0.30 + 0.5 * streak + fo * 0.5) * edge * (1.0 - hole * 0.92);
+	a *= mix(1.0, smoothstep(0.0, 0.45, len - m + 0.18 * (ns(vec2(u * 24.0, TIME * 5.0)) - 0.3)), top_foam);      // the last stage melts into its splash on the pool, not cut straight
 	ALBEDO = col * gain;
 	EMISSION = col * gain * self_glow;
 	ROUGHNESS = 0.18;

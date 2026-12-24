@@ -17,6 +17,7 @@ extends Node
 ## the delayed calls (RealFx.later), and puts finished particle slots away.
 
 const Access := preload("res://ui/access.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const MOTION := preload("res://core/vfx/real/real_motion.gdshader")
 const SMOKE := preload("res://core/vfx/real/real_smoke.gdshader")
 const SPARK := preload("res://core/vfx/real/real_spark.gdshader")
@@ -48,6 +49,8 @@ const PROC_BASE := {
 	"swirl": 0.0, "swirl_freq": 0.8, "radius": 0.0, "ring": 0.0, "ring_out": 0.0, "flat_k": 0.0, "pull": 0.0,
 	"size": Vector2(0.2, 0.4), "grow": 1.0, "ground_y": -10000.0, "bounce": 0.0, "friction": 0.6, "life_var": 0.5, "spin": 1.0,
 }
+## How much of the night's wind takes each kind (real_motion.gdshader): all of it smoke and embers, a stone's chips none.
+const WIND_K := {Kind.SMOKE: 1.0, Kind.DUST: 0.7, Kind.SPARK: 0.5, Kind.EMBER: 1.0, Kind.DEBRIS: 0.0, Kind.STREAM: 0.6}
 const PROC_KIND := {
 	Kind.SMOKE: {"gravity": Vector3.ZERO, "drag": 1.4, "lift": 0.8, "swirl": 1.2, "size": Vector2(0.9, 1.8), "grow": 2.4,
 		"speed": Vector2(0.6, 2.2), "cone": 0.9, "radius": 0.3, "life_var": 0.35},
@@ -75,6 +78,8 @@ class Slot extends RefCounted:
 
 class CoreAnim extends RefCounted:
 	var node: MeshInstance3D
+	var follow := 0                       ## a node it rides (0: it burns where it was played) ...
+	var off := Vector3.ZERO               ## ... and where it sits from it
 	var t := 0.0
 	var dur := 0.1
 	var shape := 0
@@ -83,6 +88,8 @@ class CoreAnim extends RefCounted:
 
 class HazeAnim extends RefCounted:
 	var node: MeshInstance3D
+	var follow := 0
+	var off := Vector3.ZERO
 	var t := 0.0
 	var dur := 1.0
 	var radius := 1.0
@@ -104,8 +111,10 @@ class LightAnim extends RefCounted:
 	var pri := 1
 	var born := 0.0
 	var seed := 0.0
-	var follow := 0                   # instance id of what it lights: when that leaves the tree it fades out over GONE_FADE
+	var follow := 0                   # instance id of what it lights: it moves with it, and when that leaves the tree it fades out over GONE_FADE
+	var off := Vector3.ZERO
 	var gone := -1.0
+	var renew := false                # a play that asks for it again on the same node keeps this one burning
 
 class DecalAnim extends RefCounted:
 	var node: Decal
@@ -168,6 +177,8 @@ var _plane: PlaneMesh
 var _core_mat: ShaderMaterial
 var _haze_mat: ShaderMaterial
 var _shock_mat: ShaderMaterial
+var _layer_mats: Array[ShaderMaterial] = []   ## the surfaces' and the cards'
+var _fog_sent := [Vector4.ZERO, Vector2.ZERO]
 var _built := false
 # the held charge rig (RealFx.charge): one core and one haze that ride the staff head while a spell is gathered
 var _charge_core: MeshInstance3D
@@ -202,11 +213,13 @@ func build() -> void:
 		_cores.append(_make_quad("RealCore%d" % i, _core_mat))
 	_haze_mat = ShaderMaterial.new()
 	_haze_mat.shader = HAZE
+	_haze_mat.render_priority = -1            # it draws the SOLID scene again, bent: drawn after a flame, it wiped the flame out (a dark hole in the fire)
 	_haze_mat.set_shader_parameter("noise_tex", noise)
 	for i in HAZES:
 		_hazes.append(_make_quad("RealHaze%d" % i, _haze_mat))
 	_shock_mat = ShaderMaterial.new()
 	_shock_mat.shader = SHOCK
+	_shock_mat.render_priority = -1
 	for i in SHOCKS:
 		var mi := MeshInstance3D.new()
 		mi.name = "RealShock%d" % i
@@ -249,6 +262,7 @@ func build() -> void:
 		mat.set_shader_parameter("shape_pack", RealDecals.SHAPE)
 		mat.set_shader_parameter("bolt_strip", RealDecals.BOLT)
 		mat.set_shader_parameter("noise_pack", noise)
+		_layer_mats.append(mat)
 		for i in (CARDS if card else SURFS):
 			var a := LayerAnim.new()
 			a.node = _make_quad("RealCard%d" % i, mat) if card else MeshInstance3D.new()
@@ -334,6 +348,7 @@ func play(kind: int, at: Vector3, life: float, ratio: float, proc: Dictionary, d
 	for key: String in proc:
 		pm.set_shader_parameter(key, proc[key])
 	pm.set_shader_parameter("centre", at)
+	pm.set_shader_parameter("wind_k", 0.0 if proc.has("pull") else float(WIND_K[kind]) * (1.0 - WxState.shelter))
 	for key: String in draw:
 		s.draw.set_shader_parameter(key, draw[key])
 	var p := s.node
@@ -401,7 +416,7 @@ func _drop_layers(s: Slot) -> void:
 
 # --- cores, hazes, shocks, lights, decals ----------------------------------------------------------------------------------
 
-func play_core(at: Vector3, col: Color, white: Color, size: float, life: float, shape: int, peak: float, star: float) -> void:
+func play_core(at: Vector3, col: Color, white: Color, size: float, life: float, shape: int, peak: float, star: float, follow: Node3D = null) -> void:
 	build()
 	var mi := _free_quad(_cores, _core_live)
 	mi.global_position = at
@@ -423,10 +438,12 @@ func play_core(at: Vector3, col: Color, white: Color, size: float, life: float, 
 	a.shape = shape
 	a.size = size
 	a.peak = peak * Access.flash()
+	a.follow = follow.get_instance_id() if follow != null else 0
+	a.off = at - follow.global_position if follow != null else Vector3.ZERO
 	mi.scale = Vector3.ONE * size
 
 
-func play_haze(at: Vector3, tint: Color, radius: float, life: float, strength: float) -> void:
+func play_haze(at: Vector3, tint: Color, radius: float, life: float, strength: float, follow: Node3D = null) -> void:
 	build()
 	var mi := _free_quad(_hazes, _haze_live)
 	mi.global_position = at
@@ -445,6 +462,8 @@ func play_haze(at: Vector3, tint: Color, radius: float, life: float, strength: f
 	a.t = 0.0
 	a.dur = maxf(life, 0.05)
 	a.radius = radius
+	a.follow = follow.get_instance_id() if follow != null else 0
+	a.off = at - follow.global_position if follow != null else Vector3.ZERO
 	mi.scale = Vector3.ONE * radius * 1.4
 
 
@@ -484,8 +503,13 @@ func play_shock(at: Vector3, normal: Vector3, radius: float, life: float, streng
 ## A pooled OmniLight3D with an envelope. `hue` is an LDR colour; `shape` a RealCurves shape; `flicker` 0..1 of a fire's shake.
 ## `pri` as Vfx.light (0 spark, 1 default, 2 heavy, 3 the player's own). `negative` eats light (a void).
 func play_light(at: Vector3, hue: Color, energy: float, rng: float, life: float, shape: int, flicker: float, pri: int, negative: bool,
-		follow: Node3D = null) -> void:
+		follow: Node3D = null, renew := false) -> void:
 	build()
+	if renew and follow != null:
+		for a1 in _light_live:
+			if a1.renew and a1.follow == follow.get_instance_id():
+				a1.t = 0.0
+				return
 	var l: OmniLight3D = null
 	for n in _lights:
 		if not n.visible:
@@ -519,8 +543,10 @@ func play_light(at: Vector3, hue: Color, energy: float, rng: float, life: float,
 	a.pri = pri
 	a.born = _t
 	a.seed = randf() * 10.0
+	a.renew = renew
 	if follow != null:
 		a.follow = follow.get_instance_id()
+		a.off = at - follow.global_position
 	_light_live.append(a)
 
 
@@ -539,7 +565,7 @@ func play_decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, l
 		var best := -1.0
 		var oldest: DecalAnim = null
 		for a0 in _decal_live:
-			var u0 := -1.0 if a0.hold and a0.follow != 0 else a0.t / a0.dur      # a held mark is never taken
+			var u0 := -1.0 if a0.follow != 0 else a0.t / a0.dur      # a mark that rides something standing (a ward's circle, a well's seal: where its reach ends) is never taken for a scorch
 			if u0 > best:
 				best = u0
 				oldest = a0
@@ -551,8 +577,14 @@ func play_decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, l
 	var x := nn.cross(Vector3.RIGHT if absf(nn.x) < 0.95 else Vector3.UP).normalized()
 	var z := x.cross(nn).normalized()
 	var rot := Basis(Vector3.UP, randf() * TAU)
-	d.global_transform = Transform3D(Basis(x, nn, z) * rot, at + nn * 0.1)
-	d.size = Vector3(radius * 2.0, 0.8, radius * 2.0)       # (1.4 tall reached a stall's planks and step treads 0.6 m up)
+	# (1.4 tall reached a stall's planks and step treads 0.6 m up, so 0.8. A wide mark's box goes deeper, not higher: over 7 m the land falls away
+	# from the plane it is laid on, and a ward's circle was cut off there)
+	var wide := maxf(radius - 2.5, 0.0)
+	var above := 0.5 + 0.03 * wide
+	var below := 0.3 + 0.28 * wide
+	d.global_transform = Transform3D(Basis(x, nn, z) * rot, at + nn * (above - below) * 0.5)
+	d.size = Vector3(radius * 2.0, above + below, radius * 2.0)
+	d.upper_fade = 0.3 if wide <= 0.0 else 0.12             # (the fade runs from the box's middle: the ground itself stays at full strength)
 	var tex := RealDecals.textures(kind)
 	d.texture_albedo = tex[0]
 	d.texture_emission = tex[1]
@@ -755,16 +787,51 @@ func clock() -> float:
 	return _t
 
 
+## The delayed layers, on the physics tick: what they lay on the ground is read by a ray (RealFx.ground, RealFx.slope), and with physics on its
+## own thread a rendered frame has none to give.
+func _physics_process(_delta: float) -> void:
+	if _later.is_empty():
+		return
+	var keep: Array = []
+	for item: Array in _later:
+		if _t >= float(item[0]):
+			(item[1] as Callable).call()
+		else:
+			keep.append(item)
+	_later = keep
+
+
+## Keep `node` where what it rides is now (nothing when it rides nothing, or that has gone: it stays where it last was).
+func _ride(node: Node3D, follow: int, off: Vector3) -> void:
+	if follow == 0:
+		return
+	var f := instance_from_id(follow) as Node3D
+	if f != null and f.is_inside_tree():
+		node.global_position = f.get_global_transform_interpolated().origin + off
+
+
+## The night's fog as the shapes' own shader fades by it (real_layer.gdshaderinc fog_through): the Environment's depth ramp and its froxels.
+func _fog() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var env := cam.environment if cam.environment != null else cam.get_world_3d().environment
+	var ramp := Vector4.ZERO
+	var vol := Vector2.ZERO
+	if env != null and env.fog_enabled and env.fog_mode == Environment.FOG_MODE_DEPTH:
+		ramp = Vector4(env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, env.fog_density)
+	if env != null and env.volumetric_fog_enabled:
+		vol = Vector2(env.volumetric_fog_density, env.volumetric_fog_length)
+	if ramp.is_equal_approx(_fog_sent[0]) and vol.is_equal_approx(_fog_sent[1]):
+		return
+	_fog_sent = [ramp, vol]
+	for m in _layer_mats:
+		m.set_shader_parameter("fog_ramp", ramp)
+		m.set_shader_parameter("fog_vol", vol)
+
+
 func _process(delta: float) -> void:
 	_t += delta
-	if not _later.is_empty():
-		var keep: Array = []
-		for item: Array in _later:
-			if _t >= float(item[0]):
-				(item[1] as Callable).call()
-			else:
-				keep.append(item)
-		_later = keep
 	# held charge rig: gone when nothing drove it for a moment
 	if _charge_core != null and _charge_core.visible and _t - _charge_seen > 0.12:
 		charge_end()
@@ -793,6 +860,7 @@ func _process(delta: float) -> void:
 			_core_live.remove_at(i)
 			continue
 		var e := RealCurves.env(a.shape, u)
+		_ride(a.node, a.follow, a.off)
 		a.node.set_instance_shader_parameter(&"k", e.x * a.peak)
 		a.node.scale = Vector3.ONE * a.size * e.y
 	for i in range(_haze_live.size() - 1, -1, -1):
@@ -804,6 +872,7 @@ func _process(delta: float) -> void:
 				a.node.visible = false
 			_haze_live.remove_at(i)
 			continue
+		_ride(a.node, a.follow, a.off)
 		var k := smoothstep(0.0, 0.18, u) * (1.0 - RealCurves.ease_in(u, 1.8))
 		a.node.set_instance_shader_parameter(&"k", k)
 		a.node.scale = Vector3.ONE * a.radius * 1.4 * (0.8 + 0.3 * u)
@@ -821,8 +890,12 @@ func _process(delta: float) -> void:
 		var a := _light_live[i]
 		a.t += delta
 		var u := a.t / a.dur
-		if a.follow != 0 and a.gone < 0.0 and not is_instance_valid(instance_from_id(a.follow)):
-			a.gone = 0.0                       # what it lit was freed: it goes out with it
+		if a.follow != 0 and a.gone < 0.0:
+			var f := instance_from_id(a.follow) as Node3D
+			if f == null or not f.is_inside_tree():
+				a.gone = 0.0                   # what it lit is gone: it goes out with it
+			else:
+				a.node.global_position = f.get_global_transform_interpolated().origin + a.off
 		if a.gone >= 0.0:
 			a.gone += delta
 		if u >= 1.0 or a.gone >= GONE_FADE or not is_instance_valid(a.node):
@@ -860,6 +933,8 @@ func _process(delta: float) -> void:
 		a.node.emission_energy = a.glow * fade_in * (exp(-u * a.cool) if a.cool > 0.0 else out * (0.8 + 0.2 * sin(_t * 2.3)))
 		if a.spin != 0.0:
 			a.node.rotate_object_local(Vector3.UP, a.spin * delta)
+	if not _layer_live.is_empty():
+		_fog()
 	for i in range(_layer_live.size() - 1, -1, -1):
 		var a := _layer_live[i]
 		a.t += delta
@@ -878,7 +953,9 @@ func _process(delta: float) -> void:
 				a.follow = 0                  # what it rode is gone: it dissolves where it is
 				a.hold = false
 				a.t = maxf(a.t, a.dur * (1.0 - a.tout))
+				a.node.visible = true
 			else:
+				a.node.visible = f.is_visible_in_tree()      # (the orb's flame hung in the air while the wanderer was unseen in a Rift Step)
 				var fx := f.get_global_transform_interpolated()
 				a.pos = fx.origin + a.off
 				if a.rot:

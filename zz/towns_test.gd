@@ -17,6 +17,8 @@ const Chains := preload("res://core/story/quest_chains.gd")
 const Shop := preload("res://core/life/village/village_shop.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const Footing := preload("res://core/world/footing.gd")
+const Kit := preload("res://core/world/realm/south_marches_kit.gd")
+const FLOAT_MAX := 0.1
 
 var fails := 0
 var t := 0.0
@@ -94,9 +96,13 @@ func _pieces() -> void:
 			continue
 		var xf: Transform3D = p.xf
 		var g := Footing.terrain_y(space, xf.origin.x, xf.origin.z, RealmLayout.ground(space, xf.origin.x, xf.origin.z))
-		# a building's plinth and a wall's footing go well under its origin; a small thing must touch
-		if xf.origin.y > g + (0.25 if kind in props else 0.6):      # (0.25: a pole's foot in a mere's bed, under the reeds)
-			floating.append("%s at %s (ground %.2f)" % [kind, xf.origin, g])
+		# every point of the footing, not the origin alone: a corner over a slope hangs while the middle stands
+		for v: Vector3 in Footing.base_points(Kit.mesh(Plan.GLB, kind)):
+			var w := xf * v
+			var gw := Footing.terrain_y(space, w.x, w.z, w.y)
+			if w.y > gw + (0.3 if kind in props else FLOAT_MAX):   # (0.3: a round eel trap's narrow end, a pole's foot in a mere's bed, under the reeds)
+				floating.append("%s at %s (footing %.2f over the ground at %s)" % [kind, xf.origin, w.y - gw, w])
+				break
 		if xf.origin.y < g - 2.6:
 			sunk.append("%s at %s (ground %.2f)" % [kind, xf.origin, g])
 	ok(floating.is_empty(), "no building stands over its ground %s" % [floating])
@@ -149,7 +155,10 @@ func _walk() -> void:
 	for vid: String in People.cast():
 		if vs.has(vid):
 			start[vid] = (vs[vid] as Node3D).global_position
+	var f0 := Engine.get_process_frames()
 	await get_tree().create_timer(8.0, true, true).timeout
+	while Engine.get_process_frames() - f0 < 320:            # (far people are stepped every sixteenth frame: a slow machine gives them few steps in 8 s)
+		await get_tree().process_frame
 	village.set("time_scale", 1.0)
 	var nav: RefCounted = village.get("nav")
 	var moved := 0
@@ -162,7 +171,12 @@ func _walk() -> void:
 			var f: float = nav.call("floor_at", v.global_position.x, v.global_position.z)
 			if absf(v.global_position.y - f) > 0.35:
 				off_floor.append("%s at %s (floor %.2f)" % [vid, v.global_position, f])
-	ok(moved >= start.size() / 2, "the towns' people go about their work (%d of %d moved)" % [moved, start.size()])
+	var held: Array = []
+	for vid: String in start:
+		var v := vs[vid] as Node3D
+		if v.global_position.distance_to(start[vid]) <= 0.5 and not bool(v.get("hidden")):
+			held.append("%s %s %s %.0f/%.0f" % [vid, v.get("state"), v.get("act"), float(v.get("act_t")), float(v.get("act_len"))])
+	ok(moved >= start.size() / 2, "the towns' people go about their work (%d of %d moved; still: %s)" % [moved, start.size(), ", ".join(held)])
 	ok(off_floor.is_empty(), "everyone stands on a floor %s" % [off_floor])
 
 

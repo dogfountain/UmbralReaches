@@ -7,6 +7,9 @@ extends RefCounted
 
 const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const Gear := preload("res://core/player/wanderer_gear.gd")
+const Spec := preload("res://core/player/wanderer_clip_spec.gd")
+const SOLE := 0.045                 ## m: his boots' soles (heel to ball) lie this far under his own origin in the model: he stood in the floor
 
 
 ## A rotation in the rig's axes (x right, y up, -z forward) as one in the skeleton's (the model is turned round).
@@ -33,9 +36,15 @@ static func procedural(wc: Variant, lv: Vector3, acc: Vector3, speed: float, dt:
 	wc._kick = Vector2(kx.x, ky.x)
 	wc._kick_v = Vector2(kx.y, ky.y)
 	if wc._kick.length_squared() > 0.00001:
-		var kq := rq(Vector3.RIGHT, wc._kick.x * 0.05) * rq(Vector3.BACK, -wc._kick.y * 0.05)
+		var kv: Vector2 = ((wc._kick as Vector2) * 0.4).limit_length(0.21)          # (a plain blow about 5 degrees, never over 12: at a twentieth it could not be seen)
+		var kq := rq(Vector3.RIGHT, kv.x) * rq(Vector3.BACK, -kv.y)
 		wc.mx.rotate_global(wc._b_chest, kq)
 		wc.mx.rotate_global(wc._b_head, kq)
+	# hurt (WandererLife's `injured`): bowed over it, a hitch in the stride
+	var inj: float = wc.rig.idle_ctx.get("injured", 0.0)
+	if inj > 0.01:
+		wc.mx.rotate_global(wc._b_spine, rq(Vector3.RIGHT, -0.12 * inj) * rq(Vector3.BACK, 0.06 * inj * sin(TAU * wc._phase) * clampf(speed / 3.0, 0.0, 1.0)))
+		wc.mx.rotate_global(wc._b_head, rq(Vector3.RIGHT, -0.1 * inj))
 	# the upper body turned toward the aim (twist: + left), hips holding the run
 	var tw := Smooth.spring(wc._twist, wc._twist_v, float(wc.rig.twist), 12.0, dt)
 	wc._twist = tw.x
@@ -47,8 +56,12 @@ static func procedural(wc: Variant, lv: Vector3, acc: Vector3, speed: float, dt:
 	# look-at: the head leads the eyes' target, within what a neck allows
 	var want := Vector2.ZERO
 	var tp: Vector3 = wc.rig.look_at_point
+	var mark: Vector3 = wc.rig.idle_ctx.get("look", Vector3.INF)
 	if tp == Vector3.INF:
-		tp = wc.rig.idle_ctx.get("look", Vector3.INF)
+		tp = mark
+	elif wc.rig.look_idle and mark != Vector3.INF and wc._act != null and int(wc.rig._ia_last) == 8:
+		tp = mark                                              # the act that looks at a landmark looks at it, not where the view does
+		wc.rig.idle_ctx["look_done"] = mark
 	if tp != Vector3.INF and wc.rig._head != null:
 		var d: Vector3 = wc.rig.global_basis.orthonormalized().inverse() * (tp - wc.rig._head.global_position)
 		var yw := atan2(-d.x, -d.z)
@@ -66,9 +79,10 @@ static func procedural(wc: Variant, lv: Vector3, acc: Vector3, speed: float, dt:
 	var ds := Smooth.spring(wc._dip, wc._dip_v, 0.0, 15.0, dt)
 	wc._dip = ds.x
 	wc._dip_v = ds.y
-	if wc._b_hips >= 0 and absf(wc._dip) > 0.0005:
+	wc._lift = SOLE * (1.0 - maxf(wc._ov[5], wc._ov[0]))         # (not in the saddle, nor by his hands from a ledge)
+	if wc._b_hips >= 0:
 		var hp: Vector3 = wc.mx.pos[wc._b_hips]
-		hp.y += wc._dip * 0.2
+		hp.y += wc._dip * 0.2 + wc._lift
 		wc.mx.pos[wc._b_hips] = hp
 
 
@@ -79,7 +93,7 @@ static func life(wc: Variant, vel: Vector3, lv: Vector3, acc: Vector3, speed: fl
 	for i in wc._gn:
 		moving += wc._gw[i]
 	moving *= wc._dw[0]                                      # the gait layers are a forward walk's (the strafes and backing keep theirs)
-	var taken := maxf(maxf(wc._c_w, wc._c2_w), maxf(wc._h_w, maxf(wc._guard_w, maxf(wc._wind_w, wc._charge_w))))
+	var taken := maxf(maxf(wc._c_w, wc._h_w), maxf(wc._guard_w, maxf(wc._wind_w, wc._charge_w)))
 	taken = maxf(taken, float(wc.rig.ride))
 	for k in 5:
 		taken = maxf(taken, wc._ov[k])
@@ -87,11 +101,11 @@ static func life(wc: Variant, vel: Vector3, lv: Vector3, acc: Vector3, speed: fl
 		taken = 1.0
 	var calm := 1.0 - clampf(taken, 0.0, 1.0)              # (an idle act leaves him his legs)
 	taken = maxf(taken, wc._act_w * 0.85)
-	var busy: bool = wc.rig.look_at_point != Vector3.INF or wc.rig.idle_ctx.get("look", Vector3.INF) != Vector3.INF
+	var busy: bool = (wc.rig.look_at_point != Vector3.INF and not wc.rig.look_idle) or wc.rig.idle_ctx.get("look", Vector3.INF) != Vector3.INF
 	var hand: Vector3 = wc._bone_xf(wc._b_hand_r).origin if wc._b_hand_r >= 0 else Vector3.ZERO
 	wc.motion.air_t = wc._air_t if wc._state == wc.S_AIR else -1.0
 	wc.motion.air_vy = vel.y
-	wc.motion.air_arms = 1.0 - clampf(maxf(maxf(wc._c_w, wc._c2_w), wc._h_w), 0.0, 1.0)
+	wc.motion.air_arms = 1.0 - clampf(maxf(wc._c_w, wc._h_w), 0.0, 1.0)
 	wc.motion.tick(lv, acc, wc._yaw_rate, wc._phase, moving, 1.0 if wc._state == wc.S_LOCO else 0.0, 1.0 - clampf(taken, 0.0, 1.0), calm, wc._still_t,
 		on_floor, wc.rig.global_transform, hand, busy, wc.wx_force, dt)
 	# the cloth is simulated about the hips (a lunge does not fling it): the body's travel and its changes of speed reach
@@ -120,7 +134,8 @@ static func ik_tick(wc: Variant, on_floor: bool, dt: float) -> void:
 	var legs_free: bool = wc.rig.hang < 0.05 and wc.rig.steep < 0.3 and wc.rig.slide < 0.5 and wc.rig.ride < 0.3 and wc._state != wc.S_MOVE
 	var on: bool = on_floor and legs_free and wc._state != wc.S_AIR
 	var origin: Vector3 = wc.rig.global_position
-	wc.ik.plane_y = origin.y
+	var lift: float = wc._lift * wc.rig.scale.y
+	wc.ik.plane_y = origin.y + lift                          # (where the clips' ground is, with the soles stood up on the floor)
 	var space: PhysicsDirectSpaceState3D = Phys.try_space(wc.rig) if on else null
 	var a := 1.0 - exp(-16.0 * dt)
 	var lowest := 0.0
@@ -144,14 +159,193 @@ static func ik_tick(wc: Variant, on_floor: bool, dt: float) -> void:
 	wc._ik_hdy = lerpf(wc._ik_hdy, clampf(lowest, -0.35, 0.2), 1.0 - exp(-10.0 * dt))
 	wc.ik.set_tick(wc._ik_hdy + wc.motion.bob, wc._ik_dy, wc._ik_n)    # (the gait's pelvis bob: planted feet stay put)
 	if wc._b_toes[0] >= 0 and wc._b_toes[1] >= 0:             # feet held where they came down (core/anim/foot_lock.gd)
-		wc._balls[0] = wc._bone_xf(wc._b_toes[0]).origin
-		wc._balls[1] = wc._bone_xf(wc._b_toes[1]).origin
+		wc._balls[0] = wc._bone_xf(wc._b_toes[0]).origin - Vector3.UP * wc._lift
+		wc._balls[1] = wc._bone_xf(wc._b_toes[1]).origin - Vector3.UP * wc._lift
 		for j in 2:
 			wc._ankles[j] = wc._bone_xf(wc._b_foot[j]).origin
 			wc._hipj[j] = wc._bone_xf(wc._b_thigh[j]).origin
 		wc._locks.update(wc._balls, wc.rig.global_transform, wc.skel.global_basis, wc._hips_k, on and not wc._dead, dt, wc._ankles, wc._hipj)
 		wc.ik.set_lock(wc._locks.sk)
 		wc.ik.set_hold(wc._b_toes, wc._locks.at, wc._locks.on)        # held balls put exactly on their points in every drawn frame
+
+
+const HEAD_OVER := 0.2                 ## m: the Head bone's height at which the hood, upside down, just touches the ground
+
+
+## The dodge roll. The clip throws his arms out over his head as he goes over: the staff went 1.4 m into the ground, his hands and hood 0.3.
+## He holds it across his chest instead (the guard's arms: it lies along the line he rolls about), and his hips rise by
+## what his head would be under.
+static func tuck_roll(wc: Variant) -> void:
+	if wc._mv != wc.clips.get(Spec.MOVES[&"roll"]):
+		return
+	var u: float = wc._mv_t / wc._mv_len
+	wc.mx.over(wc.clips.get(Spec.HOLD_GUARD) as Animation, 0.0, smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.8, 1.0, u)), wc._m_arms)
+	var low: float = HEAD_OVER - (wc._bone_xf(wc._b_head) as Transform3D).origin.y
+	if low > 0.0:
+		var hp: Vector3 = wc.mx.pos[wc._b_hips]
+		hp.y += low
+		wc.mx.pos[wc._b_hips] = hp
+	# what is left of the staff's dip as he comes round is taken out of its tilt (its head went 9 cm in, the orb with it)
+	if wc._prop_staff < 0:
+		return
+	var st: Transform3D = wc._bone_xf(wc._prop_staff)
+	var was := st.basis.y.normalized()
+	var along := was
+	for end: Vector2 in [Vector2(STAFF.y, ORB_R), Vector2(STAFF.x, 0.02)]:         # (its end, and how high over the ground that must stay)
+		if st.origin.y + along.y * end.x < end.y:
+			var y := clampf((end.y - st.origin.y) / end.x, -0.95, 0.95)
+			var flat := Vector2(along.x, along.z).normalized() * sqrt(1.0 - y * y)
+			along = Vector3(flat.x, y, flat.y)
+	_lay_staff(wc, was, along)
+
+
+## Turn the staff in his hand from lying along `was` to `along` (the rig's axes).
+static func _lay_staff(wc: Variant, was: Vector3, along: Vector3) -> void:
+	if along.dot(was) < 0.99999:
+		var back := (wc._skel_in_rig as Transform3D).basis.inverse()
+		wc.mx.rotate_global(wc._prop_staff, Quaternion((back * was).normalized(), (back * along).normalized()))
+
+
+## What his hands and his staff meet (one a wanderer: WandererClips.room).
+class Room extends RefCounted:
+	var ahead := FAR                       ## the stone the last ray found ahead of him, and that eased (the rig's metres from his middle)
+	var clear := FAR
+	var was := Vector3.INF                 ## where he hung a tick ago
+	var off := PackedFloat32Array([0.0, 0.0])        ## each hand's hold along the ledge against where the clip has it (left, right)
+	var from := PackedFloat32Array([0.0, 0.0])       ## a reach's start, its end and its clock (-1: holding)
+	var to := PackedFloat32Array([0.0, 0.0])
+	var t := PackedFloat32Array([-1.0, -1.0])
+
+
+const HAND_STEP := 0.12                ## m: a hold left this far behind is let go for the next ...
+const HAND_LEAD := 0.16                ## ... this far ahead of him
+const HAND_T := 0.2                    ## s: the reach
+
+
+## Along a ledge hand over hand: each hand stays on its hold while the body goes by it, then reaches for the next, one at a time (the clip's
+## own hands ride with the body: he glided along with them skating on the lip).
+static func hands(wc: Variant, dt: float) -> void:
+	var r: Room = wc.room
+	var w: float = wc._ov[0]
+	if w < 0.02:
+		r.was = Vector3.INF
+		r.off.fill(0.0)
+		r.t.fill(-1.0)
+		return
+	var rig: Node3D = wc.rig
+	var by := (rig.global_position - r.was).dot(rig.global_basis.x) / rig.global_basis.x.length_squared() if r.was != Vector3.INF else 0.0
+	r.was = rig.global_position
+	if absf(by) > 0.1:                      # (the catch itself, a teleport)
+		by = 0.0
+	var dir := signf(by) if absf(by) > 0.001 else 0.0
+	for i in 2:
+		var up := 0.0
+		if r.t[i] >= 0.0:
+			r.t[i] += dt / HAND_T
+			var u := minf(r.t[i], 1.0)
+			r.off[i] = lerpf(r.from[i], r.to[i], u * u * (3.0 - 2.0 * u))
+			up = sin(PI * u) * 0.05
+			if u >= 1.0:
+				r.t[i] = -1.0
+		else:
+			r.off[i] -= by
+			if r.t[1 - i] < 0.0 and (r.off[i] * dir < -HAND_STEP or (dir == 0.0 and absf(r.off[i]) > 0.04)):
+				r.t[i] = 0.0
+				r.from[i] = r.off[i]
+				r.to[i] = HAND_LEAD * dir
+		if absf(r.off[i]) > 0.002 or up > 0.0:
+			var side := "Left" if i == 0 else "Right"
+			_reach(wc, wc.mx.bone(side + "UpperArm"), wc.mx.bone(side + "LowerArm"), wc.mx.bone(side + "Hand"), Vector3(r.off[i], up, up) * w)
+
+
+## Move the hand at the end of an arm by `by` (the rig's axes): the elbow keeps to its side, the hand keeps its turn.
+static func _reach(wc: Variant, up: int, low: int, end: int, by: Vector3) -> void:
+	if up < 0 or low < 0 or end < 0:
+		return
+	var mx: Variant = wc.mx
+	var a := Gear._pose_xf(mx, up).origin
+	var b := Gear._pose_xf(mx, low).origin
+	var c := Gear._pose_xf(mx, end).origin
+	var turn: Quaternion = mx.global_rot(end)
+	var l1 := a.distance_to(b)
+	var l2 := b.distance_to(c)
+	var line := c + (wc._skel_in_rig as Transform3D).basis.inverse() * by - a
+	var d := clampf(line.length(), absf(l1 - l2) + 0.01, l1 + l2 - 0.005)
+	line = line.normalized()
+	var pole := (b - a) - line * (b - a).dot(line)
+	if pole.length_squared() < 0.000001:
+		return
+	var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var elbow := a + line * x + pole.normalized() * sqrt(maxf(l1 * l1 - x * x, 0.0))
+	mx.rotate_global(up, Quaternion((b - a).normalized(), (elbow - a).normalized()))
+	var b2 := Gear._pose_xf(mx, low).origin
+	mx.rotate_global(low, Quaternion((Gear._pose_xf(mx, end).origin - b2).normalized(), (a + line * d - b2).normalized()))
+	mx.rotate_global(end, turn * (mx.global_rot(end) as Quaternion).inverse())
+
+
+const FAR := 2.2                       ## m ahead of him: past this nothing he holds reaches
+const ORB_R := 0.1                     ## m: kept between the staff's line and the stone (the orb and its rings)
+const STAFF := Vector2(-1.02, 1.365)   ## its foot and its head along its own length, from the grip
+const HAND_IN := -0.25                 ## m: where the idle's hand is, before him
+
+
+## The staff kept out of the stone in front of him: its head stands 0.45 m ahead at rest, 1.1 at a run and 2 at the end of a throw, and his body
+## stops 0.35 from a wall. As the stone comes nearer than the clip needs, the arm comes in to the idle's carry and the staff is stood up in
+## it. On a ledge the wall is right there: it hangs down his own side of it, and lies along the lip while he climbs. A staff blow keeps its swing.
+static func staff_room(wc: Variant, on_floor: bool, dt: float) -> void:
+	if wc._prop_staff < 0:
+		return
+	var r: Room = wc.room
+	var climb: float = wc._mv_t / wc._mv_len if wc._state == wc.S_MOVE and wc._mv == wc.clips.get(Spec.MOVES[&"climb"]) else -1.0
+	var ledge: bool = wc.rig.hang > 0.5 or (climb >= 0.0 and climb < 0.6)
+	if ledge:
+		r.clear = wc.rig.hang_gap
+	else:
+		if wc._state == wc.S_MOVE or wc._ov[5] > 0.01 or wc.rig.slide > 0.1:
+			r.ahead = FAR
+		elif Engine.get_physics_frames() % 2 == 0:
+			r.ahead = _stone(wc)
+		r.clear = lerpf(r.clear, r.ahead, 1.0 - exp(-18.0 * dt))
+	var mx: Variant = wc.mx
+	var st: Transform3D = wc._bone_xf(wc._prop_staff)
+	# (the soles' lift, taken out of the staff along its own length: its foot stays where it was over the floor)
+	if on_floor:
+		var slip: float = wc._lift * clampf(st.basis.y.y, 0.0, 1.0)
+		mx.pos[wc._prop_staff] = (mx.pos[wc._prop_staff] as Vector3) - (mx.rot[wc._prop_staff] as Quaternion) * Vector3.UP * slip
+	var strikes: bool = wc._c_t >= 0.0 and (String(wc._c_kind).begins_with("strike") or wc._c_kind == &"heavy")
+	if r.clear > FAR - 0.05 and climb < 0.0 or strikes and not ledge:
+		return
+	var lim := ORB_R - r.clear                      # nothing of it further forward than this (his front is -z)
+	var hand: Vector3 = wc._bone_xf(wc._b_hand_r).origin
+	if not ledge and hand.z < lim:
+		mx.over(wc.clips[&"idle"], wc._idle_t, clampf((lim - hand.z) / maxf(HAND_IN - hand.z, 0.05), 0.0, 1.0), wc._m_arm_r)
+	st = wc._bone_xf(wc._prop_staff)
+	var was := st.basis.y.normalized()
+	var along := was
+	if climb >= 0.0:
+		along = along.slerp(Vector3.RIGHT, smoothstep(0.08, 0.24, climb) * (1.0 - smoothstep(0.68, 0.86, climb)))
+	for end: float in [STAFF.y, STAFF.x]:
+		if st.origin.z + along.z * end < lim:
+			var z := clampf((lim - st.origin.z) / end, -1.0, 1.0)
+			var flat := Vector2(along.x, along.y).normalized() if absf(along.z) < 0.995 else Vector2.DOWN      # (Vector2.DOWN is +y: thrust straight out, it is stood up)
+			flat *= sqrt(1.0 - z * z)
+			along = Vector3(flat.x, flat.y, z)
+	_lay_staff(wc, was, along)
+
+
+## How far ahead of his shoulder the way is clear (the rig's metres, FAR at most). A foe in the way is what he is there to strike.
+static func _stone(wc: Variant) -> float:
+	var space: PhysicsDirectSpaceState3D = Phys.try_space(wc.rig)
+	if space == null:
+		return wc.room.ahead
+	var xf: Transform3D = wc.rig.global_transform
+	wc._ray.from = xf * Vector3(0.2, 1.25, 0.0)
+	wc._ray.to = xf * Vector3(0.2, 1.25, -FAR)
+	var hit := space.intersect_ray(wc._ray)
+	if hit.is_empty():
+		return FAR
+	var body := hit.collider as Node
+	return FAR if body != null and body.is_in_group(Groups.ENEMY) else ((hit.position as Vector3) - (wc._ray.from as Vector3)).length() / wc.rig.scale.y
 
 
 const FACE_AT := Vector3(0.0, 0.05, 0.04)       ## the void face in the Head bone's space (the cowl's opening), and its size: a

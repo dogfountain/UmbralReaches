@@ -66,7 +66,7 @@ func _build(opts: Dictionary) -> void:
 		scale = Vector3.ONE * SCALE
 		model = FolkModel.new()
 		model.build(self, body)
-		model.shadow = FolkShadow.attach(model)      # its opaque pieces' shadow from one merged lower-LOD stand-in (folk_shadow.gd)
+		model.shadow = FolkShadow.attach(model, body)      # its opaque pieces' shadow from one merged lower-LOD stand-in (folk_shadow.gd)
 		_glow_part()
 		model.carry_glow(glow, _glow_side, Transform3D(_glow_basis, _glow_at))
 		return
@@ -229,6 +229,26 @@ func face() -> Variant:
 # =====================================================================================================
 # posing helpers
 # =====================================================================================================
+
+## Other things in the hands ("" = empty), on an authored body (one built whole keeps the tools built into its mesh).
+func take_up(tr: String, tl: String) -> void:
+	if model == null:
+		return
+	cfg = cfg.duplicate()
+	cfg["r"] = tr
+	cfg["l"] = tl
+	VMesh.tool_tips(self)
+	model.regrip(self)
+
+
+## The lantern or candle that was dark burns from now on (`unlit` in the build options).
+func light_up() -> void:
+	cfg = cfg.duplicate()
+	cfg["unlit"] = false
+	_glow_part()
+	if model != null:
+		model.carry_glow(glow, _glow_side, Transform3D(_glow_basis, _glow_at))
+
 
 ## Put the tool (or fist) of `side` (0 right, 1 left) with its grip at G, its axis along D and the
 ## fingers toward U (model space, U is made perpendicular to D). Elbow toward `pole_dir`.
@@ -934,6 +954,8 @@ func _glow_part() -> void:
 		side = 0
 		if not kind in ["candle", "torch"]:
 			return
+	if bool(cfg.get("unlit", false)):
+		return
 	_glow_side = side
 	glow_mat = StandardMaterial3D.new()
 	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -944,7 +966,8 @@ func _glow_part() -> void:
 	glow = MeshInstance3D.new()
 	glow.name = "Glow"
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glow.visibility_range_end = 80.0
+	glow.visibility_range_end = 60.0               # (the body's own range: past it a lit glass slid along with nobody under it)
+	glow.visibility_range_end_margin = 8.0
 	var fd: Vector3 = (grip_up[side] as Vector3).slide(grip_ax[side]).normalized()
 	var ax: Vector3 = grip_ax[side]
 	match kind:

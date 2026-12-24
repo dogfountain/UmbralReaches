@@ -56,6 +56,17 @@ const POWER_PER_LEVEL := 0.015     ## +45 % spell power at 30
 ## gather never falls below DARK_FLOOR of its base; the Kindling says so where it shows them.)
 const GLOOM_ADD_CAP := 100.0
 const DARK_FLOOR := 0.6
+## What is bought past those two ends still counts (from Act IV on the hearth and the embers alone reach them, and every meal,
+## charm, Path step and affix of the kind did nothing): Gloom past the cap is Wounds, this many each, and a gather slowed
+## past the floor makes a fire's relief that much stronger. HearthDB.past_height is the line that tells the buyer.
+const OVER_WOUNDS := 0.5
+## Haste on the held Rift Bolt multiplies the whole of a fight, so it stops here; every other spell's stops at CD_LEAST.
+const BOLT_LEAST := 0.8
+const CD_LEAST := 0.4
+## The Rift Step's haste past its floor (the window must close, SkillStep.OPEN_GAP) is reach: metres for each second it would
+## have saved. With the Open Door sworn every other "the Step recovers sooner" line was dead.
+const STEP_OVER := 4.0
+const WardSkill := preload("res://core/life/progression/skills/ward.gd")
 ## The country's grip: the dark gathers this much faster for every danger tier where the wanderer stands (tier 6 x1.24),
 ## so the clock tightens as the night deepens round you (read every half second, _region_tick).
 const GATHER_PER_TIER := 0.04
@@ -71,6 +82,7 @@ var _charms_laid := false
 var _pending_fx: Node3D = null     ## brazier to flare when the Kindling closes after a purchase
 var _orb_core := "?"               ## the core last shown on the orb
 var _grip := 1.0                   ## the country's grip on the gather where the wanderer stands (GATHER_PER_TIER)
+var _vowed := 1.0                  ## what the vows leave of it (Vows.gather_mult)
 
 
 func _ready() -> void:
@@ -156,6 +168,10 @@ func refresh() -> void:
 	m["dark_mult_raw"] = float(m.get("dark_mult", 1.0))
 	m["gloom_add"] = minf(float(m.gloom_add_raw), GLOOM_ADD_CAP)
 	m["dark_mult"] = maxf(float(m.dark_mult_raw), DARK_FLOOR)
+	m["gloom_full"] = float(m.gloom_add_raw) >= GLOOM_ADD_CAP
+	m["dark_full"] = float(m.dark_mult_raw) <= DARK_FLOOR
+	m["wounds_add"] = float(m.wounds_add) + maxf(0.0, float(m.gloom_add_raw) - GLOOM_ADD_CAP) * OVER_WOUNDS
+	m["lit_mult"] = float(m.get("lit_mult", 1.0)) * maxf(1.0, DARK_FLOOR / maxf(float(m.dark_mult_raw), 0.05))
 	DB.live = m
 	apply()
 
@@ -181,15 +197,15 @@ func apply() -> void:
 			_base[k] = float(p.get(k))
 	var m := DB.live
 	p.gloom_max = _base.gloom_max + float(m.get("gloom_add", 0.0))
-	p.gloom_rate_dark = _base.gloom_rate_dark * float(m.get("dark_mult", 1.0)) * _grip
-	p.gloom_rate_rift = _base.gloom_rate_rift * float(m.get("dark_mult", 1.0)) * _grip
+	_push_gather()
 	p.gloom_drain_lit = _base.gloom_drain_lit * float(m.get("lit_mult", 1.0))
 	p.wounds_mend_lit = _base.wounds_mend_lit * float(m.get("lit_mult", 1.0))   # r35: a fire's relief mends Wounds too
 	p.wounds_max = _base.wounds_max + float(m.get("wounds_add", 0.0))    # the Remembrance, gear, works and charms
 	var stam := p.get_node_or_null("Stamina")
 	if stam != null and "breath_max" in stam:
 		stam.set("breath_max", Stamina.MAX + float(m.get("breath_add", 0.0)))     # the "gear may raise it" hook, written at last
-	p.step_range = _base.step_range + (2.0 if int(m.get("step", 0)) >= 1 else 0.0) + float(m.get("step_range", 0.0))
+	p.step_range = _base.step_range + (2.0 if int(m.get("step", 0)) >= 1 else 0.0) + float(m.get("step_range", 0.0)) \
+			+ step_over(float((_vanilla.get(&"step", {}) as Dictionary).get("cooldown", INF)), int(m.get("step", 0)), m)
 	p.step_evade = (0.6 if int(m.get("step", 0)) >= 2 else _base.step_evade) + float(m.get("step_evade_add", 0.0))
 	# the Road (paths_db.gd): pace and spring
 	p.walk_speed = _base.walk_speed * float(m.get("move_mult", 1.0))
@@ -242,38 +258,57 @@ func _apply_skills(book: SkillBook) -> void:
 		if not tuned:
 			continue
 		var v: Dictionary = _vanilla.get(s.id, {})
-		var cd := float(v.get("cooldown", s.cooldown))
-		match s.id:
-			&"nova":
-				if int(m.get("nova", 0)) >= 2:
-					cd = 5.5
-			&"ward":
-				if int(m.get("ward", 0)) >= 2:
-					cd = 17.0
-			&"step":
-				if bool(m.get("door", false)):
-					cd *= 0.5
-				cd *= float(m.get("step_cd", 1.0))
-			&"tether":
-				if bool(m.get("hook", false)):
-					cd -= 2.0
-			&"lance":
-				var ch := float(v.get("max_charge", s.max_charge))
-				if int(m.get("lance", 0)) >= 1:
-					ch *= 0.75
-				s.max_charge = ch * maxf(0.5, float(m.get("lance_charge", 1.0)))      # (floored as `cd` is below: six sources stacked to a full Lance every 0.6 s)
-		s.cooldown = cd * maxf(0.4, float(m.get("cd", 1.0)))
-		if s.id == &"ward":
-			# (9 Dec) the Ward is out by the time it can be laid again: the longer burns (glass, affix, two charms, the Long
-			# Wick's path, the hearth's ward) stacked past its recovery, a mending light that never went out. 3.0: its rank I (skills/ward.gd)
-			var room: float = s.cooldown - LanternWard.LIFE - (3.0 if int(m.get("ward", 0)) >= 1 else 0.0)
-			m["ward_life"] = maxf(0.0, minf(float(m.get("ward_life", 0.0)), room))
-		if s is SkillStep:                         # (30 Nov, WAN-3: the number shown is the one the SkillBook enforces)
-			s.cooldown = maxf(s.cooldown, (s as SkillStep).min_recovery(book))
 		var r := int(m.get(String(s.id), 0))
+		if s.id == &"lance":
+			s.max_charge = lance_charge(float(v.get("max_charge", s.max_charge)), r, m)
+		s.cooldown = recovery(s.id, float(v.get("cooldown", s.cooldown)), r, m)
 		var sp := DB.spell(String(s.id))
 		if r > 0 and not sp.is_empty():
 			s.blurb = "%s  [%s: %s]" % [s.blurb.split("  [")[0], ["I", "II", "III"][r - 1], String(sp.ranks[r - 1][0])]
+
+
+## Seconds spell `id` takes to come back at rank `r` under the modifiers `m` (`stock`: the stock skill's own): the one sum
+## behind the hotbar, and for any page that prints it.
+static func recovery(id: StringName, stock: float, r: int, m: Dictionary) -> float:
+	var cd := _hasted(id, stock, r, m)
+	match id:
+		&"ward":
+			return maxf(cd, WardSkill.floor_s(r, m))
+		&"step":
+			return maxf(cd, _step_floor(r, m))
+	return cd
+
+
+static func _hasted(id: StringName, stock: float, r: int, m: Dictionary) -> float:
+	var cd := stock
+	match id:
+		&"nova":
+			if r >= 2:
+				cd = 5.5
+		&"ward":
+			if r >= 2:
+				cd = 17.0
+		&"step":
+			cd *= float(m.get("step_cd", 1.0)) * (0.5 if bool(m.get("door", false)) else 1.0)
+		&"tether":
+			if bool(m.get("hook", false)):
+				cd -= 2.0
+	return cd * maxf(BOLT_LEAST if id == &"bolt" else CD_LEAST, float(m.get("cd", 1.0)))
+
+
+## The Step's floor in numbers (SkillStep.min_recovery reads the wanderer's own step_evade: the same sum, apply()).
+static func _step_floor(r: int, m: Dictionary) -> float:
+	return (0.6 if r >= 2 else 0.35) + float(m.get("step_evade_add", 0.0)) + SkillStep.OPEN_GAP
+
+
+## Metres the Step gains from haste its floor will not let it use (STEP_OVER).
+static func step_over(stock: float, r: int, m: Dictionary) -> float:
+	return maxf(0.0, _step_floor(r, m) - _hasted(&"step", stock, r, m)) * STEP_OVER
+
+
+## Seconds the Lance takes to fill (floored as the recoveries are: six sources stacked to a full Lance every 0.6 s).
+static func lance_charge(stock: float, r: int, m: Dictionary) -> float:
+	return stock * (0.75 if r >= 1 else 1.0) * maxf(0.5, float(m.get("lance_charge", 1.0)))
 
 
 func _script_for(id: StringName, owned: bool) -> Script:
@@ -321,7 +356,7 @@ func _on_item(id: String, amount: int, _total: int) -> void:
 	var st := state()
 	if String(ItemDB.def(id).kind) == "core":
 		# a found core goes in the orb at once if the orb holds the Hollow Core
-		if DB.core_of(st) == "":
+		if DB.core_of(st) == "" or String(st.get("core", "")) == id:      # (a forged core is in the orb before it is handed over: forge())
 			st["core"] = id
 			var verb: String = {"core_prism": "bolts split", "core_lodestar": "bolts chain", "core_cinder": "bolts burn", "core_rime": "bolts chill"}.get(id, "every Rift Bolt is changed")
 			Events.toast.emit("%s. It settles into the orb: %s." % [ItemDB.def(id).name, verb])
@@ -633,16 +668,25 @@ func _place_spots() -> void:
 			_spots[n.get_instance_id()] = s           # (30 Nov, SYS-9: "Make camp" is the spot's held action now, not a second seat)
 
 
-## The country's grip on the gather (GATHER_PER_TIER): re-read every half second, pushed only when the tier changes.
+## How fast the dark gathers now: what was bought and the vows sworn, no slower than DARK_FLOOR together, x the country's grip.
+func _push_gather() -> void:
+	var k := maxf(float(DB.live.get("dark_mult_raw", 1.0)) * _vowed, DARK_FLOOR) * _grip
+	_player.gloom_rate_dark = _base.gloom_rate_dark * k
+	_player.gloom_rate_rift = _base.gloom_rate_rift * k
+
+
+## The country's grip on the gather (GATHER_PER_TIER) and the vows' (Vows.gather_mult: some hold only in a saddle, or in
+## Perilous country): re-read every half second, pushed only when one of them changes.
 func _region_tick() -> void:
 	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
 		return
 	var g := 1.0 + GATHER_PER_TIER * float(Tiers.tier_at(_player.global_position))
-	if is_equal_approx(g, _grip) or _base.is_empty():
+	var v := Vows.gather_mult(_player)
+	if (is_equal_approx(g, _grip) and is_equal_approx(v, _vowed)) or _base.is_empty():
 		return
 	_grip = g
-	_player.gloom_rate_dark = _base.gloom_rate_dark * float(DB.live.get("dark_mult", 1.0)) * _grip
-	_player.gloom_rate_rift = _base.gloom_rate_rift * float(DB.live.get("dark_mult", 1.0)) * _grip
+	_vowed = v
+	_push_gather()
 
 
 # --- charms in the world ----------------------------------------------------------------------
@@ -765,7 +809,7 @@ func gift(id: String) -> bool:
 
 ## What a kill near the wanderer is worth to her charms and gear affixes.
 ##   kill_spark  one kill in four takes 1 s off every spell's recovery (Varr's Signet)
-##   ash_find    that share of a pinch more, rounded by chance (an affix)
+##   ash_find    that share of a pinch more, rounded by chance (an affix); a summoned add pays none, as rewards.gd
 ## (30 Nov, SYS-1: the ash_hunger trait, a second pinch every kill, is gone with the gear traits.)
 func _kill_traits(e: Node) -> void:
 	if _player == null or not is_instance_valid(_player) or not (e is Node3D) or e.has_meta(&"boss_id"):
@@ -778,7 +822,7 @@ func _kill_traits(e: Node) -> void:
 			for i in book.slots.size():
 				book.refund(i, 1.0)
 	var extra := 0
-	if randf() < float(DB.live.get("ash_find", 0.0)):
+	if not e.has_meta(&"summoned_by") and randf() < float(DB.live.get("ash_find", 0.0)):
 		extra += 1
 	if extra > 0:
 		Travel.give("grave_ash", extra, false, false)

@@ -26,6 +26,8 @@ const Danger := preload("res://core/life/encounters/danger.gd")
 const Landmarks := preload("res://ui/world_map_landmarks.gd")
 const Acts := preload("res://core/story/acts.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
+const StickStep := preload("res://ui/stick_step.gd")
+const QuestTrack := preload("res://core/story/quest_track.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const ACTION := "world_map"
@@ -60,7 +62,9 @@ var _over: Control
 var _fog_mat: ShaderMaterial
 var _fog_tex: ImageTexture
 var _fog := PackedByteArray()
-var _cov: Dictionary = {}                 ## region id -> PackedByteArray coverage on the fog grid
+var _cov: Dictionary = {}                 ## region id -> [fog cells, how clear] (MapUtil.coverage)
+var _folded := {}                         ## region ids already in _fog
+var _built: Dictionary = {}               ## where things stand as the night built them (MapUtil.built), read before the bake
 var _margin := PackedByteArray()          ## 255 outside the Realm's bounds (the border always shows)
 var _fw := 0
 var _fh := 0
@@ -90,7 +94,7 @@ var _pulse := 0.0
 var _labels: Labels
 var _art := Glyphs.new()
 var _seen: Array[String] = []             ## region ids walked, as of opening
-var _quest := -1                          ## index of the nearest task mark, or -1
+var _quest := -1                          ## index of the followed task's mark (QuestTrack), or -1
 var _here := ""                           ## the name of the ground under the wanderer
 
 
@@ -176,8 +180,10 @@ func open(warming := false) -> void:
 	_layout()
 	_recentre()
 	_root.visible = true
-	_hover = -1
 	_use_mouse = not Settings.using_pad         # opened from a pad: its reticle is up from the first frame, not the first button
+	_hover = -1
+	if not _use_mouse:
+		_pick_hover()
 	UiSound.play(self, "map_open")
 	set_process(true)
 
@@ -219,8 +225,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(ACTION) and not event.is_echo():
 		if _open:
 			close()
-		else:
+		elif can_open():
 			open()
+		else:
+			return                                   # not the map's to take: a key being rebound to it in Settings is heard there
 		get_viewport().set_input_as_handled()
 		return
 	if not _open:
@@ -303,7 +311,7 @@ func _process(delta: float) -> void:
 		_apply()
 		_pick_hover()
 	var z := Input.get_axis("look_up", "look_down") * -1.0
-	var rt := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
+	var rt := StickStep.axis(JOY_AXIS_TRIGGER_RIGHT) - StickStep.axis(JOY_AXIS_TRIGGER_LEFT)      # (whichever slot the pad is on)
 	z = clampf(z + rt, -1.0, 1.0)
 	if absf(z) > 0.12:
 		_zoom_by(exp(z * delta * 1.6), _area.get_center())
@@ -312,7 +320,7 @@ func _process(delta: float) -> void:
 
 
 func _pad_in_use() -> bool:
-	return Input.get_connected_joypads().size() > 0 and Input.get_joy_axis(0, JOY_AXIS_LEFT_X) != 0.0
+	return StickStep.axis(JOY_AXIS_LEFT_X) != 0.0
 
 
 # --- the view -------------------------------------------------------------------------------------
@@ -389,17 +397,23 @@ func revealed_regions() -> Array[String]:
 	return out
 
 
+## The found countries folded into the fog: only those found since the last opening (every one was folded in again, cell by cell,
+## each time the map opened).
 func _rebuild_fog() -> void:
 	if _fw == 0:
 		return
-	_fog = _margin.duplicate()
-	for id: String in revealed_regions():
-		var cov: PackedByteArray = _cov.get(id, PackedByteArray())
-		if cov.size() != _fog.size():
+	var ids := revealed_regions()
+	if _fog.is_empty() or not _folded.keys().all(func(id: String) -> bool: return ids.has(id)):         # (another night's save: fewer are found)
+		_fog = _margin.duplicate()
+		_folded.clear()
+	for id in ids:
+		if _folded.has(id) or not _cov.has(id):
 			continue
-		for i in _fog.size():
-			if cov[i] > _fog[i]:
-				_fog[i] = cov[i]
+		_folded[id] = true
+		var at: PackedInt32Array = _cov[id][0]
+		var clear: PackedByteArray = _cov[id][1]
+		for i in at.size():
+			_fog[at[i]] = maxi(_fog[at[i]], clear[i])
 	var img := Image.create_from_data(_fw, _fh, false, Image.FORMAT_R8, _fog)
 	if _fog_tex == null:
 		_fog_tex = ImageTexture.create_from_image(img)
@@ -455,7 +469,7 @@ func _collect() -> void:
 			continue
 		var gate := Acts.note(ba.boss_id)              # the great ones' order and checks (core/story/acts.gd)
 		_marks.append({"at": bat, "kind": "boss_down" if down else "boss", "name": ba.title,
-			"note": "Slain" if down else (gate if gate != "" else "Its seal holds. Suggested level %d" % Danger.boss_level(tree, ba.boss_id))})
+			"note": "Slain" if down else (gate if gate != "" else "Its seal holds. It wakes at level %d" % Danger.boss_level(tree, ba.boss_id))})
 	for w in tree.get_nodes_in_group(&"watch_post"):
 		var w3 := w as Node3D
 		if w3 and fog_at(w3.global_position.x, w3.global_position.z) >= 0.5:
@@ -474,14 +488,16 @@ func _collect() -> void:
 		if not m3.is_visible_in_tree() and not m3.has_meta(&"map_always"):
 			continue
 		var kind := String(m3.get_meta(&"map_kind"))
-		if not kind in ["quest_available", "quest_turnin", "quest_target", "rare"]:
+		if m3.name == &"SurgeMarker":
+			kind = "surge"                                # (it is pinned on the minimap as a task's place; it is nobody's task)
+		if not kind in ["quest_available", "quest_turnin", "quest_target", "rare", "surge"]:
 			continue
 		var mat := Vector2(m3.global_position.x, m3.global_position.z)
-		if kind != "quest_target" and fog_at(mat.x, mat.y) < 0.5:
+		if not kind in ["quest_target", "surge"] and fog_at(mat.x, mat.y) < 0.5:
 			continue
 		var label := String(m3.get_meta(&"map_label", ""))
 		var note := {"quest_available": "A task is offered here", "quest_turnin": "A task is finished here",
-			"quest_target": "Where your task leads", "rare": "Something rare keeps here"}[kind] as String
+			"quest_target": "Where your task leads", "rare": "Something rare keeps here", "surge": "The gloom gathers here, for a while"}[kind] as String
 		_marks.append({"at": mat, "kind": kind, "name": label if label != "" else (note.substr(0, 1).to_upper() + note.substr(1)), "note": note if label != "" else "",
 			"radius": float(m3.get_meta(&"map_radius", 0.0))})
 	for pm: Dictionary in MapTravel.posts(tree):
@@ -491,20 +507,25 @@ func _collect() -> void:
 		_marks.append(pm)
 	_marks.append_array(Wayfarer.pin_marks())
 	if _you != Vector2.INF:
-		_here = LoreDB.place_name("ossuary" if pl != null and RealmLayout.in_ossuary(pl.global_position) else String(RealmLayout.region_at(_you.x, _you.y).get("id", "")))   # (30 Nov, MAP-6: the Abbot's hall, under the downs, is the Ossuary)
+		var ground: String = "ossuary" if pl != null and RealmLayout.in_ossuary(pl.global_position) else String(RealmLayout.region_at(_you.x, _you.y).get("id", ""))   # (30 Nov, MAP-6: the Abbot's hall, under the downs, is the Ossuary)
+		_here = LoreDB.place_name(ground) if ground != "" else MapUtil.wilds_at(_you, LoreDB.place_name)
 		_marks.append({"at": _you, "kind": "you", "name": "You", "note": _here})
+	# the line, the chevron and the plate lead to the task the wanderer follows, as the compass and the waypoint do (it was the
+	# nearest mark of any task under way)
+	var track := tree.get_first_node_in_group("quest_track") as QuestTrack
+	var to: Vector3 = track.current().get("foot", Vector3.INF) if track != null else Vector3.INF
 	_quest = -1
 	var avoid := PackedVector2Array()
-	var qd := INF
 	for i in _marks.size():
 		var mk := String(_marks[i].kind)
 		if mk != "lamp":
 			avoid.append(_marks[i].at)
-		if mk == "quest_target" and _you != Vector2.INF and _you.distance_to(_marks[i].at) < qd:
-			qd = _you.distance_to(_marks[i].at)
+		if mk == "quest_target" and to != Vector3.INF and Vector2(to.x, to.z).distance_to(_marks[i].at) < 1.0:
 			_quest = i
 	_labels.set_marks(avoid)
 	_art.facing = _facing
+	_cl = MapCluster.fold(_marks, _w2s, _area.grow(26.0))      # the marks are new: what lies under the pointer is asked again, or the next press meant another
+	_pick_hover()
 
 
 func _pick_hover() -> void:
@@ -533,7 +554,11 @@ class Overlay extends Control:
 func paint(c: Control) -> void:
 	var vs := c.size
 	var edge := _area.grow(26.0)
-	_labels.layout(_zoom, _zoom_min, _seen + Landmarks.seen_ids())
+	if _paper.texture == null:                       # the sheet is still being drawn (a slow machine's first seconds)
+		c.draw_string(_cinzel, Vector2(0.0, _area.get_center().y), "The map is being drawn", HORIZONTAL_ALIGNMENT_CENTER, _area.size.x, 26, Med.BONE_DIM)
+		_bar(c, vs)
+		return
+	_labels.layout(_zoom, _zoom_min, _seen + Landmarks.seen_ids(_seen))
 	_labels.draw(c, _zoom, _w2s, _area)
 	_guide(c)
 	Landmarks.paint(c, _w2s, _area, _fog)
@@ -595,7 +620,7 @@ func _bar(c: Control, vs: Vector2) -> void:
 		x += 30.0 + _serif.get_string_size(String(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0
 
 
-## A gilt dotted course from the wanderer to her nearest task, under the marks.
+## A gilt dotted course from the wanderer to the task she follows, under the marks.
 func _guide(c: Control) -> void:
 	if _quest < 0 or _you == Vector2.INF:
 		return
@@ -682,6 +707,7 @@ func _bake_step(delta: float) -> void:
 		var zone := get_parent()
 		if zone == null or not zone.has_meta("realm_done") or Land._h.is_empty() or Land._water.is_empty():
 			return
+		_built = MapUtil.built(get_tree())
 		_task = TaskLedger.add(_compute, "world_map")
 	elif _task >= 0 and TaskLedger.done(_task):
 		TaskLedger.wait(_task)
@@ -765,12 +791,14 @@ func _compute() -> void:
 				continue
 			var h := Land.height_at(x, z)
 			if h >= 12.0:
-				if rng.randf() < 0.78:
+				# (a peak stands as tall as 15 m of the sheet: none so near the border that it climbs over the ruled band and the title)
+				if rng.randf() < 0.78 and b.grow_individual(-11.0, -15.0, -11.0, 0.0).has_point(Vector2(x, z)):
 					peaks.append(Vector3(x, z, h))
 				continue
 			var biome := RealmLayout.biome_at(x, z)
 			if h >= 7.0 and biome != "oldforest" and biome != "fen" and rng.randf() < 0.3:
-				hills.append(Vector3(x, z, h))
+				if b.grow_individual(-11.0, 0.0, -11.0, 0.0).has_point(Vector2(x, z)):
+					hills.append(Vector3(x, z, h))
 				continue
 			match biome:
 				"oldforest":
@@ -796,8 +824,9 @@ func _compute() -> void:
 		gx += 1
 	# the Cinder Orchard: rows of burned stumps
 	var dead := PackedVector2Array()
-	for ox in range(-146, -72, 9):
-		for oz in range(94, 150, 8):
+	var orchard := (RealmLayout.REGIONS.filter(func(rg: Dictionary) -> bool: return rg.id == "orchard")[0].rect as Rect2).grow(-5.0)
+	for ox in range(int(orchard.position.x), int(orchard.end.x), 11):
+		for oz in range(int(orchard.position.y), int(orchard.end.y), 10):
 			var q := Vector2(ox, oz) + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
 			if block[int((q.x - SHEET.position.x) / FEAT) + int((q.y - SHEET.position.y) / FEAT) * fw] == 0:
 				dead.append(q)
@@ -810,8 +839,8 @@ func _compute() -> void:
 	data["tufts"] = tufts
 	data["dead"] = dead
 	data["houses"] = _houses(block, fw, fh, rng)
-	data["mounds"] = _mounds(rng)
-	data["cov"] = _coverage()
+	data["cov"] = MapUtil.coverage(SHEET, FOG)
+	data.merge(_built)
 	_data = data
 
 
@@ -858,10 +887,11 @@ func _wash_image(b: Rect2) -> Image:
 	return Image.create_from_data(ww, wh, false, Image.FORMAT_RGBA8, bytes)
 
 
-## Houses at the three living settlements (Hearthward, Weirford, Saltmarket) and a hut on the downs.
+## Houses at the three living settlements of the old Realm and the Marches (Hearthward, Weirford, Saltmarket).
+## The Far Reaches' towns are inked from their own plan (world_map_ink.gd _towns).
 func _houses(block: PackedByteArray, fw: int, _fh: int, rng: RandomNumberGenerator) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for s: Array in [[Vector2(6.0, 38.0), 26.0, 11], [Vector2(-303.0, 86.5), 26.0, 10], [Vector2(321.0, 124.5), 17.0, 6], [Vector2(-37.0, 255.0), 5.0, 1]]:
+	for s: Array in [[Vector2(6.0, 38.0), 26.0, 11], [Vector2(-303.0, 86.5), 26.0, 10], [Vector2(321.0, 124.5), 17.0, 6]]:
 		var c: Vector2 = s[0]
 		var placed: Array[Vector2] = []
 		var tries := 0
@@ -884,49 +914,6 @@ func _houses(block: PackedByteArray, fw: int, _fh: int, rng: RandomNumberGenerat
 	return out
 
 
-func _mounds(rng: RandomNumberGenerator) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for k in 5:
-		out.append(RealmLayout.BARROWS_C + Vector2.from_angle(TAU * k / 5.0 + 0.4) * rng.randf_range(7.0, 12.0))
-	for k in 6:
-		out.append(Vector2(-177.0, -16.5) + Vector2.from_angle(TAU * k / 6.0 + 0.2) * rng.randf_range(6.0, 12.0))
-	return out
-
-
-## For each region: how far each fog cell is from it, as bytes (255 inside, feathered out to ~26 m).
-func _coverage() -> Dictionary:
-	var b := RealmLayout.BOUNDS
-	var fw := int(ceil(SHEET.size.x / FOG))
-	var fh := int(ceil(SHEET.size.y / FOG))
-	var out := {}
-	for r: Dictionary in RealmLayout.REGIONS:
-		var arr := PackedByteArray()
-		arr.resize(fw * fh)
-		for j in fh:
-			var z := SHEET.position.y + (j + 0.5) * FOG
-			for i in fw:
-				var x := SHEET.position.x + (i + 0.5) * FOG
-				var d := 0.0
-				if r.has("rect"):
-					var rc: Rect2 = r.rect
-					d = Vector2(maxf(maxf(rc.position.x - x, x - rc.end.x), 0.0), maxf(maxf(rc.position.y - z, z - rc.end.y), 0.0)).length()
-				else:
-					d = maxf(Vector2(x, z).distance_to(r.c) - float(r.r), 0.0)
-				arr[j * fw + i] = int((1.0 - smoothstep(5.0, 26.0, d)) * 255.0)
-		out[String(r.id)] = arr
-	var mg := PackedByteArray()
-	mg.resize(fw * fh)
-	for j in fh:
-		var z2 := SHEET.position.y + (j + 0.5) * FOG
-		for i in fw:
-			var x2 := SHEET.position.x + (i + 0.5) * FOG
-			mg[j * fw + i] = 0 if (x2 > b.position.x and x2 < b.end.x and z2 > b.position.y and z2 < b.end.y) else 255
-	out["__margin"] = mg
-	out["__w"] = fw
-	out["__h"] = fh
-	return out
-
-
 ## Main thread: hand the fog data over, draw the two layers once, read them back, free the viewports.
 func _assemble() -> void:
 	var cov: Dictionary = _data.cov
@@ -935,6 +922,9 @@ func _assemble() -> void:
 	_margin = cov["__margin"]
 	cov.erase("__margin")
 	_cov = cov
+	if _open:                                        # opened before the sheet was ready: the fog lies on it from its first frame
+		_rebuild_fog()
+		_collect()
 	if DisplayServer.get_name() == "headless":
 		_baked = true
 		return

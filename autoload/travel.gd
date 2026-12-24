@@ -25,8 +25,8 @@ var _bag_restore_t := 0.0
 var _to_lay: Array = []:            ## bags read from the save, laid back once (not the live record)
 	set(v):
 		_to_lay = v
-		set_process(not v.is_empty())       # the laying timer runs only while a bag is owed
-var _wrote_ok := false             ## a write has succeeded this session: the .bak (the night before) is not copied again
+		set_process(true)                   # (_process stops itself when nothing is owed)
+var _wrote_ok := false             ## a write has succeeded this session: the .bak (the night before) stays as it is
 ## Per-system saved state for the living-world systems (docs/LIFE_PLAN.md): one sub-dictionary
 ## per system id ("progression", "village", "life", "secrets", "encounters"), saved in its own
 ## [systems] section. Each system reads/writes ONLY its own key; call save_game() after changing it.
@@ -34,7 +34,7 @@ var systems: Dictionary = {}
 var story: Dictionary = {}         ## story state (core/story/story.gd): {"flags": {}, "picked": {}}; own [story] section
 
 ## Progress save (user://slot_<n>/savegame.cfg, see use_slot): kindles (hub + areas), relics, checkpoint, hollow count.
-## Written ~0.6 s after any change (kill ash: ~10 s, see save_lazy); read once at boot. Launch with
+## Written ~0.6 s after any change (kill ash: ~10 s, see save_lazy) by a worker; read once at boot. Launch with
 ## `-- --fresh` to ignore it, `-- --save-dir=/scratch` to keep every save file there (tests).
 const StateMigrate := preload("res://core/util/state_migrate.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
@@ -50,18 +50,19 @@ var title_page := ""                 ## set before to_title() by the pause menu'
 var SAVE_PATH: String = SaveDir.path("savegame.cfg")
 ## Format version written to [progress] version. Readers take what they know from any version and
 ## carry the rest along: keys this build doesn't know (a newer build's, or a section another system
-## adds) survive a save. Writes go to SAVE_PATH.tmp, then are renamed over the save; the previous
-## good save is kept as SAVE_PATH.bak and loaded if the main file is ever unreadable.
-## Cost (r30): a save runs on the main thread mid-combat, so it never walks the scene tree (lit
-## braziers come from the Groups.BRAZIER registry) and never re-parses a file: _loaded_cfg is the
-## one canonical ConfigFile, and whether the main file is a good save is remembered, not re-read.
+## adds) survive a save. Writes go to SAVE_PATH.tmp, then are renamed over the save (SaveDir.write_atomic); the save
+## the session began with is kept as SAVE_PATH.bak and loaded if the main file is ever unreadable.
+## Cost: a save asked for in play copies the state on the main thread and is encoded and written by a worker; it never
+## walks the scene tree (lit braziers come from the Groups.BRAZIER registry) and never re-parses a file: whether the main
+## file is a good save is remembered, not re-read.
 const SAVE_VERSION := 2                ## 2: the Realm spread 1.5x (24 Nov): an older save's world points are mapped on load
 const LAZY_S := 10.0                 ## kill ash: rides the next save, or this long at most
-var _save_queued := false
+var _due := 0                        ## the tick (ms) the save asked for is written at, 0 = none: the soonest ask wins, and any save answers them all
+var _task := -1                      ## the worker writing a save (a TaskLedger id), -1 = none
+var _answer: Array = [OK]            ## what that write came to (SaveDir.save_into)
+var _told := false                   ## the player knows the night is not being saved: said once, until a save is written again
 var _save_missed := false            ## a save was asked for during a scene change: written when it ends
-var _lazy_queued := false
-var _saves := 0                      ## save_game() count; a lazy timer skips if one ran since it was set
-var _loaded_cfg: ConfigFile = null   ## the save as read at boot (unknown keys ride along); updated in place
+var _loaded_cfg: ConfigFile = null   ## the save as read: the keys this build does not know ride along from it (_snapshot)
 var from_save := false               ## this session continues a save read from disk (not a new game)
 var _main_ok: Variant = null         ## SAVE_PATH holds a good save: true/false once known, null = not checked
 ## Set by erase_save(): the running night still holds the old progress in its nodes (lit fires,
@@ -80,6 +81,7 @@ func _ready() -> void:
 	slot = clampi(int(_slots_cfg().get_value("slots", "last", 1)), 1, SLOTS)
 	SaveDir.slot = slot
 	SAVE_PATH = SaveDir.path("savegame.cfg")
+	CodexStore.path = SaveDir.path("codex.cfg")      # (its own default is slot 1's: a run that skips the title kept slot 2's Journal there)
 	if not (OS.is_debug_build() and "--fresh" in OS.get_cmdline_user_args()):
 		load_game()
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: save_soon())
@@ -124,6 +126,7 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 		gloom = player.gloom
 		wounds = player.wounds
 		hollow_count = player.hollow_count
+		saved_hollows = hollow_count               # (a window closed on the way saves what was carried)
 	Events.interact_hint.emit("")
 
 	# Hold black through the whole swap: a night can take seconds to dress.
@@ -137,18 +140,21 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 	var keep_mouse := Input.mouse_mode
 	var packed := await _threaded_scene(path)
 	if packed == null:
-		_fail_open("missing packed scene %s" % path)
 		Input.mouse_mode = keep_mouse
+		await _fail_open("missing packed scene %s" % path)
 		return
 
+	_end_write()                               # the worker's save ends with the night that asked for it
 	var old_scene := get_tree().current_scene
 	var again := old_scene != null and old_scene.scene_file_path == path
 	var err := get_tree().change_scene_to_packed(packed)
 	if err != OK:
-		_fail_open("change_scene err=%s path=%s" % [err, path])
 		Input.mouse_mode = keep_mouse
+		await _fail_open("change_scene err=%s path=%s" % [err, path])
 		return
 
+	# a menu open as the night was left goes with it, and nothing else would lift its pause off the next night
+	get_tree().paused = false
 	# only now: cleared before the load, a load that failed left the wanderer in the old night with no safe light at all
 	# (every lit fire still burning, none of them a refuge). The night that arrives registers its own after this.
 	LightGrid.clear()
@@ -160,8 +166,8 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 		_save_missed = true
 	var arrived := await _wait_for_new_scene(old_scene, 30.0)
 	if not arrived:
-		_fail_open("timeout waiting for %s" % path)
 		Input.mouse_mode = keep_mouse
+		await _fail_open("timeout waiting for %s" % path)
 		return
 
 	# Let the new Zone finish its first deferred dress ticks before revealing.
@@ -174,8 +180,8 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 	_fade.visible = false
 	_awaiting_path = ""
 	_busy = false
+	restore_kindles(get_tree().current_scene)  # before the save below, which records the fires it finds burning
 	_flush_missed()
-	call_deferred("restore_kindles", get_tree().current_scene)
 	print("Travel arrived ", path)
 
 
@@ -276,7 +282,7 @@ func give(id: String, amount := 1, save := true, soon := true) -> void:
 	items[id] = total
 	Events.item_gained.emit(id, total - have, total)
 	if save:
-		save_game()
+		save_game(true)
 	elif soon:
 		save_soon()
 
@@ -318,13 +324,14 @@ func _migrate_items() -> void:
 
 ## Progress you can lose by quitting is progress lost: save on the way out too. Not from the title screen (30 Nov, UI-14:
 ## closing the window there wrote slot 1 from empty memory on a first launch, and the next launch lit "Continue" for
-## "0 fires kindled"); the night that led back to the title was saved on the way (the pause menu saves first).
+## "0 fires kindled"; save_game refuses); the night that led back to the title was saved on the way (the pause menu saves first).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		leaving = true
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_APPLICATION_PAUSED:
-		if not _busy and is_inside_tree() and not on_title():
-			save_game()
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and is_inside_tree():
+		save_game()
+	if what == NOTIFICATION_EXIT_TREE:
+		_end_write()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		MacHelpers.reap()                      # after the save: up to 1.5 s of waiting on macOS's helpers must not come before it (perf audit PERF-16)
 
@@ -338,9 +345,9 @@ func on_title() -> bool:
 ## Every loot bag still standing: where it is and what is in it. Each is marked `kept` (its _exit_tree
 ## does not pour it while the game closes). When the game is closing and the bags are already freed,
 ## the last record stands.
-func _collect_bags() -> Array:
+func _collect_bags() -> void:
 	if not is_inside_tree():
-		return loot_bags
+		return
 	var out: Array = []
 	for b: Node in get_tree().get_nodes_in_group("loot_bag"):
 		if not is_instance_valid(b) or not b.is_inside_tree() or not (b is Node3D):
@@ -352,15 +359,23 @@ func _collect_bags() -> Array:
 		out.append({"pos": (b as Node3D).global_position, "title": String(bag.title), "entries": (bag.entries as Array).duplicate(true)})
 	out.append_array(_to_lay)                  # read from the save but not laid back yet: still owed
 	if out.is_empty() and leaving:
-		return loot_bags
-	loot_bags = out
-	return out
-
-
-func _process(delta: float) -> void:
-	if _to_lay.is_empty():
-		set_process(false)
 		return
+	loot_bags = out
+
+
+## Runs only while something is owed: a save asked for or being written, a bag to lay back.
+func _process(delta: float) -> void:
+	if _task >= 0 and TaskLedger.done(_task):
+		_end_write()
+	if _due > 0 and Time.get_ticks_msec() >= _due:
+		save_game(true)
+	if not _to_lay.is_empty():
+		_lay_bags(delta)
+	elif _due == 0 and _task < 0:
+		set_process(false)
+
+
+func _lay_bags(delta: float) -> void:
 	if _busy:
 		return
 	_bag_restore_t -= delta
@@ -380,38 +395,34 @@ func _process(delta: float) -> void:
 			(b as Node).set("kept", true)
 
 
-## Save now (relics, seals, bosses): no 0.6 s window to quit inside.
-func save_now() -> void:
-	save_game()
+## Save now, and say whether it is written (the pause menu): a failure is told every time.
+func save_now() -> bool:
+	_told = false
+	return save_game()
 
 
 func save_soon() -> void:
-	if _save_queued:
-		return
-	_save_queued = true
-	get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
-		_save_queued = false
-		save_game())
+	_ask(0.6)
 
 
 ## High-stakes moments (a boss slain, a seal broken, an elite's bounty): saved a breath later, not in the
-## kill's own frame (the whole save is built and written on the main thread, on top of the death and the
-## banner). 0.05 s, unscaled, so a kill's slow-motion does not stretch it; quitting inside it still saves.
+## kill's own frame, so all that a kill sets off is in the one save. Quitting inside it still saves.
 func save_next() -> void:
-	get_tree().create_timer(0.05, true, false, true).timeout.connect(save_game)
+	_ask(0.05)
 
 
 ## Low-stakes changes (kill ash): ride whatever save comes next (kindle, rest, area change, quit),
-## or LAZY_S at most, so a fight is not interrupted by a save 0.6 s after every kill.
+## or LAZY_S at most.
 func save_lazy() -> void:
-	if _lazy_queued:
-		return
-	_lazy_queued = true
-	var at := _saves
-	get_tree().create_timer(LAZY_S, true, false, true).timeout.connect(func() -> void:
-		_lazy_queued = false
-		if _saves == at:
-			save_game())
+	_ask(LAZY_S)
+
+
+## A save within `sec` real seconds: pauses and slow motion do not stretch it.
+func _ask(sec: float) -> void:
+	var at := Time.get_ticks_msec() + int(sec * 1000.0)
+	if _due == 0 or at < _due:
+		_due = at
+	set_process(true)
 
 
 func note_checkpoint(scene_path: String, at: Vector3) -> void:
@@ -424,39 +435,86 @@ func checkpoint_for(scene_path: String) -> Vector3:
 	return checkpoints.get(scene_path, Vector3.INF)
 
 
-func save_game() -> void:
-	if erased:
-		return
-	if _busy:
+## Write the night to the slot. True: it is written (`in_play`: a worker has it; the frame does not wait for the encoding or
+## the disk). False: nothing was, as no night is in play, a scene change holds it (it is written when that ends) or the disk
+## refused it (the player is told, the save before it stands, and it is tried again within LAZY_S).
+func save_game(in_play := false) -> bool:
+	_due = 0
+	if erased or forced_title or on_title():
+		return false                         # (a save still owed on the title wrote over the slot Load Game went back for, or brought back one deleted there)
+	var between := _awaiting_path != ""      # in the dark between two nights: a window closed there still saves
+	if _busy and not (between and leaving):
 		_save_missed = true
+		return false
+	if in_play and _task >= 0 and not TaskLedger.done(_task):
+		_ask(0.0)                            # the last one is still being written: straight after it
+		return true
+	_end_write()
+	var t0 := Time.get_ticks_usec()
+	if not between:                          # (go() took these with it, and the scene now in the tree is not the one they are of)
+		_remember_kindles()
+		var p := get_tree().get_first_node_in_group(Groups.PLAYER)
+		if p and "hollow_count" in p:
+			saved_hollows = int(p.hollow_count)
+	_collect_bags()
+	var cfg := _snapshot()
+	if _main_ok == null:
+		_main_ok = _sound(SAVE_PATH) != null       # e.g. a --fresh run: the file on disk was never read
+	var bak: bool = _main_ok and (not _wrote_ok or not FileAccess.file_exists(SAVE_PATH + ".bak"))     # once a session: the night before it started
+	var gathered := Time.get_ticks_usec() - t0
+	if gathered > 4000:
+		print("SAVE slow: %.1f ms to gather" % (float(gathered) / 1000.0))
+	if in_play:
+		# high: a quit waits for it, and must not stand behind seconds of low-priority synthesis in the pool
+		_task = TaskLedger.add(SaveDir.save_into.bind(_answer, cfg, SAVE_PATH, bak), "save", true)
+		set_process(true)
+		return true
+	SaveDir.save_into(_answer, cfg, SAVE_PATH, bak)
+	return _written()
+
+
+## Wait for the save a worker has, if any, and take its answer.
+func _end_write() -> void:
+	if _task < 0:
 		return
-	_saves += 1
-	var t_save := Time.get_ticks_usec()
-	_remember_kindles()
-	var cfg := _base_cfg()
-	cfg.set_value("progress", "version", SAVE_VERSION)
-	cfg.set_value("progress", "lit_by_path", _compact_kindles())
-	cfg.set_value("progress", "area_lit", area_lit)
+	TaskLedger.wait(_task)
+	_task = -1
+	_written()
+
+
+func _written() -> bool:
+	if int(_answer[0]) != OK:                # (SaveDir logged why)
+		if not _told:
+			_told = true
+			Events.toast.emit("The night could not be saved. Is the disk full?")
+		_ask(LAZY_S)
+		return false
+	_told = false
+	_main_ok = true
+	_wrote_ok = true
+	return true
+
+
+## The whole save as it stands now, shared with nothing: the night goes on changing its own while a worker writes this.
+func _snapshot() -> ConfigFile:
+	var cfg := ConfigFile.new()
+	cfg.set_value("progress", "version", SAVE_VERSION)     # first in the file: _sound reads it from one cut short
+	if _loaded_cfg != null:
+		for s: String in _loaded_cfg.get_sections():
+			for k: String in _loaded_cfg.get_section_keys(s):
+				if not cfg.has_section_key(s, k):
+					cfg.set_value(s, k, _loaded_cfg.get_value(s, k))
 	var rel := {}
 	for k in relics:
 		rel[k] = String(relics[k])
-	cfg.set_value("progress", "relics", rel)
-	cfg.set_value("progress", "checkpoints", checkpoints)
-	cfg.set_value("progress", "seals", seals_broken)
-	cfg.set_value("progress", "bosses", bosses_slain)
-	cfg.set_value("progress", "items", items)
-	cfg.set_value("progress", "loot_bags", _collect_bags())
-	var p := get_tree().get_first_node_in_group(Groups.PLAYER)
-	if p and "hollow_count" in p:
-		saved_hollows = int(p.hollow_count)
-	cfg.set_value("progress", "hollows", saved_hollows)
-	cfg.set_value("story", "state", story)        # story agent: its own section (older saves lack it)
-	cfg.set_value("systems", "state", systems)
-	var t_built := Time.get_ticks_usec()
-	_write_save(cfg)
-	var t_done := Time.get_ticks_usec()
-	if t_done - t_save > 8000:
-		print("SAVE slow: build %.1f ms, write %.1f ms" % [float(t_built - t_save) / 1000.0, float(t_done - t_built) / 1000.0])
+	var own := {"lit_by_path": _compact_kindles(), "area_lit": area_lit, "relics": rel, "checkpoints": checkpoints,
+		"seals": seals_broken, "bosses": bosses_slain, "items": items, "loot_bags": loot_bags, "hollows": saved_hollows}
+	own = own.duplicate(true)
+	for k: String in own:
+		cfg.set_value("progress", k, own[k])
+	cfg.set_value("story", "state", story.duplicate(true))        # story agent: its own section (older saves lack it)
+	cfg.set_value("systems", "state", systems.duplicate(true))
+	return cfg
 
 
 func load_game() -> void:
@@ -465,8 +523,9 @@ func load_game() -> void:
 		return
 	_loaded_cfg = cfg
 	from_save = true
-	if int(cfg.get_value("progress", "version", 1)) > SAVE_VERSION:
-		push_warning("Travel: save is format %s (this build writes %d); unknown keys are kept" % [cfg.get_value("progress", "version"), SAVE_VERSION])
+	var format := _format(cfg)
+	if format > SAVE_VERSION:
+		push_warning("Travel: save is format %s (this build writes %d); unknown keys are kept" % [format, SAVE_VERSION])
 	# every value is checked as it comes in: a hand-edited or damaged save loads what it can and
 	# drops the rest, instead of a script error the first time something reads a wrong-typed entry
 	lit_by_path = {}
@@ -520,7 +579,7 @@ func load_game() -> void:
 	var sy: Variant = cfg.get_value("systems", "state", {})
 	systems = (sy as Dictionary).duplicate(true) if sy is Dictionary else {}
 	StateMigrate.run(story, systems)           # the keys added since the first saves: made, checked, repaired
-	if int(cfg.get_value("progress", "version", 1)) < 2:
+	if format < 2:
 		_migrate_spread()
 	print("SAVE loaded: %d scenes with kindles, %d area fires, %d relics" % [lit_by_path.size(), area_lit.size(), relics.size()])
 
@@ -574,6 +633,7 @@ func _remove_file(path: String) -> void:
 ## written this session (`erased`); the settings menu then returns to the title screen (to_title), where
 ## the next use_slot starts clean and saving works again (r35 B10: the session used to go on, never saving).
 func erase_save() -> void:
+	_end_write()                         # (a worker's save landing after the files are gone would bring them back)
 	_reset_progress()
 	HudPrefs.forget()
 	erased = true
@@ -587,7 +647,7 @@ func erase_save() -> void:
 func _flush_missed() -> void:
 	if _save_missed:
 		_save_missed = false
-		save_game()
+		save_game(true)
 
 
 ## Forget everything held in memory (not the files).
@@ -607,9 +667,8 @@ func _reset_progress() -> void:
 	_loaded_cfg = null
 	from_save = false
 	_main_ok = null
-	_save_queued = false
+	_due = 0
 	_save_missed = false
-	_lazy_queued = false
 
 
 # --- save slots ---------------------------------------------------------------------------------
@@ -617,6 +676,7 @@ func _reset_progress() -> void:
 ## Play slot `n` (1..SLOTS). `fresh`: a New Game: whatever the slot held is wiped first. Otherwise its save
 ## is loaded. Saving works again afterwards (an erased session is over).
 func use_slot(n: int, fresh := false) -> void:
+	_end_write()
 	slot = clampi(n, 1, SLOTS)
 	SaveDir.slot = slot
 	SAVE_PATH = SaveDir.path("savegame.cfg")
@@ -629,6 +689,8 @@ func use_slot(n: int, fresh := false) -> void:
 	# the Journal follows the slot
 	CodexStore.use_path(SaveDir.path("codex.cfg"), not fresh)
 	if fresh:
+		if _sound(SAVE_PATH) == null:
+			SaveDir.set_aside(SAVE_PATH)     # (the title showed a save it could not read as an empty slot: nobody agreed to lose it)
 		for suffix: String in ["", ".bak", ".tmp"]:
 			_remove_file(SAVE_PATH + suffix)
 		_remove_file(CodexStore.path)
@@ -642,61 +704,64 @@ func use_slot(n: int, fresh := false) -> void:
 ## The title screen's line about slot `n`: {exists, text, fires, bosses, hollows}.
 func slot_summary(n: int) -> Dictionary:
 	var out := {"exists": false, "text": "", "fires": 0, "bosses": 0, "hollows": 0}
-	var path := SaveDir.slot_path(n, "savegame.cfg")
-	for p: String in [path, path + ".tmp", path + ".bak"]:
-		var from_bak := p.ends_with(".bak")
-		if not FileAccess.file_exists(p):
-			continue
-		var cfg := ConfigFile.new()
-		if cfg.load(p) != OK or not cfg.has_section("progress"):
-			continue
-		var fires := 0
-		var lit: Variant = cfg.get_value("progress", "lit_by_path", {})
+	var got := _best_save(SaveDir.slot_path(n, "savegame.cfg"))
+	return out if got[0] == null else _summary(out, got[0], String(got[1]))
+
+
+## The same line about the night in play, from memory: the pause menu read and parsed the whole save each time it opened.
+func night_summary() -> Dictionary:
+	_remember_kindles()
+	return _summary({}, _snapshot(), SAVE_PATH)
+
+
+func _summary(out: Dictionary, cfg: ConfigFile, p: String) -> Dictionary:
+	var from_bak := p.ends_with(".bak")
+	var fires := 0
+	var lit: Variant = cfg.get_value("progress", "lit_by_path", {})
+	if lit is Dictionary:
+		for k in lit:
+			if lit[k] is Array or lit[k] is PackedStringArray:
+				fires += (lit[k] as Variant).size()
+	var al: Variant = cfg.get_value("progress", "area_lit", {})
+	if al is Dictionary:
+		# an area fire (the ossuary gate) is also a lit brazier by name under its scene: count it once
+		var named := {}
 		if lit is Dictionary:
-			for k in lit:
-				if lit[k] is Array or lit[k] is PackedStringArray:
-					fires += (lit[k] as Variant).size()
-		var al: Variant = cfg.get_value("progress", "area_lit", {})
-		if al is Dictionary:
-			# an area fire (the ossuary gate) is also a lit brazier by name under its scene: count it once
-			var named := {}
-			if lit is Dictionary:
-				for k2 in lit:
-					if lit[k2] is Array or lit[k2] is PackedStringArray:
-						for nm: Variant in lit[k2]:
-							named[String(nm)] = true
-			for ak in al:
-				if not named.has(String(ak).get_file()):
-					fires += 1
-		var bs: Variant = cfg.get_value("progress", "bosses", {})
-		var bosses: int = (bs as Dictionary).size() if bs is Dictionary else 0
-		# (30 Nov, SYS-2: the Deeper Night clears this cycle's kills, so a finished save read "0 keepers slain"; the great
-		# ones ever felled are kept in the progression state, and the story keeps "keeper" for the two seal bosses)
-		var sys: Variant = cfg.get_value("systems", "state", {})
-		var prog: Variant = (sys as Dictionary).get("progression", {}) if sys is Dictionary else {}
-		var felled: Variant = (prog as Dictionary).get("felled", []) if prog is Dictionary else []
-		if felled is Array:
-			bosses = maxi(bosses, (felled as Array).size())
-		var enc: Variant = (sys as Dictionary).get("encounters", {}) if sys is Dictionary else {}
-		var ngc: int = int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
-		var hv: Variant = cfg.get_value("progress", "hollows", 0)
-		var hollows := int(hv) if (hv is int or hv is float) else 0
-		# the file's day in the player's own time zone (30 Nov, UI audit: UTC, so near midnight the title showed the wrong day)
-		var when := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(p) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60).substr(0, 10)
-		var sv: Variant = cfg.get_value("story", "state", {})
-		var cl: Variant = (sv as Dictionary).get("chronicle", []) if sv is Dictionary else []
-		out["last"] = ""
-		if cl is Array and not (cl as Array).is_empty() and (cl as Array).back() is Dictionary:
-			var ce: Dictionary = (cl as Array).back()
-			out["last"] = "Night %d: %s" % [int(ce.get("n", 1)), String(ce.get("t", ""))]
-		out.exists = true
-		out.fires = fires
-		out.bosses = bosses
-		out.hollows = hollows
-		out.text = "%d fire%s kindled  ·  %d great one%s felled%s  ·  %s%s" % [fires, "" if fires == 1 else "s", bosses, "" if bosses == 1 else "s",
-			("  ·  the Deeper Night" + ("" if ngc == 1 else " %d" % ngc)) if ngc > 0 else "", when, "  ·  from the backup" if from_bak else ""]
-		out["backup"] = from_bak
-		return out
+			for k2 in lit:
+				if lit[k2] is Array or lit[k2] is PackedStringArray:
+					for nm: Variant in lit[k2]:
+						named[String(nm)] = true
+		for ak in al:
+			if not named.has(String(ak).get_file()):
+				fires += 1
+	var bs: Variant = cfg.get_value("progress", "bosses", {})
+	var bosses: int = (bs as Dictionary).size() if bs is Dictionary else 0
+	# (30 Nov, SYS-2: the Deeper Night clears this cycle's kills, so a finished save read "0 keepers slain"; the great
+	# ones ever felled are kept in the progression state, and the story keeps "keeper" for the two seal bosses)
+	var sys: Variant = cfg.get_value("systems", "state", {})
+	var prog: Variant = (sys as Dictionary).get("progression", {}) if sys is Dictionary else {}
+	var felled: Variant = (prog as Dictionary).get("felled", []) if prog is Dictionary else []
+	if felled is Array:
+		bosses = maxi(bosses, (felled as Array).size())
+	var enc: Variant = (sys as Dictionary).get("encounters", {}) if sys is Dictionary else {}
+	var ngc: int = int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
+	var hv: Variant = cfg.get_value("progress", "hollows", 0)
+	var hollows := int(hv) if (hv is int or hv is float) else 0
+	# the file's day in the player's own time zone (30 Nov, UI audit: UTC, so near midnight the title showed the wrong day)
+	var when := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(p) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60).substr(0, 10)
+	var sv: Variant = cfg.get_value("story", "state", {})
+	var cl: Variant = (sv as Dictionary).get("chronicle", []) if sv is Dictionary else []
+	out["last"] = ""
+	if cl is Array and not (cl as Array).is_empty() and (cl as Array).back() is Dictionary:
+		var ce: Dictionary = (cl as Array).back()
+		out["last"] = "Night %d: %s" % [int(ce.get("n", 1)), String(ce.get("t", ""))]
+	out.exists = true
+	out.fires = fires
+	out.bosses = bosses
+	out.hollows = hollows
+	out.text = "%d fire%s kindled  ·  %d great one%s felled%s  ·  %s%s" % [fires, "" if fires == 1 else "s", bosses, "" if bosses == 1 else "s",
+		("  ·  the Deeper Night" + ("" if ngc == 1 else " %d" % ngc)) if ngc > 0 else "", when, "  ·  from the backup" if from_bak else ""]
+	out["backup"] = from_bak
 	return out
 
 
@@ -715,7 +780,7 @@ func _migrate_legacy() -> void:
 	if FileAccess.file_exists(legacy) and not FileAccess.file_exists(s1):
 		for suffix: String in ["", ".bak"]:
 			if FileAccess.file_exists(legacy + suffix):
-				var cerr := DirAccess.copy_absolute(ProjectSettings.globalize_path(legacy + suffix), ProjectSettings.globalize_path(s1 + suffix))
+				var cerr := SaveDir.write_atomic(FileAccess.get_file_as_bytes(legacy + suffix), s1 + suffix)
 				if cerr != OK:
 					push_error("Travel: could not copy %s to %s (error %d); the old file is left in place" % [legacy + suffix, s1 + suffix, cerr])
 					continue                      # not renamed away: the next launch tries again
@@ -726,7 +791,9 @@ func _migrate_legacy() -> void:
 
 ## The pause menu's Return to Title (it saves first) and Load Game (it does not), and anything else that ends a run: back to the title.
 func to_title() -> void:
-	forced_title = true
+	_end_write()                         # the title reads the slots
+	_due = 0
+	forced_title = true                  # (from here save_game refuses: what the night pours out as it goes is not saved over what the player left)
 	pending = false
 	returning = false
 	get_tree().paused = false
@@ -769,72 +836,51 @@ func _compact_kindles() -> Dictionary:
 	return out
 
 
-## What the next save is built on: the loaded save (so keys this build doesn't write survive), or new.
-## The same object every time: save_game() overwrites every key it owns, so no copy is needed.
-func _base_cfg() -> ConfigFile:
-	if _loaded_cfg == null:
-		_loaded_cfg = ConfigFile.new()
-	return _loaded_cfg
-
-
-## The newest readable save: the main file, else the unfinished one beside it, else the backup. null if there is none.
+## The save read from disk: the best of the three files (_best_save), null if there is none. A main file that is there but no
+## use is moved aside, not written over.
 func _read_save() -> ConfigFile:
-	var thin_tmp: ConfigFile = null            # an unfinished save without [story]/[systems]: the .bak is read first
-	for path: String in [SAVE_PATH, SAVE_PATH + ".tmp", SAVE_PATH + ".bak"]:
-		if not FileAccess.file_exists(path):
+	var got := _best_save(SAVE_PATH)
+	var path := String(got[1])
+	_main_ok = path == SAVE_PATH
+	if _main_ok:
+		return got[0]
+	SaveDir.set_aside(SAVE_PATH)
+	if path != "":
+		push_warning("Travel: no whole save at %s; loaded %s" % [SAVE_PATH, path.get_file()])
+	if path.ends_with(".tmp"):
+		_main_ok = SaveDir.move(path, SAVE_PATH) == OK       # it is the save now: the next write begins by emptying the .tmp
+	return got[0]
+
+
+## [save, its path] for the save at `main`: the file itself, else the unfinished one beside it, else the backup; [null, ""] if
+## none can be read.
+func _best_save(main: String) -> Array:
+	var thin: Array = [null, ""]               # an unfinished save without [story]/[systems]: the .bak is read first
+	for path: String in [main, main + ".tmp", main + ".bak"]:
+		var cfg := _sound(path)
+		if cfg == null:
 			continue
-		var cfg := ConfigFile.new()
-		if cfg.load(path) == OK and cfg.has_section("progress"):
-			if path.ends_with(".tmp") and not (cfg.has_section("story") and cfg.has_section("systems")):
-				thin_tmp = cfg
-				continue
-			_main_ok = path == SAVE_PATH
-			if path.ends_with(".tmp"):
-				push_warning("Travel: %s was unreadable; loaded the unfinished save beside it" % SAVE_PATH)
-			elif path != SAVE_PATH:
-				push_warning("Travel: %s was unreadable; loaded the backup" % SAVE_PATH)
-			return cfg
-		if path.ends_with(".tmp"):
-			continue                    # half-written: skipped quietly
-		if path == SAVE_PATH:
-			_main_ok = false
-		push_warning("Travel: %s is unreadable" % path)
-	if thin_tmp != null:
-		_main_ok = false
-		push_warning("Travel: %s was unreadable and no backup; loaded the unfinished save beside it (it lacks story or systems)" % SAVE_PATH)
-		return thin_tmp
-	return null
+		if path.ends_with(".tmp") and not (cfg.has_section("story") and cfg.has_section("systems")):
+			thin = [cfg, path]
+			continue
+		return [cfg, path]
+	return thin
 
 
-## Atomic save: write a temp file, keep the current good save as .bak, then rename the temp over
-## the save (a crash mid-write leaves the old save, never half a file). Nothing is parsed back:
-## ConfigFile.save reports a failed write, and whether the main file is good is tracked in _main_ok
-## (set when it was loaded or last written); only a main file this run never saw is checked, once.
-func _write_save(cfg: ConfigFile) -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_PATH.get_base_dir()))
-	var tmp := SAVE_PATH + ".tmp"
-	var err := cfg.save(tmp)
-	if err != OK or not FileAccess.file_exists(tmp):
-		push_error("Travel.save_game: could not write %s (error %d)" % [tmp, err])
-		return
-	var main := ProjectSettings.globalize_path(SAVE_PATH)
-	var exists := FileAccess.file_exists(SAVE_PATH)
-	if exists and _main_ok == null:
-		var prev := ConfigFile.new()           # e.g. a --fresh run: the file on disk was never read
-		_main_ok = prev.load(SAVE_PATH) == OK and prev.has_section("progress")
-	if exists and _main_ok and (not _wrote_ok or not FileAccess.file_exists(main + ".bak")):
-		var berr := DirAccess.copy_absolute(main, main + ".bak")        # once a session: the night before it started
-		if berr != OK:
-			push_error("Travel.save_game: could not copy %s to %s.bak (error %d)" % [main, main, berr])
-	err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), main)
-	if err != OK:
-		# the previous main file is untouched (rename is all-or-nothing)
-		push_error("Travel.save_game: could not rename %s over %s (error %d); the previous save stands" % [tmp, main, err])
-		return
-	_main_ok = true
-	_wrote_ok = true
-	_loaded_cfg = cfg
+## The save in one file, or null when it is not there, cannot be read or was cut short. A file cut between two of its values
+## still parses: every save since format 2 carries the story and the systems, so one without them is half a night.
+func _sound(path: String) -> ConfigFile:
+	var cfg := ConfigFile.new()
+	if not FileAccess.file_exists(path) or cfg.load(path) != OK or not cfg.has_section("progress"):
+		return null
+	if _format(cfg) >= 2 and not (cfg.has_section_key("story", "state") and cfg.has_section_key("systems", "state")):
+		return null
+	return cfg
 
+
+static func _format(cfg: ConfigFile) -> int:
+	var v: Variant = cfg.get_value("progress", "version", 1)
+	return int(v) if v is int or v is float else 1
 
 
 ## A system's saved state (created empty on first use). Mutate the returned dictionary in place.

@@ -21,6 +21,7 @@ var _pick := 0.0
 var _rows: PackedInt32Array = PackedInt32Array()
 var _scatter := PackedFloat32Array()       ## per picked source: 0 calm .. 1 flown
 var _calm := 0.0                           ## seconds the wanderer has stood still
+var _lantern: Node3D                       ## his lantern's light
 var _shelter := 0.0                        ## 1 indoors or under the land: his lantern draws no moths there
 static var _tex: ImageTexture
 
@@ -119,7 +120,10 @@ func _process(delta: float) -> void:
 	_shelter = move_toward(_shelter, maxf(under, 1.0 if Reg.indoor > 0.5 else 0.0), delta * 2.0)
 	if player != null and _calm > 1.5 and _shelter < 1.0:
 		var k := clampf((_calm - 1.5) / 4.0, 0.0, 1.0) * (1.0 - _shelter)
-		var lantern := pp + Vector3(0.0, 1.15, 0.0) + pxf.basis.x * -0.35
+		# (the lantern as it is drawn: the player's root never turns, only his body does)
+		if _lantern == null or not is_instance_valid(_lantern):
+			_lantern = player.find_child("LanternLight", true, false) as Node3D
+		var lantern := _lantern.get_global_transform_interpolated().origin if _lantern != null and _lantern.is_inside_tree() else pp + Vector3(0.0, 1.15, 0.0)
 		for m in PER_PLAYER:
 			var ph2 := float(m) * 1.3
 			var a2 := _t * (1.1 + 0.3 * float(m % 3)) + ph2 * 2.0
@@ -140,17 +144,12 @@ var _buf := PackedFloat32Array()
 func _put(i: int, sz: float, q: Vector3, c: Color) -> void:
 	if _buf.size() != MAX * 16:
 		_buf.resize(MAX * 16)
+		_buf.fill(0.0)                   # (the six of the basis that never change)
 	var o := i * 16
 	_buf[o] = sz
-	_buf[o + 1] = 0.0
-	_buf[o + 2] = 0.0
 	_buf[o + 3] = q.x
-	_buf[o + 4] = 0.0
 	_buf[o + 5] = sz
-	_buf[o + 6] = 0.0
 	_buf[o + 7] = q.y
-	_buf[o + 8] = 0.0
-	_buf[o + 9] = 0.0
 	_buf[o + 10] = sz
 	_buf[o + 11] = q.z
 	_buf[o + 12] = c.r

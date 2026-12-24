@@ -34,7 +34,7 @@ const ELITES := {
 	},
 	"briar_hart": {
 		"title": "The Briar Hart", "kind": "leaper", "script": "res://core/life/encounters/elite_briar_hart.gd",
-		"haunt": [Vector2(-167.5, -154.5), Vector2(-175.5, -158.5), Vector2(-159.5, -160.5)], "region": "thornwood",     # (18 Nov: off the henge's 1.6x floor)
+		"haunt": [Vector2(-110.0, -123.0), Vector2(-105.0, -125.0), Vector2(-115.0, -123.0), Vector2(-105.0, -129.0)], "region": "thornwood",     # behind the henge hill, off charcoal_way (it stood in the Quarry, in its fire's reach)
 		"hp": 21, "ash": 22, "scale": 1.3, "glow": Color(2.4, 0.5, 0.15), "loot": "briar_antler",
 		"where": "deep in the Thornwood, under the Crowns",
 		"note": "DO NOT CUT THE THORN. We cut it. Now there is a hart in the deep wood with a crown of briar, and where it lands the ground bleeds thorns. Step off where it comes down. Two of ours did not. -- the woodsmen's camp",
@@ -42,7 +42,7 @@ const ELITES := {
 	},
 	"old_sunk": {
 		"title": "Old Sunk, Three Stones", "kind": "husk", "script": "res://core/life/encounters/elite_old_sunk.gd",
-		"haunt": [Vector2(129.0, 22.5), Vector2(141.0, 16.5), Vector2(120.0, 28.5)], "region": "fen",
+		"haunt": [Vector2(129.0, 22.5), Vector2(141.0, 16.5), Vector2(120.0, 28.5)], "region": "fen", "wade": 0.6,      # he stands in his pool
 		"hp": 30, "ash": 26, "scale": 1.32, "glow": Color(0.35, 1.6, 1.1), "loot": "heart_stone",
 		"where": "the Hollow Fen, south pools",
 		"note": "We sank him under three stones, eyes, mouth and heart, as the Abbot said. He walked out wearing them. When he raises his arms the water rings round him: get out of the ring. Bring back the heart-stone and Corvin's lamp will burn for you. -- chalked on a drowned marker",
@@ -84,9 +84,9 @@ const ELITES := {
 	# --- west marches ---
 	"siege_captain": {
 		"title": "Captain Varr, the Wall-Breaker", "kind": "husk", "script": "res://core/life/encounters/elite_siege_captain.gd",
-		"haunt": [Vector2(-315.0, 185.5), Vector2(-299.0, 185.5), Vector2(-291.0, 191.5), Vector2(-321.0, 191.5)], "region": "siege",
+		"haunt": [Vector2(-313.0, 157.0), Vector2(-316.0, 157.0), Vector2(-310.0, 154.0), Vector2(-322.0, 154.0)], "region": "siege",     # outside the gate: inside it is the Speaking Crown's yard
 		"hp": 34, "ash": 32, "scale": 1.4, "glow": Color(2.2, 1.4, 0.4), "loot": "varrs_signet",
-		"where": "the Siege Lines, between the palisade gate and the giant's mouth",
+		"where": "the Siege Lines, before the palisade's north gate",
 		"note": "THE MARCHES' WAR-BAND NEVER STOOD DOWN. The captain is still giving the order to go in. He brings the hammer down in front of him, flat and wide, and calls two of his own out of the earthwork when he is alone. Do not stand in the ring. Do not let him be alone. -- scratched on the Weirford watch's tally board",
 		"trait": "Siege Hammer: a wide disc fills, then slams. Hold the Line: calls two conscripts.",
 	},

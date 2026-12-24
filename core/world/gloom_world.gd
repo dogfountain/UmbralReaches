@@ -30,10 +30,9 @@ var _zone: Zone
 var _mat: ShaderMaterial
 var _env: Environment
 var _amb: Ambience
-var _fog_end := -1.0
-var _fog_col := Color.BLACK
-var _fog_w := Color.BLACK               ## the fog light as _fog last wrote it
-var _fog_k := 0.0                       ## and its lerp to FOG_COLD then
+var _fog_end := 0.0                     ## the night's own fog depth end (setup)
+var _fog_col := Color.BLACK             ## the night's own fog light, before the gloom, the weather or an arena tinted it
+var _fog_d := Color(0, 0, 0, 0)         ## what the gloom has added to it
 var _lantern: OmniLight3D
 var _t := 0.0
 var _fog_dirty := true
@@ -48,6 +47,8 @@ func setup(zone: Zone, mat: ShaderMaterial, env: Environment) -> void:
 	_zone = zone
 	_mat = mat
 	_env = env
+	_fog_end = env.fog_depth_end
+	_fog_col = env.fog_light_color
 	process_priority = 100                    # after the rig has set its lantern for the frame
 	Events.gloom_changed.connect(_on_gloom)      # a method, not a lambda: the signal drops it when this node is freed with its night
 
@@ -74,19 +75,14 @@ func _process(delta: float) -> void:
 
 
 func _fog() -> void:
-	if _env == null or _zone == null:
+	if _env == null:
 		return
-	if _fog_end < 0.0:
-		_fog_end = _env.fog_depth_end
-		_fog_col = _env.fog_light_color
-	elif not _env.fog_light_color.is_equal_approx(_fog_w):
-		# another's change since this last wrote (the weather's moon-white offset, coming or going: 1 Dec audit 7): un-lerped into the
-		# base, so the gloom never writes back a tint the weather has since taken off
-		_fog_col = (_env.fog_light_color - FOG_COLD * _fog_k) / (1.0 - _fog_k)
-	_fog_k = 0.55 * severity
-	_fog_w = _fog_col.lerp(FOG_COLD, _fog_k)
 	_env.fog_depth_end = lerpf(_fog_end, _fog_end * (1.0 - FOG_END_LOSS), severity)
-	_env.fog_light_color = _fog_w
+	# an offset on whatever the light is now, worked out from the night's own colour, as the weather's (weather.gd _fog_light_tint).
+	# Never read back as a base: a boss arena tints the same colour every frame, and each re-read baked its red in for good.
+	var want := (FOG_COLD - _fog_col) * (0.55 * severity)
+	_env.fog_light_color += want - _fog_d
+	_fog_d = want
 
 
 func _ambience() -> void:

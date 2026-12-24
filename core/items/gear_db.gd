@@ -9,7 +9,7 @@ extends RefCounted
 ##   vestment  a stole or scapular worn over the coat          base: Wounds (armour; was Gloom held until 30 Nov, WAN-1)
 ##   lantern   the horn-glass of the hand lantern              base: Lantern Ward / Umbral Well hold
 ##   girdle    the cord or belt the satchel hangs from         base: every spell recovers sooner
-## A piece is a Dictionary (stored in Travel.system_state("gear").bag):
+## A piece is a Dictionary (stored in Travel.system_state("gear").bag; only max_level reads anything else, the Deeper Night's count):
 ##   {uid, slot, base, rarity 0..4, level, aff: [[affix id, value], ...], set: "" | set id,
 ##    legend: "" | legend id, name}
 ## Rarity sets how many affixes a piece rolls and how far it can be raised at a fire. Sets are
@@ -68,8 +68,8 @@ const AFFIX := {
 	"shade_life": {"key": "shade_life", "op": "add", "roll": [0.8, 1.6], "fmt": "A Bound Shade stays %.1f s longer", "of": "of the Kept Shade"},
 	"tether_reach": {"key": "tether_reach", "op": "add", "roll": [1.0, 2.0], "fmt": "Rift Tether reaches %.1f m further", "of": "of the Long Chain"},
 	"peal_reach": {"key": "peal_reach", "op": "add", "roll": [0.5, 1.0], "fmt": "The Founder's Peal carries %.1f m further", "of": "of the Carrying Note"},
-	# (9 Dec: rolled 0.04-0.08, a twentieth of one pinch a kill; doubled. A piece already rolled keeps its number.)
-	"ash_find": {"key": "ash_find", "op": "add", "roll": [0.08, 0.16], "fmt": "About %d kills in a hundred leave one more pinch of grave ash (a kill beside you, within 28 m; a great one does not pay)", "pct": true, "of": "of the Gleaner"},
+	# (9 Dec: rolled 0.04-0.08, a twentieth of one pinch a kill; doubled, and again 23 Dec. A piece already rolled keeps its number.)
+	"ash_find": {"key": "ash_find", "op": "add", "roll": [0.16, 0.32], "fmt": "About %d kills in a hundred leave one more pinch of grave ash (a kill beside you, within 28 m; a great one does not pay)", "pct": true, "of": "of the Gleaner"},
 	# (30 Nov, WAN-1: gear had no defensive line at all; Stamina's "gear may raise it" Breath hook was never written)
 	"wounds_add": {"key": "wounds_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Wounds", "of": "of the Mended Plate"},
 	"breath_add": {"key": "breath_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Breath", "of": "of the Long Breath"},
@@ -167,8 +167,25 @@ static func rarity_color(r: int) -> Color:
 	return RARITY[clampi(r, 0, 4)][1]
 
 
-static func max_level(piece: Dictionary) -> int:
+## How far a piece can be raised on the first night: its rarity's own height.
+static func own_height(piece: Dictionary) -> int:
 	return int(RARITY[clampi(int(piece.get("rarity", 0)), 0, 4)][3])
+
+
+## Each Deeper Night rung lets a piece be raised DEEP_RAISES more, three nights' worth at most (the foes' tiers end there too),
+## at DEEP_ASH times the ash. (23 Dec: everything ash buys is bought by the second of them, and it went on coming in.)
+const DEEP_RAISES := 2
+const DEEP_ASH := 4
+
+
+static func max_level(piece: Dictionary) -> int:
+	return own_height(piece) + DEEP_RAISES * mini(ng(), 3)
+
+
+## The Deeper Night's cycle (0 on the first night).
+static func ng() -> int:
+	var enc: Variant = Travel.systems.get("encounters", {})
+	return int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
 
 
 static func strength(piece: Dictionary) -> float:
@@ -297,6 +314,8 @@ static func affix_tier(a: Array) -> int:
 	if is_zero_approx(span):
 		return TIERS
 	var f := clampf((float(a[1]) - float(r[0])) / span, 0.0, 1.0)
+	if float(r[0]) < 0.0:
+		f = 1.0 - f                        # a "sooner" / "slower" line is stored as a cut, its best roll first
 	return clampi(int(f * float(TIERS)) + 1, 1, TIERS)
 
 
@@ -322,7 +341,7 @@ static func upgrade_cost(p: Dictionary) -> Dictionary:
 		return {}
 	var r := int(p.get("rarity", 0))
 	# (30 Nov, SYS-1: was 4 + 4(lv+1) + 3r; a Reliquary piece to its cap is ~180 ash now, four ~650: the one sink that scales)
-	return {"ash": 6 + 6 * (lv + 1) + 4 * r, "shards": (lv + 1) * (1 + r)}
+	return {"ash": (6 + 6 * (lv + 1) + 4 * r) * (DEEP_ASH if lv >= own_height(p) else 1), "shards": (lv + 1) * (1 + r)}
 
 
 ## Cost to reroll one affix: {shards, frag}. Worn pieces have nothing to reroll.
@@ -338,8 +357,9 @@ static func salvage_value(p: Dictionary) -> int:
 
 
 ## A drop's rarity for a source: "kill" (a common foe), "tough" (a variant / tier foe), "elite",
-## "umbral" (a Deeper Night elite), "reliquary" (a reliquary chest), "boss". A roll in [0,1) picks it.
-static func drop_rarity(source: String, roll: float) -> int:
+## "umbral" (a Deeper Night elite), "reliquary" (a reliquary chest), "boss". A roll in [0,1) picks it. A tough foe's odds
+## follow the `tier` of its ground: Worn 45 % at 1, 31 % at 3, none from 6; Hallowed or better 15 %, 19 %, 30 %.
+static func drop_rarity(source: String, roll: float, tier := 0) -> int:
 	var w: Array
 	match source:
 		"boss":
@@ -352,6 +372,7 @@ static func drop_rarity(source: String, roll: float) -> int:
 			w = [0.0, 0.45, 0.4, 0.13, 0.02]
 		"tough":
 			w = [0.45, 0.4, 0.13, 0.02, 0.0]
+			roll = 1.0 - (1.0 - roll) * (1.0 - 0.1 * float(clampi(tier - 1, 0, 6)))
 		_:
 			w = [0.7, 0.25, 0.05, 0.0, 0.0]
 	var acc := 0.0

@@ -5,19 +5,20 @@ extends RefCounted
 ## tower), and the writings (lore_db.gd, the `# --- the towns ---` block; reach_towns_texts.gd). Positions are world
 ## xz (reach_towns_plan.gd's ground). No class_name: preload by path.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
-const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const SecretsKit := preload("res://core/life/secrets/kit.gd")
+const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 
 ## Trodden ground (no grass, no flowers): [x, z, radius] — the yards, the green, the landing's bank, the doors.
 const TRODDEN := [
 	Vector3(-474.0, 434.5, 5.5), Vector3(-471.0, 422.5, 3.5), Vector3(-471.5, 408.5, 3.5), Vector3(-471.0, 391.9, 3.5),
-	Vector3(-480.0, 413.5, 4.0), Vector3(-470.0, 439.5, 3.0),
+	Vector3(-480.0, 413.5, 4.0), Vector3(-470.0, 439.5, 3.0), Vector3(-480.0, 439.5, 3.0), Vector3(-483.8, 444.5, 3.5),
 	Vector3(-219.0, 423.5, 6.0), Vector3(-249.0, 424.0, 6.0), Vector3(-243.0, 432.5, 4.5), Vector3(-211.0, 426.5, 4.0),
 	Vector3(-203.0, 442.5, 3.5), Vector3(-261.0, 425.5, 4.0), Vector3(-263.0, 450.5, 5.0),
 	Vector3(477.25, 66.25, 7.0), Vector3(485.25, 63.25, 6.0), Vector3(494.25, 63.25, 5.0), Vector3(469.25, 75.25, 6.0),
@@ -33,12 +34,12 @@ const CLUTTER := [
 	# (30 Nov sweep: four pieces stood in a building's collision: a barrel in the barn porch's wall and one on a barn
 	# buttress, firewood on the east cottage's woodshed roof, a barrel in the stable's trough; each moved clear)
 	# Reedholm: on the bank by the landing and the smokehouse (the decks carry their own baskets and nets)
-	["reedholm", "barrel", -476.4, 439.3, 0.3], ["reedholm", "barrel", -475.6, 440.3, 1.2], ["reedholm", "crate", -477.0, 440.5, 0.4],
-	["reedholm", "firewood", -485.8, 418.1, 0.0], ["reedholm", "firewood", -480.8, 409.9, 1.57], ["reedholm", "sack", -481.4, 416.9, 0.2],
-	["reedholm", "bench", -472.4, 439.3, 1.4], ["reedholm", "crate", -484.0, 399.1, 0.9], ["reedholm", "barrel", -482.4, 398.3, 0.1],
+	["reedholm", "barrel", -485.0, 452.7, 0.3], ["reedholm", "barrel", -484.1, 452.2, 1.2], ["reedholm", "crate", -483.9, 453.3, 0.4],
+	["reedholm", "firewood", -485.8, 406.2, 0.0], ["reedholm", "firewood", -480.8, 409.9, 1.57], ["reedholm", "sack", -481.4, 416.9, 0.2],
+	["reedholm", "bench", -474.6, 441.2, 3.0], ["reedholm", "crate", -484.0, 399.1, 0.9], ["reedholm", "barrel", -482.4, 398.3, 0.1],
 	# Fallowmere: by the barn's porch and the farmhouse door, on the green
 	["fallowmere", "barrel", -256.0, 421.9, 0.0], ["fallowmere", "barrel", -255.7, 423.2, 0.8], ["fallowmere", "sack", -245.0, 422.9, 0.4],
-	["fallowmere", "sack", -244.0, 423.7, 1.9], ["fallowmere", "crate", -246.6, 423.5, 0.2], ["fallowmere", "handcart", -238.4, 424.5, -0.5],
+	["fallowmere", "sack", -244.0, 423.7, 1.9], ["fallowmere", "crate", -246.2, 423.8, 0.2], ["fallowmere", "handcart", -238.6, 421.6, -0.3],
 	["fallowmere", "bench", -216.2, 419.3, 0.4], ["fallowmere", "firewood", -251.0, 449.9, 0.0], ["fallowmere", "trough", -256.0, 450.1, 1.57],
 	["fallowmere", "barrel", -239.0, 433.9, 0.2], ["fallowmere", "bench", -206.0, 422.9, 0.0], ["fallowmere", "firewood", -200.9, 416.4, 1.57],
 	# the barn's foot: a woodstack against its west end, sacks and crates at the east, a cart left by the winnowing door
@@ -46,14 +47,14 @@ const CLUTTER := [
 	["fallowmere", "sack", -235.4, 418.1, 2.1], ["fallowmere", "crate", -235.6, 414.3, 0.3], ["fallowmere", "crate", -235.0, 413.1, 1.1],
 	["fallowmere", "handcart", -245.0, 404.3, 1.4], ["fallowmere", "barrel", -258.0, 405.9, 0.5], ["fallowmere", "trough", -263.6, 422.1, 0.0],
 	# Reedholm's bank: creels and sacks by the walks' steps, a woodpile by the hall's walk
-	["reedholm", "sack", -474.8, 406.1, 0.4], ["reedholm", "barrel", -474.6, 411.1, 0.2], ["reedholm", "crate", -477.6, 422.9, 1.0],
+	["reedholm", "sack", -474.0, 406.1, 0.4], ["reedholm", "barrel", -473.4, 411.1, 0.2], ["reedholm", "crate", -477.6, 422.9, 1.0], ["reedholm", "crate", -461.0, 413.2, 0.1],
 	["reedholm", "firewood", -480.8, 397.7, 0.0],
 	# Lastlight: the yard, the inn's front, the stable's mouth, the store's door
 	["lastlight", "barrel", 481.85, 59.85, 0.2], ["lastlight", "barrel", 480.85, 60.85, 1.1], ["lastlight", "crate", 496.25, 60.65, 0.4],
-	["lastlight", "crate", 497.45, 61.45, 1.2], ["lastlight", "bench", 474.65, 64.45, 0.5], ["lastlight", "bench", 479.65, 68.25, -0.4],
-	["lastlight", "trough", 486.45, 71.65, 0.0], ["lastlight", "sack", 463.65, 53.45, 0.3], ["lastlight", "sack", 463.25, 54.65, 1.4],
+	["lastlight", "crate", 497.45, 61.45, 1.2], ["lastlight", "bench", 477.0, 62.0, 0.16], ["lastlight", "bench", 478.8, 72.0, 3.05],
+	["lastlight", "trough", 486.45, 71.65, 0.0], ["lastlight", "sack", 462.6, 53.0, 0.3], ["lastlight", "sack", 462.5, 53.9, 1.4],
 	["lastlight", "crate", 458.65, 59.85, 0.0], ["lastlight", "handcart", 489.25, 81.85, 2.6], ["lastlight", "firewood", 503.65, 81.85, 0.0],
-	["lastlight", "barrel", 464.05, 81.45, 0.1], ["lastlight", "barrel", 479.05, 81.65, 0.9],
+	["lastlight", "barrel", 457.9, 84.7, 0.1], ["lastlight", "barrel", 480.2, 83.0, 0.9],
 ]
 
 ## A market stall where a town sells: [town, glb, x, z, yaw]
@@ -78,7 +79,7 @@ const LIGHTS := [
 ## [town, lore id, x, y over the ground, z] or [town, lore id, "@piece", local Vector3 in that piece's frame]
 const WRITINGS := [
 	["reedholm", "town_rh_board", "@RH_Landing", Vector3(-3.4, 1.4, 3.3)],
-	["reedholm", "town_rh_lampbook", "@RH_Hall", Vector3(4.6, 2.4, 1.2)],
+	["reedholm", "town_rh_lampbook", -461.0, 2.0, 413.2],      # on the crate by the hall's wall
 	["reedholm", "town_rh_grave", -491.4, 0.6, 419.5],
 	["fallowmere", "town_fm_tithe", -248.6, 1.6, 422.9],
 	["fallowmere", "town_fm_strips", -219.0, 0.6, 465.5],
@@ -86,7 +87,7 @@ const WRITINGS := [
 	["lastlight", "town_ll_plaque", 511.45, 1.4, 72.45],
 	["lastlight", "town_ll_book", 485.65, 1.2, 61.05],
 	["lastlight", "town_ll_orders", 494.25, 1.4, 82.05],
-	["reedholm", "town_rh_heron", -475.4, 1.2, 431.3],
+	["reedholm", "town_rh_heron", -483.7, 1.2, 440.4],
 	["fallowmere", "town_fm_dovecote", -228.4, 1.2, 449.1],
 	["lastlight", "town_ll_shrine", "@LL_Shrine", Vector3(0.0, 1.3, 0.9)],
 	["lastlight", "town_ll_bridles", "@LL_Stable", Vector3(-2.0, 1.6, -2.6)],
@@ -99,30 +100,29 @@ static func dress(hosts: Dictionary, _shapes: Dictionary, space: PhysicsDirectSp
 	for r: Array in CLUTTER:
 		var q := Vector2(float(r[2]), float(r[3]))
 		if RealmLayout.path_dist(q) < 1.4:
+			PlacementLog.skip("town clutter", "%s_%s_%d_%d" % [r[0], r[1], roundi(q.x), roundi(q.y)], Vector3(q.x, 0.0, q.y), "on a way")
 			continue
 		var y := _top(space, q)
 		var t := Transform3D(Basis(Vector3.UP, float(r[4])).scaled(Vector3.ONE * pk), Vector3(q.x, y, q.y))
 		((by.get_or_add(String(r[0]), {}) as Dictionary).get_or_add(String(r[1]), []) as Array).append(t)
 	for town: String in by:
 		var host: Node3D = hosts[town]
-		var k := OssKit.new()
-		k.keep_lanes = false
 		for file: String in by[town]:
 			var xfs: Array = by[town][file]
-			for part: Dictionary in SiteProps.parts(file):
+			var parts := SiteProps.parts(file)
+			var solids := PropSolids.add_file(host, file, parts, xfs, "Solid_" + file)
+			for part: Dictionary in parts:
 				var mmi := OssKit.multimesh(part.mesh, xfs, part.mat, true)
 				mmi.name = "Yard_" + file
 				mmi.visibility_range_end = 120.0
 				mmi.visibility_range_end_margin = 14.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				# the ground settles after the yards are laid: FinalSeat puts each piece, and its solid with it, back on the turf
+				mmi.add_to_group(&"final_seat")
+				Breakables.draws(solids, file, mmi)
+				if solids != null and part == parts[0]:
+					mmi.set_meta(&"solids", solids)
 				host.add_child(mmi)
-			# every prop knee-high and up, not only the five it was (1 Dec, the collide audit: the yards' benches and sacks were walked through)
-			var bb := PropSolids.box_of(SiteProps.parts(file))
-			if file in ["barrel", "crate", "handcart", "firewood", "trough"] or (bb.size.y * pk >= PropSolids.MIN_H and not PropSolids.off()
-					and not PropSolids.soft(file)):
-				for t2: Transform3D in xfs:
-					LK.col_box(k, t2 * (bb.get_center()), bb.size * pk * 0.95, t2.basis.orthonormalized())
-		k.commit(host, "YardBody")
 	for town2: String in hosts:
 		var pm := PropModels.new()
 		pm.big = true

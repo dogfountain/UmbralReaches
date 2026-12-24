@@ -17,7 +17,7 @@ var _calls := {}                 ## set -> [[file, part, part number, placed xf,
 const SELF := "res://core/world/realm/prop_models.gd"
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const CpuMesh := preload("res://core/util/cpu_mesh.gd")
-const SCRIPTS := ["res://core/world/realm/lore/stone_props.gd", "res://core/world/realm/prop_weather.gd", "res://world/areas/ossuary/oss_kit.gd"]
+const SCRIPTS := ["res://core/world/realm/lore/stone_props.gd", "res://core/world/realm/prop_weather.gd", "res://core/world/reactive/cloth_free.gd", "res://world/areas/ossuary/oss_kit.gd"]
 
 
 ## The box of a whole model (every part): a builder scales a crate or a barrel to the size it wants.
@@ -96,9 +96,14 @@ func commit(parent: Node3D, node_name: String, shadows := true, lods := false) -
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for c: Array in calls:
 				st.append_from(CpuMesh.of(c[4] as Mesh), 0, c[3] as Transform3D)      # (W42: a part read once, not once a use: 2,289 reads a cold load)
-			m = st.commit()
+			var arr := st.commit_to_arrays()
+			var im := ImporterMesh.new()
+			# 16-bit positions and packed normals, as the glbs' own meshes have (it needs normals and tangents both: mesh_merge.gd)
+			var pack := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if arr[Mesh.ARRAY_NORMAL] != null and arr[Mesh.ARRAY_TANGENT] != null else 0
+			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, null, "", pack)
 			if lods:
-				m = OssKit.with_lods(m)
+				im.generate_lods(25.0, 60.0, [])
+			m = im.get_mesh()
 			if ck != "" and m != null:
 				var bare := m.duplicate() as ArrayMesh
 				for si in bare.get_surface_count():

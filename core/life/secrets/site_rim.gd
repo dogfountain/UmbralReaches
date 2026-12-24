@@ -15,16 +15,20 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
+const Days := preload("res://core/story/days.gd")
 ## The tower's pier heights (site_rim.gd _bells and ss_tower.glb share them): west, north, south, east; 0 = the doorway.
 const TOWER_H := [[4.0, 5.4, 0.0, 0.0, 5.0, 3.6], [4.4, 6.0, 6.2, 5.6, 6.1, 3.9], [3.2, 4.3, 4.0, 4.5, 3.4, 2.6], [0.9, 1.2, 0.6, 1.1, 0.8, 1.3]]
 
 const TOWER := Vector2(-34.6, -27.0)
 const BELLS := [
-	# id, name, position xz, size, tilt basis euler (deg), tone
-	["great", "Homecoming", Vector2(-38.9, -23.0), 1.45, Vector3(78, 20, 0), "bell_great"],
-	["middle", "Patience", Vector2(-40.3, -29.4), 1.05, Vector3(-70, 130, 8), "bell_middle"],
-	["treble", "Hope", Vector2(-37.4, -32.4), 0.72, Vector3(172, 40, 0), "bell_treble"],
+	# id, name, position xz (on the berm's level top round the tower: on its 45 degree flank a bell stood half in the bank, half in
+	# the air), size, tilt basis euler (deg), tone
+	["great", "Homecoming", Vector2(-33.8, -32.4), 1.45, Vector3(78, 20, 0), "bell_great"],
+	["middle", "Patience", Vector2(-31.1, -30.7), 1.05, Vector3(-70, 130, 8), "bell_middle"],
+	["treble", "Hope", Vector2(-35.1, -23.4), 0.72, Vector3(172, 40, 0), "bell_treble"],
 ]
+const FURNACE := Vector2(-32.2, -22.3)          ## the founders' furnace on the berm top (_ledge)
 const ORDER := ["great", "middle", "treble"]
 const WALK_X := -26.3            ## the ledge walk's centre line
 const WALK_W := 2.2
@@ -100,24 +104,7 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 		var q := Vector3(TOWER.x + s.x * (h - 0.1), fy, TOWER.y + s.y * (h - 0.1))
 		for j in 6:
 			k.box("stone", q + Vector3.UP * (0.45 + j * 0.8), Vector3(0.62 if j % 2 == 0 else 0.48, 0.38, 0.62 if j % 2 == 1 else 0.48), Basis.IDENTITY, true, 0.92)
-	# rubble thrown east toward the rift and round the base
-	for i in 26:
-		var a := rng.randf_range(-1.2, 1.2) if i < 18 else rng.randf() * TAU
-		var d := rng.randf_range(2.6, 5.5)
-		var p2 := TOWER + Vector2(cos(a), sin(a)) * d
-		var g := Kit.gy(sp, p2.x, p2.y)
-		var sz := Vector3(rng.randf_range(0.4, 0.9), rng.randf_range(0.25, 0.5), rng.randf_range(0.3, 0.6))
-		var rb2 := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)))
-		k.box("stone", Vector3(p2.x, g + sz.y * 0.3, p2.y), sz, rb2, i % 3 == 0, rng.randf_range(0.7, 0.95))
-		WestKit.place(node, "props/lore_rubble_%s_p.glb" % "abcd"[i % 4], Transform3D(rb2 * Basis.from_scale(sz), Vector3(p2.x, g + sz.y * 0.3, p2.y) - rb2 * Vector3(0.0, sz.y * 0.5, 0.0)))
 	k.visual = true
-	# the broken bell-frame: a fallen headstock beam and two snapped uprights
-	var fb := Vector2(-36.9, -26.2)
-	var gb := Kit.gy(sp, fb.x, fb.y)
-	k.box("wood", Vector3(fb.x, gb + 0.22, fb.y), Vector3(3.4, 0.36, 0.38), Basis(Vector3.UP, 0.5).rotated(Vector3.FORWARD, 0.05), true, 0.85)
-	k.box("wood", Vector3(fb.x - 1.2, gb + 0.7, fb.y + 1.1), Vector3(0.3, 1.4, 0.3), Basis(Vector3.UP, 0.2).rotated(Vector3.RIGHT, 0.35), true, 0.8)
-	k.box("wood", Vector3(fb.x + 1.0, gb + 0.4, fb.y - 1.3), Vector3(0.3, 0.8, 0.3), Basis(Vector3.UP, 0.9).rotated(Vector3.FORWARD, 0.6), true, 0.8)
-	k.box("iron", Vector3(fb.x + 0.1, gb + 0.42, fb.y - 0.05), Vector3(0.6, 0.08, 0.42), Basis(Vector3.UP, 0.5), false, 0.7)
 	# the Founder's coffer, inside against the north wall
 	var cof := Vector3(TOWER.x - 0.5, fy + 0.12, TOWER.y - 1.2)
 	k.box("wood", cof + Vector3.UP * 0.28, Vector3(1.0, 0.56, 0.62), Basis.IDENTITY, true, 0.75)
@@ -139,28 +126,83 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 			else:
 				lid.transform = to
 	State.cache(node, "bells", cof + Vector3.UP * 0.6, "the Founder's coffer", sync_lid, func() -> bool: return State.has("solved", "bells"))
-	State.reading(node, "sc_bells", Vector3(fb.x, gb + 0.5, fb.y))
 	State.reading(node, "sc_founder", cof + Vector3(0.6, 0.7, 0.0), "Read")
-	# the bells
-	for b: Array in BELLS:
-		var p: Vector2 = b[2]
-		var size: float = b[3]
-		var g := Kit.gy(sp, p.x, p.y)
-		var e: Vector3 = b[4]
-		var bas := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
-		var centre := Vector3(p.x, g + size * 0.36, p.y)
-		var xf := Transform3D(bas, centre - bas * Vector3(0, -size * 0.5, 0))
-		var bell := Kit.mi(node, Kit.bell_mesh(size, hash(b[0]) % 97), Kit.mat("bronze"), xf, 80.0)
-		bell.name = "Bell_" + String(b[0])
-		Kit.box_body(node, centre, Vector3(size * 1.1, size * 0.7, size * 1.1), Basis(Vector3.UP, deg_to_rad(e.y)))
-		var bid: String = b[0]
-		var tone: String = b[5]
-		var t := Kit.touch(node, centre + Vector3.UP * 0.3, "Strike %s, the %s bell" % [b[1], bid], func(_by: Node) -> void: strike(bid, tone, bell), 2.6)
-		t.name = "Strike_" + bid
+	# the bells, the rubble and the broken frame lie on the open land, which the last settle cuts down by up to 1.4 m round the tower's
+	# floor: they are laid when it is done (laid here, they hung in the air)
+	TerrainStamp.after_settle.append(_loose.bind(node))
 	var heart := Vector3(TOWER.x - 2.5, fy, TOWER.y)
-	_reg({"id": "bells", "name": "The Fallen Bells", "at": heart, "r": 9.0, "node": node,
+	_reg({"id": "bells", "name": "The Fallen Bells", "at": heart, "r": 9.0, "node": node, "sync": sync_lid,
 		"route": {"from": Vector3(-8.0, 1.0, 2.0), "pts": _v3([Vector2(-20, 1), Vector2(-30, -2), Vector2(-35, -9), Vector2(-37.5, -17), Vector2(-37.6, -25.6)])},
 		"goal": Vector3(-37.6, 0, -25.6)})
+
+
+## Lowest ground under a disc of the final land.
+static func _under(ground: Callable, p: Vector2, r: float) -> float:
+	var y: float = ground.call(p.x, p.y)
+	for i in 8:
+		y = minf(y, float(ground.call(p.x + cos(TAU * i / 8.0) * r, p.y + sin(TAU * i / 8.0) * r)))
+	return y
+
+
+## What was thrown down round the tower, on the ground as it ends up (TerrainStamp.after_settle). In world coordinates: the rim's
+## own node has been moved to where it stands by now.
+static func _loose(node: Node3D) -> void:
+	var ground := GroundSeat.fast_fn()
+	var lay := Node3D.new()
+	lay.name = "Fallen"
+	node.add_child(lay)
+	lay.global_transform = Transform3D.IDENTITY
+	# rubble thrown east toward the rift and round the base
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4402
+	var tower := TOWER + Endgame.O2
+	var kiln := Rect2(FURNACE + Endgame.O2 - Vector2(1.4, 1.5), Vector2(2.8, 3.0))
+	for i in 26:
+		var a := rng.randf_range(-1.2, 1.2) if i < 18 else rng.randf() * TAU
+		var d := rng.randf_range(2.9, 5.5)
+		var p := tower + Vector2(cos(a), sin(a)) * d
+		var sz := Vector3(rng.randf_range(0.4, 0.9), rng.randf_range(0.25, 0.5), rng.randf_range(0.3, 0.6))
+		var rb := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)))
+		if kiln.has_point(p) or BELLS.any(func(b: Array) -> bool: return p.distance_to((b[2] as Vector2) + Endgame.O2) < float(b[3]) * 0.75 + 0.4):
+			continue                      # (under the furnace, or in a bell)
+		var c := Vector3(p.x, _under(ground, p, maxf(sz.x, sz.z) * 0.4) + sz.y * 0.3, p.y)
+		WestKit.place(lay, "props/lore_rubble_%s_p.glb" % "abcd"[i % 4], Transform3D(rb * Basis.from_scale(sz), c - rb * Vector3(0.0, sz.y * 0.5, 0.0)), {"range_end": 110.0})
+		if i % 3 == 0:
+			Kit.box_body(lay, c, sz, rb)
+	# the broken bell-frame on the berm's shoulder north of the door: the headstock beam lying along it, two snapped uprights
+	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
+	k.set("ground", Callable())       # (they lie as they fell: no footing under them)
+	k.keep_lanes = false
+	var e0 := Vector2(-36.3, -20.6) + Endgame.O2
+	var e1 := Vector2(-36.5, -23.8) + Endgame.O2
+	var b0 := Vector3(e0.x, float(ground.call(e0.x, e0.y)) + 0.13, e0.y)
+	var b1 := Vector3(e1.x, float(ground.call(e1.x, e1.y)) + 0.13, e1.y)
+	var along := (b1 - b0).normalized()
+	var over := along.cross(Vector3.UP).normalized()
+	var beam := Basis(along, over.cross(along).normalized(), over)
+	var mid := (b0 + b1) * 0.5
+	k.box("wood", mid, Vector3(3.4, 0.36, 0.38), beam, true, 0.85)
+	k.box("iron", mid + beam.y * 0.18, Vector3(0.6, 0.08, 0.42), beam, false, 0.7)
+	var u0 := Vector2(-35.2, -21.4) + Endgame.O2
+	k.box("wood", Vector3(u0.x, _under(ground, u0, 0.3) + 0.55, u0.y), Vector3(0.3, 1.4, 0.3), Basis(Vector3.UP, 0.2).rotated(Vector3.RIGHT, 0.35), true, 0.8)
+	var u1 := Vector2(-37.1, -21.8) + Endgame.O2
+	k.box("wood", Vector3(u1.x, _under(ground, u1, 0.3) + 0.3, u1.y), Vector3(0.3, 0.8, 0.3), Basis(Vector3.UP, 0.9).rotated(Vector3.FORWARD, 0.6), true, 0.8)
+	k.commit(lay, "FrameBody")
+	_fade(lay, 110.0)
+	State.reading(node, "sc_bells", mid + Vector3.UP * 0.35)
+	# the bells
+	for b: Array in BELLS:
+		var p: Vector2 = (b[2] as Vector2) + Endgame.O2
+		var size: float = b[3]
+		var e: Vector3 = b[4]
+		var bas := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
+		var centre := Vector3(p.x, _under(ground, p, size * 0.5) + size * 0.36, p.y)
+		var bell := Kit.mi(node, Kit.bell_mesh(size, hash(b[0]) % 97), Kit.mat("bronze"), Transform3D(bas, centre - bas * Vector3(0, -size * 0.5, 0)), 80.0)
+		bell.name = "Bell_" + String(b[0])
+		Kit.box_body(node, centre, Vector3(size * 1.1, size * 0.7, size * 1.1), Basis(Vector3.UP, deg_to_rad(e.y)))
+		var t := Kit.touch(node, centre + Vector3.UP * 0.3, "Strike %s, the %s bell" % [b[1], b[0]], func(_by: Node) -> void: strike(String(b[0]), String(b[5]), bell), 2.6)
+		t.name = "Strike_" + String(b[0])
 
 
 static func strike(id: String, tone: String, bell: Node3D) -> void:
@@ -182,9 +224,12 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 		Kit.fx_dust(at, Color(0.5, 0.5, 0.45, 0.5), 10)
 	if State.has("solved", "bells"):
 		return
-	var now := Time.get_ticks_msec() * 0.001
-	if now - _seq_t > 30.0:
+	var now := Days.played()             # (seconds of play: a pause or the page that names the order does not run it out)
+	if now - _seq_t > 30.0 and not _seq.is_empty():
 		_seq.clear()
+		if id != ORDER[0]:
+			State.toast("The last note has died away. The bells wait for the first.")
+			return
 	_seq_t = now
 	_seq.append(id)
 	var want: String = ORDER[_seq.size() - 1]
@@ -273,7 +318,12 @@ static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 		var dd := a - foot
 		k.box("dark", sm, Vector3(0.36, dd.length(), 0.36), Basis(Vector3.BACK, atan2(-dd.x, dd.y)), false, 0.75)
 	# the furnace mouth on the berm top: a squat cracked kiln, glow in its throat
-	var kc := Vector3(berm_x - 1.2, Kit.gy(sp, berm_x - 1.2, SPOUT_Z + 1.3), SPOUT_Z + 1.3)
+	var kc := Vector3(FURNACE.x, Kit.gy(sp, FURNACE.x, FURNACE.y), FURNACE.y)
+	# it and the spout's root stand on masonry carried down past the ground the last settle will cut from the berm (it takes 1.5 m at
+	# the most, TerrainStamp.SETTLE_DEEPEST): on the turf alone they were left hanging over the slope
+	var kf := Kit.low(sp, FURNACE, 1.5) - TerrainStamp.SETTLE_DEEPEST - 0.2
+	k.box("stone", Vector3(kc.x, (kc.y + kf) * 0.5, kc.z), Vector3(2.3, kc.y - kf, 2.4), Basis.IDENTITY, true, 0.72)
+	k.box("stone", Vector3(berm_x + 0.45, (by - 0.3 + kf) * 0.5, SPOUT_Z), Vector3(0.9, by - 0.3 - kf, 1.1), Basis.IDENTITY, true, 0.76)
 	k.box("stone", kc + Vector3.UP * 0.8, Vector3(2.0, 1.6, 2.2), Basis.IDENTITY, true, 0.7)
 	k.box("stone", kc + Vector3.UP * 1.75, Vector3(1.6, 0.4, 1.8), Basis(Vector3.UP, 0.2), true, 0.65)
 	k.box("dark", kc + Vector3(0.9, 0.8, 0), Vector3(0.3, 0.9, 0.9), Basis.IDENTITY, false, 0.5)
@@ -353,7 +403,12 @@ static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 		var r := Basis(Vector3.BACK, 1.25)
 		box_lid.transform = Transform3D(r, lid_hinge + r * Vector3(0.31, 0.035, 0.0))     # (the node's frame: see sync_lid)
 	State.cache(node, "spill", nc + Vector3.UP * 0.1, "the Founder's strongbox", spill_open)
-	State.reading(node, "sc_spill", nb + Vector3(0.1, 1.6, 0.75))
+	# cut in the jamb beside the niche, not over the strongbox: from the walk the box was always the nearer of the two, so E never read it
+	k = OssKit.new()
+	k.keep_lanes = false
+	k.box("slate", Vector3(xin + 0.09, wy + 1.15, SPOUT_Z + 1.15), Vector3(0.04, 0.34, 0.46), Basis.IDENTITY, false, 0.9)
+	k.commit(node, "SpillPlate")
+	State.reading(node, "sc_spill", Vector3(xin + 0.16, wy + 1.05, SPOUT_Z + 1.2))
 	# a faint glint at the stair head: the only cue from above
 	Kit.glint(node, a2 + Vector3.UP * 0.9, Color(1.0, 0.6, 0.3), 0.26, 30.0)
 	_reg({"id": "spill", "name": "The Founder's Spill", "at": Vector3(WALK_X, wy, SPOUT_Z), "r": 5.0, "node": node,
@@ -411,7 +466,7 @@ static func _curtain(node: Node3D, sp: PhysicsDirectSpaceState3D, lip: Vector3, 
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.visibility_range_end = 140.0
 	node.add_child(c)
-	var e := Vfx.emitter(Color(1.7, 0.6, 0.15), {"count": 40, "life": 2.2, "speed": Vector2(0.3, 1.4), "size": 0.04, "gravity": -0.5, "radius": 0.6, "turbulence": true, "explosive": 0.0})
+	var e := Vfx.emitter(Color(1.7, 0.6, 0.15), {"count": 40, "life": 2.2, "speed": Vector2(0.3, 1.4), "size": 0.04, "gravity": 0.5, "radius": 0.6, "turbulence": true, "explosive": 0.0})
 	if e:
 		e.name = "SpillEmbers"
 		node.add_child(e)
@@ -525,7 +580,7 @@ static func _bridge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 			Kit.set_body(b, open)
 		var to := Basis.IDENTITY if open else hang
 		if animate and open:
-			Kit.play("creak", north, 0.0)
+			Kit.play("creak", hinge.global_position, 0.0)      # (`north` is where it was built, before the rim was moved)
 			var tw := hinge.create_tween()
 			tw.tween_property(hinge, "basis", to, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		else:

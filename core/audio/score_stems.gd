@@ -16,7 +16,7 @@ const Kit := preload("res://core/audio/synth_kit.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SELF := "res://core/audio/score_stems.gd"
-const VERSION := 1
+const VERSION := 2
 
 const LOOPS := ["tension", "combat_lo", "combat_hi", "aftermath", "act1", "act2", "act3", "hour_dusk", "hour_late", "hour_dawn", "ending"]
 const MOTIFS := ["motif_village", "motif_wood", "motif_fen", "motif_heights", "motif_crypt", "motif_act1", "motif_act2", "motif_act3"]

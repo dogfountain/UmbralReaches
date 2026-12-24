@@ -225,7 +225,7 @@ func _static_checks() -> void:
 		var ok := true
 		for i in rte.size():
 			var pt: Vector3 = rte[i]
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 1.5, pt + Vector3.DOWN * 1.0, Layers.WORLD | Layers.PROPS))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 0.9, pt + Vector3.DOWN * 1.0, Layers.WORLD | Layers.PROPS))
 			var y: float = (hit.position as Vector3).y if not hit.is_empty() else -INF
 			var rise := y - prev
 			var walked := i < walk.size() and bool(walk[i])
@@ -347,8 +347,13 @@ func _secrets() -> void:
 		var stand: Vector3 = nk.stand
 		check("the nook's top is out of a jump's reach (%.1f m)" % (stand.y - foot.y), stand.y - foot.y > Player.GRAB_MAX + 3.0)
 		check("the Tether reaches the nook from the deck (%.1f m)" % deck.distance_to(lip), deck.distance_to(lip) <= 18.0)
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(deck + Vector3.UP * 1.4, lip, Layers.WORLD))
-		check("the deck sees the nook's anchor", hit.is_empty() or (hit.position as Vector3).distance_to(lip) < 1.0)
+		# (from somewhere on the deck's end: the crane's own mast stands on it)
+		var sees := false
+		for i in 9:
+			var eye := deck + Vector3.UP * 1.4 + (Vector3.ZERO if i == 0 else Vector3(cos(float(i) * TAU / 8.0), 0.0, sin(float(i) * TAU / 8.0)) * 1.2)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, lip, Layers.WORLD))
+			sees = sees or hit.is_empty() or (hit.position as Vector3).distance_to(lip) < 1.0
+		check("the deck sees the nook's anchor", sees)
 		var top := space.intersect_ray(PhysicsRayQueryParameters3D.create(stand + Vector3.UP * 1.0, stand + Vector3.DOWN * 1.0, Layers.WORLD))
 		check("the nook's top is solid", not top.is_empty())
 		var f := Travel.count("relic_fragment")

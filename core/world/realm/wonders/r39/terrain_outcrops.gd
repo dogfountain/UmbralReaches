@@ -61,6 +61,7 @@ func _run(root: Node) -> void:
 			low = minf(low, WK.h(p.x + g.x, p.y + g.z))
 		var xf := Transform3D(b, Vector3(p.x, low - 0.3, p.y))
 		_add(host, mesh, xf, groups)
+		WK.claim(p, maxf(sz.x, sz.z) * 0.5 + 0.5)          # what is built after this keeps off the rock (a stair ran straight through one)
 		placed += 1
 	for mesh: Mesh in groups:
 		for cell: Vector2i in (groups[mesh] as Dictionary):

@@ -52,6 +52,8 @@ const ILLUM := {
 	# the table is the one place a light's brightness is scaled (Luke, 9 Nov: multipliers had stacked in builders)
 	&"kept_lamp": [0.7 * WARM_LIFT, 1.0, 1.0],  # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
 	&"village": [1.3 * WARM_LIFT, 1.1, 1.0],    # cottage, camp and window lights in the villages (village_props.gd)
+	&"realm": [WARM_LIFT, 1.0, 1.0],             # a warm light nobody classed, and the Crossing's fires (lift_warm: the only thing that puts
+	&"prop": [WARM_LIFT, 1.0, 1.0],              # one of these through the table; the row is what the flicker reads)
 }
 
 
@@ -166,6 +168,25 @@ static func apply_fade(light: Light3D) -> void:
 			# white or pink ball, the brightest thing in its view -- an unlit fire glowing brighter than a kindled one breaks
 			# "warmth is earned", and the meadow fire's pink cloud was the rejected "wide fire bloom". A breath of fog only)
 			light.light_volumetric_fog_energy = 0.1
+	if kind != &"bounce":
+		light.distance_fade_begin = maxf(light.distance_fade_begin, _reach(light, kind) * SEEN_PAST + 8.0)
+
+
+## (24 Dec) A light with a wide reach is seen from farther than a candle. The class's fade alone was gone 28-36 m from the LIGHT, not
+## from what it lights: the moon shaft hung 38 m up the Grandmother Oak's crown was out for anyone on the floor it falls on, and the
+## Ossuary pit's great lamp (21 m) went out as you looked down from the rim. Only reaches past about 12 m move; the budget still caps
+## how many lights burn.
+const SEEN_PAST := 1.6
+
+
+static func _reach(light: Light3D, kind: StringName) -> float:
+	if light.has_meta(&"base"):                   # (the authored reach through the table: the same whether the table has been applied or not)
+		var b: Variant = light.get_meta(&"base")
+		if b is Dictionary and float((b as Dictionary).get("r", 0.0)) > 0.0:
+			return float((b as Dictionary)["r"]) * illum(kind).y
+	if light is OmniLight3D:
+		return (light as OmniLight3D).omni_range
+	return (light as SpotLight3D).spot_range if light is SpotLight3D else 0.0
 
 
 static func apply_shadows(light: Light3D) -> void:
@@ -213,6 +234,11 @@ static func apply_all(root: Node, moon: DirectionalLight3D) -> void:
 		if light.get_meta(&"light_class", &"") == &"realm":
 			if light.has_meta(&"realm_shadow"):
 				light.shadow_enabled = Settings.shadow_quality > 1 and Settings.detail >= 2
+			continue
+		if light.has_meta(&"ld_gov"):
+			# settled when it came into the night (light_director.gd): no setting moves its fade, haze or brightness, and what its
+			# builder tuned after the table (a hall's falloff, a landmark's reach) is not the class's to take back
+			apply_shadows(light)
 			continue
 		apply_fade(light)
 		apply_shadows(light)
@@ -272,11 +298,19 @@ const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
 const MOON_FAR := [22.0, 28.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
 const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 10 m out
-## A crown 7 m up throws its shadow about 7 m along the ground under the 40-49 degree moon: a tree this far past the reach can
-## still shade ground inside it, so its leaves stay in the map that far (they shrink out over the last 4 m of it).
+## The leaves stay in the map until the near edge of their crown's own shadow (flora_leaf.gdshader `crown`) lies this far past the reach:
+## the ground is not flat, and they shrink out over the last 4 m of it.
 const LEAF_SHADOW_PAST := 8.0
 static var _atlas := 0
 static var _filter := -1
+## The fires' and the hand lantern's own shadows, by LightingQuality tier (24 Dec). They were left at the engine's lowest: 4 samples of
+## a soft shadow, so with no anti-aliasing (the default) the edge of every shadow a fire threw was a coarse dither; and a 1024 atlas,
+## whose first quarter holds one map, which an omni (two maps) can never use: each half of a fire's shadow was 256 pixels. Medium and
+## 2048 (512 a half) on High. Only pixels in reach of the one casting fire and the lantern (4.5 m) pay: the same step on the moon was
+## +0.16 ms with the whole screen at 4K; +6 MB.
+const LOCAL_FILTER := [1, 2, 3]
+const LOCAL_ATLAS := [1024, 1024, 2048]
+static var _local_filter := -1
 
 
 static func _moon(moon: DirectionalLight3D) -> void:
@@ -285,6 +319,7 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	var q := clampi(Settings.shadow_quality, 0, 2)
 	moon.shadow_enabled = q > 0
 	_moon_maps(q)
+	_local_maps(moon)
 	# r35: no split blending. Godot samples both splits (two PCSS lookups) for every pixel of the near
 	# split when blending is on; off, the near 7.5 m keep only their own (sharper) map. perf_tour
 	# --attrib --stress=2 --reps=4..6: +0.25..0.7 ms for blending at r_spawn_north, r_rim, r_glade,
@@ -295,7 +330,7 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	moon.shadow_bias = MOON_BIAS
 	moon.shadow_normal_bias = MOON_NORMAL_BIAS
 	moon.directional_shadow_max_distance = _moon_far(q)
-	# the leaf cards leave the shadow maps a crown's throw past the moon's reach (flora_leaf.gdshader), whatever the reach is
+	# the leaf cards leave the shadow maps once their shadow lies past the moon's reach (flora_leaf.gdshader), whatever the reach is
 	RenderingServer.global_shader_parameter_set(&"flora_shadow_end", _moon_far(q) + LEAF_SHADOW_PAST)
 	if q > 1:
 		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -342,6 +377,21 @@ static func _moon_maps(q: int) -> void:
 		RenderingServer.directional_soft_shadow_filter_set_quality(f as RenderingServer.ShadowQuality)
 
 
+## The positional atlas (the view's) and soft filter (global), set only when they change: a new size reallocates the atlas, a new
+## filter is another set of pipelines, so both belong to the load and to a preset change, never to play.
+static func _local_maps(moon: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var t := LightingQuality.tier()
+	var f: int = LOCAL_FILTER[t]
+	if f != _local_filter:
+		_local_filter = f
+		RenderingServer.positional_soft_shadow_filter_set_quality(f as RenderingServer.ShadowQuality)
+	var vp := moon.get_viewport() if moon.is_inside_tree() else null
+	if vp != null and vp.positional_shadow_atlas_size != LOCAL_ATLAS[t]:
+		vp.positional_shadow_atlas_size = LOCAL_ATLAS[t]
+
+
 static func _brazier_of(light: Light3D) -> Brazier:
 	var n: Node = light
 	while n:
@@ -368,7 +418,20 @@ static func _under(node: Node, type_name: String) -> bool:
 ## shadowed omni/spot (two to six extra scene renders a frame) keeps its shadow only within
 ## REALM_SHADOW_FADE m and only on high world detail. Returns [lights, faded, shadows kept, shadows off].
 const REALM_FADE_BEGIN := 46.0
+const REALM_FADE_LEN := 10.0
 const REALM_SHADOW_FADE := 18.0
+
+
+## The Realm's own warm lights (camp and hearth fires, lanterns, braziers its modules light) take WARM_LIFT as the table's fires do (the
+## ground's gain came down by it), once, and their haze is divided by it. The authored energy stays in `base`, so a flicker
+## (Interiors.Flicker) moves about the lifted one. False for a cold light, or one that has been through the table already.
+static func lift_warm(light: Light3D) -> bool:
+	if light.light_color.r <= light.light_color.b * 1.25 or light.has_meta(&"base"):
+		return false
+	_base(light)
+	light.light_energy *= WARM_LIFT
+	light.light_volumetric_fog_energy /= WARM_LIFT
+	return true
 
 
 static func realm_pass(root: Node) -> Array:
@@ -386,22 +449,16 @@ static func realm_pass(root: Node) -> Array:
 			if not light.distance_fade_enabled and light.get_meta(&"light_class") != &"moon":
 				light.distance_fade_enabled = true
 				light.distance_fade_begin = REALM_FADE_BEGIN
-				light.distance_fade_length = 10.0
+				light.distance_fade_length = REALM_FADE_LEN
 				light.distance_fade_shadow = REALM_SHADOW_FADE
 				faded += 1
 			continue
 		light.set_meta(&"light_class", &"realm")
-		# the Realm's warm lights (camp and hearth fires, lanterns, braziers its modules light) take WARM_LIFT as the table's fires do
-		# (the ground's gain came down by it); once, and their haze divided by it. A light a script re-drives from its own base
-		# goes back to that base, which only leaves its pool on the ground a fifth dimmer than before.
-		if light.light_color.r > light.light_color.b * 1.25 and not light.has_meta(&"warm_lift"):
-			light.set_meta(&"warm_lift", true)
-			light.light_energy *= WARM_LIFT
-			light.light_volumetric_fog_energy /= WARM_LIFT
+		lift_warm(light)
 		if not light.distance_fade_enabled:
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = REALM_FADE_BEGIN
-			light.distance_fade_length = 10.0
+			light.distance_fade_length = REALM_FADE_LEN
 			light.distance_fade_shadow = REALM_SHADOW_FADE
 			faded += 1
 		if light.shadow_enabled:

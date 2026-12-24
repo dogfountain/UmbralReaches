@@ -84,6 +84,10 @@ func _run(root: Node) -> void:
 	k.poi("salt_ship", "The Salt Ship", "the tide went out and the lamps were left burning", "saltpans")
 	_lights()
 	var n: int = k.commit()
+	# the chests lie as the ship lies (heeled 9 degrees, their backs to the hull; set level they sank into the boards on one side)
+	for nm: String in ["Chest_salt_ship_hold", "Chest_salt_ship_cabin"]:
+		var ch := k.host.get_node(nm) as Node3D
+		ch.global_basis = rot * Basis(Vector3.UP, -PI * 0.5)
 	var m := W2.place(k.host, "salt_ship.glb", Transform3D(rot, base), {"name": "Model_salt_ship", "lod": [90.0, 260.0]})
 	if m != null:
 		k.host.set_meta("centre", base + rot * Vector3(0.0, 4.0, 0.0))
@@ -99,11 +103,11 @@ func _run(root: Node) -> void:
 func _lights() -> void:
 	k.lamp(_w(0.0, 3.2, 3.5), Color(1.0, 0.64, 0.34), 1.8, 11.0)              # the hold
 	k.lamp(_w(0.0, 3.4, 9.0), Color(1.0, 0.64, 0.34), 1.0, 7.0)
-	k.chest("salt_ship_hold", "reliquary", _w(2.6, 1.35, 11.0), PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 2})
+	k.chest("salt_ship_hold", "reliquary", _w(1.2, 1.35, 9.0), 0.0, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 2})
 	var yd := _yd(-0.68)
 	var yc := yd + 2.5
 	k.lamp(_w(0.0, yd + 1.5, -17.0), Color(1.0, 0.66, 0.36), 1.7, 9.0)       # the cabin, behind the stern windows
-	k.chest("salt_ship_cabin", "iron", _w(1.8, yd + 0.15, -19.2), PI * 0.5, {"grave_ash": 13, "grave_iron": 2})
+	k.chest("salt_ship_cabin", "iron", _w(1.8, yd + 0.02, -19.2), 0.0, {"grave_ash": 13, "grave_iron": 2})
 	k.fire(_w(0.0, yc + 5.6, -20.4) + Vector3.UP * 0.2, 1.8, 3.0)              # the sternpost's cresset
 	var s := 0.28
 	var top := _w(0.0, _yd(s) + 12.5, s * HALF_LEN + 0.6)

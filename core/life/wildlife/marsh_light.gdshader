@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Marsh lights, barrow lights and the Lanternwood's cold lights (core/life/wildlife/life_signs.gd): pale flames
 // hanging over still water, old graves and the fungus-lit wood. Each instance's origin is its home;
 // INSTANCE_CUSTOM: x = drift radius (m), y = drift speed, z = hover height (m), w = phase.
@@ -48,4 +49,5 @@ void fragment() {
 	float core = exp(-r * 14.0);
 	float halo = exp(-r * 3.0) * 0.32;
 	ALBEDO = glow_col * (core + halo) * energy * v_glow;
+	ALBEDO *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

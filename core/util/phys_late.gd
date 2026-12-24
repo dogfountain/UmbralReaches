@@ -140,6 +140,11 @@ func ground(key: int, f: Callable, x: float, z: float, miss: float, near := INF)
 	return y1
 
 
+## Whether `key` has an answer a frame may read now (a first answer waited for, rather than taken as "nothing in the way").
+func answered(key: int) -> bool:
+	return Phys.open() or _ans.has(key)
+
+
 ## Forget every answer (a teleport, a new shot: the old ones are of another place).
 func clear() -> void:
 	_ans.clear()

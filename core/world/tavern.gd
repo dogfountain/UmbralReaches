@@ -30,6 +30,7 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Footing := preload("res://core/world/footing.gd")
 const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
 const RoomSets := preload("res://core/world/interiors/room_sets.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 ## Modelled furniture (tools/blender/props_square.py, art/models/props/): glb file -> [Transform3D], drawn as one
 ## MultiMesh per (file, material set) when the build is done (_place_props). Colliders stay in the kit.
 var _props := {}
@@ -94,6 +95,9 @@ func _build() -> void:
 	var shell := WestKit.place(self, SHELL, Transform3D(Basis.IDENTITY, Vector3(SHELL_AT.x, FY, SHELL_AT.y)), {})
 	if shell != null:
 		shell.name = "TavernShell"
+		for c in shell.find_children("*", "CollisionShape3D", true, false):
+			if (c as CollisionShape3D).shape is ConcavePolygonShape3D:
+				PropSolids.right_way_round((c as CollisionShape3D).shape as ConcavePolygonShape3D)
 		_occluders()
 	_panes(k)
 	# --- chimney on the east gable ----------------------------------------------------------
@@ -102,29 +106,27 @@ func _build() -> void:
 	# --- porch: landing + steps down to the path ---------------------------------------------
 	var gy := _ground_range(space, Rect2(DOOR_X - 1.0, Z0 - 3.6, 2.0, 2.2))
 	k.foundation("stone", Vector2(DOOR_X - 1.1, Z0 - 1.4), Vector2(DOOR_X + 1.1, Z0), FY, gy.x)
-	var rise := FY - gy.y
-	if rise > 0.12:
-		var n := Metrics.steps_for(rise)
-		k.stairs("stone", Vector3(DOOR_X, gy.y, Z0 - 1.4 - Metrics.TREAD * float(n)), Vector3(DOOR_X, FY, Z0 - 1.4), 2.0, n, gy.x - Metrics.FOUNDATION_BURY)
+	# the ground is cut away before the door after this is built (the "tavern_porch" site): measured now it stands level with the
+	# landing, so no step was ever built, and the inn's door had a bare 45 cm ledge to hop up (24 Dec)
+	var rise := maxf(FY - gy.y, 0.45)
+	var n := Metrics.steps_for(rise)
+	k.stairs("stone", Vector3(DOOR_X, FY - rise, Z0 - 1.4 - Metrics.TREAD * float(n)), Vector3(DOOR_X, FY, Z0 - 1.4), 2.0, n, minf(gy.x, FY - rise) - Metrics.FOUNDATION_BURY)
 	# --- interior ------------------------------------------------------------------------------
 	_interior(k)
 	# --- exterior dressing ---------------------------------------------------------------------
-	_barrel(k, Vector3(X0 - 0.5, g.x, 27.0), 1.0)
-	_barrel(k, Vector3(X0 - 0.45, g.x, 27.8), 0.9)
+	_barrel(Vector3(X0 - 0.5, g.x, 27.0), 1.0)
+	_barrel(Vector3(X0 - 0.45, g.x, 27.8), 0.9)
 	_sign(k)
 	var post := Vector3(DOOR_X + 1.6, gy.x, Z0 - 2.4)
 	post.y = Footing.terrain_y(space, post.x, post.z, gy.x)          # the ground under the post itself (the porch's lowest ray hit stood 1 m off it: the lamp hung)
-	k.visual = false                                 # the post, bracket and lantern are modelled (tavern_lamp_post.glb); the post keeps its collision
-	k.box("iron", post + Vector3.UP * 0.45, Vector3(0.1, 4.3, 0.1), Basis.IDENTITY, true)      # driven 1.7 m down: the terrain settle lowers the porch ground by up to 0.8 m after this is built
-	k.visual = true
-	_prop("tavern_lamp_post", Transform3D(Basis.IDENTITY, post))
-	k.box("glow", post + Vector3(0, 2.25, -0.5), Vector3(0.2, 0.28, 0.2), Basis.IDENTITY, false)
+	_prop(LAMP_POST, Transform3D(Basis.IDENTITY, post))        # the post, bracket and cage are modelled; its solid, glass and light: _porch_lamp
 	k.commit(self, "TavernBody")
 	_place_props()
 	_panes_one_sided()
 	_warm_materials()
 	print("SITES Tavern owns %d scatter nodes" % WorldLanes.own(self))   # its candles stand inside its sites
-	_lights(post + Vector3(0, 2.2, -0.5))
+	_lights()
+	_porch_lamp()
 	_dress_room()
 	_patrons()
 	print("TAVERN built: floor %.2f, ground %.2f..%.2f, rejected props %d" % [FY, g.x, g.y, k.rejected])
@@ -139,13 +141,21 @@ func _dress_room() -> void:
 		return Rect2(Vector2(z0 - ctr.z, -(x1 - ctr.x)), Vector2(z1 - z0, x1 - x0))
 	var taken: Array[Rect2] = []
 	taken.append(wr.call(11.0, Z1 - 3.1, 22.5, Z1) as Rect2)               # the bar, its duckboard and the barrels at its end
-	taken.append(wr.call(X1 - 2.6, 27.5, X1, 33.0) as Rect2)               # the hearth and its slab
+	taken.append(wr.call(X1 - 1.6, 28.6, X1, 31.8) as Rect2)               # the hearth and its slab (the ledger, the firewood and the pot stand round it)
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		taken.append(wr.call(tc.x - 1.75, tc.y - 1.3, tc.x + 1.75, tc.y + 1.3) as Rect2)
-	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr, "yaw": -PI * 0.5,
+	# the set's small things that its own rules find no room for between the bar and the fire: put by hand at free spots
+	# (world x, z -> [room x, z], yaw, height over the floor)
+	var at := func(x: float, z: float, yaw := 0.0, up := 0.0) -> Array:
+		return [Vector2(z - ctr.z, -(x - ctr.x)), yaw, up]
+	var spots := {"lectern": at.call(X1 - 0.95, 26.75, PI), "firewood": at.call(X1 - 1.02, 28.0, PI),
+		"pot": at.call(X1 - T - 0.65, 30.95, 0.0, 0.3),                                  # (on the hearthstone)
+		"crate": at.call(X1 - 1.0, Z1 - 1.0), "sack_open": at.call(X1 - 1.75, Z1 - 0.95, 0.7)}
+	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr + Vector3.UP * (0.001 + OssKit.FLOOR_LIFT), "yaw": -PI * 0.5, "spots": spots,
 		"half": Vector2((Z1 - Z0) * 0.5 - T, (X1 - X0) * 0.5 - T), "s": 1.0, "height": H1, "hearth_x": CHIM.get_center().y - ctr.z,
 		"lane": wr.call(DOOR_X - 1.0, Z0, DOOR_X + 1.0, 28.6) as Rect2, "taken": taken, "lit": true,
 		"skip": ["chandelier", "bed"], "mount_walls": ["front"],
+		"mounted": [wr.call(X0, 32.0, X0 + T + 0.6, 33.2) as Rect2, wr.call(X0, 27.4, X0 + T + 0.6, 28.6) as Rect2],      # that wall's two windows (_panes): nothing hangs over them
 		"candles": func(_p: Vector3) -> void: pass})
 
 
@@ -197,6 +207,12 @@ func _panes(k: OssKit) -> void:
 		[Vector3(ux0, uy, uz0), Vector3(ux1, uy, uz0), 0.22, up, [2.4, 5.6, 8.8, 12.0, 14.8]],
 		[Vector3(ux1, uy, uz1), Vector3(ux0, uy, uz1), 0.22, up, [3.0, 6.5, 10.2, 13.7]],
 		[Vector3(ux0, uy, uz1), Vector3(ux0, uy, uz0), 0.22, up, [2.8, 7.0]]]
+	# the glass is solid (24 Dec: a voice, a bolt and the use key went through the windows: the keep was spoken to from the yard)
+	var body := StaticBody3D.new()
+	body.name = "TavernGlass"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
 	for r: Array in runs:
 		var a: Vector3 = r[0]
 		var along := ((r[1] as Vector3) - a).normalized()
@@ -207,6 +223,11 @@ func _panes(k: OssKit) -> void:
 			var hw := along * (sp.x * 0.5)
 			var hh := Vector3.UP * ((sp.z - sp.y) * 0.5)
 			k.quad("glow#pane", pc - hw - hh, pc + hw - hh, pc + hw + hh, pc - hw + hh, -inward, false, 0.42)
+			var cs := CollisionShape3D.new()
+			cs.shape = BoxShape3D.new()
+			(cs.shape as BoxShape3D).size = Vector3(sp.x + 0.1, sp.z - sp.y + 0.1, 0.08)
+			body.add_child(cs)
+			cs.global_transform = Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), pc)
 
 
 ## The shell's walls and ceiling as occluders (the modelled shell brings its colliders, not the kit's solid boxes that made the
@@ -288,7 +309,7 @@ func _occ_quad(verts: PackedVector3Array, idx: PackedInt32Array, mid: Vector3, a
 
 
 func _interior(k: OssKit) -> void:
-	var y := FY
+	var y := FY + 0.001 + OssKit.FLOOR_LIFT          # the drawn boards: the kit lifts its floor slabs
 	# hearth against the east wall
 	var hx := X1 - T
 	var hz := CHIM.get_center().y
@@ -310,16 +331,17 @@ func _interior(k: OssKit) -> void:
 	var bz := Z1 - T
 	k.collider(Vector3(15.0, y + 0.5, bz - 1.275), Vector3(7.2, 1.0, 0.55))
 	k.collider(Vector3(15.0, y + 1.04, bz - 1.285), Vector3(7.4, 0.08, 0.73))
-	for i in 6:                                     # the counter and the shelves behind it: six 1.2 m bays
+	for i in 6:                                     # the counter, and the shelves behind it: six 1.2 m bays
 		var bx := 12.0 + 1.2 * float(i)
 		_prop("bar_counter", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 1.285)))
-		_prop("bar_shelf" if i % 2 == 0 else "bar_shelf_b", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 0.175)))
+		if i != 0 and i != 3:                       # (that wall's two windows are behind those bays: _panes)
+			_prop("bar_shelf" if i % 2 == 0 else "bar_shelf_b", Transform3D(Basis.IDENTITY, Vector3(bx, y, bz - 0.175)))
 	for c: float in [12.2, 15.2, 17.9]:
 		k.candle_cluster(Vector3(c, y + 1.08, bz - 1.3), 3, 0.12, _rng)
-	_barrel(k, Vector3(19.6, y, bz - 0.5), 1.0)
-	_barrel(k, Vector3(20.4, y, bz - 0.55), 0.95)
-	_barrel(k, Vector3(20.0, y + 0.86, bz - 0.5), 0.85, true)
-	_barrel(k, Vector3(21.2, y, bz - 0.5), 1.0)
+	_barrel(Vector3(19.6, y, bz - 0.5), 1.0)
+	_barrel(Vector3(20.36, y, bz - 0.5), 1.0)
+	_barrel(Vector3(20.0, y + 0.808, bz - 0.5), 0.85, true)          # (lying in the gap between the two, touching both)
+	_barrel(Vector3(21.2, y, bz - 0.5), 1.0)
 	_prop("tavern_tap", Transform3D(Basis.IDENTITY, Vector3(19.6 - 0.28, y + 0.5, bz - 0.5)))                     # the barrel's tap (modelled)
 	# the keep's duckboard behind the counter (a dwarf at a 1.08 m bar), and a foot step in front
 	k.visual = false                                 # (modelled: a slatted duckboard on bearers, an oak step; the blocks keep their collision)
@@ -394,7 +416,7 @@ const PATRONS := [
 ## of the benches (DwarfNpc walks it, the keep serves them there).
 const WANDERERS := {
 	0: [Vector2(12.9, 31.0), Vector2(14.1, 33.34 - 1.0)],     # Hesk, north side of the first bench
-	2: [Vector2(11.4, 31.3), Vector2(12.7, 33.34 - 1.0)],
+	2: [Vector2(11.4, 30.1), Vector2(12.3, 31.3), Vector2(12.7, 33.34 - 1.0)],      # round the bench's end, off the wall and what hangs on it
 	3: [Vector2(16.75, 31.3), Vector2(17.45, 33.34 - 1.0)],
 }
 const MAX_UP := 2                     ## never more than this many regulars out of their seats at once
@@ -410,7 +432,7 @@ const KEEP_IN := 0.575
 
 
 func _patrons() -> void:
-	var y := FY
+	var y := FY + 0.001 + OssKit.FLOOR_LIFT
 	var bz := Z1 - T
 	var npcs: Array[DwarfNpc] = []
 	for i in PATRONS.size():
@@ -546,6 +568,9 @@ func _gate_standers() -> void:
 	for d: DwarfNpc in order:
 		if d.visible == (shown < want):
 			continue
+		var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+		if shown < want and pl != null and pl.global_position.distance_to(d.global_position) < 1.5:
+			return                                   # the wanderer stands there
 		var head := d.global_position + Vector3.UP * 1.2
 		if cam != null and cam.global_position.distance_to(head) < 30.0 and cam.is_position_in_frustum(head):
 			return                                   # seen: wait for the camera to look away
@@ -559,7 +584,7 @@ func _show_stander(d: DwarfNpc, on: bool) -> void:
 	d.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 
 
-func _barrel(_k: OssKit, at: Vector3, s := 1.0, lying := false) -> void:
+func _barrel(at: Vector3, s := 1.0, lying := false) -> void:
 	if lying:                                       # on the rack: barrel_tipped.glb lies along x, turned along z
 		_prop("barrel_tipped", Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * s), at))
 	else:
@@ -576,13 +601,43 @@ func _prop(file: String, xf: Transform3D) -> void:
 func _place_props() -> void:
 	for file: String in _props:
 		var xfs: Array = _props[file]
+		var parts: Array = Props.parts_indoor(file)
+		var solid: StaticBody3D = null             # (the rest of the furniture's colliders are in the kit)
+		if file.begins_with("barrel"):
+			solid = PropSolids.add_file(self, file, parts, xfs, "Solids_" + file)
+		elif file == LAMP_POST:
+			solid = PropSolids.add(self, AABB(Vector3(-0.06, -0.3, -0.06), Vector3(0.12, 2.9, 0.12)), xfs, "Solids_" + file)
 		var i := 0
-		for part: Dictionary in Props.parts_indoor(file):
+		for part: Dictionary in parts:
 			var mmi := OssKit.multimesh(part.mesh, xfs, part.mat, not file.begins_with("bar_shelf"))
 			mmi.name = "Prop_%s_%d" % [file, i]
 			mmi.add_to_group(&"final_seat")
+			if i == 0 and solid != null:
+				mmi.set_meta(&"solids", solid)          # (FinalSeat moves its shapes with the instances)
 			add_child(mmi)
 			i += 1
+
+
+## The porch lamp's glass and light hang on its post's own solid: the post is set on the ground as it is now, TerrainStamp cuts the
+## porch a metre down after this, and FinalSeat then lowers the post and its solid together (left behind, the lit glass hung in the
+## air over an empty cage).
+const LAMP_POST := "tavern_lamp_post"
+
+
+func _porch_lamp() -> void:
+	var solid := get_node_or_null("Solids_" + LAMP_POST)
+	var post := solid.get_child(0) as Node3D if solid != null else null
+	if post == null:
+		return                                   # (--no-prop-solids: the audit's run)
+	var foot := post.global_position - Vector3.UP * 1.15        # (the shape's centre is 1.15 m over the post's foot)
+	var k := OssKit.new()
+	k.box("glow", foot + Vector3(0, 2.25, -0.5) - post.global_position, Vector3(0.2, 0.28, 0.2), Basis.IDENTITY, false)
+	k.commit(post, "PorchGlass")
+	var gl := post.get_node_or_null("Mesh_glow") as MeshInstance3D
+	var kin := get_node_or_null("Mesh_glow") as MeshInstance3D         # (the inn sign's lantern: the same warm glass)
+	if gl != null and kin != null:
+		gl.material_override = kin.material_override
+	Interiors.light(post, "DoorLamp", foot + Vector3(0, 2.2, -0.5), Color(1.0, 0.6, 0.28), 1.25, 7.5, false, 0.1)
 
 
 ## The hearth's bed of coals (1 Dec, section 3: a kit "glow" box drew a yellow checker with X marks): the braziers' own heap
@@ -608,10 +663,13 @@ func _ember_bed(at: Vector3) -> void:
 		src.free()
 
 
-func _sign(k: OssKit) -> void:
+func _sign(_k: OssKit) -> void:
 	var at := Vector3(DOOR_X - 1.5, FY + H1 + 0.1, Z0 - JET)
-	_prop("inn_sign", Transform3D(Basis.IDENTITY, at))
-	k.box("glow", at + Vector3(0, -0.5, -0.95), Vector3(0.2, 0.26, 0.08), Basis(Vector3.UP, PI * 0.5), false, 0.7)   # painted lantern
+	var sw: Sway = load("res://core/world/realm/inn_sign.gd").hang(self, global_transform * Transform3D(Basis.IDENTITY, at))
+	var lk := OssKit.new()
+	lk.keep_lanes = false
+	lk.box("glow", Vector3(0, -0.5, -0.95), Vector3(0.2, 0.26, 0.08), Basis(Vector3.UP, PI * 0.5), false, 0.7)   # painted lantern, on the board
+	sw.take(lk, 80.0)
 
 
 ## The window glass glows warm to the street but is only drawn from outside: from inside, a lit
@@ -659,7 +717,7 @@ func _warm_materials() -> void:
 			gl.material_override = gm
 
 
-func _lights(lamp: Vector3) -> void:
+func _lights() -> void:
 	var hz := CHIM.get_center().y
 	var cy := FY + H1 * 0.5
 	Interiors.add("tavern", Vector3((X0 + X1) * 0.5, cy, (Z0 + Z1) * 0.5), 0.0, Vector3((X1 - X0) * 0.5 - T, H1 * 0.5 + 0.1, (Z1 - Z0) * 0.5 - T))
@@ -677,8 +735,7 @@ func _lights(lamp: Vector3) -> void:
 		ch.tree_exiting.connect(func() -> void: LightGrid.unregister(ch))
 	# the counter's candles: one pool for both ends
 	Interiors.light(self, "BarCandles", Vector3(14.9, FY + 1.5, Z1 - T - 1.3), Color(1.0, 0.7, 0.36), 1.15, 5.2, false, 0.09)
-	# out of the door and the front windows the room spills warm onto the porch and the yard: one light a window, one at the door
-	Interiors.light(self, "DoorLamp", lamp, Color(1.0, 0.6, 0.28), 1.25, 7.5, false, 0.1)
+	# out of the door and the front windows the room spills warm onto the porch and the yard: one light a window, one at the door (_porch_lamp)
 	Interiors.shaft(self, "DoorTrail", Vector3(DOOR_X, FY + 1.55, Z0 - 0.15), Vector3(0.0, -0.35, -1.0), Color(1.0, 0.55, 0.22), 1.35, 12.0, 28.0)
 	var warm := Color(1.0, 0.58, 0.24)
 	for at: float in [1.8, 4.8, 10.6, 13.6]:

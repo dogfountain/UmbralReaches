@@ -28,7 +28,8 @@ const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const Lines := preload("res://core/story/guide_lines.gd")
 const Hints := preload("res://ui/hints.gd")
-const Danger := preload("res://core/life/encounters/danger.gd")
+const Acts := preload("res://core/story/acts.gd")
+const QuestWorld := preload("res://core/story/quest_world.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
@@ -47,7 +48,7 @@ const ART := {"person": "quest_available", "door": "quest_available", "fire": "f
 const PAST := ["anchoress", "crown", "summit_seal", "warden", "return", "walk"]
 ## The steps that turn an act (core/story/acts.gd): announced to every save, guided or not.
 const ACT_STEPS := ["oss_seal", "peal", "anchoress", "crown", "summit_seal", "return", "walk"]
-## The boss a step leads to, for the banner's danger hint.
+## The great one a step leads to (_wakes).
 const STEP_BOSS := {"thorn_seal": "thornwarden", "thornwarden": "thornwarden", "oss_seal": "bone_abbot", "bone_abbot": "bone_abbot",
 	"anchoress": "r37_anchoress", "crown": "r37_hierarch", "summit_seal": "ascended_warden", "warden": "ascended_warden"}
 
@@ -158,6 +159,15 @@ func _player() -> Node3D:
 
 # --- the step ----------------------------------------------------------------------------------------------
 
+## The level the step's great one waits for, said while the wanderer is short of it: a lock, not advice ("Suggested level 5"
+## sent her to a Ring that stayed silent).
+static func _wakes(id: String) -> String:
+	var great := String(STEP_BOSS.get(id, ""))
+	if not Acts.gates_on() or Acts.level() >= Acts.boss_level(great):
+		return ""
+	return " %s wakes at level %d (you are %d)." % [String((Acts.BOSSES[great] as Dictionary).name), Acts.boss_level(great), Acts.level()]
+
+
 func _update() -> void:
 	var ws: Dictionary = _story.world() if _story is Node and "ui" in _story else {}
 	var next := {}
@@ -167,7 +177,7 @@ func _update() -> void:
 		var id := String(o.id)
 		if id in PAST and active():
 			_finish()                              # the first act is told: the lessons stop, the step stays the story's
-		next = {"id": id, "text": String(o.text), "where": String(Lines.WHERE.get(id, ""))}
+		next = {"id": id, "text": String(o.text), "where": String(Lines.WHERE.get(id, "")) + _wakes(id)}
 		next.merge(_place(id))
 		break
 	var nid := String(next.get("id", ""))
@@ -204,8 +214,8 @@ func _place(id: String) -> Dictionary:
 				label = "The Kindled Keg"
 			if bell_at is Vector2:
 				var xz: Vector2 = bell_at
-				at = Vector3(xz.x, RealmLayout.macro_height(xz.x, xz.y), xz.y)
-				kind = "boss" if bell in Chains.BELLS else "person"
+				at = Vector3(xz.x, RealmLayout.land_y(xz.x, xz.y), xz.y)
+				kind = "boss" if Book.active(bell) else "person"      # (its giver first: QuestMarkers.bell_place)
 				label = String(Chains.QUESTS[bell].name)
 		"first_fire":
 			kind = "fire"
@@ -274,7 +284,7 @@ func _place(id: String) -> Dictionary:
 				for r: Dictionary in RealmLayout.RAIDS:
 					if String(r.get("boss", "")) == bid:
 						var g: Vector2 = r.get("gate", r.c)
-						at = Vector3(g.x, RealmLayout.macro_height(g.x, g.y), g.y)
+						at = Vector3(g.x, RealmLayout.land_y(g.x, g.y), g.y)
 			label = "The Anchoress" if id == "anchoress" else "The Speaking Crown"
 		"walk":
 			# the Long Walk's next place (quest_chains_ending.gd): its pickup for the step under way
@@ -284,7 +294,9 @@ func _place(id: String) -> Dictionary:
 				var pk: Dictionary = Chains.PICKUPS[k]
 				if String(pk.quest) == "long_walk" and int(pk.step) == ws2:
 					var nz: Vector2 = pk.near
-					at = Vector3(nz.x, RealmLayout.macro_height(nz.x, nz.y), nz.y)
+					at = QuestWorld.spots.get(k, Vector3.INF)
+					if at == Vector3.INF:
+						at = Vector3(nz.x, RealmLayout.land_y(nz.x, nz.y), nz.y)
 					var nm := String(pk.get("name", "the Long Walk"))
 					label = nm.left(1).to_upper() + nm.substr(1)
 	if at != Vector3.INF:
@@ -324,9 +336,9 @@ func _find() -> void:
 	var k := tree.get_first_node_in_group("keep") as Node3D
 	if k:
 		_nodes["keep"] = k
-	for n in tree.get_nodes_in_group(Groups.INTERACTABLE):
-		if n is Node3D and "talk_id" in n and String(n.get("talk_id")) == "brannoc":
-			_nodes["brannoc"] = n
+	var markers := tree.get_first_node_in_group("quest_markers") as QuestMarkers
+	if markers != null and is_instance_valid(markers.people().get("brannoc")):
+		_nodes["brannoc"] = markers.people().brannoc
 	for s in tree.get_nodes_in_group(&"ward_seal"):
 		if s is Node3D and "seal_id" in s:
 			_nodes["seal:" + String(s.get("seal_id"))] = s
@@ -345,8 +357,7 @@ func _announce(s: Dictionary) -> void:
 	var log_ui = _story.get("log_ui") if _story is Node else null
 	if log_ui is Object and is_instance_valid(log_ui):
 		log_ui.drop_queued("NEXT")                 # a step that came and went while the lane was busy is not announced late
-		var boss_id := String(STEP_BOSS.get(String(s.id), ""))
-		log_ui.banner("NEXT", String(Lines.SHORT.get(String(s.id), s.text)), String(s.where) + (Danger.boss_hint(get_tree(), boss_id) if boss_id != "" else ""))
+		log_ui.banner("NEXT", String(Lines.SHORT.get(String(s.id), s.text)), String(s.where))
 
 
 func _finish() -> void:

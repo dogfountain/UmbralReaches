@@ -3,7 +3,7 @@ extends Spitter
 ## its throat-sac a swollen, glowing womb. It holds a nest (core/life/encounters/guardians.gd
 ## spawns it at a point of interest) and does not leave it far.
 ##   lob     (as a Spitter) acid on a high arc, its landing disc filling under you; in pairs.
-##   spray   close in and it spits a fan of three orbs (five once it is enraged).
+##   spray   close in and it rears for half a second over three short lanes (five once it is enraged), then spits an orb down each.
 ##   brood   every 10 s (7 s enraged) it squats and the sac swells and burns gold for 1.6 s: then
 ##           three mites burst out round it. A bolt that bursts on the sac while it swells
 ##           ruptures the brood -- no mites, it reels, broken. The sac is always its weak point.
@@ -14,6 +14,8 @@ extends Spitter
 const Guardians := preload("res://core/life/encounters/guardians.gd")
 const MITE := "res://core/enemy/mite.gd"
 const BROOD_TELL := 1.6
+const SPRAY_TELL := 0.45
+const SPRAY_LANE := Vector2(0.4, 3.5)       ## half width, half length of a lane
 const SCALE := 1.7
 var look_kind := "spitter"
 
@@ -21,6 +23,8 @@ var enraged := false
 var _brood_t := 5.0
 var _spray_cd := 2.0
 var _brooding := false
+var _spraying := false
+var _spray_dir := Vector3.FORWARD   ## flat: the middle lane, set as she rears
 var broods := 0                    ## mites hatched (tests read it)
 var ruptures := 0
 
@@ -88,22 +92,49 @@ func _lob() -> void:
 	super._lob()
 	if _p == null:
 		return
-	# the second glob lands where you are going
+	# the second glob lands where you are going, on the ground there
 	var pv := Vector3(_p.velocity.x, 0.0, _p.velocity.z)
 	var at := _p.global_position + (pv.normalized() * 3.0 if pv.length() > 1.0 else Vector3(randf_range(-2.5, 2.5), 0.0, randf_range(-2.5, 2.5)))
+	at = BossKit.on_floor(self, at)
 	AttackKit.zone(self, at, lob_flight + 0.3, spit_gloom, {"radius": LOB_R, "color": AttackKit.ACID, "fx": "acid", "bound": false,
 		"on_land": AttackKit.linger.bind(at, LOB_R * 0.85, 3.2, 3.0 * Tiers.dmg_of(self), 0.5, Color(0.2, 1.1, 0.75))})
 	AttackKit.lob(muzzle_point(2.4), at, lob_flight + 0.3, AttackKit.ACID)
 
 
+## The spray is told before it is spat: she rears, and a short lane fills for each orb (they left on the think that chose them,
+## half a second from your face).
 func _spray() -> void:
 	_spray_cd = 5.0
-	var from := muzzle_point(2.4)
-	var aim := _p.global_position + Vector3.UP * 1.0 - from
+	_spraying = true
+	_drive = Vector3.ZERO
+	_wish = Vector3.ZERO
+	_spray_dir = _to / maxf(_dist, 0.001)
+	_face_dir = _spray_dir
+	_set_state(SPECIAL)
+	special_tell(&"spit", SPRAY_TELL)
+	_glint = 1.0
+	begin_cast("Bile Spray", SPRAY_TELL, true)
+	for ang in _spray_angles():
+		var d := _spray_dir.rotated(Vector3.UP, ang)
+		var lane := SpellFx.danger(global_position + d * 0.8, SPRAY_TELL, {"rect": SPRAY_LANE, "yaw": atan2(-d.x, -d.z), "color": AttackKit.ACID})
+		if lane != null:
+			track_move(lane)
+
+
+func _spray_angles() -> Array[float]:
+	var out: Array[float] = []
 	var n := 5 if enraged else 3
 	for k in n:
-		var ang := deg_to_rad(-12.0 * float(n - 1) * 0.5 + 12.0 * float(k))
-		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), spit_gloom * 0.8 * dmg_mult)     # (14 Dec: audit 17) its ramp
+		out.append(deg_to_rad(-12.0 * float(n - 1) * 0.5 + 12.0 * float(k)))
+	return out
+
+
+func _spray_lands() -> void:
+	_spraying = false
+	var from := muzzle_point(2.4)
+	var drop := (_p.global_position.y + 1.0 - from.y) / maxf(_dist, 1.5) if _p != null else -0.2
+	for ang in _spray_angles():
+		SpitOrb.launch(get_tree().current_scene, from, _spray_dir.rotated(Vector3.UP, ang) + Vector3.UP * drop, spit_gloom * 0.8 * dmg_mult)     # (14 Dec: audit 17) its ramp
 	Sfx.play_stream(EnemyAudio.kit("spit"), from, 0.0, 0.6)
 	_set_state(RECOVER)
 
@@ -124,11 +155,14 @@ func _start_brood() -> void:
 func _on_state(next: int) -> void:
 	if next == SPECIAL:
 		return
+	_spraying = false                        # staggered out of it: nothing is spat
 	super._on_state(next)
 
 
 func _special_think() -> void:
 	_wish = Vector3.ZERO
+	if _spraying:
+		return                                # its half second is counted by the frame (_special_frame)
 	if _p:
 		_face_dir = _to / maxf(_dist, 0.001)
 	if _state_t >= BROOD_TELL:
@@ -136,6 +170,11 @@ func _special_think() -> void:
 		_hatch()
 		_set_state(RECOVER)
 		_state_t = -0.4
+
+
+func _special_frame(_delta: float) -> void:
+	if _spraying and _state_t >= SPRAY_TELL:
+		_spray_lands()
 
 
 func _hatch() -> void:
@@ -159,7 +198,7 @@ func _hatch() -> void:
 
 
 func _special_breakable() -> bool:
-	return false                             # only the sac breaks the brood
+	return _spraying                         # only the sac breaks the brood
 
 
 ## The sac found: always the weak point's damage; during the brood it ruptures it.

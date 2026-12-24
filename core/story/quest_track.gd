@@ -19,7 +19,6 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const Guide := preload("res://core/story/guide.gd")
-const Giver := preload("res://core/story/quest_giver.gd")
 const QuestWorld := preload("res://core/story/quest_world.gd")
 const QuestMarkers := preload("res://core/story/quest_markers.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
@@ -33,9 +32,7 @@ signal changed                                     ## the followed task, its ste
 var current_id := ""                               ## MAIN, a task id, or "" (nothing to follow)
 var _cur: Dictionary = {}
 var _poll := 0.0
-var _scan := 0.0
 var _story: Node
-var _people := {}                                  ## npc id -> Node3D
 var _pin: Node3D                                   ## where the step is, on the minimap and the world map
 var _key := ""
 
@@ -61,10 +58,6 @@ func target_pos() -> Vector3:
 
 
 func _process(delta: float) -> void:
-	_scan -= delta
-	if _scan <= 0.0:
-		_scan = TickPhase.next(_scan, 2.0)
-		_find_people()
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = TickPhase.next(_poll, 0.25)
@@ -154,7 +147,7 @@ func _place(id: String, s: int, stp: Dictionary, out: Dictionary) -> Vector3:
 		var sp: Vector3 = QuestWorld.spots.get(k, Vector3.INF)
 		if sp == Vector3.INF:
 			var near: Vector2 = pd.near
-			sp = Vector3(near.x, RealmLayout.macro_height(near.x, near.y), near.y)
+			sp = Vector3(near.x, RealmLayout.land_y(near.x, near.y), near.y)
 		var d := sp.distance_to(p.global_position) if p != null else 0.0
 		if d < best:
 			best = d
@@ -167,12 +160,12 @@ func _place(id: String, s: int, stp: Dictionary, out: Dictionary) -> Vector3:
 	# 3) the person to speak to
 	if kind in ["talk", "turnin", "escort"] or stp.has("who"):
 		var who := String(stp.get("who", Chains.giver(id)))
-		var n: Node3D = _people.get(who)
-		if n != null and is_instance_valid(n) and n.is_inside_tree():
+		var n: Variant = markers.people().get(who) if markers != null and is_instance_valid(markers) else null
+		if is_instance_valid(n) and (n as Node3D).is_inside_tree():
 			out.kind = "person"
 			out.src = "person"
 			out.label = String(Book.NAMES.get(who, who.capitalize()))
-			return n.global_position
+			return (n as Node3D).global_position
 	# 4) a seal's guards, a boss's arena
 	var cond := String(stp.get("cond", "")).split(":", true, 1)
 	if kind == "seal" or (cond.size() > 1 and cond[0] == "seal"):
@@ -209,27 +202,8 @@ func _region_centre(rid: String) -> Vector3:
 			c = (r.rect as Rect2).get_center()
 		else:
 			return Vector3.INF
-		return Vector3(c.x, RealmLayout.macro_height(c.x, c.y), c.y)
+		return Vector3(c.x, RealmLayout.land_y(c.x, c.y), c.y)
 	return Vector3.INF
-
-
-## Find the people tasks send you to (every 2 s: villagers walk, patrons come and go).
-func _find_people() -> void:
-	var tree := get_tree()
-	var pool: Array = tree.get_nodes_in_group("villager")
-	pool.append_array(tree.get_nodes_in_group("keep"))
-	for n: Node in tree.get_nodes_in_group(Groups.INTERACTABLE):
-		var tid: Variant = n.get("talk_id")
-		if tid is String and String(tid) != "":
-			pool.append(n)
-	var out := {}
-	for n2: Node in pool:
-		if not is_instance_valid(n2) or not (n2 is Node3D):
-			continue
-		var nid := Giver.npc_id(n2)
-		if nid != "" and not out.has(nid):
-			out[nid] = n2
-	_people = out
 
 
 # --- the map pin ---------------------------------------------------------------------------------------------

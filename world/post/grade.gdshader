@@ -38,6 +38,9 @@ uniform float gloom : hint_range(0.0, 1.0) = 0.0;   // driven by the player's Gl
 uniform float gloom_world : hint_range(0.0, 1.0) = 0.0;   // GloomWorld's eased severity: the night cools, drains and closes in; fire keeps its colour
 uniform float hurt : hint_range(0.0, 1.0) = 0.0;    // flash when an enemy fills the dark (Zone)
 uniform vec2 hurt_dir = vec2(0.0);                    // screen-space direction of the attacker, 0 = all round
+uniform float wounds : hint_range(0.0, 1.0) = 0.0;  // how near the Wounds bar is to hollowing you (Zone, eased; 0 under half a bar): the frame's rim
+                                                    // bleeds, drains and beats like a heart. The middle of the frame is never touched
+uniform float wound_beat : hint_range(0.0, 1.0) = 1.0;   // the beat's depth (Reduce Flashes: a quarter, the rim holds nearly still)
 uniform float pre_tonemap = 0.0;      // 1: the hue pull, saturation, split tone and contrast were done on the HDR colour before the tonemap
                                       // (world/post/grade_hdr.glsl, VIS-1; Zone sets it): skip them here (and the black crush with them)
 
@@ -170,6 +173,19 @@ void fragment() {
         vec3 fringe = col * vec3(0.62, 0.4, 1.05);
         col = mix(col, fringe, gv * 0.85 * breath);
         col *= 1.0 - gv * 0.18;
+    }
+    // Wounds near the end: the rim loses its colour and takes a dark red that beats, two beats and a rest (about 66 a minute, 90 at the last).
+    // Added light as well as a tint: a night's rim is near black, and a tint alone multiplied nothing (what the Gloom fringe above does is
+    // meant to darken; this has to be seen). Nothing inside ~0.6 of the way to the corner, so a fight stays readable.
+    if (wounds > 0.001) {
+        vec2 wd = (SCREEN_UV - vec2(0.5)) * 2.0;
+        float ring = smoothstep(0.56, 1.3, length(wd * vec2(0.96, 1.0)) + 0.05 * sin(atan(wd.y, wd.x) * 5.0 + 1.3) + 0.03 * sin(atan(wd.y, wd.x) * 11.0));
+        float ph = fract(TIME * 1.1);
+        float beat = exp(-ph * 7.0) + 0.6 * exp(-abs(ph - 0.24) * 16.0);
+        float w = ring * wounds;
+        col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.05, 0.72, 0.72), w * 0.75);
+        col = mix(col, col * 0.45, w * 0.8);
+        col += vec3(0.27, 0.014, 0.022) * w * w * (0.55 + 0.6 * beat * wound_beat);
     }
     // Hurt: a blood-violet bite from the frame edge, biased toward the attacker
     if (hurt > 0.001) {

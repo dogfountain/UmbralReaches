@@ -45,7 +45,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
@@ -185,7 +185,7 @@ func _wait(sec: float) -> void:
 
 
 func _fresh() -> void:
-	book._cd.fill(0.0)
+	book.reset_cooldowns()
 	book._lock = 0.0
 	cs.clear(p)
 	cs.crit_chance = 0.0
@@ -219,7 +219,7 @@ func _s_gcd_queue() -> void:
 	book.cancel_lock()
 	ok(book.press(3) and b.n == 1, "a roll cancels the cast lock: the next spell goes off at once")
 	await _ticks(int(ceil(SkillBook.LOCK * 60.0)) + 3)
-	book._cd.fill(0.0)
+	book.reset_cooldowns()
 	ok(book.press(2) and a.n == 2, "after the lock lapses the spell is free again (casts %d)" % a.n)
 	_fresh()
 	book._cd[2] = 0.2
@@ -400,14 +400,24 @@ func _s_spend() -> void:
 	await _ticks(2)
 	for i in 4:
 		cs.build(1)
+	cs.set("_mend_cd", 0.0)
 	p.gloom = 50.0
 	p.wounds = 50.0
 	var cost := book.slots[nova].gloom_cost
 	var hp0 := w.hp
 	ok(book.try_cast(nova, 0.0, false), "Nova goes off with 4 Resonance")
 	ok(cs.stacks(p, &"resonance") == 0, "and spends every stack")
-	ok(absf(p.gloom - (50.0 + cost)) < 0.5 and absf(p.wounds - (50.0 - 4.0 * CombatState.RES_GLOOM)) < 0.5, "the cost goes on the Gloom; spending mends %.1f Wounds (%.1f)" % [4.0 * CombatState.RES_GLOOM, p.wounds])
+	ok(absf(p.gloom - (50.0 + cost)) < 0.5 and absf(p.wounds - (50.0 - 4.0 * CombatState.RES_GLOOM)) < 0.5, "the cost goes on the Gloom; a spend that strikes mends %.1f Wounds (%.1f)" % [4.0 * CombatState.RES_GLOOM, p.wounds])
 	ok(cs.has(w, &"sundered") and w.hp < hp0 - 1.0 - 4.0 * CombatState.NOVA_BURST + 0.01, "the ring Sunders the foe and the resonant burst lands (%.2f -> %.2f)" % [hp0, w.hp])
+	# into nothing, and again too soon: no mend
+	_clear()
+	await _ticks(2)
+	cs.set("_mend_cd", 0.0)
+	cs.build(5)
+	book.reset_cooldowns()
+	p.wounds = 50.0
+	book.try_cast(nova, 0.0, false)
+	ok(absf(p.wounds - 50.0) < 0.5, "a Nova that strikes nothing mends nothing (%.1f)" % p.wounds)
 	cs.crit_chance = 0.0
 	var w2 := _foe(4.0, 1.5)
 	w2.set("_stagger_cd", 999.0)

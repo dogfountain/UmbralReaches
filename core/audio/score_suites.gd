@@ -25,7 +25,8 @@ var _voices: Array = []                 ## [{id, players: {stem: AudioStreamPlay
 var _switch_at := 0.0                   ## seconds (engine time) at which the pending suite starts, or 0
 var _levels := {}
 var _left_at := {}                      ## suite id -> seconds into it when its voice was last stopped
-var _idle := 0.0
+var _loud_t := 0.0                      ## the clock (_t) when a stem was last wanted
+var _up := 0.0                          ## s since the stems' levels were last eased
 var _region: AudioStreamPlayer
 var _region_id := ""
 var _region_k := 0.0
@@ -70,7 +71,8 @@ func drive(id: String, levels: Dictionary, urgent := false) -> void:
 	for k: Variant in levels.values():
 		if float(k) > 0.02:
 			loud = true
-	_idle = 0.0 if loud else _idle + get_process_delta_time()
+	if loud:
+		_loud_t = _t
 
 
 ## A region's long piece: `id` the piece for the place (or ""), `weight` how much the explore bed is wanted (0 in a fight or a hush).
@@ -102,12 +104,12 @@ func region_step(id: String, weight: float, dt: float) -> bool:
 
 func _process(dt: float) -> void:
 	_t += dt
-	var wanted := want != "" and _idle <= IDLE_STOP_S and MusicBank.ready(want)
+	var wanted := want != "" and _t - _loud_t <= IDLE_STOP_S and MusicBank.ready(want)
 	if not wanted:
 		_switch_at = 0.0
 		for v: Dictionary in _voices:
 			v["goal"] = 0.0
-		_update(dt)
+		_ease(dt)
 		voice_id = ""
 		return
 	var cur: Variant = _current()
@@ -127,7 +129,7 @@ func _process(dt: float) -> void:
 			_start(want)
 	else:
 		_switch_at = 0.0
-	_update(dt)
+	_ease(dt)
 	var c2: Variant = _current()
 	voice_id = String((c2 as Dictionary)["id"]) if c2 != null else ""
 
@@ -171,6 +173,14 @@ func _start(id: String) -> void:
 	for p: AudioStreamPlayer in players.values():
 		p.play(from)                                        # all in one frame, from one place: the stems cannot drift
 	_voices.append({"id": id, "players": players, "k": 0.0, "goal": 1.0, "db": {}})
+
+
+## The levels move at 30 dB a second at most: eased thirty times a second, a decibel a step (a bar line is still met to the frame).
+func _ease(dt: float) -> void:
+	_up += dt
+	if _up >= 1.0 / 30.0:
+		_update(_up)
+		_up = 0.0
 
 
 func _update(dt: float) -> void:

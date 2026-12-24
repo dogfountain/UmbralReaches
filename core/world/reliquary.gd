@@ -1,7 +1,8 @@
 class_name Reliquary
 extends Interactable
-## A relic on an altar. Taking it unlocks a skill variant (Travel.relics[relic_id]); using it
-## again swaps between the relic's two variants. See docs/ZONE_PLAN.md §4.
+## A relic on an altar. Taking it unlocks a skill variant (Travel.relics[relic_id]); attuning it
+## at a fire goes round its two variants and quiet (&"": yours, and the spell as it was learned).
+## See docs/ZONE_PLAN.md §4.
 
 @export var relic_id := "bone"
 @export var size := 1.0                 ## the whole shrine scales (the mound's relic is 2.4)
@@ -37,16 +38,34 @@ const TEXT := {
 	&"haul": "RIFT TETHER · HAUL — the chain drags you to any foe, and you land with a shock that throws back what stands near.",
 	&"bloom": "UMBRAL WELL · BLOOM — the well pushes foes out of it instead of drawing them in, and slows them harder.",
 	&"wander": "UMBRAL WELL · WANDER — the well drifts after the nearest foe, 2.5 m a second, dragging what it passes.",
-	&"swarm": "BOUND SHADE · SWARM — binds three small shades at 60% strength, for 10 s.",
-	&"vigil": "BOUND SHADE · VIGIL — the shade keeps watch where you bound it, darting faster, for 6 s longer.",
+	&"swarm": "BOUND SHADE · SWARM — binds three small shades (four with Twin Shades) at 60% strength, for 12 s.",
+	&"vigil": "BOUND SHADE · VIGIL — the shade keeps watch where you bound it, darting faster and a third softer, for 6 s longer.",
 	&"toll": "FOUNDER'S PEAL · TOLL — one great stroke in a narrow cone: twice the damage, and it staggers a lesser foe twice; a great one keeps its feet.",
 	&"carillon": "FOUNDER'S PEAL · CARILLON — three quick rings all round you, each a light blow and a Mark.",
 }
+const SPELL_NAME := {"nova": "NOVA", "bolt": "RIFT BOLT", "ward": "LANTERN WARD", "lance": "EMBER LANCE", "step": "RIFT STEP", "tether": "RIFT TETHER",
+	"well": "UMBRAL WELL", "familiar": "BOUND SHADE", "peal": "FOUNDER'S PEAL"}
 
 
-## r36: the variant attuned for relic `key` (&"" when that relic is not yours).
+## r36: the variant attuned for relic `key` (&"" when that relic is not yours, or lies quiet).
 static func variant(key: String) -> StringName:
 	return Travel.relics.get(key, &"")
+
+
+## What the next attuning gives relic `id`: its first variant, its second, then quiet.
+static func next_variant(id: String) -> StringName:
+	var opts: Array = VARIANTS.get(id, [])
+	var at := opts.find(StringName(variant(id)))
+	return opts[at + 1] if at + 1 < opts.size() else &""
+
+
+## A variant's name for a page ("Quiet" for a relic that lies quiet), and its line.
+static func label(v: StringName) -> String:
+	return "Quiet" if v == &"" else String(v).capitalize()
+
+
+static func words(id: String, v: StringName) -> String:
+	return TEXT.get(v, "%s: the relic lies quiet, and the spell is as you learned it." % SPELL_NAME.get(SPELL_OF.get(id, ""), "SPELL"))
 
 var _vis: Node3D
 var _t := 0.0
@@ -130,16 +149,14 @@ func interact(_by: Node) -> void:
 	tw.tween_callback(queue_free)
 
 
-## Cycle (or first set) a relic's variant, save immediately, announce it.
+## Go round (or first set) a relic's variants and quiet, save a breath later (a quit inside it still saves), announce it.
 static func attune(id: String) -> void:
 	if not VARIANTS.has(id):
 		return
-	var opts: Array = VARIANTS[id]
-	var cur: StringName = Travel.relics.get(id, &"")
-	var next: StringName = opts[0] if cur == &"" else opts[(opts.find(cur) + 1) % opts.size()]
+	var next := next_variant(id)
 	Travel.relics[id] = next
-	Travel.save_now()
-	var line: String = TEXT.get(next, String(next))
+	Travel.save_next()
+	var line := words(id, next)
 	if next == &"implosion" and bool(DB.get_mod("deep", false)):
 		line = line.replace("9.5 m", "13 m")        # the Deep Reliquary rite widens the drag
 	Events.toast.emit(line)

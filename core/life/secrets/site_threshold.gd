@@ -29,18 +29,18 @@ static func build(root: Node, host: Node3D) -> void:
 	var chest := ps.instantiate() as Node3D if ps != null else Node3D.new()
 	node.add_child(chest)
 	chest.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.8), chest_at)
-	var lid: Node3D = null
+	var lids: Array[Node3D] = []                          # its timber and its iron are two meshes on one hinge
 	for n in chest.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var set_name := String(mi.name).get_slice("__", 1).get_slice("_", 0).get_slice(".", 0)
 		if set_name in ["timber", "iron"]:
 			mi.material_override = WestKit.mat(set_name)
 		if String(mi.name).contains("Lid"):
-			lid = mi
-	var lid_rest := lid.transform if lid != null else Transform3D.IDENTITY
+			lids.append(mi)
+	var rest: Array = lids.map(func(l: Node3D) -> Transform3D: return l.transform)
 	var opened := func(_animate: bool) -> void:
-		if lid != null:
-			lid.transform = Transform3D(lid_rest.basis * Basis(Vector3.RIGHT, -1.15), lid_rest.origin)
+		for i in lids.size():
+			lids[i].transform = Transform3D((rest[i] as Transform3D).basis * Basis(Vector3.RIGHT, -1.15), (rest[i] as Transform3D).origin)
 	State.cache(node, "last_landing", chest_at + Vector3.UP * 0.4, "the pilgrims' reliquary", opened)
 	State.reading(node, "sc_landing", stone_at, "Read the kneeling stone")
 	Kit.glint(node, chest_at + Vector3.UP * 0.75, Color(0.75, 0.62, 1.0), 0.3, 40.0)

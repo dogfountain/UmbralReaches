@@ -212,7 +212,7 @@ func _pick_target(side: int) -> Enemy:
 func _lock_tick(delta: float) -> void:
 	# (the regrab, roll and wall-kick timers count in Player._physics_process now, before the states that return early: here
 	# a Rift Step, a mantle or a ride froze the roll's cooldown: L-25, 30 Nov)
-	if player._lock == null:
+	if not player._visual.lock:                       # (not `_lock == null`: a body freed under the lock reads as null too, and its mark hung on in the air)
 		return
 	if not is_instance_valid(player._lock) or not player._lock.is_alive() or not _lockable(player._lock):
 		var nxt := _pick_target(0)
@@ -351,6 +351,29 @@ func _facing(delta: float, horiz: Vector3, sprint_held: bool) -> void:
 const FACE_MAX := 11.0                  ## rad/s: the most the body's facing turns toward where he travels (a reversal swung the
                                         ## travel direction 180 degrees as the speed crossed zero, and the facing's ease turned the
                                         ## body 40-70 degrees in a frame at the start of a pivot; the pivot clip takes ~0.3 s)
+
+
+## A move that sets off another way (a kick off a wall, a roll, a vault) swings the body round to it over its first tenth of a second:
+## turned at once, he flipped up to 180 degrees between two frames.
+const SWING_MAX := 28.0                 ## rad/s
+var _swing := 0.0
+var _swing_t := 0.0
+
+
+func swing_to(yaw: float) -> void:
+	_swing = yaw
+	_swing_t = 0.2
+
+
+## True while that turn runs (it has the body's facing; PlayerCasting._animate).
+func swinging(delta: float) -> bool:
+	if _swing_t <= 0.0:
+		return false
+	_swing_t -= delta
+	player._visual.rotation.y = turn_toward(player._visual.rotation.y, _swing, 60.0, delta, SWING_MAX)
+	if absf(angle_difference(player._visual.rotation.y, _swing)) < 0.02:
+		_swing_t = 0.0
+	return true
 
 
 const STRIKE_FACE_MAX := 20.0           ## rad/s: a strike squares up faster (its first frame already turns it: Player._face_now)

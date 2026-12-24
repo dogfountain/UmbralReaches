@@ -34,8 +34,18 @@ func _exit_tree() -> void:
 	CueBank.release()
 
 
-## 0 (no eclipse) .. 1 (totality): the same curve the moon follows (night_life/moon_course.gd), read from the night clock.
+## 0 (no eclipse) .. 1 (totality): the same curve the moon follows (night_life/moon_course.gd), read from the night clock, and eased
+## out with it while a great one is fought (the sky shows no eclipse then, and its toll cut the fight's music down).
 static func eclipse_amount(c: float) -> float:
+	return _curve(c) * (1.0 - _boss_ease())
+
+
+static func _boss_ease() -> float:
+	var mc := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(Groups.NIGHT_CLOCK) as MoonCourse
+	return mc._bk if mc != null else 0.0
+
+
+static func _curve(c: float) -> float:
 	if MoonCourse.eclipse_done or not Reg.enabled:
 		return 0.0
 	var a := MoonCourse.ECLIPSE_AT - MoonCourse.APPROACH

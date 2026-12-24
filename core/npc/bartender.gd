@@ -29,6 +29,7 @@ var display_name := "The Keep"
 
 const ACTIVE_R := 30.0
 const MAX_MUGS := 5
+const MUG_AT := Vector3(0.18, 0.0, -0.17)     ## where he sets a tankard down: to his right, past the counter's back edge
 const DwarfMesh := preload("res://core/npc/dwarf_mesh.gd")
 const Life := preload("res://core/npc/npc_life.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
@@ -51,6 +52,8 @@ var life: Life
 var _acc := 0.0
 var _pose_dt := 0.0
 var _guest: Node3D
+var _near := false               ## the wanderer is at the bar: he leans on it and talks
+var _holds := true               ## the tankard in his right hand (gone once he has set it down, until he fills the next)
 var _armed := false              ## the feet are stepping out to the stride's first stance
 var _spd := 0.0                  ## 0..1 of the walking pace
 
@@ -76,7 +79,7 @@ func _ready() -> void:
 	rotation.y = facing
 	_goal_x = global_position.x
 	_mug_mesh = make_mug()
-	_stream = Vfx.emitter(Color(1.0, 0.72, 0.28), {"count": 30, "life": 0.35, "speed": Vector2(0.05, 0.2), "size": 0.035, "gravity": 6.0, "radius": 0.01, "additive": false, "spread": 4.0})
+	_stream = Vfx.emitter(Color(1.0, 0.72, 0.28), {"count": 30, "life": 0.35, "speed": Vector2(0.05, 0.2), "size": 0.035, "gravity": -8.0, "dir": Vector3.DOWN, "radius": 0.01, "additive": false, "wet": true, "spread": 4.0})
 	if _stream:
 		_stream.name = "TapStream"
 		add_child(_stream)
@@ -97,14 +100,43 @@ func serve_at(x: float, who: Node3D = null) -> void:
 	_task = "serve"
 	_task_t = 0.0
 	_task_len = 2.6
-	_goal_x = clampf(x - 0.15, lane_x.x, lane_x.y)
+	_goal_x = _clear_x(x - 0.15)
 	_guest = who
+	_hold(true)
+
+
+## He has drunk up and gone: his tankard goes from the counter.
+func clear_mug(who: Node3D) -> void:
+	for m in _mugs.duplicate():
+		if is_instance_valid(m) and m.get_meta(&"guest", 0) == who.get_instance_id():
+			_mugs.erase(m)
+			m.queue_free()
+
+
+## Where he stands to serve near x, the tankard's place on the counter free: a mug's width on from any that stands there.
+func _clear_x(x: float) -> float:
+	for off: float in [0.0, 0.17, -0.17, 0.34, -0.34, 0.51]:
+		var at := x + off + MUG_AT.x
+		if not _mugs.any(func(m: Node3D) -> bool: return is_instance_valid(m) and absf(m.global_position.x - at) < 0.16):
+			return clampf(x + off, lane_x.x, lane_x.y)
+	return clampf(x, lane_x.x, lane_x.y)
+
+
+func _hold(on: bool) -> void:
+	if on == _holds:
+		return
+	_holds = on
+	for t in rig.find_children("Tool", "MeshInstance3D", true, false):
+		if t.get_parent().name == &"GripR":
+			(t as Node3D).visible = on
 
 
 func _pick() -> void:
 	_guest = null
 	_task_t = 0.0
 	var r := _rng.randf()
+	if not _holds:
+		r = 0.7                      # empty-handed after serving: the next tankard first
 	if regular and r < 0.18:
 		_task = "chat"
 		_task_len = _rng.randf_range(5.0, 8.0)
@@ -124,7 +156,7 @@ func _pick() -> void:
 	else:
 		_task = "serve"
 		_task_len = 2.4
-		_goal_x = _rng.randf_range(lane_x.x, lane_x.y - 1.0)
+		_goal_x = _clear_x(_rng.randf_range(lane_x.x, lane_x.y - 1.0))
 
 
 func _player() -> Node3D:
@@ -138,7 +170,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	_pose_dt += delta
 	var pl := _player()
-	var near := attend != null or (pl != null and pl.global_position.distance_to(global_position) < 3.2 and pl.global_position.z < bar_z - 0.3)
+	_near = attend != null or (pl != null and pl.global_position.distance_to(global_position) < (3.6 if _near else 3.2) and pl.global_position.z < bar_z - 0.3)
+	var near := _near
 	var face_who: Node3D = attend if attend else pl
 	# walk to the task's spot first (stays on the duckboard: lane_z is fixed)
 	var dx := _goal_x - global_position.x
@@ -185,16 +218,22 @@ func _process(delta: float) -> void:
 	rotation.y = _yaw
 	if not walking and not near:
 		_task_t += delta
+		if _task == "serve" and _holds and _task_t >= _task_len * 0.5:
+			_set_mug()                   # his hand is on the counter: it stays there as he draws back
+		elif _task == "fill" and _task_t >= _task_len * 0.15:
+			_hold(true)                  # (his hand is down at the tap)
 		if _task_t >= _task_len:
-			if _task == "serve":
-				_set_mug()
 			_pick()
 	var iv := Life.interval_keg(cam, global_position, true, walking)
 	if iv < 0.0 or _pose_dt < iv:
 		return
 	var dt := _pose_dt
 	_pose_dt = 0.0
+	life.blend_from(rig)
 	animate(dt, walking, near, face_who)
+	if _walk < 0.5:                      # (mid-stride the arms swing whatever the task: a crossfade would drag the planted foot)
+		life.xfade_check(rig, "near" if near else _task, 0.28)
+	life.xfade_apply(rig, dt)
 
 
 func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
@@ -245,7 +284,7 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 		var look := _look_at(face_who)
 		yaw = look.x
 		pitch = look.y
-		r_at = rig.wrist_for("r", rig.mug_base, Vector3(0.18, counter.y + 0.003, counter.z - 0.08), Quaternion.IDENTITY)
+		r_at = _rest_r(counter + Vector3(0.18, 0.0, -0.08))
 		l_at = Vector3(-0.22, H + 0.4 + 0.08 * g, -0.36)
 		l_q = Quaternion(Vector3.FORWARD, -0.7 * g) * Quaternion(Vector3.RIGHT, -0.4)
 		chest = chest * Quaternion(Vector3.RIGHT, -0.12)
@@ -262,7 +301,7 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 				spine = spine * Quaternion(Vector3.RIGHT, -0.04 * into)
 				chest = chest * Quaternion(Vector3.RIGHT, -0.24 * into)
 				l_at = l_at.lerp(Vector3(-0.15 + cos(a) * 0.12, counter.y + 0.06, counter.z - 0.08 + sin(a) * 0.07), into)
-				r_at = r_at.lerp(rig.wrist_for("r", rig.mug_base, Vector3(0.22, counter.y + 0.003, counter.z), Quaternion.IDENTITY), into)
+				r_at = r_at.lerp(_rest_r(counter + Vector3(0.22, 0.0, 0.0)), into)
 				pitch = -0.3 * into
 			"polish":
 				# tankard in front of the chest, the cloth fist circling it
@@ -285,7 +324,7 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 				# sets a fresh tankard down on the counter in front of him
 				var into4 := sin(k * PI)
 				chest = chest * Quaternion(Vector3.RIGHT, -0.2 * into4)
-				r_at = r_at.lerp(rig.wrist_for("r", rig.mug_base, Vector3(0.18, counter.y + 0.003, counter.z - 0.05), Quaternion.IDENTITY), into4)
+				r_at = r_at.lerp(rig.wrist_for("r", rig.mug_base, Vector3(MUG_AT.x, counter.y + 0.003, bar_z - lane_z + MUG_AT.z), Quaternion.IDENTITY), into4)
 				pitch = -0.2 * into4
 				if _guest:
 					var lg := _look_at(_guest)
@@ -297,7 +336,7 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 				yaw = look2.x * into
 				pitch = look2.y * into
 				chest = chest * Quaternion(Vector3.RIGHT, -0.18 * into)
-				r_at = r_at.lerp(rig.wrist_for("r", rig.mug_base, Vector3(0.16, counter.y + 0.003, counter.z - 0.02), Quaternion.IDENTITY), into)
+				r_at = r_at.lerp(_rest_r(counter + Vector3(0.16, 0.0, -0.02)), into)
 				l_at = l_at.lerp(Vector3(-0.2, counter.y + 0.05, counter.z - 0.02), into)
 				var talking := fmod(_task_t, 4.0) < 2.0
 				jaw = -0.085 * life.jaw() * (1.0 if talking else 0.0) * into
@@ -324,6 +363,11 @@ func animate(delta: float, walking: bool, near: bool, face_who: Node3D) -> void:
 			_stream.global_position = keg + Vector3(0.0, -0.03, 0.0)
 
 
+## The right wrist at rest on the counter at `at` (local): the tankard's foot on the wood, or the bare fist.
+func _rest_r(at: Vector3) -> Vector3:
+	return rig.wrist_for("r", rig.mug_base, at + Vector3.UP * 0.003, Quaternion.IDENTITY) if _holds else at + Vector3.UP * 0.05
+
+
 func _look_at(n: Node3D) -> Vector2:
 	if n == null:
 		return Vector2.ZERO
@@ -340,9 +384,13 @@ func _set_mug() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 30.0
 	get_parent().add_child(mi)
-	mi.global_position = to_global(Vector3(0.18, 0, -(lane_z - bar_z) - 0.17))
+	mi.global_position = to_global(MUG_AT + Vector3(0, 0, bar_z - lane_z))
 	mi.global_position.y = bar_y
-	mi.rotation.y = _rng.randf() * TAU
+	var side: Vector3 = rig._mug_side()
+	mi.rotation.y = global_rotation.y + atan2(-side.z, side.x)       # the handle where his hand leaves it
+	if _guest:
+		mi.set_meta(&"guest", _guest.get_instance_id())
+	_hold(false)
 	_mugs.append(mi)
 	if _mugs.size() > MAX_MUGS:
 		var old: Node3D = _mugs.pop_front()
@@ -358,8 +406,8 @@ func interact_text() -> String:
 	return "[%s]  Talk to the keep" % Interactable.prompt_key()
 
 
-func ignores_sight() -> bool:
-	return true                      # the bar counter is chest-high between the keep and the room: it must not hide him
+func sight_height() -> float:
+	return 1.5                       # the bar counter is chest-high between the keep and the room: it must not hide him (a wall does)
 
 
 func interact_reach() -> float:

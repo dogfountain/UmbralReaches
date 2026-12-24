@@ -3,6 +3,8 @@ extends Node
 ##   godot --path . res://zz/free_shots.tscn -- --out=<dir> [--tag=after] --view=name:cx:cy:cz:tx:ty:tz ...
 ##   --hit=m   a big hit spark m metres in front of the camera before each shot
 ##   --kindle   light every brazier first
+##   --near=m   free what is drawn farther than m from every view before the first still (the whole world needs 18 GB in a software renderer)
+##   --soft   for a software renderer: nothing 3D is drawn until the Realm is built; --size=WxH the window (1280x800)
 ##   --preset=0|1|2   the quality preset, in memory only (the lighting tiers: LightingQuality)
 ##   --stand=name:tx:tz:ty:dist:up:yawdeg   a stand-off view: look at the world point (tx, ground + ty) from dist m back
 ##       along bearing yawdeg (0 = camera south of the point, 90 = east of it) and up m higher; the eye is pushed
@@ -21,8 +23,12 @@ const SETTLE := 60
 var audit := false                  ## --backface-audit: back faces of single-sided meshes drawn magenta (zz/backface_audit.gd)
 var audit_landmarks := false
 var audited := false
+var _said := false
 var ground_audit := false           ## --ground-audit: every static mesh's foot against the land (zz/ground_audit.gd), once, before the views
 var ground_grids: Array[String] = []  ## --ground-grid=name:x0:z0:x1:z1:step
+var near := 0.0                  ## --near=m
+var soft := false                ## --soft: the 3D view stays off until the first still (a software renderer draws the loading frames for minutes)
+var win := Vector2i(1280, 800)   ## --size=WxH
 var no_flora := false               ## --no-flora: hide the Realm's flora (a landmark seen without the wood in front of it)        ## --landmarks: add four views round every wonder (with --backface-audit, the invisible-triangle tour)
 var settle := SETTLE              ## --settle=frames held on a view before its still (a software renderer draws a frame in seconds)
 var boot_wait := 600              ## --wait=frames after the Realm is built before the first view
@@ -65,6 +71,12 @@ func _ready() -> void:
 			boot_wait = int(a.trim_prefix("--wait="))
 		elif a == "--backface-audit":
 			audit = true
+		elif a.begins_with("--near="):
+			near = float(a.get_slice("=", 1))
+		elif a == "--soft":
+			soft = true
+		elif a.begins_with("--size="):
+			win = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1)))
 		elif a == "--landmarks":
 			audit_landmarks = true
 		elif a == "--no-flora":
@@ -107,7 +119,8 @@ func _ready() -> void:
 		elif a.begins_with("--view="):
 			var f := a.trim_prefix("--view=").split(":")
 			views.append([f[0], Vector3(float(f[1]), float(f[2]), float(f[3])), Vector3(float(f[4]), float(f[5]), float(f[6]))])
-	get_window().size = Vector2i(1280, 800)
+	get_window().size = win
+	get_viewport().disable_3d = soft
 	DirAccess.make_dir_recursive_absolute(out)
 	main = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
@@ -128,7 +141,16 @@ func _frame_step(_d: float) -> void:
 		return
 	if not main.has_meta("realm_done") or t < boot_wait:
 		return
+	if not _said:
+		_said = true
+		print("FREESHOT mem: heap %d MB, video %d MB (textures %d, buffers %d), %d nodes" % [OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576,
+			int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1048576, int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) / 1048576, get_tree().get_node_count()])
 	(p.get_node("Visual") as Node3D).visible = false
+	if near > 0.0:
+		_keep_near(near)
+		near = 0.0
+		return
+	get_viewport().disable_3d = false
 	if no_flora:
 		var fl := get_tree().root.find_child("RealmFlora", true, false) as Node3D
 		if fl != null and fl.visible:
@@ -206,6 +228,29 @@ func _frame_step(_d: float) -> void:
 		return
 	_hold()
 	wait = settle
+
+
+func _keep_near(r: float) -> void:
+	var gone := 0
+	var kept := 0
+	for n in main.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g is Label3D or not is_instance_valid(g):
+			continue
+		var b := g.global_transform * g.get_aabb()
+		var c := b.get_center()
+		var ext := Vector2(b.size.x, b.size.z).length() * 0.5
+		var close := ext > 400.0
+		for v: Array in views:
+			var e := v[1] as Vector3
+			if Vector2(c.x - e.x, c.z - e.z).length() < r + ext:
+				close = true
+		if close:
+			kept += 1
+		else:
+			gone += 1
+			g.queue_free()
+	print("FREESHOT near %.0f m: %d kept, %d freed" % [r, kept, gone])
 
 
 ## --set=view:target.prop=value, target env (the WorldEnvironment's), moon, fill (NightFill), grade (the grade material), sky (its

@@ -8,6 +8,7 @@ const DMG := 0.8
 const FLIGHT := 0.42
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 var power := 1.0
 var _from := Vector3.ZERO
@@ -89,7 +90,7 @@ func _land(at: Vector3) -> void:
 	# (30 Nov: through CombatState.strike as ember, as Rift Rend's umbral: a bare take_hit skipped crits, Sundered and the
 	# damage feed, and the string calls are gone; from the wanderer, so the foe turns on her as from her other spells)
 	var by := get_tree().get_first_node_in_group(Groups.PLAYER)
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, RADIUS + 0.4):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue

@@ -112,15 +112,18 @@ static func build(root: Node) -> void:
 	for sn in seals:
 		(sn as WardSeal).nav_pass(true)
 	var streamed := _lift_streamed(root)
+	var walls := _plan_walls() if RealmStream.active else []      # what _lift_streamed left out, from the plan
 	# The warm path never parses: parsing 34,000 colliders into source geometry and hashing it is what keyed the cache, and it
 	# held ~2 GB of the load's peak (heap 2.9 -> 4.8 GB, measured headless 26 Nov). The key is the colliders' own description
 	# (_collider_key); a miss, or a shape it cannot describe, parses as before and the bake stores under the same key.
 	var tail := "|%s|tiles|%s" % [[CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4], tiles()]
+	tail += "|walls%d" % hash(walls)
 	var qk := _collider_key(root)
 	var key := "navq|" + qk + tail
 	var hit: Variant = GenCache.load_var(key, SELF) if qk != "" else null
 	if hit == null:
 		NavigationServer3D.parse_source_geometry_data(nm, source, root)
+		_block(source, walls)
 	for sn in seals:
 		(sn as WardSeal).nav_pass(false)
 	for e: Array in streamed:
@@ -130,7 +133,7 @@ static func build(root: Node) -> void:
 		push_warning("RealmNav: no collision geometry parsed")
 		return
 	if qk == "":
-		key = "nav|%d|%d|%s" % [hash(source.get_vertices()), hash(source.get_indices()), [CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4]] + "|tiles|%s" % [tiles()]
+		key = "nav|%d|%d|%s" % [hash(source.get_vertices()), hash(source.get_indices()), [CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4]] + "|tiles|%s|walls%d" % [tiles(), hash(walls)]
 		hit = GenCache.load_var(key, SELF)
 	if hit is Array and (hit as Array).size() == nms.size():
 		var all := true
@@ -197,6 +200,39 @@ static func _lift_streamed(root: Node) -> Array:
 				co.collision_layer &= ~Layers.WORLD
 	info.streamed_bodies = out.size()
 	return out
+
+
+## The footprints of the wayside's walls, standing stones and towers, from the plan (the same wherever he wakes, so the key
+## stays put): [[corners], base height] each.
+static func _plan_walls() -> Array:
+	var out: Array = []
+	for v: Dictionary in (load("res://core/world/realm/realm_wayside.gd") as GDScript).get("plan") as Array:
+		var xf: Transform3D = v.xf
+		var base := (v.at as Vector3).y
+		for e: Dictionary in v.geo:
+			var mid := Vector3.ZERO
+			var along := Vector3.ZERO
+			var half := 0.25
+			match String(e.t):
+				"wall":
+					var a := xf * Vector3((e.a as Vector2).x, 0.0, (e.a as Vector2).y)
+					var b := xf * Vector3((e.b as Vector2).x, 0.0, (e.b as Vector2).y)
+					mid = (a + b) * 0.5
+					along = (b - a) * 0.5
+				"slab", "tower":
+					mid = xf * Vector3((e.p as Vector2).x, 0.0, (e.p as Vector2).y)
+					half = float(e.w) * 0.56 if e.t == "tower" else 0.25
+					along = Basis(Vector3.UP, float(v.yaw) + float(e.get("yaw", 0.0))).x * (float(e.w) * (0.56 if e.t == "tower" else 0.5))
+				_:
+					continue
+			var side := along.cross(Vector3.UP).normalized() * half
+			out.append([PackedVector3Array([mid - along - side, mid + along - side, mid + along + side, mid - along + side]), base - 3.0])
+	return out
+
+
+static func _block(source: NavigationMeshSourceGeometryData3D, walls: Array) -> void:
+	for w: Array in walls:
+		source.add_projected_obstruction(w[0], float(w[1]), 10.0, false)
 
 
 const BAKE_WORKERS := 3                     ## tiles baked at once at most (each bake holds a few hundred MB of voxels: not all five together)

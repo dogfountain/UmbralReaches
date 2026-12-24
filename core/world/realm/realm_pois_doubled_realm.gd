@@ -203,6 +203,7 @@ static func reserve(root: Node, skip: PackedStringArray) -> void:
 		_reserve_causeway("mere_chapel", 3.6)
 	if spots.has("mere_landing"):
 		_reserve_jetty()
+	_reserve_overhangs()
 	print("REALM_POI r34 reserved %s" % [spots.keys()])
 
 
@@ -281,6 +282,30 @@ static func _nearest_way(q: Vector2) -> Vector2:
 	return best
 
 
+## What of a turned building stands outside its plot (POIS half, a box on the world's axes): strips in the building's own frame,
+## [from (x, z), to, half width]. Claimed after the fighting floors are chosen, and never cut: only the flora and what is scattered
+## later keep off.
+const OVERHANGS := {
+	"quarry_winch": [Vector2(-4.5, 0.4), Vector2(-4.5, 9.2), 0.9],         # the stair up its west side
+	"quarry_crane": [Vector2(6.0, 6.0), Vector2(6.0, 10.4), 1.0],          # the foot of the timber stair
+	"mere_chapel": [Vector2(0.0, -8.7), Vector2(0.0, -4.0), 2.9],          # the bell tower and its corbels
+	"foundry_pits": [Vector2(-7.9, -1.4), Vector2(7.9, -1.4), 1.7],        # the gantry's two frames
+}
+
+
+static func _reserve_overhangs() -> void:
+	var n := 0                                     # (numbered, not named for the place: ground_detail.gd dresses a site by the words in its name)
+	for id: String in OVERHANGS:
+		n += 1
+		if not spots.has(id):
+			continue
+		var o: Array = OVERHANGS[id]
+		var xf := _xf(spots[id])
+		var a := xf * Vector3((o[0] as Vector2).x, 60.0, (o[0] as Vector2).y)
+		var b := xf * Vector3((o[1] as Vector2).x, 60.0, (o[1] as Vector2).y)
+		WorldLanes.register_flight("poi_side_%d" % n, a, b, o[2])
+
+
 ## A plank walk from the dry bank (toward the place's face point) to its front, over the water.
 static func _reserve_causeway(id: String, front: float) -> void:
 	var s: Dictionary = spots[id]
@@ -306,6 +331,7 @@ static func _reserve_jetty() -> void:
 	var c := Vector2((s.at as Vector3).x, (s.at as Vector3).z)
 	var fwd := Vector2(sin(float(s.yaw)), cos(float(s.yaw)))
 	causeways["mere_landing"] = [c + fwd * 4.2, c + fwd * 14.0]
+	WorldLanes.register_lane("poi_cw_mere_landing", causeways["mere_landing"], 0.9)
 
 
 # --- build (after the flora; RealmPois.build) --------------------------------------------------
@@ -383,11 +409,12 @@ static func _gl(space: PhysicsDirectSpaceState3D, xf: Transform3D, v: Vector3) -
 	return p
 
 
-static func _chest(host: Node3D, id: String, at: Vector3, yaw: float) -> Node3D:
+## `loot`: [tier, items] for a chest that is not one of this file's (LOOT).
+static func _chest(host: Node3D, id: String, at: Vector3, yaw: float, loot: Array = []) -> Node3D:
 	var c: Node3D = Chest.new()
 	c.name = "Chest_" + id
 	c.set("chest_id", id)
-	var l: Array = LOOT.get(id, ["wood", {"grave_ash": 6}])
+	var l: Array = loot if not loot.is_empty() else LOOT.get(id, ["wood", {"grave_ash": 6}])
 	c.set("tier", l[0])
 	c.set("loot", (l[1] as Dictionary).duplicate())
 	host.add_child(c)
@@ -550,7 +577,7 @@ static func _steps(k: OssKit, xf: Transform3D, steps: Array, key := "stone", jit
 
 
 static func _smoke(host: Node3D, at: Vector3, col := Color(0.32, 0.3, 0.3), count := 10) -> void:
-	var smoke := Vfx.emitter(col, {"count": count, "life": 4.5, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.15, "radius": 0.6, "additive": false, "damping": 0.2})
+	var smoke := Vfx.emitter(col, {"count": count, "life": 4.5, "speed": Vector2(0.45, 0.8), "size": 0.9, "gravity": 0.15, "radius": 0.6, "additive": false, "damping": 0.05})
 	host.add_child(smoke)
 	smoke.global_position = at
 	smoke.emitting = true
@@ -648,17 +675,19 @@ static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	k.commit(host, "CraneBody")
 	qm.commit(host, "QuarryBlocks", true, true)
 	var deck := xf * (pc + Vector3(-0.2, CRANE_DECK, 1.3))
+	stand.append(stair_top)                       # up to the stair's head and over the plank, not across the gap beside the last flight
+	stand.append(xf * (pc + Vector3(1.3, CRANE_DECK, 0.0)))
 	stand.append(deck)
 	host.set_meta("route", stand)
 	host.set_meta("walk", stand.map(func(_q: Vector3) -> bool: return true))      # every point is the stair's or the deck's: walked
 	host.set_meta("approach", stair_foot + xf.basis * Vector3(0, 0, 1.5))
 	_chest(host, "quarry_jib", xf * (pc + Vector3(1.4, CRANE_DECK + 0.12, 1.3)), float(s.yaw) + PI)
-	P._lore(host, "poi_quarry_stair", xf * Vector3(2.6, 1.0, 5.0 + 0.78))
+	P._lore(host, "poi_quarry_stair", _gl(space, xf, Vector3(-3.8, 1.0, 8.4)), _gl(space, xf, Vector3(-3.8, 0.5, 7.68)))      # on the lower of the two blocks at the row's front end
 	P._lore(host, "poi_quarry_crane", xf * (pc + Vector3(-0.6, CRANE_DECK + 1.0, -0.4)), xf * (mast + Vector3(0, 1.2, 0)))
 	P._grapple(host, xf * (mast + Vector3(0, 7.0, 0)), deck)
 	P._grapple(host, xf * (j1 + Vector3(0.6, -0.2, 0)), deck, 16.0)
 	P._perch(host, xf * (pc + Vector3(-1.95, CRANE_DECK, 1.2)), -b.x, CRANE_DECK)
-	P._light(host, xf * (j1 + Vector3(0.4, -0.6, 0)), Color(0.75, 0.82, 1.0), 0.8, 8.0)
+	P._lamp(host, xf * (j1 + Vector3(-0.02, 0, 0)), -b.x, Color(0.75, 0.82, 1.0), 0.8, 8.0)      # on the jib's nose, clear of the rope
 	_floor(host, "quarry_pit")
 	_grow(host, space, xf, rng, [["moss", 1.0, 9.0, 24], ["grass", 4.0, 10.0, 40], ["tallgrass", 6.0, 11.0, 12]], Rect2(-1.0, -5.0, 6.0, 11.0))
 
@@ -731,6 +760,7 @@ static func _quarry_winch(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 # --- The Hall-Mound (Rooted Holds) -------------------------------------------------------------
 
 const HALL_RIDGE := 5.0
+const HALL_FLOOR := 0.1                  ## the top of its floor of beaten earth
 
 static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
@@ -744,7 +774,7 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	var hz := 5.0
 	var wy := 2.4                      # wall top
 	var t := 0.7
-	k.box("lore_soil", xf * Vector3(0, 0.03, 0), Vector3(hx * 2.0 - 0.4, 0.14, hz * 2.0 - 0.4), b, true, 0.8)
+	k.box("lore_soil", xf * Vector3(0, HALL_FLOOR - 0.07, 0), Vector3(hx * 2.0 - 0.4, 0.14, hz * 2.0 - 0.4), b, true, 0.8)
 	k.box("lore_moss", xf * Vector3(0, -0.45, 0), Vector3(hx * 2.0 + 0.4, 1.0, hz * 2.0 + 0.4), b, true, 0.7)
 	for wl: Array in [[Vector3(-hx + t * 0.5, wy * 0.5, 0), Vector3(t, wy, hz * 2.0)], [Vector3(hx - t * 0.5, wy * 0.5, 0), Vector3(t, wy, hz * 2.0)],
 			[Vector3(0, wy * 0.5, -hz + t * 0.5), Vector3(hx * 2.0, wy, t)],
@@ -780,7 +810,9 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 		var bc := Vector3(sx * (hx + bank_run * 0.5), wy * 0.5, 0) - bn * 0.3
 		k.box("lore_earth", xf * bc, Vector3(bl + 0.4, 0.6, hz * 2.0 - 1.4), b * Basis(Vector3.BACK, sx * -ba), true, 0.76)
 	# the smoke-hole: a dark square in the ridge, a breath of hearth smoke
-	k.box("dark", xf * Vector3(0, HALL_RIDGE + 0.18, -1.0), Vector3(0.9, 0.05, 1.0), b, false, 0.3)
+	# a smoke louvre astride the ridge: a dark box let into both slopes under a plank cap (a flat black plate lay over the ridge, its sides in the air)
+	k.box("dark", xf * Vector3(0, HALL_RIDGE + 0.14, -1.0), Vector3(0.44, 0.5, 1.0), b, false, 0.3)
+	k.box("wood", xf * Vector3(0, HALL_RIDGE + 0.42, -1.0), Vector3(0.78, 0.06, 1.3), b, false, 0.7)
 	# inside: the hearth-pit, benches along the walls, the high seat at the back
 	var hearth := Vector3(0, 0, 0.6)
 	for i in 10:
@@ -802,7 +834,7 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	host.set_meta("route", [xf * Vector3(hx + bank_run * 0.45, wy * 0.55, 0), xf * Vector3(hx * 0.45, wy + rise * 0.55, 0), ridge] as Array[Vector3])
 	host.set_meta("walk", [true, true, true])
 	host.set_meta("approach", xf * Vector3(hx + bank_run + 1.6, 0, 0))
-	_chest(host, "holds_hall", xf * (seat + Vector3(0, 0.0, 1.1)), float(s.yaw) + PI)
+	_chest(host, "holds_hall", xf * (seat + Vector3(0, HALL_FLOOR, 1.1)), float(s.yaw))
 	P._lore(host, "poi_holds_hall", xf * Vector3(1.9, 1.2, hz + 0.6), xf * Vector3(1.2, 1.4, hz + 0.1))
 	P._lore(host, "poi_holds_seat", xf * (seat + Vector3(0.9, 0.9, 1.0)), xf * (seat + Vector3(0, 1.4, -0.14)))
 	Interiors.room_lights(host, "holds_hall", xf * Vector3(0, 1.4, 0), float(s.yaw), Vector3(hx - t, 1.8, hz - t), false, 1.6)
@@ -810,8 +842,8 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	# the hall's lived-in layer (interiors/room_dresser.gd, "hall"): round the hearth-pit, the benches and the high seat; nothing hung (the earth roof slopes down to the walls)
 	var hall_taken: Array[Rect2] = [Rect2(-1.0, -0.7, 2.0, 2.6), Rect2(-hx + t - 0.1, -2.1, 0.7, 5.4), Rect2(hx - t - 0.6, -2.1, 0.7, 5.4),
 		Rect2(-0.9, -hz + t, 1.8, 2.3)]
-	RoomDresser.dress(host, {"id": "holds_hall", "archetype": RoomSets.assigned("holds_hall"), "origin": xf * Vector3.ZERO, "yaw": float(s.yaw),
-		"half": Vector2(hx - t, hz - t), "s": 1.0, "height": 2.6, "door_w": 2.0, "taken": hall_taken, "lit": true, "mount_walls": []})
+	RoomDresser.dress(host, {"id": "holds_hall", "archetype": RoomSets.assigned("holds_hall"), "origin": xf * Vector3(0, HALL_FLOOR, 0), "yaw": float(s.yaw),
+		"half": Vector2(hx - t, hz - t), "s": 1.0, "height": 2.5, "door_w": 2.0, "taken": hall_taken, "lit": true, "mount_walls": []})
 	P._grapple(host, xf * Vector3(0, HALL_RIDGE + 1.25, hz - 0.3), ridge)
 	_perch_auto(host, space, ridge, b.z)
 	_grow(host, space, xf, rng, [["heather", hx + 3.5, 10.0, 40], ["grass", hx + 3.0, 10.0, 50], ["flowers", hx + 3.5, 9.0, 14]], Rect2(-hx - 4.0, -hz - 0.5, hx * 2.0 + 8.0, hz * 2.0 + 1.0))
@@ -911,7 +943,7 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	k.box("dark", xf * Vector3(0.0, FURN_TOP + 4.02, zc - 1.6), Vector3(1.5, 0.04, 1.3), b, false, 0.3)
 	# the mouth: an arch of dark firebrick on the front, glowing deep inside
 	k.box("dark", xf * Vector3(0, 1.3, zc + h + 0.6 + 0.01), Vector3(1.9, 2.6, 0.06), b, false, 0.35)
-	k.box("coals", xf * Vector3(0, 0.6, zc + h + 0.6 + 0.02), Vector3(1.4, 0.9, 0.04), b, false, 0.45)      # (1 Dec: "glow" drew the fire as a leaded lattice)
+	k.box("coals", xf * Vector3(0, 0.6, zc + h + 0.6 + 0.05), Vector3(1.4, 0.9, 0.08), b, false, 0.45)      # (1 Dec: "glow" drew the fire as a leaded lattice)
 	k.box("stone", xf * Vector3(0, 2.85, zc + h + 0.75), Vector3(2.6, 0.5, 0.5), b, true, 0.9)
 	for sx: float in [-1.0, 1.0]:
 		k.box("stone", xf * Vector3(sx * 1.25, 1.3, zc + h + 0.75), Vector3(0.45, 2.6, 0.5), b, true, 0.9)
@@ -938,7 +970,7 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	for wl: Array in [[Vector3(0, FURN_TOP + 0.4, zc + h - 0.2), Vector3(FURN_W, 0.8, 0.4)], [Vector3(h - 0.2, FURN_TOP + 0.4, zc), Vector3(0.4, 0.8, FURN_W)],
 			[Vector3(0, FURN_TOP + 0.4, zc - h + 0.2), Vector3(FURN_W, 0.8, 0.4)]]:
 		k.box("stone", xf * (wl[0] as Vector3), wl[1], b, true, 0.9)
-	k.box("stone", xf * Vector3(0, FURN_TOP - 0.15, zc), Vector3(FURN_W - 0.02, 0.3, FURN_W - 0.02), b, true, 0.86)
+	k.box("stone", xf * Vector3(0, FURN_TOP - 0.14, zc), Vector3(FURN_W - 0.02, 0.3, FURN_W - 0.02), b, true, 0.86)      # (24 Dec, flicker: a cm over the stack's own top)
 	# the charging hatch: an iron lid, a heap of charcoal, a crucible ladle
 	k.box("iron", xf * Vector3(1.4, FURN_TOP + 0.04, zc + 1.2), Vector3(1.1, 0.08, 1.1), b, false, 0.8)
 	for i in 6:
@@ -1109,7 +1141,7 @@ static func _moor_shrine(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		var low := g.y                                  # the stone stands in the lowest ground under it (the moor slopes)
 		for c: Vector3 in [Vector3(0.3, 0, 0.2), Vector3(-0.3, 0, 0.2), Vector3(0.3, 0, -0.2), Vector3(-0.3, 0, -0.2)]:
 			low = minf(low, _gl(space, xf, q + xf.basis.inverse() * (rb * c)).y)
-		var rxf := Transform3D(rb.scaled(Vector3.ONE * rng.randf_range(0.94, 1.06)), Vector3(g.x, lerpf(g.y, low, 0.7), g.z))
+		var rxf := Transform3D(rb.scaled(Vector3.ONE * rng.randf_range(0.94, 1.06)), Vector3(g.x, lerpf(g.y, low, 0.7) - (0.12 if ring_parts[i] == "Cap" else 0.0), g.z))      # (the thrown capstone lies tilted: bedded deeper, its high edge clears the turf by a finger)
 		pm.add(SHRINE, rxf, ring_parts[i])
 		PropModels.collide(k, SHRINE, rxf, ring_parts[i])         # its own box (the capstone lay 1.7 m long in a 0.7 m one)
 	# lanterns left on the ground, glass broken, every one cold
@@ -1120,7 +1152,7 @@ static func _moor_shrine(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		pm.add(SHRINE, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.FORWARD, 1.5 if lying else 0.0), g + Vector3.UP * (0.105 if lying else 0.15)), "LanternB" if i % 3 == 2 else "LanternA")
 	pm.commit(host, "Shrine")
 	k.commit(host, "ShrineBody")
-	_chest(host, "moor_shrine", xf * Vector3(0, 0.65, 1.15), float(s.yaw))
+	_chest(host, "moor_shrine", xf * Vector3(0, 0.4, 1.42), float(s.yaw))        # on the lower step (its top), clear of the upper one (to z 1.1)
 	P._lore(host, "poi_moor_shrine", xf * Vector3(0.9, 1.3, 1.4), xf * Vector3(0, 2.4, 0.41))
 	P._lore(host, "poi_moor_edict", xf * Vector3(-0.9, 1.3, 1.4), xf * Vector3(0, 3.3, 0.41))
 	_grow(host, space, xf, rng, [["heather", 2.0, 8.0, 34], ["grass", 2.0, 8.0, 40]], Rect2(-1.7, -1.7, 3.4, 4.2))
@@ -1223,8 +1255,8 @@ static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 	if far != null:
 		FarDetail.register(host, far, host.global_transform.affine_inverse() * xf, MOTHER_FAR, null, false)
 	# inside the hollow: the Kindlers' cache, a cinder-stone, a ring of stubs of candle
-	k.candle_cluster(xf * Vector3(0.4, 0.05, -0.5), 5, 0.25, rng)
-	k.box("lore_rock", xf * Vector3(-0.5, 0.15, -0.5), Vector3(0.5, 0.3, 0.45), b, false, 0.8)
+	k.candle_cluster(xf * Vector3(0.4, 0.05, -0.6), 5, 0.25, rng)
+	k.box("lore_rock", xf * Vector3(-0.5, 0.15, -0.6), Vector3(0.5, 0.3, 0.45), b, false, 0.8)
 	# the ring of burned trees round the Mother: nine snags, the tenth's place left open where the way comes in
 	# (30 Nov sweep: nine evenly round from 0.17 rad put the first, with its 8 m collider, 7.6 m out on the mother_way lane
 	# reserve() keeps clear, square across the way in; now ten places a ring, the one on the way (0.197 rad) left empty)
@@ -1232,7 +1264,8 @@ static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 	var items := {}
 	for i in 9:
 		var a := atan2(0.2, 1.0) + TAU * float(i + 1) / 10.0
-		var q := _gl(space, xf, Vector3(sin(a) * 7.6, 0, cos(a) * 7.6))
+		var rr := 9.0 if i == 0 or i == 4 else 7.6           # (two of her limbs reach 7.2 m out over these)
+		var q := _gl(space, xf, Vector3(sin(a) * rr, 0, cos(a) * rr))
 		if ring_ids.is_empty():
 			break
 		var id: String = ring_ids[i % ring_ids.size()]
@@ -1243,9 +1276,9 @@ static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 		LK.col_box(k, q + Vector3.UP * 4.0, Vector3(0.5, 8.0, 0.5), Basis.IDENTITY)      # up into the snag: no rim to hang on
 	P._plants(host, items, 90.0)
 	k.commit(host, "MotherBody")
-	_chest(host, "orchard_hollow", xf * Vector3(0, 0.0, -0.2), float(s.yaw))
+	_chest(host, "orchard_hollow", xf * Vector3(0, 0.0, 0.2), float(s.yaw))      # before the stone and the candles
 	P._lore(host, "poi_orchard_tree", xf * Vector3(1.9, 1.2, 2.1), xf * Vector3(1.25, 1.6, 1.25))
-	P._lore(host, "poi_orchard_kindlers", xf * Vector3(-0.4, 0.9, 0.4), xf * Vector3(-0.5, 0.35, -0.5))
+	P._lore(host, "poi_orchard_kindlers", xf * Vector3(-0.4, 0.9, 0.4), xf * Vector3(-0.5, 0.35, -0.6))
 	P._light(host, xf * Vector3(0, 1.2, -0.2), Color(1.0, 0.55, 0.28), 0.7, 5.0)
 	_floor(host, "orchard_ring")
 	_grow(host, space, xf, rng, [["litter", 2.0, 9.0, 30], ["grass", 3.0, 9.0, 30], ["flowers", 2.5, 6.0, 8]])
@@ -1386,7 +1419,7 @@ static func _necro_ranks(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 	k.box("lore_slates", lc + lb * Vector3(0, 2.55, 0), Vector3(3.6, 0.3, 3.6), lb * Basis(Vector3.RIGHT, 0.08), true, 0.85)
 	k.box("wood", lc + lb * Vector3(-0.6, 0.35, -0.6), Vector3(1.6, 0.7, 0.8), lb, true, 0.7)
 	k.commit(host, "RanksBody")
-	_chest(host, "necro_lodge", lc + lb * Vector3(0.6, 0.0, -0.6), float(s.yaw) + PI * 0.5)
+	_chest(host, "necro_lodge", lc + lb * Vector3(0.71, 0.0, -0.6), float(s.yaw) + PI * 0.5)
 	P._lore(host, "poi_necro_ranks", _gl(space, xf, Vector3(0, 1.2, 0.4)), _gl(space, xf, Vector3(0, 1.2, -1.1)))
 	P._lore(host, "poi_necro_warden", lc + lb * Vector3(0.9, 1.1, 2.2), lc + lb * Vector3(-0.6, 0.9, -0.6))
 	_grow(host, space, xf, rng, [["grass", 0.0, 9.0, 90], ["flowers", 0.0, 9.0, 20], ["tallgrass", 6.0, 10.0, 16]], Rect2(-7.0, -7.6, 14.0, 7.2))
@@ -1431,10 +1464,12 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 			var ph := 2.4 if not (sx > 0.0 and sz < 0.0) else 1.0
 			k.box("stone", Vector3(o.x, loft_y + ph * 0.5, o.z) + b * (tc + Vector3(sx * (tw - 0.8) * 0.5, 0, sz * (tw - 0.8) * 0.5)), Vector3(0.8, ph, 0.8), b, true, 0.88)
 	# the bell frame: a beam along each row of piers, resting on them, and a cross beam between the two the bell hangs from
-	for sz: float in [-1.0, 1.0]:
-		k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * (tc + Vector3(0, 0, sz * (tw - 0.8) * 0.5)), Vector3(tw - 0.4, 0.26, 0.3), b, false, 0.8)
+	for sz: float in [-1.0, 1.0]:                  # (the back one broke off past the cross beam when its pier fell)
+		var bl := tw - 0.4 if sz > 0.0 else (tw - 0.4) * 0.5 + 0.3
+		k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * (tc + Vector3((bl - tw + 0.4) * 0.5, 0, sz * (tw - 0.8) * 0.5)), Vector3(bl, 0.26, 0.3), b, false, 0.8)
 	k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * tc, Vector3(0.3, 0.24, tw - 0.6), b, false, 0.8)
 	k.append_mesh("iron", P._bell_mesh(), Transform3D(b * Basis(Vector3.FORWARD, 0.12) * Basis().scaled(Vector3(0.7, 0.7, 0.7)), Vector3(o.x, loft_y + 1.1, o.z) + b * tc))
+	P._bell_body(k, Transform3D(b, Vector3(o.x, loft_y + 1.1, o.z) + b * tc), 0.7)
 	# the climb: two heaps of fallen tracery against the west wall, the wall top (walk it back to the
 	# tower), two corbels on the tower's west face, the loft
 	var route: Array[Vector3] = []
@@ -1450,19 +1485,19 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		k.box("stone", Vector3(o.x, top - 0.3, o.z) + b * cc, Vector3(1.1, 0.6, 1.1), b, true, 0.86)
 		k.box("stone", Vector3(o.x, top - 1.1, o.z) + b * (cc + Vector3(0.3, 0, 0)), Vector3(0.5, 1.0, 0.5), b, false, 0.8)
 		route.append(Vector3(o.x, top, o.z) + b * cc)
-	var loft := Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(-0.4, 0, 0.0))
+	var loft := Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(-0.9, 0, 0.0))      # (clear of the hung bell)
 	route.append(loft)
 	k.commit(host, "ChapelBody")
 	_causeway(host, space, rng, causeways.get("mere_chapel", []))
 	host.set_meta("route", route)
 	host.set_meta("walk", [false, false, false, true, false, false, false])
 	host.set_meta("approach", xf * Vector3(-nx - 1.2, 0, 1.2))
-	_chest(host, "mere_loft", Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(0.6, 0, -0.9)), float(s.yaw))
+	_chest(host, "mere_loft", Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(0.4, 0, -0.9)), float(s.yaw))
 	P._lore(host, "poi_mere_chapel", Vector3(o.x, wy - 2.2, o.z) + b * Vector3(1.8, 0, nz1 + 0.6), Vector3(o.x, wy - 1.0, o.z) + b * Vector3(1.75, 0, nz1 + 0.02))
 	P._lore(host, "poi_mere_bell", Vector3(o.x, loft_y + 0.6, o.z) + b * (tc + Vector3(-0.6, 0, 0.6)))
 	P._grapple(host, Vector3(o.x, loft_y + 2.3, o.z) + b * tc, loft)
 	_perch_auto(host, space, Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(0, 0, -tw * 0.5 + 0.6)), -b.z)
-	P._light(host, loft + Vector3.UP * 1.3, Color(0.7, 0.82, 1.0), 0.9, 7.0)
+	P._lamp(host, Vector3(o.x, loft_y + 1.95, o.z) + b * (tc + Vector3(-0.15, 0, 0.75)), -b.x, Color(0.7, 0.82, 1.0), 0.9, 7.0)      # on the cross beam's side
 	_lamps(host, xf, rng, 7, 6.0, 14.0)
 	# the fighting floor: the nearest dry hummock (the bank the causeway leaves from)
 	_floor(host, "mere_hummock")
@@ -1556,13 +1591,22 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	k.box("wood", Vector3(o.x, y0 + 0.05, o.z) + b * Vector3(0, 0, (hz0 + hz1) * 0.5), Vector3(hx * 2.0 - 0.2, 0.1, hz1 - hz0 - 0.2), b, true, 0.8)
 	for sx: float in [-1.0, 1.0]:
 		for zz: float in [hz0 + 0.2, (hz0 + hz1) * 0.5, hz1 - 0.2]:
-			k.box("wood", Vector3(o.x, y0 + 2.0, o.z) + b * Vector3(sx * (hx - 0.2), 0, zz), Vector3(0.24, 4.0, 0.24), b, true, 0.72)
+			k.box("wood", Vector3(o.x, y0 + 1.85, o.z) + b * Vector3(sx * (hx - 0.2), 0, zz), Vector3(0.24, 3.7, 0.24), b, true, 0.72)      # up to the slates' underside
 		k.box("wood", Vector3(o.x, y0 + 1.0, o.z) + b * Vector3(sx * (hx - 0.12), 0, (hz0 + hz1) * 0.5), Vector3(0.08, 2.0, hz1 - hz0 - 0.4), b, true, 0.65)   # plank side walls
 	k.box("wood", Vector3(o.x, y0 + 1.6, o.z) + b * Vector3(0, 0, hz0 + 0.12), Vector3(hx * 2.0 - 0.2, 3.2, 0.1), b, true, 0.65)
 	for sx: float in [-1.0, 1.0]:
 		k.box("lore_slates", Vector3(o.x, y0 + 4.5, o.z) + b * Vector3(sx * hx * 0.5, 0, (hz0 + hz1) * 0.5), Vector3(hx + 0.6, 0.18, hz1 - hz0 + 0.8), b * Basis(Vector3.BACK, sx * -0.5), true, 0.85)
 	# the loft over the back half, a ladder of cleats up the back wall
 	k.box("wood", Vector3(o.x, y0 + BH_LOFT, o.z) + b * Vector3(0, 0, (hz0 + 0.0) * 0.5), Vector3(hx * 2.0 - 0.5, 0.14, -hz0 - 0.2), b, true, 0.8)
+	# the way in: stone steps up the footing's open front, left of the loft's flight: the bank lies 70 cm under the floor there and the
+	# boat-house had a bare ledge all round (24 Dec)
+	var door_top := Vector3(o.x, y0, o.z) + b * Vector3(-1.65, 0, hz1 + 0.15)
+	var door_low := y0
+	for dx: float in [-0.6, 0.6]:
+		door_low = minf(door_low, RealmLayout.ground(space, door_top.x + b.z.x * 1.2 + b.x.x * dx, door_top.z + b.z.z * 1.2 + b.x.z * dx))
+	var door_rise := clampf(y0 - door_low, 0.3, 1.3)
+	var door_n := Metrics.steps_for(door_rise)
+	k.stairs("stone", door_top + b.z * (0.42 * float(door_n)) + Vector3.DOWN * door_rise, door_top, 1.5, door_n)
 	# the ladder of cleats climbs from the ground at its foot (the bank falls away from the floor's height after the spread: a first step a
 	# metre up was out of reach), a tread to every 0.27 m
 	var loft_y := y0 + BH_LOFT + 0.07
@@ -1584,13 +1628,17 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 		k.box("iron", rp + b * Vector3(0, 1.9, 0), Vector3(0.08, 0.08, 1.7), b, false, 0.8)
 		for j in 4:
 			k.box("iron", rp + b * Vector3(0, 1.74, -0.6 + 0.4 * float(j)), Vector3(0.14, 0.24, 0.14), b, false, 0.7)       # hung from the rail
-	# two upturned boats on the bank, a third rotted at the jetty's foot
+	# two upturned boats on the bank, bow to stern
+	var boats := PropModels.new()
 	for i in 2:
-		var bp := _gl(space, xf, Vector3(hx + 2.4, 0, -1.8 + 3.4 * float(i)))
-		var bb := b * Basis(Vector3.UP, 0.2 * float(i) - 0.1)
-		k.box("wood", bp + bb * Vector3(0, 0.45, 0), Vector3(1.3, 0.12, 3.6), bb, true, 0.7)
-		for sx: float in [-1.0, 1.0]:
-			k.box("wood", bp + bb * Vector3(sx * 0.6, 0.22, 0), Vector3(0.1, 0.5, 3.4), bb * Basis(Vector3.FORWARD, sx * 0.3), false, 0.65)
+		var at := Vector3(hx + 2.2, 0, -2.2 + 4.4 * float(i))
+		var aft := _gl(space, xf, at + Vector3(0, 0, -1.7))
+		var fore := _gl(space, xf, at + Vector3(0, 0, 1.7))
+		var lie := Basis.looking_at(aft - fore, Vector3.UP) * Basis(Vector3.UP, 0.2 * float(i) - 0.1)      # along the ground under it
+		var mid := (aft + fore) * 0.5
+		boats.add("sig_boat_hull.glb", Transform3D(lie * Basis(Vector3.BACK, PI + 0.08), mid + Vector3.UP * 0.92), "Sig")
+		k.collider(mid + Vector3.UP * 0.42, Vector3(1.4, 0.84, 3.8), lie)
+	boats.commit(host, "Boats", true, true)
 	k.commit(host, "LandingBody")
 	_jetty(host, space, rng, causeways.get("mere_landing", []))
 	var loft := Vector3(o.x, y0 + BH_LOFT + 0.07, o.z) + b * Vector3(0.6, 0, -2.0)

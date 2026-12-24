@@ -11,6 +11,7 @@ extends Enemy
 @export var charge_windup := 0.9
 @export var can_slam := true
 @export var can_charge := true
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const CHARGE_SPEED := 9.5
 const SLAM_R := 2.2
 
@@ -21,6 +22,7 @@ var _charge_dir := Vector3.ZERO
 var _charge_len := 0.0
 var _charge_from := Vector3.ZERO
 var _charge_hit := false
+var _swung := false                ## the charge's blow has started
 var _slam_at := Vector3.INF
 var _puff_at := 0.0
 var _lane: MeshInstance3D
@@ -98,11 +100,11 @@ func _try_special(d: float) -> bool:
 	_charge_cd = maxf(0.0, _charge_cd - step)
 	if _p == null or _lit_t > 0.0 or not is_on_floor():
 		return false
-	if can_slam and _slam_cd <= 0.0 and d >= 1.0 and d <= 3.0 and randf() < 0.45 and _take_token():
+	if can_slam and _slam_cd <= 0.0 and d >= 1.0 and d <= 3.0 and randf() < 0.45 and _take_token(slam_windup):
 		_start_slam()
 		return true
 	if can_charge and _charge_cd <= 0.0 and d >= 5.0 and d <= 10.0 and absf(_p.global_position.y - global_position.y) < 1.2 \
-			and _strike_clear(_p) and _take_token():
+			and _strike_clear(_p) and _take_token(charge_windup + (d - 1.0) / CHARGE_SPEED):
 		_start_charge(d)
 		return true
 	return false
@@ -149,10 +151,9 @@ func _special_breakable() -> bool:
 func _special_think() -> void:
 	match _move_id:
 		&"slam":
-			_face_dir = _face_dir
 			if _state_t >= slam_windup:
-				if _rig and _rig.has_method("strike"):
-					_rig.call("strike")
+				if _rig is HunchRig:                      # (a clip rig throws the blow itself, to land with the disc: ClipRig.TELLS)
+					(_rig as HunchRig).strike()
 				var p := _player()
 				if p and _slam_at != Vector3.INF and Vector2(p.global_position.x - _slam_at.x, p.global_position.z - _slam_at.z).length() <= SLAM_R * maxf(_rig.scale.x if _rig else 1.0, 1.0):
 					p.kick(0.45)                              # the camera answers only if the slam did
@@ -162,8 +163,9 @@ func _special_think() -> void:
 			if _state_t >= charge_windup and _drive == Vector3.ZERO:
 				_charge_from = global_position
 				_drive = _charge_dir * CHARGE_SPEED
-				if _rig and _rig.has_method("strike"):
-					_rig.call("strike")
+				_swung = false
+				if on_aaa_body():
+					(_rig as AaaClipRig).release()        # out of the crouch and into its sprint; the blow comes as it reaches him
 		_:
 			_set_state(RECOVER)
 
@@ -173,6 +175,17 @@ func _special_frame(_delta: float) -> void:
 		return
 	var run := global_position - _charge_from
 	run.y = 0.0
+	if not _swung:
+		# the arms come through as it reaches him, or as the lane ends (the strike's contact is 0.2 s in)
+		var ahead := _charge_len
+		if _p != null:
+			ahead = minf(ahead, maxf((_p.global_position - _charge_from).dot(_charge_dir) - 1.0, 0.0))
+		if run.length() >= ahead - CHARGE_SPEED * STRIKE_AT:
+			_swung = true
+			if on_aaa_body():
+				(_rig as AaaClipRig).strike(true)         # at the run: its legs go on under the blow
+			elif _rig and _rig.has_method("strike"):
+				_rig.call("strike")
 	if not _charge_hit and _p != null:
 		var to := _p.global_position - global_position
 		var dy := to.y
@@ -195,6 +208,7 @@ func _special_frame(_delta: float) -> void:
 		_end_charge(false)
 	elif _state_t - _puff_at >= 0.08:
 		_puff_at = _state_t
+		Breakables.strike(self, global_position + _charge_dir * 1.2 + Vector3.UP * 0.6, 0.75, 8.0, _charge_dir)      # (through the crates, not dazed by one)
 		Vfx.burst(global_position + Vector3.UP * 0.1, Color(0.15, 0.12, 0.1, 0.8), {"count": 4, "life": 0.6, "speed": Vector2(0.3, 1.2), "size": 0.16, "gravity": -1.0, "additive": false})
 
 
@@ -209,7 +223,7 @@ func _end_charge(wall: bool) -> void:
 		# ran into the stone: dazed, the long punish window
 		_state_t = -1.1
 		if _rig and _rig.has_method("stagger"):
-			_rig.call("stagger")
+			_rig.call("stagger", 1.1 + recover_time)
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.4), "dazed", Color(1.0, 0.8, 0.5))
 		Sfx.play_stream(Synth.get_stream("stagger"), global_position + Vector3.UP, 0.0, 0.8)
 		Vfx.burst(global_position + Vector3.UP * 1.0 + _charge_dir * 0.6, Color(0.5, 0.45, 0.4), {"count": 20, "life": 0.6, "speed": Vector2(1.5, 4.0), "size": 0.06, "gravity": -9.0, "additive": false})

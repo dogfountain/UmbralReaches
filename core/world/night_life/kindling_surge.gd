@@ -17,6 +17,7 @@ var _decay := 0.0
 
 func _ready() -> void:
 	Events.brazier_kindled.connect(_on_kindled)
+	set_process(false)                       # (only while a surge runs)
 
 
 func _on_kindled(b: Node3D) -> void:
@@ -37,6 +38,8 @@ func _on_kindled(b: Node3D) -> void:
 	for i in Reg.size():
 		if int(Reg.kind[i]) == Reg.Kind.COLD and Reg.on[i] == 1 and i != row and p.distance_to(Reg.pos[i]) < CALL_RANGE:
 			Reg.boost[i] = maxf(Reg.boost[i], 0.9)
+	_decay = 0.0
+	set_process(true)
 
 
 func _process(delta: float) -> void:
@@ -45,7 +48,11 @@ func _process(delta: float) -> void:
 		return
 	var dt := _decay
 	_decay = 0.0
+	var on := false
 	for i in Reg.boost.size():
 		var v := Reg.boost[i]
 		if v > 0.0:
+			on = true
 			Reg.boost[i] = maxf(0.0, v - dt * (0.17 if int(Reg.kind[i]) == Reg.Kind.FIRE else 0.045))
+	if not on:
+		set_process(false)

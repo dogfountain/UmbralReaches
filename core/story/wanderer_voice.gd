@@ -13,6 +13,8 @@ const LINES := {
 	"ward": "The ward is a small, clean, warm light, and it is the only spell that does not feel borrowed.",
 	"familiar": "Something small and violet comes when you call. It has your tilt of the head. You do not ask where it learned it.",
 	"well": "The well opens under you and answers in your own voice, a long way down. You are almost sure it said your name.",
+	"storm": "You ask the sky for a little of its weather. It gives without looking down, the way one feeds a dog.",
+	"knives": "The knives come off your hand like cold off a door left open. Each one knows its way. You did not teach them.",
 	"sealed": "The seal answers to a word you did not say. It is, you gather, the word you are made of.",
 }
 
@@ -34,6 +36,8 @@ func _ready() -> void:
 
 
 func _on_cast(id: StringName) -> void:
+	if get_tree().get_first_node_in_group(&"loading_screen") != null:
+		return                              # the loading screen casts every spell once under its cover: nobody hears the line
 	var k := String(id)
 	if not LINES.has(k) or _story == null:
 		return

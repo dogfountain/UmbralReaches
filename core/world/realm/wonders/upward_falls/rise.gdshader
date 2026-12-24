@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;
+#include "res://core/world/realm/far_fog.gdshaderinc"
 // The Upward Falls' rising water: a sheet that stands up out of the basin and climbs the night. Streaked,
 // translucent, foam at its foot, breaking into spray and sparks the higher it goes. The main sheet turns to face
 // the camera about the vertical axis (a column from every side); the two fins are fixed, for parallax.
@@ -18,7 +19,11 @@ varying vec2 v_uv;
 varying float v_dist;
 varying float v_far;
 
-float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hs(vec2 p) {      // (sin-free, 24 Dec: the sine one lost its precision as TIME grew the streaks' argument through the night)
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float ns(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -85,9 +90,9 @@ void fragment() {
 	a *= 1.0 - smoothstep(370.0, 430.0, v_dist);
 	a *= 1.0 + 1.4 * v_far;
 	// placed in depth (30 Nov, the visuals audit LL-57: drawn outside the fog, wider and more opaque far off, it never receded): it
-	// keeps half of what the depth fog would take (atmosphere.gd FOG_BEGIN 30, FOG_END 520, FOG_CURVE 0.8), so it stays a beacon
+	// keeps half of what the depth fog would take (far_fog.gdshaderinc), so it stays a beacon
 	// but one at 400 m reads farther than one at 80 m
-	a *= 1.0 - 0.5 * pow(clamp((v_dist - 30.0) / 490.0, 0.0, 1.0), 0.8);
+	a *= far_fog_keep(v_dist);
 	ALBEDO = col * (1.0 + 0.25 * v_far);
 	ALPHA = clamp(a * strength, 0.0, 0.92);
 }

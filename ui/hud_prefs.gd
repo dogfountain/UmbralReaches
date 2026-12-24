@@ -53,6 +53,7 @@ static var opacity := 1.0              ## the HUD's opacity, 0.4-1 (ui/hud.gd's 
 ## minimap, the XP strip) and the threat marks sit where the eye already is. ui/hud.gd insets its gauges by safe_inset().
 static var hud_width := 0
 const HUD_WIDTH_NAMES := ["Full Screen", "16:9"]
+static var minimap_range := 0          ## the dial's own key (N): 0 near, 1 wide, 2 off (ui/minimap.gd)
 const PREFS_VERSION := 2               ## 2 (30 Nov): HUD Rests on by default; a file written before it takes the new default
 static var _loaded := false
 
@@ -73,6 +74,7 @@ static func reset() -> void:
 	crosshair = true
 	opacity = 1.0
 	hud_width = 0
+	minimap_range = 0
 	# reduce_shake, reduce_flash, subtitle_style and palette stay: a player undoing a bad graphics setting lost the
 	# photosensitivity and colour-blind choices with it. Each has its own row to turn off.
 	save()
@@ -89,6 +91,7 @@ static func ensure() -> void:
 	_loaded = true
 	var cfg := ConfigFile.new()
 	if cfg.load(SaveDir.path(FILE)) != OK:
+		SaveDir.set_aside(SaveDir.path(FILE))      # (one that is there: the next change wrote the defaults over it)
 		return
 	# (30 Nov: every value type-checked like settings.cfg's, Settings._v: a hand-edited "x" fell to int("x") = 0 and a String
 	# passed bool() unchecked)
@@ -105,6 +108,7 @@ static func ensure() -> void:
 	markers = clampi(_i(cfg, "hud", "markers", MARKS_FULL), 0, MARKS_NAMES.size() - 1)
 	crosshair = _b(cfg, "hud", "crosshair", true)
 	hud_width = clampi(_i(cfg, "hud", "hud_width", 0), 0, HUD_WIDTH_NAMES.size() - 1)
+	minimap_range = clampi(_i(cfg, "hud", "minimap_range", 0), 0, 2)
 	var op: Variant = cfg.get_value("hud", "opacity", 1.0)
 	opacity = clampf(float(op), 0.4, 1.0) if (op is float and is_finite(op)) or op is int else 1.0
 	reduce_shake = _b(cfg, "access", "reduce_shake", false)
@@ -138,6 +142,7 @@ static func save() -> void:
 	cfg.set_value("hud", "crosshair", crosshair)
 	cfg.set_value("hud", "opacity", opacity)
 	cfg.set_value("hud", "hud_width", hud_width)
+	cfg.set_value("hud", "minimap_range", minimap_range)
 	cfg.set_value("hud", "prefs_version", PREFS_VERSION)
 	cfg.set_value("access", "reduce_shake", reduce_shake)
 	cfg.set_value("access", "reduce_flash", reduce_flash)

@@ -104,9 +104,15 @@ const FALLBACK := [
 	{"at": Vector2(-86.0, 505.5), "id": "water_bailiff", "key": "fb_castellum", "r34": true},
 	{"at": Vector2(335.0, 520.5), "id": "hollow_witch", "key": "fb_witchs_hollow", "r34": true},
 	{"at": Vector2(505.25, 111.25), "id": "eighth_ringer", "key": "fb_fallen_bell", "r34": true},
-	{"at": Vector2(448.0, 159.5), "id": "precentor", "key": "fb_drowned_nave", "r34": true},      # the nave's head on the north shore (west of the Bellfall's approach)
+	{"at": Vector2(445.0, 177.0), "id": "precentor", "key": "fb_drowned_nave", "r34": true},      # between the fire on the north shore and the nave's door, 25 m off the fire
 	{"at": Vector2(485.5, 465.5), "id": "cairn_warden", "key": "fb_cairn_tower", "r34": true},
 ]
+
+## A kind that holds two places is two foes: the second has a name of its own (site key -> title).
+const NAMES := {
+	"poi_belfry_fen": "The Sexton of the Fen", "poi_orchard_ring": "The Cinder Brood-Mother", "poi_moor_foot": "The Moor Stalker",
+	"fb_thornwood_nest": "The Briar Brood-Mother", "fb_west_road": "The Knight of the West Road",
+}
 
 static var _extra: Array[Dictionary] = []
 
@@ -243,6 +249,7 @@ func refresh_sites() -> void:
 ## (felled groups excepted) is built again asleep once the wanderer is well out of reach.
 func tick(pos: Vector3, may_build := true) -> bool:
 	refresh_sites()
+	_one_fight(pos)
 	var built := false
 	var busy := bool(director.call("_busy_fight"))
 	for s: Dictionary in sites:
@@ -263,18 +270,60 @@ func tick(pos: Vector3, may_build := true) -> bool:
 		if escort_missing(key) and not _filling.has(key):           # risen before the builder stood its whole escort: the rest now
 			_escort_later(key, at, Tiers.tier_at(at), GUARDIANS[String(s.id)].get("escort", []), escorts[key], (escorts[key] as Array).size())
 		var de := pos.distance_to(e.global_position)
-		if d > FAR and de > FAR:
+		if d > FAR and de > FAR and not group.any(func(m: Variant) -> bool:
+				return is_instance_valid(m) and Staging.finishing(m as Enemy, pos.distance_to((m as Enemy).global_position))):
 			if not Staging.stand_down(group):
 				_dismiss(key)
 			continue
+		for m: Variant in group:
+			if is_instance_valid(m) and (m as Enemy).is_alive():
+				Staging.tend(m as Enemy, pos.distance_to((m as Enemy).global_position))
 		if e.is_alive():
-			if de > e.sleep_range:
-				e.sleep()
-			else:
-				e.wake()
 			if not bool(e.get_meta(&"guardian_enraged", false)) and e.hp <= float(e.max_hp) * 0.5:
 				enrage(e)
 	return built
+
+
+## One named fight at a time: the bells' keepers and the other rares walk the guardians' own floors (the moor's tor, the quarry, the
+## orchard), and two of them with an escort came at once. While one fights the wanderer, the others about it that are not in it keep to
+## their posts, until he strikes them or the fight has been over for a breath.
+const FIGHT_R := 40.0
+const BREATH := 24                 ## ticks (6 s)
+const BACK := &"stood_back"        ## meta: the chase_range a foe standing back had
+var _calm := BREATH
+
+func _one_fight(pos: Vector3) -> void:
+	var groups: Array[Array] = []
+	for key: String in nodes:
+		groups.append([nodes[key]] + (escorts.get(key, []) as Array))
+	for e: Variant in (director.elite_nodes as Dictionary).values() + _rares():
+		groups.append([e])
+	var fighting := -1
+	for i in groups.size():
+		groups[i] = groups[i].filter(func(m: Variant) -> bool: return is_instance_valid(m) and (m as Enemy).is_alive() and not Staging.waiting(m as Enemy))
+		if fighting < 0 and groups[i].any(func(m: Enemy) -> bool: return m._state != Enemy.IDLE and m.global_position.distance_to(pos) < FIGHT_R):
+			fighting = i
+	_calm = 0 if fighting >= 0 else _calm + 1
+	for i in groups.size():
+		var idle: bool = groups[i].all(func(m: Enemy) -> bool: return Staging.untouched(m))
+		for m: Enemy in groups[i]:
+			if m.has_meta(BACK):
+				if not idle or _calm >= BREATH:
+					m.chase_range = float(m.get_meta(BACK))
+					m.remove_meta(BACK)
+			elif idle and fighting >= 0 and m.global_position.distance_to(pos) < FIGHT_R:
+				m.set_meta(BACK, m.chase_range)
+				m.chase_range = 0.0
+
+
+func _rares() -> Array:
+	var sp: Variant = director.spawner
+	return (sp.rares.nodes as Dictionary).values() if is_instance_valid(sp) and is_instance_valid(sp.rares) else []
+
+
+## Is this site's guardian up, or waiting to rise? (its escort is its own to keep: director.gd _left_behind)
+func stands(key: String) -> bool:
+	return is_instance_valid(nodes.get(key)) and (nodes[key] as Enemy).is_alive()
 
 
 ## The guardian nearest the wanderer worth a name bar (fighting, or hurt), or null.
@@ -293,8 +342,7 @@ func shown(pos: Vector3) -> Enemy:
 
 
 static func title(e: Enemy) -> String:
-	var id := String(e.get_meta(&"guardian_id", ""))
-	return String(GUARDIANS.get(id, {}).get("title", "Guardian"))
+	return String(e.get_meta(&"display_name", "Guardian"))
 
 
 ## `spread`: the escort rises over the next frames, one every third frame (the tick's path: a guardian and its whole escort built in
@@ -319,7 +367,7 @@ func spawn(s: Dictionary, spread := false, escort := true) -> Enemy:
 	if look != "":
 		Variants.pre(e, look)                        # r34: the region's own look (stone-bound, drowned)
 	e.set_meta(&"guardian_id", id)
-	e.set_meta(&"display_name", String(d.get("title", "Guardian")))   # r33: Enemy.display_name()
+	e.set_meta(&"display_name", String(NAMES.get(key, d.get("title", "Guardian"))))   # r33: Enemy.display_name()
 	e.set_meta(&"guardian_key", key)
 	director.get("root").add_child(e)
 	if look != "":
@@ -452,7 +500,7 @@ static func _grow(e: Enemy, s: float) -> void:
 ## Region tier: health climbs half as fast as a camp pawn's (as the named elites'), damage the same.
 static func _scale(e: Enemy, tier: int, base_hp: int) -> void:
 	var t := Tiers.info(tier)
-	e.max_hp = roundi(float(base_hp) * (0.5 + 0.5 * float(t.hp)))
+	e.max_hp = roundi(float(base_hp) * Tiers.NAMED_HP * (0.5 + 0.5 * float(t.hp)))
 	e.hp = float(e.max_hp)
 	e.strike_gloom *= float(t.dmg)
 	if "spit_gloom" in e:
@@ -642,11 +690,17 @@ class Trait extends Node:
 	func _dmg(e: Enemy, k: float) -> float:
 		return e.strike_gloom * k
 
+	## Stood still through a tell on its own feet (as the elites are: it walked on with its legs locked in the wind-up).
+	func _hold(e: Enemy, t: float) -> void:
+		e._set_state(Enemy.RECOVER)
+		e._state_t = -t
+
 	## A ring round itself, a stamp that heaves the ground (only when you are close enough to be in it).
 	func _quake(e: Enemy, dist: float) -> bool:
 		var r := 2.4 + 2.4 * maxf(e._rig.scale.x if e._rig else 1.0, 1.0)
 		if dist > r + 2.0:
 			return false
+		_hold(e, 1.3)
 		e.special_tell(&"slam", 1.3)
 		Enemy.AttackKit.zone(e, e.global_position, 1.3, _dmg(e, 1.0), {"radius": r, "fx": "slam", "color": col})
 		return true
@@ -666,11 +720,12 @@ class Trait extends Node:
 		var to := e.global_position - p.global_position
 		to.y = 0.0
 		var side := to.normalized().rotated(Vector3.UP, PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)) * 3.0
-		var at := p.global_position + side
-		var hit := e.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 4.0, Layers.WORLD))
-		if hit.is_empty() or LightGrid.is_lit(hit.position):
+		var space := e.get_world_3d().direct_space_state
+		var land := SpawnRules.beside(space, p.global_position, side)
+		if land == Vector3.INF:
+			land = SpawnRules.beside(space, p.global_position, -side)     # a wall, a tomb or water on that flank: the other
+		if land == Vector3.INF or LightGrid.is_lit(land):
 			return false
-		var land: Vector3 = hit.position
 		SpellFx.tear(land, 1.6, 0.9)
 		var eid := e.get_instance_id()
 		e.get_tree().create_timer(0.6, false, true).timeout.connect(func() -> void:
@@ -781,6 +836,7 @@ class Trait extends Node:
 			return
 		_hit_ms.clear()
 		_frenzy_cd = 6.0
+		_hold(e, 0.8)
 		e.special_tell(&"slam", 0.8)
 		Enemy.AttackKit.zone(e, e.global_position, 0.8, _dmg(e, 0.9), {"radius": 3.6, "fx": "slam", "color": col})
 		if not _named:

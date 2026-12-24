@@ -8,11 +8,14 @@ extends RefCounted
 ##   halt      where a patrol rests: the fire, two seats, a bedroll, a store
 ##   den       the beasts' (mites, crawlers, burrowers, leapers, gaunts, spitters): a den of branches and ribs, a second for a big pack
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
+##   cold      a camp no one stands at any more: its spit over dead coals, a log, a bedroll left behind (a den and a vigil stand as they were)
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
-## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (no collision, flames and halos with no light, its
-## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
+## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (flames and halos with no light, its
+## props baked into one mesh a material: _merge_props, solid to the wanderer and his bolts: _solids), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
 ## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
+const EnemySlam := preload("res://core/enemy/enemy_slam.gd")
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
@@ -22,7 +25,9 @@ const FadeGuard := preload("res://core/world/fade_guard.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
-const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const FloraBeds := preload("res://core/world/realm/flora_beds.gd")
+const West := preload("res://core/world/realm/west_marches_camps.gd")
 
 const CELL := 96.0
 const NEAR_END := 150.0
@@ -34,6 +39,11 @@ const VIGILS := ["pilgrim", "ossuant"]
 const ARMED := ["bulwark", "husk", "chanter", "tollman", "cinder"]
 const WOODS := ["thornwood", "lanternwood", "southwood", "kingsbarrows", "quarry"]
 const STONES := ["lore_headstone_cross.glb", "lore_headstone_round.glb", "lore_headstone_slab.glb", "lore_headstone_broken.glb"]
+## what lies or stands flat on the turf, [its footprint, its height]: no plant grows up through it (the racks, the stakes and the lookout have legs)
+const BEDS := {"camp_tent": [Rect2(-1.6, -1.2, 3.2, 2.6), 1.7], "camp_bedroll": [Rect2(-0.4, -0.95, 0.8, 1.9), 0.3], "camp_den": [Rect2(-1.2, -1.2, 2.4, 2.4), 1.0],
+	"camp_log": [Rect2(-0.72, -0.2, 1.44, 0.45), 0.4], "crate": [Rect2(-0.35, -0.35, 0.7, 0.7), 0.7], "crate_broken": [Rect2(-0.35, -0.35, 0.7, 0.7), 0.7],
+	"barrel": [Rect2(-0.32, -0.32, 0.64, 0.64), 0.85], "sack": [Rect2(-0.25, -0.23, 0.54, 0.46), 0.5], "sack_open": [Rect2(-0.25, -0.23, 0.58, 0.46), 0.5],
+	"firewood": [Rect2(-0.59, -0.45, 1.18, 0.9), 0.65], "handcart": [Rect2(-0.75, -0.62, 1.8, 1.24), 0.9]}
 const STORE := ["crate.glb", "barrel.glb", "sack.glb", "barrel.glb", "crate_broken.glb", "sack_open.glb", "firewood.glb"]
 
 static var last := ""
@@ -48,7 +58,7 @@ var _gfn: Callable
 var _host: Node3D
 var _taken: Array = []                  ## this camp's own footprints: [Vector2, radius]
 var _pawns: Array[Vector2] = []
-var _route: Array[Vector2] = []
+var _route: Array[Vector2] = []         ## the patrol's round, corner by corner (closed: the last leg runs back to the first)
 var _west_camps: Array = []
 var _props := 0
 var _fires := 0
@@ -59,7 +69,7 @@ var _prop_draws := 0                    ## the props' draws over every kit (afte
 var _fire_batches := 0                  ## the fires' batches over every kit (KitBatches.batch_ranged_fires)
 
 
-## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3]}] (EnemySpawner._camp_view)
+## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3], empty: bool}] (EnemySpawner._camp_view)
 static func build(host: Node3D, camps: Array) -> void:
 	var cd := new()
 	await cd._run(host, camps)
@@ -85,7 +95,8 @@ func _run(host: Node3D, camps: Array) -> void:
 	_gfn = func(x: float, z: float) -> float:
 		var g := _ground(x, z)
 		return g if not is_nan(g) else RealmLayout.macro_height(x, z)
-	_west_camps = ((load(WEST) as GDScript).get_script_constant_map().get("CAMPS", []) as Array)
+	_west_camps = West.CAMPS                        # (by its const: asked of realm_pois_west_marches.gd by name, the list came back empty when it
+	#                                                  moved out of there, and the seven had two fire rings and logs through their hides)
 	var root := Node3D.new()
 	root.name = "CampDress"
 	host.add_child(root)
@@ -115,6 +126,8 @@ func _run(host: Node3D, camps: Array) -> void:
 		if not is_instance_valid(k.host) or not k.host.is_inside_tree():
 			continue                                # (a rebuild took the night away while this waited: rebuild_test's !is_inside_tree)
 		_merge_props(k.host, props)
+		_solids(k.host, props)
+		FloraBeds.under(k.host, props.filter(func(pr: Array) -> bool: return BEDS.has(pr[0])).map(func(pr: Array) -> Array: return [k.host.global_transform * (pr[1] as Transform3D)] + (BEDS[pr[0]] as Array)))
 		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
@@ -159,6 +172,38 @@ static func _add_fires(out: Array, kind: String, card: QuadMesh, mat: Material, 
 		out.append([kind, card, mat, gx * xf, c])
 
 
+## The props' bodies (prop_solids.gd: each model's own -colonly, else a box of it): they stop the wanderer, his horse, the bolts and the
+## foes, who feel their way round them (the camps' nav is baked before they are dressed). The spit is its frame, not its model's box: that one
+## stood 2 m square round the fire.
+func _solids(host: Node3D, props: Array) -> void:
+	var by_file := {}
+	for pr: Array in props:
+		if not by_file.has(pr[0]):
+			by_file[pr[0]] = []
+		(by_file[pr[0]] as Array).append(pr[1])
+	for file: String in by_file:
+		if file == "camp_spit":
+			PropSolids.add(host, AABB(Vector3(-0.95, 0.0, -0.12), Vector3(1.9, 1.95, 0.24)), by_file[file], "Solid_" + file)
+		else:
+			var sb := PropSolids.add_file(host, file, Props.parts(file), by_file[file], "Solid_" + file)
+			if sb != null and Breakables.KINDS.has(file):
+				_draw_apart(host, file, by_file[file], sb)
+
+
+## What a blow can break (breakables.gd) is drawn by its own batches: a piece of the baked copy cannot be taken away.
+func _draw_apart(host: Node3D, file: String, xfs: Array, sb: StaticBody3D) -> void:
+	for pd: Dictionary in Props.parts(file):
+		var mmi := OssKit.multimesh(pd.mesh, xfs, pd.mat, true)
+		mmi.name = "Break_" + file
+		mmi.visibility_range_end = 70.0
+		mmi.visibility_range_end_margin = 8.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.set_meta(&"site_owned", true)
+		host.add_child(mmi)
+		Breakables.draws(sb, file, mmi)
+		_prop_draws += 1
+
+
 ## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
 ## material and vertex format, the faces baked where the instances stood (perf regression, 21 Nov: one MultiMesh per model part was up
 ## to 31 draws a 96 m cell, 66-150 draws in view at the four heaviest views; now at most six a cell, the same faces in the same places).
@@ -168,6 +213,8 @@ func _merge_props(host: Node3D, props: Array) -> void:
 	var by_mat := {}                              # material id | format -> [material, [[Mesh, Transform3D], ...]]
 	var by_mesh := {}                             # the rest: Mesh -> [material, [Transform3D, ...]]
 	for pr: Array in props:
+		if Breakables.KINDS.has(String(pr[0])) and not PropSolids.off():
+			continue                                  # (_draw_apart)
 		for pd: Dictionary in Props.parts(String(pr[0])):
 			var mesh := pd.mesh as Mesh
 			var mat: Material = pd.mat if pd.mat != null else mesh.surface_get_material(0)
@@ -195,7 +242,7 @@ func _merge_props(host: Node3D, props: Array) -> void:
 		var sig := PackedStringArray([mat.resource_name, key.get_slice("|", 1)])   # name and format (the material's id is this run's own)
 		for e: Array in shifted:
 			var pm := e[0] as Mesh
-			sig.append("%s|%d|%s" % [pm.resource_path, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
+			sig.append("%s|%d|%s" % [pm.resource_path if pm.resource_path != "" else pm.resource_name, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
 		var ck := "camp_props_%s" % "".join(sig).md5_text()
 		var m := GenCache.load_mesh(ck, SELF)
 		if m == null:
@@ -256,12 +303,8 @@ func _dress(c: Dictionary) -> bool:
 	for a: Vector3 in c.ats:
 		_pawns.append(Vector2(a.x, a.z))
 	var route: Array = c.get("route", [])
-	for i in route.size():
-		var p0 := route[i] as Vector3
-		var p1 := route[(i + 1) % route.size()] as Vector3
-		for k in 4:
-			var q := Vector2(p0.x, p0.z).lerp(Vector2(p1.x, p1.z), float(k) / 4.0)
-			_route.append(q)
+	for p: Vector3 in route:
+		_route.append(Vector2(p.x, p.z))
 	_rng.seed = hash(Vector2i(roundi(ctr.x * 4.0), roundi(ctr.y * 4.0)))
 	var kinds: PackedStringArray = c.kinds
 	var n := kinds.size()
@@ -286,10 +329,12 @@ func _dress(c: Dictionary) -> bool:
 		style = "den"
 	elif not route.is_empty():
 		style = "halt"
+	if bool(c.get("empty", false)) and not style in ["den", "vigil"]:
+		style = "cold"
 	var fwd := _toward_way(ctr)
 	var fa := fwd.angle()
 	var fire := ctr
-	if style in ["bivouac", "post", "halt"]:
+	if style in ["bivouac", "post", "halt", "cold"]:
 		fire = _hearth(ctr)
 		if is_nan(fire.x):                                      # no dry, flat, free ground for a fire within 5 m (a mere, a reed bed): nothing is built, a lone crate would be the scatter again
 			_skipped += 1
@@ -307,6 +352,10 @@ func _dress(c: Dictionary) -> bool:
 				_one("camp_log.glb", fire, fa + PI + a, 2.0, 0.8, false, true)
 			_one("camp_bedroll.glb", fire, fa + PI, 3.4, 0.7, true)
 			_store(fire, fa + PI + 1.1, 5.2, 2)
+		"cold":
+			_fire(fire, false)
+			_one("camp_log.glb", fire, fa + PI + 1.9, 2.0, 0.8, false, true)
+			_one("camp_bedroll.glb", fire, fa + PI, 3.4, 0.7, true)
 		"den":
 			var base_a := fa + PI
 			_one("camp_den.glb", fire, base_a + _rng.randf_range(-0.3, 0.3), 4.6, 1.6, true)
@@ -403,9 +452,10 @@ func _fire(f0: Vector2, flames: bool) -> void:
 	var g: float = chk.g
 	_place("camp_spit.glb", f, yaw, 1.2, chk)
 	var k := _kit(f)
-	k.kit.box("coals", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0)
+	k.kit.box("coals" if flames else "dark", Vector3(f.x, g + 0.09, f.y), Vector3(0.62, 0.05, 0.62), Basis(Vector3.UP, _rng.randf() * TAU), false, 1.0 if flames else 0.35)
 	if flames:
 		k.fire(Vector3(f.x, g + 0.1, f.y), 0.5, 0.0, false)
+		EnemySlam.fires.append(Vector3(f.x, g, f.y))      # (a foe thrown across it takes light)
 		_fires += 1
 
 
@@ -479,8 +529,8 @@ func _fits(at: Vector2, yaw: float, rad: float, _file: String, nested := false) 
 	for p: Vector2 in _pawns:
 		if p.distance_to(at) < rad + 0.7:
 			return {}
-	for q: Vector2 in _route:
-		if q.distance_to(at) < rad + 1.0:
+	for i in _route.size():
+		if Geometry2D.get_closest_point_to_segment(at, _route[i], _route[(i + 1) % _route.size()]).distance_to(at) < rad + 1.0:
 			return {}
 	if RealmLayout.path_dist(at) < rad + 0.8 or not WorldLanes.site_at(at, minf(rad, 1.5)).is_empty():
 		return {}

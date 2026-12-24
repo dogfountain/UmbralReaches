@@ -10,7 +10,8 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const SELF := "res://core/world/lava_works.gd"
 const REACH := 7.0          ## metres over which the bank fades into open river
 const CELL := 0.5            ## bank map resolution (1 m showed as a stair-stepped rim)
-const BOX_MAX := 4096        ## colliders the lava box's query lists at most (a fuller box is always mapped again in full)
+const BOX_MAX := 512         ## hits one query of the lava's box lists at most; what it found is left out of the next one
+const BOX_ASKS := 60         ## queries before the box is called too full to know (then it is mapped again)
 
 var _surface: MeshInstance3D
 var _mat: ShaderMaterial
@@ -207,8 +208,8 @@ func _boil(p: Vector3) -> void:
 	pool.material_override = pmat
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
-	pool.global_position = Vector3(p.x, _y + 0.05, p.z)
-	var spit := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 40, "life": 1.2, "speed": Vector2(1.5, 4.0), "size": 0.09, "gravity": 6.0, "radius": 1.6, "spread": 30.0})
+	pool.global_position = Vector3(p.x, _y + 0.13, p.z)      # (over the sheet's highest swell, lava.gdshader `swell` 0.11: it sank under it a fifth of the time)
+	var spit := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 40, "life": 1.2, "speed": Vector2(1.5, 4.0), "size": 0.09, "gravity": -6.0, "radius": 1.6, "spread": 30.0})
 	if spit:
 		add_child(spit)
 		spit.global_position = Vector3(p.x, _y + 0.1, p.z)
@@ -219,7 +220,7 @@ func _boil(p: Vector3) -> void:
 ## A second, denser ember field low over the river near both banks (the rift reads hotter).
 func _bank_embers() -> void:
 	for side: float in [-1.0, 1.0]:
-		var e := Vfx.emitter(Color(1.7, 0.5, 0.1), {"count": 140, "life": 4.0, "speed": Vector2(0.5, 1.8), "size": 0.045, "gravity": -0.4, "radius": 1.0, "turbulence": true, "explosive": 0.0})
+		var e := Vfx.emitter(Color(1.7, 0.5, 0.1), {"count": 140, "life": 4.0, "speed": Vector2(0.5, 1.8), "size": 0.045, "gravity": 0.3, "radius": 1.0, "turbulence": true, "explosive": 0.0})
 		if e == null:
 			continue
 		e.name = "BankEmbers"
@@ -383,8 +384,9 @@ static func _nav_keyed(root: Node) -> bool:
 
 
 ## Every static collider (not a moving deck) on the world layer that the map's rays can reach, as collider id -> what it is
-## (layer, where it stands, each shape and where): the same answer means the same banks. Null when the box holds more
-## than BOX_MAX shapes (then every check maps).
+## (layer, where it stands, each shape and where): the same answer means the same banks. Null when BOX_ASKS queries did not empty the box.
+## (24 Dec: a mesh gives a hit for each of its faces, so the rift's own rock filled the 4096 there were and the answer was always null:
+## no boot ever kept its map, and three more were cast in the first half minute of every night, to find the same banks.)
 func _colliders_in_box(space: PhysicsDirectSpaceState3D) -> Variant:
 	var box := BoxShape3D.new()
 	box.size = Vector3(_size.x, 6.3, _size.y)          # the rays' reach: from 6 m over the surface to 0.02 m under it
@@ -392,27 +394,34 @@ func _colliders_in_box(space: PhysicsDirectSpaceState3D) -> Variant:
 	qp.shape = box
 	qp.transform = Transform3D(Basis(), Vector3(_origin.x + _size.x * 0.5, _y + 3.0, _origin.y + _size.y * 0.5))
 	qp.collision_mask = Layers.WORLD
-	var hits := space.intersect_shape(qp, BOX_MAX)
-	if hits.size() >= BOX_MAX:
-		return null
 	var out := {}
-	for hit: Dictionary in hits:
-		var co := hit.get("collider") as CollisionObject3D
-		if co == null or not (co is StaticBody3D) or co is AnimatableBody3D:
-			continue
-		var id := co.get_instance_id()
-		if out.has(id):
-			continue
-		var shapes := []
-		for c: Node in co.get_children():
-			if c is CollisionShape3D:
-				var cs := c as CollisionShape3D
-				shapes.append([cs.shape.get_instance_id() if cs.shape != null else 0, cs.transform, cs.disabled])
-			elif c is CollisionPolygon3D:
-				var cp := c as CollisionPolygon3D
-				shapes.append([cp.polygon, cp.depth, cp.transform, cp.disabled])
-		out[id] = [co.collision_layer, co.global_transform, shapes]
-	return out
+	var found: Array[RID] = []
+	for k in BOX_ASKS:
+		qp.exclude = found
+		var hits := space.intersect_shape(qp, BOX_MAX)
+		for hit: Dictionary in hits:
+			var co := hit.get("collider") as CollisionObject3D
+			if co == null:
+				found.append(hit.get("rid"))
+				continue
+			var id := co.get_instance_id()
+			if out.has(id):
+				continue
+			found.append(co.get_rid())
+			if not (co is StaticBody3D) or co is AnimatableBody3D:
+				continue
+			var shapes := []
+			for c: Node in co.get_children():
+				if c is CollisionShape3D:
+					var cs := c as CollisionShape3D
+					shapes.append([cs.shape.get_instance_id() if cs.shape != null else 0, cs.transform, cs.disabled])
+				elif c is CollisionPolygon3D:
+					var cp := c as CollisionPolygon3D
+					shapes.append([cp.polygon, cp.depth, cp.transform, cp.disabled])
+			out[id] = [co.collision_layer, co.global_transform, shapes]
+		if hits.size() < BOX_MAX:
+			return out
+	return null
 
 
 ## The cells to cast again after the box changed: over every collider that came, went or moved, where each can be bounded
@@ -537,7 +546,7 @@ static func _bank_field(solid: PackedByteArray, w: int, h: int) -> PackedByteArr
 
 
 func _embers() -> void:
-	var e := Vfx.emitter(Color(1.6, 0.55, 0.12), {"count": 220, "life": 5.0, "speed": Vector2(0.4, 1.4), "size": 0.05, "gravity": -0.25, "radius": 1.0, "turbulence": true, "explosive": 0.0})
+	var e := Vfx.emitter(Color(1.6, 0.55, 0.12), {"count": 220, "life": 5.0, "speed": Vector2(0.4, 1.4), "size": 0.05, "gravity": 0.2, "radius": 1.0, "turbulence": true, "explosive": 0.0})
 	if e == null:
 		return
 	e.name = "Embers"
@@ -588,7 +597,7 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 #include "res://world/zones/lava_look.gdshaderinc"
 uniform float lip = 5.0;
 uniform float total = 20.0;
-float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }      // (sin-free: TIME grows the argument all night)
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
 void fragment(){
@@ -619,7 +628,7 @@ void fragment(){
 const POOL_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "res://world/zones/lava_look.gdshaderinc"
-float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }      // (sin-free: TIME grows the argument all night)
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
 void fragment(){
@@ -758,13 +767,13 @@ func _fall(top: Vector3, out: Vector3, _height: float) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	pool.global_position = foot
-	var splash := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 60, "life": 0.9, "speed": Vector2(1.0, 3.5), "size": 0.08, "gravity": 6.0, "radius": 1.2, "spread": 50.0})
+	var splash := Vfx.emitter(Color(1.8, 0.6, 0.1), {"count": 60, "life": 0.9, "speed": Vector2(1.0, 3.5), "size": 0.08, "gravity": -6.0, "radius": 1.2, "spread": 50.0})
 	if splash:
 		add_child(splash)
 		splash.global_position = foot
 		splash.emitting = true
 	# the vent it wells out of
-	var vent := Vfx.emitter(Color(1.6, 0.5, 0.1), {"count": 24, "life": 2.2, "speed": Vector2(0.3, 1.0), "size": 0.05, "gravity": -0.4, "radius": 0.8, "turbulence": true})
+	var vent := Vfx.emitter(Color(1.6, 0.5, 0.1), {"count": 24, "life": 2.2, "speed": Vector2(0.3, 1.0), "size": 0.05, "gravity": 0.4, "radius": 0.8, "turbulence": true})
 	if vent:
 		add_child(vent)
 		vent.global_position = path[0] + Vector3.UP * 0.1

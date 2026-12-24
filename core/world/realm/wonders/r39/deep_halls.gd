@@ -21,6 +21,7 @@ extends RefCounted
 
 const SELF := "res://core/world/realm/wonders/r39/deep_halls.gd"
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const DK := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
@@ -97,7 +98,6 @@ func _hall(root: Node, spec: Dictionary, c: Vector2, yaw: float) -> bool:
 	d.side = d.fwd.cross(Vector3.UP)
 	var start := c - fwd2 * 33.0
 	d.run = 30.0
-	d.kerb_l = 6.9
 	d.o = Vector3(start.x, WK.h(start.x, start.y), start.y)
 	# (map audit, 18 Nov: sampled every 8 x 6 m to v 38, the ground's dips between and beyond the samples (the end room
 	# runs to v 44, its walls to 44.6) left 1.3 m of cover or less, and the undercroft's and the cisterns' masonry broke out
@@ -114,7 +114,7 @@ func _hall(root: Node, spec: Dictionary, c: Vector2, yaw: float) -> bool:
 	d.k.host.add_to_group("deep_hall")
 	d.k.host.set_meta("hall_id", String(spec.id))
 	d.k.host.set_meta("threshold_at", d.o)
-	WorldLanes.register_flight("hall_" + String(spec.id), d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), 2.6, true)
+	WorldLanes.register_flight("hall_" + String(spec.id), d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), DK.CUT, true)
 	WK.reserve("hall_gate_" + String(spec.id), Vector2(d.o.x, d.o.z), Vector2(9.0, 7.0), yaw, d.o.y - 2.0, d.o.y + 8.0)
 	d.portal()                                                             # the land opens at the stair's foot (TA7)
 	footprints.append(d._wrect(-16.6, 16.6, -1.8, 45.6))
@@ -243,6 +243,23 @@ func _brazier(d, u: float, y: float, v: float, rim: float) -> void:
 	_prop(d, "prop_brazier", u, y, v, Vector2(0.0, -1.0), rim - y, Vector3(0.65, rim - y, 0.65))
 
 
+## A great iron wheel about `c`, its axle along `ax` (out of the wall behind it, `back` m away): a rim of sixteen lengths, eight spokes,
+## a hub. Solid as one flat box.
+func _wheel(d, c: Vector3, ax: Vector3, r: float, back: float) -> void:
+	var u := ax.cross(Vector3.UP).normalized()
+	for i in 16:
+		var a := TAU * (float(i) + 0.5) / 16.0
+		var rad := u * cos(a) + Vector3.UP * sin(a)
+		d.k.kit.box("iron", c + rad * (r - 0.12) * cos(PI / 16.0), Vector3(0.32, 0.2, 2.0 * r * sin(PI / 16.0) + 0.02), Basis(ax, rad, ax.cross(rad)), false, 0.6)
+	for i in 4:
+		var a := PI * float(i) / 4.0
+		var rad := u * cos(a) + Vector3.UP * sin(a)
+		d.k.kit.box("iron", c, Vector3(0.12 + 0.01 * float(i), 0.12, 2.0 * r - 0.36), Basis(ax, ax.cross(rad), rad), false, 0.55)
+	d.k.tube("iron", c - ax * 0.26, c + ax * 0.26, 0.26, 0.26, 8, false, 0.5, Vector2(1.0, -1.0), true)
+	d.k.tube("iron", c - ax * back, c + ax * 0.4, 0.09, 0.09, 6, false, 0.45, Vector2(1.0, -1.0), true)
+	d.k.kit.collider(c, Vector3(0.34, r * 2.0, r * 2.0), Basis(ax, Vector3.UP, u))
+
+
 ## The hidden room: reached through a doorway half-hidden behind a leaning slab and rubble in the end room's east wall.
 func _hidden(d, id: String, loot: Dictionary) -> void:
 	var slab: Vector3 = d.p(6.2, 1.2, 36.6)
@@ -250,7 +267,8 @@ func _hidden(d, id: String, loot: Dictionary) -> void:
 	Dress.rubble(d.k, d.p(5.8, 0.0, 36.0), 1.5, 8, d.wall)
 	d.lamp(10.5, 2.0, 38.0, 0.8, 6.0)
 	d.k.chest(id, "iron", d.p(12.6, 0.3, 38.0), atan2(d.side.x, d.side.z) + PI, loot)
-	d.k.kit.lantern(d.p(8.0, 2.6, 38.0), Vector3(0.2, 0.3, 0.2), d.basis())
+	d.k.kit.box("iron", d.p(7.95, 2.62, 40.1), Vector3(0.4, 0.05, 0.05), d.basis(), false, 0.6)      # its bracket, in the wall beside the door
+	d.k.kit.lantern(d.p(8.08, 2.42, 40.1), Vector3(0.2, 0.3, 0.2), d.basis())
 
 
 func _crypt(d, spec: Dictionary) -> void:
@@ -278,21 +296,28 @@ func _crypt(d, spec: Dictionary) -> void:
 	Dress.carved_band(d.k, d.p(5.9, 3.6, 9.0), d.p(5.9, 3.6, 29.0), 20, Vector3(0.3, 0.45, 0.8), d.trim)
 	Dress.strands(d.k, d.p(-5.0, 5.9, 9.0), d.p(5.0, 5.9, 9.0), 7, 1.6)
 	Dress.rubble(d.k, d.p(1.0, 0.0, 22.0), 3.0, 14, d.wall)
-	# the ossuary chapel: heaps of skulls and bones
-	for i in 40:
-		var q: Vector3 = d.p(rng.randf_range(-14.4, -7.4), 0.2 + 0.5 * rng.randf(), rng.randf_range(12.4, 20.6))
-		d.k.kit.skull(q, rng.randf() * TAU, rng.randf_range(0.8, 1.1), rng.randi() % 2, rng.randf_range(-0.4, 0.4))
+	# the ossuary chapel: heaps of skulls and bones along its walls (forty skulls hung in its air, 24 Dec)
+	for i in 40:                                # (the throws they took: what is laid after them stands where it stood)
+		for j in 7:
+			rng.randf()
 		if i % 3 == 0:
-			d.k.kit.bone(q + Vector3(0.1, -0.05, 0.1), Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 1.4), rng.randi() % 3, false)
+			for j in 2:
+				rng.randf()
+	for hp: Vector3 in [Vector3(-13.6, 13.3, 0.8), Vector3(-13.7, 19.6, 0.75), Vector3(-10.9, 20.0, 0.6), Vector3(-8.2, 13.2, 0.7), Vector3(-8.1, 19.8, 0.8)]:
+		BoneHeap.lay(d.k.kit, d.p(hp.x, 0.0, hp.y), hp.z, 0.3, int(hp.z * 44.0), 0.6)
 	d.k.kit.candle_cluster(d.p(-11.0, 1.0, 16.5), 6, 0.3, rng)
 	d.k.kit.box(d.trim, d.p(-11.0, 0.5, 16.5), Vector3(2.2, 1.0, 1.2), d.basis(), true, 0.9)
 	d.lamp(-11.0, 2.6, 16.5, 1.0, 8.0)
 	# the armoury: racks of spears and rusted shields, a weapon table
+	d.k.beam("wood_big", d.p(7.6, 2.0, 12.17), d.p(14.8, 2.0, 12.17), 0.1, 0.12, false, 0.7)      # the rack's rail, on three brackets in the wall
+	for u: float in [7.8, 11.2, 14.6]:
+		d.k.beam("wood_big", d.p(u, 1.92, 11.95), d.p(u, 1.92, 12.2), 0.1, 0.1, false, 0.65)
 	for i in 5:
 		var rx := 8.0 + 1.5 * float(i)
-		d.k.tube("iron", d.p(rx, 0.0, 12.8), d.p(rx + 0.3, 3.0, 12.7), 0.05, 0.03, 4, false, 0.55)
-		d.k.tube("wood_big", d.p(rx + 0.2, 0.0, 12.8), d.p(rx + 0.3, 2.5, 12.8), 0.04, 0.04, 4, false, 0.6)
-		d.k.kit.box("iron", d.p(rx, 1.2, 20.3), Vector3(0.8, 0.8, 0.12), Basis(d.side, Vector3.UP, d.fwd) * Basis(Vector3.RIGHT, 0.2), false, 0.5)
+		d.k.tube("iron", d.p(rx, 0.0, 12.78), d.p(rx + 0.3, 3.0, 12.02), 0.05, 0.03, 4, false, 0.55)       # leaning on the rail
+		d.k.tube("wood_big", d.p(rx + 0.45, 0.0, 12.76), d.p(rx + 0.5, 2.5, 12.12), 0.04, 0.04, 4, false, 0.6)
+		d.k.tube("iron", d.p(rx, 1.7, 21.05), d.p(rx, 1.7, 20.86), 0.42, 0.4, 14, false, 0.5, Vector2(1.0, -1.0), true)      # a round shield hung on the back wall, its boss
+		d.k.tube("iron", d.p(rx, 1.7, 20.87), d.p(rx, 1.7, 20.76), 0.14, 0.05, 8, false, 0.7, Vector2(1.0, -1.0), true)
 	_prop(d, "tavern_table", 11.0, 0.0, 16.5, Vector2(0.0, -1.0), 0.9, Vector3(2.05, 0.9, 1.0))
 	d.lamp(11.0, 2.8, 16.5, 0.9, 8.0)
 	# the crypt: a dais with the king's tomb, braziers, the reliquary chest, the hidden room's door
@@ -347,9 +372,7 @@ func _cistern(d, spec: Dictionary) -> void:
 	Dress.strands(d.k, d.p(-5.0, 6.3, 9.0), d.p(5.0, 6.3, 29.0), 10, 1.6)
 	# the pump room (west): wheels, a boiler, pipes down into the water
 	for i in 2:
-		var wc: Vector3 = d.p(-10.5 + 3.0 * float(i), 1.9, 16.5)
-		d.k.tube("iron", wc - d.fwd * 0.2, wc + d.fwd * 0.2, 1.7, 1.7, 12, false, 0.6, Vector2(1.0, -1.0), true)
-		d.k.tube("iron", wc - d.fwd * 0.3, wc + d.fwd * 0.3, 0.3, 0.3, 6, false, 0.5, Vector2(1.0, -1.0), true)
+		_wheel(d, d.p(-14.4, 1.85, 14.3 + 3.55 * float(i)), d.side, 1.7, 0.65)      # side by side on the far wall, facing the door
 	d.k.tube("iron", d.p(-13.0, 0.0, 12.8), d.p(-13.0, 4.4, 12.8), 0.35, 0.35, 8, true, 0.6)
 	d.k.tube("iron", d.p(-13.0, 4.0, 12.8), d.p(-7.0, 4.0, 12.8), 0.22, 0.22, 6, false, 0.6)
 	d.k.kit.box("iron", d.p(-12.0, 0.9, 19.5), Vector3(2.4, 1.8, 1.4), d.basis(), true, 0.6)
@@ -365,11 +388,7 @@ func _cistern(d, spec: Dictionary) -> void:
 	d.lamp(10.5, 2.6, 17.0, 1.0, 8.0)
 	d.k.chest("cc_keeper", "wood", d.p(13.0, 0.1, 19.6), PI, {"grave_ash": 9, "grave_iron": 1})
 	# the sluice vault: a great wheel on the end wall, a dais and the reliquary chest
-	var wc2: Vector3 = d.p(0.0, 3.4, 43.0)
-	d.k.tube("iron", wc2 - d.fwd * 0.2, wc2 + d.fwd * 0.2, 2.2, 2.2, 16, false, 0.6, Vector2(1.0, -1.0), true)
-	for i in 4:
-		var a := PI * float(i) / 4.0
-		d.k.beam("iron", wc2 + (d.side * cos(a) + Vector3.UP * sin(a)) * 2.2, wc2 - (d.side * cos(a) + Vector3.UP * sin(a)) * 2.2, 0.18, 0.18, false, 0.55)
+	_wheel(d, d.p(0.0, 3.4, 43.3), -d.fwd, 2.2, 0.75)
 	d.blk(d.trim, -4.0, 4.0, 33.0, 38.0, 0.0, 0.4, 0.9)
 	d.k.fire(d.p(-3.0, 1.1, 33.6), 0.8, 1.6)
 	d.k.fire(d.p(3.0, 1.1, 33.6), 0.8, 1.6)
@@ -385,8 +404,8 @@ func _cellar(d, spec: Dictionary) -> void:
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	d.k.chest("wc_ante", "wood", d.p(3.0, 0.1, 6.8), 0.0, {"grave_ash": 8, "grave_iron": 1})
 	# roots through every room: strands from the ceilings, buttress roots in the corners
-	for v: float in [3.0, 13.0, 22.0, 28.0, 36.0, 42.0]:
-		Dress.strands(d.k, d.p(-5.5, 5.4, v), d.p(5.5, 5.4, v), 9, 2.4, "bark")
+	for q: Vector3 in [Vector3(3.0, 4.4, 3.6), Vector3(13.0, 5.6, 5.5), Vector3(22.0, 5.6, 5.5), Vector3(28.0, 5.6, 5.5), Vector3(36.0, 6.4, 6.5), Vector3(42.0, 6.4, 6.5)]:
+		Dress.strands(d.k, d.p(-q.z, q.y + 0.05, q.x), d.p(q.z, q.y + 0.05, q.x), 9, 2.4, "bark")      # (v, that room's ceiling, its half width)
 	for i in 14:
 		var u := rng.randf_range(-5.5, 5.5)
 		var v := rng.randf_range(10.0, 29.0)
@@ -405,9 +424,15 @@ func _cellar(d, spec: Dictionary) -> void:
 	for i in 3:
 		Dress.rope(d.k, d.p(-5.5, 3.9, 12.0 + 5.0 * float(i)), d.p(5.5, 3.9, 12.0 + 5.0 * float(i)), 0.4, 0.03)
 		Dress.strands(d.k, d.p(-4.5, 3.9, 12.0 + 5.0 * float(i)), d.p(4.5, 3.9, 12.0 + 5.0 * float(i)), 8, 1.1, "bark")
-	for i in 9:
-		d.k.tube("wood_big", d.p(-5.2, 1.0 + 0.9 * float(i % 3), 10.5 + 2.1 * float(i / 3)), d.p(-5.2, 1.5 + 0.9 * float(i % 3), 10.5 + 2.1 * float(i / 3)), 0.22, 0.22, 7, false, 0.7, Vector2(1.0, -1.0), true)
+	for i in 3:                                    # three shelves on the west wall, clear of the herb store's door, crocks and urns on them
+		var sy := 0.95 + 0.85 * float(i)
+		d.blk("wood_big", -6.05, -5.45, 10.5, 14.0, sy - 0.07, sy, 0.7)
+		for bv: float in [10.8, 13.7]:
+			d.k.beam("wood_big", d.p(-6.0, sy - 0.4, bv), d.p(-5.55, sy - 0.07, bv), 0.07, 0.07, false, 0.6)
+		for j in 3:
+			_prop(d, "prop_urn" if (i + j) % 3 == 1 else "prop_crock_set", -5.74, sy, 11.05 + 1.2 * float(j), Vector2(1.0, 0.12 * float(j - i)), 0.6 if (i + j) % 3 == 1 else 0.4)
 	for i in 3:
+		d.k.tube("iron", d.p(0.0, 5.65, 11.0 + 8.0 * float(i)), d.p(0.0, 3.3, 11.0 + 8.0 * float(i)), 0.025, 0.025, 4, false, 0.5)      # the rod it hangs by
 		d.lamp(0.0, 3.2, 11.0 + 8.0 * float(i), 0.9, 8.0)
 		d.k.kit.lantern(d.p(0.0, 3.2, 11.0 + 8.0 * float(i)), Vector3(0.22, 0.3, 0.22), d.basis())
 	# the herb store (west): drying racks, sacks, a mortar bench; the bedroom (east): a nest of furs, a chest, a mirror
@@ -418,15 +443,21 @@ func _cellar(d, spec: Dictionary) -> void:
 	Dress.crate(d.k, d.p(-8.2, 0.0, 13.0), 0.3, 0.9)
 	d.lamp(-11.0, 2.8, 16.5, 0.9, 7.0)
 	_prop(d, "prop_bed_straw", 11.0, 0.0, 17.0, Vector2(0.0, -1.0))
-	d.k.kit.box("wood_big", d.p(14.2, 1.3, 15.5), Vector3(0.1, 2.0, 1.2), d.basis(), false, 0.5)
+	# the mirror: a polished iron sheet in a wooden frame, its foot on the floor, leaning on the wall
+	var lean: Basis = d.basis() * Basis(Vector3.BACK, -0.09)
+	var mc: Vector3 = d.p(14.82, 1.02, 15.5)
+	d.k.kit.box("wood_big", mc, Vector3(0.06, 2.0, 1.1), lean, true, 0.5)
+	d.k.kit.box("iron", mc - lean.x * 0.035, Vector3(0.02, 1.72, 0.84), lean, false, 1.5)
+	for s: float in [-1.0, 1.0]:
+		d.k.kit.box("wood_big", mc - lean.x * 0.05 + lean.z * (s * 0.48), Vector3(0.06, 2.0, 0.14), lean, false, 0.75)
+		d.k.kit.box("wood_big", mc - lean.x * 0.05 + lean.y * (s * 0.93), Vector3(0.05, 0.14, 0.84), lean, false, 0.75)
 	d.k.chest("wc_bed", "wood", d.p(8.8, 0.1, 13.2), 0.0, {"grave_ash": 9, "grave_iron": 1})
 	d.lamp(11.0, 2.6, 16.5, 0.9, 7.0)
 	# the sanctum: a great cauldron on a fire, an altar of roots, the reliquary chest
-	d.k.tube("iron", d.p(0.0, 0.9, 34.5), d.p(0.0, 2.1, 34.5), 1.2, 1.0, 12, false, 0.55, Vector2(1.0, -1.0), true)
-	d.k.fire(d.p(0.0, 0.2, 34.5), 1.5, 3.0)
+	_prop(d, "prop_cauldron", 0.0, 0.0, 34.5, Vector2(0.3, -1.0), 2.0)              # on its own three feet, the fire round under its belly
 	for i in 3:
-		var a := TAU * float(i) / 3.0 + 0.4
-		d.k.beam("iron", d.p(cos(a) * 1.0, 0.0, 34.5 + sin(a) * 1.0), d.p(0.0, 2.8, 34.5), 0.08, 0.08, false, 0.5)
+		var a := TAU * float(i) / 3.0 + 0.9
+		d.k.fire(d.p(cos(a) * 0.75, 0.02, 34.5 + sin(a) * 0.75), 0.6, 3.0, i == 0)
 	d.k.kit.box("bark", d.p(-5.5, 0.7, 39.0), Vector3(1.4, 1.4, 3.0), d.basis(), true, 0.8)
 	d.k.kit.candle_cluster(d.p(-5.5, 1.4, 39.0), 6, 0.3, rng)
 	_end_chest(d, "reliquary", "wc_main", {"grave_ash": 30, "grave_iron": 4, "relic_fragment": 3})
@@ -485,7 +516,7 @@ func _flooded(d, spec: Dictionary) -> void:
 	d.lamp(-11.0, 2.8, 16.5, 0.9, 7.0)
 	for i in 2:                                    # the vestment presses against the back wall
 		_prop(d, "prop_cupboard", 10.2 + 1.6 * float(i), 0.0, 20.4, Vector2(0.0, -1.0), 0.0, Vector3(1.08, 1.87, 0.56))
-	d.k.beam("wood_big", d.p(8.0, 3.2, 13.0), d.p(14.0, 3.2, 13.0), 0.1, 0.1, false, 0.7)
+	d.k.beam("wood_big", d.p(6.7, 3.2, 13.0), d.p(15.1, 3.2, 13.0), 0.1, 0.1, false, 0.7)      # wall to wall
 	Dress.banner(d.k, d.p(8.5, 3.2, 13.0), d.side, 2.0, 2.4, d.fwd, "chalk")
 	d.lamp(11.0, 2.8, 16.5, 0.9, 7.0)
 	d.k.chest("nc_vestry", "wood", d.p(13.8, 0.1, 19.0), PI, {"grave_ash": 9, "grave_iron": 1})

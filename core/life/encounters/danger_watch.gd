@@ -25,6 +25,9 @@ func _process(delta: float) -> void:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null or p.process_mode == Node.PROCESS_MODE_DISABLED or get_tree().paused:
 		return
+	if Danger.band(p.global_position) == 0:
+		_last = ""                               # out of a town's gate into its own country: that country's warning is still due
+		return
 	var id := Tiers.region_id(p.global_position)
 	if id == _last:
 		return

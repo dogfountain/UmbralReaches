@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 #include "res://core/vfx/additive_fog.gdshaderinc"
 // The HDR core of the real-FX kit: a tiny over-bright point (white-hot centre, a soft halo, an optional anamorphic streak)
 // that blooms through the locked glow (intensity 0.62, bloom 0.06, threshold 1.15: do not change). A camera-facing quad on a
@@ -40,4 +41,5 @@ void fragment() {
 	vec4 o = add_rgba(c * k * soft_f * lens * edge);
 	ALBEDO = o.rgb;
 	ALPHA = o.a;
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

@@ -26,16 +26,11 @@ static func spot(h: Node3D, who: Node3D, sc: float) -> Vector3:
 			look = -vis.global_basis.z
 	look.y = 0.0
 	look = look.normalized() if look.length() > 0.01 else Vector3(0.0, 0.0, -1.0)
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.42 * sc
-	shape.height = 1.3 * sc
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.collision_mask = Layers.WORLD | Layers.PROPS
 	var skip: Array[RID] = []
-	if who is CollisionObject3D:
-		skip.append((who as CollisionObject3D).get_rid())
-	q.exclude = skip
+	for b: Node in [who, h.get_node_or_null("HorseBody")]:            # neither of them is in the horse's way
+		if b is CollisionObject3D:
+			skip.append((b as CollisionObject3D).get_rid())
+	var q := _body(sc, skip)
 	# beside and a little behind her as the camera sees her, then her flanks, then the whole ring
 	var angles: Array[float] = [2.0, -2.0, 1.6, -1.6, 2.4, -2.4, 2.9, -2.9, 1.2, -1.2]
 	for k in 12:
@@ -52,15 +47,35 @@ static func spot(h: Node3D, who: Node3D, sc: float) -> Vector3:
 	return Vector3.INF
 
 
-## The ground at `p` if a horse facing `at` from there fits, else INF.
-static func _ok(sp: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, at: Vector3, p: Vector3, sc: float, skip: Array[RID]) -> Vector3:
+## The ground at `p` if a horse of scale `sc` facing `face` fits there, in the open from `at` (a race's place on the line), else INF.
+static func fits(h: Node3D, p: Vector3, at: Vector3, face: Vector3, sc: float, skip: Array[RID]) -> Vector3:
+	var sp := Phys.space(h)
+	if sp == null:
+		return Vector3.INF
+	return _ok(sp, _body(sc, skip), at, p, sc, skip, face)
+
+
+## The room a horse's end takes: a capsule, tested fore and hind.
+static func _body(sc: float, skip: Array[RID]) -> PhysicsShapeQueryParameters3D:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.42 * sc
+	shape.height = 1.3 * sc
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	q.exclude = skip
+	return q
+
+
+## The ground at `p` if a horse facing `at` from there (or `face`) fits, else INF.
+static func _ok(sp: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, at: Vector3, p: Vector3, sc: float, skip: Array[RID], face := Vector3.ZERO) -> Vector3:
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, at.y + 4.0, p.z), Vector3(p.x, at.y - 8.0, p.z), Layers.WORLD))
 	if hit.is_empty():
 		return Vector3.INF
 	var g: Vector3 = hit.position
 	if absf(g.y - at.y) > 2.0 or RealmLand.in_water(g.x, g.z):
 		return Vector3.INF
-	var fwd := Vector3(at.x - g.x, 0.0, at.z - g.z).normalized()
+	var fwd := face if face != Vector3.ZERO else Vector3(at.x - g.x, 0.0, at.z - g.z).normalized()
 	var half := (q.shape as CapsuleShape3D).height * 0.5
 	for o: float in [0.85, -0.8]:
 		var e := g + fwd * o * sc

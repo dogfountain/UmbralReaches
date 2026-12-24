@@ -20,8 +20,32 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const Footing := preload("res://core/world/footing.gd")
+const Walks := preload("res://core/life/village/village_reach_towns.gd")
 
 const WATER := -0.9                 ## the fen's water line (RealmLand.WATER_Y): Reedholm's decks hang from it
+## The door steps of Reedholm's stilt houses, treads only in the model: [middle x, half width, deck's edge z] (their tops 1.4, 1.2 and 1.0)
+const STEPS := {"RH_House": [-1.0, 1.1, 3.8], "RH_HouseB": [-1.0, 1.1, 3.5], "RH_HouseLong": [0.4, 1.1, 3.4], "RH_Hall": [0.0, 1.5, 5.5]}
+## Beams a model lacks, [from, to, width, height] in its frame: the strips between the layers of the cottage's stored logs
+const CARRIERS := {"FM_Cottage": [
+	[Vector3(5.3, 0.385, -2.66), Vector3(5.3, 0.385, 2.34), 0.09, 0.07], [Vector3(6.2, 0.385, -2.66), Vector3(6.2, 0.385, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 0.655, -2.66), Vector3(5.3, 0.655, 2.34), 0.09, 0.07], [Vector3(6.2, 0.655, -2.66), Vector3(6.2, 0.655, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 0.925, -2.66), Vector3(5.3, 0.925, 2.34), 0.09, 0.07], [Vector3(6.2, 0.925, -2.66), Vector3(6.2, 0.925, 2.34), 0.09, 0.07],
+	[Vector3(5.3, 1.195, -2.66), Vector3(5.3, 1.195, 2.34), 0.09, 0.07], [Vector3(6.2, 1.195, -2.66), Vector3(6.2, 1.195, 2.34), 0.09, 0.07]],
+	"FM_TitheBarn": [[Vector3(-2.6, 0.0, 11.0), Vector3(2.6, 0.0, 11.0), 0.56, 0.3]]}      # the porch's floor lies half a metre over the yard: a sill to step on
+## Solids the generated boxes leave out, [cx, cy, cz, sx, sy, sz, yaw] in the piece's frame: the barn porch's floor and the door steps (a
+## visitor stood shin-deep in the drawn boards and stones). Not in reach_towns_boxes.gd: tools/blender/reach_towns.py writes that one.
+const STEP_BOXES := {
+	"FM_TitheBarn": [[0, -0.06, 8.25, 5.6, 0.88, 5.0, 0], [0, -0.1, 11.0, 5.2, 0.5, 0.56, 0]],
+	"FM_Farmhouse": [[-2.2, -0.1, 4.35, 2.0, 0.66, 0.7, 0], [-2.2, 0.0, 4.15, 2.0, 0.9, 0.36, 0]],
+	"FM_Cottage": [[-1.4, -0.1, 3.6, 1.6, 0.76, 0.7, 0], [-1.4, 0.0, 3.45, 1.6, 1.0, 0.36, 0]],
+	"LL_Inn": [[-2.0, -0.1, 5.95, 1.8, 0.66, 0.8, 0], [-2.0, 0.0, 5.8, 1.8, 0.92, 0.44, 0]],
+	"LL_LampTower": [[0, -0.1, 4.75, 1.8, 0.76, 1.0, 0], [0, 0.0, 4.6, 1.8, 1.0, 0.64, 0]],
+	"LL_Watch": [[-1.4, -0.1, 4.0, 1.6, 0.56, 0.7, 0], [-1.4, 0.0, 3.85, 1.6, 0.8, 0.36, 0]],
+	"LL_Store": [[0, -0.1, 3.2, 2.0, 0.46, 0.7, 0], [0, 0.0, 3.05, 2.0, 0.7, 0.36, 0]],
+	"RH_Smokehouse": [[0, -0.1, 2.6, 1.3, 0.76, 0.7, 0], [0, 0.0, 2.42, 1.3, 1.0, 0.4, 0]],
+}
+const CARRIER_TINT := Color(0.72, 0.76, 0.66)      ## the vertex tint of the beams beside them
+const CARRIER_UV := 0.26                           ## and their texture's turns a metre
 const WALK_STEP_RUN := 3.0          ## RH_WalkStep's run from the walk down to the bank
 const MERGE_VIS := 200.0            ## a piece whose own fade would be this far or more goes into the town's merged mesh
 const NEAR_END := 230.0             ## the merged town fades to its far silhouette here
@@ -111,10 +135,9 @@ static func reserve(root: Node) -> void:
 		Flora.tree_clear.append([c[0] as Vector2, float(c[1])])
 	# the townsfolk's walks that leave the town's disc (Fallowmere's strips, out to the scarecrows): no tree on them
 	# (one stood in the far strips' gap, and then, re-rolled, on the strips: Dilly could not reach her scarecrows)
-	var walks := preload("res://core/life/village/village_reach_towns.gd")
-	for e: Array in walks.EDGES:
-		var a: Vector2 = walks.NODES.get(e[0], Vector2.INF)
-		var b: Vector2 = walks.NODES.get(e[1], Vector2.INF)
+	for e: Array in Walks.EDGES:
+		var a: Vector2 = Walks.NODES.get(e[0], Vector2.INF)
+		var b: Vector2 = Walks.NODES.get(e[1], Vector2.INF)
 		if a == Vector2.INF or b == Vector2.INF:
 			continue
 		var n := maxi(1, ceili(a.distance_to(b) / 3.0))
@@ -151,6 +174,11 @@ static func reserve(root: Node) -> void:
 		for i in pts.size() - 1:
 			var r := Rect2(pts[i] as Vector2, Vector2.ZERO).expand(pts[i + 1] as Vector2).grow(1.3)
 			WorldLanes.register_site("poi_town_walk_%d_%d" % [roundi((pts[i] as Vector2).x), roundi((pts[i] as Vector2).y)], r, 2.0, 50.0)
+	# Fallowmere's hurdles: a wayside rick had been built across one (24 Dec)
+	for i in Plan.HURDLES.size():
+		var hr := Rect2(Plan.HURDLES[i][0] as Vector2, Vector2.ZERO).expand(Plan.HURDLES[i][1] as Vector2).grow(0.4)
+		var hy := RealmLayout.ground(space, hr.get_center().x, hr.get_center().y)
+		WorldLanes.register_site("poi_town_hurdle_%d" % i, hr, hy + 0.05, hy + 60.0)
 	print("REACH_TOWNS reserved %d sites" % ground_y.size())
 
 
@@ -280,6 +308,8 @@ static func _piece(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3D
 		if m == null:
 			return
 		_add_near(merge, m, xf)
+		if CARRIERS.has(kind) or STEPS.has(kind):
+			_add_near(merge, _carriers(kind, m), xf)
 		var fm: Mesh = Kit.mesh(Plan.GLB, far) if far != "" else null
 		if fm == null:
 			fm = FarDetail.hull(m.get_aabb(), 0.45)
@@ -290,6 +320,51 @@ static func _piece(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3D
 		return
 	_cols(shapes, kind, xf)
 	placed.append({"kind": kind, "town": String(pc[0]), "xf": xf})
+
+
+## The timbers a model lacks (24 Dec: Reedholm's door steps and the cottages' stored logs hung in the air), in its own beam material and
+## the piece's frame: under a stilt house's three treads two stringers let into the deck's edge, each on a pile; between the logs' layers
+## the cross-laid strips sawn timber is stacked on.
+static func _carriers(kind: String, m: Mesh) -> ArrayMesh:
+	var beams: Array = (CARRIERS.get(kind, []) as Array).duplicate()
+	if STEPS.has(kind):
+		var s: Array = STEPS[kind]
+		for sd: float in [-1.0, 1.0]:
+			var x := float(s[0]) + sd * (float(s[1]) - 0.22)
+			var z := float(s[2])
+			beams.append([Vector3(x, 1.3, z - 0.05), Vector3(x, 0.747, z + 1.0), 0.1, 0.18])
+			beams.append([Vector3(x, -2.6, z + 0.9), Vector3(x, 0.74, z + 0.9), 0.14, 0.14])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(CARRIER_TINT)
+	for b: Array in beams:
+		var a: Vector3 = b[0]
+		var e: Vector3 = b[1]
+		var ln := a.distance_to(e)
+		var fwd := (e - a) / ln
+		var side := (Vector3.RIGHT if absf(fwd.x) < 0.9 else Vector3.BACK)
+		var up := side.cross(fwd).normalized()
+		var hs := Vector3(float(b[2]) * 0.5, float(b[3]) * 0.5, ln * 0.5)
+		var ax := [side, up, fwd]
+		for i in 3:
+			for sg: float in [-1.0, 1.0]:
+				var n: Vector3 = ax[i] * sg
+				# u runs along the timber on its long faces
+				var ui := 2 if i != 2 else 0
+				var vi := 3 - i - ui
+				var u: Vector3 = ax[ui]
+				var v := n.cross(u)
+				var c := (a + e) * 0.5 + n * hs[i]
+				for q: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+					st.set_normal(n)
+					st.set_uv(Vector2(q.x * hs[ui], q.y * hs[vi]) * CARRIER_UV)
+					st.add_vertex(c + u * (q.x * hs[ui]) + v * (q.y * hs[vi]))
+	st.index()
+	st.generate_tangents()
+	for i in m.get_surface_count():
+		if m.surface_get_material(i) != null and m.surface_get_material(i).resource_name == "RT_Beam":
+			st.set_material(m.surface_get_material(i))
+	return st.commit()
 
 
 ## A mesh's surfaces into the town's merged near mesh, one surface a material (a town is a dozen draws, not hundreds).
@@ -331,6 +406,11 @@ static func _add_far(merge: Dictionary, fm: Mesh, xf: Transform3D) -> void:
 	(merge.far as SurfaceTool).append_from(fm, 0, xf)
 
 
+## A punt's boards, sides and ends, as [centre, size] in its own frame.
+const PUNT_SOLIDS := [[Vector3(0, 0.16, 0), Vector3(5.0, 0.32, 1.1)], [Vector3(0, 0.32, 0.56), Vector3(4.6, 0.6, 0.1)],
+	[Vector3(0, 0.32, -0.56), Vector3(4.6, 0.6, 0.1)]]
+
+
 ## The town's merged mesh (lit glass swapped in) under its own node, and its merged far silhouette taking over from
 ## NEAR_END (FarDetail: the near mesh fades out as the far one fades in).
 ## The towns' small things (racks, boats, ricks, scarecrows, a well, a wain), once the Realm is done (after the terrain
@@ -340,7 +420,7 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 	var tree := root.get_tree()
 	var t0 := Time.get_ticks_msec()
 	# after the terrain settle too (the ground yields to the floors as built, and the meres' beds with it)
-	while is_instance_valid(root) and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 240000:
+	while is_instance_valid(root) and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await tree.process_frame
 	if not is_instance_valid(root):
 		return
@@ -352,6 +432,7 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 		var space := host.get_world_3d().direct_space_state
 		var shapes: Array = []
 		var m: Dictionary = merge[town]
+		var hulls: Array = []                    # the punts: no reed or grass through their boards (flora_beds.gd)
 		for it: Array in m.later:
 			var kind := String(it[0])
 			var at: Vector2 = it[1]
@@ -363,7 +444,12 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 				continue
 			_add_near(m, mesh, xf, "props")
 			_cols(shapes, kind, xf)
+			if kind == "RH_Punt":
+				for bx: Array in PUNT_SOLIDS:                  # (no box table of its own: the boats were walked through, 24 Dec)
+					shapes.append([Kit.box(bx[1]), xf * Transform3D(Basis.IDENTITY, bx[0])])
+				hulls.append([host.global_transform * xf, (Plan.KIND[kind] as Dictionary).rect, 0.6])
 			placed.append({"kind": kind, "town": town, "xf": xf})
+		preload("res://core/world/realm/flora_beds.gd").under(host, hulls)
 		if not (m.props as Dictionary).is_empty():
 			var pmi := MeshInstance3D.new()
 			pmi.name = "Town_%s_Props" % town
@@ -412,7 +498,7 @@ static func _stilt_y(space: PhysicsDirectSpaceState3D, kind: String, at: Vector2
 	var ul := _under(space, kind, at, yaw)
 	match kind:
 		"RH_Punt":
-			return maxf(WATER, ul.y) - 0.15
+			return WATER - 0.15 if ul.y < WATER - 0.1 else ul.y + 0.05      # afloat, or drawn up on the bank (sunk like a floating one, turf filled it)
 		"RH_Bridge":
 			return maxf(Land.water_y_at(at.x, at.y), WATER)
 		"RH_Landing":
@@ -424,7 +510,7 @@ static func _stilt_y(space: PhysicsDirectSpaceState3D, kind: String, at: Vector2
 static func _cols(shapes: Array, kind: String, xf: Transform3D) -> void:
 	if _box_map.is_empty():
 		_box_map = (Boxes as Script).get_script_constant_map()
-	var rows: Array = _box_map.get(kind.to_upper() + "_BOXES", [])
+	var rows: Array = (_box_map.get(kind.to_upper() + "_BOXES", []) as Array) + (STEP_BOXES.get(kind, []) as Array)
 	var sc := xf.basis.get_scale()
 	var rot := xf.basis.orthonormalized()
 	for r: Array in rows:
@@ -515,8 +601,20 @@ static func _fields(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3
 			var q := c + Vector2(lerpf(-half.x, half.x, (i + 0.5) / float(cnt)) + rng.randf_range(-0.6, 0.6), rng.randf_range(-half.y, half.y))
 			if RealmLayout.path_dist(q) < 2.0 or Land.in_water(q.x, q.y) or _near_camp(q, 12.0):
 				continue
-			sx.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.85, 1.1)), Vector3(q.x, RealmLayout.ground(space, q.x, q.y) - 0.05, q.y)))
+			var st := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.85, 1.1)), Vector3(q.x, RealmLayout.ground(space, q.x, q.y) - 0.05, q.y))
+			if _walk_dist(q) < 1.2:
+				continue                        # (a stook is solid: none on the farm people's walks)
+			sx.append(st)
+			_cols(shapes, "FM_Stook", st)
 	_multi(host, "Stooks", "FM_Stook", sx, 90.0, false)
+
+
+## Distance from p to the nearest of the townsfolk's walks.
+static func _walk_dist(p: Vector2) -> float:
+	var best := INF
+	for e: Array in Walks.EDGES:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Walks.NODES[e[0]] as Vector2, Walks.NODES[e[1]] as Vector2)))
+	return best
 
 
 static func _near_camp(p: Vector2, r: float) -> bool:
@@ -555,30 +653,30 @@ static func _multi(host: Node3D, nm: String, part: String, xfs: Array, view_end:
 ## jetty lamps ("LAMPS LIT AT THE JETTY"), the watch's lanterns at Lastlight's gates. The rest the wanderer kindles.
 const LAMPS := [
 	# Reedholm: on the landing's deck, at the bridge, on the decks' fronts
-	{"id": "rh_jetty_a", "look": "post", "x": -478.6, "z": 433.5, "top": true, "wet": true, "kept": true, "face": PI * 0.5},
-	{"id": "rh_jetty_b", "look": "post", "x": -483.6, "z": 433.7, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
-	{"id": "rh_jetty_c", "look": "post", "x": -483.6, "z": 442.5, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
-	{"id": "rh_ford_post", "look": "post", "x": -453.0, "z": 437.5, "wet": true, "face": "road"},
+	{"id": "rh_jetty_a", "look": "post", "x": -487.4, "z": 442.9, "top": true, "wet": true, "kept": true, "face": PI * 0.5},
+	{"id": "rh_jetty_b", "look": "post", "x": -492.4, "z": 443.1, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
+	{"id": "rh_jetty_c", "look": "post", "x": -492.4, "z": 451.9, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
+	{"id": "rh_ford_post", "look": "post", "x": -453.4, "z": 435.6, "wet": true, "face": "road"},
 	{"id": "rh_hall_lamp", "look": "post", "x": -463.0, "z": 405.5, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_house_lamp", "look": "post", "x": -463.2, "z": 421.1, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_long_lamp", "look": "post", "x": -460.0, "z": 389.5, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_smoke_lamp", "look": "post", "x": -479.6, "z": 416.7, "face": PI * 0.5},
-	# Fallowmere: the barn's porch, the farmhouse door, the green, the cottages
+	# Fallowmere: the barn's porch, the farmhouse door, the green, the cottages (a hung lamp is on the wall between door and window)
 	{"id": "fm_barn_l", "look": "hang", "x": -247.2, "z": 423.8, "mode": "wall", "dir": Vector2(0, -1), "h": 3.2},
-	{"id": "fm_house_lamp", "look": "hang", "x": -239.4, "z": 435.9, "mode": "wall", "dir": Vector2(0, 1), "h": 2.6},
+	{"id": "fm_house_lamp", "look": "hang", "x": -240.7, "z": 435.9, "mode": "wall", "dir": Vector2(0, 1), "h": 2.6},
 	{"id": "fm_green_post", "look": "post", "x": -218.4, "z": 418.1, "face": PI * 0.75},
-	{"id": "fm_cot_a_lamp", "look": "hang", "x": -207.6, "z": 421.3, "mode": "wall", "dir": Vector2(0, -1), "h": 2.4},
-	{"id": "fm_cot_b_lamp", "look": "hang", "x": -202.6, "z": 444.7, "mode": "wall", "dir": Vector2(0, 1), "h": 2.4},
+	{"id": "fm_cot_a_lamp", "look": "hang", "x": -208.8, "z": 421.3, "mode": "wall", "dir": Vector2(0, -1), "h": 2.4},
+	{"id": "fm_cot_b_lamp", "look": "hang", "x": -201.2, "z": 444.7, "mode": "wall", "dir": Vector2(0, 1), "h": 2.4},
 	# Lastlight: the road gate's brackets, the watch's lanterns at the shut gate, the inn, the tower door, the platform
 	{"id": "ll_gate_w_n", "look": "hang", "x": 446.65, "z": 77.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_gate_w_s", "look": "hang", "x": 446.65, "z": 84.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_east_n", "look": "post", "x": 509.85, "z": 70.45, "kept": true, "face": -PI * 0.5},
 	{"id": "ll_east_s", "look": "post", "x": 509.85, "z": 83.0, "kept": true, "face": -PI * 0.5},
-	{"id": "ll_inn_l", "look": "hang", "x": 483.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
-	{"id": "ll_inn_r", "look": "hang", "x": 490.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
+	{"id": "ll_inn_l", "look": "hang", "x": 483.5, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
+	{"id": "ll_inn_r", "look": "hang", "x": 492.25, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_tower_door", "look": "hang", "x": 504.25, "z": 61.05, "mode": "wall", "dir": Vector2(0, -1), "h": 3.0},
 	{"id": "ll_watch_cresset", "look": "cresset", "x": 493.05, "z": 85.05, "top": true, "kept": true, "face": 0.0},
-	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 78.9, "face": "road"},
+	{"id": "ll_stable_lamp", "look": "post", "x": 478.6, "z": 81.3, "face": "road"},
 ]
 
 

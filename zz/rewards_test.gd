@@ -1,8 +1,9 @@
 extends Node
 ## The reward rules (core/items/rewards.gd) without a world: a boss kill pays its trophy, ash and the
-## Thornwarden's attuned relic; an ordinary kill pays ash; a bell keeper's relic arrives attuned.
+## Thornwarden's attuned relic; an ordinary kill pays ash, more on deep ground and to an Ash-Gleaner; a bell keeper's relic arrives attuned.
 ##   HOME=<scratch> godot --headless --path . res://zz/rewards_test.tscn
 const Rewards := preload("res://core/items/rewards.gd")
+const UpgradeDB := preload("res://core/life/progression/upgrade_db.gd")
 var bad := 0
 
 
@@ -31,6 +32,17 @@ func _ready() -> void:
 	add_child(plain)
 	Events.enemy_killed.emit(plain)
 	check("kill: ash", Travel.count("grave_ash") == ash + ItemDB.ASH_PER_KILL)
+	plain.set_meta(&"enc_tier", Rewards.DEEP_PINCH)
+	ash = Travel.count("grave_ash")
+	Events.enemy_killed.emit(plain)
+	check("kill: a pinch more on deep ground", Travel.count("grave_ash") == ash + ItemDB.ASH_PER_KILL + 1)
+	plain.remove_meta(&"enc_tier")
+	UpgradeDB.live = {"pinch_every": 2.0}
+	ash = Travel.count("grave_ash")
+	Events.enemy_killed.emit(plain)
+	Events.enemy_killed.emit(plain)
+	check("kill: an Ash-Gleaner's every other kill leaves two", Travel.count("grave_ash") == ash + 2 * ItemDB.ASH_PER_KILL + 1)
+	UpgradeDB.live = {}
 	var boss := Node.new()
 	boss.set_meta(&"boss_id", "x")
 	add_child(boss)

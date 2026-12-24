@@ -43,7 +43,9 @@ static func db(cam: Camera3D, at: Vector3) -> float:
 	if hit.is_empty():
 		return 0.0
 	var hp: Vector3 = hit.position
-	if hp.distance_to(at) < 1.5 or hp.distance_to(from) < 1.5:
-		return 0.0                       # the emitter's own ground, or the camera's
+	if hp.distance_to(at) < 1.5:
+		return 0.0                       # the emitter's own ground
+	if hp.distance_to(from) < 1.5 and hp.y < from.y and (hit.normal as Vector3).y > 0.5:
+		return 0.0                       # the camera's own ground (a wall that near it still shuts out the next room)
 	_shut.append(at)
 	return loss

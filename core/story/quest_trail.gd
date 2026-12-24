@@ -23,6 +23,7 @@ extends Node
 ## Load by path: const QuestTrail := preload("res://core/story/quest_trail.gd")
 
 const TrailRoute := preload("res://core/story/trail_route.gd")
+const Kit := preload("res://core/story/encounter_kit.gd")
 const TextDirector := preload("res://ui/text_director.gd")
 const Hud := preload("res://ui/hud.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
@@ -215,8 +216,8 @@ func _build(here: Vector3, foot: Vector3) -> void:
 		var b: Vector3 = leg.b
 		var q := NavigationPathQueryParameters3D.new()
 		q.map = NavAssist.map
-		q.start_position = Vector3(a.x, RealmLayout.macro_height(a.x, a.z) if is_nan(a.y) else a.y, a.z)
-		q.target_position = Vector3(b.x, RealmLayout.macro_height(b.x, b.z) if is_nan(b.y) else b.y, b.z)
+		q.start_position = Vector3(a.x, RealmLayout.land_y(a.x, a.z) if is_nan(a.y) else a.y, a.z)
+		q.target_position = Vector3(b.x, RealmLayout.land_y(b.x, b.z) if is_nan(b.y) else b.y, b.z)
 		q.path_search_max_polygons = NavAssist.MAX_POLYS
 		var res := NavigationPathQueryResult3D.new()
 		_pending += 1
@@ -384,13 +385,13 @@ func _aim_straight(here: Vector3, foot: Vector3) -> void:
 	var q := Vector2(here.x, here.z) + d.normalized() * LOOK
 	_gi = STRAIGHT
 	left = -1.0
-	guide = Vector3(q.x, RealmLayout.macro_height(q.x, q.y) + HOVER, q.y)
+	guide = Vector3(q.x, Kit.ground_y(self, q.x, q.y) + HOVER, q.y)
 
 
 ## The surface under a route point: of the WORLD hits straight down, the walkable one nearest the height of the way
 ## (the mesh's own height there, else the wanderer's): terrain in the open, the deck of a bridge, the floor under a roof.
 func _seat(i: int, here: Vector3) -> float:
-	var k := RealmLayout.macro_height(_rp[i].x, _rp[i].y)
+	var k := RealmLayout.land_y(_rp[i].x, _rp[i].y)
 	var ref := _ry[i]
 	if is_nan(ref):
 		ref = here.y if absf(k - here.y) < 40.0 else k

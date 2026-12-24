@@ -36,6 +36,8 @@ const W2 := preload("res://core/world/props_w2/w2_models.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const UFWater := preload("res://core/world/realm/wonders/upward_falls/water.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const Camps := preload("res://core/world/realm/west_marches_camps.gd")
+const EastKit := preload("res://core/world/realm/east_works_kit.gd")        ## (its notice(): a board that carries a reading)
 
 const WATER := -0.9
 
@@ -54,7 +56,7 @@ const POIS := {
 	"weirford_bridge": {"at": Vector2(-306.0, 86.1), "title": "Weirford Bridge", "line": "the last bridge the Order did not burn", "region": "weirford", "r": 16.0},
 	"weirford_mill": {"at": Vector2(-312.0, 78.5), "title": "The Weir Mill", "line": "it ground the abbey's flour, and kept its head down", "region": "weirford", "r": 14.0},
 	"weirford_town": {"at": Vector2(-288.0, 86.5), "title": "Weirford", "line": "warm, and wary", "region": "weirford", "r": 26.0},
-	"sorrow_shrine": {"at": Vector2(-312.0, -76.5), "title": "The Drowned Shrine", "line": "the river came to see it, and stayed", "region": "sorrow", "r": 9.0, "wet": true},
+	"sorrow_shrine": {"at": Hier.SHRINE_C, "title": "The Drowned Shrine", "line": "the river came to see it, and stayed", "region": "sorrow", "r": 9.0, "wet": true},
 	"hierarch_statue": {"at": Hier.HEAD_C, "title": "The Fallen Hierarch", "line": "he was raised taller than the Stair", "region": "siege", "r": 34.0},
 	"hierarch_hand": {"at": Hier.HEAD_C + Vector2(-26.0, 46.0), "title": "The Hierarch's Hand", "line": "palm up, as if for a coin", "region": "siege", "r": 7.0},
 	"hierarch_plinth": {"at": Hier.PLINTH_C, "title": "The Empty Plinth", "line": "his feet are still on it", "region": "plinth", "r": 26.0},
@@ -70,24 +72,30 @@ const LOOT := {
 	"siege_camp": ["wood", {"grave_ash": 8, "grave_iron": 1}],
 }
 
-## The Marches camps' dressing: lean-to + cold ring + a bedroll or two (EnemySpawner.REALM_CAMPS holds the foes).
-const CAMPS := [Vector2(-348.0, -16.5), Vector2(-267.0, -91.5), Vector2(-280.5, -169.5), Vector2(-343.0, 225.5), Vector2(-360.0, 310.5),
-	Vector2(-324.0, 322.5), Vector2(-294.0, 325.5)]
-
 ## The Siege Lines' engines, drawn up round the fallen Hierarch (HEAD_C): the trebuchets stand behind the palisade
-## (xz, each aimed at the skull), the siege tower on the east flank with its ramp running down toward the skull.
+## (xz, each aimed at the skull), the siege tower on the east flank with its ramp running down toward the skull. The middle one's arm
+## has fallen across the fence, which is down there; the east one's reaches over its tips.
 ## (30 Nov, floor_water: the west one stood at (-333, 175.5), its 16 m pad's south-west corner 2 m off the Sorrow's centreline, and
 ## the pad, cut to its lowest corner, lay 1.3 m under the river: it moved 8 m in toward the skull, every corner 11 m or more off the
 ## river and inside the palisade's ring. siege_flags.gd SIEGE_PADS keeps its flags in step)
-const TREBS := [Vector2(-325.0, 178.5), Vector2(-299.0, 170.5), Vector2(-288.0, 173.5)]
+const TREBS := [Vector2(-325.0, 178.5), Vector2(-299.0, 170.5), Vector2(-291.0, 176.0)]
+const FALLEN := 1                        ## which of them has its arm down
 const TOWER_AT := Vector2(-275.0, 185.5)
 const RING_R := 43.0                     ## the inner earthwork's radius round the skull (RealmLayout.SIEGE_RINGS)
+const GATE_HALF := 3.65                  ## the palisade gate's half width: the fence starts at its posts
+const PANEL := 4.2                       ## a run of the fence
+const FENCE_ENDS := [-127.0, -48.0]      ## bearings (degrees, 0 east, 90 south): on the fallen block by the Sorrow's bank, and at the breach by the siege tower
+const GATE_WAY := [Vector2(-309.3, 154.5), Vector2(-309.4, 162.5), Vector2(-308.5, 171.0)]       ## in by the gate: kept clear
+const CAPTAIN_SPOTS := [Vector2(-313.0, 157.0), Vector2(-316.0, 157.0), Vector2(-310.0, 154.0), Vector2(-322.0, 154.0)]     ## Varr's haunts
+## Barrels and crates against a wall: the floor they may take, in the building's own frame (design metres).
+const CLUTTER := {"inn": Rect2(4.75, 1.5, 1.38, 2.6), "smithy": Rect2(-3.6, -2.6, 1.6, 2.5)}
 
 static var spots := {}                   ## id -> {at: Vector3, yaw, rect}
 static var built: Array[String] = []
 static var deck_rect := Rect2()          ## the bridge's walkable deck (xz) ...
 static var deck_y := 0.0                 ## ... and its top: the walking network floors it (people cross the Sorrow)
 static var arena: Node = null            ## the Speaking Crown's BossArena (tests)
+static var _pads := {}                   ## engine index (the tower: "tower") -> its ground as levelled (reserve)
 
 
 static func release() -> void:
@@ -146,17 +154,70 @@ static func reserve(root: Node) -> void:
 	WorldLanes.register_lane("r37w_weir", [Vector2(-313.0, 78.5), Vector2(-297.0, 78.5)], 3.0)
 	Flora.tree_clear.append([Vector2(-298.0, 86.5), 30.0])
 	Hier.reserve(space)
-	# the siege tower and the trebuchets: levelled pads
-	var tw := _bx(TOWER_AT, Vector2(7.5, 7.5))
-	var tlo := _lo(space, tw)
-	WorldLanes.register_site("r37w_tower", tw, tlo + 0.05, tlo)
-	for i in TREBS.size():
-		var tc := _bx(TREBS[i], Vector2(8.0, 8.0))
-		var tl := _lo(space, tc)
-		WorldLanes.register_site("r37w_treb_%d" % i, tc, tl + 0.05, tl)
+	# the west trebuchet on its own pad; the other two and the siege tower stand close together on one level (each cut to its own lowest
+	# corner, their pads lay at three heights through one another: square pits, an engine sunk against the next one's step)
+	var tc := _bx(TREBS[0], Vector2(8.0, 8.0))
+	_pads[0] = _lo(space, tc)
+	WorldLanes.register_site("r37w_treb_0", tc, float(_pads[0]) + 0.05, float(_pads[0]))
+	var yard := (_g(space, TREBS[1].x, TREBS[1].y) + _g(space, TREBS[2].x, TREBS[2].y)) * 0.5
+	for pad: Array in [[1, TREBS[1], 8.5, "r37w_treb_1"], [2, TREBS[2], 8.5, "r37w_treb_2"], ["tower", TOWER_AT, 8.0, "r37w_tower"]]:
+		_pads[pad[0]] = yard - 0.05
+		WorldLanes.register_terrace(pad[3], pad[1], pad[2], yard)
 	Flora.tree_clear.append([TOWER_AT, 14.0])
+	Flora.tree_clear.append([TREBS[0], 14.0])
 	Flora.tree_clear.append([TREBS[1], 28.0])
+	for c: Vector2 in Camps.CAMPS:                 # the camps: a hide shelter ran into a willow's trunk
+		Flora.tree_clear.append([c, 5.0])
+	# the palisade: no trunk in its line, no undergrowth through its logs; its west end and the block it runs onto claim their bank (a
+	# river crossing keeps off a site: waterworks.gd _site_near)
+	var runs := {-1: [], 1: []}
+	for pn: Array in _panels():
+		var at: Vector2 = pn[0]
+		Flora.tree_clear.append([at, 4.0])
+		(runs[-1 if at.x < Hier.HEAD_C.x else 1] as Array).append(at)
+	for side: int in runs:
+		WorldLanes.register_lane("r37w_palisade_%d" % side, runs[side], 0.6)
+	var west: Vector2 = (runs[-1] as Array).back()
+	WorldLanes.register_site("r37w_palisade_end", _bx(west + Vector2(-2.6, 0.8), Vector2(4.6, 3.4)), _g(space, west.x, west.y), 60.0)
+	WorldLanes.register_lane("r37w_siege_gate", GATE_WAY, 1.6)
 	print("REALM_POI r37 west reserved %s" % [spots.keys()])
+
+
+## The way trebuchet `i` lies: its arm throws toward the model's +X, aimed at the skull.
+static func _treb_yaw(i: int) -> float:
+	var to: Vector2 = Hier.HEAD_C - TREBS[i]
+	return atan2(-to.y, to.x) + 0.08 * float(i - 1)
+
+
+## Does trebuchet `i` stand on p (its sills and wheels, and the fallen one's arm)? The standing ones' arms pass over a fence.
+static func _engine_on(i: int, p: Vector2) -> bool:
+	var q: Vector2 = (p - TREBS[i]).rotated(_treb_yaw(i))
+	if q.x > -7.7 and q.x < 5.8 and absf(q.y) < 3.4:
+		return true
+	return i == FALLEN and q.x > -12.4 and q.x <= -7.7 and q.y > 1.0 and q.y < 4.2
+
+
+## The palisade's runs, outward from the gate on either side: [middle (xz), bearing (rad), number]. A run an engine stands on or a way
+## goes through is left out.
+static func _panels() -> Array:
+	var out: Array = []
+	var da := PANEL / RING_R
+	var n := 0
+	for side in 2:
+		var dir := -1.0 if side == 0 else 1.0
+		var a := -PI * 0.5 + dir * (asin(GATE_HALF / RING_R) + da * 0.5)
+		while (a - deg_to_rad(float(FENCE_ENDS[side]))) * dir <= 0.0:
+			var at: Vector2 = Hier.HEAD_C + Vector2(cos(a), sin(a)) * RING_R
+			var clear := true
+			for o: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				var p := at + Vector2(-sin(a), cos(a)) * PANEL * o
+				if RealmLayout.path_dist(p) < 0.5 or range(TREBS.size()).any(func(i: int) -> bool: return _engine_on(i, p)):
+					clear = false
+			if clear:
+				out.append([at, a, n])
+			n += 1
+			a += dir * da
+	return out
 
 
 static func _lo(space: PhysicsDirectSpaceState3D, rc: Rect2) -> float:
@@ -203,7 +264,8 @@ static func build(holder: Node3D) -> void:
 			"siege_trebs": _trebs(host, space)
 			"siege_tower": _tower(host, space)
 		built.append(id)
-	_camps(holder, space)
+	var camp_host := Camps.build(holder, space)
+	_chest(camp_host, "siege_camp", camp_host.get_meta("box"), 0.3)
 	print("REALM_POI r37 west built %s" % [built])
 
 
@@ -264,14 +326,11 @@ const FURNISH := {
 		["tavern_table", -3.6, 3.0, 0.0, 1.0, 0.8], ["bench", -3.6, 2.15, 0.0, 1.13, 0.0],
 		["tavern_table", 3.6, 3.1, 0.0, 1.0, 0.8], ["bench", 3.6, 2.25, 0.0, 1.13, 0.0],
 		["firewood", 5.4, -3.2, 0.3, 1.0, 0.0], ["crate", -5.6, 3.55, 0.2, 1.0, 0.68], ["sack", -5.6, 2.8, 0.9, 1.0, 0.0]],
-	"cot_a": [["tavern_table", -1.4, -0.4, 0.0, 0.75, 0.8], ["tavern_chair", -1.4, 0.35, 0.0, 1.0, 0.0], ["tavern_chair", -1.4, -1.15, PI, 1.0, 0.0],
-		["barrel", -2.4, -1.75, 0.0, 1.0, 0.85], ["sack", -1.75, -1.8, 0.5, 1.0, 0.0], ["crate", 2.4, 1.6, 0.3, 1.0, 0.68],
-		["firewood", 2.4, 0.4, PI * 0.5, 1.0, 0.0], ["bench", -2.55, 1.0, PI * 0.5, 1.0, 0.0]],
-	"cot_b": [["tavern_table", -1.3, -0.4, 0.0, 0.75, 0.8], ["tavern_chair", -1.3, 0.35, 0.0, 1.0, 0.0], ["tavern_chair", -1.3, -1.15, PI, 1.0, 0.0],
-		["barrel", -2.2, -1.75, 0.0, 1.0, 0.85], ["sack_open", -1.6, -1.8, 0.5, 1.0, 0.0], ["crate", 2.2, 1.6, 0.3, 1.0, 0.68],
-		["firewood", 2.2, 0.4, PI * 0.5, 1.0, 0.0], ["bench", -2.3, 1.0, PI * 0.5, 1.0, 0.0]],
-	"watch_hut": [["tavern_table", -1.1, -0.5, 0.0, 0.6, 0.8], ["tavern_chair", -1.1, 0.25, 0.0, 1.0, 0.0],
-		["barrel", -1.8, -1.3, 0.0, 1.0, 0.85], ["crate", -1.75, 1.2, 0.2, 1.0, 0.68], ["firewood", 1.5, 0.9, 0.2, 1.0, 0.0]],
+	"cot_a": [["barrel", -2.4, -1.75, 0.0, 1.0, 0.85], ["sack", -1.75, -1.8, 0.5, 1.0, 0.0], ["crate", 2.4, 1.6, 0.3, 1.0, 0.68],
+		["firewood", 2.4, 0.4, PI * 0.5, 1.0, 0.0]],
+	"cot_b": [["barrel", -2.2, -1.75, 0.0, 1.0, 0.85], ["sack_open", -1.6, -1.8, 0.5, 1.0, 0.0], ["crate", 2.2, 1.6, 0.3, 1.0, 0.68],
+		["firewood", 2.2, 0.4, PI * 0.5, 1.0, 0.0]],
+	"watch_hut": [["barrel", -1.8, -1.3, 0.0, 1.0, 0.85], ["crate", -1.75, 1.2, 0.2, 1.0, 0.68], ["firewood", 1.5, 0.9, 0.2, 1.0, 0.0]],
 }
 
 
@@ -306,12 +365,24 @@ static func _dress_room(host: Node3D, k: OssKit, id: String, at: Vector3, d: Dic
 	var taken: Array[Rect2] = []
 	for f: Array in FURNISH.get(id, []):
 		taken.append(RoomDresser.footprint(String(f[0]) + ".glb", float(f[1]), float(f[2]), float(f[3]), float(f[4])))
+	if CLUTTER.has(id):
+		taken.append(CLUTTER[id])
+	# the windows weirford_houses.py cuts in these walls: one in the middle of each end wall (4.5 m deep and over), one in
+	# the back wall (5 m wide and over), left of the hearth. Nothing is hung across them.
+	var mounted: Array[Rect2] = []
+	var hx := float(d.size.x) * 0.5 - t
+	var hz := float(d.size.y) * 0.5 - t
+	if float(d.size.y) >= 4.5:
+		mounted.append(Rect2(-hx - 0.1, -0.55, 0.4, 1.1))
+		mounted.append(Rect2(hx - 0.3, -0.55, 0.4, 1.1))
+	if float(d.size.x) >= 5.0:
+		mounted.append(Rect2(float(d.size.x) * 0.3 - 2.95, -hz - 0.1, 1.1, 0.4))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id + "_candles")
 	var b := Basis(Vector3.UP, float(d.yaw))
 	var lit := int(d.get("glow", 0)) > 0
 	RoomDresser.dress(host, {"id": id, "archetype": arch, "origin": at + b * Vector3(0.0, 0.66 * s, 0.0), "yaw": float(d.yaw),
-		"half": Vector2(float(d.size.x) * 0.5 - t, float(d.size.y) * 0.5 - t), "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
+		"half": Vector2(hx, hz), "mounted": mounted, "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
 		"door_w": float(d.get("door_w", 1.4)), "hearth_x": float(d.size.x) * 0.3 if lit else INF,
 		"taken": taken, "lit": lit,
 		"candles": func(p: Vector3) -> void: k.candle_cluster(p, 3, 0.16, rng)})
@@ -379,7 +450,7 @@ static func chimney(d: Dictionary) -> Vector3:
 static func _smoke(host: Node3D, id: String, at: Vector3, b: Basis, d: Dictionary, s: float) -> void:
 	if int(d.get("glow", 0)) <= 0:
 		return
-	var em := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 12, "life": 5.0, "speed": Vector2(0.3, 0.6), "size": 0.7 * s, "gravity": -0.12, "radius": 0.12 * s, "additive": false, "spread": 12.0})
+	var em := Vfx.emitter(Color(0.52, 0.52, 0.57, 0.5), {"count": 12, "life": 5.0, "speed": Vector2(0.55, 0.9), "size": 0.9 * s, "gravity": 0.12, "damping": 0.05, "radius": 0.12 * s, "additive": false, "spread": 12.0})
 	if em == null:
 		return
 	em.name = "ChimneySmoke"
@@ -409,19 +480,32 @@ static func _window_trails(host: Node3D, id: String, at: Vector3, yaw: float, d:
 	Interiors.shaft(host, "DoorTrail_%s" % id, door, b * Vector3(0.0, -0.32, 1.0), Color(1.0, 0.52, 0.2), 1.3 * s, 11.0, 32.0)
 
 
-## Barrels and crates in a corner (the square's own models at the town's prop scale; the colliders are the boxes they were).
-static func _clutter(k: OssKit, pm: PropModels, base: Vector3, yaw: float, rng: RandomNumberGenerator, n: int, spread: float) -> void:
+## `n` barrels and crates on a building's CLUTTER floor (the square's own models at the town's prop scale; the colliders are the boxes they
+## were), none in another or in the wall; one that finds no room is left out. `foot` is the building's, at its floor's height.
+static func _clutter(k: OssKit, pm: PropModels, id: String, foot: Vector3, rng: RandomNumberGenerator, n: int) -> void:
 	var pk := Pilot.prop()
-	var b := Basis(Vector3.UP, yaw)
+	var d := bld(id)
+	var b := Basis(Vector3.UP, float(d.yaw))
+	var ds := float(d.get("s", 1.0))
+	var room := Rect2((CLUTTER[id] as Rect2).position * ds, (CLUTTER[id] as Rect2).size * ds)
+	var put: Array = []                                      # [xz, reach]
 	for i in n:
-		var p := b * Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-spread, spread))
 		var s := rng.randf_range(0.5, 0.85) * pk
 		var barrel := rng.randf() < 0.5
-		var rb := Basis(Vector3.UP, rng.randf() * TAU)
-		var file := "barrel.glb" if barrel else "crate.glb"
-		var tall := s if barrel else s * 0.9
-		pm.add(file, Transform3D(rb.scaled(Vector3.ONE * (tall / PropModels.size_of(file).y)), base + p))
-		k.collider(base + p + Vector3(0, tall * 0.5, 0), Vector3(s * 0.8, s, s * 0.8) if barrel else Vector3(s, tall, s), rb)
+		var turn := rng.randf() * TAU
+		var r := s * (0.4 if barrel else 0.63)              # a crate reaches to its corners
+		for _try in 24:
+			var q := Vector2(rng.randf_range(room.position.x + r, room.end.x - r), rng.randf_range(room.position.y + r, room.end.y - r))
+			if put.any(func(o: Array) -> bool: return (o[0] as Vector2).distance_to(q) < float(o[1]) + r):
+				continue
+			put.append([q, r])
+			var at := foot + b * Vector3(q.x, 0.0, q.y)
+			var rb := Basis(Vector3.UP, turn)
+			var file := "barrel.glb" if barrel else "crate.glb"
+			var tall := s if barrel else s * 0.9
+			pm.add(file, Transform3D(rb.scaled(Vector3.ONE * (tall / PropModels.size_of(file).y)), at))
+			k.collider(at + Vector3(0, tall * 0.5, 0), Vector3(s * 0.8, s, s * 0.8) if barrel else Vector3(s, tall, s), rb)
+			break
 
 
 # --- Weirford -------------------------------------------------------------------------------------
@@ -444,12 +528,14 @@ static func _bridge(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	_lore(host, "r37w_bridge", lp, lp)
 
 
-## The deck stands half a metre over the west bank: a stone approach ramp from its end down to the ground
+## Where the deck stands over the west bank: a stone approach ramp from its end down to the ground
 ## (a tilted slab, its far end buried), so the Watch's road does not drop off the bridge.
 static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, bk := Vector3.ONE) -> void:
 	var xa := Pilot.BRIDGE_C.x - 13.8 * bk.x
 	var xb := xa - 4.6 * bk.x
 	var yb := _g(space, xb, Pilot.BRIDGE_C.y)
+	if y - minf(yb, _g(space, (xa + xb) * 0.5, Pilot.BRIDGE_C.y)) < 0.15:
+		return                              # the bank meets the deck: a slab laid level in the road only showed through it in patches
 	var dir := Vector2(xb - xa, yb - y)
 	var len := dir.length()
 	var ang := atan2(dir.y, dir.x)
@@ -465,7 +551,7 @@ static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, 
 
 ## The wheel's water (1 Dec, Luke: "it's not even in the water"). r37_mill.glb (tools/blender/r37_west.py asset_mill) has the race:
 ## the wheel turns along the mill's east wall (its plane x -8.75, axle z 3.75, rim 3.37: the foot at 0.38), the race's floor top 0.2,
-## the tail turning east at y -4 .. -5.4 to its lip at x -4.6, the flume's floor at z 7.32 from the pond to y 0.5. Here, in that
+## the tail turning east at y -2.6 .. -4 to its lip at x -4.6 (short of the bridge, whose parapet starts at y -4.6), the flume's floor at z 7.32 from the pond to y 0.5. Here, in that
 ## model frame (Blender x, y, z; `mp` the mill's old frame -> world): the race's water at z 0.65 (the buckets 0.27 in it), the river's
 ## own surface (flow map and region tint, a boil where the buckets come up), the flume's water and the sheet it pours onto the wheel,
 ## the tail's spill to the river (the fall's sheet and foam), spray where the buckets leave the water, and the wheel's collider.
@@ -476,8 +562,8 @@ static func _mill_race(host: Node3D, space: PhysicsDirectSpaceState3D, root: Nod
 	preload("res://core/world/realm/water_tint.gd").apply(wm)
 	preload("res://core/world/realm/water_flow.gd").apply(wm)
 	var sheets: Array = [                                            # [points, width] (UFWater.strip: flat, across its run)
-		[[at.call(-8.725, 3.9, 0.65), at.call(-8.725, -5.4, 0.65)], 2.55 * ms],           # the race, the wall to the outer wall
-		[[at.call(-7.45, -4.7, 0.65), at.call(-4.6, -4.7, 0.65)], 1.4 * ms],              # the tail, east to its lip
+		[[at.call(-8.725, 3.9, 0.65), at.call(-8.725, -4.0, 0.65)], 2.55 * ms],           # the race, the wall to the outer wall
+		[[at.call(-7.45, -3.3, 0.65), at.call(-4.6, -3.3, 0.65)], 1.4 * ms],              # the tail, east to its lip
 		[[at.call(-8.55, 10.3, 7.44), at.call(-8.55, 0.55, 7.44)], 0.72 * ms]]            # the flume
 	for sh: Array in sheets:
 		var mi := MeshInstance3D.new()
@@ -487,17 +573,17 @@ static func _mill_race(host: Node3D, space: PhysicsDirectSpaceState3D, root: Nod
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(mi)
 	# the falls: the flume onto the wheel's near side (a short tongue), the tail's lip down to the river where it is water
-	var lip: Vector3 = at.call(-4.6, -4.7, 0.65)
-	var land := lip + Vector3(1.2, 0.0, 0.0)
-	for k in 24:                                                     # east until the river's surface (at most 6 m)
-		var q := lip + Vector3(0.6 + 0.25 * float(k), 0.0, 0.0)
+	var lip: Vector3 = at.call(-4.6, -3.3, 0.65)
+	var land := lip + Vector3(1.2, 0.0, 0.7)
+	for k in 24:                                                     # east, and a little down the stream (below the weir), until the river's surface (at most 6 m)
+		var q := lip + Vector3(0.6 + 0.25 * float(k), 0.0, 0.7)
 		if RealmLand.in_water(q.x, q.z):
 			land = Vector3(q.x, RealmLand.water_y_at(q.x, q.z), q.z)
 			break
 		land = Vector3(q.x, RealmLayout.ground(space, q.x, q.z), q.z)
 	var spill: Array = []
 	for t: float in [0.0, 0.2, 0.45, 0.72, 1.0]:
-		spill.append(Vector3(lerpf(lip.x, land.x, t), lerpf(lip.y, land.y, t * t), lip.z))
+		spill.append(Vector3(lerpf(lip.x, land.x, t), lerpf(lip.y, land.y, t * t), lerpf(lip.z, land.z, t)))
 	var tongue: Array = [at.call(-8.55, 0.5, 7.44), at.call(-8.55, 0.62, 7.3), at.call(-8.55, 0.85, 7.02)]
 	for f: Array in [[spill, 1.4 * ms, "MillSpill"], [tongue, 0.6 * ms, "MillPour"]]:
 		var fi := MeshInstance3D.new()
@@ -595,8 +681,10 @@ static func _mill(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		LightPolicy.apply_fade(l)
 		LightPolicy.apply_illumination(l)
 		Interiors.Flicker.auto(l)                     # a flame behind glass
-	_chest(host, "weirford_loft", mp.call(Vector3(-224.5, y + 3.6, 56.0)), 0.4)
-	var lq: Vector3 = mp.call(Vector3(-217.0, y, 63.0)) + Vector3(0.0, 1.0, 0.0)
+	# the loft's box, let down on the hoist and left by the door (the mill is solid: up in the loft nobody could reach it)
+	var bx: Vector3 = mp.call(Vector3(-224.0, y, 61.95))
+	_chest(host, "weirford_loft", Vector3(bx.x, _g(space, bx.x, bx.z), bx.z), 0.0)
+	var lq: Vector3 = mp.call(Vector3(-220.3, y, 62.15)) + Vector3(0.0, 1.0, 0.0)          # on the wall by the door
 	_lore(host, "r37w_mill", lq, lq)
 
 
@@ -619,8 +707,8 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var pm := PropModels.new()
 	var si: float = sc.inn
 	var pf := Pilot.prop()
-	pm.add("inn_sign.glb", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * pf), inn + Vector3(-2.7, 3.3, 4.52) * si))       # the Grey Heron's sign, on a bracket off the wall
-	_clutter(k, pm, inn + Vector3(5.6 * si, fl.inn, 3.6 * si), 0.0, rng, 6, 1.1)
+	load("res://core/world/realm/inn_sign.gd").hang(host, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * pf), inn + Vector3(-2.7, 3.3, 4.52) * si))       # the Grey Heron's sign, on a bracket off the wall
+	_clutter(k, pm, "inn", inn + Vector3(0.0, fl.inn, 0.0), rng, 6)
 	var sm: Vector3 = ats.smithy
 	var ss: float = sc.smithy
 	var an := sm + Vector3(0.6 * ss, fl.smithy, -1.2 * ss)                # the anvil's foot, on the floor
@@ -635,16 +723,26 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	k.collider(fg + Vector3(0, 0.17, 0) * pf, Vector3(1.4, 1.66, 1.1) * pf)
 	k.at(fg, pf, false)
 	k.box("coals", fg + Vector3(0, 0.955, 0), Vector3(0.8, 0.04, 0.6), Basis.IDENTITY, false, 1.0)   # coals
-	_clutter(k, pm, sm + Vector3(3.2 * ss, fl.smithy, 1.5 * ss), PI, rng, 4, 0.7)
+	_clutter(k, pm, "smithy", sm + Vector3(0.0, fl.smithy, 0.0), rng, 4)
 	var st: Vector3 = ats.stables
 	var sst: float = sc.stables
 	k.at(st, sst)
 	var stb := Basis(Vector3.UP, float(bld("stables").yaw))
+	var sfl: float = float(fl.stables) / sst                 # the floor, in the building's own measure
+	# the stall partitions, on the floor: three boards between a post at the wall and one at the stall's mouth
 	for i in 3:
-		k.box("wood", st + stb * Vector3(-3.6 + 3.6 * float(i), 0.9, -0.2), Vector3(0.18, 1.8, 3.2), stb, true, 0.75)   # stall partitions
-	var hay := st + stb * Vector3(0.0, fl.stables, 3.1 * sst)
-	k.at(hay, Pilot.prop(), false)
-	k.box("wood", hay + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 2.2), stb * Basis(Vector3.UP, -PI * 0.5), true, 0.8)          # a hay bale stack by the open side
+		var px := -3.6 + 3.6 * float(i)
+		k.collider(st + stb * (Vector3(px, sfl + 0.8, -1.25) * sst), Vector3(0.18, 1.6, 3.8) * sst, stb)
+		for bh: float in [0.35, 0.82, 1.29]:
+			k.box("wood", st + stb * Vector3(px, sfl + bh, -1.25), Vector3(0.09, 0.4, 3.74), stb, false, 0.75)
+		for pz: float in [-3.05, 0.62]:
+			k.box("wood", st + stb * Vector3(px, sfl + 0.9, pz), Vector3(0.2, 1.8, 0.2), stb, false, 0.65)
+	# hay in the end stall's mouth, out of the way in: two bales and one across them
+	for hb: Array in [[Vector3(4.95, sfl, 2.55), 0.05], [Vector3(4.95, sfl, 1.9), -0.04], [Vector3(4.9, sfl + 0.68 * pf / sst, 2.25), 0.25]]:
+		var hp := st + stb * ((hb[0] as Vector3) * sst)
+		var hr := stb * Basis(Vector3.UP, float(hb[1]))
+		pm.add("site_hay_a.glb", Transform3D(hr.scaled(Vector3.ONE * pf), hp))
+		k.collider(hp + Vector3.UP * (0.34 * pf), Vector3(1.0, 0.68, 0.62) * pf, hr)
 	# the square: a covered well, a stall, benches, a notice post (the scale pilot's square is wider: Pilot.xz)
 	var sq := Vector3(-294.0, _g(space, -290.0, 94.5), 94.5)        # (24 Nov, the spread: Weirford's square, rigid with the town)
 	var wq := Pilot.xz(Vector2(-289.0, 98.5))
@@ -678,11 +776,12 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var l_inn := inn + Vector3(-5.5 * si, 1.1, 5.3 * si)
 	_lore(host, "r37w_inn", l_inn, l_inn)
 	var nq := Pilot.xz(Vector2(sq.x - 5.5, sq.z - 5.0))
-	var l_not := Vector3(nq.x, (sq.y if not Pilot.on() else _g(space, nq.x, nq.y)) + 1.1, nq.y)
-	_lore(host, "r37w_notice", l_not, l_not)
-	var l_sm := sm + Vector3(-4.4 * ss, 1.1, 3.4 * ss)
+	var tof := (Pilot.xz(Vector2(-291.0, 91.5)) - nq).normalized()                 # its papers to the square's fire
+	var nb0 := EastKit.notice(host, Vector3(nq.x, sq.y if not Pilot.on() else _g(space, nq.x, nq.y), nq.y), atan2(tof.x, tof.y))
+	_lore(host, "r37w_notice", nb0[0], nb0[1])
+	var l_sm := sm + Basis(Vector3.UP, float(sd.yaw)) * Vector3(-3.4 * ss, 1.1, 3.4 * ss)       # by the forge's open front
 	_lore(host, "r37w_smith", l_sm, l_sm)
-	host.set_meta("route", [inn + Vector3(0.0, 0.0, 5.0 * si + (1.2 if Pilot.on() else 0.0))])
+	host.set_meta("route", [inn + Vector3(0.0, 0.42, 5.0 * si + (1.2 if Pilot.on() else 0.0))])
 	host.set_meta("walk", [true])
 	host.set_meta("approach", Vector3(inn.x, _g(space, inn.x, inn.z + 8.0 * si), inn.z + 8.0 * si))     # the street in front of the inn
 
@@ -690,7 +789,7 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 # --- the Sorrow's Banks ---------------------------------------------------------------------------------
 
 static func _shrine(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var at := Vector3(-311.5, _g(space, -311.5, -65.5), -65.5)      # (the spread: in the river's reach that moved with the Upward Falls)
+	var at := Vector3(Hier.SHRINE_C.x, _g(space, Hier.SHRINE_C.x, Hier.SHRINE_C.y), Hier.SHRINE_C.y)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 37002
 	var k := _kit()
@@ -736,13 +835,20 @@ static func _shrine(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	pm.commit(sb, "Drowned", true, true)
 	FarDetail.register(sb, FarDetail.hull(AABB(Vector3(at.x - 3.6, top - 0.5, at.z - 3.6), Vector3(7.2, 5.0, 7.2)), 0.0, Color(0.16, 0.15, 0.14)), Transform3D.IDENTITY, 110.0)
 	var kf := _kit()                     # their own kit: the shrine's, committed a second time here, drew and collided twice
-	# fords: pairs of marker posts with a rope hook, on weir_track where it crosses and at two more banks
-	for fp: Vector2 in [Vector2(-294.0, -115.5), Vector2(-285.0, -49.5), Vector2(-309.0, 13.5)]:
+	# fords: pairs of marker posts with a rope hook, one at the water's edge on either bank (by weir_track's fire, and at two more reaches).
+	# The edges are found from the river as it runs: set by hand, the pairs stood on dry hillsides once it was re-routed
+	for fz: float in [-115.5, -49.5, 13.5]:
+		var mid := -320.0
+		for ix in 81:                                       # the river's middle at this z
+			var x := -345.0 + float(ix)
+			mid = x if RealmLayout.river_near(x, fz).x < RealmLayout.river_near(mid, fz).x else mid
 		for sx: float in [-1.0, 1.0]:
-			var gx := fp.x + sx * 5.2
-			var gy := _g(space, gx, fp.y)
-			kf.box("wood", Vector3(gx, gy + 1.1, fp.y), Vector3(0.16, 2.4, 0.16), Basis.IDENTITY, false, 0.7)
-			kf.box("iron", Vector3(gx, gy + 2.2, fp.y), Vector3(0.3, 0.05, 0.05), Basis.IDENTITY, false, 0.7)
+			var gx := mid + sx * 3.0
+			while absf(gx - mid) < 18.0 and _g(space, gx, fz) < RealmLayout.river_level(fz) - 0.15:
+				gx += sx * 0.5
+			var gy := _g(space, gx, fz)
+			kf.box("wood", Vector3(gx, gy + 1.1, fz), Vector3(0.16, 2.4, 0.16), Basis.IDENTITY, false, 0.7)
+			kf.box("iron", Vector3(gx, gy + 2.2, fz), Vector3(0.3, 0.05, 0.05), Basis.IDENTITY, false, 0.7)
 	kf.commit(host, "FordPosts")
 	_chest(host, "sorrow_shrine", base + Vector3(1.6, 0.0, 0.4), 0.0)                 # on the plinth's paving, beside the altar
 	_lore(host, "r37w_shrine", base + Vector3(-2.2, 1.2, 3.4), base + Vector3(-2.2, 1.2, 3.4))
@@ -766,50 +872,50 @@ static func _siege_line(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	Kit.place(line, "r37_palisade.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(gate_at.x, gy, gate_at.y)), {"pick": "PalGate", "shift": Vector3(26.0, 0.0, 0.0)})
 	var variants := ["PalA", "PalA", "PalB", "PalA", "PalC", "PalB", "PalA", "PalA"]
 	var shifts := {"PalA": 0.0, "PalB": 8.0, "PalC": 16.0}
-	var da := rad_to_deg(4.2 / RING_R)
-	var i := 0
-	# two arcs of bearings (degrees, 0 = east, 90 = south): the north-west run to the gate and the north-east run to the
-	# breach where the east flank is open (the March Wall's foot closes the ring beyond it)
-	for arc: Array in [[-136.0, -97.0], [-83.0, -48.0]]:
-		var a := float(arc[0])
-		while a <= float(arc[1]):
-			var ar := deg_to_rad(a)
-			var x := hc.x + cos(ar) * RING_R
-			var z := hc.y + sin(ar) * RING_R
-			var gg := _g(space, x, z)
-			var v: String = variants[i % variants.size()]
-			var yaw := atan2(-cos(ar), -sin(ar)) + rng.randf_range(-0.06, 0.06)
-			Kit.place(line, "r37_palisade.glb", Transform3D(Basis(Vector3.UP, yaw), Vector3(x, gg - 0.05, z)), {"pick": v, "shift": Vector3(float(shifts[v]), 0.0, 0.0), "range_end": 260.0})
-			a += da
-			i += 1
+	for pn: Array in _panels():
+		var at: Vector2 = pn[0]
+		var ar: float = pn[1]
+		var along := Vector2(-sin(ar), cos(ar)) * PANEL * 0.5
+		# on the ground at its middle, never so high over its lower end that the logs (set 1.5 m deep) hang clear there
+		var y := minf(_g(space, at.x, at.y), minf(_g(space, at.x + along.x, at.y + along.y), _g(space, at.x - along.x, at.y - along.y)) + 1.2)
+		var v: String = variants[int(pn[2]) % variants.size()]
+		var yaw := atan2(-cos(ar), -sin(ar)) + rng.randf_range(-0.04, 0.04)
+		Kit.place(line, "r37_palisade.glb", Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, y - 0.05, at.y)), {"pick": v, "shift": Vector3(float(shifts[v]), 0.0, 0.0), "range_end": 260.0})
+	# the order of the day on a board beside the gate, and the stakes before it, off the ways, the board and where Captain Varr stands
+	var board := gate_at + Vector2(-5.2, -1.7)
+	var nb1 := EastKit.notice(host, Vector3(board.x, _g(space, board.x, board.y), board.y), 2.7)
+	_lore(host, "r37w_siege_line", nb1[0], nb1[1])
 	var k := _kit()
 	for j in 14:
-		var p := Vector2(gate_at.x + rng.randf_range(-14.0, 14.0), gate_at.y - rng.randf_range(3.0, 11.0))
+		var p := Vector2.INF
+		for _try in 8:
+			p = Vector2(gate_at.x + rng.randf_range(-14.0, 14.0), gate_at.y - rng.randf_range(3.0, 11.0))
+			if RealmLayout.path_dist(p) >= 1.0 and p.distance_to(board) > 2.2 and CAPTAIN_SPOTS.all(func(c: Vector2) -> bool: return p.distance_to(c) > 1.6) and Geometry2D.get_closest_point_to_segment(p, GATE_WAY[0], GATE_WAY[1]).distance_to(p) > 2.4:
+				break
+			p = Vector2.INF
+		if p == Vector2.INF:
+			continue
 		var pg := _g(space, p.x, p.y)
 		k.box("wood", Vector3(p.x, pg + 0.42, p.y), Vector3(0.14, 1.4, 0.14), Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.3, 0.6)), false, 0.7)
 	k.commit(host, "Stakes")
-	_lore(host, "r37w_siege_line", Vector3(gate_at.x + 5.0, gy + 1.1, gate_at.y - 3.0), Vector3(gate_at.x + 5.0, gy + 1.1, gate_at.y - 3.0))
 
 
 static func _trebs(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for i in TREBS.size():
 		var at: Vector2 = TREBS[i]
-		var gy := _lo(space, _bx(at, Vector2(8.0, 8.0)))
-		var fallen := i == 1
-		# the arm throws toward the model's +X: aimed at the skull
-		var to := Hier.HEAD_C - at
-		var tr := Kit.place(host, "r37_trebuchet.glb", Transform3D(Basis(Vector3.UP, atan2(-to.y, to.x) + 0.08 * float(i - 1)), Vector3(at.x, gy + 0.05, at.y)),
-			{"pick": "TrebB" if fallen else "TrebA", "shift": Vector3(30.0 if fallen else 0.0, 0.0, 0.0)})
+		var tr := Kit.place(host, "r37_trebuchet.glb", Transform3D(Basis(Vector3.UP, _treb_yaw(i)), Vector3(at.x, float(_pads.get(i, _g(space, at.x, at.y))) + 0.05, at.y)),
+			{"pick": "TrebB" if i == FALLEN else "TrebA", "shift": Vector3(30.0 if i == FALLEN else 0.0, 0.0, 0.0)})
 		if tr:
 			FarDetail.register(tr, FarDetail.hull(AABB(Vector3(-12.0, 0.0, -4.0), Vector3(19.0, 12.0, 8.0)), 0.3, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0)
-	var lp := Vector3(-300.0, _g(space, -300.0, 129.5) + 1.1, 129.5)  # (the spread: rigid with Weirford)
-	_lore(host, "r37w_trebs", lp, lp)
+	# the engine-master's tally on a board between the first two, by the way in from the gate
+	# (3 m clear of the gate's west lantern, lamp_places.gd sg_gate_w: at 2 m the lantern was left out, and Wren's Gran's task asks for it lit)
+	var lp: Vector2 = TREBS[0] + Vector2(6.0, -6.5)
+	var nb2 := EastKit.notice(host, Vector3(lp.x, _g(space, lp.x, lp.y), lp.y), PI * 0.5)
+	_lore(host, "r37w_trebs", nb2[0], nb2[1])
 
 
 static func _tower(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var rc := _bx(TOWER_AT, Vector2(7.5, 7.5))
-	var gy := _lo(space, rc)
-	var at := Vector3(TOWER_AT.x, gy - 0.1, TOWER_AT.y)
+	var at := Vector3(TOWER_AT.x, float(_pads.get("tower", _g(space, TOWER_AT.x, TOWER_AT.y))) - 0.1, TOWER_AT.y)
 	# the open face (model -Z) looks along the ramp, toward the skull's brow
 	var to := (Hier.HEAD_C + Vector2(-6.0, -4.0)) - TOWER_AT
 	var face := to.normalized()
@@ -836,42 +942,7 @@ static func _tower(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	sk.commit(host, "TowerFootSteps")
 	# its top: the platform (z 14.4 in the model) is 14.4 m over the wheels' foot
 	_chest(host, "siege_tower_top", at + Vector3(0.0, 14.6, 0.0), yaw)
-	host.set_meta("route", [at + out * 13.0 + Vector3(0.0, 0.2, 0.0), at + Vector3(0.0, 14.5, 0.0)])
+	host.set_meta("route", [at + out * 13.0 + Vector3(0.0, 1.25, 0.0), at + out * 1.2 + Vector3(0.0, 14.35, 0.0)])
 	host.set_meta("walk", [true, true])
 	host.set_meta("approach", at + out * 13.0)
 	_lore(host, "r37w_tower", at + fb * Vector3(-3.4, 1.0, -6.0), at + fb * Vector3(-3.4, 1.0, -6.0))
-
-
-# --- camps' dressing ---------------------------------------------------------------------------------------
-
-static func _camps(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var host := Node3D.new()
-	host.name = "R37WestCamps"
-	host.set_meta("site", "r37w_camps")
-	holder.add_child(host)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 37004
-	var k := _kit()
-	for c: Vector2 in CAMPS:
-		var gy := _g(space, c.x, c.y)
-		var yaw := rng.randf() * TAU
-		var b := Basis(Vector3.UP, yaw)
-		var base := Vector3(c.x, gy, c.y)
-		# a lean-to: two poles and a slanted hide that runs from their tops down to the ground, a cold ring of stones, a bedroll, a pack
-		# (each piece on the ground at its own spot: a slope showed a gap under the poles, the ring and the hide)
-		var top_y := gy + 1.8
-		for sx: float in [-1.4, 1.4]:
-			var pp := base + b * Vector3(sx, 0.0, 2.6)
-			var pg := _g(space, pp.x, pp.z)
-			k.box("wood", Vector3(pp.x, (pg - 0.3 + top_y) * 0.5, pp.z), Vector3(0.1, top_y - pg + 0.3, 0.1), b, false, 0.7)
-		k.box("plaster", base + b * Vector3(0, 0.8, 3.35), Vector3(3.2, 0.06, 2.3), b * Basis(Vector3.RIGHT, 0.85), false, 0.55)
-		for i in 8:
-			var a := TAU * float(i) / 8.0
-			var sp := base + Vector3(cos(a) * 0.6, 0.0, sin(a) * 0.6)
-			k.box("ruin", Vector3(sp.x, _g(space, sp.x, sp.z) + 0.07, sp.z), Vector3(0.3, 0.3, 0.3), Basis(Vector3.UP, a), false, 0.7)
-		var bp := base + b * Vector3(0.6, 0.0, 1.9)
-		k.box("wax", Vector3(bp.x, _g(space, bp.x, bp.z) + 0.05, bp.z), Vector3(0.7, 0.14, 1.9), b * Basis(Vector3.UP, 0.1), false, 0.7)
-		var kp := base + b * Vector3(-0.9, 0.0, 1.7)
-		k.box("wood", Vector3(kp.x, _g(space, kp.x, kp.z) + 0.15, kp.z), Vector3(0.5, 0.4, 0.4), b, false, 0.7)
-	k.commit(host, "CampDressing")
-	_chest(host, "siege_camp", Vector3(CAMPS[3].x + 2.0, _g(space, CAMPS[3].x + 2.0, CAMPS[3].y + 1.0), CAMPS[3].y + 1.0), 0.3)

@@ -4,13 +4,14 @@ extends RefCounted
 ## walls, then the floor's small things, then the story and the light. The dresser (room_dresser.gd) lays them out by rule.
 ##
 ## An item: k (a logical prop, room_props.gd), rule, n (count or [min, max]), p (chance each), and the rule's own keys:
-##   wall    against a wall: wall "back" | "left" | "right" | "front" | "any", at (0..1 along it), x_hearth (metres off the hearth's x)
+##   wall    against a wall: wall "back" | "left" | "right" | "front" | "any", at (0..1 along it, or a list tried in turn), x_hearth
+##           (metres off the hearth's x, to either side), out (metres off the wall), apron (it may stand on the hearth's clear floor), yaw (added)
 ##   corner  tucked in a corner: corner "bl" | "br" | "fl" | "fr" | "any" (b back, f front, l left, r right)
 ##   centre  in the room's middle: at (Vector2 of the half extents), yaw
 ##   around  at a table's sides: around "<tag>" (the last placed item with that tag)
 ##   on      standing on a surface: on "<tag>"
 ##   scatter anywhere clear on the floor
-## tag names an item for others to refer to. A mounted prop (lamp, hanging, shelf) uses `wall` and never takes floor.
+## tag names an item for others to refer to. must: the room is about it (a warning is logged when no place is found). A mounted prop (lamp, hanging, shelf) uses `wall` and never takes floor.
 ## Palettes: cloth (jewel tones that multiply the pale cloth models), paint (painted timber), paint_p (chance a painted piece is
 ## painted), wear (0 kept, 1 ruined: darker, greyer), lit (the room has people: lamps burn).
 ## Everything is dark in value and high in saturation (basis.md "Colour and meaning").
@@ -36,7 +37,7 @@ const ARCH := {
 		"cloth": [CRIMSON, SAFFRON, INDIGO, EMERALD], "paint": [P_RED, P_BLUE, P_OCHRE], "paint_p": 0.35, "wear": 0.1, "lit": true,
 		"items": [
 			{"k": "chandelier", "rule": "centre", "at": Vector2(0.0, 0.1), "tag": "chandelier", "n": 1},
-			{"k": "lectern", "rule": "wall", "wall": "back", "at": 0.12, "tag": "ledger", "p": 0.9},
+			{"k": "lectern", "rule": "wall", "wall": "back", "at": [0.52, 0.48, 0.56, 0.12], "tag": "ledger", "p": 0.9},      # between the bar and the fire
 			{"k": "bed", "rule": "wall", "wall": "right", "n": [1, 2], "tag": "bed"},
 			{"k": "chest", "rule": "wall", "wall": "right", "n": 1},
 			{"k": "hanging", "rule": "wall", "wall": "left", "n": [1, 2]},
@@ -46,9 +47,9 @@ const ARCH := {
 			{"k": "barrel", "rule": "corner", "corner": "fl", "n": 1},
 			{"k": "crate", "rule": "corner", "corner": "fr", "n": 1, "tag": "crate"},
 			{"k": "sack_open", "rule": "scatter", "n": 1},
-			{"k": "firewood", "rule": "wall", "wall": "back", "x_hearth": 1.9, "n": 1},
+			{"k": "firewood", "rule": "wall", "wall": "back", "x_hearth": 2.2, "n": 1},
 			{"k": "chair_tipped", "rule": "scatter", "n": 1, "p": 0.6},
-			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.0, "n": 1},
+			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.8, "out": 0.85, "apron": true, "n": 1},
 			{"k": "crocks", "rule": "wall", "wall": "left", "n": 1},
 			{"k": "rug", "rule": "centre", "at": Vector2(0.0, 0.0), "n": 1},
 		],
@@ -57,38 +58,41 @@ const ARCH := {
 	"farmer": {
 		"cloth": [SAFFRON, INDIGO, RUST, EMERALD], "paint": [P_BLUE, P_OCHRE], "paint_p": 0.4, "wear": 0.2, "lit": true,
 		"items": [
-			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.0, "n": 1},
-			{"k": "bed", "rule": "wall", "wall": "left", "n": 1, "tag": "bed"},
-			{"k": "cradle", "rule": "wall", "wall": "left", "n": 1, "p": 0.8},
-			{"k": "bed", "rule": "wall", "wall": "right", "n": 1, "p": 0.7},
+			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.8, "out": 0.85, "apron": true, "n": 1},
+			{"k": "bed", "rule": "wall", "wall": "left", "yaw": PI * 0.5, "at": [1.0, 0.95, 0.9], "n": 1, "tag": "parents", "must": true},
+			{"k": "table_small", "rule": "centre", "at": Vector2(-0.22, -0.62), "tag": "table", "n": 1, "must": true},      # under the back window
+			{"k": "chair", "rule": "around", "around": "table", "n": 2},
+			{"k": "bed", "rule": "wall", "wall": "right", "yaw": PI * 0.5, "at": 1.0, "n": 1, "p": 0.8, "tag": "bed"},
 			{"k": "toy", "rule": "on", "on": "bed", "p": 0.9},
-			{"k": "shelf", "rule": "wall", "wall": "back", "x_hearth": -2.2, "n": 1},
-			{"k": "crocks", "rule": "wall", "wall": "back", "x_hearth": -2.2, "n": 1},
+			{"k": "cradle", "rule": "wall", "wall": "left", "yaw": PI * 0.5, "n": 1, "p": 0.8},
+			{"k": "sack", "rule": "corner", "corner": "any", "n": [2, 3]},
+			{"k": "firewood", "rule": "wall", "wall": "any", "n": 1},
+			{"k": "tub", "rule": "wall", "wall": "any", "n": 1, "p": 0.6},
+			{"k": "sack_open", "rule": "corner", "corner": "any", "n": 1, "p": 0.6},
+			{"k": "crocks", "rule": "on", "on": "table", "n": 1},
+			{"k": "shelf", "rule": "wall", "wall": "back", "n": 1},
+			{"k": "lamp", "rule": "wall", "wall": "left", "n": 1},
 			{"k": "herbs", "rule": "wall", "wall": "left", "n": 1},
 			{"k": "hanging", "rule": "wall", "wall": "right", "n": 1, "p": 0.7},
-			{"k": "sack", "rule": "corner", "corner": "bl", "n": [2, 3]},
-			{"k": "sack_open", "rule": "corner", "corner": "fl", "n": 1, "p": 0.6},
-			{"k": "tub", "rule": "corner", "corner": "br", "n": 1, "p": 0.6},
 			{"k": "rug", "rule": "centre", "at": Vector2(0.0, 0.1), "n": 1},
-			{"k": "lamp", "rule": "wall", "wall": "left", "n": 1},
 		],
 	},
 	## a widow's: two of everything, one of each kept as it was. The empty chair and the lantern left lit say it.
 	"widow": {
 		"cloth": [INDIGO, PLUM, SAFFRON], "paint": [P_BLUE, P_GREEN], "paint_p": 0.3, "wear": 0.25, "lit": true,
 		"items": [
-			{"k": "table", "rule": "centre", "at": Vector2(-0.35, 0.0), "tag": "table", "n": 1},
+			{"k": "bed", "rule": "wall", "wall": "left", "yaw": PI * 0.5, "at": 0.0, "n": 1, "tag": "bed", "must": true},
+			{"k": "table_small", "rule": "centre", "at": Vector2(-0.2, -0.62), "tag": "table", "n": 1, "must": true},
 			{"k": "chair", "rule": "around", "around": "table", "n": 2},
-			{"k": "bed", "rule": "wall", "wall": "left", "n": 1, "tag": "bed"},
-			{"k": "bed", "rule": "wall", "wall": "left", "n": 1, "p": 0.8, "tag": "bed2"},
+			{"k": "bed", "rule": "wall", "wall": "left", "yaw": PI * 0.5, "at": 1.0, "n": 1, "p": 0.8, "tag": "bed2"},
 			{"k": "letter", "rule": "on", "on": "table", "n": 1},
 			{"k": "candle", "rule": "on", "on": "table", "n": 1},
-			{"k": "lamp", "rule": "wall", "wall": "back", "x_hearth": -1.7, "n": 1},
 			{"k": "chest", "rule": "wall", "wall": "right", "n": 1},
-			{"k": "wheel", "rule": "corner", "corner": "fr", "n": 1},
+			{"k": "wheel", "rule": "wall", "wall": "any", "n": 1},
+			{"k": "firewood", "rule": "wall", "wall": "any", "n": 1},
+			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.8, "out": 0.85, "apron": true, "n": 1},
+			{"k": "lamp", "rule": "wall", "wall": "left", "n": 1},
 			{"k": "herbs", "rule": "wall", "wall": "right", "n": 1},
-			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.0, "n": 1},
-			{"k": "firewood", "rule": "wall", "wall": "back", "x_hearth": 1.9, "n": 1},
 			{"k": "hanging", "rule": "wall", "wall": "right", "n": 1},
 			{"k": "rug", "rule": "centre", "at": Vector2(-0.3, 0.0), "n": 1},
 		],
@@ -115,16 +119,17 @@ const ARCH := {
 	"watch_post": {
 		"cloth": [INDIGO, CRIMSON, RUST], "paint": [P_BLUE, P_RED], "paint_p": 0.3, "wear": 0.2, "lit": true,
 		"items": [
-			{"k": "table", "rule": "centre", "at": Vector2(-0.2, 0.0), "tag": "table", "n": 1},
+			{"k": "bed", "rule": "wall", "wall": "back", "yaw": PI * 0.5, "at": 0.0, "n": 1, "tag": "bed", "must": true},
+			{"k": "table_small", "rule": "wall", "wall": "left", "at": [1.0, 0.95, 0.9], "tag": "table", "n": 1, "must": true},      # (its side to the wall: the hut is 4.3 m by 3.3, half of it door and hearth)
 			{"k": "chair", "rule": "around", "around": "table", "n": 1},
 			{"k": "book", "rule": "on", "on": "table", "n": 1},
-			{"k": "bed", "rule": "wall", "wall": "left", "n": 1, "tag": "bed"},
-			{"k": "rack", "rule": "wall", "wall": "right", "n": 1},
-			{"k": "hanging", "rule": "wall", "wall": "left", "n": 1},
+			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.8, "out": 0.85, "apron": true, "n": 1},
+			{"k": "rack", "rule": "wall", "wall": "any", "n": 1},
+			{"k": "crate", "rule": "corner", "corner": "any", "n": 1},
+			{"k": "stool", "rule": "scatter", "n": 1},
 			{"k": "lamp", "rule": "wall", "wall": "right", "n": 1},
-			{"k": "firewood", "rule": "wall", "wall": "back", "x_hearth": 1.5, "n": 1},
-			{"k": "pot", "rule": "wall", "wall": "back", "x_hearth": 0.0, "n": 1},
-			{"k": "crate", "rule": "corner", "corner": "fr", "n": 1},
+			{"k": "hanging", "rule": "wall", "wall": "left", "n": 1},
+			{"k": "firewood", "rule": "wall", "wall": "any", "n": 1},
 			{"k": "bucket", "rule": "scatter", "n": 1},
 		],
 	},

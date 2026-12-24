@@ -139,6 +139,35 @@ static func _hall_hit(c: Vector2, f: Vector2) -> bool:
 	return false
 
 
+## How far the ground over the chambers of a cave at `c` running `f` falls under its stair's head (the stair `run` long).
+static func _drop(c: Vector2, f: Vector2, run := 20.0) -> float:
+	var head := c - f * 24.0
+	var top := WK.h(head.x, head.y)
+	var low := top
+	for ui in range(-12, 13, 3):
+		for vi in range(-2, 40, 3):
+			var q := head + f * (run + float(vi)) + Vector2(-f.y, f.x) * float(ui)
+			low = minf(low, WK.h(q.x, q.y))
+	return top - low
+
+
+## Does the hillside suit a cave at `c` running `f`? At most 9 m of fall over the chambers (with the 9 m of cover a stair of 30 m, what
+## _hall_hit keeps clear: on an 84 m cliff the stair ran 157 m through everything in its way), and the land under the mouth's outcrop
+## (9 m to each side of the stair's head) within its rock: the base reaches 4.2 m down, the arch stands 7.5 over the head.
+static func _seats(c: Vector2, f: Vector2) -> bool:
+	if _drop(c, f) > 9.0:
+		return false
+	var head := c - f * 24.0
+	var y := WK.h(head.x, head.y)
+	for ui in range(-9, 10, 3):
+		for vi in range(-4, 6, 3):
+			var q := head + f * float(vi) + Vector2(-f.y, f.x) * float(ui)
+			var dy := WK.h(q.x, q.y) - y
+			if dy < -3.6 or dy > 6.0:
+				return false
+	return true
+
+
 ## Which way a cave at `c` runs (its stair's head is 24 m back from `c` against it): downhill first, the other way when the
 ## downhill head stands on a reserved site; ZERO when both do. (map audit, 18 Nov: the chambers were tested, the stair's
 ## head never was, and cave 4's mouth and stair stood in the Sleeper's arm.)
@@ -147,7 +176,7 @@ static func _mouth_dir(c: Vector2, yaw: float) -> Vector2:
 	var down := ez if WK.h(c.x - ez.x * 24.0, c.y - ez.y * 24.0) <= WK.h(c.x + ez.x * 24.0, c.y + ez.y * 24.0) else -ez
 	for f: Vector2 in [down, -down]:
 		var st := c - f * 24.0
-		if _dry_head(c, f) and not _mass_hit(Rect2(st - Vector2(7.0, 7.0), Vector2(14.0, 14.0))) and not _mass_hit(Rect2(c - f * 13.0 - Vector2(4.0, 4.0), Vector2(8.0, 8.0))):
+		if _dry_head(c, f) and _seats(c, f) and not _mass_hit(Rect2(st - Vector2(10.0, 10.0), Vector2(20.0, 20.0))) and not _mass_hit(Rect2(c - f * 13.0 - Vector2(4.0, 4.0), Vector2(8.0, 8.0))):
 			return f
 	return Vector2.ZERO
 
@@ -276,25 +305,14 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	d.side = d.fwd.cross(Vector3.UP)
 	var start := c - fwd2 * 24.0
 	d.run = 20.0
-	d.kerb_l = 8.6
 	d.o = Vector3(start.x, WK.h(start.x, start.y), start.y)
 	# (map audit: every 3 m over the whole footprint and 1.6 m more cover: caves 1, 2 and 4 showed their roof slabs and
 	# black walls through the turf of their hillsides)
-	var gmin := d.o.y
-	for ui in range(-12, 13, 3):
-		for vi in range(-2, 40, 3):
-			var q := d.o + d.fwd * (d.run + float(vi)) + d.side * float(ui)
-			gmin = minf(gmin, WK.h(q.x, q.z))
-	d.yf = gmin - 9.0
+	d.yf = d.o.y - _drop(c, fwd2) - 9.0
 	# a stair no steeper than ~31 degrees: cave 3's mouth stands 28 m over its floor and 20 m of run made a 54 degree wall nobody can walk down
 	if (d.o.y - d.yf) / 0.6 > d.run:
 		d.run = ceilf((d.o.y - d.yf) / 0.6)
-		gmin = d.o.y
-		for ui in range(-12, 13, 3):
-			for vi in range(-2, 40, 3):
-				var q2 := d.o + d.fwd * (d.run + float(vi)) + d.side * float(ui)
-				gmin = minf(gmin, WK.h(q2.x, q2.z))
-		d.yf = gmin - 9.0
+		d.yf = d.o.y - _drop(c, fwd2, d.run) - 9.0
 	d.wall = "cave"
 	d.trim = "cave"
 	d.ceil_key = "cave"
@@ -303,13 +321,15 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	d.k.poi("cave_%d" % i, String(NAMES[i]), String(LINES[i]), WK.region_at(c) if WK.region_at(c) != "" else "road")
 	d.k.host.add_to_group("cave")
 	d.k.host.set_meta("threshold_at", d.o)
-	WorldLanes.register_flight("cave_%d" % i, d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), 3.2)
+	WorldLanes.register_flight("cave_%d" % i, d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), DK.CUT, true)
 	WK.reserve("cave_mouth_%d" % i, Vector2(d.o.x, d.o.z), Vector2(8.0, 6.0), yaw, d.o.y - 2.0, d.o.y + 6.0)
 	d.portal()                                                             # the land opens at the stair's foot (TA7)
-	if not d.k.cached(WK.fp(SELF, [i, d.o, d.yf, d.fwd, WK.tsig(c, 30.0)])):
+	# (the dressing hangs on the sculpt's rock: a rebuilt sculpt is new dressing)
+	var rock_salt: int = WK.GenCache.salt("res://art/models/wonder_cave_%d.glb" % i)
+	if not d.k.cached(WK.fp(SELF, [i, d.o, d.yf, d.fwd, WK.tsig(c, 30.0), rock_salt])):
 		_mouth(d, i)
 		d.stair(3.0)
-		d.portal_frame(3.0, 4.5 + DK.T, 4.2)                                # (the lintel 0.2 under the first chamber's roof)
+		_portal_rock(d)
 		_floors(d, i)
 		_dress(d, i)
 	_models(d, i)                                                          # (outside the cached part: the models are placed on every build)
@@ -320,37 +340,71 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	return true
 
 
+## The rock that fills the mouth's row of land (DungeonKit.portal_frame's work, fitted to the sculpt: a hall's jambs and lintel stand where a
+## hall's walls and roof end, and came through the caves' vault and side pockets as flat panels). Over the stair a lintel and a jamb each
+## side, ending at the first chamber's front wall (the sculpt keeps to v > 0.05 there), with a brow down to the sculpt's own arch; over the
+## chamber only the fill above its highest dome (ROOF).
+const LINTEL := 4.2
+const BROW := 3.3
+const ROOF := 7.1
+func _portal_rock(d) -> void:
+	var row: Vector2 = d._row()
+	var v0 := row.x - 0.4
+	var v1 := row.y + 0.4
+	d.blk("cave", -2.45, 2.45, -0.78, -0.02, BROW, LINTEL + 0.02, 0.88)
+	for j in 10:
+		var ua := -10.4 + 2.08 * float(j)
+		var ub := ua + 2.08
+		var top := ROOF + 1.0
+		for uq: float in [ua, (ua + ub) * 0.5, ub]:
+			for vq: float in [v0, (v0 + v1) * 0.5, v1]:
+				var q: Vector3 = d.p(uq, 0.0, vq)
+				top = maxf(top, WK.h(q.x, q.z) - d.yf + 0.35)
+		d.blk("cave", ua, ub, v0, 0.0, LINTEL, top, 0.9)
+		d.blk("cave", ua, ub, 0.0, v1, ROOF, top, 0.9)
+	for s: float in [-1.0, 1.0]:                                # (2.4: the outer face of the stair's trench walls, which end at v -0.7; from there the door's cheeks)
+		d.blk("cave", minf(s * 2.4, s * 10.4), maxf(s * 2.4, s * 10.4), v0, 0.0, -1.2, LINTEL, 0.9)
+		d.blk("cave", minf(s * 1.58, s * 2.42), maxf(s * 1.58, s * 2.42), -0.8, -0.03, -0.6, LINTEL, 0.86)
+
+
+## The cave's own rock as it is drawn, for the dressing that hangs from it or grows on it (cold build only: the kit caches what it makes).
+static func _rock(i: int) -> TriangleMesh:
+	var ps := load("res://art/models/wonder_cave_%d.glb" % i) as PackedScene
+	var root := ps.instantiate()
+	var tm: TriangleMesh = null
+	for mi: MeshInstance3D in root.find_children("*__rock", "MeshInstance3D", true, false):
+		tm = mi.mesh.generate_triangle_mesh()
+	root.free()
+	return tm
+
+
+## The rock met from (u, y, v) along `dir` (both in the cave's frame): [point, normal] in the world, or [] within `reach` metres of nothing.
+func _meet(d, rock: TriangleMesh, at: Vector3, dir: Vector3, reach := 9.0) -> Array:
+	var n := dir.normalized()
+	var hit: Dictionary = rock.intersect_ray(Vector3(-at.x, at.y, at.z), Vector3(-n.x, n.y, n.z)) if rock != null else {}      # (the model's x is -u)
+	if hit.is_empty():
+		return []
+	var q: Vector3 = hit.position
+	if q.distance_to(Vector3(-at.x, at.y, at.z)) > reach:
+		return []
+	var m: Vector3 = hit.normal
+	var out := (-m if m.dot(Vector3(-n.x, n.y, n.z)) > 0.0 else m).normalized()
+	return [d.p(-q.x, q.y, q.z), (d.side * -out.x + Vector3.UP * out.y + d.fwd * out.z).normalized()]
+
+
 ## The walked ground: each chamber's floor slab as the kit lays it (its top is the floor, the doorways between the chambers lie on the slabs'
-## overlap); the walls and ceilings are the sculpt's, with its own collision. In every cave but the Drowned Cave the middle chamber's slab
+## overlap); the walls and ceilings are the sculpt's, with its own collision, and nothing stands behind them: the sculpt runs on under the
+## slabs and is whole but for the stair's arrival (the backing slabs that once hid its slits came through its pockets as flat walls). In every cave but the Drowned Cave the middle chamber's slab
 ## is laid round its pool's basin (pool_rect), the basin's floor under it and a kerb round its rim.
 func _floors(d, i: int) -> void:
 	for ri in ROOMS.size():
 		var r: Array = ROOMS[ri]
 		d.count.rooms += 1
-		var top := -0.0013 * float(d.count.rooms)
+		var top := -0.0025 * float(d.count.rooms)            # (as DungeonKit.room: over the most two boxes' face insets differ)
 		var u0: float = float(r[0]) - d.T
 		var u1: float = float(r[1]) + d.T
 		var v0: float = float(r[2]) - d.T
 		var v1: float = float(r[3]) + d.T
-		# a skirt of cave stone 1.5 m behind the sculpt's rock along each chamber's sides (and past the last chamber's end), from under
-		# the floor to over its roof: where the rock does not come down to the slab, the slit between them showed the void beyond the
-		# cave (W31's scan, 1 Dec: the Root Cave). Seen only through such a slit; no collision (the sculpt's own holds the walls)
-		var sk := 1.5
-		var hi := float(r[4]) + 1.0
-		d.blk(d.floor_key, u0 - sk - 0.4, u0 - sk, v0 - 0.4, v1 + 0.4, -0.6, hi, 0.5, false)
-		d.blk(d.floor_key, u1 + sk, u1 + sk + 0.4, v0 - 0.4, v1 + 0.4, -0.6, hi, 0.5, false)
-		if ri > 0:
-			# where two chambers of different widths meet, their skirts stood apart: an open corner (the Bat Cave's two cracks, 1 Dec)
-			var pr0: Array = ROOMS[ri - 1]
-			var ph := maxf(hi, float(pr0[4]) + 1.0)
-			var pu0: float = float(pr0[0]) - d.T - sk
-			var pu1: float = float(pr0[1]) + d.T + sk
-			if absf(pu0 - (u0 - sk)) > 0.01:
-				d.blk(d.floor_key, minf(pu0, u0 - sk) - 0.4, maxf(pu0, u0 - sk), v0 - 0.4, v0, -0.6, ph, 0.5, false)
-			if absf(pu1 - (u1 + sk)) > 0.01:
-				d.blk(d.floor_key, minf(pu1, u1 + sk), maxf(pu1, u1 + sk) + 0.4, v0 - 0.4, v0, -0.6, ph, 0.5, false)
-		if ri == ROOMS.size() - 1:
-			d.blk(d.floor_key, u0 - sk - 0.4, u1 + sk + 0.4, v1 + sk, v1 + sk + 0.4, -0.6, float(r[4]) + 1.0, 0.5, false)
 		if ri != 1 or i == 3:
 			d.blk(d.floor_key, u0, u1, v0, v1, -0.6, top, 0.9)
 			continue
@@ -407,10 +461,6 @@ func _models(d, i: int) -> void:
 	for root: Node3D in [inner, outer]:
 		if root == null:
 			continue
-		# (TA7, 2 Dec: the kit's commit merges a model's meshes into the host and frees its root, and the sculpt's own collision
-		# (`-colonly`) went with it: no wall, no ceiling in any cave, so the rain's rays saw open sky and drizzle fell in every room)
-		for b in root.find_children("*", "StaticBody3D", true, false):
-			b.reparent(d.k.host, true)
 		for n in root.find_children("*", "MeshInstance3D", true, false):
 			if String(n.name).contains("__rock"):
 				(n as MeshInstance3D).material_override = OssKit.mat(tint if root == inner else "cave")
@@ -418,7 +468,9 @@ func _models(d, i: int) -> void:
 
 ## The mouth's rubble and hanging moss (kit geometry: cached with the rest).
 func _mouth(d, _i: int) -> void:
-	Dress.rubble(d.k, d.o + d.fwd * -2.0, 3.0, 10, "cave")
+	# fallen stone at the foot of the outcrop's two legs, clear of the forecourt (it lay across the way in, and hung over the open stair)
+	for s: float in [-1.0, 1.0]:
+		Dress.rubble(d.k, d.o + d.side * (s * 4.9) + d.fwd * -5.0, 1.7, 5, "cave", true)
 	# (grounding check: the moss strands hung from empty air over the mouth, up to 1.75 m over the ground at cave 3: nothing spans the mouth to hang them from)
 
 
@@ -442,17 +494,116 @@ func _stalks(d, rooms: Array, n: int) -> void:
 	d.k.kit.visual = true
 
 
-func _crystals(d, cols: Array, n: int, lamps: int) -> void:
+## The Crystal Grotto's end chamber: `n` clusters, each a six-sided point with three or four smaller ones leaning out of its foot. A point
+## over 1 m is solid; none stands on the way from the door to the chest (|u| < 1.5) or through its bed.
+func _crystals(d, n: int, lamps: int) -> void:
 	var rng: RandomNumberGenerator = d.k.rng
 	for j in n:
-		var c: Vector3 = d.p(rng.randf_range(-4.5, 4.5), 0.0, rng.randf_range(26.5, 35.0))
+		var u := rng.randf_range(-4.5, 4.5)
+		var v := rng.randf_range(26.5, 35.0)
+		u += signf(u) * maxf(0.0, 1.5 - absf(u)) if v < 34.4 else 0.0
+		var c: Vector3 = d.p(u, -0.05, v)
 		var l := rng.randf_range(0.8, 2.4)
 		var tilt := Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5))
-		d.k.tube("crystal", c, c + Vector3.UP * l + tilt, 0.22 + 0.06 * l, 0.02, 6, false, 0.95)
+		_crystal(d.k, c, Vector3.UP * l + tilt, 0.16 + 0.07 * l, l > 1.0)
+		for t in 3 + j % 2:
+			var a := TAU * (float(t) / float(3 + j % 2) + float(j) * 0.37)
+			var out := Vector3(cos(a), 0.0, sin(a))
+			_crystal(d.k, c + out * (0.12 + 0.05 * l), (Vector3.UP + out * (0.45 + 0.12 * float(t % 3))) * l * (0.34 + 0.09 * float((t + j) % 3)), 0.07 + 0.035 * l, false)
 		if j % 3 == 0:
 			d.k.kit.box("glow", c + Vector3.UP * (l * 0.5) + tilt * 0.5, Vector3(0.1, l * 0.6, 0.1), d.basis(), false, 0.9)
 	for j in lamps:
 		d.k.lamp(d.p(-3.0 + 3.0 * float(j), 1.6, 30.5 + float(j % 2) * 2.0), Color(0.6, 0.8, 1.0), 1.2, 8.0)
+
+
+## A root hung from the roof over (u, v), `l` long and bending, `r` thick at the rock, its tip never lower than 2.1 m over the floor.
+func _hung_root(d, rock: TriangleMesh, u: float, v: float, l: float, r: float) -> void:
+	var rng: RandomNumberGenerator = d.k.rng
+	var bend := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+	var shade := rng.randf_range(0.55, 0.85)
+	var roof := _meet(d, rock, Vector3(u, 2.5, v), Vector3.UP)
+	if roof.is_empty():
+		return
+	var at: Vector3 = roof[0]
+	l = minf(l, at.y - d.yf - 2.1)
+	if l < 0.5:
+		return
+	var prev := at + Vector3.UP * 0.25
+	for i in range(1, 5):
+		var t := float(i) / 4.0
+		var cur: Vector3 = at + Vector3.DOWN * (l * t) + (d.side * bend.x + d.fwd * bend.z) * (0.45 * l * t * t) + d.side * (sin(t * 7.0 + bend.x * 3.0) * 0.08 * l)
+		d.k.tube("bark", prev, cur, r * lerpf(1.0, 0.12, float(i - 1) / 4.0), r * lerpf(1.0, 0.12, t), 6, false, shade)
+		prev = cur
+
+
+## A root down the side wall (`s` = -1 or 1) at `v`: from under the vault to the floor, a hand proud of the rock the whole way.
+func _wall_root(d, rock: TriangleMesh, s: float, v: float) -> void:
+	var rng: RandomNumberGenerator = d.k.rng
+	var shade := rng.randf_range(0.55, 0.85)
+	var pts: Array[Vector3] = []
+	for y: float in [4.6, 3.7, 2.8, 1.9, 1.0, 0.25]:
+		var w := _meet(d, rock, Vector3(s * 4.0, y, v), Vector3(s, 0.0, 0.0))
+		v += rng.randf_range(-0.35, 0.35)
+		if w.is_empty() or (not pts.is_empty() and (w[0] as Vector3).distance_to(pts.back()) > 1.5):
+			break                                                       # a hollow or a heap in the wall: the root goes into the rock there
+		pts.append((w[0] as Vector3) + (w[1] as Vector3) * 0.07)
+	if not pts.is_empty():                                              # (and its end runs on into the rock or the floor, not off in the air)
+		pts.append(pts.back() + (d.side * s + Vector3.DOWN) * 0.35)
+	for i in range(1, pts.size()):
+		d.k.tube("bark", pts[i - 1], pts[i], lerpf(0.24, 0.1, float(i - 1) / 5.0), lerpf(0.24, 0.1, float(i) / 5.0), 6, false, shade)
+
+
+## A crack of the rift's fire in the side wall (`s` = -1 or 1), running up from (`y`, `v`) and leaning: a streak laid on the rock's own face.
+func _seam(d, rock: TriangleMesh, s: float, y: float, v: float, width: float) -> void:
+	var rng: RandomNumberGenerator = d.k.rng
+	var lean := rng.randf_range(-0.22, 0.22)
+	var pts: Array = []
+	var nrms: Array = []
+	for i in 8:
+		var w := _meet(d, rock, Vector3(s * 4.0, y + 0.24 * float(i), v), Vector3(s, 0.0, 0.0))
+		v += lean + rng.randf_range(-0.12, 0.12)
+		if w.is_empty() or (not pts.is_empty() and (w[0] as Vector3).distance_to(pts.back()) > 0.9):
+			break                                                       # the wall turns away here: the crack ends at the edge
+		pts.append((w[0] as Vector3) + (w[1] as Vector3) * 0.03)
+		nrms.append(w[1])
+	Dress.streak(d.k, pts, nrms, width, "lava", 0.9)
+
+
+## One crystal point from `at` along `up`: a six-sided shaft that widens a little, then its faces closing to a tip.
+static func _crystal(k, at: Vector3, up: Vector3, r: float, solid: bool) -> void:
+	var neck := at + up * 0.72
+	k.tube("crystal", at, neck, r * 0.85, r, 6, false, 0.95)
+	k.tube("crystal", neck, at + up, r, 0.015, 6, false, 1.05)
+	if solid:
+		k.kit.col_box(at + up * 0.42, Vector3(r * 1.5, r * 1.5, up.length() * 0.84), WK.frame(up))
+
+
+## A pale cap `h` tall and `r` across its brim's half: a stalk to the cap's gills, a domed top, its glow under the brim when `lit`.
+static func _cap(k, at: Vector3, h: float, r: float, twist: float, lit: bool) -> void:
+	var top := at + Vector3.UP * h
+	k.tube("chalk", at + Vector3.DOWN * 0.03, top, 0.05 + r * 0.14, 0.03 + r * 0.1, 6, false, 0.8, Vector2(1.0, -1.0), false, twist)
+	k.tube("chalk", top + Vector3.DOWN * (r * 0.05), top, r * 0.98, r * 0.12, 8, false, 0.55, Vector2(1.0, -1.0), false, twist, true)      # the gills, seen from under
+	k.tube("chalk", top + Vector3.DOWN * (r * 0.05), top + Vector3.UP * (r * 0.26), r, r * 0.74, 8, false, 0.9, Vector2(1.0, -1.0), false, twist)
+	k.tube("chalk", top + Vector3.UP * (r * 0.26), top + Vector3.UP * (r * 0.44), r * 0.74, 0.02, 8, false, 1.0, Vector2(1.0, -1.0), false, twist)
+	if lit:
+		k.kit.box("glow", top + Vector3.DOWN * 0.05, Vector3(r * 0.5, 0.05, r * 0.5), Basis(Vector3.UP, twist), false, 0.8)
+
+
+## A bat asleep, hung by its feet from `at` (on the rock): head down, its wings folded round it.
+static func _bat(k, at: Vector3, l: float, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var hip := at + Vector3.DOWN * (l * 0.16)
+	var neck := at + Vector3.DOWN * (l * 0.8)
+	k.tube("dark", at + Vector3.UP * 0.05, hip, 0.015, l * 0.1, 5, false, 0.6)
+	k.tube("dark", hip, at + Vector3.DOWN * (l * 0.55), l * 0.1, l * 0.17, 6, false, 0.75)
+	k.tube("dark", at + Vector3.DOWN * (l * 0.55), neck, l * 0.17, l * 0.07, 6, false, 0.7)
+	k.tube("dark", neck, at + Vector3.DOWN * l, l * 0.09, 0.02, 5, false, 1.0)
+	for s: float in [-1.0, 1.0]:
+		var sh := neck + b.x * (s * l * 0.12)
+		var tip := at + Vector3.DOWN * (l * 0.1) + b.x * (s * l * 0.07) + b.z * (l * 0.12)
+		var edge := at + Vector3.DOWN * (l * 0.5) + b.x * (s * l * 0.21) + b.z * (l * 0.1)
+		k.kit.quad("dark", hip + b.x * (s * l * 0.08), sh, edge, tip, b.x * s + b.z * 0.4, false, 0.5)                      # the wing's leather
+		k.tube("dark", neck + b.x * (s * l * 0.05), neck + b.x * (s * l * 0.1) + Vector3.DOWN * (l * 0.17), l * 0.035, 0.005, 4, false, 0.8)      # an ear
 
 
 func _dress(d, i: int) -> void:
@@ -468,23 +619,34 @@ func _dress(d, i: int) -> void:
 			var su: float = pr.get_center().x + rng.randf_range(-1.2, 1.2)
 			d.k.kit.box("cave", d.p(su, (POOL_FLOOR + POOL_LIP) * 0.5, pr.position.y + 0.9 + (pr.size.y - 1.8) * float(j) / 4.0), Vector3(1.2, POOL_LIP - POOL_FLOOR, 1.0), Basis(Vector3.UP, rng.randf() * TAU), true, 0.85)
 	var find_pos: Vector3 = d.p(0.0, 0.0, 33.0)
+	var rock: TriangleMesh = _rock(i) if i in [1, 2, 4] else null
 	var loot := {"grave_ash": 12 + i, "grave_iron": 1 + i % 2}
 	if i in [0, 5]:
 		loot["relic_fragment"] = 1
 	match i:
 		0:
-			_crystals(d, [], 22, 3)
+			_crystals(d, 22, 3)
 			d.k.kit.box("crystal", find_pos + Vector3.UP * 0.2, Vector3(2.4, 0.4, 2.0), d.basis(), true, 0.95)
 		1:
+			# the roots come through the roof and hang, bending; every third finds the wall and follows it down to the floor
 			for j in 12:
-				d.k.tube("bark", d.p(rng.randf_range(-7.0, 7.0), 5.6, rng.randf_range(10.0, 25.0)), d.p(rng.randf_range(-7.5, 7.5), 2.0, rng.randf_range(10.0, 25.0)), 0.3, 0.05, 5, false, 0.7)
-			Dress.strands(d.k, d.p(-7.0, 5.5, 12.0), d.p(7.0, 5.5, 24.0), 14, 3.0, "bark")
+				var u := rng.randf_range(-7.0, 7.0)
+				var v := rng.randf_range(10.5, 24.5)
+				if j % 3 == 2:
+					_wall_root(d, rock, signf(u), v)
+				else:
+					_hung_root(d, rock, u, v, rng.randf_range(1.6, 2.9), 0.2)
+			for j in 14:
+				var t := (float(j) + rng.randf()) / 14.0
+				_hung_root(d, rock, lerpf(-7.0, 7.0, t), lerpf(12.0, 24.0, t), rng.randf_range(1.0, 2.6), 0.055)
 			Dress.camp(d.k, d.p(4.5, 0.0, 15.0), 0.6)
 			d.k.chest("cave_1_pack", "wood", d.p(5.5, 0.1, 13.6), 0.0, {"grave_ash": 8, "grave_iron": 1})
 		2:
 			for j in 20:
-				var q: Vector3 = d.p(rng.randf_range(-7.0, 7.0), 5.5, rng.randf_range(10.5, 24.5))
-				d.k.tube("cave", q, q + Vector3.DOWN * rng.randf_range(0.6, 1.2), 0.18, 0.1, 5, false, 0.55)
+				var roof := _meet(d, rock, Vector3(rng.randf_range(-7.0, 7.0), 3.0, rng.randf_range(10.5, 24.5)), Vector3.UP)
+				var l := rng.randf_range(0.42, 0.7)
+				if not roof.is_empty():
+					_bat(d.k, roof[0], l, rng.randf() * TAU)
 			Dress.rubble(d.k, d.p(-6.0, 0.0, 23.0), 2.5, 14, "cave")
 			Dress.rubble(d.k, d.p(3.0, 0.0, 28.0), 2.0, 10, "cave")
 		3:
@@ -498,37 +660,32 @@ func _dress(d, i: int) -> void:
 				d.k.kit.box("cave", d.p(0.5 * sin(float(j)), 0.0, 2.0 + 2.4 * float(j)), Vector3(1.3, 0.8, 1.2), Basis(Vector3.UP, float(j)), true, 0.85)      # (stepping stones 0.4 m high: 0.7 was more than a step)
 			d.k.kit.box("cave", find_pos, Vector3(3.0, 0.8, 2.6), d.basis(), true, 0.9)
 		4:
-			for j in 16:
-				var q: Vector3 = d.p(-7.8 if j % 2 == 0 else 7.8, 0.6 + 3.5 * rng.randf(), 10.5 + 14.0 * rng.randf())
-				d.k.kit.box("lava", q, Vector3(0.1, 0.9 + rng.randf(), 1.4), d.basis(), false, 0.9)      # (1 Dec: "glow" drew these as a leaded checker)
+			for j in 16:                                                         # seams of the rift's fire in the walls, laid on the rock
+				_seam(d, rock, -1.0 if j % 2 == 0 else 1.0, 0.6 + 2.2 * rng.randf(), 10.5 + 14.0 * rng.randf(), rng.randf_range(0.22, 0.42))
 			d.k.fire(d.p(-4.0, 0.4, 15.0), 0.9, 1.8)
 			d.k.fire(d.p(4.0, 0.4, 20.0), 0.9, 1.8)
-			for j in 5:
-				var cp: Vector3 = d.p(-3.0 + 1.5 * float(j), 0.0, 27.0 + rng.randf() * 7.0)
+			for u: float in [-4.2, -2.7, 2.3, 3.5, 4.6]:                         # basalt columns, the way to the chest left open between them (one stood in it)
+				var cp: Vector3 = d.p(u, 0.0, 27.0 + rng.randf() * 7.0)
 				d.k.tube("dark", cp, cp + Vector3.UP * rng.randf_range(2.0, 4.5), 0.5, 0.45, 6, true, 0.6)
 			d.k.kit.box("cave", find_pos, Vector3(2.6, 0.8, 2.2), d.basis(), true, 0.9)
 		5:
-			for j in 60:
-				var qu := rng.randf_range(-7.0, 7.0)
-				var qy := 0.15 + 0.4 * rng.randf()
-				var qv := rng.randf_range(10.5, 24.5)
-				var q: Vector3 = d.p(_off_pool(pr, qu, qv, 7.0), qy, qv)
-				d.k.kit.skull(q, rng.randf() * TAU, rng.randf_range(0.8, 1.1), rng.randi() % 2, rng.randf_range(-0.4, 0.4))
-				if j % 3 == 0:
-					d.k.kit.bone(q, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 1.4), rng.randi() % 3, false)
-			d.k.kit.box("wax", d.p(0.0, 0.3, 30.0), Vector3(3.6, 0.5, 2.6), d.basis(), false, 0.7)
+			# the heaps the bears left, in the dry strips beside the pool and out of the way through (the skulls hung in the air one by one)
+			for hp: Vector3 in [Vector3(-6.0, 11.9, 1.0), Vector3(-4.6, 18.4, 0.9), Vector3(-6.3, 22.6, 1.1), Vector3(6.4, 12.2, 1.1), Vector3(6.3, 17.6, 0.9), Vector3(5.6, 23.4, 1.0)]:
+				Dress.bone_heap(d.k, d.p(hp.x, 0.0, hp.y), hp.z, 24)
+			# the burrow: furs and bedding thrown down at one side of the way to the chest
+			for fb: Array in [[3.2, 29.0, 0.2], [3.9, 29.4, 0.5], [3.3, 30.4, 1.5], [4.1, 30.6, -0.2]]:
+				d.k.prop("camp_bedroll", d.p(fb[0], 0.0, fb[1]), atan2(d.fwd.x, d.fwd.z) + float(fb[2]), 1.9)
+			d.k.prop("camp_hides", d.p(4.6, 0.0, 28.0), atan2(d.fwd.x, d.fwd.z) + 1.1, 1.9)
 			d.k.fire(d.p(-3.0, 0.2, 14.0), 0.7, 1.4)
 		_:
 			for j in 18:
 				var u := rng.randf_range(-7.4, 7.4)
 				var v := rng.randf_range(10.5, 24.5)
 				u = _off_pool(pr, u, v, 7.4)
-				d.k.kit.box("chalk", d.p(u, 0.2 + 0.2 * rng.randf(), v), Vector3(0.9, 0.12, 0.7), Basis(Vector3.UP, rng.randf() * TAU), false, 0.9)
-				d.k.tube("chalk", d.p(u, 0.0, v), d.p(u, 0.5, v), 0.06, 0.05, 5, false, 0.9)
-				d.k.kit.box("glow", d.p(u, 0.55, v), Vector3(0.22, 0.12, 0.22), d.basis(), false, 0.8)
+				_cap(d.k, d.p(u, 0.0, v), 0.24 + 0.24 * rng.randf(), rng.randf_range(0.32, 0.5), rng.randf() * TAU, true)
 			d.k.lamp(d.p(0.0, 1.4, 17.0), Color(0.5, 0.95, 0.8), 1.2, 10.0)
 			for j in 8:
 				var a := TAU * float(j) / 8.0
-				d.k.kit.box("chalk", find_pos + Vector3(cos(a) * 2.4, 0.3, sin(a) * 2.4), Vector3(0.8, 0.14, 0.6), Basis(Vector3.UP, a), false, 0.9)
+				_cap(d.k, find_pos + Vector3(cos(a) * 2.4, 0.0, sin(a) * 2.4), 0.26 + 0.05 * float(j % 3), 0.4 - 0.05 * float(j % 2), a, false)
 	d.k.chest("cave_%d_find" % i, "iron", find_pos + Vector3(0.0, 0.5 if i in [0, 3, 4] else 0.1, 0.0), atan2(-d.fwd.x, -d.fwd.z), loot)
 	d.lamp(0.0, 3.8, 32.0, 1.0, 9.0)

@@ -188,7 +188,7 @@ func _static_checks() -> void:
 		lore += h.find_children("Lore_poi_*", "", true, false).size()
 	check("seven readable stones in the places (%d)" % lore, lore == 7)
 	# every climb route: each rise inside the grab reach, each stand point real ground
-	for h in hosts:
+	for h in get_tree().get_nodes_in_group(Pois.GROUP_POI):          # every place's, whatever pass laid it
 		if not h.has_meta("route"):
 			continue
 		var rte: Array = h.get_meta("route")
@@ -218,7 +218,8 @@ func _chests() -> void:
 	items_before = Travel.items.duplicate(true)
 	systems_before = Travel.systems.duplicate(true)
 	var chests := get_tree().get_nodes_in_group("loot_chest").filter(func(c: Node) -> bool: return Pois.LOOT.has(String(c.get("chest_id"))))
-	check("four chests (%d)" % chests.size(), chests.size() == 4)
+	var all := get_tree().get_nodes_in_group("loot_chest").size()
+	check("every place's chests (%d, four of them the first four places')" % all, all >= 26 and chests.size() == 4)
 	for c in chests:
 		var id := String(c.get("chest_id"))
 		var ash0 := Travel.count("grave_ash")

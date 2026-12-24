@@ -37,9 +37,15 @@ func interact_feel() -> StringName:
 	return &"talk" if get("life") != null else &"use"
 
 
-## True for someone who stands behind a counter: the sight test (a wall between you) does not apply to them.
+## True for a thing taken from any side: the sight test (a wall between you) does not apply to it.
 func ignores_sight() -> bool:
 	return false
+
+
+## How high over its foot the sight test looks, m. Over 1: someone behind a counter, looked at over it, from his own eyes (the keep and
+## the stall-keepers took no sight test at all, and the keep could be spoken to from the street through the Keg's back wall).
+func sight_height() -> float:
+	return 1.0
 
 
 ## True for a prompt that gives way to any other in reach, however near (a passer-by's greeting beside a brazier or a well).
@@ -73,13 +79,11 @@ func alt_interact(_by: Node) -> void:
 
 static func prompt_key() -> String:
 	if Settings.using_pad:                      # the last input was a pad: name its button
-		for ev in InputMap.action_get_events("interact"):
+		for ev in InputSetup.events_of("interact"):
 			if ev is InputEventJoypadButton:
 				return InputSetup.pad_name((ev as InputEventJoypadButton).button_index)
 	# (30 Nov, UI-13: named by InputSetup, the one layout-aware namer: AZERTY's A for the physical Q, a PlayStation pad's Cross)
-	for ev in InputMap.action_get_events("interact"):
-		if ev is InputEventKey:
-			return InputSetup.key_name(ev as InputEventKey)
-		if ev is InputEventJoypadButton:
-			return "X"
+	var key := InputSetup.first_event("interact", "key")      # (a key or a mouse button)
+	if key != null:
+		return InputSetup.event_name(key)
 	return "E"

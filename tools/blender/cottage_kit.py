@@ -5,7 +5,9 @@
                                                and <name>-colonly (wall boxes with the door gap, roof slabs).
   art/models/cottages/cottage_<name>_far.glb   far mesh (< 400 tris): FarBody, FarRoof, FarGlow.
 
-  tools/blender/run.sh cottage_kit.py -- [--only maud,harrow,reed,cobb,south] [--preview DIR] [--no-export]
+  tools/blender/run.sh cottage_kit.py -- [--only maud,harrow,reed,cobb,south] [--lit] [--preview DIR] [--no-export]
+  --lit: the shuttered ones as they stand once their people are home (shutters back, lit panes, the door unbarred):
+  cottage_<name>_lit.glb and its far mesh, which village_props.gd windows() puts in the shuttered one's place.
 
 Frame: the cottage's own frame as in cottage.gd. Origin = footprint centre at floor level, local -z (front, door) is
 Godot -z. Blender is Z up and the glTF exporter maps Blender (x, y, z) -> Godot (x, z, -y), so the front (Godot -z) is
@@ -29,6 +31,7 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY = args[args.index("--only") + 1].split(",") if "--only" in args else []
 PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
 NOEXPORT = "--no-export" in args
+LIT = "--lit" in args
 
 T = 0.5            # wall thickness (cottage.gd)
 H = 2.6            # eave height
@@ -575,6 +578,7 @@ def door_fit(M, W, o, st, wall_h):
         for i in range(5):
             u0 = at - w * 0.5 + 0.01 + i * pw
             wbox(M, "body", "wood", W, u0 + 0.004, u0 + pw - 0.004, 0.0, o["v1"] - 0.02 - rng.uniform(0, 0.03), dd0 + rng.uniform(-0.01, 0.01), dd1, jit=0.004)
+        M.face("body", [W.P(at - w * 0.5, 0.0, dd1 + 0.01), W.P(at + w * 0.5, 0.0, dd1 + 0.01), W.P(at + w * 0.5, o["v1"], dd1 + 0.01), W.P(at - w * 0.5, o["v1"], dd1 + 0.01)], "dark", normal=W.n)      # (no daylight between the planks)
         for vy in (0.42, 1.6):
             wbox(M, "body", "iron", W, at - w * 0.5 - 0.02, at + w * 0.28, vy - 0.045, vy + 0.045, dd0 - 0.03, dd0, jit=0.003)
             for sgn in (-1, 1):
@@ -648,6 +652,8 @@ def window_fit(M, W, o, st, wall_stone):
     if st == "lived":
         # leaded panes: iron cross-bars in front of four glow panes set into the reveal
         d = 0.2
+        # the dark of the room behind the panes (round them one saw through the house)
+        M.face("body", [W.P(at - w * 0.5, o["v0"], 0.24), W.P(at + w * 0.5, o["v0"], 0.24), W.P(at + w * 0.5, o["v1"], 0.24), W.P(at - w * 0.5, o["v1"], 0.24)], "dark", normal=W.n)
         for sx in (-0.5, 0.5):
             for sy in (-0.5, 0.5):
                 cu = at + sx * (w * 0.25) * 1.0
@@ -685,7 +691,7 @@ def daub_wall(M, W, topf_h, st):
     pl = 0.5                                   # plinth top
     posts = [0.1, L - 0.1]
     for o in W.ops:
-        posts += [o["u0"] - 0.08, o["u1"] + 0.08]
+        posts += [o["u0"] - 0.06, o["u1"] + 0.06]        # (1 cm over the opening: at 8 cm a slit of core showed beside every window)
     posts = sorted(set(round(p, 4) for p in posts))
     # an extra post in long blind panels
     ext = []
@@ -698,7 +704,7 @@ def daub_wall(M, W, topf_h, st):
     ptop = topf_h - 0.1
     # head plate and sole rail run the whole length
     wbox(M, "body", wood, W, 0.0, L, topf_h - 0.15, topf_h + 0.02, -0.1, 0.25, jit=0.012)
-    wbox(M, "body", wood, W, 0.0, L, pl - 0.02, pl + 0.13, -0.075, 0.3, jit=0.01)
+    wbox(M, "body", wood, W, 0.0, L, pl - 0.07, pl + 0.13, -0.075, 0.3, jit=0.01)
     for p in posts:
         wbox(M, "body", wood, W, p - 0.07, p + 0.07, pl, ptop, -0.085, 0.3, jit=0.01)
     for a, b in zip(posts[:-1], posts[1:]):
@@ -727,7 +733,7 @@ def daub_wall(M, W, topf_h, st):
         for (v0, v1) in segs:
             if v1 - v0 < 0.08:
                 continue
-            panel(M, W, ua, ub, v0, v1)
+            panel(M, W, ua - 0.02, ub + 0.02, v0 - 0.02, v1 + 0.02)      # tucked behind the timbers: cut flush, their jitter left slits
 
 
 def panel(M, W, u0, u1, v0, v1):
@@ -1371,7 +1377,8 @@ def reset():
 
 
 def build_one(name):
-    spec = SPECS[name]
+    spec = dict(SPECS[name], state="lived") if LIT else SPECS[name]
+    file = name + ("_lit" if LIT else "")
     reset()
     M, frames = build_near(name, spec)
     rz = H + SLOPE * spec["d"] * 0.5
@@ -1398,8 +1405,8 @@ def build_one(name):
     far = finish(far_M, name + "_far", {"glow": "FarGlow"}, rz=rz)
     print(name, "far tris", tri_count(list(far.values())))
     if not NOEXPORT:
-        export(nobjs + colobjs, os.path.join(OUT, "cottage_%s.glb" % name))
-        export(list(far.values()), os.path.join(OUT, "cottage_%s_far.glb" % name))
+        export(nobjs + colobjs, os.path.join(OUT, "cottage_%s.glb" % file))
+        export(list(far.values()), os.path.join(OUT, "cottage_%s_far.glb" % file))
     if PREVIEW:
         for o in far.values():
             o.hide_render = True
@@ -1407,7 +1414,7 @@ def build_one(name):
         for o in colobjs:
             o.hide_render = True
         texture_mats()
-        preview(name, spec, frames)
+        preview(file, spec, frames)
     return near, far, colobjs
 
 
@@ -1510,7 +1517,7 @@ def preview(name, spec, frames):
 
 
 def main():
-    names = ONLY or list(SPECS)
+    names = ONLY or [n for n in SPECS if not LIT or SPECS[n]["state"] == "shuttered"]
     for n in names:
         build_one(n)
 

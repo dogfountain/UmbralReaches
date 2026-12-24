@@ -46,6 +46,19 @@ static func at(pos: Vector3) -> float:
 	return 0.0
 
 
+## The room `pos` is in ({c: centre, half, inv, warm}, read-only), or an empty one outside every room.
+static func room_of(pos: Vector3) -> Dictionary:
+	for id: String in _rooms:
+		var r: Dictionary = _rooms[id]
+		if (r.c as Vector3).distance_squared_to(pos) > float(r.r2):
+			continue
+		var l: Vector3 = (r.inv as Transform3D) * pos
+		var h: Vector3 = r.half
+		if absf(l.x) <= h.x and absf(l.y) <= h.y and absf(l.z) <= h.z:
+			return r
+	return {}
+
+
 ## In a warm room the Environment's ambient colour eases to the fire's bounce and its sky share to nothing (the
 ## blue sky otherwise washes every stone); outside it eases back. `keep` holds the Environment's own values.
 static func warm_ambient(env: Environment, indoor: float, keep: Dictionary) -> void:
@@ -181,28 +194,32 @@ static func pane_lights(mi: MeshInstance3D, surf: int, col: Color, e := 0.55, r 
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 	var tri := ix.size() / 3 if not ix.is_empty() else v.size() / 3
-	var groups: Array = []                       # [sum of centres, count]
+	var groups: Array = []                       # [sum of centres, count, sum of the faces' outward normals by area]
+	var centre := mi.mesh.get_aabb().get_center()
 	for t in tri:
-		var c := Vector3.ZERO
+		var p: Array[Vector3] = []
 		for j in 3:
-			c += v[ix[t * 3 + j] if not ix.is_empty() else t * 3 + j]
-		c /= 3.0
+			p.append(v[ix[t * 3 + j] if not ix.is_empty() else t * 3 + j])
+		var c := (p[0] + p[1] + p[2]) / 3.0
+		var face := (p[1] - p[0]).cross(p[2] - p[0])
+		if face.dot(c - centre) < 0.0:
+			face = -face                          # (the mesh middle only says which side is out)
 		var found := false
 		for g: Array in groups:
 			if ((g[0] as Vector3) / float(g[1])).distance_to(c) < PANE_GAP:
 				g[0] = (g[0] as Vector3) + c
 				g[1] = int(g[1]) + 1
+				g[2] = (g[2] as Vector3) + face
 				found = true
 				break
 		if not found:
-			groups.append([c, 1])
-	var mid := mi.global_transform * mi.mesh.get_aabb().get_center()
+			groups.append([c, 1, face])
 	var n := 0
 	for g: Array in groups:
 		var at: Vector3 = mi.global_transform * ((g[0] as Vector3) / float(g[1]))
-		var out := at - mid
+		var out := mi.global_basis * (g[2] as Vector3)     # square out of the pane's own wall (aimed from the mesh middle it raked 40 degrees along it)
 		out.y = 0.0
-		if out.length() < 0.1:
+		if out.is_zero_approx():
 			continue
 		var l := shaft(mi.get_parent() as Node3D, "%s_Pane%d" % [mi.name, n], at + out.normalized() * 0.05,
 			out.normalized() + Vector3(0.0, -0.55, 0.0), col, e, r, angle)
@@ -225,7 +242,7 @@ static func _shaft_snap(l: SpotLight3D) -> void:
 static func room_lights(host: Node3D, id: String, centre: Vector3, yaw: float, half: Vector3, lit: bool, y_pad := 0.0) -> void:
 	add(id, centre, yaw, half + Vector3(0, y_pad, 0), true)       # y_pad: a gabled roof and a floor that follows the ground
 	var b := Basis(Vector3.UP, yaw)
-	var r := maxf(half.x, half.z) * 1.7
+	var r := maxf(minf(half.x, half.z) * 1.3, 3.5)        # by the short half: by the long one the lamps lit the road through the walls
 	var up := Vector3(0, half.y * 0.45, 0)
 	var lan := Hearth.lantern()                              # a hung lantern: the visible source of the room's light
 	lan.name = id + "Lantern"
@@ -253,6 +270,9 @@ class Flicker extends Node:
 	var mode := PackedByteArray()
 	var clock := PackedFloat64Array()
 	var reach2 := PackedFloat64Array()        ## the light's fade end (+ a margin), squared; INF: never fades
+	var share := PackedFloat32Array()         ## 0..1 of its light each gives now, eased to `share_to` (dim(): a window going to bed)
+	var share_to := PackedFloat32Array()
+	const DIM_RATE := 1.0                     ## per second
 	var _near := PackedInt32Array()           ## the lights within reach of the camera, looked for 4 times a second
 	var _scan := 0.07
 
@@ -284,6 +304,25 @@ class Flicker extends Node:
 			l.set_meta(&"flicker", true)
 			on(l, l.light_energy, 0.12, BREATH)
 
+	## Bring `l` to `k` (0..1) of its light, eased. The flicker owns the energy, so a lamp that is put out goes through here; a
+	## hidden one is put down at once (it comes up from there). Nothing for a light no driver has.
+	static func dim(l: Light3D, k: float) -> void:
+		if not l.is_inside_tree():
+			return
+		var root := l.get_tree().root
+		var host: Node = l
+		while host.get_parent() != null and host.get_parent() != root:
+			host = host.get_parent()
+		var d: Variant = host.get_meta(&"flicker_driver") if host.has_meta(&"flicker_driver") else null
+		if not (d is Flicker and is_instance_valid(d)):
+			return
+		var f := d as Flicker
+		var i := f.lights.find(l)
+		if i >= 0:
+			f.share_to[i] = k
+			if not l.visible and k < f.share[i]:
+				f.share[i] = k
+
 	static func _register(l: Light3D, b: float, amt: float, how := FLAME) -> void:
 		var root := l.get_tree().root
 		var host: Node = l
@@ -303,6 +342,8 @@ class Flicker extends Node:
 		amount.append(amt)
 		mode.append(how)
 		clock.append(randf() * 40.0)
+		share.append(1.0)
+		share_to.append(1.0)
 		var r := INF
 		if l.distance_fade_enabled:
 			r = l.distance_fade_begin + l.distance_fade_length + 4.0
@@ -324,6 +365,8 @@ class Flicker extends Node:
 				mode.remove_at(i)
 				clock.remove_at(i)
 				reach2.remove_at(i)
+				share.remove_at(i)
+				share_to.remove_at(i)
 				continue
 			var lt := l as Light3D
 			if cam == null or not lt.is_inside_tree() or cp.distance_squared_to(lt.global_position) <= reach2[i]:
@@ -366,4 +409,6 @@ class Flicker extends Node:
 					k = (1.0 - 0.08 * Reg.rain + a * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + a * 0.5 * sin(t * 3.3)) * Reg.fire_mul
 				_:
 					k = 1.0 + amt * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + amt * 0.5 * sin(t * 3.3)
-			(l as Light3D).light_energy = base[i] * k
+			if share[i] != share_to[i]:
+				share[i] = move_toward(share[i], share_to[i], delta * DIM_RATE)
+			(l as Light3D).light_energy = base[i] * k * share[i]

@@ -116,4 +116,16 @@ void fragment() {
 		+ vec3(1.4, 1.25, 1.2) * hit_flash * (0.35 + 0.65 * pow(1.0 - ndv, 1.5))
 		+ burn_col * edge * 3.0
 		+ vec3(fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.03 * glint;   // (round 3, F-10) the glint's ramp dithered: no stepped rings
+	// ---- the weather's cover on them, as on the folk (24 Dec: a foe stood dry in the rain and bare in the snow). Not on the light it gives:
+	// the eyes, a tell and a hit read the same in any weather ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_al = ALBEDO;
+		float cv_ro = ROUGHNESS;
+		vec3 cv_em = vec3(0.0);
+		cover_character(cover_at(cv_w), cv_w, cv_nw, mix(0.35, 0.9, smoothstep(0.55, 0.9, cv_ro)) * (1.0 - METALLIC), cv_al, cv_ro, cv_em);
+		ALBEDO = cv_al;
+		ROUGHNESS = cv_ro;
+	}
 }

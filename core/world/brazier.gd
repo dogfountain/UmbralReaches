@@ -20,14 +20,24 @@ var _coal_mat: StandardMaterial3D
 var _crackle: AudioStreamPlayer3D
 
 
-## r33 world: the fires' names (the Ember Road's menu, the map). Any other fire is named for its place.
 const BRAZIER_LOOP := preload("res://art/audio/brazier_loop.wav")
 const EmberPost := preload("res://core/world/ember_post.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const FirePlume := preload("res://core/world/fire_plume.gd")
-const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The glade's fire",
-	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "HengeFire": "The henge-stair fire", "SummitFire": "The summit fire",
-	"OssuaryGate": "The Ossuary's gate fire", "CrossingFire": "The Crossing fire"}
+## The fires' names, by node name (the Ember Road's menu, the maps, the tasks): every fire the Realm places (realm_bosses.gd) has its
+## own. Asked of the ground, two in one country's ring were both its fire, and one named before it was set down took Hearthward's.
+const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The henge-stair fire",
+	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "SummitFire": "The summit fire",
+	"OssuaryGate": "The Ossuary's gate fire", "CrossingFire": "The Crossing fire",
+	"QuarryFire": "The Saints' Quarry fire", "HoldsFire": "The Rooted Holds fire", "FoundryFire": "The Founder's Pits fire",
+	"MoorFire": "The Lanternless Moor fire", "OrchardFire": "The Cinder Orchard fire", "FieldFire": "The Waiting Field fire",
+	"MereFire": "Corvin's Mere fire", "OakFire": "The Grandmother Oak fire", "WellFire": "The Southern Downs fire",
+	"WeirfordFire": "The Weirford fire", "SorrowFire": "The Sorrow's Banks fire", "HierarchFire": "The Empty Plinth fire",
+	"SiegeFire": "The siege road fire", "StillwaterFire": "The Stillwater fire", "AnchorFire": "The Anchorholds fire",
+	"SaltFire": "The Saltmarket fire", "GreyfellFire": "The Greyfell fire", "LanternFire": "The Lanternwood fire",
+	"BarrowFire": "The Kings' Barrows fire", "ReedFire": "The Reedholm fire", "FallowFire": "The Fallowmere fire",
+	"ArchesFire": "The Long Arches fire", "SouthwoodFire": "The Southwood fire", "BellfallFire": "The Bellfall fire",
+	"LastlightFire": "The Lastlight fire", "NaveFire": "The Drowned Nave fire", "CairnFire": "The Thousand Cairns fire"}
 const FIRE_LIGHT := Color(1.0, 0.52, 0.18)         ## a kindled fire throws a deep orange (about 1900 K) on the dark ground
 const MAP_LIT := Color(1.0, 0.62, 0.3)
 const MAP_COLD := Color(0.5, 0.48, 0.52)
@@ -186,7 +196,7 @@ func interact(by: Node) -> void:
 	Events.toast.emit("%s burns." % display_name())       # (the lesson is Hints' one "gloom" line, not a second sentence here)
 
 
-## r33: what the Ember Road and the map call this fire.
+## r33: what the Ember Road and the map call this fire (one made elsewhere, Area.make_brazier: named for its place).
 func display_name() -> String:
 	if FIRE_NAMES.has(String(name)):
 		return String(FIRE_NAMES[String(name)])
@@ -343,6 +353,9 @@ func spawn_point() -> Vector3:
 	return _sp_at
 
 
+## Round the bowl, its front first.
+const SIDES: Array[Vector3] = [Vector3(0, 0, 1.8), Vector3(0.9, 0, 1.56), Vector3(-0.9, 0, 1.56), Vector3(1.8, 0, 0), Vector3(-1.8, 0, 0),
+	Vector3(1.27, 0, -1.27), Vector3(-1.27, 0, -1.27), Vector3(0, 0, -1.8)]
 var _sp_at := Vector3.INF                ## spawn_point() as last found in the physics window, for _sp_xf
 var _sp_xf := Transform3D()
 
@@ -351,12 +364,21 @@ func _find_spawn_point(space: PhysicsDirectSpaceState3D, front: Vector3) -> Vect
 	var excl: Array[RID] = []
 	for c in find_children("*", "CollisionObject3D", true, false):
 		excl.append((c as CollisionObject3D).get_rid())
-	for side: Vector3 in [Vector3(0, 0, 1.8), Vector3(1.8, 0, 0), Vector3(-1.8, 0, 0), Vector3(0, 0, -1.8)]:
+	var room := PhysicsShapeQueryParameters3D.new()          # a body has room there (the Ossuary's gate fire woke you with a shoulder in a pillar)
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.36
+	cap.height = 1.7
+	room.shape = cap
+	room.collision_mask = Layers.WORLD | Layers.PROPS
+	for side: Vector3 in SIDES:
 		var p := global_position + global_basis * side
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.5, p + Vector3.DOWN * 3.0, Layers.WORLD | Layers.PROPS, excl)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
 			continue                             # nothing under it, or a wall / steep face
+		room.transform = Transform3D(Basis.IDENTITY, (hit.position as Vector3) + Vector3.UP * 1.25)
+		if not space.intersect_shape(room, 1).is_empty():
+			continue
 		return (hit.position as Vector3) + Vector3.UP * 0.15
 	return front
 

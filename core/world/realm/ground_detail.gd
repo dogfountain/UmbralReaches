@@ -226,7 +226,7 @@ static func _trunks() -> void:
 		if _rng.randf() > 0.34:
 			continue
 		var p: Vector3 = tr[0]
-		var r := float(tr[2])
+		var r := maxf(float(tr[2]), float(tr[4]) - 0.2)      # (outside the root flare, as flora_layers _feet)
 		var c := Vector2(p.x, p.z)
 		for i in _rng.randi_range(2, 4):
 			_litter(c + _ring(r + 0.3, r + 2.0), 0.6)
@@ -351,7 +351,7 @@ static func wild(x: float, z: float) -> float:
 ## which got a ring of fallen ruin stones round a lived-in farm. The towns and the working salt sheds are skipped below.)
 const RUIN_WORDS := ["ruin", "keep", "castellum", "tower", "nave", "plinth", "treb", "hut", "shed", "watchtower", "_arm", "body", "hand"]
 const CAMP_WORDS := ["outpost", "brazier", "yard"]
-const BURN_WORDS := ["bellfall", "burners", "choir", "star_crater", "pit", "summit"]
+const BURN_WORDS := ["bellfall", "burners", "choir", "star_crater", "foundry_pit", "summit"]      # ("pit" alone took the Ossuary's too)
 const SHRINE_WORDS := ["shrine", "milestone", "signpost", "watcher", "beacon", "cairn", "lych", "coffin", "caps"]
 
 

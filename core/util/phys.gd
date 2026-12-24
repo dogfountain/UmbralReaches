@@ -12,11 +12,17 @@ extends RefCounted
 ##   Phys.try_space(node)          the same, quiet: for code that keeps an answer for outside the window
 ##   await Phys.window(tree)       a coroutine resumes inside the window (at once when already there)
 ##   await Phys.frame(tree)        the next frame, then inside the window (a build step that lets the screen draw)
+##   Phys.floor_under(node, at)    the floor, deck or prop under a point, foes looked through ({} for none)
 ##   Phys.at_tick(method)          in place of a direct call: now when a query may run, else on the next physics frame
 ##   Phys.deferred(method)         in place of call_deferred: deferred, into the physics window
 ##   Phys.timer(tree, s)           a SceneTree timer that fires inside the window
 ##   await Phys.secs(tree, s)      s seconds of real time (the time scale aside), then inside the window
 ##   Phys.drive(step, delta)       a dev tool's per-frame step (zz shots, probes) run in the window with the frame time
+
+## How long a system waits for the Realm's build at most: only so that a build that died does not leave it waiting for good. (24 Dec:
+## these waits gave up after two to four minutes. On a machine whose first start takes longer the foes' camps were set down before the
+## summit was dressed, so a siege camp's shelter turned round them, and the stored layouts were filed under a world no later start had.)
+const BUILD_WAIT_MS := 1800000
 
 static var _mt := -1
 
@@ -60,6 +66,23 @@ static func try_space(n: Node) -> PhysicsDirectSpaceState3D:
 		return null
 	var w := world_of(n)
 	return w.direct_space_state if w != null else null
+
+
+## The surface under `at` (from `up` above it to `down` below, floors, decks and props), looking through any foe: where loot
+## lies, where a burst's fire burns. The ray's own answer; {} outside the physics window or over a drop.
+static func floor_under(n: Node, at: Vector3, up := 0.6, down := 3.5) -> Dictionary:
+	var sp := try_space(n)
+	if sp == null:
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * down, Layers.WORLD | Layers.PROPS)
+	var skip: Array[RID] = []
+	for i in 6:
+		var hit := sp.intersect_ray(q)
+		if hit.is_empty() or not (hit.collider as Node).is_in_group(Groups.ENEMY):
+			return hit
+		skip.append(hit.rid)
+		q.exclude = skip
+	return {}
 
 
 static var _traced := {}
@@ -149,8 +172,13 @@ static func timer(tree: SceneTree, sec: float, always := true) -> SceneTreeTimer
 ## window. Not a physics timer that ignores the time scale (create_timer(s, always, true, true)): the engine takes the
 ## whole frame's time off one of those on every physics tick, so under slow frames (up to 8 ticks a frame) it ran out up
 ## to 8 times early: crypt_r34_test's 400 s guard fired 53 s into a loaded suite, mid-build, and read as a hung build.
+## Where a frame is slower than 8 ticks can catch up with (two cores, the whole Realm), the night runs behind the clock: it waits for the
+## ticks those seconds should have held too, or a test read a blow before it had landed.
 static func secs(tree: SceneTree, sec: float) -> void:
+	var from := Engine.get_physics_frames()
 	await tree.create_timer(sec, true, false, true).timeout
+	while not tree.paused and float(Engine.get_physics_frames() - from) < sec * Engine.physics_ticks_per_second * minf(Engine.time_scale, 1.0) * 0.95:
+		await tree.physics_frame
 	await window(tree)
 
 

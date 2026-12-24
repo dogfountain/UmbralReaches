@@ -14,6 +14,7 @@ extends Node3D
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 
 const N := 8                              ## banks (each a large alpha box: overdraw is the cost, so few); none on the low detail setting
 const THICK := 1.8                        ## m: a bank's depth of air, half above and half below its drifting height
@@ -79,11 +80,15 @@ var _size: PackedFloat32Array = PackedFloat32Array()
 var _near: PackedInt32Array = PackedInt32Array()   ## the rows on within a bank's reach of the wanderer (twice a second)
 var _near_t := 0.0
 var _lift: PackedFloat32Array = PackedFloat32Array()
+var _y: PackedFloat32Array = PackedFloat32Array()      ## the ground height each bank follows, eased, and where it was then
+var _at: PackedVector2Array = PackedVector2Array()
 var _wind := Vector2(0.45, 0.15)
 var _wind_goal := Vector2(0.45, 0.15)
 var _wind_t := 0.0
 var _t := 0.0
 var _gy := 0.0
+var _beat := 0
+var _under: PackedFloat32Array = PackedFloat32Array()  ## the ground under each bank at its last look
 var _tick := 0.0
 static var _tex: ImageTexture
 static var _shader: Shader
@@ -100,6 +105,9 @@ func _ready() -> void:
 		_off.append(Vector2(rng.randf_range(-HALF, HALF), rng.randf_range(-HALF, HALF)))
 		_size.append(rng.randf_range(30.0, 50.0))
 		_lift.append(rng.randf_range(0.5, 1.7))
+		_y.append(0.0)
+		_under.append(0.0)
+		_at.append(Vector2.INF)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	var mat := material()
@@ -140,9 +148,9 @@ func _process(delta: float) -> void:
 	# the wind turns slowly
 	_wind_t -= delta
 	if _wind_t <= 0.0:
-		_wind_t = randf_range(40.0, 90.0)
-		var a := randf() * TAU
-		_wind_goal = Vector2(cos(a), sin(a)) * randf_range(0.25, 0.7)
+		_wind_t = randf_range(20.0, 45.0)
+		# (24 Dec) down the weather's own wind, a little off it: the banks slid along a wind of their own, against the grass and the smoke
+		_wind_goal = WxState.dir.rotated(randf_range(-0.45, 0.45)) * (randf_range(0.2, 0.45) + 2.0 * WxState.strength)
 	_wind = _wind.lerp(_wind_goal, minf(1.0, delta * 0.05))
 	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if player == null:
@@ -171,7 +179,12 @@ func _process(delta: float) -> void:
 			var ddz := q0.z - pp.z
 			if ddx * ddx + ddz * ddz < lim:
 				_near.append(r)
+	_beat += 1
 	var n := 0
+	# (24 Dec) what a bank shows is the moon's light in it, but it is drawn unlit: it stood as pale in the eclipse and under a storm's deck as
+	# under the full moon. Keyed as the valley mist and the water's foam are (valley_mist.gdshader); a fire's stain on it is not touched
+	var moonlit := lerpf(0.35, 1.0, (1.0 - 0.92 * clampf((Reg.gain_mul - 1.0) / 0.55, 0.0, 1.0)) * (1.0 - 0.7 * Reg.cloud_sky))
+	var torn := 1.0 - 0.7 * smoothstep(0.55, 1.0, WxState.strength)       # a gale tears the mist off the ground
 	for i in N:
 		# wrap round the wanderer
 		var o := _off[i]
@@ -181,10 +194,19 @@ func _process(delta: float) -> void:
 		# own level (a bank far below is hidden by the land anyway)
 		var bx := pp.x + rel.x
 		var bz := pp.z + rel.y
-		var under := Land.water_y_at(bx, bz) if Land.in_water(bx, bz) else Land.height_at(bx, bz)
-		var w := Vector3(bx, maxf(under, _gy - 30.0) + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
+		# (the mean of four points a quarter of its width out, followed at half a metre a second: on its middle alone a bank dropped a
+		# cliff's whole height in one step as it drifted over the edge; one that came round to the other side starts there, unseen)
+		var arm := _size[i] * 0.25
+		var here := Vector2(bx, bz)
+		# the ground under it (four looks at the land) five times a second, two banks a step; at once when it has come round the field
+		if (_beat + i) % 4 == 0 or _at[i].distance_to(here) > 8.0:
+			_under[i] = (_bed(bx - arm, bz) + _bed(bx + arm, bz) + _bed(bx, bz - arm) + _bed(bx, bz + arm)) * 0.25
+		var under := maxf(_under[i], _gy - 30.0)
+		_y[i] = under if _at[i].distance_to(here) > 8.0 else move_toward(_y[i], under, 0.5 * 0.05)
+		_at[i] = here
+		var w := Vector3(bx, _y[i] + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
 		var edge := 1.0 - smoothstep(HALF * 0.55, HALF * 0.98, maxf(absf(rel.x), absf(rel.y)))
-		var tint := _air(bx, bz)
+		var tint := _air(bx, bz) * moonlit
 		var warm := 0.0
 		var cold := 0.0
 		# a fire or window within the bank's reach stains it; the nearest decides
@@ -205,13 +227,18 @@ func _process(delta: float) -> void:
 				cold = f * Reg.gain[r] if k == Reg.Kind.MYSTERY else 0.0
 		tint = tint.lerp(Color(1.0, 0.62, 0.3), clampf(warm, 0.0, 1.0) * 0.8)
 		tint = tint.lerp(Color(0.4, 0.85, 1.0), clampf(cold, 0.0, 1.0) * 0.8)
-		var a := (0.085 + 0.1 * maxf(warm, cold)) * edge * (0.85 + 0.15 * sin(_t * 0.11 + float(i) * 2.0)) * (1.0 - Reg.indoor) * (1.0 + 1.5 * float(Reg.fx.fogbound))
+		var a := (0.085 + 0.1 * maxf(warm, cold)) * edge * (0.85 + 0.15 * sin(_t * 0.11 + float(i) * 2.0)) * (1.0 - Reg.indoor) * (1.0 + 1.5 * float(Reg.fx.fogbound)) * torn
 		var s := _size[i]
 		var yaw := float(i) * 0.9 + _t * 0.004
 		_mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, THICK, s)), w))
 		_mm.set_instance_color(n, Color(tint.r, tint.g, tint.b, a))
 		n += 1
 	_mm.visible_instance_count = n
+
+
+## What mist lies on at (x, z): the ground, or the water over it.
+static func _bed(x: float, z: float) -> float:
+	return Land.water_y_at(x, z) if Land.in_water(x, z) else Land.height_at(x, z)
 
 
 ## A cloud: low-frequency noise under a round fall-off, so no bank has an edge.

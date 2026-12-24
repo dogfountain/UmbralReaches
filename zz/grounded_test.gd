@@ -2,14 +2,18 @@ extends Node
 ## Props stand on the ground. The big things placed on the terrain (the Grandmother Oak, the trees,
 ## the edge cliffs and boulders, the henge's stones and menhirs, the Hierarch statue) have the lowest
 ## vertices of their mesh sampled against the terrain's collision, and none may hang more than MAX_GAP
-## over it. Trees are judged as a population (a few stand on cliffs and ravine banks, where the land
-## itself is the problem), the hand-placed things one by one.
+## over it. A few trees stand on cliffs and ravine banks, where the land itself is the problem: they are
+## listed by place in tools/grounded_cliff_trees.txt (written on the first run; read it before committing it,
+## delete it to take the list again). Any other tree over TREE_WORST fails. The hand-placed things are judged
+## one by one; buildings, walls and camp props are zz/float_audit's and zz/building_ground's.
 ## Run: HOME=<scratch> godot --headless --path . res://zz/grounded_test.tscn [-- --verbose]
 const Footing := preload("res://core/world/footing.gd")
 const MAX_GAP := 0.05
 const TREE_KINDS := ["oak", "pine", "snag", "windtree", "yew", "birch", "willow", "cypress"]
 const TREE_SHARE := 0.15              ## at most this share of a kind's trees may be over MAX_GAP
-const TREE_WORST := 2.5               ## and none further (a trunk on a cliff face)
+const TREE_WORST := 0.3               ## and none further unless it is a listed cliff tree ...
+const TREE_CLIFF := 2.5               ## ... which may not pass this
+const CLIFF_LIST := "res://tools/grounded_cliff_trees.txt"
 const OAK_HOLLOW_R := 4.5
 const OAK_CELL_SHARE := 0.06          ## of the cells may stand over MAX_GAP (a root laid on a 2 m grid of ground) ...
 const OAK_CELL_WORST := 0.6           ## ... and none over this
@@ -171,6 +175,7 @@ func _edge_rocks(space: PhysicsDirectSpaceState3D) -> void:
 ## Trees (the flora's MultiMesh trunks): each kind's base points against the terrain.
 func _trees(space: PhysicsDirectSpaceState3D) -> void:
 	var per := {}
+	var hanging := {}                     # "kind x z" of the trees over TREE_WORST
 	for n in main.find_children("Flora_*_s", "MultiMeshInstance3D", true, false):
 		var kind := String(n.name).get_slice("_", 1)
 		if not kind in TREE_KINDS:
@@ -187,7 +192,10 @@ func _trees(space: PhysicsDirectSpaceState3D) -> void:
 				continue                        # a cleared slot
 			var og := _ground(space, xf.origin.x, xf.origin.z)
 			if is_nan(og) or absf(xf.origin.y - og) > 3.0:
-				continue                        # not on the terrain (a mountain's own mesh)
+				# not on the terrain: fine only when something solid (a mountain's own mesh) is under it
+				if not is_nan(og) and xf.origin.y > og and space.intersect_ray(PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 0.5, xf.origin + Vector3.DOWN * 1.0, Layers.WORLD | Layers.PROPS)).is_empty():
+					_fail("a %s tree in the air, %.1f m over the ground at %s" % [kind, xf.origin.y - og, xf.origin])
+				continue
 			var worst := -99.0
 			for v in pts:
 				var w := xf * v
@@ -196,6 +204,11 @@ func _trees(space: PhysicsDirectSpaceState3D) -> void:
 					worst = maxf(worst, w.y - g)
 			if worst > TREE_WORST:
 				print("GROUNDED   %s tree hangs %.2f m at %s (scale %.2f)" % [kind, worst, xf.origin, xf.basis.get_scale().x])
+				var key := "%s %d %d" % [kind, roundi(xf.origin.x), roundi(xf.origin.z)]
+				if worst > TREE_CLIFF:
+					_fail("a %s tree hangs %.2f m over the ground at %s" % [kind, worst, xf.origin])
+				else:
+					hanging[key] = true
 			if not per.has(kind):
 				per[kind] = []
 			per[kind].append(worst)
@@ -212,10 +225,23 @@ func _trees(space: PhysicsDirectSpaceState3D) -> void:
 		print("GROUNDED trees %-8s %4d  over %.0f cm: %3d (%.0f%%)  worst %.2f" % [kind, a.size(), MAX_GAP * 100.0, over, share * 100.0, worst])
 		if share > TREE_SHARE and a.size() >= 20:
 			_fail("%.0f%% of the %s trees hang over the ground" % [share * 100.0, kind])
-		if worst > TREE_WORST:
-			_fail("an %s tree hangs %.2f m over the ground" % [kind, worst])
 	if not per.has("oak") or (per["oak"] as Array).size() < 50:
 		_fail("too few oaks sampled: the probe is blind")
+	_cliff_trees(hanging)
+
+
+## Every tree over TREE_WORST must be one of the listed cliff trees.
+func _cliff_trees(hanging: Dictionary) -> void:
+	if not FileAccess.file_exists(CLIFF_LIST):
+		var out := FileAccess.open(CLIFF_LIST, FileAccess.WRITE)
+		for key: String in hanging:
+			out.store_line(key)
+		print("GROUNDED cliff list recorded: %d trees, commit %s" % [hanging.size(), CLIFF_LIST])
+		return
+	var known := FileAccess.get_file_as_string(CLIFF_LIST).split("\n", false)
+	for key: String in hanging:
+		if not known.has(key):
+			_fail("a tree hangs over %.1f m and is not a listed cliff tree: %s" % [TREE_WORST, key])
 
 
 ## The henge's standing stones and menhirs and the toppled Hierarch: set on the ground, one by one.

@@ -31,6 +31,7 @@ const PIT_WALL := 1.3           ## parapet height round the pit (was 0.8, vaulta
 const PLINTH_A := 2.05          ## the bearers' candle plinths (they carried the pit's spitters until its camps went), off the entry, Count door and chapel lanes
 const PLINTH_B := 5.55
 const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (bay_box(): the modular coursed masonry, tools/blender/ossuary_kit.py)
 const OssHall := preload("res://world/areas/ossuary/oss_hall.gd")   ## r34 crypt
 const OssAbbey := preload("res://world/areas/ossuary/oss_abbey.gd")   ## the church on the south bank (the skyline)
@@ -68,6 +69,8 @@ func build() -> void:
 	await slice()
 	_stair_down(k, Vector3(23.0, GAL_Y, -49.0), Vector3(23.0, HALL_Y, -38.0))
 	k.block("floor", Vector3(21.0, GAL_Y - 0.6, -51.2), Vector3(25.0, GAL_Y, -49.0))
+	for s: float in [-1.0, 1.0]:                  # its open sides, from the gallery's wall to the newels
+		k.block("stone", Vector3(23.0 + s * 1.85 - 0.2, GAL_Y, -50.7), Vector3(23.0 + s * 1.85 + 0.2, GAL_Y + PIT_WALL, -49.1))
 	_gallery(k)
 	await slice()
 	_stair_down(k, Vector3(21.0, PIT_Y, -78.0), Vector3(21.0, GAL_Y, -67.0))
@@ -174,27 +177,29 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 			var mid := a + along * ((cursor + x0) * 0.5) + Vector3.UP * (h * 0.5)
 			_run(k, key, mid, Vector3(x0 - cursor, h, t), bas)
 			if plinth:
-				k.box("stone", a + along * ((cursor + x0) * 0.5) + Vector3.UP * 0.2, Vector3(x0 - cursor, 0.4, t + 0.24), bas, false, 0.85)
+				k.box("stone", a + along * ((cursor + x0) * 0.5) + Vector3.UP * 0.21, Vector3(x0 - cursor, 0.4, t + 0.24), bas, false, 0.85)
 		var base := a + along * float(o.at)
 		var niche: bool = o.get("niche", false)
 		k.arch_panel(key, base, along, w, float(o.spring), h, t, 0.0, float(o.get("k", 0.85)), float(o.get("sill", 0.0)), ring)
 		if o.get("glow", false):
 			k.glow_pane(base, along, w, float(o.get("sill", 0.0)), float(o.spring), float(o.get("k", 0.85)))
 		if niche:
-			var back := base + inward * (t * 0.5 + 0.35)
+			# (its near face just inside the wall's outer face: it stood 0.28 m off, and past its edge the eye went out into the pit)
+			var back := base + inward * (t * 0.5 + 0.065)
 			var top_n: float = float(o.spring) + w * 1.3
-			k.box("dark", back + Vector3.UP * (top_n * 0.5), Vector3(w + 0.2, top_n, 0.15), bas)
+			k.box("dark", back + Vector3.UP * (top_n * 0.5 + 0.01), Vector3(w + 0.2, top_n, 0.15), bas)
+			k.box("stone", back + inward * 0.12 + Vector3.UP * (top_n * 0.5 + 0.07), Vector3(w + 0.4, top_n + 0.1, 0.12), bas, false, 0.85)      # and its back, seen from the pool
 			# shelf + contents
 			var sill: float = o.get("sill", 0.0)
 			var shelf := base + inward * 0.2 + Vector3.UP * sill
-			var face := atan2(inward.x, inward.z) + PI
+			var face := OssKit.facing(-inward)          # out of the niche, into the room
 			for s: float in [-0.28, 0.0, 0.28]:
 				if _rng.randf() < 0.8:
 					k.skull(shelf + along * s * w + Vector3.UP * 0.02, face + _rng.randf_range(-0.4, 0.4), _rng.randf_range(0.9, 1.15))
 			if _rng.randf() < 0.55:                  # a second skull stacked on top
 				k.skull(shelf + along * _rng.randf_range(-0.15, 0.15) * w + Vector3.UP * 0.2, face + _rng.randf_range(-0.5, 0.5), 0.95, 1)
 			if _rng.randf() < 0.6:
-				k.candle_cluster(shelf + inward * 0.1, _rng.randi_range(2, 5), 0.18, _rng)
+				k.candle_cluster(shelf - inward * 0.07, _rng.randi_range(2, 5), 0.18, _rng)
 			for j in _rng.randi_range(1, 3):
 				k.bone(shelf + along * _rng.randf_range(-0.3, 0.3) * w + inward * 0.12 + Vector3.UP * 0.03, Basis(Vector3.UP, atan2(along.x, along.z) + _rng.randf_range(-0.3, 0.3)), _rng.randi_range(0, 2), false)
 		cursor = float(o.at) + w * 0.5
@@ -202,9 +207,11 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 		var mid := a + along * ((cursor + length) * 0.5) + Vector3.UP * (h * 0.5)
 		_run(k, key, mid, Vector3(length - cursor, h, t), bas)
 		if plinth:
-			k.box("stone", a + along * ((cursor + length) * 0.5) + Vector3.UP * 0.2, Vector3(length - cursor, 0.4, t + 0.24), bas, false, 0.85)
+			k.box("stone", a + along * ((cursor + length) * 0.5) + Vector3.UP * 0.21, Vector3(length - cursor, 0.4, t + 0.24), bas, false, 0.85)
 	# cornice band along the whole top, a string course at two-thirds
-	k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h - 0.15), Vector3(length + 0.3, 0.3, t + 0.36), bas, false, 0.9)
+	# (24 Dec, flicker) the cornice tops the wall by 12 mm, and the plinth and the niches' backs begin 1-2 cm over its foot: flush, their
+	# stone fought the wall's plaster along every wall top and along the undersides seen from the pit
+	k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h - 0.138), Vector3(length + 0.3, 0.3, t + 0.36), bas, false, 0.9)
 	if h > 4.5:
 		k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h * 0.66), Vector3(length, 0.14, t + 0.14), bas, false, 0.88)
 
@@ -217,43 +224,38 @@ func _run(k: OssKit, key: String, c: Vector3, size: Vector3, bas: Basis) -> void
 		k.box(key, c, size, bas)
 
 
+## A gabled slate roof over the footprint lo..hi (x, z), its ridge along x or z: two sheets a slope `th` apart, closed along the eaves
+## and the verges, and the stone gables carried up between the sheets.
 func _gable_roof(k: OssKit, lo: Vector3, hi: Vector3, eave: float, ridge: float, along_x: bool) -> void:
-	# lo/hi: footprint corners (x,z); roof ridge runs along x if along_x else along z
 	var over := 0.6
-	var x0 := lo.x - over
-	var x1 := hi.x + over
-	var z0 := lo.z - over
-	var z1 := hi.z + over
-	var th := 0.35
-	if along_x:
-		var zm := (z0 + z1) * 0.5
-		for side: float in [-1.0, 1.0]:
-			var ze: float = z0 if side < 0.0 else z1
-			var out := Vector3(0, ridge - eave, ze - zm).cross(Vector3.RIGHT).normalized()
-			if out.y < 0.0:
-				out = -out
-			k.quad("slate", Vector3(x0, eave, ze), Vector3(x1, eave, ze), Vector3(x1, ridge, zm), Vector3(x0, ridge, zm), out)
-			k.quad("slate", Vector3(x0, eave - th, ze), Vector3(x1, eave - th, ze), Vector3(x1, ridge - th, zm), Vector3(x0, ridge - th, zm), -out)
-		# gable ends
-		for xe: float in [x0 + over, x1 - over]:
-			var n := Vector3.LEFT if xe < (x0 + x1) * 0.5 else Vector3.RIGHT
-			k.quad("stone", Vector3(xe, eave, z0 + over), Vector3(xe, eave, z1 - over), Vector3(xe, ridge - 0.2, zm), Vector3(xe, ridge - 0.2, zm), n)
-	else:
-		var xm := (x0 + x1) * 0.5
-		for side: float in [-1.0, 1.0]:
-			var xe: float = x0 if side < 0.0 else x1
-			var out := Vector3(xe - xm, ridge - eave, 0).cross(Vector3.FORWARD).normalized()
-			if out.y < 0.0:
-				out = -out
-			k.quad("slate", Vector3(xe, eave, z0), Vector3(xe, eave, z1), Vector3(xm, ridge, z1), Vector3(xm, ridge, z0), out)
-			k.quad("slate", Vector3(xe, eave - th, z0), Vector3(xe, eave - th, z1), Vector3(xm, ridge - th, z1), Vector3(xm, ridge - th, z0), -out)
-		for ze: float in [z0 + over, z1 - over]:
-			var n := Vector3.FORWARD if ze < (z0 + z1) * 0.5 else Vector3.BACK
-			k.quad("stone", Vector3(x0 + over, eave, ze), Vector3(x1 - over, eave, ze), Vector3(xm, ridge - 0.2, ze), Vector3(xm, ridge - 0.2, ze), n)
+	var dn := Vector3.DOWN * 0.35                        # th
+	var at := func(along: float, y: float, across: float) -> Vector3:
+		return Vector3(along, y, across) if along_x else Vector3(across, y, along)
+	var a0 := (lo.x if along_x else lo.z) - over
+	var a1 := (hi.x if along_x else hi.z) + over
+	var c0 := (lo.z if along_x else lo.x) - over
+	var c1 := (hi.z if along_x else hi.x) + over
+	var cm := (c0 + c1) * 0.5
+	var r0: Vector3 = at.call(a0, ridge, cm)
+	var r1: Vector3 = at.call(a1, ridge, cm)
+	for ce: float in [c0, c1]:
+		var e0: Vector3 = at.call(a0, eave, ce)
+		var e1: Vector3 = at.call(a1, eave, ce)
+		var out: Vector3 = at.call(0.0, absf(ce - cm), signf(ce - cm) * (ridge - eave))
+		k.quad("slate", e0, e1, r1, r0, out)
+		k.quad("slate", e0 + dn, e1 + dn, r1 + dn, r0 + dn, -out)
+		k.quad("slate", e0, e1, e1 + dn, e0 + dn, at.call(0.0, 0.0, ce - cm), false)
+		k.quad("slate", e0, r0, r0 + dn, e0 + dn, at.call(-1.0, 0.0, 0.0), false)
+		k.quad("slate", e1, r1, r1 + dn, e1 + dn, at.call(1.0, 0.0, 0.0), false)
+	var foot := eave + (ridge - eave) * over / (cm - c0) - 0.1      # the slope at the wall's line, just under the slates
+	for ae: float in [a0 + over, a1 - over]:
+		var n: Vector3 = at.call(ae - (a0 + a1) * 0.5, 0.0, 0.0)
+		k.quad("stone", at.call(ae, eave, c0 + over), at.call(ae, eave, c1 - over), at.call(ae, foot, c1 - over), at.call(ae, foot, c0 + over), n)
+		k.quad("stone", at.call(ae, foot, c0 + over), at.call(ae, foot, c1 - over), at.call(ae, ridge - 0.1, cm), at.call(ae, ridge - 0.1, cm), n)
 
 
 func _stair_down(k: OssKit, lo: Vector3, hi: Vector3) -> void:
-	k.stairs("floor", lo, hi, 3.2, 10)
+	k.stairs("floor", lo, hi, 3.2, Metrics.steps_for(hi.y - lo.y))
 	var dir := Vector3(hi.x - lo.x, 0.0, hi.z - lo.z).normalized()
 	var side := dir.cross(Vector3.UP).normalized()
 	var f := (hi - lo).normalized()
@@ -263,11 +265,14 @@ func _stair_down(k: OssKit, lo: Vector3, hi: Vector3) -> void:
 		var u := side.cross(f).normalized()
 		if u.y < 0.0:
 			u = -u
-		k.box("stone", (lo + hi) * 0.5 + o + u * 0.55, Vector3(0.4, 1.1, (hi - lo).length() + 0.4), Basis(side, u, f))
+		# (its square foot ends inside the newel, its head in the wall: 0.2 m past both ends it broke out of the post's front)
+		var a := lo + f * 0.25
+		var b := hi + f * 0.2
+		k.box("stone", (a + b) * 0.5 + o + u * 0.55, Vector3(0.4, 1.1, a.distance_to(b)), Basis(side, u, f))
 	# a pier under the middle of the flight and one at the foot
 	var mid := (lo + hi) * 0.5
 	_pier(k, mid.x, mid.z, mid.y - 0.3, 2.4)
-	_pier(k, lo.x, lo.z - dir.z * 0.6, lo.y, 2.6)
+	_pier(k, lo.x, lo.z - dir.z * 0.6, lo.y - 0.6, 2.6)          # (under the floor it carries: at its height the cap came up through the pit's)
 	var up := side.cross(f).normalized()
 	if up.y < 0.0:
 		up = -up
@@ -275,15 +280,13 @@ func _stair_down(k: OssKit, lo: Vector3, hi: Vector3) -> void:
 		for s: float in [-1.0, 1.0]:
 			if (i + int(s > 0.0)) % 2 == 0:
 				k.candle_cluster(lo.lerp(hi, 0.1 + 0.2 * float(i)) + side * (s * 1.85) + up * 1.1, 3, 0.08, _rng)
-	# stair hall: newel pinnacles at the head and foot, an iron lantern bracket at the head
-	for end: Vector3 in [lo, hi]:
-		for s: float in [-1.0, 1.0]:
-			k.pinnacle("stone", end + side * (s * 1.85) + Vector3.DOWN * 0.05, 0.55, 1.45, 0.6)
+	# newels: a pinnacle at the foot; at the head, clear of the door's wall, a post with a lamp on it (as on the Pilgrims' Bridge)
 	for s: float in [-1.0, 1.0]:
-		var b := hi + side * (s * 1.85) + Vector3.UP * 1.45
-		k.box("iron", b + side * (s * 0.3) + Vector3.UP * 0.35, Vector3(0.05, 0.05, 0.6), Basis(side, Vector3.UP, dir), false)
-		k.box("iron", b + Vector3.UP * 0.1, Vector3(0.05, 0.6, 0.05), Basis.IDENTITY, false)
-		k.lantern(b + side * (s * 0.3) + Vector3.UP * 0.05 + dir * 0.25, Vector3(0.26, 0.4, 0.26))
+		k.pinnacle("stone", lo + side * (s * 1.85) + Vector3.DOWN * 0.05, 0.55, 1.45, 0.6)
+		var b := hi - f * (0.8 / Vector2(f.x, f.z).length()) + side * (s * 1.85)
+		k.box("stone", b + Vector3.UP * 0.7, Vector3(0.5, 1.5, 0.5), Basis(side, Vector3.UP, dir), true, 0.9)
+		k.box("stone", b + Vector3.UP * 1.51, Vector3(0.68, 0.14, 0.68), Basis(side, Vector3.UP, dir), false, 0.95)
+		k.lantern(b + Vector3.UP * 1.8, Vector3(0.26, 0.4, 0.26))
 
 
 # --- the Lower Count's bone bridge plates and ribs (oss_deep.gd builds its span from them) ---------
@@ -370,8 +373,10 @@ func _landing(k: OssKit) -> void:
 		k.candelabrum(Vector3(-7.4, y, pz + s * 0.9), 1.6, _rng)
 		k.candle_cluster(Vector3(-7.0, y, pz - s * 1.2), 7, 0.3, _rng)
 	k.arch_panel("stone", Vector3(-5.6, y, z), Vector3.FORWARD, 4.2, 3.2, 6.0, 1.0, 0.0, 0.75, 0.0, "stone")
+	var arc := OssKit.arch_curve(4.2, 0.75, 12, 0.11)           # along the middle of the arch's moulding, set into its face
 	for i in 7:
-		k.skull(Vector3(-6.15, y + 5.1, z - 1.2 + 0.4 * float(i)), -PI * 0.5 + _rng.randf_range(-0.12, 0.12), 1.0, 1)
+		var q := arc[6 + 2 * i]
+		k.skull(Vector3(-6.21, y + 3.2 + q.y - 0.08, z + q.x), OssKit.facing(Vector3.LEFT) + _rng.randf_range(-0.12, 0.12), 1.0, 1)
 	k.candle_cluster(Vector3(-9.5, y, z), 12, 0.7, _rng)
 	# a lamp hung from the gate arch's crown: the first light of the descent, seen from the lane
 	k.box("iron", Vector3(-5.6, y + 5.5, z), Vector3(0.03, 1.5, 0.03), Basis.IDENTITY, false)
@@ -415,14 +420,15 @@ func _gate_hall(k: OssKit) -> void:
 	for z: float in [z1 + 0.3, -31.0 + 2.6, z0 - 0.3]:
 		k.box("stone", Vector3(x0 - 0.7, y + h * 0.42, z), Vector3(1.4, h * 0.84, 1.0), Basis.IDENTITY)
 		k.box("stone", Vector3(x0 - 0.45, y + h * 0.9, z), Vector3(0.9, h * 0.25, 0.8), Basis(Vector3.FORWARD, -0.35))
-	# interior: four piers carrying ribbed arches, and a ledge round the walls
-	for c: Vector2 in [Vector2(21.5, -27.5), Vector2(26.5, -27.5), Vector2(21.5, -34.5), Vector2(26.5, -34.5)]:
+	# interior: four piers carrying ribbed arches in a square, the brazier in the mouth of the north one. They stand south of the
+	# bridge door's way in (z -35.5 .. -32.5) and of the north door's (one stood 2.6 m inside the front door, dead ahead)
+	for c: Vector2 in [Vector2(21.5, -26.2), Vector2(26.5, -26.2), Vector2(21.5, -31.2), Vector2(26.5, -31.2)]:
 		k.block("stone", Vector3(c.x - 0.45, y, c.y - 0.45), Vector3(c.x + 0.45, y + h, c.y + 0.45))
 		k.block("stone", Vector3(c.x - 0.65, y, c.y - 0.65), Vector3(c.x + 0.65, y + 0.5, c.y + 0.65), true, 0.85)
-	for zz: float in [-27.5, -34.5]:
+	for zz: float in [-26.2, -31.2]:
 		k.arch_panel("stone", Vector3(24.0, y, zz), Vector3.RIGHT, 4.1, 4.3, h, 0.5, 0.0, 0.7)
 	for xx: float in [21.5, 26.5]:
-		k.arch_panel("stone", Vector3(xx, y, -31.0), Vector3.FORWARD, 6.1, 3.6, h, 0.5, 0.0, 0.62)
+		k.arch_panel("stone", Vector3(xx, y, -28.7), Vector3.FORWARD, 4.1, 4.3, h, 0.5, 0.0, 0.7)
 	k.block("dark", Vector3(x0, y + h, z0), Vector3(x1, y + h + 0.3, z1), true, 0.7)
 	_gable_roof(k, Vector3(x0, 0, z0), Vector3(x1, 0, z1), y + h + 0.3, y + h + 4.2, false)
 	_undercroft(k, x0 - 0.2, [z0, -31.0, z1], y, 2.2)
@@ -451,7 +457,7 @@ func _gate_hall(k: OssKit) -> void:
 		k.box("stone", Vector3(24.0, y + 0.02, zz), Vector3(0.9, 0.012, 1.9), Basis.IDENTITY, false, 0.95)
 		k.box("dark", Vector3(24.0, y + 0.03, zz), Vector3(0.08, 0.008, 1.0), Basis.IDENTITY, false)
 		k.box("dark", Vector3(24.0, y + 0.03, zz - 0.25), Vector3(0.5, 0.008, 0.08), Basis.IDENTITY, false)
-	for c: Vector2 in [Vector2(22.4, -28.6), Vector2(25.6, -28.6), Vector2(22.4, -33.4), Vector2(25.6, -33.4)]:
+	for c: Vector2 in [Vector2(22.4, -27.3), Vector2(25.6, -27.3), Vector2(22.4, -32.3), Vector2(25.6, -32.3)]:
 		k.candelabrum(Vector3(c.x, y, c.y), 1.7, _rng)
 	for i in 18:
 		k.candle_cluster(Vector3(_rng.randf_range(19.0, 29.0), y, _rng.randf_range(-37.2, -24.8)), _rng.randi_range(4, 10), 0.3, _rng)
@@ -505,12 +511,13 @@ func _gallery(k: OssKit) -> void:
 	_way_lantern(k, Vector3(24.9, y + 3.2, z1 + 0.35), Vector3(0, 0, 1))
 	_way_lantern(k, Vector3(19.2, y + 3.2, z0 + 0.35), Vector3(0, 0, 1))
 	_way_lantern(k, Vector3(22.8, y + 3.2, z0 + 0.35), Vector3(0, 0, 1))
-	# spine: piers down the middle with arches between, splitting two aisles
+	# spine: piers down the middle with arches between, splitting two aisles. It stops 4 m short of each end: both doors open
+	# across its line, and a pier stood in each of them
 	var xm := 22.25
-	for i in 5:
-		var zc := z1 - 1.0 - 3.5 * float(i)
+	for i in 3:
+		var zc := z1 - 4.5 - 3.5 * float(i)
 		k.block("stone", Vector3(xm - 0.4, y, zc - 0.4), Vector3(xm + 0.4, y + h, zc + 0.4))
-		if i < 4:
+		if i < 2:
 			k.arch_panel("stone", Vector3(xm, y, zc - 1.75), Vector3.FORWARD, 2.7, 2.7, h, 0.5, 0.0, 0.75)
 		# transverse ribs across both aisles, springing from the spine piers
 		for span: Vector2 in [Vector2(x0 + t * 0.5, xm - 0.4), Vector2(xm + 0.4, x1 - t * 0.5)]:
@@ -559,17 +566,17 @@ func _bone_dado(k: OssKit, a: Vector3, b: Vector3, out: Vector3, rows: Array) ->
 				k.bone(p + out * 0.02, jit, 0, false)
 
 
+## A low heap you walk through the edge of (no solid of its own), its pieces lying on each other (bone_heap.gd).
 func _bone_heap(k: OssKit, at: Vector3, r: float) -> void:
-	for i in int(r * 70.0):
-		var a := _rng.randf() * TAU
-		var d := sqrt(_rng.randf()) * r
-		var hgt := (1.0 - d / r) * r * 0.55
-		var p := at + Vector3(cos(a) * d, hgt * _rng.randf_range(0.4, 1.0) + 0.03, sin(a) * d)
-		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.5, 0.5))
+	for i in int(r * 70.0):                     # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 5:
+			_rng.randf()
 		if _rng.randf() < 0.25:
-			k.skull(p, _rng.randf() * TAU, _rng.randf_range(0.9, 1.1))
-		else:
-			k.bone(p, b, 0 if _rng.randf() < 0.45 else (1 if _rng.randf() < 0.65 else 2))
+			_rng.randf()
+			_rng.randf()
+		elif _rng.randf() >= 0.45:
+			_rng.randf()
+	BoneHeap.lay(k, at, r, minf(r * 0.3, 0.32), int(r * 80.0), 0.3)
 
 
 # --- charnel pit ----------------------------------------------------------------------------
@@ -648,8 +655,7 @@ func _pit(k: OssKit) -> void:
 	for i in 16:
 		var a := TAU * float(i) / 16.0 + 0.1
 		k.candle_cluster(c + Vector3(cos(a), 0, sin(a)) * 3.3, _rng.randi_range(3, 6), 0.22, _rng)
-	# (the stair now lands on the widened pit floor itself: no separate landing slab)
-	_pier(k, 21.0, -79.0, PIT_Y - 0.6, 2.0)
+	# (the stair now lands on the widened pit floor itself: no separate landing slab, and its foot's pier stands under it)
 
 
 ## The Order's way lantern: a caged lamp on an iron arm from the wall (`wall` the arm's root, `out` the way it reaches). Every
@@ -674,7 +680,12 @@ func _chapel(k: OssKit) -> void:
 	var y := PIT_Y
 	var h := 6.0
 	var t := 0.7
-	k.block("floor", Vector3(15.0, y - 0.6, -99.0), Vector3(17.0, y, -96.6))     # walk from the pit
+	# the walk from the pit, as wide as the gap in the pit's parapet, walled from there to the chapel's front. Its slab reaches
+	# past the walls over all of the Lower Count's walk (4.2 m below): a sidestep off the old 2 m causeway landed in the vault
+	# the Abbot's death opens, or in the pool
+	k.block("floor", Vector3(13.0, y - 0.6, -99.0), Vector3(19.0, y, -96.4))
+	for s: float in [-1.0, 1.0]:
+		k.block("stone", Vector3(16.0 + s * 1.7 - 0.2, y, -98.8), Vector3(16.0 + s * 1.7 + 0.2, y + PIT_WALL, -96.6))
 	# the floor, open over the sexton's stair (oss_deep.gd: a slab covers it until the Abbot falls)
 	var hole: Rect2 = OssDeep.HOLE
 	k.block("floor", Vector3(x0, y - 0.6, z0), Vector3(hole.position.x, y, z1))
@@ -769,11 +780,8 @@ func _pool() -> void:
 	var face := MeshInstance3D.new()
 	face.name = "PoolFace"
 	face.mesh = OssPool.face_mesh()
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.012, 0.016, 0.02)
-	wm.roughness = 0.3
-	wm.metallic_specular = 0.2
-	face.material_override = wm
+	# (24 Dec: the Realm's water under a roof, still black, but it ripples and holds the hall's candles; it was a flat matt sheet)
+	face.material_override = preload("res://core/world/realm/water_flow.gd").still(Color(0.12, 0.2, 0.26), Color(0.012, 0.016, 0.02))
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(face)
 
@@ -797,7 +805,7 @@ func _spawns() -> void:
 ## raid in the pit hall under the bank: the arena on the hall's floor, a bone grille at each end of the
 ## raid door that shuts on the pull, the Bone Reliquary rising before the great mound when he falls.
 func _crypt(hall: Node3D) -> void:
-	WardSeal.make(self, "oss_gallery", OssFrame.w(Vector3(21.0, GAL_Y, -66.7)), OssFrame.wd(Vector3.FORWARD), 3.6, 3.0, "bone", "The bone portcullis")
+	WardSeal.make(self, "oss_gallery", OssFrame.w(Vector3(21.0, GAL_Y, -66.7)), OssFrame.wd(Vector3.FORWARD), 3.0, 3.0, "bone", "The bone portcullis")
 	var da := OssHall.door_ang()
 	var inward := OssFrame.wd(Vector3(-cos(deg_to_rad(da)), 0.0, -sin(deg_to_rad(da))))
 	# he rises on the inner disc, off the entry axis (about 9 m from the pull, clear of the mound):
@@ -865,7 +873,7 @@ func _counting_door(k: OssKit) -> void:
 			else:
 				k.box("dark", Vector3(fx - 0.51, PIT_Y + 3.65, zz), Vector3(0.02, 0.5, 0.05), Basis.IDENTITY, false)
 	for i in 9:
-		k.skull(Vector3(fx - 0.6, PIT_Y + 4.2, dz - 1.2 + 0.3 * float(i)), -PI * 0.5 + _rng.randf_range(-0.15, 0.15), 1.05, 1)
+		k.skull(Vector3(fx - 0.6, PIT_Y + 4.2, dz - 1.2 + 0.3 * float(i)), OssKit.facing(Vector3.LEFT) + _rng.randf_range(-0.15, 0.15), 1.05, 1)
 
 
 ## the Counting Door's front against the quarry's south face. The shaft's west wall stands in
@@ -873,12 +881,9 @@ func _counting_door(k: OssKit) -> void:
 ## the shaft is taken out (mesh and collision), the face is carried up to the crest in dressed stone (the
 ## door's gatehouse front), and a paved cap closes the hole to the bank's top.
 func _count_cut() -> void:
-	var root := _zone_root()
-	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and root and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
-		await get_tree().process_frame
-	if not is_inside_tree() or get_node_or_null("CountCut") != null:
+	if not await _realm_ready() or get_node_or_null("CountCut") != null:
 		return
+	var root := _zone_root()
 	await get_tree().physics_frame
 	var space := get_world_3d().direct_space_state
 	var host := Node3D.new()
@@ -912,8 +917,6 @@ func _count_cut() -> void:
 				k.pinnacle("stone", Vector3(fx - 0.45, crest, bz), 0.62, 0.8, 1.7)
 	k.block("floor", Vector3(COUNT_DOOR_X, crest - 0.4, z0 - 0.3), Vector3(COUNT_DOOR_X + 5.0, crest, z1 + 0.3))   # the cap: flush with the bank's top
 	k.commit(host, "CountCutBody")
-	while is_inside_tree() and root and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
-		await get_tree().process_frame
 	await Phys.window(get_tree())                # (the skirt below is set by ray)
 	var hole: Array = []
 	var n := punch_terrain(root, OssFrame.wrect(Rect2(COUNT_DOOR_X - 0.6, z0 + 0.2, 4.6, z1 - z0 - 0.4)), hole)
@@ -1003,20 +1006,26 @@ func _count_skirt(host: Node3D, space: PhysicsDirectSpaceState3D, wb: AABB, z0: 
 	return ran
 
 
+## Until the Realm's ground is final (realm.gd marks its root "realm_done" last of all). No clock on it: a load over three minutes
+## used to end the wait, and the cut below went into land the build was still writing (its next write put the lifted ground back
+## in the stair, and left the unseen row of land solid across every cave's and hall's door). False once this has left the tree.
+func _realm_ready() -> bool:
+	while is_inside_tree() and not _zone_root().has_meta("realm_done"):    # (asked each frame: the land may not have begun yet)
+		await get_tree().process_frame
+	return is_inside_tree()
+
+
 ## The Charnel Abbey (oss_abbey.gd) once the Realm's ground is in.
 func _abbey() -> void:
-	var root := _zone_root()
-	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and root and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
-		await get_tree().process_frame
-	if not is_inside_tree():
+	if not await _realm_ready():
 		return
 	await get_tree().physics_frame
 	if is_inside_tree():
 		OssAbbey.build(self)
 
 
-## r34 crypt: take the terrain triangles whose centres lie in `r` (world xz) out of Zone/Terrain and its body. With `mesh_name`
+## r34 crypt: take the terrain triangles whose centres lie in `r` (world xz) out of Zone/Terrain and its body (made degenerate, so
+## both keep the layout TerrainStamp reads them by; Jolt drops such faces). With `mesh_name`
 ## another of the Realm's single-surface meshes (30 Nov: "FenWater", the open-water sheet) loses its triangles there; only the
 ## terrain has a body.
 static func punch_terrain(root: Node, r: Rect2, hole: Array = [], mesh_name := "Terrain") -> int:
@@ -1057,22 +1066,17 @@ static func punch_terrain(root: Node, r: Rect2, hole: Array = [], mesh_name := "
 				continue
 			var faces := sh.get_faces()
 			var xf := (cs as CollisionShape3D).global_transform
-			var keep := PackedVector3Array()
-			keep.resize(faces.size())
-			var w := 0
+			var lifted := false
 			for t in range(0, faces.size(), 3):
 				var c := xf * ((faces[t] + faces[t + 1] + faces[t + 2]) / 3.0)
 				if r.has_point(Vector2(c.x, c.z)):
-					continue
-				keep[w] = faces[t]
-				keep[w + 1] = faces[t + 1]
-				keep[w + 2] = faces[t + 2]
-				w += 3
-			if w < faces.size():
-				keep.resize(w)
+					faces[t + 1] = faces[t]
+					faces[t + 2] = faces[t]
+					lifted = true
+			if lifted:
 				var ns := ConcavePolygonShape3D.new()
 				ns.backface_collision = sh.backface_collision
-				ns.set_faces(keep)
+				ns.set_faces(faces)
 				(cs as CollisionShape3D).shape = ns
 	return n
 

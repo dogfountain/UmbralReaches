@@ -24,7 +24,8 @@ extends RefCounted
 ##   debris(at, normal, el, o)  chips on arcs that bounce: o.count, speed, life, size, ground
 ##   haze(at, el, radius, life, strength)         heat haze (refracts the screen, drifts up)
 ##   shock(at, normal, el, radius, life, strength) a refraction ring running out over a plane (Vector3.ZERO normal: face the camera)
-##   light(at, el, energy, range, life, shape, o) a pooled OmniLight3D with an envelope: o.flicker, pri, negative, hue
+##   light(at, el, energy, range, life, shape, o) a pooled OmniLight3D with an envelope: o.flicker, pri, negative, hue, follow, renew (asked for
+##                          again on the node it follows before it is out, the same light burns on: a fire kept by a tick)
 ##   decal(at, normal, kind, radius, life, el, glow, o)   a painted mark (RealDecals.SETS: scorch, crack, frost, lichtenberg,
 ##                          sigil_lantern, sigil_umbral) with a normal map; its glow cools, then it fades. o.cool 0 holds the glow
 ##                          (a sigil), o.spin turns it, o.hue tints it, o.follow a node it rides and fades with when that
@@ -48,9 +49,14 @@ extends RefCounted
 ##   stream(follower, el, o) / stream_stop(slot)  a continuous trail that rides a moving node
 ##   later(delay, callable)                       a delayed call on the host clock (no SceneTreeTimer per cast)
 ##   ground(at)  kick(at, amount, range)          the floor under a point; the camera weight, falling off with distance
+##   slope(at, r)                                 the lie of the ground under a shape `r` m in radius. A ring, a decal or a shock on a floor is laid on
+##                          it by the kit itself (a level ring of 6 m was half under a 5 degree hill); a wall that stands on the ground asks for it
 ## Skills: core/vfx/real/skills/bolt_fx.gd, lance_fx.gd and nova_fx.gd are the three reference builds.
 
+const AirPush := preload("res://core/weather/air_push.gd")
+
 static var _host_id := 0
+static var _slopes: Array = []            ## the last few slopes read: [place, radius, normal, msec]
 
 
 ## The host under the scene (made on first use). Null outside a scene.
@@ -73,6 +79,7 @@ static func host() -> RealHost:
 ## Forget the host and the generated textures (the night is torn down: SpellFx.release). Rebuilt on next use.
 static func release() -> void:
 	_host_id = 0
+	_slopes.clear()
 	OrbFx.release()                       # (its orb ids were never forgotten)
 
 
@@ -143,6 +150,67 @@ static func ground(at: Vector3, fallback := -10000.0) -> float:
 	return float((hit.position as Vector3).y) + 0.02
 
 
+const SLOPE_KEEP := 12000                 ## msec a slope is remembered (a ward or a well lays its rings on the one its cast read)
+const SLOPE_MAX := 0.75                   ## rise over run past which it is a wall or a ledge, not the ground's lie
+
+## The normal of the ground under a shape `r` m in radius at `at`: the plane through the floor there and at four points out on the shape.
+## Rays, so it is read in the physics window (a cast, a delayed layer); off it, what the cast read for that place, else `known`.
+static func slope(at: Vector3, r: float, known := Vector3.UP) -> Vector3:
+	var now := Time.get_ticks_msec()
+	var near := known
+	for i in range(_slopes.size() - 1, -1, -1):
+		var s: Array = _slopes[i]
+		if now - int(s[3]) > SLOPE_KEEP:
+			_slopes.remove_at(i)
+		elif (s[0] as Vector3).distance_squared_to(at) < 0.5:
+			if float(s[1]) > r * 0.6 and float(s[1]) < r * 2.0:
+				s[3] = now                          # (a standing ward asks for its own all its life, off the tick: it is kept while it is used)
+				_slopes.append(_slopes.pop_at(i))
+				return s[2]
+			near = s[2]
+	var h := host()
+	var space := Phys.try_space(h) if h != null else null
+	if space == null:
+		return near
+	var mid: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.0, Layers.WORLD))
+	var n := known
+	if not mid.is_empty():
+		var y := float((mid.position as Vector3).y)
+		var d := clampf(r * 0.75, 0.35, 8.0)
+		var up: Vector3 = mid.normal if float((mid.normal as Vector3).y) > 0.8 else Vector3.UP
+		n = Vector3(-_grade(space, at, y, up, Vector3.RIGHT, d), 1.0, -_grade(space, at, y, up, Vector3.BACK, d)).normalized()
+	_slopes.append([at, r, n, now])
+	if _slopes.size() > 12:
+		_slopes.pop_front()
+	return n
+
+
+## The normal a shape of radius `r` is laid on: a floor's is read across the whole shape (the hit's own is one triangle's), a wall's is kept.
+static func _lie(at: Vector3, normal: Vector3, r: float) -> Vector3:
+	return slope(at, r, normal) if normal == Vector3.UP or (normal.y > 0.6 and r > 0.8) else normal
+
+
+## The ground's rise over run along `dir`, from the points `d` m out on either side of `at` (its floor at `y`, tilted as `up`). A point counts only
+## where it stands as high as the floor's tilt here and its tilt there lead to: a dais, a wall's top or a pit out there is not this ground's lie
+## (a block a metre high would tip a ring on a flat floor). Where neither does, the floor's own tilt.
+static func _grade(space: PhysicsDirectSpaceState3D, at: Vector3, y: float, up: Vector3, dir: Vector3, d: float) -> float:
+	var here := -up.dot(dir) / up.y
+	var sum := 0.0
+	var got := 0
+	for s: float in [-1.0, 1.0]:
+		var p := Vector3(at.x, y, at.z) + dir * (d * s)
+		var reach := Vector3.UP * (0.6 + d * SLOPE_MAX)
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p + reach, p - reach, Layers.WORLD))
+		if hit.is_empty():
+			continue
+		var rise := float((hit.position as Vector3).y) - y
+		var hn: Vector3 = hit.normal
+		if hn.y > 0.5 and absf(rise - d * s * 0.5 * (here - hn.dot(dir) / hn.y)) < 0.08 + 0.06 * d:
+			sum += rise / (d * s)
+			got += 1
+	return sum / float(got) if got > 0 else here
+
+
 ## The camera weight of an effect, falling off with the player's distance (CastFx.kick_near).
 static func kick(at: Vector3, amount: float, rng := 12.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -165,12 +233,12 @@ static func later(delay: float, call: Callable) -> void:
 # --- layers ---------------------------------------------------------------------------------------------------------------
 
 ## An HDR core: a tiny over-bright point that blooms through the locked glow. `star` 0..1 adds the anamorphic streak.
-static func core(at: Vector3, element: Variant, size: float, life: float, shape := RealCurves.PULSE, peak := 2.2, star := 0.0) -> void:
+static func core(at: Vector3, element: Variant, size: float, life: float, shape := RealCurves.PULSE, peak := 2.2, star := 0.0, follow: Node3D = null) -> void:
 	var h := host()
 	if h == null:
 		return
 	var p := pal(element)
-	h.play_core(at, p["hot"], p["core"], size, life, shape, peak, star)
+	h.play_core(at, p["hot"], p["core"], size, life, shape, peak, star, follow)
 
 
 ## The 1-3 frame white-hot flash on the frame something lands (life = frames / 60).
@@ -253,11 +321,11 @@ static func debris(at: Vector3, normal: Vector3, element: Variant, o := {}) -> v
 	s.node.draw_pass_1 = RealHost.MESHES[o.get("mesh", &"chunk")]          # a stone, or &"shard": a sliver of ice or crystal
 
 
-static func haze(at: Vector3, element: Variant, radius: float, life: float, strength := 0.03) -> void:
+static func haze(at: Vector3, element: Variant, radius: float, life: float, strength := 0.03, follow: Node3D = null) -> void:
 	var h := host()
 	if h == null:
 		return
-	h.play_haze(at, pal(element)["haze"], radius, life, strength)
+	h.play_haze(at, pal(element)["haze"], radius, life, strength, follow)
 
 
 static func shock(at: Vector3, normal: Vector3, element: Variant, radius: float, life: float, strength := 0.05) -> void:
@@ -265,7 +333,8 @@ static func shock(at: Vector3, normal: Vector3, element: Variant, radius: float,
 	if h == null:
 		return
 	var p := pal(element)
-	h.play_shock(at, normal, radius, life, strength, p["hot"] * 0.5)
+	h.play_shock(at, _lie(at, normal, radius), radius, life, strength, p["hot"] * 0.5)
+	AirPush.blast(at, radius, clampf(0.45 + 0.12 * radius, 0.5, 1.2))       # the rain, the snow and the embers part round it
 
 
 static func light(at: Vector3, element: Variant, energy: float, rng: float, life: float, shape := RealCurves.PULSE, o := {}) -> void:
@@ -275,7 +344,7 @@ static func light(at: Vector3, element: Variant, energy: float, rng: float, life
 	var p := pal(element)
 	var hue: Color = o.get("hue", p["light"])
 	var neg := bool(o.get("negative", false))
-	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg, o.get("follow"))
+	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg, o.get("follow"), bool(o.get("renew", false)))
 
 
 static func decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, life: float, element: Variant, glow := 1.0, o := {}) -> RealHost.DecalAnim:
@@ -285,7 +354,7 @@ static func decal(at: Vector3, normal: Vector3, kind: StringName, radius: float,
 	var g: Color = pal(element)["decal_glow"]
 	var peak := maxf(g.r, maxf(g.g, maxf(g.b, 0.001)))
 	var hue: Color = o.get("hue", Color(g.r / peak, g.g / peak, g.b / peak))
-	return h.play_decal(at, normal, kind, radius, life, hue, peak * glow, float(o.get("cool", 9.0)), float(o.get("spin", 0.0)), o.get("follow"),
+	return h.play_decal(at, _lie(at, normal, radius), kind, radius, life, hue, peak * glow, float(o.get("cool", 9.0)), float(o.get("spin", 0.0)), o.get("follow"),
 		bool(o.get("hold", false)))
 
 
@@ -320,6 +389,7 @@ static func surf(at: Vector3, element: Variant, look: StringName, o := {}) -> in
 
 
 static func ring(at: Vector3, normal: Vector3, element: Variant, look: StringName, r0: float, r1: float, life: float, o := {}) -> int:
+	normal = _lie(at, normal, maxf(r0, r1))
 	return _layer(false, at + normal * 0.07, element, look, o, {"normal": normal, "r0": 1.0 - float(o.get("width", 0.45)), "r1": 1.0, "size": r0, "to": r1,
 		"life": life, "soft": 0.0})
 

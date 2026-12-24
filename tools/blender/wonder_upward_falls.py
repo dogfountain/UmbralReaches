@@ -31,10 +31,11 @@ import r37_west as W   # noqa: E402  (the shared helpers; its main is guarded)
 ROOT = W.ROOT
 MODELS = W.MODELS
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-RENDERS = args[args.index("--renders") + 1] if "--renders" in args else "/private/tmp/claude-501/upward_falls_renders"
+RENDERS = args[args.index("--renders") + 1] if "--renders" in args else ""
 NO_EXPORT = "--no-export" in args
 TEXT = os.path.join(ROOT, "art", "textures")
-RNG = random.Random(4417)
+RNG = random.Random(4417)        # the layout
+HEW = random.Random(4418)        # each stone's own wear
 
 DECK = 10.0
 SLAB = 1.2
@@ -48,42 +49,38 @@ def _tint_layer(bm):
     return bm.verts.layers.float.get("tint") or bm.verts.layers.float.new("tint")
 
 
-def _hew(bm, n0, ch, jit, tint):
-    """Chamfer the arrises of the verts made since n0, warp them a little, tint the block."""
-    bm.verts.ensure_lookup_table()
-    fresh = list(bm.verts[n0:])
+def _hew(bm, fresh, ch, jit, tint):
+    """Chamfer the arrises of a block's own verts, warp them a little, tint the block. The verts come from the operators, never
+    from an index range: a bevel frees its cube's slots and the next cube takes them, so "every vert since n0" was the block
+    before; one slab was chamfered seven hundred times over (55,000 triangles of needles) and the rest stayed plain boxes."""
     if ch > 0.0:
         edges = list({e for v in fresh for e in v.link_edges})
-        bmesh.ops.bevel(bm, geom=edges, offset=ch, offset_type='OFFSET', segments=1, affect='EDGES')
-        bm.verts.ensure_lookup_table()
-        fresh = list(bm.verts[n0:])
+        fresh = bmesh.ops.bevel(bm, geom=edges, offset=ch, offset_type='OFFSET', segments=1, affect='EDGES')['verts']
     lay = _tint_layer(bm)
-    t = tint if tint is not None else RNG.uniform(0.82, 1.14)
+    t = tint if tint is not None else HEW.uniform(0.82, 1.14)
     for v in fresh:
         if jit > 0.0:
-            v.co += Vector((RNG.uniform(-jit, jit), RNG.uniform(-jit, jit), RNG.uniform(-jit, jit)))
+            v.co += Vector((HEW.uniform(-jit, jit), HEW.uniform(-jit, jit), HEW.uniform(-jit, jit)))
         v[lay] = t
 
 
 def block(P, key, c, size, yaw=0.0, pitch=0.0, roll=0.0, ch=0.035, jit=0.012, tint=None):
     bm = P.of(key)
     _tint_layer(bm)
-    n0 = len(bm.verts)
     rot = Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(roll, 4, 'Y')
     M = Matrix.Translation(Vector(c)) @ rot @ Matrix.Diagonal((size[0], size[1], size[2], 1.0))
-    bmesh.ops.create_cube(bm, size=1.0, matrix=M)
-    _hew(bm, n0, min(ch, min(size) * 0.3), jit, tint)
+    res = bmesh.ops.create_cube(bm, size=1.0, matrix=M)
+    _hew(bm, res['verts'], min(ch, min(size) * 0.3), jit, tint)
 
 
 def hexa(P, key, corners, ch=0.03, jit=0.01, tint=None):
     """A hexahedron from 8 corners keyed (sx, sy, sz) in {0, 1}."""
     bm = P.of(key)
     _tint_layer(bm)
-    n0 = len(bm.verts)
     res = bmesh.ops.create_cube(bm, size=1.0)
     for v in res['verts']:
         v.co = Vector(corners[(int(v.co.x > 0), int(v.co.y > 0), int(v.co.z > 0))])
-    _hew(bm, n0, ch, jit, tint)
+    _hew(bm, res['verts'], ch, jit, tint)
 
 
 def core(P, c, size, tint=0.45, yaw=0.0, pitch=0.0):
@@ -144,7 +141,7 @@ def courses(P, x0, x1, z0, z1, y, depth, face, hole=None, hmin=0.5, hmax=0.7, wm
                 if x_skip is not None and x_skip(cx):
                     skip = True
                 if not skip:
-                    block(P, "stone", (cx, y + face * depth * 0.5, cz), (xb - xa - 0.03, depth, h - 0.03),
+                    block(P, "stone", (cx, y + face * depth * 0.5, cz), (xb - xa - 0.045, depth, h - 0.045),
                           ch=0.03, jit=0.01)
             x += w
         z += h
@@ -164,7 +161,7 @@ def coursed_end(P, x, y0, y1, z0, z1, face, depth=0.55):
             w = RNG.uniform(0.9, 1.6)
             ya, yb = max(y, y0), min(y + w, y1)
             if yb - ya > 0.25:
-                block(P, "stone", (x + face * depth * 0.5, (ya + yb) * 0.5, z + h * 0.5), (depth, yb - ya - 0.03, h - 0.03), ch=0.03, jit=0.01)
+                block(P, "stone", (x + face * depth * 0.5, (ya + yb) * 0.5, z + h * 0.5), (depth, yb - ya - 0.045, h - 0.045), ch=0.03, jit=0.01)
             y += w
         z += h
         row += 1
@@ -211,16 +208,14 @@ def pylon(P, c, w, h, cap, broken=False, yaw=0.0):
     apex = (x, y, zz + 0.2 + cap)
     bm = P.of("stone")
     _tint_layer(bm)
-    n0 = len(bm.verts)
     base = [Vector((x + sx * hw, y + sy * hw, zz + 0.2)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     vs = [bm.verts.new(p) for p in base]
     ap = bm.verts.new(apex)
     for i in range(4):
         bm.faces.new((vs[i], vs[(i + 1) % 4], ap))
     bm.faces.new(vs[::-1])
-    bm.verts.ensure_lookup_table()
     lay = _tint_layer(bm)
-    for v in bm.verts[n0:]:
+    for v in vs + [ap]:
         v[lay] = 1.0
     block(P, "stone", (x, y, zz + 0.2 + cap + 0.08), (0.2, 0.2, 0.2), yaw=0.7, pitch=0.3, ch=0.03, jit=0.0)
 
@@ -247,13 +242,21 @@ def parapet(P, p0, p1, z, h=1.0, t=0.42, gap=0.2, ruin=0.0):
         s += seg
 
 
+LOOSE = []                       # every fallen stone as laid (centre, size, yaw, pitch, roll): each is solid
+
+
+def loose(P, c, size, ch=0.05, jit=0.03, **turn):
+    block(P, "stone", c, size, ch=ch, jit=jit, **turn)
+    LOOSE.append((c, size, turn))
+
+
 def rubble_pile(P, c, n, spread, size=(0.35, 1.0), ground=0.0):
     for _ in range(n):
         a = RNG.uniform(0, math.tau)
         r = RNG.uniform(0, spread)
         s = RNG.uniform(*size)
-        block(P, "stone", (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r, ground + s * 0.3), (s * RNG.uniform(0.9, 1.6), s * RNG.uniform(0.7, 1.2), s * RNG.uniform(0.6, 1.0)),
-              yaw=RNG.uniform(0, math.tau), pitch=RNG.uniform(-0.35, 0.35), roll=RNG.uniform(-0.3, 0.3), ch=0.05, jit=0.03)
+        loose(P, (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r, ground + s * 0.3), (s * RNG.uniform(0.9, 1.6), s * RNG.uniform(0.7, 1.2), s * RNG.uniform(0.6, 1.0)),
+              yaw=RNG.uniform(0, math.tau), pitch=RNG.uniform(-0.35, 0.35), roll=RNG.uniform(-0.3, 0.3))
 
 
 # --- the build ----------------------------------------------------------------------------------------------------
@@ -281,7 +284,8 @@ def build_steps(P):
         y1 = Y_C + TREAD * (N_STEP - k)
         y0 = y1 - TREAD
         ym = (y0 + y1) * 0.5
-        core(P, (0, ym, (FOOT + zt - 0.55) * 0.5), (2 * RIVER_HW + 0.2, TREAD, zt - 0.55 - FOOT), tint=0.45)
+        # (each fill reaches 10 cm into the next and is a little narrower, so no two share a plane)
+        core(P, (0, ym - 0.05, (FOOT + zt - 0.55) * 0.5), (2 * RIVER_HW - 0.6 - 0.03 * k, TREAD + 0.1, zt - 0.55 - FOOT), tint=0.45)
         n = 5
         xs = -RIVER_HW
         for i in range(n):
@@ -307,10 +311,19 @@ def build_steps(P):
             block(P, "stone", (x, y1 - TREAD * 0.5, zt + 0.22), (0.7, TREAD + 0.1, 0.45), yaw=sx * (0.12 + 0.05 * f), ch=0.04, jit=0.012)
 
 
+def build_flanks(P):
+    """The two open sides of the steps, coursed like the rest (they were the bare fill), and the first riser down to the bed."""
+    courses(P, -RIVER_HW, RIVER_HW, FOOT + 0.3, STEP_TOPS[0] - 0.55, Y_C + TREAD * N_STEP - 0.45, 0.5, 1)
+    for sx in (-1, 1):
+        for k, zt in enumerate(STEP_TOPS):
+            y1 = Y_C + TREAD * (N_STEP - k)
+            coursed_end(P, sx * (RIVER_HW - 0.45), y1 - TREAD, y1, FOOT + 0.3, zt - 0.55, sx, 0.5)
+
+
 def build_body(P):
     """The platform and the south wall: coursed, a plinth, a string course, a coped edge; sluice bays and the niche."""
     ym = (Y_S + Y_C) * 0.5
-    core(P, (0, ym, (FOOT + CREST - 0.3) * 0.5), (2 * RIVER_HW + 0.2, Y_C - Y_S, CREST - 0.3 - FOOT), tint=0.45)
+    core(P, (0, ym, (FOOT + CREST - 0.3) * 0.5), (2 * RIVER_HW + 0.2, Y_C - Y_S - 0.12, CREST - 0.3 - FOOT), tint=0.8)      # seen beside the bays
     # the south wall's plinth, battered, in heavy blocks
     courses(P, -RIVER_HW - 0.2, RIVER_HW + 0.2, FOOT + 0.3, 1.4, Y_S - 0.35, 0.8, -1, hmin=0.55, hmax=0.7, wmin=1.2, wmax=2.2)
     block(P, "stone", (0, Y_S - 0.72, 1.45), (2 * RIVER_HW + 1.2, 0.5, 0.24), ch=0.06, jit=0.0, tint=1.0)
@@ -331,14 +344,14 @@ def build_body(P):
     courses(P, -RIVER_HW - 0.2, RIVER_HW + 0.2, 1.4, CREST - 0.35, Y_S, 0.9, -1, hole=hole, hmin=0.45, hmax=0.62, wmin=0.9, wmax=1.7)
     # sluice bays: dark back, wedge arch rings, jambs, imposts, the timber gate half raised
     for ax in bays:
-        core(P, (ax, Y_S + 0.05, 1.4 + 1.5), (2.8, 0.4, 3.0), tint=0.28)
+        core(P, (ax, Y_S + 0.05, 1.4 + 1.5), (2.8, 0.4, 3.0), tint=0.55)
         arch(P, ax, 3.6, 1.2, 0.5, 1.0, y=Y_S - 0.45, n=9)
         for sx in (-1, 1):
             block(P, "stone", (ax + sx * 1.45, Y_S - 0.45, 1.4 + 1.1), (0.55, 1.0, 2.2), ch=0.04, jit=0.01)
             block(P, "stone", (ax + sx * 1.3, Y_S - 0.45, 3.6 - 0.1), (0.62, 1.1, 0.24), ch=0.04, jit=0.006)
         gate(P, ax)
     # the Order's niche between them: a pointed recess, a carved glyph, a bracket, a plinth for offerings
-    core(P, (0, Y_S + 0.05, 1.4 + 1.5), (1.7, 0.4, 3.0), tint=0.28)
+    core(P, (0, Y_S + 0.05, 1.4 + 1.5), (1.7, 0.4, 3.0), tint=0.55)
     arch(P, 0.0, 4.1, 0.75, 0.38, 0.9, y=Y_S - 0.45, n=7)
     for sx in (-1, 1):
         block(P, "stone", (sx * 1.0, Y_S - 0.45, 1.4 + 1.35), (0.45, 0.9, 2.7), ch=0.04, jit=0.01)
@@ -376,10 +389,10 @@ def build_body(P):
         LIP.append(((p[0], p[1], CREST + h * 0.5 - 0.05), (1.25, 0.78, h), a + math.pi * 0.5))
     for i in range(4):                                                       # stones fallen out of the lip
         a = RNG.uniform(0, math.tau)
-        block(P, "stone", (BOWL[0] + math.cos(a) * 3.8, BOWL[1] + math.sin(a) * 3.0, CREST + 0.2), (0.9, 0.7, 0.45), yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3), ch=0.05, jit=0.03)
+        loose(P, (BOWL[0] + math.cos(a) * 3.8, BOWL[1] + math.sin(a) * 3.0, CREST + 0.2), (0.9, 0.7, 0.45), yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3))
     # wear at the foot of the south wall: green-black water line is in the vertex tone (z < 2); weed-lipped stones lie in the pool
-    rubble_pile(P, (-2.0, Y_S - 3.4), 6, 2.4, (0.4, 0.8), ground=0.3)
-    rubble_pile(P, (3.5, Y_S - 3.8), 5, 2.4, (0.4, 0.8), ground=0.3)
+    rubble_pile(P, (-2.0, Y_S - 3.4), 6, 2.4, (0.8, 1.35), ground=-0.95)       # on the river's bed
+    rubble_pile(P, (3.5, Y_S - 3.8), 5, 2.4, (0.8, 1.35), ground=-0.95)
 
 
 def glyph(P, c, yaw):
@@ -414,7 +427,7 @@ def build_wings(P):
         segs = [(6.8, 12.0, CREST - 0.3), (12.0, 15.6, 3.7), (15.6, WING, 2.7)] if sx < 0 else [(6.8, 10.6, CREST - 0.3), (10.6, 12.6, 3.4), (12.6, 14.4, 2.2)]
         for (a, b, top) in segs:
             xa, xb = (-b, -a) if sx < 0 else (a, b)
-            core(P, ((xa + xb) / 2, 0.0, (FOOT + top) / 2), (b - a, Y_C - Y_S - 0.2, top - FOOT), tint=0.45)
+            core(P, ((xa + xb) / 2, 0.0, (FOOT + top) / 2), (b - a - 0.04, Y_C - Y_S - 0.2, top - FOOT), tint=0.9)      # its end is the riser between two tops: seen
             for face, y in ((-1, Y_S), (1, Y_C)):
                 courses(P, xa, xb, FOOT + 0.3, top, y, 0.5, face, hmin=0.5, hmax=0.65, wmin=1.0, wmax=1.7)
             n = max(2, int((b - a) / 1.6))
@@ -425,10 +438,13 @@ def build_wings(P):
         coursed_end(P, xe, Y_S, Y_C, FOOT + 0.3, (2.7 if sx < 0 else 2.2), 1 if sx > 0 else -1, 0.5)
     # the east wing's torn end: stones thin out toward the bank, fallen into the water
     for k in range(10):
-        block(P, "stone", (RNG.uniform(11.0, 15.5), RNG.uniform(Y_S, Y_C), RNG.uniform(1.8, 3.0)), (RNG.uniform(0.6, 1.3), RNG.uniform(0.6, 1.2), RNG.uniform(0.4, 0.8)),
-              yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3), ch=0.05, jit=0.05)
+        x, y, sink = RNG.uniform(11.0, 15.5), RNG.uniform(Y_S, Y_C), RNG.uniform(0.0, 0.12)
+        size = (RNG.uniform(0.6, 1.3), RNG.uniform(0.6, 1.2), RNG.uniform(0.4, 0.8))
+        rest = 3.65 if x < 12.6 else (2.45 if x < 14.4 else BED)       # on the wing's own top there, past its end on the bed
+        loose(P, (x, y, rest + size[2] * 0.5 - sink), size,
+              jit=0.05, yaw=RNG.uniform(0, 3), pitch=RNG.uniform(-0.3, 0.3))
     rubble_pile(P, (13.0, 0.5), 9, 1.8, (0.5, 1.0))
-    rubble_pile(P, (-27.0, -7.5), 5, 2.0, (0.4, 0.9))
+    rubble_pile(P, (-27.0, -7.5), 5, 2.0, (0.5, 1.0), ground=0.7)
     # cutwaters: pointed prows on the upstream face where the wings meet the steps
     for sx in (-1, 1):
         xs = sx * (RIVER_HW + 0.7)
@@ -498,7 +514,10 @@ def build_house(P):
 
 
 def build_collision(P):
-    """Boxes: the body, the steps, the wings, the house, the bowl's lip as one low ring."""
+    """Boxes: the body, the steps, the wings, the house, the bowl's lip as one low ring, every fallen stone. They reach the stones' faces
+    (the coursing stands 0.6 m out of the plan on the south, 0.4 on the north, 0.5 at the ends; the sluice front 0.9, its plinth 1.1)."""
+    W.box(P, "stone", (0, Y_S - 0.45, (FOOT + CREST - 0.35) / 2), (2 * RIVER_HW + 0.2, 0.9, CREST - 0.35 - FOOT))
+    W.box(P, "stone", (0, Y_S - 0.55, (FOOT + 1.4) / 2), (2 * RIVER_HW + 0.2, 1.1, 1.4 - FOOT))
     W.box(P, "stone", (0, (Y_S + Y_C) / 2, (FOOT + CREST) / 2), (2 * RIVER_HW + 0.2, Y_C - Y_S, CREST - FOOT))
     for k, zt in enumerate(STEP_TOPS):
         y1 = Y_C + TREAD * (N_STEP - k)
@@ -507,12 +526,17 @@ def build_collision(P):
         segs = [(6.8, 12.0, CREST), (12.0, 15.6, 3.7), (15.6, WING, 2.7)] if sx < 0 else [(6.8, 10.6, CREST), (10.6, 12.6, 3.4), (12.6, 14.4, 2.2)]
         for (a, b, top) in segs:
             xc = -(a + b) / 2 if sx < 0 else (a + b) / 2
-            W.box(P, "stone", (xc, 0.0, (FOOT + top) / 2), (b - a, Y_C - Y_S, top - FOOT))
+            end = 0.5 if (a, b, top) == segs[-1] else 0.0
+            if top < CREST:
+                top += 0.25                                           # (the copings)
+            W.box(P, "stone", (xc + sx * end / 2, (Y_C + 0.4 + Y_S - 0.6) / 2, (FOOT + top) / 2), (b - a + end, Y_C - Y_S + 1.0, top - FOOT))
         W.box(P, "stone", (sx * (RIVER_HW + 1.2), Y_C + 1.0, (FOOT + 3.0) / 2), (1.6, 2.0, 3.0 - FOOT))
-    W.box(P, "stone", (-23.0, -3.4, (FOOT + 3.0) / 2), (5.6, 4.6, 3.0 - FOOT))
+    W.box(P, "stone", (-23.0, -3.4, (FOOT + 3.0) / 2), (6.6, 5.6, 3.0 - FOOT))
     W.box(P, "stone", (-23.0, -3.4, 4.4), (5.6, 1.6, 2.8))
     for (c, size, yaw) in LIP:
         W.box(P, "stone", c, size, yaw=yaw)
+    for (c, size, turn) in LOOSE:
+        W.box(P, "stone", c, size, **turn)
 
 
 def build_far():
@@ -783,6 +807,7 @@ def main():
     build_body(P)
     build_wings(P)
     build_house(P)
+    build_flanks(P)
     objs = finish(P, "Weir")
     PC = W.Parts()
     build_collision(PC)
@@ -800,6 +825,8 @@ def main():
         W.export(far, os.path.join(MODELS, "upward_falls_far.glb"), "upward falls far")
         for o in far:
             bpy.data.objects.remove(o)
+    if not RENDERS:
+        return
     standin_water(bpy.context.scene)
     render_turnaround(objs, "weir", [
         ((34, -38, 10), (0, 2, 4), 30),            # from the south-east, the pool

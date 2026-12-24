@@ -12,6 +12,7 @@ extends Node
 ## 0.5 m: hillshade, water, ways, safe rings, fires; camps by tier, patrols, rares, elites, guardians, ambushes;
 ## a red cross on every point that breaks a rule). Exit code = the number of problems (capped 100).
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
+const Elites := preload("res://core/life/encounters/elites.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const AmbushSites := preload("res://core/life/encounters/ambush_sites.gd")
@@ -57,7 +58,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		var s := main.get_node_or_null("EnemySpawner") as EnemySpawner
 		var e := main.get_node_or_null("Encounters")
@@ -243,7 +244,7 @@ func _rares() -> void:
 func _elites() -> void:
 	var h: Dictionary = enc.get("haunts")
 	for id: String in h:
-		_add("elite", id, h[id], {"ways": false})
+		_add("elite", id, h[id], {"ways": false, "wade": float((Elites.ELITES[id] as Dictionary).get("wade", SpawnRules.WADE))})      # (Old Sunk stands in his pool)
 
 
 func _guardians() -> void:

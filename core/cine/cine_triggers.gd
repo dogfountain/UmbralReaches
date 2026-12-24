@@ -15,24 +15,27 @@ extends Node
 ## (The boss intros are asked by BossArena as the boss rises, the endings by the story's own beats, Brannoc's bell by the story
 ## as his conversation opens, and a conversation's framing by Story.talk / VillageTalk: those moments are theirs.)
 ## OWED, NOT FORFEITED (30 Nov: audits CAM-4, CAM-19 and the story audit's ST-22). A moment that cannot play now (a fight within
-## 18 m, a conversation, a horse, a menu) is owed: it is tried four times a second while the wanderer is still where it
+## 18 m, a pack on his trail, a coal burning down in his hand, a parcel against the clock, a conversation, a horse, a menu) is owed: it is tried four times a second while the wanderer is still where it
 ## happened, for as long as the moment lasts (a fire 25 s, a fall 10 s; the summit and the Rift until he leaves the region, and
 ## again on every later entry). Aurel's line for it is claimed at once (so the quiet-moment queue does not say it first) and
 ## given back to the queue if the scene is given up. A line the queue already said leaves the scene wordless. Each scene is
 ## once per save (its `cine_<id>` flag). Cinematics off (Cine.enabled): nothing is owed, the lines stay the queue's.
 
 const StoryDirector := preload("res://core/story/story.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const AurelVoice := preload("res://core/story/aurel_voice.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const QuestDB := preload("res://core/story/quest_db.gd")
 const TownPlan := preload("res://core/world/realm/reach_towns_plan.gd")
 const StoryScenes := preload("res://core/cine/cine_lib_story.gd")
 const DeepenA := preload("res://core/story/quest_chains_deepen_a.gd")
+const Courier := preload("res://core/world/mount/courier.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const TICK := 0.25                     ## seconds between tries
 const PLACES := 1.0                    ## seconds between the place checks (summit, Rift, towns, wonders)
-const FOE_R := 18.0                    ## a live foe this near and no scene plays
+const FOE_R := 18.0                    ## a live foe this near and no scene plays ...
+const HUNT_R := 45.0                   ## ... nor with one that has seen him this near: it would be on him as the scene hands back
 const WONDER_R := 60.0
 
 var _story: StoryDirector
@@ -271,8 +274,9 @@ func _process(delta: float) -> void:
 		return
 	var p := _player()
 	var here := _region()
-	var paused := get_tree().paused       # (a moment's time does not run out while a box or a menu holds the night)
-	var quiet := _quiet()
+	var errand := _errand()
+	var paused := get_tree().paused or errand     # (a moment's time does not run out while a box or a menu holds the night, nor behind an errand)
+	var quiet := not errand and _quiet()
 	var played := false
 	var i := _owed.size() - 1
 	while i >= 0:
@@ -307,6 +311,17 @@ func _fresh(id: String) -> bool:
 	return _story != null and _story.flag("met_keep") and not _story.flag("cine_" + id)
 
 
+## True while he carries something that burns down (a coal, a lamp's flame) or rides a parcel against the clock: a scene would spend
+## ten seconds of it that he could not walk.
+func _errand() -> bool:
+	if Courier.active():
+		return true
+	for id: String in QuestBook.Chains.ORDER:
+		if QuestBook.active(id) and String(QuestBook.Chains.step(id, QuestBook.step(id)).get("kind", "")) in ["carry", "lantern_walk"]:
+			return true
+	return false
+
+
 ## True when the night is quiet: on foot, alive, no scene, no fight, no box, no name card (asked once a tick).
 func _quiet() -> bool:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER)
@@ -317,8 +332,8 @@ func _quiet() -> bool:
 	if get_tree().paused or get_tree().get_first_node_in_group(&"boss_title") != null or get_tree().get_first_node_in_group(&"dialogue_open") != null \
 			or get_tree().get_first_node_in_group(&"opening_shot") != null:
 		return false
-	for e: Node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for e in FoeIndex.around(get_tree(), (p as Node3D).global_position, HUNT_R):
 		var foe := e as Enemy
-		if foe != null and foe.global_position.distance_to((p as Node3D).global_position) < FOE_R and foe.is_alive():
+		if foe != null and foe.is_alive() and foe.global_position.distance_to((p as Node3D).global_position) < (HUNT_R if foe.is_alert() else FOE_R):
 			return false
 	return true

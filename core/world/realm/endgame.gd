@@ -98,6 +98,7 @@ static func settle(root: Node, s0: int, l0: int) -> void:
 			if s.has("circle"):
 				var c: Vector3 = s.circle
 				s.circle = Vector3(c.x + O.x, c.y + O.z, c.z)
+		WorldLanes.sites_changed()
 		for k in range(l0, WorldLanes.extra_lanes.size()):
 			var l: Array = WorldLanes.extra_lanes[k]
 			var pts: Array = []

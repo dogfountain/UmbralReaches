@@ -55,9 +55,8 @@ global uniform float sky_aurora;
 global uniform float sky_dawn;
 #define dawn sky_dawn
 //           // the grey before the morning, low in the east (the last tenth of the night)
-global uniform float sky_cloud_speed;
-#define cloud_speed sky_cloud_speed
-//      // a gale scuds the cloud
+global uniform vec2 sky_cloud_off;       // where the deck's noise is read at f = 0, in noise units (night_air.gd _sky_deck): the drift, the eye's own place and the moon's
+                                         // slant, so the sky's deck IS the field the ground's cloud shadows are cut from (24 Dec; see cloud_layer)
 global uniform float sky_cloud_cover;
 #define cloud_cover sky_cloud_cover
 //    // 0 clear .. 1 a deck of cloud (the weather's fronts raise it)
@@ -115,23 +114,91 @@ vec3 vortex(vec3 d) {
     return col * core * intensity * sky_dim;
 }
 
-// A deck of cloud on a plane overhead: dark, edged with moonlight, lit warm from below over the fires on the ground.
+// The deck's noise: cloud_shadow.gdshader's own, term for term (sky_hash is its hash12), so one field is both the cloud and its shadow.
+float deck_noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(sky_hash(i), sky_hash(i + vec2(1.0, 0.0)), f.x),
+               mix(sky_hash(i + vec2(0.0, 1.0)), sky_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// how much light the moon's phase gives (1 full .. 0.35 new), as its disc and halo take it
+float moon_bright() {
+    return 0.35 + 0.65 * (0.5 - 0.5 * cos(moon_phase * TAU));
+}
+
+// how much of its light the night's air keeps (1 a full moon .. 0.75 a new one .. 0.3 the eclipse): moon_course.gd air_level is its twin for the fog
+float sky_air() {
+    return mix(0.3, 1.0, moon_glow) * mix(0.75, 1.0, 0.5 - 0.5 * cos(moon_phase * TAU));
+}
+
+// The colour the engine's depth fog has on far land at height `y` of the view (atmosphere.gd _fog): 0.4 of its own light (fog_light_color in
+// linear x 0.8) and 0.6 of the radiance, whose horizon band is the cubemap pass's below. Change them together.
+vec3 far_haze(float y, float toward) {
+    vec3 band = mix(vec3(0.052, 0.098, 0.168), vec3(0.108, 0.122, 0.178), toward);
+    return vec3(0.0157, 0.0225, 0.05) + 0.6 * (vec3(0.014, 0.027, 0.13) + band * pow(1.0 - min(abs(y), 1.0), 10.0));
+}
+
+// THE CLOUD DECK (24 Dec). It was a noise of its own: a clear night's cover drew no cloud at all, the shadows crossing the land
+// belonged to nothing in the sky, and the moon shone clear on a man standing in a cloud's shade. Now the deck reads the field the
+// ground's cloud shadows are cut from (cloud_shadow.gdshader), on a flattened sheet overhead: `sky_cloud_off` carries the eye's
+// place in it, so the cloud in front of the moon is the one whose shadow the eye stands in. It is lit by the moon: thin cloud
+// near the disc glows (a silver edge), the side away from it and the thick of it stay dark; the fires stain its belly faintly.
+const float DECK_K = 3.2;        // noise cells to a unit of the sheet (night_air.gd DECK_K)
+const float DECK_FLAT = 0.25;    // flattens the sheet toward the horizon (night_air.gd DECK_FLAT)
 vec4 cloud_layer(vec3 d, vec3 col) {
-    if (cloud_cover < 0.01 || d.y < 0.02) {
+    if (cloud_cover < 0.01 || d.y < 0.015) {
         return vec4(col, 1.0);
     }
-    vec2 p = d.xz / (d.y + 0.3) * 1.5 + vec2(sky_time * 0.004, sky_time * 0.0017) * cloud_speed;
-    float c = fbm(p * 1.4) * 0.7 + fbm(p * 3.1 + 7.0) * 0.3;
-    float edge = 1.0 - cloud_cover * 0.85;
-    float m = smoothstep(edge, edge + 0.22, c) * smoothstep(0.02, 0.22, d.y);
-    vec3 lit = vec3(0.0);
-    vec4 fire_glow[6] = vec4[](sky_fire0, sky_fire1, sky_fire2, sky_fire3, sky_fire4, sky_fire5);
-    for (int i = 0; i < 6; i++) {
-        float s = fire_glow[i].w;
-        lit += vec3(1.0, 0.52, 0.22) * s * pow(max(dot(d, fire_glow[i].xyz), 0.0), 5.0);
+    vec2 f = d.xz / (d.y + DECK_FLAT);
+    vec2 p = f * DECK_K + sky_cloud_off;
+    float n = deck_noise(p) * 0.55 + deck_noise(p * 2.3 + 3.7) * 0.3 + deck_noise(p * 5.1 + 1.3) * 0.15;
+    n += (deck_noise(p * 11.7 + 5.2) - 0.5) * 0.08;                         // a frayed edge, finer than any shadow it throws
+    float edge = 1.0 - min(cloud_cover, 0.97);
+    float m = smoothstep(edge - 0.16, edge + 0.16, n) * smoothstep(0.015, 0.14, d.y);
+    if (m < 0.004) {
+        return vec4(col, 1.0);
     }
-    vec3 cc = col_deep * 0.7 + vec3(0.035, 0.05, 0.1) * (0.4 + c) + lit * (0.25 + 0.75 * m);
-    return vec4(mix(col, cc, m * 0.85), 1.0 - m * 0.9);   // the alpha carries the cloud: the stars are drawn behind it
+    float core = smoothstep(edge, edge + 0.4, n);                          // the thick of it
+    vec3 md = normalize(moon_now());
+    vec2 to_m = md.xz / (max(md.y, 0.0) + DECK_FLAT) - f;
+    float lm = max(length(to_m), 1e-3);
+    vec2 pm = p + to_m / lm * min(lm * DECK_K, 0.42);                       // a step toward the moon: what stands in its light
+    float ahead = deck_noise(pm) * 0.6 + deck_noise(pm * 2.3 + 3.7) * 0.4;
+    float shade = smoothstep(-0.16, 0.2, ahead - n + 0.12 * core);
+    float mu = max(dot(d, md), 0.0);
+    float mu2 = mu * mu;
+    float mu8 = mu2 * mu2 * mu2 * mu2;
+    vec3 moon_c = vec3(0.66, 0.78, 1.0) * moon_tint * (moon_glow * moon_bright());
+    float thin = exp(-3.2 * core);
+    vec3 cc = col_deep * 0.45 + vec3(0.012, 0.0155, 0.027) * (1.25 - 0.7 * smoothstep(0.3, 0.75, n)) * mix(0.4, 1.0, moon_glow);
+    cc += moon_c * (0.05 * (1.0 - 0.85 * shade) * (0.45 + 0.55 * mu2) + thin * (0.05 * mu8 + 0.2 * mu8 * mu8 * mu8 * mu8));
+    vec4 fire_glow[6] = vec4[](sky_fire0, sky_fire1, sky_fire2, sky_fire3, sky_fire4, sky_fire5);
+    vec3 lit = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+        lit += vec3(1.0, 0.52, 0.22) * fire_glow[i].w * pow(max(dot(d, fire_glow[i].xyz), 0.0), 5.0);
+    }
+    // (24 Dec: a hearth's stain, not a burning town's: at full strength one brazier by the path turned half the sky orange, brighter than the moon)
+    cc += min(lit, vec3(1.4)) * 0.05 * (0.4 + 0.6 * core);
+    m *= 0.94;
+    return vec4(mix(col, cc, m), 1.0 - m);   // the alpha carries the cloud: the stars are drawn behind it
+}
+
+// THE MOON'S FACE (24 Dec: it was an even white disc). `q`: the disc, -1 .. 1; returns its albedo: bright highlands, the dark seas, a
+// few young craters with their rays. Only the disc's own pixels run it.
+float moon_face(vec2 q) {
+    vec2 w = q + 0.16 * vec2(noise(q * 3.1 + 2.0) - 0.5, noise(q * 3.1 + 9.0) - 0.5);
+    float seas = noise(w * 1.7 + vec2(11.3, 4.1)) * 0.62 + noise(w * 3.9 + vec2(3.7, 8.2)) * 0.38;
+    float a = mix(1.0, 0.5, smoothstep(0.46, 0.62, seas));
+    a *= 0.86 + 0.28 * noise(q * 13.0 + 40.0);
+    const vec3 rays[3] = vec3[](vec3(-0.18, -0.66, 0.34), vec3(-0.46, 0.12, 0.2), vec3(0.42, 0.44, 0.17));   // xy, reach
+    for (int i = 0; i < 3; i++) {
+        vec2 e = q - rays[i].xy;
+        float r = length(e) / rays[i].z;
+        float spoke = 0.45 + 0.55 * noise(vec2(atan(e.y, e.x) * 3.5 + float(i) * 7.0, float(i) * 3.0));
+        a += 0.3 * exp(-r * r * 3.0) * spoke + 0.25 * exp(-r * r * 90.0);
+    }
+    return a;
 }
 
 void sky() {
@@ -150,6 +217,10 @@ void sky() {
         vec3 col = mix(rad_deep, rad_rift * 0.42, k);
         col = mix(col, rad_lilac * 0.28, k * arms * 0.45);
         col += vec3(0.035, 0.04, 0.07) * k;
+        // (24 Dec) low on the sky that violet is let go: the vortex it stood for has been dim and high since 24 Nov, but the fog on the far
+        // land reads this band, so to the north every distant ridge came out violet and twice as bright as the sky behind it. A
+        // quarter of it stays, as a tinge; the ambient's share (well above and below the horizon) is as it was.
+        col = mix(col, mix(vec3(0.014, 0.027, 0.13), col, 0.22), 1.0 - smoothstep(0.12, 0.4, abs(EYEDIR.y)));
         // radiance feeds ambient and aerial perspective: a cool silver horizon band lifts the shade
         // sides and the far land, and the ground half bounces a dim blue-green instead of abyss blue
         float below = smoothstep(0.0, -0.45, EYEDIR.y);
@@ -186,7 +257,12 @@ void sky() {
         float dust = noise(EYEDIR.xy * 6.0 + EYEDIR.z * 3.0) * noise(EYEDIR.xz * 3.5);
         float mw = exp(-mw_d * mw_d * 14.0) * (0.35 + 0.65 * dust * 2.4);
         float above_h = smoothstep(0.02, 0.3, EYEDIR.y);
-        col += vec3(0.30, 0.34, 0.52) * mw * 0.05 * above_h;   // the band's own soft light
+        // (24 Dec: it was a smear hardly over the sky's own noise) a brighter spine, broken along its middle by the dark lane of dust;
+        // the moon drowns it as it does the real one: full strength on the moonless nights and in the eclipse, two thirds under a full moon
+        float lane_w = noise(EYEDIR.xz * 9.0 + EYEDIR.y * 5.0);
+        float lane = exp(-pow((mw_d + 0.05 - 0.12 * lane_w) * 13.0, 2.0)) * smoothstep(0.25, 0.7, lane_w + dust);
+        float mw_moon = 1.0 - 0.36 * moon_glow * (0.5 - 0.5 * cos(moon_phase * TAU));
+        col += (vec3(0.30, 0.34, 0.52) * mw * 0.085 + vec3(0.46, 0.40, 0.46) * exp(-mw_d * mw_d * 60.0) * (0.3 + 1.4 * dust) * 0.05) * (1.0 - 0.75 * lane) * mw_moon * above_h;   // the band's own soft light
         col += col_rift * dust * 0.02 * above_h;              // (unmasked until 30 Nov: it showed under the horizon and through the cloud)
         // a faint high haze, streaked, that the moon silvers near itself (what the moon lights; the cloud deck is the weather's)
         vec3 mdh = normalize(moon_now());
@@ -209,24 +285,40 @@ void sky() {
         float above = smoothstep(0.02, 0.3, EYEDIR.y) * HALF_RES_COLOR.a;
         vec3 stars = sky_star_layer(EYEDIR, 150.0, 0.012, sky_time);
         stars += sky_star_layer(EYEDIR, 420.0, 0.035 + 0.06 * mw, sky_time) * 0.34;
-        // (14 Dec, the visual audit 9: under a rain deck the gaps showed the stars at full: a heavy cover veils what shows through it)
-        col += stars * above * 0.8 * (1.0 - 0.8 * smoothstep(0.5, 0.9, cloud_cover));
+        // the moon stands in front of the stars (24 Dec: they shone through its dark side)
         vec3 md = normalize(moon_now());
         float mu = max(dot(EYEDIR, md), 0.0);
+        float moon_open = 1.0 - smoothstep(0.99907, 0.99915, mu);
+        above *= moon_open;
+        // (14 Dec, the visual audit 9: under a rain deck the gaps showed the stars at full: a heavy cover veils what shows through it)
+        col += stars * above * 0.8 * (1.0 - 0.8 * smoothstep(0.5, 0.9, cloud_cover));
         if (mu > 0.5) {   // the moon's disc, halo, streaks and ghost fall to nothing (pow 10 at 0.5 is 0.001) away from it: the sky's other pixels skip them
             vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
             vec3 bitan = normalize(cross(right, md));
             vec3 off = EYEDIR - md * dot(EYEDIR, md);
             float hx = dot(off, right);
             float hy = dot(off, bitan);
-            float disc = smoothstep(0.99907, 0.99915, mu);   // crisp: an edge about a pixel and a half (24 Nov; was a 1.5 degree blur)
-            // the phase: the lit part of a sphere seen from the front, the light coming round it by `moon_phase`
-            float ph = moon_phase * TAU;
-            vec2 pd = vec2(hx, hy) / 0.0424;
-            vec3 sph = vec3(pd, sqrt(max(1.0 - dot(pd, pd), 0.0)));
-            float lit_part = mix(0.06, 1.0, smoothstep(-0.05, 0.05, dot(sph, vec3(sin(ph), 0.0, -cos(ph)))));
-            float bright = 0.35 + 0.65 * (0.5 - 0.5 * cos(ph));
-            disc *= lit_part * (0.82 + 0.18 * noise(pd * 3.2 + 5.0)) * (0.7 + 0.3 * sph.z);   // a little mare and limb darkening
+            float bright = moon_bright();
+            // crisp: an edge about a pixel and a half (24 Nov; was a 1.5 degree blur)
+            vec3 disc = vec3(0.0);
+            float in_disc = 1.0 - moon_open;
+            if (in_disc > 0.0) {
+                // the phase: the lit part of a sphere seen from the front, the light coming round it by `moon_phase`
+                float ph = moon_phase * TAU;
+                vec2 pd = vec2(hx, hy) / 0.0424;
+                vec3 sph = vec3(pd, sqrt(max(1.0 - dot(pd, pd), 0.0)));
+                float face = moon_face(pd);
+                float ndl = dot(sph, vec3(sin(ph), 0.0, -cos(ph)));
+                ndl += (noise(pd * 8.0 + 3.0) - 0.5) * 0.2 * (1.0 - smoothstep(0.0, 0.4, abs(ndl)));   // the high ground takes the light first: a ragged terminator
+                float lit_part = mix(0.05, 1.0, smoothstep(-0.04, 0.24, ndl));                             // the earthshine on the rest
+                // the eclipse: the land's own shadow, a wide round one, slides over the disc (moon_glow 1 -> 0.08); inside it the moon is a dim copper coal
+                // (24 Dec: the whole disc only faded to a tenth)
+                float ecl = clamp((1.0 - moon_glow) / 0.92, 0.0, 1.0);
+                float ud = length(pd - normalize(vec2(-0.86, 0.5)) * (3.8 - 3.4 * ecl));
+                float umbra = 1.0 - smoothstep(2.45, 2.75, ud);
+                vec3 coal = vec3(1.0, 0.33, 0.13) * (0.1 + 0.2 * smoothstep(1.2, 2.6, ud));
+                disc = mix(moon_tint, coal, umbra) * in_disc * lit_part * face * (0.78 + 0.22 * sph.z);
+            }
             float corona = pow(mu, 350.0) * 0.8 + pow(mu, 38.0) * 0.17;   // a soft halo round a crisp disc
             float streak = exp(-abs(hx) * 48.0) * exp(-abs(hy) * 5.5) * pow(mu, 10.0);
             float cross = exp(-abs(hx) * 6.0) * exp(-abs(hy) * 48.0) * pow(mu, 10.0);
@@ -237,9 +329,12 @@ void sky() {
             float ghosts = exp(-dm * dm * 720.0) * 0.6;
             // the moon and its flare toned down about 30 % (Luke, 7 Nov: the moon read too bright), with its light
             // and halved twice more (the moon's glow washed the sky pale and the land with it)
-            col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 + corona * 0.075 * bright) * moon_glow;
-            col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow;
-            col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow;
+            // behind the cloud, as the stars are (HALF_RES_COLOR.a: 1 clear .. 0.1 the thick of a deck): the disc and its rays go
+            // out, a third of the halo stays, the cloud's glow where the moon is
+            float clear = smoothstep(0.1, 1.0, HALF_RES_COLOR.a);
+            col += vec3(0.72, 0.82, 1.02) * (disc * 0.55 * clear + moon_tint * corona * 0.075 * bright * mix(0.3, 1.0, clear) * moon_glow);
+            col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow * clear;
+            col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow * mix(0.3, 1.0, clear);
         }
         // the constellations: baked once into an equirect texture (a texture fetch per sky pixel, nothing computed)
         vec2 cuv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
@@ -263,19 +358,26 @@ void sky() {
                     cs += st.w * (smoothstep(0.0032, 0.0011, dd) + 0.08 * exp(-dd * 220.0));
                 }
             }
-            col += vec3(0.9, 0.95, 1.0) * cs * const_vis * HALF_RES_COLOR.a * smoothstep(0.03, 0.2, EYEDIR.y);
+            col += vec3(0.9, 0.95, 1.0) * cs * const_vis * HALF_RES_COLOR.a * moon_open * smoothstep(0.03, 0.2, EYEDIR.y);
         }
         col = mix(col_deep * 0.5, col, smoothstep(-0.05, 0.12, EYEDIR.y)); // horizon falloff
         // moon-silvered haze low on the sky: ridges and towers separate from it
         // 24 Nov: dimmer, and it darkens upward faster, so the horizon is where the sky glows and the zenith is dark
-        col += vec3(0.075, 0.115, 0.2) * exp(-abs(EYEDIR.y) * 10.0) + vec3(0.006, 0.011, 0.026) * (1.0 - smoothstep(0.0, 0.9, EYEDIR.y));
+        // (24 Dec: it is the moon's light in the air, so it goes with the moon: it stood at full through the eclipse and the moonless
+        // nights, a blue glow round a land gone black. moon_course.gd takes the land's depth haze down by the same share)
+        col += (vec3(0.075, 0.115, 0.2) * exp(-max(EYEDIR.y, 0.0) * 10.0) + vec3(0.006, 0.011, 0.026) * (1.0 - smoothstep(0.0, 0.9, EYEDIR.y))) * sky_air();
         col += vec3(0.16, 0.13, 0.12) * dawn * exp(-abs(EYEDIR.y) * 8.0) * pow(max(dot(normalize(EYEDIR.xz + vec2(1e-4)), vec2(0.95, 0.3)), 0.0), 2.0);   // a thinner, brighter band: the ridges read dark against it
-        // far ranges past the Realm's own mountains (sky_vistas.gdshaderinc), paler on the moon's side
         vec2 hz = normalize(EYEDIR.xz + vec2(1e-4));
         float toward = dot(hz, normalize(md.xz + vec2(1e-4))) * 0.5 + 0.5;
+        // (x 0.78: the froxel fog of Medium and High veils the land's haze and hardly touches the sky; measured on stills, between those tiers and Low, which has none)
+        vec3 low = far_haze(EYEDIR.y, toward) * sky_air() * 0.78;
+        // under the horizon the sky is the far land's haze (24 Dec: the land is cut at the camera's far plane, 420 m, and from any height a dark
+        // slab of sky stood behind the cut, with a straight edge: the end of the world as a line)
+        col = mix(col, low, smoothstep(0.0, -0.09, EYEDIR.y));
+        // far ranges past the Realm's own mountains (sky_vistas.gdshaderinc), paler on the moon's side
         float north_fade = smoothstep(0.9, 0.3, dot(hz, normalize(vortex_dir.xz + vec2(1e-4))));
         if (vistas > 0.5) {
-            col = vs_far_ranges(EYEDIR, col, mix(vec3(0.05, 0.078, 0.135), vec3(0.092, 0.12, 0.19), toward), col_deep, north_fade);
+            col = vs_far_ranges(EYEDIR, col, low, north_fade);
         }
         COLOR = col;
     }

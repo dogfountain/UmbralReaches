@@ -6,7 +6,7 @@ extends "res://core/enemy/husk.gd"
 ##                  second, then slams. Walk out of it (or through it).
 ##   Hold the Line  his cry (a gold ring, nothing hurts) calls two conscripts out of the earthwork; once he has
 ##                  none alive he calls again, never more than two at once. Cut them down, or cut him.
-## Haunt: the Siege Lines, between the palisade gate and the giant's mouth (Elites.ELITES "siege_captain" where).
+## Haunt: the Siege Lines, before the palisade's north gate (Elites.ELITES "siege_captain" where).
 
 const ID := "siege_captain"
 const Elites := preload("res://core/life/encounters/elites.gd")
@@ -17,6 +17,7 @@ const HAMMER_R := 3.4
 const CRY_EVERY := 18.0
 const CONSCRIPT := preload("res://core/enemy/wretch.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
+const SUMMONS := "elite_" + ID                ## his conscripts' tag, as every elite's summons (director.gd takes them with him)
 var _hammer_cd := 3.0
 var _cry_cd := 6.0
 
@@ -32,10 +33,11 @@ func _build() -> void:
 	Elites.dress(self, ID)
 
 
+## Every conscript of his still standing, whoever of him called them (sent home and back, he counted only his own and called two more).
 func _conscripts() -> int:
 	var n := 0
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if e != self and e is Enemy and (e as Enemy).is_alive() and (e as Node).get_meta(&"summoned_by", "") == "siege_captain" and (e as Node).has_meta(&"conscript_of") and int((e as Node).get_meta(&"conscript_of")) == get_instance_id():
+		if e is Enemy and (e as Enemy).is_alive() and (e as Node).get_meta(&"summoned_by", "") == SUMMONS:
 			n += 1
 	return n
 
@@ -58,9 +60,8 @@ func _think() -> void:
 				var me := instance_from_id(eid) as Enemy
 				if me == null or not me.is_alive():
 					return
-				BossKit.summon_spread(me.get_parent(), CONSCRIPT, me.global_position, 2, 3.5, "siege_captain", func(a: Enemy) -> void:
+				BossKit.summon_spread(me.get_parent(), CONSCRIPT, me.global_position, 2, 3.5, SUMMONS, func(a: Enemy) -> void:
 					a.set_meta(&"display_name", "Conscript")
-					a.set_meta(&"conscript_of", eid)
 					# (30 Nov: the conscripts were never scaled: tier-0 wretches beside a captain of the Siege Lines' tier)
 					Guardians.scale_summoned([a], tier, "wretch")))
 			return

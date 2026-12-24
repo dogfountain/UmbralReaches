@@ -3,19 +3,20 @@ extends RefCounted
 ## another, or two ways' ends meet, a post (art/models/props/fingerpost.glb) stands beside the meeting, on its outside,
 ## clear of the ways, the places and the trees, with one arm (fingerpost_arm.glb) pointing down each way that leaves it.
 ## Built after the flora by RealmWayfinding.build; one merged mesh per material set per 96 m cell (a couple of draws in
-## view), faded out past 150 m. Non-solid, like the kits' other dressing (a post stood a walk into the Barrow Field's
-## chamber short); each registers a small site so later builders keep off.
+## view), faded out past 150 m. The post itself is solid (a slim round one: a walk slides past it), its arms are not;
+## each registers a small site so later builders keep off.
 ## (30 Nov, the world audit's MAP-3: the arms showed which ways leave, which the ways show anyway, and never where they go.)
 ## Each arm carries the name of where its way leads, cut into both faces of the board (Cinzel capitals, lit only by the night's
 ## own light, drawn within NAME_VIS m), and the post reads in full with E (signpost_read.gd): each way's next place, the wind
-## it lies in and the paces to it, and the place at the way's end when that is another. "Where it leads" is the first region
-## along the way that is not the junction's own (_dest).
+## it lies in and the paces to it, and the place at the way's end when that is another. "Where it leads" is a place the way runs
+## well inside, or the one it ends at (_places); no two arms of a post say the same (_name_arms).
 ## No class_name: preload by path.
 
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Reader := preload("res://core/world/realm/signpost_read.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
+const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 
 const CELL := 96.0
 const MERGE_R := 9.0                    ## junctions closer than this share one post
@@ -23,7 +24,16 @@ const MEET := 2.2                       ## a way's end within this of another wa
 const AHEAD := 12.0                     ## an arm points at the way this far on from the junction
 const ARM_Y := [2.25, 1.95, 1.67, 1.39]
 const SAME_DIR := 0.9                   ## two leaving directions closer than this (cos) are one arm
-const NAME_STEP := 8.0                  ## a way is read for its next place every this many metres
+const NAME_STEP := 8.0                  ## a way is read for its places every this many metres
+const INSIDE_W := 0.6                   ## a way is in a place where the place's weight is this at least ...
+const INSIDE_M := 16.0                  ## ... for this many metres on end (one that clips a corner does not lead there)
+const TOWNS := ["weirford", "hearth", "saltmarket", "lastlight"]      ## what the Pilgrims' Road is signed by
+## What stands at a way's [first, last] point where that is not the country round it ("" = the region there)
+const WAY_ENDS := {
+	"road": ["The Last Milestone", ""], "west_way": ["", "Thorn Henge"], "fen_descent": ["", "The Sinking Ground"],
+	"rift_rim": ["", "The Ashen Rift"], "bell_track": ["", "The Ashen Rift"], "north_lane": ["", "The Meadow Fire"],
+	"meadow_way": ["The Meadow Fire", "The Watchers' Spire"], "charcoal_way": ["The Watchers' Spire", "The Charcoal Hollow"],
+}
 const NAME_VIS := 22.0                  ## the carved names are drawn within this (m)
 const NAME_FONT := "res://ui/fonts/Cinzel.ttf"
 const BOARD := Vector3(0.5, 0.0, 0.0235)  ## the arm's board (fingerpost_arm.glb: x 0.07..0.93, y +-0.085, z +-0.022): its middle, a face
@@ -34,9 +44,10 @@ const WINDS := ["north", "north-east", "east", "south-east", "south", "south-wes
 static var posts: Array[Vector3] = []   ## last build (tests, stills)
 
 
-static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
-	posts.clear()
-	var juncs: Array = []               # [junction xz, Array[Vector2] directions it can be left by, the way each one is (_dest)]
+## Every junction of the ways: [xz, Array[Vector2] directions it can be left by, the way each one is: [its points, the point it is
+## left from, that point's segment, forward, its id]].
+static func junctions() -> Array:
+	var juncs: Array = []
 	var paths: Array = RealmLayout.PATHS
 	for i in paths.size():
 		var pa: Array = (paths[i] as Dictionary).pts
@@ -45,11 +56,11 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 		for end: int in [0, pa.size() - 1]:
 			var q: Vector2 = pa[end]
 			var dirs: Array[Vector2] = []
-			var ways: Array = []            # per direction: [the way's points, where it is left from, its segment, forward]
+			var ways: Array = []
 			var into := _toward(pa, end == 0, q)
 			if into != Vector2.ZERO:
 				dirs.append(into)
-				ways.append([pa, q, 0 if end == 0 else pa.size() - 2, end == 0])
+				ways.append([pa, q, 0 if end == 0 else pa.size() - 2, end == 0, String(paths[i].id)])
 			for j in paths.size():
 				if j == i:
 					continue
@@ -60,7 +71,7 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 				for fwd: bool in [true, false]:
 					var d := _along(pb, q, fwd)
 					if d != Vector2.ZERO and _add_dir(dirs, d):
-						ways.append([pb, cl[1], cl[0], fwd])
+						ways.append([pb, cl[1], cl[0], fwd, String(paths[j].id)])
 			if dirs.size() < 2:
 				continue
 			var merged := false
@@ -73,23 +84,43 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 					break
 			if not merged:
 				juncs.append([q, dirs, ways])
-	var kits := {}                       # cell -> PropModels
+	return juncs
+
+
+static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
+	posts.clear()
+	var meshes: Array = []               # [post foot, glb, transform]: joined once the ground is settled (_commit)
 	var n := 0
 	var font := load(NAME_FONT) as Font
 	var named := 0
-	for jn: Array in juncs:
+	for jn: Array in junctions():
 		var q: Vector2 = jn[0]
 		var dirs: Array = jn[1]
 		var ways: Array = jn[2]
 		var at := _spot(space, q, dirs)
 		if at == Vector3.INF:
+			PlacementLog.skip("signposts", "junction_%d_%d" % [roundi(q.x), roundi(q.y)], Vector3(q.x, 0.0, q.y), "no clear spot")
 			continue
-		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
-		if not kits.has(key):
-			kits[key] = PropModels.new()
-		var pm: PropModels = kits[key]
+		var names := _name_arms(q, ways)
+		var post := Node3D.new()               # what stands by itself on this post: it goes down with the ground (TerrainStamp.FOLLOW)
+		post.name = "Post_%d" % n
+		post.position = at
+		holder.add_child(post)
+		post.add_to_group(TerrainStamp.FOLLOW)
+		var body := StaticBody3D.new()
+		body.name = "PostBody"
+		body.collision_layer = Layers.PROPS
+		body.collision_mask = 0
+		var stem := CylinderShape3D.new()
+		stem.radius = 0.12
+		stem.height = 2.4
+		var cs := CollisionShape3D.new()
+		cs.shape = stem
+		cs.position.y = 1.2
+		body.add_child(cs)
+		post.add_child(body)
 		var yaw := float(absi(hash(Vector2i(roundi(at.x), roundi(at.z)))) % 628) / 100.0
-		pm.add("fingerpost.glb", Transform3D(Basis(Vector3.UP, yaw), at))
+		meshes.append([at, "fingerpost.glb", Transform3D(Basis(Vector3.UP, yaw), at)])
 		var k := 0
 		var lines := PackedStringArray()
 		for di in dirs.size():
@@ -101,40 +132,67 @@ static func build(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 				continue
 			aim = aim.normalized()
 			var arm := Transform3D(Basis(Vector3.UP, atan2(-aim.y, aim.x)), at + Vector3.UP * float(ARM_Y[k]))
-			pm.add("fingerpost_arm.glb", arm)
+			meshes.append([at, "fingerpost_arm.glb", arm])
 			k += 1
-			var dest := _dest(q, ways[di] as Array)
+			var dest: Array = names[di]
 			if dest.is_empty():
 				continue
-			_carve(holder, font, String(dest[0]), arm)
+			_carve(post, font, _short(String(dest[0])), arm)
 			named += 1
-			var line := "%s, %s, about %d paces" % [String(dest[0]), _wind(d), int(dest[1])]
-			if String(dest[2]) != "":
-				line += "; the way runs on to %s" % String(dest[2])
+			# (a pace about three quarters of a metre, as the waystones count)
+			var line := "%s, %s, about %d paces" % [_short(String(dest[0])), _wind((dest[2] as Vector2) - q), int(snappedf(maxf(float(dest[1]) * 1.3, 10.0), 10.0))]
+			var way: Array = ways[di]
+			var on := way_end(String(way[4]), way[0], bool(way[3]))
+			if on != "" and on != String(dest[0]):
+				line += "; the way runs on to %s" % (("the " + _short(on)) if on.begins_with("The ") else on)
 			lines.append(line)
 		if not lines.is_empty():
 			var rd: Node3D = Reader.new()
 			rd.name = "SignpostRead_%d" % n
 			rd.set("lines", lines)
-			holder.add_child(rd)
+			post.add_child(rd)
 			rd.global_position = at + Vector3.UP * 1.0
 		WorldLanes.register_site("signpost_%d" % n, Rect2(at.x - 0.6, at.z - 0.6, 1.2, 1.2), at.y, at.y)
 		posts.append(at)
 		n += 1
+	TerrainStamp.after_settle.append(_commit.bind(holder, meshes))
+	print("SIGNPOSTS %d posts, %d arms named" % [n, named])
+	return n
+
+
+## The posts' meshes, one per cell and set, each post lowered by what the ground under it was settled by.
+static func _commit(holder: Node3D, meshes: Array) -> void:
+	var kits := {}                       # cell -> PropModels
+	for m: Array in meshes:
+		var at: Vector3 = m[0]
+		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		if not kits.has(key):
+			kits[key] = PropModels.new()
+		var xf: Transform3D = m[2]
+		xf.origin.y += TerrainStamp.settle_delta_at(at.x, at.z)
+		(kits[key] as PropModels).add(String(m[1]), xf)
 	for key: Vector2i in kits:
 		for mi: MeshInstance3D in (kits[key] as PropModels).commit(holder, "Signposts_%d_%d" % [key.x, key.y], false):
 			mi.visibility_range_end = 150.0
 			mi.visibility_range_end_margin = 15.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	print("SIGNPOSTS %d posts, %d arms named" % [n, named])
-	return n
 
 
-## Where the way `way` ([points, the point it is left from, that point's segment, forward]) leads from the junction `q`:
-## [the first region's name along it that is not the junction's own, the paces to where it begins (a pace about three quarters
-## of a metre, as the waystones count), the region at the way's end when that is another again ("" if not)]; [] when the way
-## never leaves the junction's region. A leading "The " is dropped (the boards are short: "Kings' Barrows").
-static func _dest(q: Vector2, way: Array) -> Array:
+## What the way `id` (its points `pts`) comes to at its last point (`last`) or its first: WAY_ENDS' name, else the region there ("" in
+## open country). The waystones and the broken signposts read it too (realm_waymarks.gd).
+static func way_end(id: String, pts: Array, last: bool) -> String:
+	var own := String((WAY_ENDS.get(id, ["", ""]) as Array)[1 if last else 0])
+	if own != "":
+		return own
+	var p: Vector2 = pts[pts.size() - 1] if last else pts[0]
+	return String(RealmLayout.region_at(p.x, p.y).get("name", ""))
+
+
+## The places the way `way` leads to from the junction `q`, nearest first: [name, metres along the way to where it begins, that
+## point]. A region counts when the way is well inside it for a stretch and it is not the junction's own; the Pilgrims' Road is
+## signed by its towns, and "the road" is a place only for a way that ends on it. Last comes what the way ends at, the junction's
+## own country too: the last turning before a place names it.
+static func _places(q: Vector2, way: Array) -> Array:
 	var pts: Array = way[0]
 	var line: Array[Vector2] = [way[1] as Vector2]
 	if bool(way[3]):
@@ -144,30 +202,65 @@ static func _dest(q: Vector2, way: Array) -> Array:
 		for i in range(int(way[2]), -1, -1):
 			line.append(pts[i] as Vector2)
 	var here := String(RealmLayout.region_at(q.x, q.y).get("id", ""))
-	var first := {}
-	var first_s := 0.0
+	var on_road := String(way[4]) == "road"
+	var out: Array = []
+	var run := []                       # the region the way is in now: [name, s where it began, that point, s last seen]
 	var s := 0.0
 	for i in line.size() - 1:
 		var seg := line[i].distance_to(line[i + 1])
 		var t := 0.0
-		while t < seg and first.is_empty():
+		while t < seg:
 			var c := line[i].lerp(line[i + 1], t / maxf(seg, 0.001))
 			var r: Dictionary = RealmLayout.region_at(c.x, c.y)
-			if not r.is_empty() and String(r.get("id", "")) != here:
-				first = r
-				first_s = s + t
+			var id := String(r.get("id", ""))
+			var nm := String(r.get("name", ""))
+			if id == "" or id == here or id == "road" or (on_road and not id in TOWNS) or RealmLayout.place_weight(r, c.x, c.y) < INSIDE_W:
+				nm = ""
+			if not run.is_empty() and nm != String(run[0]):
+				_end_run(out, run)
+				run = []
+			if nm != "":
+				if run.is_empty():
+					run = [nm, s + t, c, s + t]
+				run[3] = s + t
 			t += NAME_STEP
-		if not first.is_empty():
-			break
 		s += seg
-	if first.is_empty():
-		return []
-	var tail: Vector2 = line[line.size() - 1]
-	var last: Dictionary = RealmLayout.region_at(tail.x, tail.y)
-	var on := ""
-	if not last.is_empty() and String(last.get("id", "")) != here and String(last.get("id", "")) != String(first.get("id", "")):
-		on = _short(String(last.get("name", "")))
-	return [_short(String(first.get("name", ""))), int(snappedf(maxf(first_s, 1.0) * 1.3, 10.0)), on]
+	if not run.is_empty():
+		_end_run(out, run)
+	var last := way_end(String(way[4]), pts, bool(way[3]))
+	if last != "" and out.all(func(e: Array) -> bool: return e[0] != last):
+		out.append([last, s, line[line.size() - 1]])
+	return out
+
+
+static func _end_run(out: Array, run: Array) -> void:
+	if float(run[3]) - float(run[1]) >= INSIDE_M and out.all(func(e: Array) -> bool: return e[0] != run[0]):
+		out.append([run[0], run[1], run[2]])
+
+
+## Each way's place for its arm (one of _places, or [] for none): the nearest first, and a name once a post. A second way to the same
+## country is signed by what lies past it.
+static func _name_arms(q: Vector2, ways: Array) -> Array:
+	var lists: Array = ways.map(func(w: Array) -> Array: return _places(q, w))
+	var out: Array = ways.map(func(_w: Array) -> Array: return [])
+	var used := {}
+	for _n in ways.size():
+		var bi := -1
+		var best: Array = []
+		for i in ways.size():
+			if not (out[i] as Array).is_empty():
+				continue
+			for e: Array in lists[i]:
+				if not used.has(e[0]):
+					if best.is_empty() or float(e[1]) < float(best[1]):
+						best = e
+						bi = i
+					break
+		if bi < 0:
+			break
+		out[bi] = best
+		used[best[0]] = true
+	return out
 
 
 static func _short(nm: String) -> String:
@@ -211,30 +304,34 @@ static func _carve(holder: Node3D, font: Font, nm: String, arm: Transform3D) -> 
 
 
 ## Where the post stands: on a ring round the junction just past the ways' edges, on dry open ground off every way, place
-## and tree, preferring the outside of the meeting (away from the ways that leave it). INF if nowhere fits.
+## and tree, preferring the outside of the meeting (away from the ways that leave it). INF if nowhere fits. The wider rings are for the
+## Pilgrims' Road: its half width alone is 2.2 m, and nothing within 3.9 m of its middle stands clear of it.
 static func _spot(space: PhysicsDirectSpaceState3D, q: Vector2, dirs: Array) -> Vector3:
 	var mean := Vector2.ZERO
 	for d: Vector2 in dirs:
 		mean += d
-	var best := Vector3.INF
-	var best_s := -INF
-	for r: float in [2.6, 3.2, 3.9]:
-		for k in 16:
-			var a := TAU * float(k) / 16.0
-			var c := q + Vector2(cos(a), sin(a)) * r
-			var pd := RealmLayout.path_dist(c)
-			if pd < 1.9 or Land.in_water(c.x, c.y) or not WorldLanes.site_at(c, 0.7).is_empty() or RealmMarch.wall_dist(c) < 3.0:
-				continue
-			if _near_tree(c):
-				continue
-			var y := RealmLayout.ground(space, c.x, c.y)
-			if absf(y - Land.height_at(c.x, c.y)) > 0.35:
-				continue                                      # something built stands there
-			var s := minf(pd, 3.5) - 0.4 * r - 0.8 * (Vector2(cos(a), sin(a)).dot(mean.normalized()) if mean.length() > 0.01 else 0.0)
-			if s > best_s:
-				best_s = s
-				best = Vector3(c.x, y - 0.04, c.y)
-	return best
+	for rings: Array in [[2.6, 3.2, 3.9], [4.2, 4.9, 5.6], [6.4, 7.3, 8.2]]:      # (the last for a crossroads in a town's own yard: Saltmarket's had no post)
+		var best := Vector3.INF
+		var best_s := -INF
+		for r: float in rings:
+			for k in 16:
+				var a := TAU * float(k) / 16.0
+				var c := q + Vector2(cos(a), sin(a)) * r
+				var pd := RealmLayout.path_dist(c)
+				if pd < 1.9 or Land.in_water(c.x, c.y) or not WorldLanes.site_at(c, 0.7).is_empty() or RealmMarch.barrier_dist(c) < 3.0:
+					continue
+				if _near_tree(c):
+					continue
+				var y := RealmLayout.ground(space, c.x, c.y)
+				if absf(y - Land.height_at(c.x, c.y)) > 0.35:
+					continue                                      # something built stands there
+				var s := minf(pd, 3.5) - 0.4 * r - 0.8 * (Vector2(cos(a), sin(a)).dot(mean.normalized()) if mean.length() > 0.01 else 0.0)
+				if s > best_s:
+					best_s = s
+					best = Vector3(c.x, y - 0.04, c.y)
+		if best != Vector3.INF:
+			return best
+	return Vector3.INF
 
 
 static func _near_tree(c: Vector2) -> bool:

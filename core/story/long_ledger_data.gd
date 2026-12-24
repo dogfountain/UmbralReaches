@@ -2,7 +2,7 @@ extends RefCounted
 ## The Long Ledger's pool: the bounties Hearthward posts once the door is shut, and the ranks they earn. Data only; the logic is
 ## core/story/long_ledger.gd and the page is ui/tally_ledger.gd. Load by path (no class_name).
 ##
-## A bounty: id -> [counter, n at the first night, text with {n}, hard (0 or 1), the Deeper Night it needs (0 = from the first)].
+## A bounty: id -> [counter, n at the first night, text with {n} (`one|more`: two forms), hard (0 or 1), the Deeper Night it needs (0 = from the first)].
 ## Counters read what the Count already keeps: "kills" (all put down), "kind:<kind>" (one kind), "great" (great ones felled, kept across Deeper Nights), "clean" (put down with no fall
 ## since it was posted), "camps", "places", "runs" (parcels), "races", "wins" (races won). The n grows with each ringing of the
 ## cracked bell (x 1 + 0.35 per Deeper Night), and so does the purse.
@@ -23,15 +23,15 @@ const POOL := {
 	"k_pilgrim": ["kind:pilgrim", 6, "Put down {n} of the hollow pilgrims. Say the old word first, if you can.", 1, 0],
 	"c_clean": ["clean", 20, "Put down {n} with no fall in between. A clean score, or the ledger forgets it.", 1, 0],
 	"c_clean2": ["clean", 35, "Put down {n} without once falling. The Keg will pour for it.", 1, 1],
-	"camp": ["camps", 1, "Make camp at a lit fire and let the night turn.", 0, 0],
+	"camp": ["camps", 1, "Make camp at a lit fire and let the night turn.|Make {n} camps at lit fires, and let the night turn each time.", 0, 0],
 	"camp2": ["camps", 2, "Make {n} camps at lit fires. The seat beside the fire is there to be used.", 0, 0],
 	"places": ["places", 2, "Find {n} places you have not seen. The map has room.", 0, 0],
 	"places2": ["places", 4, "Find {n} new places. Take the map, a fire and a horse.", 1, 0],
 	"runs": ["runs", 2, "Carry {n} parcels between the posts. Hearthward does not get its post by itself.", 0, 0],
 	"races": ["races", 2, "Run {n} races at Hearthward. Fennick will take the entry as a compliment.", 0, 0],
-	"wins": ["wins", 1, "Win a race at the Hearthward rail.", 1, 0],
+	"wins": ["wins", 1, "Win a race at the Hearthward rail.|Win {n} races at the Hearthward rail.", 1, 0],
 	"wins2": ["wins", 3, "Win {n} races at Hearthward. The Cup is polished and waiting.", 1, 1],
-	"g_one": ["great", 1, "Fell one of the great ones. The ledger counts them across every night, the Deeper ones too.", 1, 0],
+	"g_one": ["great", 1, "Fell one of the great ones. The ledger counts them across every night, the Deeper ones too.|Fell {n} of the great ones. The ledger counts them across every night, the Deeper ones too.", 1, 0],
 	"g_two": ["great", 2, "Fell {n} of the great ones. They rise again after the bell, and the ledger remembers each.", 1, 1],
 	"d_kills": ["kills", 110, "Put down {n} of the hollowed. They come back harder since the bell, and so must you.", 1, 1],
 	"d_camps": ["camps", 3, "Make {n} camps. The cold stays; the fires have to outlast it.", 1, 1],

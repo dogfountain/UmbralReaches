@@ -362,6 +362,16 @@ static func _ray_top(space: PhysicsDirectSpaceState3D, p: Vector2, fy: float, te
 ## The floors do not move while it works, only the ground: their walk surfaces are found by ray once, and on an
 ## exact grid each pass reads the ground from the grid and the terrain is written once at the end.
 static func settle(root: Node) -> void:
+	await _settle(root)
+	_follow(root)
+	var lay := after_settle
+	after_settle = []
+	for fn in lay:                  # (one left by a build that was quit half way holds a freed node: dropped)
+		if fn.is_valid() and not fn.get_bound_arguments().any(func(a: Variant) -> bool: return typeof(a) == TYPE_OBJECT and not is_instance_valid(a)):
+			fn.call()
+
+
+static func _settle(root: Node) -> void:
 	var terrain := root.find_child("Terrain", true, false) as MeshInstance3D
 	var body := root.find_child("TerrainBody", true, false) as StaticBody3D
 	if terrain == null or terrain.mesh == null or body == null or WorldLanes.sites.is_empty():
@@ -397,6 +407,26 @@ static func settle(root: Node) -> void:
 		_write(terrain, body, grid, arrays, arrays[Mesh.ARRAY_VERTEX], pending)
 	WorldLanes.clear_cache()
 	Realm.prof_add("settle: write", t_s)
+
+
+## What a place lays loose on the land beside a floor that settle() will cut the ground for (rubble, a fallen beam) is laid once the
+## ground is final: a builder adds a Callable here (its nodes and plain values bound, nothing that holds a resource) and settle()
+## calls each once, at its end. GroundSeat.fast_fn() reads the ground then (no ray: the terrain's new body answers a frame later).
+static var after_settle: Array[Callable] = []
+
+## What was set down on the land before settle() moved it goes with it: every Node3D in group FOLLOW (its origin is its foot; its
+## own colliders hang under it) drops by the settle's change at its foot. MultiMesh props have final_seat.gd. The group is the
+## build's alone: a node leaves it here.
+const FOLLOW := &"settle_follow"
+static func _follow(root: Node) -> void:
+	for n in root.get_tree().get_nodes_in_group(FOLLOW):
+		var foot := n as Node3D
+		if foot == null or not root.is_ancestor_of(foot):
+			continue
+		foot.remove_from_group(FOLLOW)
+		var dy := settle_delta_at(foot.global_position.x, foot.global_position.z)
+		if absf(dy) > 0.01:
+			foot.global_position.y += dy
 
 
 ## `_floor_samples`, stored (placement_cache.gd): a ray per sample against every floor built, deterministic for the code, the ground as

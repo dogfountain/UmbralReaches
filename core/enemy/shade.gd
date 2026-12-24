@@ -339,7 +339,7 @@ static func _make_presence(m: Node3D, rig: Dictionary) -> void:
 	fog.position = Vector3(0, -2.3, 0.3)
 	fog.material = _fog_mat
 	p.add_child(fog)
-	var smoke := Vfx.emitter(Color(0.02, 0.008, 0.05, 0.6), {"count": 26, "life": 2.6, "speed": Vector2(0.05, 0.35), "size": 0.85, "gravity": 0.3, "ring": 1.2, "additive": false, "turbulence": true})
+	var smoke := Vfx.emitter(Color(0.02, 0.008, 0.05, 0.6), {"count": 26, "life": 2.6, "speed": Vector2(0.05, 0.35), "size": 0.85, "gravity": 0.3, "ring": 1.2, "additive": false, "turbulence": true, "plain": true})
 	smoke.position = Vector3(0, -2.25, 0.25)
 	smoke.process_material = (smoke.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial   # its own: the wind steers it
 	p.add_child(smoke)
@@ -508,8 +508,27 @@ func _build_hurtbox() -> void:
 	add_child(hb)
 
 
+## Is it, or the ground under it, in a light's reach?
+func _in_light(at: Vector3) -> bool:
+	return LightGrid.is_lit(at) or LightGrid.is_lit(at + Vector3.DOWN * HOVER)
+
+
+## It is born out of the dark: when the spot it was given is lit, the nearest unlit one as far off round her, behind her first.
+func _out_of_light() -> void:
+	if not is_instance_valid(target) or not _in_light(global_position):
+		return
+	var off := global_position - target.global_position
+	for turn: float in [0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]:
+		var at := target.global_position + off.rotated(Vector3.UP, turn)
+		if not _in_light(at):
+			global_position = at
+			reset_physics_interpolation()
+			return
+
+
 ## Tearing in: a tall rift, a shock dome, a roar, and the body unfolding out of the dark (the emerge clip) as it burns in.
 func _arrive() -> void:
+	_out_of_light()
 	SpellFx.tear(global_position + Vector3.DOWN * 3.0, 7.5, 1.6)
 	SpellFx.shell(global_position, 0.5, 6.0, Color(0.8, 0.3, 2.2), 0.6)
 	Vfx.burst(global_position, Color(0.01, 0.0, 0.03, 0.9), {"count": 60, "life": 1.6, "speed": Vector2(2.0, 6.0), "size": 1.1, "gravity": 0.0, "damping": 3.0, "additive": false, "turbulence": true})
@@ -667,8 +686,8 @@ func _physics_process(delta: float) -> void:
 	global_position += _vel * delta
 	if Vector2(to.x, to.z).length() > 0.05:
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-3.0 * delta))
-	if LightGrid.is_lit(global_position) or LightGrid.is_lit(global_position + Vector3.DOWN * HOVER):
-		dissipate()
+	if _in_light(global_position):
+		unmake_by_light()                        # (with its hold: without it a Shade born in a fire's reach came apart and was born again every second)
 		return
 	# light ahead on its line: it flinches at the edge of it (and comes on: only standing in it unmakes it)
 	if _vel.length_squared() > 1.0 and LightGrid.is_lit(global_position + Vector3.DOWN * HOVER + _vel.normalized() * 3.0):
@@ -698,6 +717,7 @@ func _take(player: Player) -> void:
 	EnemyAudio.say("shade", "attack", global_position, get_instance_id(), 3.0)      # the reach that takes you
 	player.hollow()
 	create_tween().tween_callback(_unmake.bind(0.9)).set_delay(0.45)     # the seize lands, then it comes apart
+	create_tween().tween_callback(_finish).set_delay(0.85)     # just before the waking at the fire frees it (Player.hollow, 0.9 s), the model goes back to the pool: freed with it, the next was built whole in one frame
 
 
 func _blocked(player: Player) -> bool:

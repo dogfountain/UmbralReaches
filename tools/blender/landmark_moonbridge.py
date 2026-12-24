@@ -281,6 +281,12 @@ def crest(M):
     M.keeps.append(((-8.6, crest_y(8.6) - 0.4, -1.75), (8.6, CREST_Y + 3.0, 1.75)))
 
 
+def ways():
+    """The top landing's solid ends where the last flight arrives (landmark_ways.py)."""
+    import landmark_ways
+    landmark_ways.moonbridge(os.path.join(OUT, "moonbridge.glb"), TOP_X, TOP_LANDING, PZ0 - LANE + HALF_W)
+
+
 def asset_arch():
     R.reset()
     M = R.Mas(4302)
@@ -301,6 +307,7 @@ def asset_arch():
     col = M.col_finish("moonbridge")
     os.makedirs(OUT, exist_ok=True)
     R.export_clean(rock + mas + [col], os.path.join(OUT, "moonbridge.glb"), "moonbridge")
+    ways()
     R.export([far], os.path.join(OUT, "moonbridge_far.glb"), "moonbridge_far")
     # where things stand, for the game's constants
     print("MOONBRIDGE crest y %.2f (ends %.2f), top block %.2f, hollow floor %.2f, flights %s" % (CREST_Y, crest_y(8.6), CREST_Y + 0.6, crest_y(5.5) - 0.2,
@@ -362,7 +369,9 @@ def asset_ring():
         R.review(mas, os.path.join(PREVIEW, "moonbridge_ring"), [(tuple(bl((14, 6, -12))), tuple(bl((0, 1.5, 0))), 30)])
 
 
-if not ONLY or "arch" in ONLY:
+if "--ways" in args:
+    ways()
+elif not ONLY or "arch" in ONLY:
     asset_arch()
-if not ONLY or "ring" in ONLY:
+if "--ways" not in args and (not ONLY or "ring" in ONLY):
     asset_ring()

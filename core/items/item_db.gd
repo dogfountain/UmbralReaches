@@ -125,7 +125,7 @@ const DEFS := {
 		"text": "Worn: a foe that burns (Cinder Core, Cinder Scar, a Maelstrom) takes a Mark for every second it burns."},
 	"charm_jar": {"name": "Sexton's Wisp-Jar", "kind": "charm", "shape": "jar", "tint": Color(0.78, 0.72, 1.0),
 		"desc": "A stoppered jar the sexton carried to the henge, to bring the lost home in. Something taps on the glass when you are kind to it.",
-		"text": "Worn: a Bound Shade stays 6 s longer, and its darts burst on a Marked foe (0.5 more to all within 1.5 m)."},
+		"text": "Worn: a Bound Shade stays 6 s longer, and its darts burst on a Marked foe (1 more to all within 1.5 m)."},
 	# quest charms (progression effects; awarded by the village's quests, core/story)
 	"charm_ferrule": {"name": "Edda's Ferrule", "kind": "charm", "shape": "ferrule", "tint": Color(0.62, 0.6, 0.64),
 		"desc": "Iron off the jaws of Edda's tongs, drawn out on Hild's anvil and shrunk onto your staff. It rings when it strikes stone.",

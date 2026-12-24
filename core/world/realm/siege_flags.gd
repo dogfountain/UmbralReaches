@@ -8,7 +8,7 @@ extends RefCounted
 ## lost its flags instead. Now the lines' own: the tower at realm_pois_west_marches TOWER_AT, the trebuchets at its TREBS; the west
 ## one moved off the Sorrow's bank on 30 Nov, floor_water.)
 const SIEGE_RECT := Rect2(-365.0, 157.5, 108.0, 150.0)
-const SIEGE_PADS := [[Vector2(-275.0, 185.5), 11.0], [Vector2(-325.0, 178.5), 10.0], [Vector2(-299.0, 170.5), 10.0], [Vector2(-288.0, 173.5), 10.0]]
+const SIEGE_PADS := [[Vector2(-275.0, 185.5), 11.0], [Vector2(-325.0, 178.5), 10.0], [Vector2(-299.0, 170.5), 10.0], [Vector2(-291.0, 176.0), 10.0]]
 
 
 static func keep(x: float, z: float) -> float:

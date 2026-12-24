@@ -72,8 +72,11 @@ static func set_fog(env: Environment, on: bool) -> void:
 const HAZE_TOP := 4.0            ## world y below which the ground haze thickens (Realm ground sits about 0)
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
-const FOG_END := 520.0           ## (30 Nov: was 1000; see _fog)
-const FOG_CURVE := 0.8           ## (30 Nov: was 0.48)
+const FOG_END := 470.0           ## (30 Nov: was 1000, then 520; see _fog)
+const FOG_CURVE := 1.0           ## (30 Nov: was 0.48, then 0.8)
+const FOG_LIGHT_ENERGY := 0.8    ## the depth haze's light and its share of the sky's radiance on a full moon's night (moon_course.gd _haze takes them down with the moon)
+const FOG_AERIAL := 0.6
+const FOG_SKY := 0.06            ## how much of the depth haze lies on the clear sky (24 Dec: was 0.18; see _fog)
 const FOG_AIR := Color(0.32, 0.38, 0.52)   ## the depth haze's own light: moonlit air, silver-blue (30 Nov, VIS-6; was the dusk ink 0.28, 0.34, 0.52 at 0.28)
 ## How much of the froxel fog's veil the clear night's sky takes (weather.gd adds the rest, up to 1, as a weather's fog comes in).
 ## It was 1.0 from 26 Nov to 28 Nov: the veil was grey then (the fog's albedo read as white, night_air.gd) and grey land under a
@@ -92,7 +95,7 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# silver-blue instead of the dusk ink: the fog's colour comes out ~(0.13, 0.175, 0.32) away from the vortex, blue over red
 	# 2.45 (was 3.2) and about 30 % lighter (the arithmetic: fix_08_visuals.md).
 	env.fog_light_color = fog_light.lerp(FOG_AIR, 0.7)
-	env.fog_light_energy = 0.8
+	env.fog_light_energy = FOG_LIGHT_ENERGY
 	env.fog_sun_scatter = 0.22                 # the moon side of the haze is the brighter
 	# Depth fog, not exponential: the near ~40 m stays clear (roofs, trunks and the player read dark and
 	# crisp), then haze builds with distance into near / mid / far layers. fog_density is the ceiling.
@@ -100,13 +103,19 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# (30 Nov: end 1000 -> 520 and curve 0.48 -> 0.8. The engine eases the ramp with a smoothstep, so 0.48 over 1000 m was 5 % at
 	# 60 m, 12 % at 100 m, 40 % at 300 m and only 55 % at the 420 m far plane: a near-flat veil with nothing swallowed. Now 2 %, 9 %,
 	# 58 % and 82 %: the near ground clearer, the far ridges layered. The froxel fog ends at 50 m, so the two no longer overlap.)
+	# (24 Dec: end 520 -> 470, curve 0.8 -> 1.0, ceiling 0.9 -> 1.0. 18 % of the land still stood in the fog where the camera's far plane
+	# cuts it, 420 m, so from a height the Realm ended in a hard line that crept over the hills as you walked. Now 4 % is left there and
+	# the cut is a faint step in the haze; 100 m is 7 %, 200 m 33 % (as before), 300 m 67 % (was 58). far_fog.gdshaderinc holds the same numbers.)
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_density = 0.9
+	env.fog_density = 1.0
 	env.fog_depth_begin = FOG_BEGIN
 	env.fog_depth_end = FOG_END
 	env.fog_depth_curve = FOG_CURVE
-	env.fog_aerial_perspective = 0.6          # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader); 0.78 -> 0.6 (30 Nov)
-	env.fog_sky_affect = 0.18
+	env.fog_aerial_perspective = FOG_AERIAL   # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader); 0.78 -> 0.6 (30 Nov)
+	# (24 Dec: 0.18 -> 0.06) the engine lays the haze's moon lobe (fog_sun_scatter) over the sky too, a flat grey disc 45 degrees wide round
+	# the moon, over the clouds in front of it as well, and a veil on the zenith. The sky shader draws its own halo and horizon haze,
+	# which know about the clouds; the land's haze is as it was
+	env.fog_sky_affect = FOG_SKY
 	# ENS art pass (docs/enshrouded/art.md): low ground haze that pools in hollows (the fen, the
 	# rift floor) and thins on high ground. Plain depth fog, so it costs nothing per froxel.
 	env.fog_height = HAZE_TOP
@@ -322,6 +331,9 @@ static func _fog_grid(env: Environment) -> void:
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it
 ## drops a LOD level, and occlusion culling. Colours, fog and light values are untouched.
 const LOD_THRESHOLD := [4.0, 1.6, 1.0]        ## pixels; Godot's default is 1.0
+## Texture sharpness at a slant (24 Dec): roads, paving and the ground seen along their length. The viewport's anisotropy sat at the
+## engine's 4x on every preset; the ground and stone shaders all ask for anisotropic sampling. A sampler setting: no compile, no memory.
+const ANISO := [Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X]
 
 
 static func _detail(cam: Camera3D) -> void:
@@ -330,6 +342,7 @@ static func _detail(cam: Camera3D) -> void:
 		return
 	var d := clampi(Settings.detail, 0, 2)
 	vp.mesh_lod_threshold = LOD_THRESHOLD[d]
+	vp.anisotropic_filtering_level = ANISO[d]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lod-k="):
 			vp.mesh_lod_threshold *= float(a.trim_prefix("--lod-k="))     # A/B in perf runs (measurement only)
@@ -343,11 +356,19 @@ static func _flora_detail(root: Node) -> void:
 		(load("res://core/world/realm/realm_flora.gd") as GDScript).call("apply_detail", flora, clampi(Settings.detail, 0, 2))
 
 
+const FIRE_RANGE := 240.0          ## a whole fire's one visibility range
+
+
 static func _cull_geometry(root: Node, far_m: float) -> void:
 	for gi in root.find_children("*", "GeometryInstance3D", true, false):
 		if _under_player(gi) or _under_enemy(gi):
 			continue
 		var n := String(gi.name).to_lower()
+		# a fire keeps bowl, legs and flame as far as its light carries: cut at 45 m its glow hung in the air
+		if _under_brazier(gi):
+			if gi.visibility_range_end <= 0.01 and not gi is GPUParticles3D:
+				gi.visibility_range_end = FIRE_RANGE
+			continue
 		# Visibility range is distance to the *node origin*, not the mesh. The
 		# stair is one ArrayMesh at (0,0,0) that runs 75 m to the summit — a
 		# 57 m fade hid the treads underfoot, then one step toward origin
@@ -915,6 +936,15 @@ static func _under_player(n: Node) -> bool:
 	var p := n
 	while p:
 		if p.is_in_group(Groups.PLAYER) or p.has_method("hollow"):
+			return true
+		p = p.get_parent()
+	return false
+
+
+static func _under_brazier(n: Node) -> bool:
+	var p := n
+	while p:
+		if p is Brazier:
 			return true
 		p = p.get_parent()
 	return false

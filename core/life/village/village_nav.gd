@@ -15,6 +15,7 @@ const CLEAR_R := 0.26              ## half width of the clear column (a body is 
 const CLEAR_LO := 0.32             ## column from this over the floor ...
 const CLEAR_HI := 1.6              ## ... to this
 const MAX_STEP := 0.32
+const SEAT_ROOM := 1.0             ## a walk to a seat is not stopped by the log it is on: the last metre is the sitting down
 
 var nodes := {}                    ## id -> Vector3 (validated, y = floor)
 var want := {}                     ## id -> Vector2 (as authored)
@@ -149,7 +150,7 @@ func build(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edge_list: Arr
 		if not nodes.has(a) or not nodes.has(b):
 			dropped.append("%s-%s: missing node" % [a, b])
 			continue
-		var why := _edge_ok(nodes[a], nodes[b])
+		var why := _edge_ok(nodes[a], nodes[b], nodes[a] if a.contains("_seat") else (nodes[b] if b.contains("_seat") else Vector3.INF))
 		if why != "":
 			dropped.append("%s-%s: %s" % [a, b, why])
 			continue
@@ -186,8 +187,21 @@ func _nudge(xz: Vector2) -> Vector3:
 	return Vector3.INF
 
 
-## "" when a straight walk from a to b is clear, else why not.
-func _edge_ok(a: Vector3, b: Vector3) -> String:
+## The floor at (x, z) for one stepping from `from`: a ray can fall through the seam between two treads (Gwyn never went into his
+## stable: one sample stood on the seam of its sill), so a floor a wall's height off is asked for again a hand to each side.
+func _floor_by(x: float, z: float, from: float) -> float:
+	var y := floor_at(x, z)
+	if absf(y - from) > MAX_STEP:
+		for o: Vector2 in [Vector2(0.05, 0.0), Vector2(-0.05, 0.0), Vector2(0.0, 0.05), Vector2(0.0, -0.05)]:
+			var q := floor_at(x + o.x, z + o.y)
+			if absf(q - from) <= MAX_STEP:
+				return q
+	return y
+
+
+## "" when a straight walk from a to b is clear, else why not. `seat`: where the one of them that is a seat stands. (Hers at Ysolt's
+## fire, the hermit's and Lowe's stood high enough on their logs to block their own walks: those three never sat down.)
+func _edge_ok(a: Vector3, b: Vector3, seat := Vector3.INF) -> String:
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var n := maxi(1, ceili(flat.length() / STEP))
 	var prev := a.y
@@ -195,12 +209,19 @@ func _edge_ok(a: Vector3, b: Vector3) -> String:
 		var t := float(i) / float(n)
 		var x := lerpf(a.x, b.x, t)
 		var z := lerpf(a.z, b.z, t)
-		var y := floor_at(x, z)
+		var y := _floor_by(x, z, prev)
 		if absf(y - prev) > MAX_STEP:
-			return "step %.2f at %.1f,%.1f" % [y - prev, x, z]
+			# two treads inside one sample (a stable's sill) are two steps, not a wall: read finer
+			var from := prev
+			for k in range(1, 5):
+				var h := (float(i) - 1.0 + float(k) * 0.25) / float(n)
+				var my := y if k == 4 else _floor_by(lerpf(a.x, b.x, h), lerpf(a.z, b.z, h), from)
+				if absf(my - from) > MAX_STEP:
+					return "step %.2f at %.1f,%.1f" % [my - from, lerpf(a.x, b.x, h), lerpf(a.z, b.z, h)]
+				from = my
 		if _wet(x, z, y):
 			return "water at %.1f,%.1f" % [x, z]
-		if not clear(Vector3(x, y, z), true):
+		if Vector2(x - seat.x, z - seat.z).length() > SEAT_ROOM and not clear(Vector3(x, y, z), true):
 			return "blocked at %.1f,%.1f by %s" % [x, z, blocker]
 		prev = y
 	if absf(b.y - prev) > MAX_STEP:

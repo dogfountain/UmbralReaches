@@ -37,15 +37,17 @@ R_IN = 2.6                      # the shaft
 NEWEL = 0.55
 TREAD_OUT = 2.5
 FLOOR = 20.8                    # the lit room's floor
-STEPS = 212
+STEPS = 200                     # up to HATCH_Z...
+HATCH_Z, HATCH_N = 18.5, 10     # ...and the last ones, steeper, wholly inside the hatch: under the floor he keeps 2 m of head room
+HATCH_DTH = math.radians(10.5)
 DOOR_TH = -math.pi * 0.5        # the door faces the game's +Z (Blender -Y)
 WIN_TH = -math.pi * 0.25        # the window faces the game's (0.707, 0, 0.707)
 WIN_Z = 21.6
 LANDINGS = (5.2, 10.4, 15.6)
 LAND_DTH = math.radians(55.0)
 # the turn per step: the stair starts 25 degrees past the door and must end with its last turn on the room's west side (the
-# hatch there, away from the table, the chair and the window): 209 steps and the three landings land the top at 200 degrees
-STEP_DTH = math.radians((200.0 + 7 * 360.0 + 65.0 - 165.0) / 209.0)
+# hatch there, away from the table, the chair and the window): 197 steps, the three landings and the hatch's ten land the top at 200 degrees
+STEP_DTH = math.radians((200.0 + 7 * 360.0 + 65.0 - 165.0 - 105.0) / 197.0)
 
 
 def G(x, y, z):
@@ -162,7 +164,7 @@ def build_isle(P, Pc, rnd):
 def stair_plan():
     """The treads: [(th0, th1, z_top, kind)], kind 'step' or 'landing'; the stair rises anticlockwise from inside the door."""
     out = []
-    rise = (FLOOR - 0.2) / STEPS
+    rise = (HATCH_Z - 0.2) / STEPS
     th = DOOR_TH + math.radians(25.0)
     z = 0.2
     pending = list(LANDINGS)
@@ -175,6 +177,12 @@ def stair_plan():
             continue
         out.append((th, th + STEP_DTH * 1.12, z, "step"))
         th += STEP_DTH
+    assert FLOOR - 0.3 - z >= 1.9, "head room under the lit room's floor"
+    rise = (FLOOR - z) / HATCH_N
+    for i in range(HATCH_N):
+        z += rise
+        out.append((th, th + HATCH_DTH * 1.12, z, "step"))
+        th += HATCH_DTH
     return out, th
 
 
@@ -256,9 +264,11 @@ def build_tower(P, Pc, rnd, plan):
             continue
         wedge(P, "timber", 0.0, R_IN + 0.1, a0, a1, FLOOR - 0.12, FLOOR, seg=1)
         wedge(Pc, "stone", 0.0, R_IN + 0.1, a0, a1, FLOOR - 0.3, FLOOR, seg=1)
-    for k in range(5):
-        a = math.radians(-20.0 + k * 40.0)
-        beam(P, "timber", (math.cos(a) * -2.6, math.sin(a) * -2.6, FLOOR - 0.3), (math.cos(a) * 2.6, math.sin(a) * 2.6, FLOOR - 0.3), 0.22, 0.26)
+    for k in range(10):                             # the joists, none across the hatch (he climbs up through it)
+        a = math.radians(-20.0 + k * 40.0 if k < 5 else 160.0 + (k - 5) * 40.0)
+        if ang_d(a, (hatch0 + hatch1) * 0.5) < (hatch1 - hatch0) * 0.5 + math.radians(6.0):
+            continue
+        beam(P, "timber", (0.0, 0.0, FLOOR - 0.3), (math.cos(a) * 2.6, math.sin(a) * 2.6, FLOOR - 0.3), 0.22, 0.26)
     # the room: a table and a chair turned to the window, a cold hearth, the lamp's bracket, the chest's alcove step
     tx, ty = 1.2, 1.0                       # the game's (1.2, -1.0) -> Blender (1.2, 1.0)
     box(P, "timber", (tx, ty, FLOOR + 0.76), (1.3, 0.75, 0.06))

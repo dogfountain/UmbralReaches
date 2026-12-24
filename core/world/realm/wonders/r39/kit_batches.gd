@@ -15,7 +15,7 @@ static func merge_seated(root: Node) -> int:
 	var by := {}                                  # host id | material id | format | shadow | range -> [template MMI, [[Mesh, Transform3D], ...], [MMIs]]
 	for n in root.get_tree().get_nodes_in_group(&"final_seat"):
 		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or not String(mmi.name).begins_with("Prop_"):
+		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or mmi.has_meta(&"live_pool") or not String(mmi.name).begins_with("Prop_"):
 			continue
 		var host := mmi.get_parent() as Node3D
 		if host == null or not host.has_meta("wonder") or not root.is_ancestor_of(host):
@@ -37,8 +37,8 @@ static func merge_seated(root: Node) -> int:
 			var o := i * 12
 			var xf := Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]), Vector3(buf[o + 2], buf[o + 6], buf[o + 10])),
 				Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
-			if xf.basis.get_scale().x < 0.001:
-				continue                                  # (a cleared slot)
+			if absf(xf.basis.get_scale().x) < 0.001:
+				continue                                  # (a cleared slot; a mirrored piece's scale reads negative: the docks' boats were lost here)
 			(by[key][1] as Array).append([mm.mesh, mmi.transform * xf])
 		(by[key][2] as Array).append(mmi)
 	var saved := 0

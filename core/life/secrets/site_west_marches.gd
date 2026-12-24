@@ -53,12 +53,12 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 	# the islet: round, in the deeper water upstream or downstream of the shrine, off the sites and the camps
 	var isle := Vector2.INF
 	var deepest := WATER - 0.05
-	for d: float in [8.0, 10.0, 12.0, 14.0, 16.0]:
+	for d: float in [12.0, 10.0, 14.0, 8.0, 16.0]:       # (a walk of some length first: at 8 m its ramp stood at 33 degrees)
 		for dz: float in [-1.0, 1.0]:
 			for dx: float in [-2.0, 0.0, 2.0]:
 				var q := s0 + Vector2(dx, dz * d)
 				var g := Kit.low(sp, q, 1.6)
-				if g < deepest and WorldLanes.site_at(q, 2.0).is_empty() and not _camp_near(q, 9.0):
+				if g < deepest - 0.05 and WorldLanes.site_at(q, 2.0).is_empty() and not _camp_near(q, 9.0):
 					deepest = g
 					isle = q
 	if isle == Vector2.INF:
@@ -89,11 +89,12 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 	k.collider(ic + Vector3(-0.9, 0.9, -0.9), Vector3(0.08, 1.8, 0.08))
 	k.box("glow", ic + Vector3(-0.9, 1.8, -0.9), Vector3(0.1, 0.2, 0.1), Basis(Vector3.UP, 0.5), false, 0.55)
 	pm.commit(node, "Aldith")
-	# the ring: set in the shrine's plinth, a post with an iron ring on a hook
-	var lv := Vector3(sc.x + 3.3, sy + 0.5, sc.z + 1.6)
-	k.box("stone", lv + Vector3.UP * 0.0, Vector3(0.5, 0.5, 0.5), Basis.IDENTITY, true, 0.8)
+	# the ring: a stone set on the shrine's paving by its edge, an iron ring on a hook, a plate on its inner face
+	var lv := Vector3(sc.x + 2.85, sy + 0.25, sc.z + 1.35)
+	k.box("stone", lv, Vector3(0.5, 0.5, 0.5), Basis.IDENTITY, true, 0.8)
+	k.box("iron", lv + Vector3(-0.26, 0.02, 0.0), Vector3(0.03, 0.22, 0.32), Basis.IDENTITY, false, 0.9)
 	k.commit(node, "WalkBody")
-	var ring := Kit.mi(node, _bx(Vector3(0.34, 0.34, 0.05)), OssKit.mat("iron"), Transform3D(Basis(Vector3.RIGHT, 0.4), lv + Vector3(0.0, 0.45, 0.0)), 50.0)
+	var ring := Kit.mi(node, _bx(Vector3(0.34, 0.34, 0.05)), OssKit.mat("iron"), Transform3D(Basis(Vector3.RIGHT, 0.4), lv + Vector3(0.0, 0.4, 0.0)), 50.0)
 	# the sunk walk: a ramp of stone from the shrine's step to the islet, under the water until raised
 	var a := Vector3(sc.x + 1.0, sy - 0.1, sc.z + (3.4 if isle.y > s0.y else -3.4))
 	var e := ic + Vector3(0, 0.05, 0) + (Vector3(a.x, 0, a.z) - Vector3(ic.x, 0, ic.z)).normalized() * 1.6
@@ -104,7 +105,7 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 	var sunk := Vector3.DOWN * (e.y - WATER + 1.2)
 	var walk := Kit.mi(node, _bx(ramp_size), OssKit.mat("stone"), Transform3D(rb, mid + sunk), 90.0)
 	var walk_body := Kit.box_body(node, mid, ramp_size, rb)
-	var lever := Kit.touch(node, lv + Vector3.UP * 0.5, "", func(_by: Node) -> void: pull(lv), 2.0)
+	var lever := Kit.touch(node, lv + Vector3.UP * 0.3, "", func(_by: Node) -> void: pull(lv), 2.0)
 	lever.name = "Ring"
 	lever.set("prompt_fn", func() -> String: return "" if State.has("open", "aldith") else "Pull the iron ring")
 	# (30 Nov: the cache had no mesh -- the prompt hung over bare flags: her box now stands there, and opens when taken)
@@ -117,15 +118,15 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 		lid.global_transform = Transform3D(r, hinge + r * Vector3(0.0, 0.03, 0.215))
 	box.name = "AldithBox"
 	State.cache(node, "aldith_walk", ic + Vector3(0.6, 0.5, 0.6), "Aldith's box", opened)
-	State.reading(node, "sc_aldith", ic + Vector3(-0.5, 0.6, 0.9))
-	State.reading(node, "sc_aldith_ring", lv + Vector3(0.6, 0.6, 0.0))
+	State.reading(node, "sc_aldith", ic + Vector3(-0.75, 1.0, -0.75))            # on the lamp-post
+	State.reading(node, "sc_aldith_ring", lv + Vector3(-0.35, 0.4, 0.0))          # on the plate
 	Kit.site(root, "secrets_aldith", Rect2(isle.x - 2.0, isle.y - 2.0, 4.0, 4.0), top)
 	var sync := func(animate: bool) -> void:
 		var open := State.has("open", "aldith")
 		if State.has("looted", "aldith_walk"):
 			opened.call(false)
 		Kit.set_body(walk_body, open)
-		ring.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.9 if open else 0.4), lv + Vector3(0.0, 0.45 if not open else 0.2, 0.0))
+		ring.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.9 if open else 0.4), lv + Vector3(0.0, 0.4 if not open else 0.27, 0.0))
 		var to := Transform3D(rb, mid if open else mid + sunk)
 		if open and animate:
 			Kit.play("grind", mid, -2.0, 0.8)
@@ -134,7 +135,7 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 			walk.global_transform = to
 	State.register({"id": "aldith_walk", "name": "Aldith's Walk", "at": ic, "r": 4.0, "node": node, "sync": sync,
 		"lever": lv, "walk": [a, e], "door": walk_body,
-		"route": {"from": Vector3(a.x, 0, a.z), "pts": [e, ic] as Array[Vector3]}, "goal": ic})
+		"route": {"from": Vector3(a.x, a.y + 0.9, a.z), "pts": [e, ic] as Array[Vector3]}, "goal": ic})
 	sync.call(false)
 
 

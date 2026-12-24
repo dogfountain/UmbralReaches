@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // Rising column of fire on an open cylinder (Ember Lance impact). UV.y runs bottom (1) → top (0).
 
 uniform vec3 color : source_color = vec3(2.6, 0.9, 0.3);
@@ -28,4 +29,5 @@ void fragment() {
 	float soft = smoothstep(0.0, 0.55, face);
 	ALBEDO *= soft;
 	ALPHA = clamp(flame * soft, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

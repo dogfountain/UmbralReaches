@@ -185,9 +185,9 @@ def timbers():
             rings.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / 6) + w * math.sin(2 * math.pi * k / 6)) * 0.12) for k in range(6)])
         for k in range(6):
             f = bm.faces.new((rings[0][k], rings[0][(k + 1) % 6], rings[1][(k + 1) % 6], rings[1][k]))
-            for l in f.loops:
+            for l, du in zip(f.loops, (0, 1, 1, 0)):
                 l[col] = (0.32, 0.26, 0.2, 1.0)
-                l[uv].uv = (k / 6.0, (l.vert.co - A).length / 2.0)
+                l[uv].uv = ((k + du) * 0.063, (l.vert.co - A).length * 0.5)     # 0.5 uv a metre both ways (sides 0.126 m)
         for ring, P_, rev in ((rings[0], A, True), (rings[1], B, False)):      # the sawn ends (1 Dec: open log ends), as fans
             c_ = bm.verts.new(P_)
             for k in range(6):
@@ -214,6 +214,12 @@ def collision():
     for (c, s) in (((cx - 1.9, cy - d / 2, 1.2), (1.5, 0.55, 2.4)), ((cx + 1.9, cy - d / 2, 1.2), (1.5, 0.55, 2.4)),
                    ((cx + w / 2, cy, 1.0), (0.55, d, 2.0)), ((cx, cy + d / 2, 1.6), (w, 0.55, 3.2)), ((cx - w / 2, cy, 1.0), (0.55, d, 2.0))):
         box(c, s)
+    fallen = timbers()                                      # the fallen beams are solid as drawn
+    me = bpy.data.meshes.new("fallen")
+    fallen.to_mesh(me)
+    fallen.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
     return bm
 
 

@@ -33,6 +33,7 @@ const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const STONE := "wardens_stone.glb"      ## tools/blender/wardens_stone.py: the door stair's step module and the rubble stones
 const HI := 4.3                      ## the hall's half width
 const WALL := 0.9
+const TURF := -0.3                   ## the levelled ground round the keep, in its own frame (y0 is 0.25 over the terrace, the stamp lays the ground 0.05 under it)
 
 var k: WK
 var mid := Vector3.ZERO
@@ -69,7 +70,7 @@ func _cands(x: float) -> Array:
 			# tower 3 against the West Wall's own tower at (-142, 104); towers 5 and 6 20 m apart at the Nave. The line keeps
 			# 20 m off the wall and 70 m between its towers)
 			loose.append(c)
-			if RealmMarch.wall_dist(c) < 20.0 or _placed_c.any(func(q: Vector2) -> bool: return q.distance_to(c) < 70.0) or WK.site_hit(Rect2(c - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), 1.0):
+			if RealmMarch.barrier_dist(c) < 20.0 or _placed_c.any(func(q: Vector2) -> bool: return q.distance_to(c) < 70.0) or WK.site_hit(Rect2(c - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), 1.0):
 				continue
 			out.append(c)
 	return out if not out.is_empty() else loose
@@ -205,10 +206,11 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		var hl := _w(-0.7, fl + 0.2, -2.2)
 		k.kit.lantern(hl, Vector3(0.26, 0.36, 0.26), rot)
 		k.lamp(hl + Vector3.UP * 0.25, Color(1.0, 0.66, 0.36), 1.1, 9.0)
-		# the two door cressets: the modelled iron cresset (props/lamp_cresset.glb, its bowl's stone top 1.02 m up) seated on the ground,
-		# its fire in the bowl, a solid of the kit's for its collider (30 Nov, the assets audit: they were 0.7 m iron cubes)
-		for cz: float in [2.6, -1.0]:
-			var cx := k.prop("lamp_cresset", _w(-HI - WALL - 1.3, 0.0, cz), a, 1.13, true)
+		# the two door cressets: the modelled iron cresset (props/lamp_cresset.glb, its bowl's stone top 1.02 m up) on the turf either side of
+		# the stair, clear of its cheeks (z -0.9 .. 2.5), its fire in the bowl, a solid of the kit's for its collider (30 Nov, the assets audit:
+		# they were 0.7 m iron cubes)
+		for cz: float in [3.05, -1.45]:
+			var cx := _stand("lamp_cresset", Vector3(-HI - WALL - 1.3, TURF, cz), a, 1.13)
 			var bowl := cx * Vector3(0.0, 1.02, 0.0)
 			k.fire(bowl, 0.55, 1.5, false)
 			k.kit.visual = false
@@ -322,14 +324,58 @@ func _ground_work(no: int) -> void:
 		var top := lo.y + (hi.y - lo.y) / float(n) * float(i + 1)
 		var c := lo + sdir * (tread * (float(i) + 0.5))
 		k.model(STONE, Transform3D(Basis(side, Vector3.UP, sdir * tread), Vector3(c.x, top, c.z)), 0.0, 0.0, Color(0.2, 0.2, 0.22), "Step")
+	if (no - 1) % KEEPS.size() == 1:
+		_fallen_crown()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6200 + no
 	for heap: Array in [[_w(-8.0, 0.4, -6.0), 3.4, 12], [_w(7.5, 0.4, 7.0), 3.0, 10]]:
 		for pc: Array in Dress.rubble_pieces(rng, heap[0], float(heap[1]), int(heap[2])):
 			var sz: Vector3 = pc[1]
+			var bas: Basis = pc[2]
 			# the Blender rock library (rock_kit.gd), not wardens_stone.glb's rubble: its hewn blocks drew as flat pale boxes at night
 			# (lavender under the moon in the merged review, 25 Nov); a library boulder at the piece's exact extents, with its hull
-			RockKit.spawn(k.host, RockKit.boulder(rng.randi(), sz, "granite"), Transform3D(pc[2] as Basis, pc[0]), true)
+			# (a piece's height is a box's, 0.3 of it under the ground: a boulder tapers below, so a small tilted one touched nothing. Its own
+			# lowest point goes a hand into the ground the piece was measured to)
+			var rock := RockKit.boulder(rng.randi(), sz, "granite")
+			var foot := INF
+			for v: Vector3 in rock.get_faces():
+				foot = minf(foot, (bas * v).y)
+			var at: Vector3 = pc[0]
+			at.y += -sz.y * 0.3 - 0.08 - (foot if foot < INF else -sz.y * 0.5)
+			RockKit.spawn(k.host, rock, Transform3D(bas, at), true)
+
+
+## The broken keep's fallen merlons, a heap at the wall's foot in the model (KEEPS[1]) that had no body: he walked through stones up to his
+## chest (24 Dec). Outlines in the keep's frame, [x, z] corners and the height they stand to.
+const CROWN_HEAP := [[[[4.5, 6.9], [5.4, 6.6], [6.9, 6.8], [7.1, 8.2], [6.9, 9.4], [5.7, 9.6], [4.9, 8.7], [4.4, 7.7]], 0.66],
+	[[[4.95, 6.0], [6.0, 5.5], [6.75, 6.5], [5.7, 7.05]], 0.72], [[[6.5, 4.7], [7.1, 4.25], [7.6, 4.85], [7.0, 5.3]], 0.4]]
+
+
+func _fallen_crown() -> void:
+	var body := StaticBody3D.new()
+	body.name = "FallenCrownSolid"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	k.host.add_child(body)
+	for h: Array in CROWN_HEAP:
+		var v := PackedVector3Array()
+		for c: Array in h[0]:
+			v.append(_w(c[0], TURF - 0.4, c[1]))
+			v.append(_w(c[0], h[1], c[1]))
+		var cs := CollisionShape3D.new()
+		cs.shape = ConvexPolygonShape3D.new()
+		(cs.shape as ConvexPolygonShape3D).points = v
+		body.add_child(cs)
+
+
+## A modelled prop (art/models/props) set at a point of the keep's own frame, `h` tall, exactly there: the ground it stands on is the
+## terrace the stamp has yet to level, so it is not seated on the land as it still lies.
+func _stand(file: String, at: Vector3, yaw: float, h: float) -> Transform3D:
+	var bx := WK.PropSolids.box_of(WK.Props.parts(file))
+	var foot := Vector3(bx.get_center().x, bx.position.y, bx.get_center().z)
+	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * (h / maxf(bx.size.y, 0.001))), _w(at.x, at.y, at.z)) * Transform3D(Basis.IDENTITY, -foot)
+	k.prop_xf(file, xf, false)
+	return xf
 
 
 func _flight(lo: Vector3, hi: Vector3, width: float, base_rel := 0.3) -> void:
@@ -351,9 +397,16 @@ func _dress(no: int) -> void:
 	Dress.banner(k, _w(e, 10.2, -1.0), ez, 2.0, 4.8, ex)
 	Dress.chain(k, _w(-HI - WALL - 0.2, 4.5, -1.2), _w(-HI - WALL - 0.2, 4.5, 2.4), 0.5)
 	# (the two rubble heaps are modelled stones now: _ground_work)
-	Dress.barrel(k, _w(-HI - WALL - 2.4, 0.3, -3.0), 0.0, 1.0)
-	Dress.crate(k, _w(-HI - WALL - 2.6, 0.3, 4.6), 0.3, 0.9)
+	_stand("barrel", Vector3(-HI - WALL - 1.5, TURF, 4.6), 0.0, 1.0)        # (by the crate: on the other side the rubble heap lay through it)
+	_stand("crate", Vector3(-HI - WALL - 2.6, TURF, 4.9), 0.3, 0.9)
 	Dress.strands(k, _w(-5.0, 12.4, e), _w(5.0, 12.4, e), 6, 4.0)
 	Dress.strands(k, _w(e, 12.4, -5.0), _w(e, 12.4, 5.0), 6, 3.5)
 	if no == 6:
-		Dress.camp(k, _w(-HI - WALL - 4.5, 0.3, 0.4), 0.0)
+		# a looters' camp in the lee of the +z wall (it lay across the foot of the door's stair, half a metre over the turf)
+		_stand(Dress.FIRE_RINGS[1], Vector3(0.0, TURF - 0.08, 7.7), 0.7, 0.32)
+		k.fire(_w(0.0, TURF + 0.15, 7.7), 0.55, 1.4)
+		_stand("crate", Vector3(2.0, TURF, 8.0), 0.3, 0.9)
+		_stand("crate", Vector3(2.0, TURF + 0.9, 8.0), 0.9, 0.7)
+		_stand("barrel", Vector3(3.0, TURF, 7.1), 0.0, 1.0)
+		_stand("barrel", Vector3(-2.4, TURF, 8.4), 0.0, 0.9)
+		_stand("camp_bedroll", Vector3(-1.6, TURF, 6.75), 0.2 + PI * 0.5, 0.23)

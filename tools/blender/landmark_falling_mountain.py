@@ -301,6 +301,18 @@ def glow_material():
     b.inputs["Roughness"].default_value = 0.7
 
 
+# the way on from the dry bank east of the pool to the first tread (its foot stands in the pool's bowl, 2 m over the bed): rough steps of
+# rock along the terrace's foot, (lo, hi) each
+BANK_STONES = [((8.8, -2.4, -8.0), (11.1, BANK_Y, -3.9)), ((11.1, -2.4, -5.6), (13.5, 0.62, -3.9)), ((13.5, -2.2, -5.5), (15.9, 0.42, -3.8)),
+               ((15.9, -1.8, -5.6), (18.6, 0.24, -3.7))]
+
+
+def ways():
+    """The rock taken off the treads and out of the passage to the cave, in the exported file (landmark_ways.py)."""
+    import landmark_ways
+    landmark_ways.falling_mountain(os.path.join(OUT, "falling_mountain.glb"), flights(), slot(), HALF_W, IN, CAVE, SLOT_X, BANK_STONES)
+
+
 def build():
     R.reset()
     glow_material()
@@ -313,7 +325,7 @@ def build():
     # behind the curtains), the high's fine relief baked to the cliff's own atlas over a 22k low (reduce_lib.KEEP); the game draws it
     # with rock_baked.gdshader in the library's mossy granite (RockKit.atlas_material), the stone of the outcrops round it
     skin = HR.hero_mass("Cliff", blocks, voxel=0.6, cuts=cuts, disp=1.0, freq=0.075, seed=41, keep=keep + M.keeps, calm=calm,
-                        strata=3.2, strata_amp=0.6, joints=0.45)
+                        strata=3.2, strata_amp=0.6, joints=0.45, reskin=0.45)
     low, far = HR.finish_hero(skin, "Cliff", "rock", 22000, 2048, os.path.join(OUT, "falling_mountain_rock"), far_tris=1600, seed=42,
                               calm=calm)
     HR.far_colour(far, base=(0.27, 0.29, 0.31), thread=((0.0, LIP_Y, -24.0), (0.0, 0.0, -12.2)), thread_r=4.0)
@@ -325,10 +337,14 @@ def build():
     col = M.col_finish("falling_mountain")
     os.makedirs(OUT, exist_ok=True)
     R.export_clean(rock_objs + mas + [col], os.path.join(OUT, "falling_mountain.glb"), "falling_mountain")
+    ways()
     R.export([far], os.path.join(OUT, "falling_mountain_far.glb"), "falling_mountain_far")
     print("FALLING_MOUNTAIN shelf %.1f (front z %.1f), cave floor %.1f %s, flights %s, slot %s" % (
         SHELF_Y, SHELF_Z, CAVE[1], CAVE, [(tuple(round(v, 1) for v in f[0]), tuple(round(v, 1) for v in f[1]), round(f[2], 2), round(f[3], 2))
                                          for f in flights()], slot()))
 
 
-build()
+if "--ways" in args:
+    ways()
+else:
+    build()

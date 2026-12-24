@@ -5,6 +5,7 @@ extends RefCounted
 ## (reach_towns*.gd). `reserve(root)` before the terrain stamp and the flora, `build(holder)` after. `--no-west-reach` skips it.
 
 const Greyfell := preload("res://core/world/realm/west_reach_greyfell.gd")
+const K := preload("res://core/world/realm/west_reach_kit.gd")
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
@@ -12,8 +13,10 @@ const CAPS := "vista_caps.glb"
 const RING_C := Vector2(-495.0, -28.5)            ## the ring of giant caps (the Lanternwood's slot)
 const BARROW := "vista_barrow.glb"
 const BARROW_C := Vector2(-517.5, 211.5)          ## the King's Barrow (its slot); it lies along the ridge, its door to the south
+const BARROW_COURT := Vector2(-517.5, 236.0)      ## the ground before its door, between and past the horns
 const ROW_C := Vector2(-450.0, 175.5)             ## the stone row's middle; it runs north-south along the ridge
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const MILE := "vista_milestone.glb"
 const MILE_C := Vector2(-525.0, 49.5)             ## the Last Milestone (its slot), by the road's end
@@ -38,7 +41,10 @@ static func reserve(root: Node) -> void:
 	Greyfell.reserve(space)
 	Flora.tree_clear.append([RING_C, 20.0])
 	Flora.tree_clear.append([BARROW_C, 24.0])
-	WorldLanes.register_terrace("poi_kings_barrow", BARROW_C + Vector2(0.0, 3.0), 18.5, RealmLayout.ground(space, BARROW_C.x, BARROW_C.y))
+	Flora.tree_clear.append([BARROW_COURT, 12.0])
+	var by := RealmLayout.ground(space, BARROW_C.x, BARROW_C.y)
+	WorldLanes.register_terrace("poi_kings_barrow", BARROW_C + Vector2(0.0, 3.0), 18.5, by)
+	WorldLanes.register_terrace("poi_kings_barrow_court", BARROW_COURT, 9.0, by)      # (the round above ends at the door: the hill came down over half of it)
 	Flora.tree_clear.append([ROW_C, 26.0])
 	Flora.tree_clear.append([MILE_C + Vector2(0.0, -4.0), 14.0])
 	var mg := RealmLayout.ground(space, MILE_C.x, MILE_C.y)
@@ -143,6 +149,10 @@ static func _caps(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 				host.add_child(e)
 				e.global_position = Vector3(q.x, y + 6.0, q.y)
 				e.visibility_range_end = 45.0
+	# a box at the foot of the first giant, towards the clearing
+	var a0 := deg_to_rad(float(GIANTS[0][0]))
+	var box := RING_C + Vector2(cos(a0), sin(a0)) * 6.0
+	K.chest(host, "caps_ring", Vector3(box.x, RealmLayout.ground(space, box.x, box.y), box.y), atan2(-cos(a0), -sin(a0)))
 	P._perch(host, Vector3(pieces[0][0].x, RealmLayout.ground(space, pieces[0][0].x, pieces[0][0].y) + 14.5, pieces[0][0].y), Vector3(1, 0, 0), 14.0)
 
 
@@ -185,6 +195,8 @@ static func _barrow(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		else:
 			b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.FORWARD, rng.randf_range(-0.1, 0.1))
 		RockKit.spawn(row, mesh, Transform3D(b, Vector3(x, y - (0.0 if fallen else 0.3), z)))
+		if fallen:                  # what lay under it, at its foot
+			K.chest(row, "row_cist", Vector3(x - 1.8, RealmLayout.ground(space, x - 1.8, z), z), -PI * 0.5)
 
 
 static func _poi(holder: Node3D, id: String, title: String, line: String, region: String, centre: Vector3, r: float) -> Node3D:
@@ -215,6 +227,9 @@ static func _milestone(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void
 		var mi := n as MeshInstance3D
 		if String(mi.name).contains("__hewn"):
 			mi.material_override = _mat("stone")
+	# the toll, in the house's back corner, clear of the fallen beam
+	var toll := MILE_C + Vector2(1.8, -8.9)
+	K.chest(host, "milestone_toll", Vector3(toll.x, RealmLayout.ground(space, toll.x, toll.y), toll.y), 0.0)
 
 
 ## The heron stones: seven tall slabs standing in the mere in a ring, one fallen into the water (the herons stand on them).
@@ -234,3 +249,8 @@ static func _herons(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		else:
 			b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1))
 		RockKit.spawn(host, mesh, Transform3D(b, Vector3(q.x, y - 0.4, q.y)))
+	# the fishers' cache on a flat stone in the middle, its top a hand over the mere
+	var top := maxf(RealmLand.water_y_at(HERON_C.x, HERON_C.y), RealmLayout.ground(space, HERON_C.x, HERON_C.y)) + 0.2
+	var flat := RockKit.slab(4848, Vector3(1.9, 1.0, 1.5), "mossy", 0.02)
+	RockKit.spawn(host, flat, Transform3D(Basis.IDENTITY, Vector3(HERON_C.x, top - flat.get_aabb().end.y, HERON_C.y)))
+	K.chest(host, "heron_cache", Vector3(HERON_C.x, top - 0.05, HERON_C.y), 0.0)

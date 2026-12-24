@@ -22,6 +22,7 @@ extends Node3D
 ## chapels' Tallies, the deep when it opens); nothing brighter than the candles.
 
 const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")   ## the hall's bell mesh and bronze (moved there: the lint's line ceiling)
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -266,6 +267,10 @@ func _stair(k: OssKit) -> void:
 			k.box("glow", Vector3(SX1 - 0.5, bot + 2.15, bz), Vector3(0.2, 0.28, 0.2), Basis.IDENTITY, false, 0.6)
 	# the top landing (lane A only, at the pit's floor)
 	k.block("floor", Vector3(LANE_A.x, TOP_Y - 0.6, ZS_OUT), Vector3(LANE_A.y, TOP_Y, ZS))
+	# straight ahead of the door the landing ended in the open: 9 m down to the second flight's foot. The spine wall is carried past it,
+	# as high as the pit's parapet
+	k.block("stone", Vector3(LANE_A.y, TOP_Y - 0.6, ZS), Vector3(LANE_B.x, TOP_Y + 1.3, ZS_OUT), true, 0.86)
+	k.block("stone", Vector3(LANE_A.y - 0.06, TOP_Y + 1.3, ZS), Vector3(LANE_B.x + 0.06, TOP_Y + 1.42, ZS_OUT), false, 0.95)
 	k.candle_cluster(Vector3(LANE_A.x + 0.5, TOP_Y, ZS_OUT - 0.5), 6, 0.3, _rng)
 	# under the last lane-A flight: solid (no cranny under the stair at the foot)
 	k.block("stone", Vector3(LANE_A.x, FLOOR_Y - 0.6, ZN), Vector3(LANE_A.y, _flight_y(7) - 0.5, ZS), true, 0.8)
@@ -280,7 +285,7 @@ func _stair(k: OssKit) -> void:
 	# east wall: the raid door at the foot, the slit at the fifth landing
 	_shaft_wall(k, SX1, wx1, [[DOOR_Z, FLOOR_Y, 2.4, 2.9], [GLIMPSE_Z, _flight_y(5) + 0.85, 1.3, 1.1]])
 	k.block("dark", Vector3(wx0, ROOF_Y, ZN_OUT - SHAFT_T), Vector3(wx1, ROOF_Y + 0.5, ZS_OUT + SHAFT_T), true, 0.7)
-	k.block("floor", Vector3(SX0, FLOOR_Y - 0.6, ZS_OUT), Vector3(SX1, FLOOR_Y, ZN_OUT), true)
+	k.block("floor", Vector3(SX0, FLOOR_Y - 0.6, ZS_OUT), Vector3(SX1, FLOOR_Y - 0.008, ZN_OUT), true)      # (24 Dec, flicker: 8 mm under the last landing laid on it)
 	# the slit's bone grille
 	for j in 4:
 		k.box("iron", Vector3(SX1 + SHAFT_T * 0.5, _flight_y(5) + 1.4, GLIMPSE_Z - 0.45 + 0.3 * float(j)), Vector3(0.06, 1.4, 0.06))
@@ -357,7 +362,7 @@ func _floor_and_deep(k: OssKit) -> void:
 		var a1 := TAU * float(i + 1) / float(n)
 		var p0 := C + Vector3(cos(a0), 0, sin(a0)) * INNER_R
 		var p1 := C + Vector3(cos(a1), 0, sin(a1)) * INNER_R
-		k.quad("floor", C, p0, p1, C, Vector3.UP)
+		k.flag_bed_quad(C, p0, p1, C)
 		# the inner disc's drum, bare stone down to the deep (seen when the sectors fall)
 		var out := (Vector3(cos(a0), 0, sin(a0)) + Vector3(cos(a1), 0, sin(a1))).normalized()
 		k.quad("stone", p0, p1, p1 + Vector3.DOWN * (FLOOR_Y - DEEP_Y), p0 + Vector3.DOWN * (FLOOR_Y - DEEP_Y), out, true, 0.75)
@@ -368,7 +373,7 @@ func _floor_and_deep(k: OssKit) -> void:
 		var d1 := p1 + Vector3.UP * (DEEP_Y - FLOOR_Y)
 		k.quad("dark", d0, q0, q1, d1, Vector3.UP, true, 0.9)
 		k.quad("stone", q0, q1, q1 + Vector3.UP * (FLOOR_Y - DEEP_Y), q0 + Vector3.UP * (FLOOR_Y - DEEP_Y), -out, true, 0.7)
-	Bays.flag_annulus(k, C, 0.0, INNER_R - 1.0)
+	k.pave(Bays.module("FloorFlag"), C, 0.0, INNER_R)
 	for i in 24:                                 # the band course on the drum: where the floor broke away
 		var a := TAU * float(i) / 24.0
 		var p := C + Vector3(cos(a), 0, sin(a)) * (INNER_R + 0.12) + Vector3.DOWN * 1.15
@@ -381,16 +386,18 @@ func _floor_and_deep(k: OssKit) -> void:
 
 
 func _heap(k: OssKit, at: Vector3, r: float, per_m := 60) -> void:
-	for i in int(r * float(per_m)):
-		var a := _rng.randf() * TAU
-		var d := sqrt(_rng.randf()) * r
-		var hgt := (1.0 - d / r) * r * 0.55
-		var p := at + Vector3(cos(a) * d, hgt * _rng.randf_range(0.4, 1.0) + 0.03, sin(a) * d)
+	for i in int(r * float(per_m)):             # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 3:
+			_rng.randf()
 		if _rng.randf() < 0.25:
-			(k.skulls[_rng.randi() % 2] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.9, 1.1)), p))
+			for j in 3:
+				_rng.randf()
 		else:
-			var kind := 0 if _rng.randf() < 0.45 else (1 if _rng.randf() < 0.65 else 2)
-			(k.bones[kind] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.5, 0.5)), p))
+			if _rng.randf() >= 0.45:
+				_rng.randf()
+			for j in 2:
+				_rng.randf()
+	BoneHeap.lay(k, at, r, minf(r * 0.3, 0.32), int(r * float(per_m) * 1.1), 0.3)
 
 
 ## Angular openings through the galleries and the wall: [centre deg, width m].
@@ -774,7 +781,7 @@ func _chapels(k: OssKit) -> void:
 			var cnt := int(w / 0.24)
 			for j in cnt:
 				var q := ew - radial * ((r1 - APSE_END) * 0.5 + 0.06) + side * (-w * 0.5 + 0.12 + 0.24 * float(j)) + Vector3.UP * (0.12 + 0.23 * float(row))
-				(k.skulls[(j + row) % 2] as Array).append(Transform3D(Basis(Vector3.UP, atan2(-radial.x, -radial.z) + srng.randf_range(-0.12, 0.12)), q))
+				(k.skulls[(j + row) % 2] as Array).append(Transform3D(Basis(Vector3.UP, OssKit.facing(-radial) + srng.randf_range(-0.12, 0.12)), q))
 
 
 # --- the mound ------------------------------------------------------------------------------------
@@ -849,7 +856,7 @@ func _sector(k: OssKit, i: int) -> void:
 		for q in radii.size() - 1:
 			var r0: float = radii[q]
 			var r1: float = radii[q + 1]
-			k.quad("floor", C + d0 * r0, C + d1 * r0, C + d1 * r1, C + d0 * r1, Vector3.UP, true, 0.96 + 0.04 * float((j + q) % 2))
+			k.flag_bed_quad(C + d0 * r0, C + d1 * r0, C + d1 * r1, C + d0 * r1)
 			k.quad("stone", C + d0 * r0 + Vector3.DOWN * th, C + d0 * r1 + Vector3.DOWN * th, C + d1 * r1 + Vector3.DOWN * th, C + d1 * r0 + Vector3.DOWN * th, Vector3.DOWN, false, 0.6)
 		# rim faces, inner and outer (seen when it falls)
 		var o := (d0 + d1).normalized()
@@ -861,7 +868,7 @@ func _sector(k: OssKit, i: int) -> void:
 		k.quad("stone", C + d * INNER_R, C + d * FLOOR_R, C + d * FLOOR_R + Vector3.DOWN * th, C + d * INNER_R + Vector3.DOWN * th, nrm, false, 0.7)
 		# the seam between sectors: a dark joint the eye can follow (where it will break)
 		k.box("dark", C + d * ((INNER_R + FLOOR_R) * 0.5) + Vector3.UP * 0.006, Vector3(FLOOR_R - INNER_R, 0.012, 0.09), Basis(Vector3.UP, -e), false, 0.6)
-	Bays.flag_annulus(k, C, INNER_R + 1.0, FLOOR_R - 1.0, a0, a1)
+	k.pave(Bays.module("FloorFlag"), C, INNER_R, FLOOR_R, a0, a1)
 	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count): on the falling stone (30 Nov: were on the safe disc)
 	var am := (a0 + a1) * 0.5
 	for g in 3:

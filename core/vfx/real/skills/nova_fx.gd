@@ -16,6 +16,7 @@ static func _wall(feet: Vector3, from: float, to: float, life: float, tall: floa
 		"erode": Vector2(0.08, 0.5), "taper": 0.4, "fade": Vector3(0.12, 0.45, 0.0), "tin": 0.0, "tout": 0.5, "distort": 0.05, "edge": 0.2, "fresnel": 0.0, "grow": 2.2,
 		"depth": 0.9, "soft": 0.4, "energy": 0.8}   # (soft: where it crosses a step it thins into it, not a hard cut; depth: tinted, not white)
 	q.merge(o, true)
+	q["normal"] = RealFx.slope(feet, maxf(from, to))              # (it stands on the hill, not on a level plane through it)
 	return RealFx.pillar(feet, &"umbral", &"fire", 0.9, 1.0, 1.0, life, q)
 
 

@@ -18,6 +18,7 @@ const BIG := 6.0
 const GOLD := Color(1.9, 1.35, 0.55)
 
 var _budget := 8.0
+var _filled := 0                          ## the physics tick `_budget` was last filled at
 var _last_school := {}                    ## enemy instance id -> school of the last blow that hurt it (kill colour)
 
 
@@ -27,8 +28,16 @@ func _ready() -> void:
 	Events.player_hurt.connect(_on_hurt)
 
 
-func _process(delta: float) -> void:
-	_budget = minf(8.0, _budget + delta * 8.0)
+## `n` of the eight extra effects a second, if they are there to take (filled by the ticks since the last: nothing
+## ticks between blows).
+func _spend(n: float) -> bool:
+	var now := Engine.get_physics_frames()
+	_budget = minf(8.0, _budget + 8.0 * float(now - _filled) / Engine.physics_ticks_per_second)
+	_filled = now
+	if _budget < n:
+		return false
+	_budget -= n
+	return true
 
 
 static func school_colour(school: StringName) -> Color:
@@ -48,9 +57,8 @@ func _on_damage(target: Node, amount: float, crit: bool, school: StringName, at:
 	_last_school[target.get_instance_id()] = school
 	if _last_school.size() > 64:
 		_last_school.clear()
-	if amount <= 0.0 or not (crit or amount >= BIG) or _budget < 1.0:
+	if amount <= 0.0 or not (crit or amount >= BIG) or not _spend(1.0):
 		return
-	_budget -= 1.0
 	var col := school_colour(school)
 	var foot := at
 	if target is Node3D:
@@ -64,12 +72,11 @@ func _on_damage(target: Node, amount: float, crit: bool, school: StringName, at:
 ## A blow that lands on the wanderer: a ring of the hurt's red on the ground under him (sized by the blow) and sparks thrown away from the
 ## attacker, so the hit reads in the dark from the side of the screen it came from (the grade's own flash is capped, grade.gdshader).
 func _on_hurt(amount: float, from_pos: Vector3) -> void:
-	if not Reg.enabled or _budget < 1.0:
+	if not Reg.enabled:
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
-	if p == null:
+	if p == null or not _spend(1.0):
 		return
-	_budget -= 1.0
 	var c := Access.telegraph(Color(2.2, 0.45, 0.4))            # a danger colour: the colour-blind palette moves it
 	var at := p.global_position
 	Vfx.ring(at, 1.2 + clampf(amount / 40.0, 0.0, 1.4), c, 0.35, 0.09)
@@ -82,9 +89,8 @@ func _on_hurt(amount: float, from_pos: Vector3) -> void:
 
 
 func _on_killed(enemy: Node) -> void:
-	if not Reg.enabled or enemy == null or not (enemy is Node3D) or _budget < 2.0:
+	if not Reg.enabled or enemy == null or not (enemy is Node3D) or not _spend(2.0):
 		return
-	_budget -= 2.0
 	var p := (enemy as Node3D).global_position
 	var school: StringName = _last_school.get(enemy.get_instance_id(), &"")
 	_last_school.erase(enemy.get_instance_id())

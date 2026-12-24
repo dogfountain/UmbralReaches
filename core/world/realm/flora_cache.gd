@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## An entry is trusted when
 ##   - its fingerprint matches: SHA-256 over the registered keep-outs (sites, ways, portals,
-##     arenas, tree_clear), the command-line flags, and the GenCache salts of every generator the
+##     arenas, tree_clear, the foes' camps), the command-line flags, and the GenCache salts of every generator the
 ##     placement reads (editing one rebuilds it);
 ##   - a sparse re-sample of the ground matches the stored one (one ray in nine, ~70 ms): a hill,
 ##     rock or building that moved since shows here.
@@ -29,7 +29,7 @@ const READS := [
 	"res://core/world/realm/scale_pilot.gd", "res://core/world/realm/rift/scorch.gd", "res://core/world/realm/flora_layers.gd", "res://core/world/realm/flora_palette.gd", "res://core/world/realm/ground_detail.gd",
 	"res://core/world/realm/realm_wayside.gd", "res://core/world/realm/flora/flora_assets.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/wayside_kit.gd", "res://core/life/village/village_reach_towns.gd",
 	# (9 Dec) read by the placement and missing from the key: a fix to a tree's seat left the cached trees standing
-	"res://core/world/footing.gd", "res://core/world/realm/ground_seat.gd", "res://core/world/far_detail.gd", "res://core/life/secrets/site_fen.gd", "res://art/models/flora/footprints.json",
+	"res://core/world/footing.gd", "res://core/world/realm/ground_seat.gd", "res://core/world/realm/tree_body.gd", "res://core/world/realm/realm_march.gd", "res://core/world/far_detail.gd", "res://core/life/secrets/site_fen.gd", "res://art/models/flora/footprints.json",
 ]
 
 
@@ -43,7 +43,7 @@ static func fingerprint(root: Node) -> String:
 		if a.begins_with("--no-") and a != "--no-title":
 			flags.append(a)                         # (the A/B switches; the rest, and --no-title, are a harness's own)
 	var parts: Array = [GenCache.salt(SELF), flags, WorldLanes.sites, WorldLanes.portals, WorldLanes.extra_lanes,
-		Zones.lanes(), arenas, RealmLayout.PATHS, RealmLayout.REGIONS, RealmLayout.BOUNDS, RealmLayout.OLD_BOUNDS]
+		Zones.lanes(), arenas, RealmLayout.PATHS, RealmLayout.REGIONS, RealmLayout.BOUNDS, RealmLayout.OLD_BOUNDS, EnemySpawner.REALM_CAMPS]
 	for p: String in READS:
 		parts.append(GenCache.salt(p))
 	for p: String in FloraAssets.files():

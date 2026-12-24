@@ -18,21 +18,22 @@ const B_SHIN_L := 14
 const Fidgets := preload("res://core/life/village/villager_fidgets.gd")
 
 
-static func stand(v: Variant, k: float, free_r: bool, free_l: bool, breath: float) -> float:
+## `w` 0 .. 1: how much of it shows (a walker who has just stopped comes into it).
+static func stand(v: Variant, k: float, free_r: bool, free_l: bool, breath: float, w := 1.0) -> float:
 	var r: Variant = v.rig
 	var t: float = v._t
 	var ph := float(hash(v.id) % 628) * 0.01
-	var ws := sin(t * 0.45 + ph)                                  # the weight: -1 on the left foot, +1 on the right
-	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.FORWARD, 0.1 * ws) * Quaternion(Vector3.RIGHT, 0.06 * sin(t * 0.37 + ph * 1.3)))
+	var ws := sin(t * 0.45 + ph) * w                              # the weight: -1 on the left foot, +1 on the right
+	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.FORWARD, 0.1 * ws) * Quaternion(Vector3.RIGHT, 0.06 * w * sin(t * 0.37 + ph * 1.3)))
 	v._shift_x = -0.035 * k * ws                                 # the hips go over the standing foot
 	var head := 0.0
 	if not v.speaking and v.attend == null:
-		r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.UP, 0.14 * sin(t * 0.23 + ph * 1.7)) * Quaternion(Vector3.BACK, -0.05 * ws))
+		r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.UP, 0.14 * w * sin(t * 0.23 + ph * 1.7)) * Quaternion(Vector3.BACK, -0.05 * ws))
 		var period := 8.0 + float(absi(hash(v.id)) % 5)
 		var tt: float = t + ph * 3.0
 		var slot := int(floor(tt / period))
 		var u := fposmod(tt, period) / period
-		var env := smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.24, 0.32, u))
+		var env := smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.24, 0.32, u)) * w
 		var kind := absi(slot + hash(v.id)) % 15      # (four of the old, six of villager_fidgets.gd)
 		var hands_free := free_r and free_l
 		if kind == 1 and not hands_free:
@@ -50,9 +51,10 @@ static func stand(v: Variant, k: float, free_r: bool, free_l: bool, breath: floa
 				if free_l and env > 0.003:
 					r.arm_to("l", Fidgets.at(r, Vector3(-0.22, 0.86, -0.02).lerp(Vector3(-0.14, 1.85, 0.0), env), k), Vector3(-0.9, 0.2, 0.4), null)
 			1:   # hands rubbed together at the belly against the cold
-				var rub := 0.05 * sin(t * 11.0)
-				r.arm_to("r", Fidgets.at(r, Vector3(0.03 + rub, 0.98 - 0.04 * env, -0.28 * env + -0.1 * (1.0 - env)), k), Vector3(0.9, -0.6, 0.2), null)
-				r.arm_to("l", Fidgets.at(r, Vector3(-0.03 - rub, 0.98 - 0.04 * env, -0.28 * env + -0.1 * (1.0 - env)), k), Vector3(-0.9, -0.6, 0.2), null)
+				if env > 0.003:      # (from the hanging hand and back to it, as the others: held at the belly the whole slot, they stood in it)
+					var rub := 0.05 * sin(t * 11.0)
+					r.arm_to("r", Fidgets.at(r, Vector3(0.22, 0.86, -0.02).lerp(Vector3(0.03 + rub, 0.94, -0.28), env), k), Vector3(0.9, -0.6, 0.2), null)
+					r.arm_to("l", Fidgets.at(r, Vector3(-0.22, 0.86, -0.02).lerp(Vector3(-0.03 - rub, 0.94, -0.28), env), k), Vector3(-0.9, -0.6, 0.2), null)
 				head = 0.2 * env
 				r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.RIGHT, -0.1 * env))
 			2:   # a hand to the strap over the opposite shoulder, and a settling of the shoulders
@@ -77,7 +79,7 @@ static func stand(v: Variant, k: float, free_r: bool, free_l: bool, breath: floa
 	r.q(B_SHIN_R, (r.get_q(B_SHIN_R) as Quaternion) * Quaternion(Vector3.RIGHT, -2.0 * rest_r))
 	r.q(B_THIGH_L, (r.get_q(B_THIGH_L) as Quaternion) * Quaternion(Vector3.RIGHT, rest_l))
 	r.q(B_SHIN_L, (r.get_q(B_SHIN_L) as Quaternion) * Quaternion(Vector3.RIGHT, -2.0 * rest_l))
-	Fidgets.wave(v, k, free_r, free_l)
+	Fidgets.wave(v, k, free_r, free_l, w)
 	return head
 
 

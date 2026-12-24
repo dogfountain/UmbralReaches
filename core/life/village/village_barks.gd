@@ -61,6 +61,9 @@ func _tick() -> void:
 		return
 	if not _quiet(_ui()):
 		return
+	var td := TextDirector.of(self)
+	if td != null and td.in_combat():
+		return                                   # a fight is on: nothing is chosen, so no line or scene is spent unheard
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if pl == null:
 		return

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, ambient_light_disabled, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+#include "res://core/weather/wx_haze.gdshaderinc"
 // The staff orb's starburst. world/flare.gdshader's star and halo, but:
 //  - no depth texture (sampling it made the renderer copy the depth buffer every frame: ~0.3 ms
 //    at 4x pixels); the billboard is pulled toward the camera instead so the claws don't slice it
@@ -45,4 +46,5 @@ void fragment() {
 	vec3 oc = mix(idle_color, cast_color, flare_boost);
 	ALBEDO = oc / max(max(oc.r, oc.g), max(oc.b, 1e-3));
 	ALPHA = clamp(a, 0.0, 1.0);
+	ALPHA *= wx_through(VERTEX, INV_VIEW_MATRIX);        // (its own share of a storm's haze: wx_haze.gdshaderinc)
 }

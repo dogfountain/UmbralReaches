@@ -21,7 +21,8 @@ extends RefCounted
 ##                 west BEHIND the upper fall's foot in a grotto (z -20.2 .. -22.4, LEDGE_BACK); a flight west along the upper wall to a
 ##                 west terrace (-18, 28.8); a stair cut north into the rock to y 33; a passage east into the cave
 ##   the lookout cave  floor y 33, x -16 .. -7, z -31.5 .. -22 (its mouth on the face beside the upper fall, a low sill), height 4 m
-##   the hermit's camp  the pool's WEST bank around (-16.5, 1.0, 4): a flat of 6 x 6 m, a stone ring for the fire (centre (-16.5, 1, 4))
+##   the hermit's camp  the pool's EAST bank around (16.6, 1.0, 14.7), 8 m of land between 1.0 and 1.4 (the west bank it was drawn for
+##                 falls 7 m in 3: half the camp was in the hill, half hung over the pool), its open side to the fall
 ##   collision      every walkable surface: `falling_mountain-colonly` (path, ledge, cave floor and walls; the cliff face may be coarse)
 ##   the far mesh   falling_mountain_far.glb: the cliff, shoulders and peak as ~1,600 triangles, vertex colour only (grey rock, a pale
 ##                 thread down the fall), flat in the file (meshes at the root), origin the same
@@ -39,9 +40,10 @@ const ROCK_ATLAS := "res://art/models/landmarks/falling_mountain_rock"      ## t
 const CAVE_SHRINE := Vector3(-13.0, 33.6, -30.3)   ## at the cave's back wall (the model: tools/blender/landmark_falling_mountain.py CAVE)
 const CAVE_CHEST := Vector3(-9.2, 33.0, -30.2)
 const CAVE_CANDLE := Vector3(-11.2, 34.6, -29.6)
-const CAMP := Vector3(-16.5, 1.0, 4.0)
+const CAMP := Vector3(16.6, 1.0, 14.7)
+const CAMP_R := 3.4                               ## the camp model's reach round its fire
 const EAT_STONE := Vector3(2.2, 0.47, 1.5)         ## the top of hermit_camp.glb's eating stone (tools/blender/landmark_hermit_camp.py)
-const STONE := Vector3(11.5, 1.4, 8.0)
+const STONE := Vector3(17.2, 1.1, 6.2)            ## on the dry bank (the pool's water stands 14 m out here)
 const LEDGE_BACK := Vector3(0.0, 23.4, -20.6)     ## on the path behind the curtain (the path's secret, a find of its own)
 
 
@@ -93,9 +95,12 @@ func _cave(k: WK, xf: Transform3D) -> void:
 func _camp(k: WK, xf: Transform3D) -> void:
 	var host := k.host
 	var cw := xf * CAMP
-	cw.y = maxf(WK.h(cw.x, cw.z), LandmarkSites.POOL_Y + 0.4)
+	var lo := WK.h(cw.x, cw.z)
+	for i in 8:                                       # it is one level model: on the lowest ground under it, so no foot hangs
+		lo = minf(lo, WK.h(cw.x + cos(TAU * float(i) / 8.0) * CAMP_R, cw.z + sin(TAU * float(i) / 8.0) * CAMP_R))
+	cw.y = lo
 	k.fire(cw, 1.0, 2.0, true, false)
-	var cb := Basis(Vector3.UP, xf.basis.get_euler().y + 0.6)
+	var cb := Basis(Vector3.UP, atan2(LandmarkSites.POOL_C.x - cw.x, LandmarkSites.POOL_C.y - cw.z))      # its open side (+z) to the pool
 	LM.place(host, "hermit_camp", Transform3D(cb, cw), 120.0)
 	# the hermit's page lies on the camp's eating stone (hermit_camp.glb: its top at local (2.2, 0.46, 1.5)), a pebble on it: a modelled
 	# letter, its inscription there (30 Nov, the world audit MAP-11: the page was read 0.55 m over bare ground, on a model never built)
@@ -105,7 +110,7 @@ func _camp(k: WK, xf: Transform3D) -> void:
 	# the birth stone on the east bank: a standing waystone (lore_waystone.glb, 1.84 m), the words on its face (it was a glint 0.9 m over
 	# the grass, nothing under it)
 	var sw := xf * STONE
-	sw.y = maxf(WK.h(sw.x, sw.z), LandmarkSites.POOL_Y + 0.3)
+	sw.y = WK.h(sw.x, sw.z)
 	# its front (local -z = (-sin yaw, -cos yaw)) toward the pool: yaw = atan2(-d.x, -d.z) for d the way to the pool
 	var face := atan2(sw.x - LandmarkSites.POOL_C.x, sw.z - LandmarkSites.POOL_C.y)
 	k.prop("lore_waystone", sw, face, 1.84, true)

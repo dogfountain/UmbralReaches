@@ -34,7 +34,9 @@ extends RefCounted
 const Chains := preload("res://core/story/quest_chains.gd")
 const Days := preload("res://core/story/days.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
+const Acts := preload("res://core/story/acts.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
+const GearStats := preload("res://core/items/gear_stats.gd")
 const LevelDB := preload("res://core/life/progression/level.gd")
 const ASH := "grave_ash"
 
@@ -58,6 +60,13 @@ static func st() -> Dictionary:
 static func q(id: String) -> Dictionary:
 	var qs: Dictionary = st().quests
 	return qs.get(id, {}) if qs.get(id) is Dictionary else {}
+
+
+## A save whose task stands past its last step (the task lost one since) is put back on the last: it could never be handed in.
+static func mend() -> void:
+	for id: String in (st().quests as Dictionary):
+		if Chains.QUESTS.has(id) and active(id):
+			q(id)["s"] = mini(step(id), (Chains.QUESTS[id].steps as Array).size() - 1)
 
 
 static func started(id: String) -> bool:
@@ -118,6 +127,7 @@ static func start(id: String) -> bool:
 		d["v"] = shape                         # (30 Nov) begun on this shape: core/story/quest_migrate.gd leaves it alone
 	if c > 0:
 		d["c"] = c
+		d["day"] = String(q(id).get("day", ""))    # the day it was last handed in: a daily set aside goes back to it (drop)
 	(st().quests as Dictionary)[id] = d
 	_touch(d)
 	d["b"] = d.t                               # begun: the tracker's "newest task" (the touch tick moves with every count)
@@ -261,12 +271,23 @@ const ATTUNE_TOAST := {
 }
 
 
+## Can an open task be set aside? Not a bell that has been answered: the answer is the task (the peal and the door count it),
+## and there is only the telling left.
+static func can_drop(id: String) -> bool:
+	return active(id) and not (id in Chains.BELLS and pick(id) != "")
+
+
 ## Set an unfinished task aside: forgotten as if never begun (the giver can offer it again). A
-## finished task is never dropped.
+## finished task is never dropped. A daily goes back to the day it was last handed in, with its count: forgotten whole, the
+## next one paid as the first did.
 static func drop(id: String) -> void:
-	if not active(id):
+	if not can_drop(id):
 		return
-	(st().quests as Dictionary).erase(id)
+	var c := int(q(id).get("c", 0))
+	if c > 0:
+		(st().quests as Dictionary)[id] = {"s": (Chains.QUESTS[id].steps as Array).size(), "d": true, "p": "", "f": {}, "n": 0, "c": c, "day": String(q(id).get("day", ""))}
+	else:
+		(st().quests as Dictionary).erase(id)
 	_toast("Set aside: %s." % String(Chains.QUESTS[id].name))
 	_changed(id)
 
@@ -280,13 +301,15 @@ static func choose(id: String, val: String) -> void:
 	_changed(id)
 
 
-## A found thing for a gather step (name slates, clues). Returns the count found.
+## A found thing (a gather step's slate, a clue). Returns how many of the step's own things are found now: the clues of the
+## steps before it are kept in the same table.
 static func find(id: String, key: String) -> int:
 	var f := found(id)
 	f[key] = true
+	var n := Chains.gather_keys(id, step(id)).filter(func(k: String) -> bool: return f.has(k)).size()
 	_touch(q(id))
 	_changed(id)
-	return f.size()
+	return n
 
 
 # --- r33: offered tasks, the turn-in, dailies, counts, the tracker --------------------------------
@@ -340,6 +363,10 @@ static func turn_in(id: String, choice := -1) -> bool:
 	return true
 
 
+## The plainest gear a task offers, by the stage its country opens at (Acts.ZONE_STAGE).
+const GEAR_FLOOR := [0, 0, 0, 2, 2, 3, 3, 3]
+
+
 ## The gear a task offers at its turn-in: the accepted roll, else a fresh one (same for the same
 ## task on the same day and round, so the accept screen and the turn-in agree).
 static func offered_gear(id: String) -> Array:
@@ -352,8 +379,13 @@ static func offered_gear(id: String) -> Array:
 	var again := int(q(id).get("c", 0)) > 0         # handed in before: a daily's gear comes a step plainer (never under Kindled)
 	rng.seed = hash("%s|%s|%d" % [id, today(), int(q(id).get("c", 0))])
 	for o: Dictionary in opts:
-		var r := int(o.get("rarity", 0))
-		out.append(GearDB.make(rng, o.merged({"rarity": r - 1}, true) if again and r > 1 else o))
+		# a legend is one of a kind: one already in the satchel is offered as a Reliquary set piece for its slot
+		var lg := String(o.get("legend", ""))
+		if lg != "" and (GearStats.state().get("bag", []) as Array).any(func(p: Variant) -> bool: return p is Dictionary and String((p as Dictionary).get("legend", "")) == lg):
+			var sets: Array = GearDB.SETS.keys()
+			o = {"slot": String(GearDB.LEGENDS[lg].slot), "set": String(sets[rng.randi_range(0, sets.size() - 1)]), "rarity": 3}
+		var r := maxi(int(o.get("rarity", 0)), int(GEAR_FLOOR[Acts.quest_stage(id)]))
+		out.append(GearDB.make(rng, o.merged({"rarity": r - 1 if again and r > 1 else r}, true)))
 	return out
 
 
@@ -680,13 +712,16 @@ const TERMS := ["q", "qat", "qd", "qp", "qc", "att", "ash", "secret", "secrets",
 
 # --- the objective line -----------------------------------------------------------------------------
 
-## The objective line's block for task `id` ({} when it is not under way): {id, text, main: false, quest: true, title, n,
-## of (0 = not counted), ready (only the turn-in left)}.
+## The objective line's block for task `id` ({} when it is not under way): {id, text, still (the text with a full clock: what
+## it says apart from the seconds running down), main: false, quest: true, title, n, of (0 = not counted), ready (only the
+## turn-in left)}.
 static func line(id: String) -> Dictionary:
 	if not active(id):
 		return {}
 	var c := Chains.count_of(id, step(id), q(id))
-	return {"id": "quest:" + id, "text": Chains.step_text(id, step(id), q(id)), "main": false, "quest": true,
+	var full := q(id).duplicate()
+	full.erase("left")
+	return {"id": "quest:" + id, "text": Chains.step_text(id, step(id), q(id)), "still": Chains.step_text(id, step(id), full), "main": false, "quest": true,
 		"title": String(Chains.QUESTS[id].name), "n": int(c[0]), "of": int(c[1]), "ready": ready(id)}
 
 

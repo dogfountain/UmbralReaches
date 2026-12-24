@@ -28,12 +28,12 @@
 global uniform sampler2D cover_tex;
 global uniform vec4 cover_rect;      // world x0, z0, 1 / width, 1 / depth
 global uniform vec4 cover_on;        // per tile: 1 while it may hold anything (a clear night reads nothing)
-global uniform vec4 cover_fall;      // at the camera now: x snow falling, y rain falling, z ash falling, w dust blowing
+global uniform vec4 cover_fall;      // over the open land round the camera now: x snow falling, y rain falling, z ash falling, w dust blowing
 global uniform vec4 cover_q;         // x ground and grass lift under snow (High), y sparkle, z rain rings, w wading rings in puddles
 global uniform vec3 cover_eye;       // the camera (a function cannot read CAMERA_POSITION_WORLD): fades the near detail
 global uniform vec4 cover_light;     // the light's ask of the surfaces (WxState.light, docs/world_aaa/weather_lighting.md): x wet_spec, y sparkle,
-                                     // z flash (puddles and glaze flare with lightning), w ember glow; 0 = the cover's own defaults
-global uniform sampler2D cover_land; // the ground under the cover (r hollow, g slope, b bank, a height -10..70 m): below it is underground
+                                     // w ember glow, each a multiplier (1 on a clear night); z flash (puddles and glaze flare with lightning)
+global uniform sampler2D cover_land; // the ground under the cover (r hollow, g 0 a built site, 0.5 level land .. 1 steep, b bank, a height -10..70 m): below it is underground
 global uniform mat4 cover_rooms0;    // up to six rooms near the camera (Interiors), two a matrix: (cx, cy, cz, yaw), (hx, hy, hz, on)
 global uniform mat4 cover_rooms1;
 global uniform mat4 cover_rooms2;
@@ -117,14 +117,25 @@ bool cover_sheltered(vec3 wp, float gy) {
 		|| cv_room_in(cover_rooms2[0], cover_rooms2[1], wp) || cv_room_in(cover_rooms2[2], cover_rooms2[3], wp);
 }
 
-// The share of what falls that a roof, stall, bridge or crown over wp catches (shelter.gd's map; 0 outside it).
+// one cell of shelter.gd's map: its catch over wp (0 when the map does not hold that cell)
+float cv_catch(vec2 cl, float n, float y) {
+	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, n)), 0);
+	return (abs(s.x - cl.x) < 0.5 && abs(s.y - cl.y) < 0.5 && y < s.z) ? s.w : 0.0;
+}
+
+// The share of what falls that a roof, stall, bridge or crown over wp catches (shelter.gd's map). Blended between its 1.25 m cells
+// and thinning out from 12 to 19 m of the eye, inside the map's edge: a cell the map gains or loses is never seen to change
 float cover_roofed(vec3 wp) {
-	if (textureSize(cover_shelter, 0).x < 32) {
+	float n = float(textureSize(cover_shelter, 0).x);
+	float far = 1.0 - smoothstep(12.0, 19.0, distance(wp.xz, cover_eye.xz));
+	if (n < 32.0 || far <= 0.0) {
 		return 0.0;
 	}
-	vec2 cl = floor(wp.xz / 1.25);
-	vec4 s = texelFetch(cover_shelter, ivec2(mod(cl, 32.0)), 0);
-	return (abs(s.x - cl.x) < 0.5 && abs(s.y - cl.y) < 0.5 && wp.y < s.z) ? s.w : 0.0;
+	vec2 q = wp.xz / 1.25 - 0.5;
+	vec2 cl = floor(q);
+	vec2 f = q - cl;
+	return far * mix(mix(cv_catch(cl, n, wp.y), cv_catch(cl + vec2(1.0, 0.0), n, wp.y), f.x),
+		mix(cv_catch(cl + vec2(0.0, 1.0), n, wp.y), cv_catch(cl + vec2(1.0, 1.0), n, wp.y), f.x), f.y);
 }
 
 Cover cover_at(vec3 wp) {
@@ -223,9 +234,9 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		return;
 	}
 	vec2 xz = wp.xz;
-	float wet_spec = cover_light.x > 0.0 ? cover_light.x : 1.0;          // the light's ask (WxState.light.wet_spec), the cover's own 1 until it is published
-	float spark = cover_light.y > 0.0 ? cover_light.y : 1.0;
-	float ember_k = cover_light.w > 0.0 ? cover_light.w : 1.0;
+	float wet_spec = cover_light.x;          // the light's ask (WxState.light): 1 on a clear night
+	float spark = cover_light.y;
+	float ember_k = cover_light.w;
 	float cam_d = distance(wp, cover_eye);
 	float near_k = 1.0 - smoothstep(25.0, 60.0, cam_d);
 	float up = clamp(gn.y, 0.0, 1.0);
@@ -448,7 +459,10 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float catch_k = smoothstep(0.18, 0.7, up + cue * 0.15);
 		// a drift banked against the foot of a wall, a fence or a rock: the base of what stands is buried as deep as the snow lies
 		float hgt = wp.y - c.gy;
-		float drift = (1.0 - smoothstep(0.02 + 0.5 * snow * (0.6 + 0.8 * nb), 0.08 + 0.6 * snow, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
+		// (24 Dec: it stood 0.55 m up every wall with a ruled top edge, a whitewashed band; the lying snow is 0.3 m at its deepest. Its crest
+		// now runs in swells of 1-3 m between a few cm and that depth, and frays at the top.)
+		float crest = snow * (0.05 + 0.3 * smoothstep(0.2, 0.85, cv_noise(vec2(pq.x * 0.55, 4.0)) * 0.7 + cv_noise(vec2(pq.x * 1.9, 9.0)) * 0.3)) + (n2 - 0.5) * 0.09;
+		float drift = (1.0 - smoothstep(crest - 0.05, crest + 0.05, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
 		catch_k = max(catch_k, drift * step(-50.0, hgt) * step(pool, 0.99));          // (not the ground itself)
 		float cov = snow * 1.6 * catch_k + cue * 0.25 * snow;
 		float speck = smoothstep(0.45, 0.05, snow);                      // a thin fall (hail, a dusting) lies in grains
@@ -476,7 +490,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		vec2 sg = cv_noise_grad(xz * 0.6) * 0.18;
 		if (near_k > 0.01) {
 			// up close the photoscanned snow's crust and wind-pocked grain
-			vec4 sd = cover_detail_at(xz, 0.0, 0.5);
+			vec4 sd = cover_detail_at(pq, 0.0, 0.5);
 			sg += sd.xy * 0.35 * near_k;
 			cv_alb = mix(cv_alb, cv_alb * (0.9 + 0.25 * sd.b), sk * near_k);
 			rough = mix(rough, mix(0.5, 0.75, sd.a), sk * near_k);
@@ -485,7 +499,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		n = normalize(mix(n, sn, sk));
 		if (cover_q.y > 0.5 && near_k > 0.01) {
 			// a night sparkle: the odd crystal lights as the eye moves
-			vec2 sc = floor(xz * 26.0);
+			vec2 sc = floor(pq * 26.0);
 			float sh = cv_hash(sc);
 			float glint = step(0.982, sh) * (0.5 + 0.5 * sin(TIME * 1.5 + sh * 50.0 + dot(cover_eye, vec3(4.0))));
 			emis += vec3(0.7, 0.8, 1.0) * glint * sk * near_k * 0.9 * spark * (1.0 + cover_light.z * 4.0);
@@ -527,7 +541,8 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 }
 
 // Vertex lift of the ground under deep snow, metres (only with cover_q.x, High): lying snow is ~0.3 m at its deepest; a trodden way
-// is pressed down to half.
+// is pressed down to half. None on a built site (its floors stand 4 cm over the land: the ground came up through them), in a room or
+// under a roof.
 float cover_lift(vec3 wp, vec3 gn) {
 	if (cover_q.x < 0.5 || cover_on.x < 0.5) {
 		return 0.0;
@@ -536,10 +551,11 @@ float cover_lift(vec3 wp, vec3 gn) {
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
 		return 0.0;
 	}
-	float snow = cv_tile(uv, 0.0).r * smoothstep(0.35, 0.8, gn.y);
-	if (snow <= 0.01) {
+	float snow = cv_tile(uv, 0.0).r * smoothstep(0.35, 0.8, gn.y) * smoothstep(0.05, 0.45, textureLod(cover_land, uv, 0.0).g);
+	if (snow <= 0.01 || cover_sheltered(wp, -1000.0)) {
 		return 0.0;
 	}
+	snow *= 1.0 - smoothstep(0.8, 1.0, cover_roofed(wp));      // (a roof, not a tree's crown: 0.8 at most)
 	float d = smoothstep(0.2, 1.0, snow) * 0.3 * (0.8 + 0.4 * cv_noise(wp.xz * 0.5));
 	return d * (1.0 - 0.6 * cover_trail(wp.xz));
 }
@@ -641,24 +657,27 @@ vec3 cover_bend(vec3 wp, float w, vec2 wind_d) {
 
 // People and their gear: snow on the shoulders and hoods while it falls or lies, cloth darkening in the rain, ash dusting. wn the world normal.
 void cover_character(Cover c, vec3 wp, vec3 wn, float porous, inout vec3 cv_alb, inout float rough, inout vec3 emis) {
-	float fall_snow = cover_fall.x;
-	float fall_rain = cover_fall.y;
-	float fall_ash = cover_fall.z;
-	if (!cover_any() && fall_snow + fall_rain + fall_ash < 0.01) {
+	vec4 fall = cover_fall;
+	if (!cover_any() && fall.x + fall.y + fall.z < 0.01) {
 		return;
+	}
+	if (fall.x + fall.y + fall.z + fall.w > 0.01) {
+		// nothing falls on who stands under a roof, a stall's awning, in a room or under the land, wherever the eye is
+		vec2 uv = (wp.xz - cover_rect.xy) * cover_rect.zw;
+		fall *= cover_sheltered(wp, c.gy > -999.0 ? c.gy : cover_ground_y(uv)) ? 0.0 : 1.0 - cover_roofed(wp);
 	}
 	float n1 = cv_noise(wp.xz * 9.0 + wp.y * 7.0);
 	float up = clamp(wn.y, 0.0, 1.0);
-	float wet = max(fall_rain * 0.9, c.a.g * 0.6);
+	float wet = max(fall.y * 0.9, c.a.g * 0.6);
 	cv_alb *= 1.0 - smoothstep(0.05, 0.6, wet) * mix(0.15, 0.45, porous);
 	rough = mix(rough, 0.3, smoothstep(0.05, 0.6, wet) * porous);
-	float ash = max(fall_ash, c.a.b * 0.6);
+	float ash = max(fall.z, c.a.b * 0.6);
 	cv_alb = mix(cv_alb, vec3(0.16, 0.15, 0.14), smoothstep(0.1, 0.8, ash) * smoothstep(0.3, 0.8, up) * 0.7);
-	float du = max(cover_fall.w * 0.7, c.b.b * 0.5);
+	float du = max(fall.w * 0.7, c.b.b * 0.5);
 	cv_alb = mix(cv_alb, vec3(0.4, 0.32, 0.2), smoothstep(0.1, 0.8, du) * smoothstep(0.2, 0.8, up) * 0.5);
 	float ice = c.a.a;
 	cv_alb = mix(cv_alb, vec3(0.6, 0.66, 0.76), smoothstep(0.4, 1.0, ice) * smoothstep(0.6, 0.8, n1) * 0.4);
-	float snow = max(fall_snow, c.a.r * 0.7);
+	float snow = max(fall.x, c.a.r * 0.7);
 	if (snow > 0.01) {
 		float sk = smoothstep(0.55, 0.8, up + snow * 0.25 + (n1 - 0.5) * 0.25) * smoothstep(0.05, 0.6, snow);
 		cv_alb = mix(cv_alb, vec3(0.74, 0.79, 0.9), sk);

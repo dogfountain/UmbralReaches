@@ -37,7 +37,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
@@ -219,7 +219,10 @@ func _s_strikes() -> void:
 			t += 1
 	await _secs(0.3)
 	ok(int(arts.get("strikes_landed")) - strikes0 >= 3, "three strikes chained (%d)" % (int(arts.get("strikes_landed")) - strikes0))
-	ok(60.0 - w.hp >= 1.2 + 1.2 + 2.3 - 0.05, "sweep + backhand + finisher (%.2f)" % (60.0 - w.hp))
+	var chain := 0.0
+	for blow: Array in StaffArts.CHAIN:
+		chain += float(blow[1])
+	ok(60.0 - w.hp >= chain * 0.95, "sweep + backhand + finisher (%.2f)" % (60.0 - w.hp))
 	ok(is_equal_approx(Engine.time_scale, 1.0), "hitstop gave the time back")
 	# heavy
 	w.hp = 60.0
@@ -315,7 +318,7 @@ func _s_guard() -> void:
 	w.hp = 60.0
 	arts.call("request_strike", true)
 	await _secs(0.35)
-	ok(60.0 - w.hp >= 1.2 * StaffArts.RIPOSTE_MULT - 0.05, "the riposte strike hits x%.1f (%.2f)" % [StaffArts.RIPOSTE_MULT, 60.0 - w.hp])
+	ok(60.0 - w.hp >= float(StaffArts.CHAIN[0][1]) * StaffArts.RIPOSTE_MULT * 0.95, "the riposte strike hits x%.1f (%.2f)" % [StaffArts.RIPOSTE_MULT, 60.0 - w.hp])
 	# guard break
 	await _secs(0.4)
 	Input.action_press("guard")

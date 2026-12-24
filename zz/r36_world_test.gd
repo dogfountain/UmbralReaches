@@ -54,7 +54,7 @@ func _ready() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		if main.has_meta("realm_done") and main.get_node_or_null("Watches") != null:
 			break
@@ -138,7 +138,9 @@ func _roam() -> void:
 	var out_at := Vector3(-155.0, 0.0, -68.5)
 	out_at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, out_at.x, out_at.z) + 0.3
 	for k: String in ["procession", "tear", "pilgrim", "incursion"]:
-		p.teleport(out_at)
+		# (a procession starts on a way 35 to 70 m off and follows it: west_track bends round this stand)
+		var stand := out_at if k != "procession" else Vector3(-215.0, RealmLayout.ground(p.get_world_3d().direct_space_state, -215.0, -40.0) + 0.3, -40.0)
+		p.teleport(stand)
 		await _wait(0.4)
 		var started := bool(r.call("start", k))
 		if k == "incursion" and not started:
@@ -148,6 +150,8 @@ func _roam() -> void:
 		await _wait(1.2)
 		var inf: Dictionary = r.call("info")
 		ok(String(inf.kind) == k and (int(inf.foes) > 0 or k == "pilgrim" or k == "tear"), "%s: it is on (%s)" % [k, inf])
+		if k == "procession":
+			ok(RealmLayout.path_dist(Vector2((r.get("_at") as Vector3).x, (r.get("_at") as Vector3).z)) < 0.1, "it walks a way")
 		r.call("_end", false)
 		await _wait(0.2)
 	ok(String((r.call("info") as Dictionary).kind) == "", "an event ends and the next waits")
@@ -234,16 +238,25 @@ func _horses() -> void:
 	ok(not bool(h.get("_air")) and absf(h.global_position.y - y0) < 0.6, "and lands again, softly")
 	ok(p.riding == h, "the jump did not get you down")
 	await _wait(0.5)                       # the landing cooldown
+	for i in 1800:                         # (a scene the harness never ended holds the keys: Player.input_locked)
+		if not p.input_locked:
+			break
+		await get_tree().physics_frame
 	h.call("try_jump")
 	var iev := InputEventAction.new()
 	iev.action = "interact"
 	iev.pressed = true
+	print("  press: locked %s, riding %s, rider %s, mounted for %.2f, air %s, gather %.2f, mouse %d" % [p.input_locked, p.riding == h, h.get("rider") == p, h.get("_mount_t"), h.get("_air"), h.get("_gather"), Input.mouse_mode])
 	p.call("_unhandled_input", iev)
-	for i in 150:                          # the horse comes to a walk, then the climb runs backwards (horse-feel, 20 Nov)
+	for k in 3:
+		await get_tree().physics_frame
+	print("  after 3 ticks: wait %.2f, off %.2f, riding %s" % [h.get("_dis_wait"), h.get("_dis_t"), p.riding == h])
+	for i in 240:                          # the horse lands and comes to a walk, then the climb runs backwards (horse-feel, 20 Nov)
 		if p.riding == null:
 			break
 		await get_tree().physics_frame
-	ok(p.riding == null, "and [interact] gets you down")
+	ok(p.riding == null, "and [interact] gets you down (locked %s, target %s, wait %.2f, off %.2f, air %s, pace %.1f)" % [p.input_locked,
+		p.get("_interact_target"), h.get("_dis_wait"), h.get("_dis_t"), h.get("_air"), h.get("speed")])
 	# the call
 	p.teleport(p.global_position + Vector3(20.0, 0.0, 0.0))
 	await _wait(0.3)

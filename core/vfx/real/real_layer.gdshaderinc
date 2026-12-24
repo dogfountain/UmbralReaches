@@ -14,6 +14,16 @@ uniform sampler2D bolt_strip : repeat_enable, filter_linear_mipmap;     // four 
 uniform sampler2D noise_pack : repeat_enable, filter_linear_mipmap;     // R soft, G billow, B veins, A crackle
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
+// The night's fog, set by the host (fog_disabled: the engine mixes its fog's colour in BEFORE the blend, which on a premultiplied card tints the
+// whole quad; so the layer fades itself out by what the fog takes, over a scene that has its own fog already).
+uniform vec4 fog_ramp = vec4(0.0);      // the depth fog: begins at x m, whole at y, its curve z, its ceiling w (0: none)
+uniform vec2 fog_vol = vec2(0.0);       // the froxels: extinction per metre, and how far they reach
+
+float fog_through(float d) {
+	float q = fog_ramp.w > 0.0 ? pow(smoothstep(fog_ramp.x, fog_ramp.y, d), fog_ramp.z) * fog_ramp.w : 0.0;
+	return (1.0 - min(q, 1.0)) * exp(-fog_vol.x * min(d, fog_vol.y));
+}
+
 instance uniform vec4 chan = vec4(1.0, 0.0, 0.0, 0.0);      // the channel of the source pack (bolt: x = stroke 0..3, y = glow weight)
 instance uniform vec4 uvx = vec4(1.0, 1.0, 0.0, 0.0);       // xy tile, zw scroll (uv per second)
 instance uniform vec4 mix_p = vec4(0.0, 0.05, 1.0, 0.0);    // source (0 flow, 1 shape, 2 bolt), distortion, noise tile, seed

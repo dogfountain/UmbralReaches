@@ -54,6 +54,7 @@ const HudBake := preload("res://ui/hud_bake.gd")
 ## is the frame's corner, from the screen's top left past the plate and the buff row.
 const BAKED := ["player", "bars", "auras", "combat"]
 const BAKE_BOX := Vector2(480.0, 270.0)
+const BAKE_WIDE := {"bars": 640.0, "auras": 560.0}     ## the wounds rising right of the plate (four abreast), and the name after a long buff row
 
 const LANTERN := Color("#FFB347")
 const EMBER := Color("#FF6A2A")
@@ -145,7 +146,7 @@ func _ready() -> void:
 		if nm in BAKED:
 			var hb := HudBake.new()
 			hb.art = _draw_layer.bind(nm)
-			hb.size = BAKE_BOX
+			hb.size = Vector2(float(BAKE_WIDE.get(nm, BAKE_BOX.x)), BAKE_BOX.y)
 			c = hb
 		else:
 			c = Control.new()
@@ -157,6 +158,7 @@ func _ready() -> void:
 	Events.boss_engaged.connect(_on_boss_engaged)
 	Events.boss_slain.connect(func(_id: String) -> void: _end_boss())
 	Events.player_hurt.connect(_on_hurt)
+	Events.respawned.connect(func(_at: Vector3) -> void: _last_wounds = -1.0)      # waking at the fire closes every Wound: no "+100" for it
 	Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)
 	Events.enemy_cast_ended.connect(func(e: Node, cast: String, interrupted: bool) -> void:
 		if interrupted and e != null:
@@ -176,7 +178,7 @@ func _process(delta: float) -> void:
 	_now = Time.get_ticks_msec() * 0.001
 	var zone := get_tree().current_scene
 	var hidden := get_tree().paused or not HudPrefs.unit_frames \
-		or (zone != null and zone.get_node_or_null("LoadingScreen") != null)
+		or (zone != null and zone.has_node(^"LoadingScreen"))
 	_alpha = move_toward(_alpha, 0.0 if hidden else 1.0, delta * 5.0)
 	modulate.a = _alpha
 	if not is_instance_valid(_player) or not _player.is_inside_tree():
@@ -388,7 +390,7 @@ func _track_wounds() -> void:
 func _on_hurt(amount: float, _from: Vector3) -> void:
 	if amount >= 0.5:
 		_portrait_pop("−%d" % roundi(amount), Color(1.0, 0.36, 0.26))
-		_last_wounds = float(_p("wounds", 0.0)) + amount   # the blow lands on wounds after this signal
+		_last_wounds = -1.0                         # the next look is the new baseline (some blows land on the Wounds before this, some after, some are clamped)
 		_fight = 6.0
 
 
@@ -414,6 +416,8 @@ func _rescan() -> void:
 		if _t - float(_buff_names_seen[k]) > 4.0:
 			_buff_names_seen.erase(k)          # gone a while: its return is news again
 	_scan_hurt()
+	if _boss == null:
+		_find_fight()
 	_sync_bars()
 
 
@@ -592,8 +596,8 @@ func _pick_target(delta: float) -> void:
 		if _t_dead > 1.2:
 			_target = null
 			_soft = null
-	elif _target != null and want == null and (_target != _soft or not plates):
-		_target = null
+	elif _target != null and want == null:
+		_target = null                               # (the last foe struck too, once its seconds or its distance ran out)
 	if _target != null:
 		var r := _ratio(_target)
 		_t_trail = r if r > _t_trail else move_toward(_t_trail, r, delta * 0.9)
@@ -789,9 +793,9 @@ func _on_boss_engaged(boss: Node, title: String) -> void:
 		return
 	_boss = boss as Node3D
 	_boss_title = title
+	_b_trail = _ratio(_boss)
 	if _titles.size() > 16: _titles.clear()
 	_titles[boss.get_instance_id()] = title
-	_b_trail = 1.0
 	_boss_arena = null
 	for a in get_tree().get_nodes_in_group(&"boss_arena"):
 		var arena := a as BossArena
@@ -799,6 +803,18 @@ func _on_boss_engaged(boss: Node, title: String) -> void:
 			_boss_arena = arena
 	if _target == boss:
 		_target = null
+
+
+## A fight taken up again after a walk-out says so to nobody (BossArena._resume_fight builds its plain bar): its frame comes back
+## here, looked for four times a second while there is none.
+func _find_fight() -> void:
+	if _player.has_method("is_hollowing") and bool(_player.call("is_hollowing")):
+		return
+	for a in get_tree().get_nodes_in_group(&"boss_arena"):
+		var arena := a as BossArena
+		if arena != null and arena._active and is_instance_valid(arena._boss) and _alive(arena._boss):
+			_on_boss_engaged(arena._boss, arena.title)
+			return
 
 
 func _end_boss() -> void:
@@ -809,8 +825,12 @@ func _end_boss() -> void:
 func _tick_boss(delta: float) -> void:
 	if _boss != null and (not is_instance_valid(_boss) or not _boss.is_inside_tree() or not _alive(_boss)):
 		_end_boss()
-	# the frame ends when the wanderer leaves the fight by any means (a fall, a kindle, travel): 60 m away
-	if _boss != null and is_instance_valid(_player) and _player.is_inside_tree() \
+	# the frame ends with the arena's fight (it holds it the moment the wanderer is off the floor, by any means), however large the
+	# floor; a boss with no arena, 60 m away
+	if is_instance_valid(_boss_arena):
+		if not _boss_arena._active:
+			_end_boss()
+	elif _boss != null and is_instance_valid(_player) and _player.is_inside_tree() \
 			and _boss.global_position.distance_to(_player.global_position) > BOSS_LEAVE_M:
 		_end_boss()
 	if _boss != null:
@@ -840,10 +860,14 @@ func _tick_encounter_layout() -> void:
 	if not is_instance_valid(_enc_hud):
 		return
 	# the tide line and the nightmare line move to our plate only while the frames are on
-	if HudPrefs.unit_frames and _enc_hud._status != null:
-		_enc_hud._status.position = Vector2(PF_POS.x + 6, _buff_row_y() + ICON + 26.0)
+	# (under the buffs' timers, the Deeper Night first: at the plate's foot it was written across the third buff and on)
+	var under := Vector2(PF_POS.x + 6.0, _buff_row_y() + ICON + 24.0)
 	if HudPrefs.unit_frames and _enc_hud._ng != null:
-		_enc_hud._ng.position = Vector2(PF_POS.x + PORTRAIT_R * 2.0 + 16.0, PF_POS.y + PF_H)
+		_enc_hud._ng.position = under
+		if _enc_hud._ng.visible:
+			under.y += 24.0
+	if HudPrefs.unit_frames and _enc_hud._status != null:
+		_enc_hud._status.position = under
 	if _enc_hud._elite_box != null:
 		var ours := HudPrefs.unit_frames and _target != null and _rank(_target) != "normal"
 		_enc_hud._elite_box.modulate.a = 0.0 if ours else 1.0
@@ -880,7 +904,7 @@ func _draw_layer(c: CanvasItem, nm: String) -> void:
 				_draw_unit(_boss, Vector2(_vs().x * 0.5 - BF_W * 0.5, TF_TOP), BF_W, _b_alpha, true)
 		"target":
 			if _t_alpha > 0.0 and _target != null and is_instance_valid(_target):
-				var top := TF_TOP + (118.0 if _boss != null else 0.0)
+				var top := TF_TOP + (142.0 if _boss != null else 0.0)      # under the great one's frame, your afflictions on it and its words
 				_draw_unit(_target, Vector2(_vs().x * 0.5 - TF_W * 0.5, top), TF_W, _t_alpha, false)
 		"cast":
 			_draw_player_cast()
@@ -1044,8 +1068,8 @@ func _portrait_pops_draw(c: Vector2) -> void:
 		_text(at, String(p.text), int(22 * pop), Color(col, a), null, HORIZONTAL_ALIGNMENT_LEFT, 80.0)
 
 
-## A row of aura icons with timers under them and stacks in the corner.
-func _draw_auras(list: Array, at: Vector2, a: float, most: int, sz := ICON) -> void:
+## A row of aura icons with timers under them (or `beside` them) and stacks in the corner.
+func _draw_auras(list: Array, at: Vector2, a: float, most: int, sz := ICON, beside := false) -> void:
 	var x := at.x
 	var gap_done := false
 	for i in mini(list.size(), most):
@@ -1070,7 +1094,11 @@ func _draw_auras(list: Array, at: Vector2, a: float, most: int, sz := ICON) -> v
 			Forge.label(_ci, _font, r.position + Vector2(0, sz - 3.0), str(stacks), 14, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_RIGHT, sz - 2.0, 3)
 		if left > 0.0:
 			var tt := ("%.1f" % left) if left < 3.0 else (str(ceili(left)) if left < 60.0 else "%dm" % ceili(left / 60.0))
-			Forge.label(_ci, _font, Vector2(r.position.x - 5.0, r.end.y + 15.0), tt, _px(14), Color(INK, 0.95 * a), HORIZONTAL_ALIGNMENT_CENTER, sz + 10.0, 3)
+			if beside:
+				Forge.label(_ci, _font, Vector2(r.end.x + 4.0, r.end.y - 5.0), tt, 14, Color(INK, 0.95 * a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
+				x += 28.0
+			else:
+				Forge.label(_ci, _font, Vector2(r.position.x - 5.0, r.end.y + 15.0), tt, _px(14), Color(INK, 0.95 * a), HORIZONTAL_ALIGNMENT_CENTER, sz + 10.0, 3)
 		x += sz + 6.0
 
 
@@ -1112,7 +1140,6 @@ func _draw_unit(e: Node3D, at: Vector2, w: float, a: float, is_boss: bool) -> vo
 	var x := plate.position.x + 30.0
 	var iw := w - 42.0
 	var title := _boss_title if is_boss and _boss_title != "" else _name_of(e)
-	_text(Vector2(x, plate.position.y + 20.0), title.to_upper() if is_boss else title, _px(17 if is_boss else 16), Color(ncol, a), null, HORIZONTAL_ALIGNMENT_LEFT, iw - 90.0)
 	var sub := _subline(e, rank)
 	if is_boss and "phase" in e:
 		var ph := int(e.get("phase"))
@@ -1125,6 +1152,13 @@ func _draw_unit(e: Node3D, at: Vector2, w: float, a: float, is_boss: bool) -> vo
 		# (30 Nov: a boss reporting phase 0 printed "Phase " with no numeral)
 		sub = ("Phase %s" % ["I", "II", "III", "IV", "V"][clampi(ph, 1, 5) - 1] if ph >= 1 else "") + (("  ·  " if ph >= 1 else "") + ph_name if ph_name != "" else "")
 	Forge.label(_ci, _body, Vector2(x, plate.position.y + 21.0), sub, _px(14), Color(QUIET, a * 0.95), HORIZONTAL_ALIGNMENT_RIGHT, iw)
+	# the name takes the row that leaves, a long one ("Brother Chisel, the Four-Thousandth") in smaller letters
+	var said := title.to_upper() if is_boss else title
+	var room := iw - (_body.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14)).x + 12.0 if sub != "" else 0.0)
+	var pt := _px(17 if is_boss else 16)
+	while pt > 11 and _font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x > room:
+		pt -= 1
+	_text(Vector2(x, plate.position.y + 20.0), said, pt, Color(ncol, a), null, HORIZONTAL_ALIGNMENT_LEFT, room)
 	# health
 	var r := _ratio(e)
 	var hb := Rect2(Vector2(x, plate.position.y + 28.0), Vector2(iw, 20.0 if is_boss else 18.0))
@@ -1160,7 +1194,10 @@ func _draw_unit(e: Node3D, at: Vector2, w: float, a: float, is_boss: bool) -> vo
 	# your afflictions on it, under the frame
 	var deb := _debuffs_of(e) if not dead else []
 	if not deb.is_empty():
-		_draw_auras(deb, Vector2(x, plate.end.y + 4.0), a, 8, 24.0)
+		if is_boss:                                  # its spoken line comes right under them: one low row, the seconds beside
+			_draw_auras(deb, Vector2(x, plate.end.y + 3.0), a, 8, 20.0, true)
+		else:
+			_draw_auras(deb, Vector2(x, plate.end.y + 4.0), a, 8, 24.0)
 
 
 func _num(v: float) -> String:

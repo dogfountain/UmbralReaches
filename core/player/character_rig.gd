@@ -127,11 +127,13 @@ var _bone_prev: Array[Transform3D] = []
 var _bone_cur: Array[Transform3D] = []
 var _burst_t := -1.0
 var _flare: GeometryInstance3D
+var _flare_sent := -1.0
 var _cap_frame := -10
 
 ## World point the head turns toward (Player: the nearest enemy in front, else where the camera
 ## looks). Vector3.INF = no target, the head keeps its idle wander.
 var look_at_point := Vector3.INF
+var look_idle := false             ## that point is only where the view looks, no foe's: his eyes may wander off it
 var _look := Vector2.ZERO          ## smoothed (yaw, pitch) of the look, body-relative
 var _cast_kind := &""
 var _cast_t := -1.0
@@ -735,6 +737,8 @@ func air_tuck() -> void:
 ## Held crouch in the air (slide queued): keep the knees up at least this much.
 func hold_tuck(v: float) -> void:
 	_tuck_t = maxf(_tuck_t, v)
+	if wclips != null and wclips.active:
+		wclips.hold_tuck(v)
 
 
 ## Slide and tuck poses layered over the stride (blend by `slide` / `_tuck`).
@@ -1420,8 +1424,9 @@ func _footstep(speed := 0.0) -> void:
 	if hero and run < 0.5 and _step_n % 2 == 0:
 		# walking, the staff is a walking stick: its iron ferrule meets the ground every other step
 		StaffSfx.play("tap", global_position + global_basis.x * -0.35, -15.0, 1.0, 0.06)
-	if hero and run > 0.55 and _foot[0] is Node3D:
-		# a scuff of dust from the planting foot at a run (pooled burst, same key every time)
+	if hero and run > 0.55 and surf in [&"stone", &"road", &"wood"] and _foot[0] is Node3D:
+		# a scuff of dust from the planting foot at a run (pooled burst, same key every time); soft ground throws up its own (ReactiveWorld:
+		# grey dust flew off wet grass, snow and the fen's water)
 		Foley.scuff(_foot[0] as Node3D, _foot[1] as Node3D)
 
 
@@ -1620,8 +1625,10 @@ var _saddle_sent := 0.0
 ## right leg pushes off and swings over the rump, the body leans over the withers.
 var mount := -1.0
 var mount_off := Vector3.ZERO
+var mount_mirror := false           ## the climb is from the horse's off side: the left and right legs change parts
 var hang := 0.0                     ## hanging from a ledge by the hands
 var hang_shimmy := 0.0              ## -1..1 moving sideways along the ledge
+var hang_gap := 0.38                ## (the rig's metres) from his middle to the wall he hangs on
 var steep := 0.0                    ## sliding down a slope too steep to stand on
 var beam := 0.0                     ## balancing on something narrow
 var twist := 0.0                    ## rad, + left: the upper body turned toward the aim
@@ -2253,7 +2260,7 @@ func _ride_legs(k: float) -> void:
 		# leaning over the withers to swing the leg across, then sitting up
 		var lean := sin(PI * clampf((m - 0.3) / 0.6, 0.0, 1.0))
 		_torso.rotation.x += 0.42 * lean
-		_torso.rotation.z += -0.12 * lean
+		_torso.rotation.z += (0.12 if mount_mirror else -0.12) * lean
 		_head.rotation.x += -0.25 * lean
 		_pelvis.position.y = lerpf(py, H_PELVIS, 1.0 - smoothstep(0.7, 1.0, m))
 		py = _pelvis.position.y
@@ -2263,14 +2270,14 @@ func _ride_legs(k: float) -> void:
 		var w := k
 		var ank := stir
 		if climbing:
-			if i == 0:
-				w = smoothstep(0.08, 0.3, m)                  # the left foot up into its stirrup
+			if i == (1 if mount_mirror else 0):
+				w = smoothstep(0.08, 0.3, m)                  # the near foot up into its stirrup
 			else:
 				# the right leg: pushes off the ground, then sweeps up and back over the rump
 				# and down into the far stirrup (a curve through a point behind and above the seat)
 				var e := smoothstep(0.42, 0.86, m)
-				var p0 := Vector3(0.12, py - 0.9, 0.06)
-				var p1 := Vector3(lerpf(0.12, stir.x, 0.5), py + 0.32 - off.y * 0.5, 0.62)
+				var p0 := Vector3(0.12 * sd2, py - 0.9, 0.06)
+				var p1 := Vector3(lerpf(0.12 * sd2, stir.x, 0.5), py + 0.32 - off.y * 0.5, 0.62)
 				ank = p0.lerp(p1, e).lerp(p1.lerp(stir, e), e)
 				w = smoothstep(0.3, 0.45, m)
 		_leg_ik(i, ank, Basis(Vector3.RIGHT, -0.2), Basis(Vector3.UP, -sd2 * 1.0), w)

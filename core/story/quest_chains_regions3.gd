@@ -8,14 +8,14 @@ const ORDER := ["rim_watch", "last_mile"]
 
 const QUESTS := {
 	"rim_watch": {"name": "The Watch on the Rim", "giver": "coyle", "zone": "rift", "offer": true, "shape": 2, "avail": "qd:ll_gate",
-		"where": "Serjeant Coyle, at Lastlight's road gate",
+		"where": "Serjeant Coyle, at the East Gate in Lastlight",
 		"text": "Serjeant Coyle's postern has been shut nine winters against what knocks, and he has never once looked to the rim, where the knocking comes from. He has men enough for a watch, if they had a reason. Go down into the Rift to the Pilgrims' Threshold, at the foot of the pilgrims' stair, read what the last watch left, stand the watch they did not finish, follow their way back up the Descent to the last bell's stone on the Lip, take its flame to the east gate, and decide whether Lastlight keeps a watch on the rim at all.",
 		"steps": [
 			{"kind": "clues", "at": Vector2(450.6, -37.4), "r": 12.0, "need": 2, "label": "The Pilgrims' Threshold",
 				"text": "Read the Threshold for what the last watch left ({n}/{of} read)",
 				"clues": [
 					{"key": "chapel", "at": Vector2(448.6, -37.2), "name": "the chapel at the stair's foot", "text": "A small chapel with a hole in its roof the shape of a star, and under the hole a floor swept every day for nine winters. A broom stands in the corner. Somebody sweeps it who is not here, and the swept place is always exactly under the stars."},
-					{"key": "log", "at": Vector2(451.8, -39.8), "name": "a watch-log", "text": "A watch-log chained to a post: FIRST WATCH: SKY TURNING. SECOND WATCH: SKY TURNING. And so down the page, the same two words, every watch, every night, in a dozen hands. The last entry is in no hand at all, only a pen laid on the line."},
+					{"key": "log", "at": Vector2(451.8, -39.8), "prop": "book", "name": "a watch-log", "text": "A watch-log chained to a post: FIRST WATCH: SKY TURNING. SECOND WATCH: SKY TURNING. And so down the page, the same two words, every watch, every night, in a dozen hands. The last entry is in no hand at all, only a pen laid on the line."},
 					{"key": "cloak", "at": Vector2(451.4, -34.6), "name": "a watchman's cloak", "text": "A cloak on a peg, Lastlight's grey, with a watch-badge pinned to it: a lamp, and under the lamp, a door. The pin is bright. Whoever took the post did not leave in a hurry, and did not come back, and did not take their cloak."},
 				]},
 			{"kind": "vigil", "at": Vector2(450.6, -37.4), "r": 9.0, "time": 50.0, "gloom": 0.6, "label": "The Pilgrims' Threshold", "noun": "watch", "prop": "lantern_lit",
@@ -30,7 +30,7 @@ const QUESTS := {
 					{"at": Vector2(455.4, -26.8), "text": "A watchman's brazier at the Foot, the last cool stone before the crust, tipped on its side, cold, with a ring of burnt wood round it where a fire was kept all one winter. Beside it a bone needle and a thread, and a half-mended glove, as if the mender had been called away."},
 					{"at": Vector2(445.0, -23.0), "text": "The Descent's lowest landing. A boot-print in the ash, nine winters old, going down, with a second beside it, bare, small, a child's. Nobody who left a mark has come up this way since."},
 					{"at": Vector2(445.8, -9.5), "text": "The first landing, and the Rift below it: black crust all the way to the Ward Crag, and the fire pouring out of the crag's side into the lake. The wind comes up off the crust warm and smelling of rain. Nobody has stood here and not looked down."},
-					{"at": Vector2(459.8, -5.4), "text": "The last bell's stone, on the Lip where the Stair began, cut short at its name and finished with a nail: HE WAS CALLED IORWETH. At its foot a candle-stub, lit, by whom you do not know, burning the colour of milk."},
+					{"prop": "tablet", "at": Vector2(459.8, -5.4), "text": "The last bell's stone, on the Lip where the Stair began, cut short at its name and finished with a nail: HE WAS CALLED IORWETH. At its foot a candle-stub, lit, by whom you do not know, burning the colour of milk."},
 				]},
 			{"kind": "find", "text": "Take a flame from the candle at the last bell's stone, in the lantern"},
 			{"kind": "lantern_walk", "from": "rim_watch_coal", "to": Vector2(508.25, 71.25), "r": 8.0, "label": "Lastlight's east gate",
@@ -69,9 +69,9 @@ const QUESTS := {
 			{"kind": "clues", "at": Vector2(509.25, 69.25), "r": 12.0, "need": 2, "label": "The lamp tower",
 				"text": "Read the tower for what sixty years of one lamp means ({n}/{of} read)",
 				"clues": [
-					{"key": "book", "at": Vector2(506.85, 70.85), "name": "the lamp-book", "text": "Isolde's lamp-book, sixty years of dusks, each with its weather. At the back, in the last quire, in her careful hand, a plan: a mile, a post every fifty paces, sockets numbered from one to nineteen. It is ruled, and measured, and signed, and has never been shown."},
+					{"key": "book", "at": Vector2(506.85, 70.85), "prop": "book", "name": "the lamp-book", "text": "Isolde's lamp-book, sixty years of dusks, each with its weather. At the back, in the last quire, in her careful hand, a plan: a mile, a post every fifty paces, sockets numbered from one to nineteen. It is ruled, and measured, and signed, and has never been shown."},
 					{"key": "stair", "at": Vector2(509.25, 71.65), "name": "the tower's stair", "text": "The tower's stair, ninety steps, with a handrail worn by her hand, and at the top a window facing north. From the window you can see the whole mile, and the sockets, and the dark, and the Crowns behind it, black on a still sky."},
-					{"key": "cup", "at": Vector2(511.65, 72.45), "name": "a cup left out", "text": "A cup of tea at the window, left out, cold, and beside it a second cup, clean, turned down. She has laid a place for the lamplighter who will come. She laid it nine winters ago, and again each dusk."},
+					{"key": "cup", "at": Vector2(511.65, 72.45), "prop": "cup", "name": "a cup left out", "text": "A cup of tea at the window, left out, cold, and beside it a second cup, clean, turned down. She has laid a place for the lamplighter who will come. She laid it nine winters ago, and again each dusk."},
 				]},
 			{"kind": "place", "text": "Decide what the last mile's lamps say: light the first socket, light every one, or leave one dark"},
 			{"kind": "turnin", "who": "isolde", "text": "Tell Isolde what the lamps will say"},
@@ -79,7 +79,7 @@ const QUESTS := {
 		"alt": {"first": {5: "Tell Isolde the first lamp is lit"}, "all": {5: "Tell Isolde all nineteen are lit"}, "dark": {5: "Tell Isolde the last socket is left dark"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
-		"leaves": {"first": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "all": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "dark": {"at": Vector2(511.75, 69.75), "prop": "lantern"}},
+		"leaves": {"first": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "all": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "dark": {"at": Vector2(511.75, 69.75), "prop": "lantern_cold"}},
 		"outcome": {"first": "Isolde stood at the window for a long time. 'One,' she said. 'It is all I asked. It is a great deal.' She took the third cup down from its hook, and set it, carefully, beside the others, and for the first time in your hearing she sat, and let the tower keep its own lamp.",
 			"all": "'All nineteen.' Isolde read her plan over twice with her finger on the ruled lines, and then she laughed, helplessly, and put her hand to her face. 'Exactly as drawn. I never thought it would be exactly as drawn. I thought something would go wrong.'",
 			"dark": "'One left dark.' Isolde nodded very slowly. 'For whoever is last. Yes. It is the lamplighter's last courtesy: you always leave a place.' She went to the window, and looked down the mile, and found the gap at once, as one finds the empty chair at a table.",

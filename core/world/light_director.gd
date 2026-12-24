@@ -8,8 +8,8 @@ extends Node
 ##     and the hero window spots may cast, plus the one fire below), and a light a builder already put through the
 ##     table is left as tuned. A light with no `base` keeps its authored energy: governing never re-brightens.
 ##   2 BUDGET: of the local lights (lamps, window shafts, fills, glimmers, braziers, the Realm's own), only the nearest
-##     BUDGET[detail] stay lit. The rest fade out through their own distance fade (its start eased in over ~0.4 s, so
-##     nothing pops) and, once fully faded, the renderer skips them. Braziers count as nearer than they are (they are
+##     BUDGET[detail] stay lit. The rest fade out through their own distance fade (over CUT_S, so nothing pops; 24 Dec) and,
+##     once fully faded, the renderer skips them. Braziers count as nearer than they are (they are
 ##     the gameplay lights). Four lights on every window of a village (a Cursor pass, 9 Nov) can't happen again.
 ##   3 FIRE SHADOW: on high shadows (any detail), the nearest fire (a lit brazier, a camp, outpost or hearth fire)
 ##     within FIRE_SHADOW_R casts a shadow
@@ -41,7 +41,10 @@ const BUDGET := [14, 24, 36]                ## local lights kept lit, by Setting
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
 	&"glimmer": 1.2, &"river": 1.3}          ## distance multipliers: lower = kept first
-const EASE := 60.0                          ## m/s the fade start of a light being cut (or restored) moves
+const CUT_S := 0.6                          ## s a light the budget cuts (or gives back) takes to fade (24 Dec: its fade start moved at
+                                            ## 60 m/s through an 8 m fade, so a window or a candle went out in 0.13 s: a pop)
+const KEEP := 0.9                           ## a kept light's score, a casting fire's distance: a light must be this much nearer to take
+                                            ## its place (24 Dec: two at the line swapped with every step the camera took)
 const TICK := 0.2                           ## s between budget passes
 const SLICES := 6                           ## frames a pass is spread over (~500 lights in one frame was a 0.4-0.6 ms spike)
 const FIRE_SHADOW_R := 14.0                 ## m: the nearest lit brazier this close casts
@@ -52,6 +55,7 @@ var _own := {}                              ## light -> its own fade start (what
 var _prio := {}                             ## light -> PRIORITY multiplier
 var _cut := {}                              ## light -> true while the budget cuts it
 var _moving := {}                           ## light -> true while its fade start is easing (only these are touched a frame)
+var _phase := {}                            ## light -> 0 lit .. 1 cut, where its fade stands (absent: lit)
 var _best: Light3D = null                   ## the nearest lit brazier in reach (the budget pass finds it)
 var _t := 0.0
 var _sweep := -1                            ## the next light the pass under way looks at (-1: none)
@@ -61,6 +65,9 @@ var _stats := Vector3i.ZERO                 ## governed, budgeted in range, cut
 var _no_fire := "--no-fire-shadow" in OS.get_cmdline_user_args()   ## A/B
 const BOUNCE_COLOR := Color(1.0, 0.6, 0.3)  ## 24 Nov: what a fire's light turns to after a bounce off stone and earth (warm amber)
 const BOUNCE_MIX := 0.5
+const BOUNCE_ROOM := 2.2                    ## x a fire's bounce in a room, at most ...
+const BOUNCE_ROOM_E := 1.0                  ## ... and up to this energy (the Keg's great hearth is near it already)
+const BOUNCE_FAR := 26.0                    ## m: the widest wash (a great brazier's; the Drowned Tower's window asked for 40)
 const BOUNCE_EASE := 1.1                    ## per second a bounce light's weight moves (0.9 s in or out)
 const FIRE_SHADOW_OUT := 2.2                ## 1/s: the fire shadow's exponential ease in and out (24 Nov: was a linear 2.5/s, a visible pop)
 const FIRE_SHADOW_MAX := 0.85
@@ -74,6 +81,7 @@ var _hazed := PackedByteArray()             ## slot -> 1 while its source is an 
 var _bsrc: Array = []                       ## slot -> the light it follows (or null)
 var _bk := PackedFloat32Array()             ## slot -> weight 0..1
 var _bwant := PackedFloat32Array()          ## slot -> 0 or 1
+var _bgain := PackedFloat32Array()          ## slot -> a room fire's gain (BOUNCE_ROOM), else 1
 var _bwork: Array = []                      ## scratch: the sources picked this pass
 var _bactive := 0
 var _bholder: Node3D = null
@@ -117,15 +125,29 @@ func _on_added(n: Node) -> void:
 
 func _govern_later(w: WeakRef) -> void:
 	var l := w.get_ref() as Light3D
-	if l == null or not l.is_inside_tree() or l.has_meta(&"ld_gov"):
+	if l == null or not l.is_inside_tree():
 		return
-	l.set_meta(&"ld_gov", true)
+	# (`ld_gov` is true on a light that opts out, else the id of the light it was written on: most of the night's fires are
+	# duplicate()s of another, and a copy carries its source's metas)
+	var gov: Variant = l.get_meta(&"ld_gov", 0)
+	if gov is bool or gov == l.get_instance_id():
+		return
+	l.set_meta(&"ld_gov", l.get_instance_id())
 	_stats.x += 1
+	var raw := not l.has_meta(&"light_class")
 	var kind := LightPolicy.classify(l)
 	if kind == &"player_lantern" or kind == &"player_orb" or kind == &"moon":
 		return                                   # the wanderer's own lights: LightPolicy set them; never cut
-	if not l.distance_fade_enabled:
+	var faded := l.distance_fade_enabled
+	if not faded:
 		LightPolicy.apply_fade(l)               # (an authored fade stays as it is)
+	if (kind == &"prop" or (raw and kind == &"fill")) and not _under_enemy(l) and LightPolicy.lift_warm(l):
+		if raw:
+			kind = &"realm"
+			l.set_meta(&"light_class", kind)
+		if not faded:
+			l.distance_fade_begin = LightPolicy.REALM_FADE_BEGIN
+			l.distance_fade_length = LightPolicy.REALM_FADE_LEN
 	if l.has_meta(&"fire") and kind != &"beacon":
 		# 24 Nov: a camp / hearth fire lights a faint haze halo (Interiors.light zeroed every lamp's: a floating sphere near the
 		# camera); LightingQuality.FIRE_HAZE by tier, well under a beacon's 0.45, so no 3-6 m "pink ball"
@@ -141,6 +163,16 @@ func _govern_later(w: WeakRef) -> void:
 		# read black: 19 Nov, the visual pass)
 		_prio[l] = float(l.get_meta(&"ld_prio", PRIORITY.get(kind, 1.0)))
 		_lights.append(l)
+		var br := LightPolicy._brazier_of(l)
+		if br != null:
+			br.lit_changed.connect(_reclass.bind(l), CONNECT_DEFERRED)     # (deferred: the class is set just after the signal)
+
+
+## A brazier kindled (or gone cold) changes class: its reach and its rank are the new class's.
+func _reclass(_on: bool, l: Light3D) -> void:
+	LightPolicy.apply_fade(l)               # (the budget may have moved its fade start since)
+	_own[l] = l.distance_fade_begin
+	_prio[l] = float(PRIORITY.get(LightPolicy.classify(l), 1.0))
 
 
 ## A preset change in play (30 Nov, the visuals audit LL-18): the tier's rows that were set once when a light was governed follow it.
@@ -240,14 +272,15 @@ func _budget(at: Vector3) -> void:
 			_prio.erase(lv)
 			_cut.erase(lv)
 			_moving.erase(lv)
+			_phase.erase(lv)
 			continue
 		var l := lv as Light3D
 		i += 1
 		var d := at.distance_to(l.global_position)
-		if not l.visible or d > float(_own[l]) + l.distance_fade_length + 2.0:
-			_set_cut(l, false, d)                    # out of its own reach: nothing to decide
+		if d > float(_own[l]) + l.distance_fade_length + 2.0 or l.light_energy < 0.01 or not l.is_visible_in_tree():
+			_set_cut(l, false, d)                    # out of its own reach, dark or hidden: nothing to decide, no slot taken
 			continue
-		_cand.append([d * float(_prio[l]), l, d])
+		_cand.append([d * float(_prio[l]) * (1.0 if bool(_cut.get(l, false)) else KEEP), l, d])
 	_sweep = i
 	if i < _lights.size():
 		return
@@ -271,8 +304,9 @@ func _budget(at: Vector3) -> void:
 		var c := k >= keep
 		_set_cut(l, c, float(cand[k][2]))
 		cut += 1 if c else 0
-		if fire_on and not c and float(cand[k][2]) < bd and _is_fire(l):
-			bd = float(cand[k][2])
+		var fd := float(cand[k][2]) * (KEEP if l == _fire else 1.0)
+		if fire_on and not c and float(cand[k][2]) < FIRE_SHADOW_R and fd < bd and _is_fire(l):
+			bd = fd
 			_best = l
 	_stats.y = cand.size()
 	_stats.z = cut
@@ -303,9 +337,10 @@ func _set_cut(l: Light3D, c: bool, d: float) -> void:
 		_moving[l] = true                        # cut, and the camera has come nearer: its fade start goes in again
 
 
-## Move each easing light's fade start toward its target: its own (kept) or inside the camera (cut), EASE m/s.
-## A cut light is wholly faded once its fade start is a fade's length and a metre short of the camera; it goes CUT_SLACK
-## further in and leaves the set, and the budget pass (every TICK) puts it back once the camera has closed half of that.
+## Fade each light the budget has cut (or given back) over CUT_S. The engine fades a light by its distance from the camera, so its
+## fade start is set from where the camera is now: `p` of the way through the light's own fade, however fast he rides at it. A cut
+## light that is wholly faded goes CUT_SLACK further in and leaves the set, and the budget pass (every TICK) puts it back once the
+## camera has closed half of that.
 ## It followed the camera's distance every frame (~60-150 cut lights in a town, each a renderer call a frame on the move).
 const CUT_SLACK := 10.0                     ## (half of it is ~0.35 s of a gallop: the pass comes round every ~0.2-0.3 s)
 
@@ -314,18 +349,23 @@ func _ease(at: Vector3, dt: float) -> void:
 	for key: Variant in _moving.keys():
 		if not is_instance_valid(key):
 			_moving.erase(key)                       # (a freed light: never assigned to a typed Light3D)
+			_phase.erase(key)
 			continue
 		var l := key as Light3D
 		var own := float(_own[l])
 		var c := bool(_cut.get(l, false))
-		var want := own
-		if c:
-			want = maxf(0.0, at.distance_to(l.global_position) - l.distance_fade_length - 1.0 - CUT_SLACK)
-		var cur := l.distance_fade_begin
-		if absf(cur - want) > 0.01 and (not c or cur > want):
-			l.distance_fade_begin = move_toward(cur, want, EASE * dt)
-		else:
-			_moving.erase(l)                         # back at its own, or cut with room to spare: done
+		var p := move_toward(float(_phase.get(l, 0.0)), 1.0 if c else 0.0, dt / CUT_S)
+		if p <= 0.0:
+			l.distance_fade_begin = own
+			_phase.erase(l)
+			_moving.erase(l)                         # its own light again
+			continue
+		_phase[l] = p
+		var past := (l.distance_fade_length + 1.0) * p
+		if p >= 1.0:
+			past += CUT_SLACK
+			_moving.erase(l)                         # cut with room to spare: done
+		l.distance_fade_begin = clampf(at.distance_to(l.global_position) - past, 0.0, own)
 
 
 ## The nearest lit brazier on high settings casts; the last one's shadow eases out.
@@ -413,12 +453,17 @@ func _build_bounce() -> void:
 		_bsrc.append(null)
 		_bk.append(0.0)
 		_bwant.append(0.0)
+		_bgain.append(1.0)
 
 
 ## A source that bounces: a lit fire, or a lit window's fill or a kindled lamp.
 static func _is_bounce_src(l: Light3D) -> bool:
 	if _is_fire(l):
 		return true
+	# (24 Dec: a warm one. The crags' and the Moonbridge's cold fills, 44 m wide, and an unkindled lamp's blue glint are of these classes
+	# too: near one, a pinkish wash of up to 100 m came up over the land with nothing burning)
+	if l.light_color.r <= l.light_color.b * 1.25:
+		return false
 	var kind: StringName = l.get_meta(&"light_class", &"")
 	return kind == &"hero_fill" or kind == &"lamp"
 
@@ -472,9 +517,17 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 	elif src is SpotLight3D:
 		r = (src as SpotLight3D).spot_range
 	var m := LightPolicy.illum(&"bounce")
-	l.omni_range = maxf(r * m.y, 9.0)
+	# (24 Dec) in a room a fire's bounce is the room's: it stands in the middle of it (_bounce_at) and reaches its corners, so the far wall
+	# and the near sides of the tables are lit, and it is stronger (to BOUNCE_ROOM_E), as light that has nowhere to go is. Beside the
+	# fire, with 9 m and more of reach, it lit what the fire lit already and lay on the road outside, through the walls. A lamp's stays
+	# at the lamp, and in the room too
+	var room := Interiors.room_of(src.global_position)
+	_bgain[i] = 1.0
+	if not room.is_empty() and _is_fire(src):
+		_bgain[i] = clampf(BOUNCE_ROOM_E / maxf(src.light_energy * m.x, 0.01), 1.0, BOUNCE_ROOM)
+	l.omni_range = clampf(r * m.y, 9.0, BOUNCE_FAR) if room.is_empty() else clampf(Vector2(room.half.x, room.half.z).length() * 1.25, 4.0, 12.0)
 	_bpos[i] = src.global_position
-	l.global_position = _bounce_at(src.global_position)
+	l.global_position = _bounce_at(src.global_position, _is_fire(src))
 	l.visible = true
 	_hazed[i] = 1 if _is_fire(src) and Interiors.at(src.global_position) <= 0.0 and LightingQuality.fire_haze_d() > 0.0 else 0
 	_haze[i].visible = _hazed[i] == 1
@@ -484,7 +537,11 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 ## Where a source's bounce sits: on the ground under it, a little up (30 Nov, the visuals audit LL-21: "from the ground below the
 ## flame" was 0.4 m under the flame light, mid-air under a brazier's metre-high bowl). Never more than 0.9 m under the source (a hearth
 ## on a floor over the terrain, a window high in a wall), and 0.4 m under it where the terrain is over the source (a crypt, a cave).
-static func _bounce_at(src: Vector3) -> Vector3:
+static func _bounce_at(src: Vector3, fire := false) -> Vector3:
+	var room := Interiors.room_of(src) if fire else {}
+	if not room.is_empty():
+		var c: Vector3 = room.c
+		return Vector3(lerpf(src.x, c.x, 0.7), lerpf(src.y, c.y, 0.7), lerpf(src.z, c.z, 0.7))
 	var g := RL.height_at(src.x, src.z)
 	if g > src.y - 0.2:
 		return src + Vector3(0.0, -0.4, 0.0)
@@ -513,10 +570,10 @@ func _bounce_ease(dt: float) -> void:
 			var sp := (src as Light3D).global_position
 			if sp.distance_squared_to(_bpos[i]) > 0.0025:      # (only a source that moved: fires and windows stand still)
 				_bpos[i] = sp
-				l.global_position = _bounce_at(sp)
+				l.global_position = _bounce_at(sp, _is_fire(src as Light3D))
 				if _hazed[i] == 1:
 					_haze[i].global_position = sp + HAZE_LIFT
-			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * ks
+			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * _bgain[i] * ks
 		if _hazed[i] == 1:
 			var hd := LightingQuality.fire_haze_d() * ks
 			var fm := _haze[i].material as FogMaterial

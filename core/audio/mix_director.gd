@@ -91,19 +91,26 @@ func _glue(bus: String, threshold: float, ratio: float, attack_us: float, releas
 	AudioServer.add_bus_effect(bi, c)
 
 
-## Lower the Music bus by `db` (negative) for `hold` seconds, then let it back over `release`.
-func duck_music(db: float, hold := 3.0, release := 2.0) -> void:
-	_request("Music", db, hold, release)
+## Lower the Music bus by `db` (negative) for `hold` seconds, then let it back over `release`. Each of these returns its requests, for
+## let_go() by whoever stops needing the room early.
+func duck_music(db: float, hold := 3.0, release := 2.0) -> Array:
+	return _request("Music", db, hold, release)
 
 
-func duck_ambience(db: float, hold := 3.0, release := 2.0) -> void:
-	_request("Ambience", db, hold, release)
+func duck_ambience(db: float, hold := 3.0, release := 2.0) -> Array:
+	return _request("Ambience", db, hold, release)
 
 
 ## A stinger's room: the music and the beds both step back while it speaks.
-func stinger(db_music := -10.0, db_amb := -6.0, hold := 3.0, release := 2.5) -> void:
-	_request("Music", db_music, hold, release)
-	_request("Ambience", db_amb, hold, release)
+func stinger(db_music := -10.0, db_amb := -6.0, hold := 3.0, release := 2.5) -> Array:
+	return _request("Music", db_music, hold, release) + _request("Ambience", db_amb, hold, release)
+
+
+## End these requests now (a skipped scene's): each lets its bus back over its own release.
+func let_go(reqs: Array) -> void:
+	var now := Time.get_ticks_msec()
+	for r: Array in reqs:
+		r[1] = mini(int(r[1]), now)
 
 
 ## One of mix_priorities.gd's kinds (dialogue, boss_stinger, stinger, combat, menu): everything beneath it steps down by the table's dB.
@@ -114,10 +121,12 @@ func priority(kind: String) -> void:
 		_request(bus, float(r[0]), float(r[1]), float(r[2]))
 
 
-func _request(bus: String, db: float, hold: float, release: float) -> void:
+func _request(bus: String, db: float, hold: float, release: float) -> Array:
 	if not _reqs.has(bus):
-		return
-	(_reqs[bus] as Array).append([db, Time.get_ticks_msec() + int(hold * 1000.0), maxf(release, 0.1)])
+		return []
+	var r := [db, Time.get_ticks_msec() + int(hold * 1000.0), maxf(release, 0.1)]
+	(_reqs[bus] as Array).append(r)
+	return [r]
 
 
 func _process(dt: float) -> void:
@@ -128,6 +137,8 @@ func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	for b: String in _reqs:
 		var list: Array = _reqs[b]
+		if list.is_empty() and float(_cur[b]) == 0.0:
+			continue                             # nothing asked and back at rest: its gain is what was last sent
 		var goal := 0.0
 		var rel := 2.0
 		var back := 0.0

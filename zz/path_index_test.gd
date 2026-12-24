@@ -1,9 +1,12 @@
 extends Node
 ## RealmLayout.path_dist (path_index.gd: three grids of the segments near each cell) against the full scan over every
 ## segment, point by point: the same float, near a way, in open country and past the coarsest grid's reach.
+## And what is set by hand beside the ways: every watch post's ring keeps off the carriageway, near enough to be a haven on it.
 ##   godot --headless --path . res://zz/path_index_test.tscn
 
 const POINTS := 2500
+const WatchPosts := preload("res://core/world/watch/watch_posts.gd")
+const HAVEN := 26.0                      ## Wayfarers.SNAP
 
 var bad := 0
 
@@ -30,6 +33,9 @@ func _ready() -> void:
 			far += 1
 		var got := RealmLayout.path_dist(p)
 		_ok(got == want, "path_dist(%s) = %f, the full scan %f" % [p, got, want])
+	for id: String in WatchPosts.POSTS:
+		var d := RealmLayout.path_dist((WatchPosts.POSTS[id] as Dictionary).at)
+		_ok(d >= WatchPosts.ROOM and d < HAVEN, "the watch post %s stands %.1f m off its way's edge (%.1f .. %.0f)" % [id, d, WatchPosts.ROOM, HAVEN])
 	print("path_index_test: %d points, %d beyond 120 m of a way, %d segments: %s" % [POINTS, far, segs.size(), "FAIL %d" % bad if bad > 0 else "PASS"])
 	get_tree().quit(1 if bad > 0 else 0)
 

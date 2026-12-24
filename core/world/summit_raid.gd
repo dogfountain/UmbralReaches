@@ -79,6 +79,7 @@ class Pylon extends Node3D:
 		_light.set_meta(&"light_class", "fill")
 		add_child(_light)
 		LightPolicy.apply_fade(_light)
+		_light.set_meta(&"policy_own", true)
 		# the ring of its light on the deck, and the fill that grows as you rekindle it
 		_ring_mat = StandardMaterial3D.new()
 		_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -233,6 +234,7 @@ func _build(_hb: Basis) -> void:
 		add_child(l)
 		l.global_position = _at(deg, R - 1.5) + Vector3.UP * 2.0
 		LightPolicy.apply_fade(l)
+		l.set_meta(&"policy_own", true)          # (set_mood drives its energy: a settings change took the mood's for its base and lifted it)
 		_edge_lights.append(l)
 	# a cold key light down the cirque onto the deck (no shadows: the budget)
 	_key = SpotLight3D.new()
@@ -248,6 +250,11 @@ func _build(_hb: Basis) -> void:
 	_key.global_position = C + Vector3(0.0, 42.0, -26.0)
 	_key.look_at(C, Vector3.UP)
 	LightPolicy.apply_fade(_key)
+	# (the policy's fade is measured from the camera to the lamp, and this one hangs 49 m from the deck's middle: at a fill lamp's
+	# 36 m it was drawn from nowhere on the floor, and the fight's moods showed nothing)
+	_key.distance_fade_begin = 120.0
+	_key.distance_fade_length = 30.0
+	_key.set_meta(&"policy_own", true)
 	print("SUMMIT_RAID room r %.1f: %d pylons at r %.1f, broken edges %s" % [R, pylons.size(), PYLON_R, EDGE_ANGLES])
 
 

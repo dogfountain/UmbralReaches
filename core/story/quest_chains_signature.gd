@@ -22,7 +22,7 @@ const BOUNDS := {"name": "Beating the Bounds", "giver": "ruan", "where": "Gammer
 	"steps": [
 		{"kind": "visit", "at": Vector2(-257.0, -7.0), "r": 8.0, "label": "The Holds' ward-stone", "text": "Begin the bounds at the Holds' ward-stone, west of the fire"},
 		{"kind": "visit", "at": Vector2(-109.0, 1.5), "r": 8.0, "label": "The wood's ward-stone", "text": "Walk on to the ward-stone under the Thornwood's oaks"},
-		{"kind": "visit", "at": Vector2(-87.0, -24.5), "r": 8.0, "label": "The glade's ward-stone", "text": "Close the bounds at the ward-stone in the Glimmer Glade"},
+		{"kind": "visit", "at": Vector2(-40.4, 32.8), "by": "glade_shrine", "off": Vector2(2.6, 2.3), "r": 8.0, "label": "The glade's ward-stone", "text": "Close the bounds at the ward-stone in the Glimmer Glade"},
 		{"kind": "turnin", "who": "ruan", "text": "Tell Gammer Ruan the bounds are walked"},
 	],
 	"reward": {"ash": 18, "items": {"relic_fragment": 1}},
@@ -104,7 +104,7 @@ const FIELD_ROUND := {"name": "The Sexton's Round", "giver": "agathe", "where": 
 	"text": "The sexton walked the ranks end to end every night, and said the count at the gate and again at the last stone, so the field knew nobody was missing. I have the gate. I cannot do the walk, and it must be walked, not skipped to. Go to the head of the ranks and go down them, and whatever gets up on the way, put back.",
 	"steps": [
 		{"kind": "visit", "at": Vector2(-55.0, 173.0), "r": 8.0, "label": "The head of the ranks", "text": "Begin the round at the head of the pilgrims' ranks"},
-		{"kind": "slay", "of": 5, "region": "necropolis", "label": "Risen from the ranks", "at": Vector2(-49.0, 187.0),
+		{"kind": "slay", "of": 5, "region": "necropolis,ossuary", "label": "Risen from the ranks", "at": Vector2(-64.0, 200.0),
 			"text": "Go down the ranks and put back what rises on the way ({n}/{of})"},
 		{"kind": "visit", "at": Vector2(-49.0, 201.0), "r": 9.0, "label": "The last stone", "text": "Finish the round at the last stone of the ranks"},
 		{"kind": "turnin", "who": "agathe", "text": "Say the count with Sister Agathe at the gate"},
@@ -117,12 +117,12 @@ const MERE_FERRY := {"name": "The Last Crossing", "giver": "cadoc", "where": "Ca
 	"offer": true, "avail": "qd:mere_lamps,qd:well_answer",
 	"text": "The ferry ran lit, always: a lamp at the bow going over, another at the stern coming back, so the water knew the boat was full. I can't row it, and I won't do it half. Take my lamp to the east landing. Somebody waits there, with another. Walk them back to me along the shore, lit, and don't let the mere have either. The mere has been waiting for a full boat nine winters.",
 	"steps": [
-		{"kind": "find", "at": Vector2(161.5, 131.5), "text": "Take the ferry-lamp from Cadoc's bow-post"},
+		{"kind": "find", "at": Vector2(167.5, 136.5), "text": "Take the ferry-lamp from Cadoc's bow-post"},
 		{"kind": "carry", "from": "ferry_lamp_out", "to": Vector2(194.0, 159.5), "r": 6.0, "time": 135.0, "label": "Ferry-lamp",
 			"lost": "The ferry-lamp has guttered in the wet. Cadoc has another.",
 			"text": "Carry the ferry-lamp to the east landing before it gutters ({t} s)"},
 		{"kind": "escort", "at": Vector2(163.0, 130.0), "label": "The passenger", "hp": 22.0,
-			"path": [Vector2(195.0, 157.5), Vector2(190.0, 153.5), Vector2(175.5, 136.5), Vector2(163.0, 130.0)],
+			"path": [Vector2(195.0, 157.5), Vector2(190.0, 153.5), Vector2(175.5, 139.0), Vector2(163.0, 130.0)],
 			"ambush": {1: {"kinds": ["spitter", "wretch"], "n": 3}, 2: {"kinds": ["wretch"], "n": 2}},
 			"rig": {"seed": 7210, "sex": "f", "age": "old", "garment": "robe", "hood": true, "hair": "bun", "l": "lantern"},
 			"text": "Walk the passenger from the east landing back to Cadoc's, lamp lit; keep what the mere sends off them"},

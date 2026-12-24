@@ -25,7 +25,7 @@ static func build(parent: Node) -> void:
 	# --- cottages -------------------------------------------------------------------------------
 	var maud: Dictionary = Cottage.build(L, "hw_maud", Pilot.hw_at("hw_maud", Vector2(-17.0, 42.0)), 6.6, 5.0, face(Vector2(-17, 42), BRAZIER), "lit", "thatch", "lore_plaster")
 	var harrow: Dictionary = Cottage.build(L, "hw_harrow", Pilot.hw_at("hw_harrow", Vector2(-19.0, 13.0)), 6.2, 4.8, face(Vector2(-19, 13), BRAZIER) + 0.2, "ruin", "slate")
-	var reed: Dictionary = Cottage.build(L, "hw_reed", Vector2(22.0, 42.0), 6.4, 5.0, 0.0, "dark", "slate")
+	var reed: Dictionary = Cottage.build(L, "hw_reed", Pilot.hw_at("hw_reed", Vector2(22.0, 42.0)), 6.4, 5.0, 0.0, "dark", "slate")
 	var barn: Dictionary = Cottage.build(L, "hw_cobb", Vector2(-33.0, 37.5), 7.0, 5.4, PI * 0.5 + 0.15, "burned", "thatch")
 	var south: Dictionary = Cottage.build(L, "hw_south", Pilot.hw_at("hw_south", Vector2(-15.0, 64.0)), 6.0, 4.8, face(Vector2(-15, 64), Vector2(-10, 55)), "dark", "thatch", "lore_plaster")
 	# Maud's door plaque and the window spill
@@ -73,16 +73,16 @@ static func build(parent: Node) -> void:
 	L.scrap("hw_maud_2", gp + Vector3(0.9, 0.25, 0.4), gp + Vector3(0.08, 0.95, 0))
 	L.site("hw_garden_w", gr_w, L.g(gr_w.get_center().x, gr_w.get_center().y))
 	var gr_e := Rect2(29.5, 44.0, 5.5, 5.0) if gw else Rect2(27.0, 43.5, 5.5, 5.0)
-	L.garden(gr_e, 3)
+	L.garden(gr_e, 3, false, Rect2(31.2, 47.1, 3.8, 1.9) if gw else Rect2())      # (the corner Ewan lies in)
 	L.site("hw_garden_e", gr_e, L.g(gr_e.get_center().x, gr_e.get_center().y))
 	# (map audit: off west_way and the henge stair's foot, which moved here with the 1.6x floor)
 	var gr_n := Rect2(-23.5, -1.5, 5.0, 4.5) if gw else Rect2(-27.5, 6.0, 5.0, 4.5)
 	L.garden(gr_n, 0)
 	L.site("hw_garden_n", gr_n, L.g(gr_n.get_center().x, gr_n.get_center().y))
-	# Ewan Reed's grave in the east garden's corner
-	var gq := Vector2(33.6, 48.0) if gw else Vector2(31.6, 47.6)
+	# Ewan Reed's grave in the east garden's corner, his stone at its west end: she stands at its foot (village_cast.gd reed_grave)
+	var gq := Vector2(31.4, 48.2) if gw else Vector2(31.6, 47.6)
 	var tg: Vector3 = L.gv(gq.x, gq.y)
-	var face_pt: Vector3 = L.headstone(tg, face(gq, Vector2(25, 42)), 1, 0.85, Vector2(0.08, -0.05), "lore_tstone", true)
+	var face_pt: Vector3 = L.headstone(tg, -PI * 0.5 if gw else face(gq, Vector2(25, 42)), 1, 0.85, Vector2(0.08, -0.05), "lore_tstone", true)
 	L.scrap("hw_reed", face_pt)
 	# --- Edda's forge across the road ------------------------------------------------------------
 	if pieces:
@@ -92,14 +92,15 @@ static func build(parent: Node) -> void:
 	# --- noticeboard, shrine, green -----------------------------------------------------------
 	var nb := Pilot.hw_xz(Vector2(-5.5, 45.5))       # in front of the gate's wall, where the road arrives (scale_pilot.gd HW_POINTS)
 	if pieces:
-		pieces.notice(nb, face(nb, BRAZIER), ["hw_notice_keep", "hw_notice_lost", "hw_notice_stair"])
+		pieces.notice(nb, 0.0, ["hw_notice_keep", "hw_notice_lost", "hw_notice_stair"])
 		pieces.shrine(Vector2(-8.5, 19.5), face(Vector2(-8.5, 19.5), BRAZIER))
 	else:
 		_noticeboard(L, nb, face(nb, BRAZIER))
 		_shrine(L, Vector2(-8.5, 19.5), face(Vector2(-8.5, 19.5), BRAZIER))
 	var b1 := Vector2(-8.2, 37.4) if gw else Vector2(-11.6, 36.0)     # off the stalls' front
 	L.bench(L.gv(b1.x, b1.y), face(b1, BRAZIER) + PI)
-	L.bench(L.gv(8.6, 41.6), face(Vector2(8.6, 41.6), BRAZIER) + PI)
+	var b2 := Vector2(7.8, 37.3) if gw else Vector2(8.6, 41.6)        # the third stall stands by the gate
+	L.bench(L.gv(b2.x, b2.y), face(b2, BRAZIER) + PI)
 	var hs: Vector3 = L.gv(6.2, 22.4)
 	var hb := Basis(Vector3.UP, face(Vector2(6.2, 22.4), BRAZIER))
 	# the hearthstone is modelled (hw_hearthstone.glb: a dressed plinth, the sloped top with its burnt hollow); the old boxes' collision stays
@@ -307,6 +308,6 @@ static func _woodpile(L: RefCounted, at: Vector3, yaw: float) -> void:
 		for i in 6 - row:
 			var q := at + b * Vector3(-0.5 + 0.2 * float(i) + 0.1 * float(row), 0.1 + 0.17 * float(row), 0)
 			var cm := CreatureMesh.new(L.rng.randi())
-			cm.tube(PackedVector3Array([Vector3(0, 0, -0.45), Vector3(0, 0, 0.45)]), PackedFloat32Array([0.09, 0.09]), 7, Color(0.75, 0.65, 0.55), 0.0, 0.15)
+			cm.tube(PackedVector3Array([Vector3(0, 0, -0.45), Vector3(0, 0, 0.45)]), PackedFloat32Array([0.09, 0.09]), 7, Color(0.75, 0.65, 0.55), 0.0, 0.15, 0.0, Vector2.ONE, 0.0, true)
 			LK.organic(L.p, "lore_beam", cm.commit(), Transform3D(b * Basis(Vector3.BACK, L.rng.randf() * TAU), q))
 	LK.col_box(L.p, at + b * Vector3(0, 0.3, 0), Vector3(1.3, 0.6, 0.9), b)

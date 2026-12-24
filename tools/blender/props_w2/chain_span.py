@@ -319,10 +319,9 @@ def toll(P, Pc, Pw):
             x += w
     for k in range(6):
         gbeam(P, TIM, (-2.4 + k * 0.96, 3.0, -2.4), (-2.4 + k * 0.96, 3.4, 2.4), 0.1, 0.14)
-    # barrels and a crate outside, a rope from the hut to the gate's rail
+    # barrels outside, a rope from the hut to the gate's rail
     for (x, z) in ((3.4, 0.0), (3.4, 1.0)):
-        cask(P, Vector((-x, 0.0, z)), 0.9, 0.34)
-    SS.crate(P, Vector((3.2, 0.0, 0.5)), 0.4, 0.85)
+        cask(P, Vector((-x, 0.45, z)), 0.9, 0.34)      # on the hillside, which stands half a metre over the floor here
 
 
 def main():

@@ -12,11 +12,11 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const OFFSET := Vector3(-2.3, 0.0, 0.4)  ## brazier-local: to its side, off the respawn spot (+z)
 ## r34 layout: fires whose side is somebody's road. Hearthward's fire (the spawn Sanctuary) has the
 ## villagers' walking nodes on all four sides (village_cast.gd brazier_w/e/n/s, 2.3 m out): the post at
-## OFFSET stood on brazier_w and cut the green_w edge (zz/village_test). Its post goes to the north-west
-## diagonal, 2.4 m clear of the respawn spot and every walking node and edge.
-## The glade's fire stands beside west_way at the Thorn Henge stair's foot: its post at OFFSET stood on the road into the stair
+## OFFSET stood on brazier_w and cut the green_w edge (zz/village_test). Its post goes to the north-east
+## diagonal, clear of the market cross's steps and the walking nodes.
+## The henge-stair fire stands beside west_way at the Thorn Henge stair's foot: its post at OFFSET stood on the road into the stair
 ## (zone fit), so it goes to the fire's other side.
-const SEAT_OFFSETS := {"Sanctuary": Vector3(-2.3, 0.0, 2.6), "Shrine": Vector3(2.3, 0.0, -0.4), "HengeFire": Vector3(-0.9, 0.0, -0.9)}   # the henge stair's rest: its post on the platform's corner, off the stair
+const SEAT_OFFSETS := {"Sanctuary": Vector3(2.6, 0.0, -2.6), "Shrine": Vector3(2.3, 0.0, -0.4), "HengeFire": Vector3(-0.9, 0.0, -0.9)}   # the henge stair's rest: its post on the platform's corner, off the stair
 
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 static var _kit_cache := {}
@@ -165,7 +165,7 @@ func _build() -> void:
 	add_child(_sparks)
 	# a thin collider so the wanderer walks round it, not through
 	var body := StaticBody3D.new()
-	body.collision_layer = Layers.PROPS
+	body.collision_layer = Layers.PROPS | Layers.SOLID
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()

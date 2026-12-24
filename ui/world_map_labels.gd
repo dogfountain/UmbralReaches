@@ -11,7 +11,7 @@ const INK := Color(0.1, 0.055, 0.03)
 const HALO := Color(0.93, 0.86, 0.68, 0.96)
 const MIN_PX := [18.0, 16.0, 15.0, 14.0]             ## smallest on-screen size by tier
 const MAX_PX := 32.0
-const INKED := [[Vector2(-346.5, 129.0), Vector2(-336.0, 114.0)], [Vector2(-232.5, 259.5), Vector2(-232.5, 160.5)], [Vector2(232.5, 259.5), Vector2(232.5, 160.5)]]
+const INKED := [[Vector2(-346.5, 129.0), Vector2(-336.0, 114.0)], [Vector2(-277.0, -2.0), Vector2(-271.0, -76.0)], [Vector2(257.0, 270.0), Vector2(240.0, 200.0)]]
 const PAD := Vector2(9.0, 4.0)                       ## the margin round the letters (their halo) for placement
 
 var cinzel: Font
@@ -42,7 +42,7 @@ func _init(font: Font) -> void:
 			"id": String(r.id), "text": LoreDB.place_name(String(r.id)).to_upper(), "at": rc.get_center() if r.has("rect") else r.c,
 			"tier": tier, "tall": tall, "dot": not r.has("rect"), "base": [15.0, 11.5, 9.2, 7.7][tier]})
 	for l: Array in Landmarks.LIST:                       # landmarks the sketch has reached are named, laid out with the rest
-		_items.append({"id": String(l[0]), "text": String(l[1]).to_upper(), "at": l[2], "tier": 3, "tall": false, "dot": true, "base": 7.7})
+		_items.append({"id": String(l[0]), "text": Landmarks.name_of(l).to_upper(), "at": l[2], "tier": 3, "tall": false, "dot": true, "base": 7.7})
 
 
 static func _area(r: Dictionary) -> float:
@@ -56,6 +56,8 @@ func reset() -> void:
 
 func set_marks(at: PackedVector2Array) -> void:
 	_marks = at.duplicate()
+	for l: Array in Landmarks.LIST:                     # and the landmarks' own drawings
+		_marks.append(l[2])
 	for ln: Array in INKED:                            # lettering baked into the sheet (ui/world_map_ink.gd) is something to keep clear of too
 		var a: Vector2 = ln[0]
 		var b: Vector2 = ln[1]

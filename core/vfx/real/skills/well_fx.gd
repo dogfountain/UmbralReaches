@@ -62,7 +62,7 @@ static func _opened(feet: Vector3, radius: float, life: float, id: int) -> void:
 	RealFx.pillar(feet, EL, &"wisp", 0.55, 0.1, 1.2, hold, _rides({"size": Vector3(radius, 1.0, radius), "twist": 3.2, "spin": 2.2, "body": 0.12, "tile": Vector2(3.0, 0.8),
 		"scroll": Vector2(0.0, -0.9), "erode": Vector2(0.12, 0.12), "fade": Vector3(0.3, 0.12, 0.0), "tin": 0.5 / hold, "tout": 0.5 / hold, "distort": 0.1,
 		"edge": 0.25, "depth": 0.5, "fresnel": 0.0}, by))
-	RealFx.light(feet + Vector3.UP * 0.3, EL, 4.0, radius * 1.9, life, RealCurves.HOLD, {"pri": 2, "negative": true, "flicker": 0.1})   # the floor inside is dark
+	RealFx.light(feet + Vector3.UP * 0.3, EL, 4.0, radius * 1.9, life, RealCurves.HOLD, {"pri": 2, "negative": true, "flicker": 0.1, "follow": by})   # the floor inside is dark
 	RealFx.kick(feet, 0.2, 12.0)
 
 
@@ -82,7 +82,7 @@ static func ignite(feet: Vector3, radius: float, remain: float, by: Node3D = nul
 	var heart := feet + Vector3.UP * 1.1
 	RealFx.flash(heart, FIRE, radius * 0.3, 3, 1.0)
 	RealFx.light(heart, FIRE, 9.0, radius * 3.0, 0.45, RealCurves.PULSE, {"pri": 3})
-	RealFx.light(heart, FIRE, 3.0, radius * 2.2, remain, RealCurves.EMBER, {"pri": 2, "flicker": 0.45})
+	RealFx.light(heart, FIRE, 3.0, radius * 2.2, remain, RealCurves.EMBER, {"pri": 2, "flicker": 0.45, "follow": by})
 	RealFx.shock(feet + Vector3.UP * 0.1, Vector3.UP, FIRE, radius * 1.1, 0.45, 0.06)
 	var hold := maxf(remain, 0.6)
 	RealFx.pillar(feet, FIRE, &"fire", 0.45, 0.07, 3.4, hold, _rides({"size": Vector3(radius, 1.0, radius), "twist": 2.0, "spin": 2.0, "body": 0.2, "tile": Vector2(3.0, 1.0),
@@ -91,7 +91,7 @@ static func ignite(feet: Vector3, radius: float, remain: float, by: Node3D = nul
 	RealFx.ring(feet, Vector3.UP, FIRE, &"fire", radius * 0.3, radius, 0.6, {"body": 0.2, "width": 0.5, "tile": Vector2(6.0, 0.6), "tin": 0.0, "tout": 0.6, "distort": 0.1})
 	RealFx.embers(feet + Vector3.UP * 0.2, FIRE, {"count": 0.5, "ring": radius * 0.95, "life": 2.0, "lift": 2.0, "speed": Vector2(0.3, 1.0), "cone": 0.5})
 	RealFx.decal(feet, Vector3.UP, &"scorch", radius * 0.95, remain + 0.5, FIRE, 1.0, _rides({}, by))
-	RealFx.haze(heart, FIRE, radius * 0.5, remain, 0.025)
+	RealFx.haze(heart, FIRE, radius * 0.5, remain, 0.025, by)
 	RealFx.kick(feet, 0.25, 12.0)
 
 
@@ -106,7 +106,7 @@ static func collapse(feet: Vector3, radius: float, burning: bool) -> void:
 		RealFx.card(heart, el, &"star", radius * 0.8, 0.26, {"to": radius * 1.8, "erode": Vector2(0.02, 0.5), "tin": 0.0, "tout": 0.7, "solid": 0.0, "flash": 1.0})
 		RealFx.light(heart, el, 9.0, radius * 2.6, 0.4, RealCurves.PULSE, {"pri": 3})
 		RealFx.shock(feet + Vector3.UP * 0.08, Vector3.UP, el, radius * 1.1, 0.5, 0.07)
-		RealFx.pillar(feet, el, &"fire", 0.4, 1.0, 0.8, 0.5, {"size": radius * 0.3, "to": radius * 0.9, "body": 0.2, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
+		RealFx.pillar(feet, el, &"fire", 0.4, 1.0, 0.8, 0.5, {"normal": RealFx.slope(feet, radius), "size": radius * 0.3, "to": radius * 0.9, "body": 0.2, "tile": Vector2(5.0, 0.7), "scroll": Vector2(0.0, -1.6),
 			"erode": Vector2(0.08, 0.5), "taper": 0.45, "fade": Vector3(0.04, 0.4, 0.0), "tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.16, "fresnel": 0.0})
 		RealFx.ring(Vector3(feet.x, fy, feet.z), Vector3.UP, el, &"wisp", radius * 0.2, radius * 1.05, 0.5, {"body": 0.16, "width": 0.55, "tile": Vector2(5.0, 0.6),
 			"tin": 0.0, "tout": 0.6, "distort": 0.1, "edge": 0.2})

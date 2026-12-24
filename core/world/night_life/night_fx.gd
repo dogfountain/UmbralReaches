@@ -8,19 +8,20 @@ extends RefCounted
 ## Systems call `NightFx.burst(at, colour, id, dir, ratio)`; nothing else under core/world/night_life calls Vfx.burst. Static.
 
 const Access := preload("res://ui/access.gd")
+## (gravity is + up, as Vfx has it: the drips, the chips and the sparks flew up and the steam sank)
 const PRESETS := {
 	"arena_mark": {"count": 40, "life": 1.2, "speed": Vector2(2.0, 7.0), "size": 0.07, "gravity": -1.0, "spread": 180.0, "damping": 1.5},
 	"crit": {"count": 22, "life": 0.55, "speed": Vector2(3.0, 8.0), "size": 0.06, "gravity": -9.0, "trail": 0.12, "spread": 70.0, "damping": 2.0},
-	"hurt": {"count": 12, "life": 0.35, "speed": Vector2(2.0, 6.0), "size": 0.045, "gravity": 4.0, "spread": 60.0, "damping": 2.0},
+	"hurt": {"count": 12, "life": 0.35, "speed": Vector2(2.0, 6.0), "size": 0.045, "gravity": -4.0, "spread": 60.0, "damping": 2.0},
 	"kill": {"count": 18, "life": 1.5, "speed": Vector2(0.8, 2.6), "size": 0.07, "gravity": 0.9, "spread": 40.0, "damping": 1.2},
 	"kindle": {"count": 40, "life": 1.8, "speed": Vector2(1.5, 6.0), "size": 0.08, "gravity": 0.5, "spread": 60.0, "damping": 1.1},
 	"mote": {"count": 6, "life": 2.6, "speed": Vector2(0.15, 0.5), "size": 0.07, "gravity": 0.25, "spread": 80.0, "damping": 0.8},
 	"found": {"count": 34, "life": 1.3, "speed": Vector2(1.5, 5.0), "size": 0.09, "gravity": 0.6, "spread": 180.0, "damping": 1.6},
 	"snap": {"count": 20, "life": 0.4, "speed": Vector2(3.0, 8.0), "size": 0.06, "gravity": -4.0, "trail": 0.1, "spread": 180.0, "damping": 3.0},
 	"cast_done": {"count": 14, "life": 0.4, "speed": Vector2(2.0, 5.0), "size": 0.05, "gravity": -3.0, "spread": 180.0, "damping": 2.0},
-	"fizzle": {"count": 10, "life": 0.3, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": 4.0, "spread": 180.0, "damping": 2.5},
+	"fizzle": {"count": 10, "life": 0.3, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": -4.0, "spread": 180.0, "damping": 2.5},
 	"scar": {"count": 10, "life": 1.0, "speed": Vector2(0.3, 1.0), "size": 0.05, "gravity": -1.2, "spread": 35.0},
-	"shard": {"count": 4, "life": 0.7, "speed": Vector2(0.2, 0.8), "size": 0.045, "gravity": 3.0, "spread": 180.0},
+	"shard": {"count": 4, "life": 0.7, "speed": Vector2(0.2, 0.8), "size": 0.045, "gravity": -3.0, "spread": 180.0},
 	"shaken": {"count": 3, "life": 0.4, "speed": Vector2(1.0, 2.5), "size": 0.04, "gravity": 0.0, "spread": 180.0, "damping": 2.0},
 	"reson": {"count": 6, "life": 1.2, "speed": Vector2(0.2, 0.6), "size": 0.045, "gravity": -0.5, "spread": 60.0},
 	"surge": {"count": 5, "life": 0.5, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": -2.0, "spread": 120.0},
@@ -28,12 +29,12 @@ const PRESETS := {
 	"pickup": {"count": 8, "life": 0.9, "speed": Vector2(0.4, 1.4), "size": 0.045, "gravity": -1.0, "spread": 50.0},
 	"level": {"count": 60, "life": 1.8, "speed": Vector2(1.0, 4.5), "size": 0.06, "gravity": -1.5, "spread": 25.0},
 	"reach": {"count": 5, "life": 1.2, "speed": Vector2(0.6, 1.8), "size": 0.05, "gravity": 0.7, "spread": 25.0, "damping": 0.6},
-	"drip": {"count": 2, "life": 0.6, "speed": Vector2(0.05, 0.3), "size": 0.025, "gravity": 9.0, "spread": 10.0},
-	"breath": {"count": 5, "life": 1.2, "speed": Vector2(0.15, 0.4), "size": 0.12, "gravity": -0.15, "spread": 25.0},
-	"chips": {"count": 8, "life": 0.6, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": 8.0, "spread": 70.0, "damping": 1.0},
-	"spark": {"count": 8, "life": 0.45, "speed": Vector2(1.5, 4.5), "size": 0.03, "gravity": 7.0, "spread": 80.0, "damping": 0.8},
-	"dust": {"count": 14, "life": 0.9, "speed": Vector2(0.6, 2.2), "size": 0.28, "gravity": -0.3, "spread": 160.0, "damping": 1.6},
-	"steam": {"count": 8, "life": 1.4, "speed": Vector2(0.3, 0.9), "size": 0.22, "gravity": -0.6, "spread": 40.0},
+	"drip": {"count": 2, "life": 0.6, "speed": Vector2(0.05, 0.3), "size": 0.025, "gravity": -9.0, "spread": 10.0, "additive": false, "wet": true},
+	"breath": {"count": 5, "life": 1.2, "speed": Vector2(0.15, 0.4), "size": 0.16, "gravity": 0.15, "spread": 25.0, "additive": false},
+	"chips": {"count": 8, "life": 0.6, "speed": Vector2(1.0, 3.0), "size": 0.04, "gravity": -8.0, "spread": 70.0, "damping": 1.0, "additive": false},
+	"spark": {"count": 8, "life": 0.45, "speed": Vector2(1.5, 4.5), "size": 0.03, "gravity": -7.0, "spread": 80.0, "damping": 0.8},
+	"dust": {"count": 14, "life": 0.9, "speed": Vector2(0.6, 2.2), "size": 0.36, "gravity": -0.1, "spread": 160.0, "damping": 1.6, "additive": false},
+	"steam": {"count": 8, "life": 1.4, "speed": Vector2(0.3, 0.9), "size": 0.3, "gravity": 0.5, "spread": 40.0, "additive": false},
 }
 
 ## The colours each preset is thrown in (what NightWarm replays); arena colours come from the arena palettes.

@@ -13,6 +13,7 @@ extends RefCounted
 ## Modules own their own files; this file and the hooks in glimmers.gd / main.gd belong to the lead.
 
 const FinalSeat := preload("res://core/world/realm/final_seat.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const GroundFollow := preload("res://core/world/realm/ground_follow.gd")
 const FadeGuard := preload("res://core/world/fade_guard.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
@@ -96,6 +97,7 @@ static func own_add(key: String, since_usec: int) -> void:
 ## (road waystones and mileposts, the barrows, Thornwood's relics, field walls, the cart...).
 static func reset_registries() -> void:
 	WorldLanes.sites.clear()
+	WorldLanes.sites_changed()
 	WorldLanes.extra_lanes.clear()
 	WorldLanes.portals.clear()
 	WorldLanes.clear_cache()
@@ -118,6 +120,9 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
 	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],
+	"res://core/world/realm/tree_body.gd": ["_shapes", "_cyls", "_boxes"],
+	"res://core/world/realm/flora_emit.gd": ["_full_hull"],
+	"res://core/world/footing.gd": ["_cache"],                     # (keyed by Mesh: last night's rocks and trees stayed alive)
 	"res://core/world/realm/flora/flora_assets.gd": ["_kinds", "_ground_read", "_mats", "_ranged"],
 	"res://core/world/mesh_chunks.gd": ["_lod_cache"],
 	"res://core/world/realm/gen_cache.gd": ["_shapes", "_primed"],
@@ -128,6 +133,10 @@ const _STATIC_CACHES := {
 	# --- south marches ---
 	"res://core/world/realm/south_marches_kit.gd": ["_cache"],
 	"res://core/world/realm/site_props.gd": ["_meshes", "_cloth"],
+	"res://core/world/reactive/breakables.gd": ["_pool", "_float"],
+	"res://core/world/reactive/wreck_fire.gd": ["_pool"],
+	"res://core/world/reactive/blows.gd": ["_drum"],
+	"res://core/enemy/enemy_slam.gd": ["fires"],
 	"res://core/world/realm/lamps/lamp.gd": ["_meshes", "_mats", "_kits"],      # (30 Nov: _kits held the glb meshes past the night)
 	"res://core/life/village/villager_shadow.gd": ["_mem"],
 	# --- the vistas ---
@@ -139,7 +148,7 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/ground_map.gd": ["map_tex", "tint_tex"],
 	# --- exit leaks: lazily made engine objects that statics kept past the night (the renderer closes first) ---
 	"res://core/enemy/enemy.gd": ["_hp_bar_mesh"],
-	"res://core/enemy/spit_orb.gd": ["_flare_mesh"],
+	"res://core/enemy/spit_orb.gd": ["_looks"],
 	"res://core/world/realm/landmark_beacon.gd": ["_mesh", "_mat", "_tex"],
 	# (30 Nov: the landmarks' made sounds and soft sprite outlived the night; the assets audit, fix_07)
 	"res://core/world/realm/landmarks/landmark_sound.gd": ["_cache"],
@@ -228,21 +237,27 @@ static func build(root: Node) -> void:
 	await _run("dress", root)
 	await _run("yards", root)
 	await _run("lamps", root)
+	_follow_lamps(root)
 	t = Time.get_ticks_usec()
 	await TerrainStamp.settle(root)              # the ground yields to the floors as built (after every building and its dress, before the nav)
 	await Phys.window(root.get_tree())
 	w = Time.get_ticks_usec()
-	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
-	FinalSeat.flora(root)                        # and the flora's ground cover (W105)
+	await FinalSeat.settle(root)                 # props that stood on the ground before the settle moved it
+	await FinalSeat.flora(root)                  # and the flora's ground cover (W105)
+	await Phys.window(root.get_tree())
 	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
 	if not ("--no-merge" in OS.get_cmdline_user_args()):          # (zz/collide_audit: each prop keeps its own batch)
 		print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
 	GroundFollow.settle(root)                    # chests stand on the floors as built and the ground as settled
 	print("TERRAIN_STAMP %d cells taken out at the cave and hall mouths" % TerrainStamp.punch_portals(root))
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
+	var ga: Variant = root.get_node_or_null("Gathering")
+	if ga != null:
+		ga.lay()                                 # the ash-blooms and grave-iron: on the settled ground, before the foes' ways are marked round the boulders
 	own_add("stage: terrain settle", w)
 	prof_add("stage: terrain settle", t)
 	phase("stage_terrain_settle", t)
+	preload("res://core/world/realm/flora_beds.gd").through(root)      # no plant through a rock, a stair or a root that was built after it
 	await _run("nav", root)                      # after every collider is in; waits a bounded time for the bake
 	await Phys.window(root.get_tree())
 	t = Time.get_ticks_usec()
@@ -275,6 +290,22 @@ static func build(root: Node) -> void:
 	print(PlacementCache.summary())
 	print("REALM built in %d ms" % (Time.get_ticks_msec() - t0))
 	print("LOADING_PHASE realm_build_total %d" % (Time.get_ticks_msec() - t0))
+
+
+## A lamp that stands on the bare land goes down with it where the ground is settled under a floor (one hung, set in a wall or stood
+## on a deck keeps its place).
+static func _follow_lamps(root: Node) -> void:
+	var lamps := root.get_node_or_null("Lamps")
+	if lamps == null:
+		return
+	var ground := GroundSeat.fast_fn()
+	for c in lamps.get_children():
+		var lamp := c as Node3D
+		if lamp == null:
+			continue
+		var at := lamp.global_position
+		if absf(at.y - float(ground.call(at.x, at.z))) < 0.25:
+			lamp.add_to_group(TerrainStamp.FOLLOW)
 
 
 # (The big glb scenes used to be requested on worker threads here, ahead of the places that load them. A/B on a

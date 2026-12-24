@@ -21,6 +21,9 @@ const StickStep := preload("res://ui/stick_step.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
 const Card := preload("res://ui/item_card.gd")
 const PageGrid := preload("res://ui/page_grid.gd")
+const HudPrefs := preload("res://ui/hud_prefs.gd")
+const FEED_LEFT := -740.0             ## the pickup lines: left of the minimap, right-aligned, wide enough for a long item name
+const FEED_RIGHT := -292.0            ## (their plates' edge touched the dial's rim at -250: polish, 20 Nov)
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
 const EDGE := Med.BRONZE
@@ -134,8 +137,8 @@ func _ready() -> void:
 	_root.visible = false
 	_feed = VBoxContainer.new()
 	_feed.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_feed.offset_left = -740.0                 # left of the minimap, right-aligned, wide enough for a long item name
-	_feed.offset_right = -292.0                # (its plates' edge touched the dial's rim at -250: polish, 20 Nov)
+	_feed.offset_left = FEED_LEFT
+	_feed.offset_right = FEED_RIGHT
 	_feed.offset_top = -330.0
 	_feed.offset_bottom = -44.0
 	_feed.alignment = BoxContainer.ALIGNMENT_END
@@ -320,12 +323,10 @@ func _show() -> void:
 		extra.append(Tip._c(INK, note))
 	var rid := String(d.get("relic", ""))
 	if rid != "" and Travel.relics.has(rid):
-		extra.append(Tip._c(INK, "Attuned: %s." % String(Travel.relics[rid]).capitalize()))
+		extra.append(Tip._c(INK, "Attuned: %s." % Reliquary.label(Travel.relics[rid])))
 		if _attune:
-			var opts: Array = Reliquary.VARIANTS.get(rid, [])
-			var cur: StringName = Travel.relics[rid]
-			var nxt: StringName = opts[(opts.find(cur) + 1) % opts.size()] if not opts.is_empty() else cur
-			extra.append(Tip._c(_GOLD, "[%s] or click: attune to %s" % [Interactable.prompt_key(), String(nxt).capitalize()]))
+			var nxt := Reliquary.next_variant(rid)
+			extra.append(Tip._c(_GOLD, "[%s] or click: %s" % [Interactable.prompt_key(), "attune to " + Reliquary.label(nxt) if nxt != &"" else "let it lie quiet"]))
 	elif _attune and rid == "":
 		extra.append(Tip._c(_GOLD, "Only relics can be attuned."))
 	var bb := Tip.item(id, Travel.count(id), {"head": false, "blocks": true})
@@ -444,6 +445,8 @@ func is_open() -> bool:
 
 
 func _on_gained(id: String, amount: int, total: int) -> void:
+	if not is_inside_tree():                     # (the night closing: a bag left on the ground stores itself after the panel has gone)
+		return
 	if amount <= 0:                       # r33 loot: spending (a sale, a trade) is not a pickup
 		if _root.visible:
 			_rebuild()
@@ -468,6 +471,9 @@ func _on_gained(id: String, amount: int, total: int) -> void:
 	line.add_theme_stylebox_override("normal", plate)
 	line.size_flags_horizontal = Control.SIZE_SHRINK_END
 	line.set_meta(&"item", id)
+	var inset := HudPrefs.safe_inset(get_viewport().get_visible_rect().size)      # HUD Width 16:9: the minimap stands in, and the lines with it
+	_feed.offset_left = FEED_LEFT - inset
+	_feed.offset_right = FEED_RIGHT - inset
 	_feed.add_child(line)
 	if String(d.kind) == "material":
 		# merge a burst of ash pickups into the newest line (matched by id: the old text test never

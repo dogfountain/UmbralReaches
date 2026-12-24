@@ -150,6 +150,7 @@ static func _dmat(strength: float) -> ShaderMaterial:
 		return _mats[key]
 	var m := ShaderMaterial.new()
 	m.shader = DISTORT
+	m.render_priority = -1                     # (it draws the solid scene again: before the flames and rings, or it wipes them out)
 	m.set_shader_parameter("strength", strength)
 	_mats[key] = m
 	return m

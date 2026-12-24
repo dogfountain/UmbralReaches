@@ -10,9 +10,11 @@ extends RefCounted
 ##                                      interrupted), "release" (bound only this many seconds: a
 ##                                      glob once thrown), "on_land" (Callable), "fx" (land style:
 ##                                      "blast" | "slam" | "sigil" | "acid" | "dirt")
+##                                     A wall between the zone's middle (a lane's near end) and the wanderer keeps it off him.
 ##   linger(host, at, r, life, gloom, every, col)   a pool that hurts while you stand in it
 ##   lob(host, from, to, time, col)     a glob thrown on a visible arc (visual only)
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Synth := preload("res://core/vfx/synth.gd")
 const BoneMesh := preload("res://core/enemy/bone_mesh.gd")
 const RED := Color(2.6, 0.55, 0.1)          ## SpellFx.DANGER_RED: a red the night grade keeps
@@ -59,10 +61,12 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 			return
 		var e2 := instance_from_id(eid) as Enemy
 		_land(at, opts, col)
+		if e2 != null and e2.is_inside_tree():
+			Enemy.EnemySlam.own_side(e2, at, opts)
 		if on_land.is_valid():
 			on_land.call()
 		var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
-		if p and BossKit.inside(p.global_position, at, opts):
+		if p and BossKit.inside(p.global_position, at, opts) and not _walled(p, at):
 			if p.is_evading():
 				if e2 != null and e2.is_alive():
 					p.on_evaded(e2)
@@ -74,6 +78,14 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 	return mi
 
 
+## Stone between where it landed and him, at the height of a chest.
+static func _walled(p: Player, at: Vector3) -> bool:
+	var space := Phys.try_space(p)
+	var from := at + Vector3.UP * 1.1
+	var to := p.global_position + Vector3.UP * 1.1
+	return space != null and from.distance_to(to) > 0.6 and not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)).is_empty()
+
+
 static func _land(at: Vector3, opts: Dictionary, col: Color) -> void:
 	var r: float = opts.get("radius", 1.0)
 	var rect: Vector2 = opts.get("rect", Vector2.ZERO)
@@ -82,6 +94,8 @@ static func _land(at: Vector3, opts: Dictionary, col: Color) -> void:
 	var centre := at + (b * Vector3(0, 0, -rect.y) if rect != Vector2.ZERO else Vector3.ZERO)
 	var span := maxf(r, rect.length())
 	var fx: String = opts.get("fx", "blast")
+	if span >= 1.4 and fx != "acid" and fx != "sigil":
+		Breakables.strike(Vfx.host(), centre + Vector3.UP * 0.4, minf(span, 4.0) * 0.85, 6.5, Vector3.ZERO, bool(opts.get("fire", false)))
 	var spikes: String = opts.get("spikes", "")
 	if spikes != "":
 		var host := Vfx.host()
