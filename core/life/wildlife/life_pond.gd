@@ -1,6 +1,7 @@
 extends "res://core/life/wildlife/life_group.gd"
 ## A fen pool's life (life system): frogs on its banks calling in a chorus (a looped positional
-## sound, throats pulsing with it), fish rising in rings, drizzle rings while it rains. The chorus
+## sound, throats pulsing with it), fish rising in rings and now and then one leaping clear (fish.gdshader), drizzle rings while it
+## rains. The chorus
 ## falls silent when danger is near: a hollowed thing within 22 m, you close by, or thunder; it starts
 ## again a frog at a time once it is quiet. Walk right up and the nearest frogs leap in (plop, ring).
 
@@ -10,6 +11,7 @@ var frogs: Array[Dictionary] = []
 var mmi: MultiMeshInstance3D
 var rings: MultiMeshInstance3D
 var ring_mat: ShaderMaterial
+var leapers: MultiMeshInstance3D      ## the fish that jump (null on a pool too narrow for one)
 var splash: MeshInstance3D
 var splash_age := -1.0
 var chorus: AudioStreamPlayer3D
@@ -68,11 +70,18 @@ func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 	LifePlace.shuffle(cells, rng)
 	var nf := clampi(cells.size() / 6, 1, 8)
 	var nr := clampi(cells.size(), 2, 18)
+	# a leap's stretch of water is open 2 m every way, so none starts from or lands on a bank
+	var open: Array[Vector2] = []
+	for c: Vector2 in cells:
+		if open.size() < clampi(cells.size() / 30, 1, 4) and [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(1.5, 1.5), Vector2(-1.5, 1.5),
+				Vector2(1.5, -1.5), Vector2(-1.5, -1.5)].all(func(o: Vector2) -> bool: return RL.in_water(c.x + o.x, c.y + o.y)):
+			open.append(c)
+	var nl := open.size() * 2             # two rings to a leap
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = LifeKit.mesh("ring")
-	mm.instance_count = nf + nr
+	mm.instance_count = nf + nr + nl
 	var lo := Vector3(INF, 0, INF)
 	var hi := Vector3(-INF, 0, -INF)
 	for i in nf + nr:
@@ -85,6 +94,24 @@ func setup(p: Dictionary, frog_spots: Array[Vector3], seed_v: int) -> void:
 			mm.set_instance_custom_data(i, Color(rng.randf_range(5.0, 12.0), rng.randf_range(0.0, 20.0), rng.randf_range(0.45, 0.8), 0.0))
 		else:
 			mm.set_instance_custom_data(i, Color(rng.randf_range(0.7, 1.3), rng.randf_range(0.0, 5.0), rng.randf_range(0.12, 0.2), 1.0))
+	if nl > 0:
+		leapers = LifeKit.group("fish", open.size())
+		leapers.name = "Fish"
+		var lr := RandomNumberGenerator.new()          # (its own stream: the pool's draws stay as they were)
+		lr.seed = seed_v + 977
+		for i in open.size():
+			var at := Vector3(open[i].x, RL.water_y_at(open[i].x, open[i].y) + 0.015, open[i].y) - center
+			lo = lo.min(at)
+			hi = hi.max(at)
+			var row := Color(lr.randf_range(13.0, 27.0), lr.randf(), lr.randf_range(0.2, 0.34), 0.0)
+			leapers.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+			leapers.multimesh.set_instance_custom_data(i, row)
+			for k in 2:
+				mm.set_instance_transform(nf + nr + i * 2 + k, Transform3D(Basis.IDENTITY, at))
+				mm.set_instance_custom_data(nf + nr + i * 2 + k, Color(row.r, row.g, row.b, 2.0 + float(k)))
+		leapers.multimesh.custom_aabb = AABB(lo - Vector3(3, 0.5, 3), hi - lo + Vector3(6, 2, 6))
+		leapers.visibility_range_end = 45.0
+		add_child(leapers)
 	mm.custom_aabb = AABB(lo - Vector3(3, 0.5, 3), hi - lo + Vector3(6, 1, 6))
 	rings = MultiMeshInstance3D.new()
 	rings.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # never moves (umbral-donts: Static MultiMeshes)
@@ -178,6 +205,8 @@ func tick(dt: float, ctx: Dictionary) -> void:
 	if fish != _fish_set:
 		_fish_set = fish
 		ring_mat.set_shader_parameter("fish", fish)
+		if leapers != null:
+			leapers.set_instance_shader_parameter("calm", fish)
 	# the night's weather hushes the frogs as it does the insects and the birds (30 Nov, with the weather seat's WX-4: cold, wind,
 	# grit, storms and the dread nights; core/weather/wx_state.gd life)
 	level = move_toward(level, (1.0 if calling else 0.0) * WxState.life("frogs"), dt * (0.25 if calling else 1.2))
