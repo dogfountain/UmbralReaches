@@ -168,6 +168,25 @@ static func apply_fade(light: Light3D) -> void:
 			# white or pink ball, the brightest thing in its view -- an unlit fire glowing brighter than a kindled one breaks
 			# "warmth is earned", and the meadow fire's pink cloud was the rejected "wide fire bloom". A breath of fog only)
 			light.light_volumetric_fog_energy = 0.1
+	if kind != &"bounce":
+		light.distance_fade_begin = maxf(light.distance_fade_begin, _reach(light, kind) * SEEN_PAST + 8.0)
+
+
+## (24 Dec) A light with a wide reach is seen from farther than a candle. The class's fade alone was gone 28-36 m from the LIGHT, not
+## from what it lights: the moon shaft hung 38 m up the Grandmother Oak's crown was out for anyone on the floor it falls on, and the
+## Ossuary pit's great lamp (21 m) went out as you looked down from the rim. Only reaches past about 12 m move; the budget still caps
+## how many lights burn.
+const SEEN_PAST := 1.6
+
+
+static func _reach(light: Light3D, kind: StringName) -> float:
+	if light.has_meta(&"base"):                   # (the authored reach through the table: the same whether the table has been applied or not)
+		var b: Variant = light.get_meta(&"base")
+		if b is Dictionary and float((b as Dictionary).get("r", 0.0)) > 0.0:
+			return float((b as Dictionary)["r"]) * illum(kind).y
+	if light is OmniLight3D:
+		return (light as OmniLight3D).omni_range
+	return (light as SpotLight3D).spot_range if light is SpotLight3D else 0.0
 
 
 static func apply_shadows(light: Light3D) -> void:
