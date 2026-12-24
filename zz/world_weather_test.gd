@@ -100,8 +100,8 @@ func _run() -> void:
 	# ---- thunder after the flash, by distance
 	for dist: float in [343.0, 1029.0]:
 		wx.strike_near(dist, 0.0)
+		var tick0 := Engine.get_physics_frames()    # (the world's own time: on a loaded machine the clock runs on through a long frame)
 		var ls: Dictionary = wx.last_strike
-		var t0: int = ls.t_flash
 		# the crest of the flash, not one frame of it: a far strike (gain 0.3 at 1029 m) flickers (0.06-0.12 s dips) and a loaded run's
 		# second frame lands anywhere in the first 0.2 s
 		var bolt_seen := false
@@ -114,7 +114,7 @@ func _run() -> void:
 		for i in 600:
 			await Phys.frame(get_tree())
 			if int(wx.last_strike.get("t_sound", -1)) > 0:
-				heard = int(wx.last_strike.t_sound) - t0
+				heard = roundi(float(Engine.get_physics_frames() - tick0) * 1000.0 / Engine.physics_ticks_per_second)
 				break
 		var want := dist / 343.0 * 1000.0
 		check(heard > 0 and absf(float(heard) - want) < 160.0, "thunder %.0f m away heard after %d ms (want %.0f)" % [dist, heard, want])

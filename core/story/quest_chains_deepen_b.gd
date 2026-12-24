@@ -27,7 +27,7 @@ const HOLDS_TURF := {"name": "The Kin-Taker", "giver": "ruan", "where": "Gammer 
 				{"at": Vector2(-239.6, 0.9), "by": "lore:poi_holds_hall", "off": Vector2(-1.5, 0.5), "text": "The third roof, the hall's, has been lifted twice, as if the looker was not satisfied. A child's shoe sits on the sill, set there, toe to the wall."},
 				{"prop": "ward", "at": Vector2(-257.0, -2.0), "text": "The prints turn and go to ground at the old ward-stone, one deep step after another. Whatever made them is standing very near, and has been looking at you for some time."},
 			]},
-		{"kind": "slay", "of": 1, "rares": ["old_rook"], "label": "Old Rook, the Kin-Taker", "at": Vector2(-256.0, 0.0),
+		{"kind": "slay", "of": 1, "rares": ["old_rook"], "label": "Old Rook, the Kin-Taker", "at": Vector2(-255.0, -23.0),
 			"text": "Put down Old Rook, the Kin-Taker, on its round of the Holds"},
 		{"kind": "find", "text": "Set back the turf Old Rook lifted, on the roof by Ruan's fire"},
 		{"kind": "turnin", "who": "ruan", "text": "Tell Gammer Ruan the Kin-Taker is down"},
