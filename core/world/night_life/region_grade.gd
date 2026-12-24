@@ -44,7 +44,15 @@ var _ease_dt := 0.0
 
 func _ready() -> void:
 	_tick = TickPhase.first(self, 0.5)
-	var rect := get_parent().get_node_or_null("Grade/Rect") as ColorRect
+	# up from here to the night's root, which holds the Grade (24 Dec: it asked its own parent, the NightLife node, found nothing and
+	# switched itself off in silence: no region has had its own grade since it moved under NightLife)
+	var rect: ColorRect = null
+	var up := get_parent()
+	while up != null and rect == null:
+		rect = up.get_node_or_null(^"Grade/Rect") as ColorRect
+		up = up.get_parent()
+	if rect == null:
+		push_warning("RegionGrade: no Grade/Rect above %s; the regions keep one grade" % get_path())
 	if rect != null and rect.material is ShaderMaterial:
 		_mat = rect.material as ShaderMaterial
 		var s: Variant = _mat.get_shader_parameter("shadow_tint")
