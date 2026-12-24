@@ -15,6 +15,8 @@ extends RefCounted
 ## PRINTS pooled           24      64       128      ~0.03 ms       no footprints
 ## PRINT_LIFE (s)          25      50       80       --             prints fade sooner (wet ground and cold hold them longer)
 ## PUFFS pooled            8       20       36       ~0.02 ms       no dust, mud or splash at a footfall
+## STAINS pooled           8       24       48       ~0.03 ms       a fight leaves nothing on the ground
+## STAIN_LIFE (s)          30      60       110      --             they go sooner
 ## WALKERS laying prints   2       4        6        (script)       the wanderer and the horse only; no foes' prints
 ## RIPPLES live rings      6       12       16       ~0.03 ms       water does not answer a wader (the fen's own rain and fish rings stay)
 ## CLOTH wind lean        yes     yes      yes      ~0 ms          banners keep their authored yaw (they still flap with the gust)
@@ -23,6 +25,8 @@ const TRAMPLE_STAMPS := [0, 8, 16]                 ## shader array size is 16: t
 const PRINTS := [24, 64, 128]
 const PRINT_LIFE := [25.0, 50.0, 80.0]
 const PUFFS := [8, 20, 36]
+const STAINS := [8, 24, 48]                        ## blood, soot, scuffs and blow marks (ground_stain.gdshader); no draw while none lies
+const STAIN_LIFE := [30.0, 60.0, 110.0]
 const WALKERS := [2, 4, 6]
 const RIPPLES := [6, 12, 16]                       ## shader loop bound is 16
 const REACH := 36.0                                ## m: a pusher or walker farther from the camera than this is left out
@@ -51,6 +55,14 @@ static func print_life() -> float:
 
 static func puffs() -> int:
 	return PUFFS[tier()]
+
+
+static func stains() -> int:
+	return STAINS[tier()]
+
+
+static func stain_life() -> float:
+	return STAIN_LIFE[tier()]
 
 
 static func walkers() -> int:

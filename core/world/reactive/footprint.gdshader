@@ -95,15 +95,15 @@ void fragment() {
 	float m = sole(p, shape);
 	float wet = clamp(wetness, 0.0, 1.0);
 	vec3 col = vec3(0.03, 0.026, 0.024);
-	float a = 0.3 + 0.45 * wet;
+	float a = 0.5 + 0.3 * wet;      // (0.3 until 24 Dec: on a path or turf nothing was to be seen of a dry print)
 	float rough = 0.9;
 	vec3 emis = vec3(0.0);
 	float spec = 0.35 + 0.4 * wet;
 	float depth = 0.7;              // how steep the press is under light (the normal's tilt)
-	float rim_h = 0.35;             // how much is heaped round it
+	float rim_h = 0.45;             // how much is heaped round it
 	float ao = 0.2;                 // darkening toward the walls
-	float rim_a = 0.0;              // alpha of the heaped ring outside the press
-	vec3 rim_col = vec3(0.0);
+	float rim_a = 0.45;             // alpha of the heaped ring outside the press
+	vec3 rim_col = vec3(0.1, 0.082, 0.064);      // dry crumbs of the soil
 	if (g > 3.5 && g < 4.5 || (frost > 0.35 && g < 2.5)) {
 		col = vec3(0.02, 0.025, 0.04);        // rime: a dark crisp mark in the white, the frost heaped pale round it
 		rim_col = vec3(0.72, 0.8, 0.92);
@@ -123,10 +123,12 @@ void fragment() {
 	} else if (g > 1.5 && g < 2.5) {
 		col = vec3(0.012, 0.012, 0.014);      // ash: the grey crust broken to the dark under it, soft-edged
 		a = 0.62;
+		rim_col = vec3(0.15, 0.147, 0.15);
 		m = smoothstep(0.0, 0.7, m);
 	} else if (g > 2.5 && g < 3.5) {
 		col = vec3(0.10, 0.11, 0.13);         // salt: a shade under the pale crust
 		a = 0.5;
+		rim_col = vec3(0.32, 0.34, 0.37);
 		m = smoothstep(0.0, 0.6, m);
 	}
 	// ---- what the weather has laid here (the cover) decides the print ----
@@ -136,6 +138,7 @@ void fragment() {
 		emis = vec3(0.45, 0.85, 0.8) * smoothstep(0.35, 0.8, m) * 0.6 * (0.7 + 0.3 * sin(TIME * 2.0 + v_c.w * 30.0));
 		a = 0.55;
 		depth = 0.0;
+		rim_a = 0.0;
 	} else if (cover_any()) {
 		Cover c = cover_at(v_wp);
 		float snow = c.a.r;
@@ -162,6 +165,7 @@ void fragment() {
 		} else if (water > 0.88) {
 			a = 0.0;                           // a puddle: the step is a splash and a ring, not a print
 			depth = 0.0;
+			rim_a = 0.0;
 		} else if (ash > 0.3) {
 			// ash: a break in the grey showing the dark ground, or the embers still alive under fresh scorch; the grey heaped round it
 			col = vec3(0.012, 0.011, 0.012);
@@ -187,6 +191,8 @@ void fragment() {
 		} else if (dust > 0.3) {
 			col = vec3(0.22, 0.17, 0.11);     // dust and sand: a paler scuff
 			a = 0.6 * (1.0 - clamp(age * cover_fall.w / 30.0, 0.0, 1.0));
+			rim_a *= a / 0.6;
+			rim_col = vec3(0.3, 0.22, 0.13);
 			m = smoothstep(0.0, 0.6, m);
 		}
 	}
