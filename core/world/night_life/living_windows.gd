@@ -18,9 +18,8 @@ class House:
 	var key := ""
 	var host: Node3D
 	var lights: Array[Light3D] = []
-	var body: MeshInstance3D
 	var panes: Array[MeshInstance3D] = []   ## Weirford's: the model's lit glass, dimmed by its own `lit` (w2_glow.gdshader)
-	var mats: Array[StandardMaterial3D] = []
+	var mats: Array[ShaderMaterial] = []    ## Hearthward's: the lit glass (OssKit "glow", oss_glow.gdshader), a copy a house, dimmed by its `energy`
 	var base: PackedFloat32Array = PackedFloat32Array()
 	var open := 0.1                         ## clock time its lamp is lit
 	var close := 2.0                        ## clock time it is put out (> 1: lit all night)
@@ -118,16 +117,16 @@ func _add(lights: Array[Node]) -> void:
 		var kv := float((hv >> 7) % 100) / 100.0
 		# a third keep their lamp lit till the grey, the rest go out between 55 % and 95 % of the night
 		hs.close = 2.0 if kv < 0.33 else 0.55 + 0.4 * (kv - 0.33) / 0.67
-		var body := hs.host.get_node_or_null("LitBody") as MeshInstance3D
-		if body != null and body.mesh != null:
-			hs.body = body
-			for s in body.mesh.get_surface_count():
-				var m := body.get_active_material(s) as StandardMaterial3D
-				if m != null and m.emission_enabled:
-					var dup := m.duplicate() as StandardMaterial3D
-					body.set_surface_override_material(s, dup)
+		# (24 Dec: this looked for a "LitBody" no builder makes any more, so a house that went to bed kept its panes alight)
+		if hs.panes.is_empty():
+			for p: Node in hs.host.find_children("WindowGlow", "MeshInstance3D", true, false):
+				var gm := (p as MeshInstance3D).material_override as ShaderMaterial
+				if gm != null:
+					var dup := gm.duplicate() as ShaderMaterial
+					(p as MeshInstance3D).material_override = dup
+					var e: Variant = dup.get_shader_parameter(&"energy")
 					hs.mats.append(dup)
-					hs.base.append(dup.emission_energy_multiplier)
+					hs.base.append(0.95 if e == null else float(e))          # (the shader's own default)
 		hs.lit = lamp_on(hs.open, hs.close, Reg.clock, 0.0)
 		hs.level = 1.0 if hs.lit else 0.0
 		_glow(hs)
@@ -142,7 +141,7 @@ func _add(lights: Array[Node]) -> void:
 ## The house's panes at its level.
 static func _glow(hs: House) -> void:
 	for i in hs.mats.size():
-		hs.mats[i].emission_energy_multiplier = hs.base[i] * lerpf(0.04, 1.0, hs.level)
+		hs.mats[i].set_shader_parameter(&"energy", hs.base[i] * lerpf(0.04, 1.0, hs.level))
 	for p: MeshInstance3D in hs.panes:
 		if is_instance_valid(p):
 			p.set_instance_shader_parameter(&"lit", hs.level)
