@@ -97,6 +97,24 @@ func _fire(body: StaticBody3D) -> void:
 	for i in int((WreckFire.LIFE + 0.5) * Engine.physics_ticks_per_second):
 		await get_tree().physics_frame
 	_check("and it goes out", WreckFire._pool.all(func(f: Node3D) -> bool: return not f.visible) and Slam.fires.is_empty())
+	# five in a row, a metre apart: it is passed on twice
+	var row := range(5).map(func(i: int) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(float(i), 0.0, -10.0)))
+	var line := PropSolids.add_file(self, "crate", SiteProps.parts("crate"), row, "Solid_row")
+	for pd: Dictionary in SiteProps.parts("crate"):
+		var mmi := OssKit.multimesh(pd.mesh, row, pd.mat, true)
+		add_child(mmi)
+		Breakables.draws(line, "crate", mmi)
+	var per := int(line.get_meta("per", 1))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Breakables.strike(self, Vector3(-0.5, 0.5, -10.0), 0.4, 6.0, Vector3.ZERO, true)
+	var gone := func() -> int: return range(5).filter(func(i: int) -> bool: return line.get_child(i * per).has_meta("broken")).size()
+	for i in 60:
+		await get_tree().physics_frame
+	_check("at first only the one that was struck burns", gone.call() == 1, str(gone.call()))
+	for i in int((WreckFire.LIFE * 2.0) * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+	_check("then what stands against it, twice and no more", gone.call() == 1 + WreckFire.STEPS, str(gone.call()))
 
 
 func _standing(at: Vector3) -> int:

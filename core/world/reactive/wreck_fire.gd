@@ -2,7 +2,8 @@ extends Node3D
 ## A crate, a barrel or a bench broken by FIRE burns where it lay for a few seconds: ragged flames on the boards, a small light, a
 ## crackle. A foe that steps into it, or is thrown across it, takes light; the wanderer is not hurt, and it is no hearth: the Gloom
 ## minds it no more than it minds a spell (warmth is earned). Rain halves it; in water nothing catches. The Lance, a Cinder Caster's
-## fire and a burning body thrown into the wood light one (breakables.gd).
+## fire and a burning body thrown into the wood light one (breakables.gd). It catches the wood that stands against it, once, and that
+## the next: a stack goes up piece by piece, never a whole yard (STEPS). Not in the rain.
 ## A pool of three, made with the boards behind the loading screen and used again: the longest burning gives way.
 ## Load by path (no class_name).
 
@@ -22,8 +23,12 @@ const REACH := 1.1              ## m round it a foe takes light
 const TICK := 0.4
 const BURN_S := 2.5
 const ENERGY := 1.7
+const SPREAD_T := 2.4           ## s after which what stands against it has burned through
+const SPREAD_R := 0.85          ## m from its middle
+const STEPS := 2                ## how many times it is passed on
 
 static var _pool: Array[Node3D] = []
+static var _from := 0           ## while a fire passes itself on: the next one's step
 
 var _t := INF
 var _life := LIFE
@@ -34,6 +39,8 @@ var _light: OmniLight3D
 var _voice: AudioStreamPlayer3D
 var _embers: GPUParticles3D
 var _at := Vector3.INF
+var _step := 0
+var _passed := false            ## it has caught what it will
 
 
 static func warm(host: Node) -> void:
@@ -68,7 +75,7 @@ static func light_at(body: CollisionObject3D, at: Vector3) -> void:
 		return
 	var pick: Node3D = null
 	for f in _pool:
-		if f._at != Vector3.INF and f._at.distance_squared_to(p) < 1.2:
+		if f._at != Vector3.INF and f._at.distance_squared_to(p) < 0.6:
 			f._t = minf(f._t, UP)                   # (one burns there already: it is fed)
 			return
 		if pick == null or f._t > pick._t:
@@ -117,7 +124,10 @@ func _start(p: Vector3) -> void:
 	_forget()
 	_at = p
 	_t = 0.0
-	_life = LIFE * (0.5 if maxf(WxState.wet, WxState.front_rain) > 0.35 and WxState.shelter < 0.5 else 1.0)
+	var damp := maxf(WxState.wet, WxState.front_rain) > 0.35 and WxState.shelter < 0.5
+	_life = LIFE * (0.5 if damp else 1.0)
+	_step = _from
+	_passed = damp or _step >= STEPS
 	global_position = p
 	rotation.y = randf() * TAU
 	_fires().append(p)                         # (a body thrown across it takes light between two ticks)
@@ -179,6 +189,11 @@ func _physics_process(dt: float) -> void:
 	if _tick > 0.0 or _t > _life - DOWN * 0.6:
 		return
 	_tick = TickPhase.next(_tick, TICK)
+	if not _passed and _t >= SPREAD_T:
+		_passed = true
+		_from = _step + 1
+		(load("res://core/world/reactive/breakables.gd") as GDScript).call(&"strike", self, _at + Vector3.UP * 0.45, SPREAD_R, 1.6, Vector3.ZERO, true)
+		_from = 0
 	for n in FoeIndex.around(get_tree(), global_position, REACH + 0.6):
 		var e := n as Enemy
 		if e == null or not e.is_alive() or Afflict.is_burning(e):
