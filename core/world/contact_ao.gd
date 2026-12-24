@@ -35,6 +35,7 @@ var _pos := PackedVector3Array()            ## where each stood when it joined
 var _cur := 0
 var _taken := {}                            ## shape -> true while a decal stands under it
 var _p_src: Array = []                      ## prop slot -> its shape
+var _look_again := 0                        ## the prop slot whose shape is asked after next
 var _p_pos := PackedVector3Array()
 var _f_src: Array = []                      ## foot slot -> its character (slot 0: the wanderer)
 var _f_t := 0.0
@@ -131,6 +132,13 @@ func _process(dt: float) -> void:
 				_foot[i].visible = false
 				_f_src[i] = null
 	var at := cam.global_position
+	_look_again = (_look_again + 1) % maxi(_props.size(), 1)
+	if _look_again < _props.size() and _props[_look_again].visible:
+		var src: Variant = _p_src[_look_again]
+		if not is_instance_valid(src) or (src as CollisionShape3D).disabled:       # broken or taken away: its shadow goes with it
+			_props[_look_again].visible = false
+			_taken.erase(src)
+			_p_src[_look_again] = null
 	_sweep(at, t)
 	_feet(at, t, dt)
 
@@ -171,8 +179,9 @@ func _sweep(at: Vector3, t: int) -> void:
 			break
 	if slot < 0:
 		return
-	var node := _nodes[best] as CollisionShape3D
-	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+	var held: Variant = _nodes[best]
+	var node := held as CollisionShape3D if is_instance_valid(held) else null       # (a cast of a freed one is an error: a raid's pillars go)
+	if node == null or not node.is_inside_tree() or node.disabled:
 		_drop(best)
 		return
 	if node.global_position.distance_squared_to(_pos[best]) > 1.0:
