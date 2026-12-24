@@ -61,6 +61,6 @@ To check a change: `--mode=watch` prints the object count each second; a flat co
 | Random diamond lights | GlowShards octahedrons from `glimmers._scatter_shards` | Existing crystals |
 | Delete all the glb stuff | Stop using rejected generated/Sketchfab meshes as levels | Wipe every glTF |
 | Gothic | Window spots / hero lights | Bead-arch architecture |
-| Deploy / pack | Linux `.pck` into the Downloads app | Rebake or macOS export |
+| Deploy / pack | The app in Applications, by `tools/deploy_mac.sh` (24 Dec) | A pack left under `build/`, or a hand-assembled bundle |
 
 If a request is ambiguous, prefer **runtime dress** over rebake, and prefer **hide/skip one node** over deleting a whole class of props.

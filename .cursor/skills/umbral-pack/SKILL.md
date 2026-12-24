@@ -19,14 +19,24 @@ Copy-Item "build\windows\UmbralReaches.exe" "$desk\Umbral Reaches\UmbralReaches.
 
 Play from `Desktop\Umbral Reaches\UmbralReaches.exe`. Quote the Desktop copy time.
 
-## Mac app
+## Mac app: one command (24 Dec)
+
+`tools/deploy_mac.sh` does the whole of it and says where it stopped: pushes the branch (`--no-push` leaves it out), fetches Godot 4.7.2's
+export templates once (checked against Godot's own checksum), imports, prunes and bakes the Realm (skipped when nothing it is made from has
+changed; `--rebake` forces it), exports the `macOS` preset in a window (its shaders baked for Metal; again headless without them if that
+fails), writes `LICENSES.txt` into the bundle, signs it for this Mac, starts it once from its own pack in a home folder of its own, and only
+then replaces `/Applications/Umbral Reaches.app` and links it on the Desktop. Logs: `build/deploy_logs`. Luke starts it by double-clicking
+`~/Developer/Deploy Umbral Reaches.command`. On 24 Dec there was no app left in Applications to swap a pack into, which is all the route
+below can do; use that one only for a quick swap of the pack into an app this script has installed (an export pack of the `macOS` preset).
+
+## Mac app: swapping the pack
 
 The owner plays `/Applications/Umbral Reaches.app`. (Moved from ~/Downloads/UmbralReaches on 24 Nov: macOS had wedged that path, and every Cmd+Q there left a dead "Running in Background" Dock tile; copies at any other path quit cleanly. Never move it back.) That bundle loads a **Linux** `.pck`, not a macOS export. After visual or gameplay changes, pack — do not ask them to run from the editor. Also copy/symlink the playable onto the Desktop when packing on Mac.
 
 ## Do not
 
 - Headless-rebake `world/main.tscn` (wipes MultiMesh AABBs).
-- Export preset `macOS` or rewrite the Mach-O. Godot already signed the binary; later `lipo`/strip/rezip breaks Gatekeeper.
+- Rewrite the Mach-O by hand. Godot already signed the binary; later `lipo`/strip/rezip breaks Gatekeeper. (The `macOS` preset is exported by `tools/deploy_mac.sh` only.)
 - `pkill` the owner's Godot editor.
 - Rebake just to ship a script, shader, or player change.
 

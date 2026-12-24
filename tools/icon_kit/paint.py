@@ -1,11 +1,12 @@
 """Painter toolkit for the icon art: noise, SDF shapes, bevel lighting, glows, a painted finish.
 Pure numpy + zlib (no PIL). Run through Blender's bundled Python: see tools/gen_icons.py."""
+import os
 import struct
 import zlib
 
 import numpy as np
 
-N = 256
+N = int(os.environ.get("ICON_N", 256))      # (gen_app_icon.py paints at 1024)
 _Y, _X = np.mgrid[0:N, 0:N]
 x = ((_X + 0.5) / N * 2.0 - 1.0).astype(np.float64)
 y = ((_Y + 0.5) / N * 2.0 - 1.0).astype(np.float64)
@@ -167,7 +168,7 @@ def bevel(sd, width, relief=0.9, light=(-0.55, -0.65), shine=24.0):
     """Pseudo-3D from a mask's distance field: (diffuse 0..1, specular 0..1, height 0..1)."""
     h = np.clip(-sd / width, 0, 1)
     h = h * (2 - h)
-    h = blur(h, 0.8)
+    h = blur(h, 0.8 * N / 256)
     gy, gx = np.gradient(h)
     k = width * N / 2.0 * relief
     nx, ny = -gx * k, -gy * k
@@ -224,7 +225,7 @@ def backdrop(top, bottom, seed=0, cloud=None, cloud_amt=0.25, scale=3.0, centre=
 def finish(img, seed=0, vignette=0.62, bloom=0.5, grade=(1.0, 0.97, 1.02), exposure=1.5):
     img = np.maximum(img, 0)
     glowing = np.maximum(img - 0.6, 0)
-    img = img + blur(glowing, 7) * bloom + blur(glowing, 18) * bloom * 0.8
+    img = img + blur(glowing, 7 * N / 256) * bloom + blur(glowing, 18 * N / 256) * bloom * 0.8
     tex = nz(110, seed + 5, octaves=3) * 0.5 + nz(34, seed + 6, octaves=2) * 0.5
     streak = fbm(x * 9 + y * 2.0, y * 150 + x * 10, seed + 7, 3)
     img = img * (0.93 + 0.14 * tex[..., None]) * (0.96 + 0.08 * streak[..., None])
