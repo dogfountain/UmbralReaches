@@ -173,6 +173,55 @@ static func follow(mmi: Node, i: int, dy: float) -> void:
 		(body.get_child(k) as Node3D).position.y += dy
 
 
+## Turn the closed pieces of a triangle solid that are wound inside out the right way round (24 Dec: the Kindled Keg's walls, in
+## tavern_shell.glb). A triangle stops a body, a ray and the camera from its front only, so an inside-out wall lets the wanderer
+## through its outer face and holds him at its inner one: he stood in the wall's thickness and could walk neither way.
+static func right_way_round(sh: ConcavePolygonShape3D) -> int:
+	var f := sh.get_faces()
+	var ids := {}
+	var up := PackedInt32Array()          # corners that meet are one piece (union by the lowest corner)
+	var at := PackedInt32Array()
+	at.resize(f.size())
+	for i in f.size():
+		var k := Vector3i((f[i] * 1000.0).round())
+		if not ids.has(k):
+			ids[k] = up.size()
+			up.append(up.size())
+		at[i] = ids[k]
+	for t in range(0, f.size(), 3):
+		var a := _root(up, at[t])
+		for c in 2:
+			var b := _root(up, at[t + 1 + c])
+			up[maxi(a, b)] = mini(a, b)
+			a = mini(a, b)
+	var vol := {}                         # a piece's signed volume: above nothing, its faces look inwards
+	var open := {}                        # and what its faces' areas leave over: nothing, if it is closed
+	var area := {}
+	for t in range(0, f.size(), 3):
+		var r := _root(up, at[t])
+		var n := (f[t + 1] - f[t]).cross(f[t + 2] - f[t]) * 0.5
+		vol[r] = float(vol.get(r, 0.0)) + (f[t] - f[0]).dot(n) / 3.0
+		open[r] = (open.get(r, Vector3.ZERO) as Vector3) + n
+		area[r] = float(area.get(r, 0.0)) + n.length()
+	var turned := {}
+	for t in range(0, f.size(), 3):
+		var r := _root(up, at[t])
+		if float(vol[r]) > 0.001 and (open[r] as Vector3).length() < float(area[r]) * 0.02:
+			var b := f[t + 1]
+			f[t + 1] = f[t + 2]
+			f[t + 2] = b
+			turned[r] = true
+	if not turned.is_empty():
+		sh.set_faces(f)
+	return turned.size()
+
+
+static func _root(up: PackedInt32Array, i: int) -> int:
+	while up[i] != i:
+		i = up[i]
+	return i
+
+
 ## A drawn piece as its own triangles (a heap of rubble, a fallen length of wall): a body under `mi`'s parent with `mi`'s faces
 ## baked in world space, so the wanderer climbs onto it or walks round it, never into it (Luke, 1 Dec, the White Pans' March Wall
 ## fall: "I shouldn't be able to stand in here", sunk to the waist in the tumbled slabs).

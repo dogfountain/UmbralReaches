@@ -95,6 +95,9 @@ func _build() -> void:
 	var shell := WestKit.place(self, SHELL, Transform3D(Basis.IDENTITY, Vector3(SHELL_AT.x, FY, SHELL_AT.y)), {})
 	if shell != null:
 		shell.name = "TavernShell"
+		for c in shell.find_children("*", "CollisionShape3D", true, false):
+			if (c as CollisionShape3D).shape is ConcavePolygonShape3D:
+				PropSolids.right_way_round((c as CollisionShape3D).shape as ConcavePolygonShape3D)
 		_occluders()
 	_panes(k)
 	# --- chimney on the east gable ----------------------------------------------------------
