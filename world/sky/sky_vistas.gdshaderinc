@@ -44,8 +44,11 @@ float vs_ridge(float x, float seed) {
 	return v;
 }
 
-// col: the sky so far; d: the eye direction; haze: the band colour on that bearing; north_fade: 1 away from the vortex
-vec3 vs_far_ranges(vec3 d, vec3 col, vec3 haze, vec3 deep, float north_fade) {
+// col: the sky so far; d: the eye direction; low: the depth haze's own colour that way (vortex.gdshader far_haze); north_fade: 1 away from the vortex
+// (24 Dec: the ranges were darker than the real hills in front of them, which the haze has taken, and from any height they hung over the land's
+// edge as black slabs, cut off square to the north. Past the last land there is only haze: each range is that haze, a step darker at its
+// crest, and is wholly it at the foot, which goes down to the bottom of the sky with no underside to see; they sink away north as they fade)
+vec3 vs_far_ranges(vec3 d, vec3 col, vec3 low, float north_fade) {
 	if (d.y > 0.14 || north_fade <= 0.0) {
 		return col;
 	}
@@ -59,13 +62,11 @@ vec3 vs_far_ranges(vec3 d, vec3 col, vec3 haze, vec3 deep, float north_fade) {
 	float px = fwidth(d.y) * 1.2 + 0.0006;
 	float in_b = smoothstep(hb + px, hb - px, d.y);
 	float in_a = smoothstep(ha + px, ha - px, d.y);
-	// the ranges have a foot: filled to the bottom of the sky they read, from a ridge or the summit (where the real hills sit
-	// under the horizon and leave gaps), as a dark slab with a straight underside; they fade into the haze a little below the crest
-	in_b *= smoothstep(hb - 0.07, hb - 0.035, d.y);
-	in_a *= smoothstep(ha - 0.075, ha - 0.04, d.y);
-	// each range lighter at its foot (the haze pools in the valleys between them), darker up to the crest
-	vec3 far_c = mix(haze * 1.05, mix(col, deep, 0.35) * 0.9 + haze * 0.35, smoothstep(hb - 0.03, hb, d.y));
-	vec3 near_c = mix(haze * 0.62, deep * 0.62 + haze * 0.16, smoothstep(ha - 0.05, ha, d.y));
+	float sink = smoothstep(0.0, 0.35, north_fade);
+	in_b *= sink;
+	in_a *= sink;
+	vec3 far_c = low * mix(1.0, 0.86, smoothstep(hb - 0.035, hb, d.y));
+	vec3 near_c = low * mix(1.0, 0.7, smoothstep(ha - 0.05, ha, d.y));
 	col = mix(col, far_c, in_b);
 	col = mix(col, near_c, in_a);
 	return col;

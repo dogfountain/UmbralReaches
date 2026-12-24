@@ -132,6 +132,13 @@ float sky_air() {
     return mix(0.3, 1.0, moon_glow) * mix(0.75, 1.0, 0.5 - 0.5 * cos(moon_phase * TAU));
 }
 
+// The colour the engine's depth fog has on far land at height `y` of the view (atmosphere.gd _fog): 0.4 of its own light (fog_light_color in
+// linear x 0.8) and 0.6 of the radiance, whose horizon band is the cubemap pass's below. Change them together.
+vec3 far_haze(float y, float toward) {
+    vec3 band = mix(vec3(0.052, 0.098, 0.168), vec3(0.108, 0.122, 0.178), toward);
+    return vec3(0.0157, 0.0225, 0.05) + 0.6 * (vec3(0.014, 0.027, 0.13) + band * pow(1.0 - min(abs(y), 1.0), 10.0));
+}
+
 // THE CLOUD DECK (24 Dec). It was a noise of its own: a clear night's cover drew no cloud at all, the shadows crossing the land
 // belonged to nothing in the sky, and the moon shone clear on a man standing in a cloud's shade. Now the deck reads the field the
 // ground's cloud shadows are cut from (cloud_shadow.gdshader), on a flattened sheet overhead: `sky_cloud_off` carries the eye's
@@ -358,16 +365,19 @@ void sky() {
         // 24 Nov: dimmer, and it darkens upward faster, so the horizon is where the sky glows and the zenith is dark
         // (24 Dec: it is the moon's light in the air, so it goes with the moon: it stood at full through the eclipse and the moonless
         // nights, a blue glow round a land gone black. moon_course.gd takes the land's depth haze down by the same share)
-        // (24 Dec: under the horizon it holds instead of falling away, at the far fog's own level: the land is cut at the camera's far plane, 420 m, and
-        // from any height the sky below the horizon stood behind the cut as a dark slab with a straight edge: the end of the world as a line)
-        col += (vec3(0.075, 0.115, 0.2) * (exp(-max(EYEDIR.y, 0.0) * 10.0) + 0.32 * smoothstep(0.015, -0.05, EYEDIR.y)) + vec3(0.006, 0.011, 0.026) * (1.0 - smoothstep(0.0, 0.9, EYEDIR.y))) * sky_air();
+        col += (vec3(0.075, 0.115, 0.2) * exp(-max(EYEDIR.y, 0.0) * 10.0) + vec3(0.006, 0.011, 0.026) * (1.0 - smoothstep(0.0, 0.9, EYEDIR.y))) * sky_air();
         col += vec3(0.16, 0.13, 0.12) * dawn * exp(-abs(EYEDIR.y) * 8.0) * pow(max(dot(normalize(EYEDIR.xz + vec2(1e-4)), vec2(0.95, 0.3)), 0.0), 2.0);   // a thinner, brighter band: the ridges read dark against it
-        // far ranges past the Realm's own mountains (sky_vistas.gdshaderinc), paler on the moon's side
         vec2 hz = normalize(EYEDIR.xz + vec2(1e-4));
         float toward = dot(hz, normalize(md.xz + vec2(1e-4))) * 0.5 + 0.5;
+        // (x 0.78: the froxel fog of Medium and High veils the land's haze and hardly touches the sky; measured on stills, between those tiers and Low, which has none)
+        vec3 low = far_haze(EYEDIR.y, toward) * sky_air() * 0.78;
+        // under the horizon the sky is the far land's haze (24 Dec: the land is cut at the camera's far plane, 420 m, and from any height a dark
+        // slab of sky stood behind the cut, with a straight edge: the end of the world as a line)
+        col = mix(col, low, smoothstep(0.0, -0.09, EYEDIR.y));
+        // far ranges past the Realm's own mountains (sky_vistas.gdshaderinc), paler on the moon's side
         float north_fade = smoothstep(0.9, 0.3, dot(hz, normalize(vortex_dir.xz + vec2(1e-4))));
         if (vistas > 0.5) {
-            col = vs_far_ranges(EYEDIR, col, mix(vec3(0.05, 0.078, 0.135), vec3(0.092, 0.12, 0.19), toward) * sky_air(), col_deep, north_fade);
+            col = vs_far_ranges(EYEDIR, col, low, north_fade);
         }
         COLOR = col;
     }
