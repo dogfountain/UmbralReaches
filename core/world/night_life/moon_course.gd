@@ -16,6 +16,9 @@ extends Node
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
+const FILL_SHUT := 0.3                    ## the fill's share under a roof or the land (24 Dec: it casts no shadow, so its cold light from the
+                                          ## north-west lay on every room's and crypt's walls through the stone; a little stays, for form)
 
 const ECLIPSE_AT := 0.5
 const APPROACH := 25.0 / Reg.NIGHT_LEN
@@ -146,7 +149,7 @@ func _apply() -> void:
 		var fe := deg_to_rad(Atmosphere.FILL_ELEVATION)
 		var to_fill := Vector3(sin(fb) * cos(fe), sin(fe), -cos(fb) * cos(fe))
 		fill.global_basis = Basis.looking_at(-to_fill, Vector3.UP)
-		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e)
+		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e) * lerpf(1.0, FILL_SHUT, WxState.shelter)
 	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
 		# (F0, 2 Dec) the sky follows the moon through the global `moon_dir_w` (light_director.gd), not its `moon_dir` uniform:
 		# a uniform write re-baked the radiance, and the half-degree writes here were the ~20 ms frame about every 32 s of play.
