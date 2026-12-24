@@ -27,7 +27,7 @@ const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const FloraBeds := preload("res://core/world/realm/flora_beds.gd")
-const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
+const West := preload("res://core/world/realm/west_marches_camps.gd")
 
 const CELL := 96.0
 const NEAR_END := 150.0
@@ -95,7 +95,8 @@ func _run(host: Node3D, camps: Array) -> void:
 	_gfn = func(x: float, z: float) -> float:
 		var g := _ground(x, z)
 		return g if not is_nan(g) else RealmLayout.macro_height(x, z)
-	_west_camps = ((load(WEST) as GDScript).get_script_constant_map().get("CAMPS", []) as Array)
+	_west_camps = West.CAMPS                        # (by its const: asked of realm_pois_west_marches.gd by name, the list came back empty when it
+	#                                                  moved out of there, and the seven had two fire rings and logs through their hides)
 	var root := Node3D.new()
 	root.name = "CampDress"
 	host.add_child(root)
