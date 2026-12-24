@@ -18,6 +18,8 @@ const SPEED_MAX := 3.0
 
 static var _tex: ImageTexture
 static var _rect := Vector4()
+static var _ripples: NoiseTexture2D
+static var _lace: NoiseTexture2D
 static var _mats: Array = []
 static var _hooked := false
 
@@ -48,7 +50,66 @@ static func apply_tier(mat: Material) -> void:
 			Settings.changed.connect(_refresh)
 
 
+## The surface's two patterns (realm_water.gdshaderinc: rip(), lace()): the ripples' normal map and the foam's lace, tiling, with mipmaps.
+## NoiseTexture2D makes them once on its own thread while the loading cover is up (~0.1 s and ~0.4 s there; nothing in play, 2.4 MB).
+static func patterns() -> Array:
+	if _ripples == null:
+		var f := FastNoiseLite.new()
+		f.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		f.seed = 7
+		f.frequency = 0.02
+		f.fractal_octaves = 3
+		f.fractal_gain = 0.38
+		_ripples = _pattern(f)
+		_ripples.as_normal_map = true
+		_ripples.bump_strength = 12.0
+		var g := FastNoiseLite.new()
+		g.noise_type = FastNoiseLite.TYPE_CELLULAR
+		g.seed = 3
+		g.frequency = 0.035
+		g.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+		g.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		g.fractal_octaves = 3
+		g.fractal_gain = 0.6
+		g.domain_warp_enabled = true
+		g.domain_warp_amplitude = 14.0
+		g.domain_warp_frequency = 0.03
+		_lace = _pattern(g)
+		_lace.invert = true
+	return [_ripples, _lace]
+
+
+static func _pattern(noise: FastNoiseLite) -> NoiseTexture2D:
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.seamless_blend_skirt = 0.15
+	t.generate_mipmaps = true
+	t.noise = noise
+	return t
+
+
+## Water under a roof (a cistern, a cave's pool, a drowned hall, the Ossuary's pit): the Realm's own water, its ripples slow, the room mirrored
+## in it and its bed seen through it, with no sky, wind or rain on it. `tint` is its hue (its darkness is the shader's).
+static func still(tint: Color, deep := Color(0.012, 0.03, 0.04)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(BASE_SHADER) as Shader
+	m.set_shader_parameter("indoors", 1.0)
+	m.set_shader_parameter("tint_force", Vector4(tint.r, tint.g, tint.b, 1.0))
+	m.set_shader_parameter("deep_color", deep)
+	m.set_shader_parameter("sky_strength", 0.05)
+	m.set_shader_parameter("far_sky", 0.0)
+	m.set_shader_parameter("shore_foam", 0.35)
+	m.set_shader_parameter("ripple", 0.09)
+	m.set_shader_parameter("bio_gain", 0.0)
+	apply_tier(m)
+	return m
+
+
 static func _tier(sm: ShaderMaterial) -> void:
+	sm.render_priority = -1            # drawn before every other blended thing: the Realm's water is one sheet sorted by its middle, so by the Realm's middle it was
+	                                   # laid over the mist, sparks and rain that stood farther off than that and in front of it
 	# the scene's reflection (Medium and High) is its own variant of the shader: reading the screen costs a copy of it each frame
 	# whether or not a branch uses it, so Low draws the shader that never asks (realm_water.gdshader). Parameters carry over.
 	var want := SSR_SHADER if LightingQuality.water_q() >= 1 else BASE_SHADER
@@ -61,6 +122,8 @@ static func _tier(sm: ShaderMaterial) -> void:
 		for k: String in keep:
 			if keep[k] != null:
 				sm.set_shader_parameter(k, keep[k])
+	sm.set_shader_parameter("ripple_tex", patterns()[0])
+	sm.set_shader_parameter("lace_tex", patterns()[1])
 	sm.set_shader_parameter("water_q", LightingQuality.water_q())
 	sm.set_shader_parameter("bio_on", 1.0 if LightingQuality.WATER_BIO[LightingQuality.tier()] else 0.0)
 
