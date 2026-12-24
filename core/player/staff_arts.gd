@@ -22,6 +22,7 @@ extends Node
 ## gear), like the spells: the staff grew with nothing before and fell to a third of the bolt late in the game. The
 ## trigger only turns to the staff while he has the Breath for a strike; winded, it fires bolts.
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -540,6 +541,7 @@ func _land_blow() -> void:
 		StaffFx.hit(at, fwd, finisher, e.global_position.y + 0.03)
 		StaffSfx.play("bolt_hit", at, -2.0 if finisher else -5.0, 0.7 if finisher else 0.9)
 		EnemyAudio.player("thwack", at, -1.0 if finisher else -4.0, 0.85 if heavy_hit else 1.0)      # wood on the body: its material answers from take_hit
+	Breakables.strike(player, body + fwd * reach + Vector3.UP * 0.6, radius * (0.8 if finisher else 0.55), 7.0 if finisher else 4.5, fwd)
 	if hit_any and player.has_method("combat") and player.call("combat") != null:
 		(player.call("combat") as Node).call("build", 1)  # r33: a landed blow builds one Resonance
 	if _riposte and hit_any:

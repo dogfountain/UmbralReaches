@@ -1,6 +1,6 @@
 extends RefCounted
-## Crates, barrels, buckets, benches and urns break when something strong meets them: a Nova's ring, a bursting Lance, a foe thrown into
-## them, a galloping horse, a great one's blow. The prop goes, its boards fly, bounce and lie there a while (Crimson Desert's fights leave
+## Crates, barrels, buckets, benches and urns break when something strong meets them: a Nova's ring, a bursting Lance, the bolt that
+## meets one, the staff, a foe thrown into them, a galloping horse, a great one's blow. The prop goes, its boards fly, bounce and lie there a while (Crimson Desert's fights leave
 ## the place wrecked; ours left every crate standing). Nothing comes out of them: warmth is earned elsewhere.
 ## A placer that draws a breakable kind by MultiMesh tells `draws()` which batches show the body's placements: shape i is instance i
 ## (prop_solids.gd). A strike is one shape query in the physics step. Load by path (no class_name).

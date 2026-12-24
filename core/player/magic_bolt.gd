@@ -328,6 +328,7 @@ func _physics_process(delta: float) -> void:
 			add_collision_exception_with(col)
 			_excepted.append(col as PhysicsBody3D)
 		else:
+			Breakables.hit(col as Node, hit.get_collider_shape_index(), hit.get_position(), 5.0, direction)      # (the crate it met, not those round it)
 			explode(hit.get_position())
 
 
