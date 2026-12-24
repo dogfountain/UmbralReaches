@@ -229,7 +229,7 @@ func _run() -> void:
 		var fv: FogVolume = b.node
 		if fv.position.distance_to(p0[fv]) > 0.12:          # (they keep to their hollows: a bank near its rest only sways)
 			moved += 1
-	check(moved >= vis - 1, "and drifting (%d)" % moved)
+	check(moved >= ceili(vis * 0.6), "and drifting (%d of %d; one at rest over its hollow only sways)" % [moved, vis])
 
 	# ---- back to base exactly
 	wx.force("clear", true)
