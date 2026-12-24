@@ -176,7 +176,9 @@ void fragment() {
 
 	// cracks: thin where the crust has cooled, opening into molten channels in the hot reaches;
 	// fwidth keeps a far crack a soft line instead of a crawling dotted one
-	float w = crack_width * mix(0.45, 3.6, hot * hot) * mix(0.6, 1.0, open) * mix(0.45, 1.0, heatz);
+	// (24 Dec: at 3.6 x in the molten lake a seam was wider than its plate, so the crust rafts there burned whiter than the lava they float
+	// on. There a raft has a burning rim and a dark middle; where the lava has cooled nothing changed.)
+	float w = crack_width * mix(0.45, 3.6, hot * hot) * mix(0.6, 1.0, open) * mix(0.45, 1.0, heatz) * mix(1.0, 0.1, smoothstep(0.55, 1.0, heatz));
 	float aa = fwidth(edge);
 	// cooled reaches let some edges go dark entirely, so not every seam is lit (no tiled look)
 	float lit = smoothstep(0.15, 0.6, hot + 0.6 * vnoise(uv * plate_scale * 0.5 + 3.3) - 0.3) * mix(0.5, 1.0, heatz);
@@ -223,9 +225,11 @@ void fragment() {
 	float vein = 1.0 - smoothstep(0.0, 0.05 + fwidth(vn) * 1.5, vn);
 	float skin = smoothstep(0.6, 0.9, vnoise(uv * 7.0 + q * 2.2 - drift * 3.0 + vec2(9.2, 3.3)));
 	float edge_glow = 1.0 - smoothstep(0.0, 0.16 + aa, edge);              // the seam against a raft runs hottest
-	vec3 mcol = mix(hot_color, core_color, smoothstep(0.32, 0.82, flowv + 0.25 * core_z));
+	// (24 Dec: the whole body burned at 2 to 5 x white, so the tone curve bleached the lake to cream and its veins were lost in it. The body
+	// is a deep orange now and the light is in the veins and the seams, as hot as they were.)
+	vec3 mcol = mix(hot_color, core_color, smoothstep(0.4, 0.95, flowv + 0.12 * core_z) * 0.8);
 	mcol = mix(mcol, white_hot, clamp(vein * 0.45 + edge_glow * 0.25, 0.0, 1.0) * (0.35 + 0.65 * core_z));
-	float me = mix(0.75, 1.25, flowv) * (1.0 - skin * 0.6) * (1.0 + 0.55 * core_z) + vein * 0.7 + edge_glow * 0.35;
+	float me = mix(0.2, 0.62, smoothstep(0.25, 0.8, flowv)) * (1.0 - skin * 0.65) * (1.0 + 0.35 * core_z) + vein * (0.7 + 0.4 * core_z) + edge_glow * (0.35 + 0.2 * core_z);
 	EMISSION = mix(EMISSION, mcol * me * emission_energy * 0.42 * pulse, mw);
 	ALBEDO = mix(ALBEDO, hot_color * 0.45, mw);
 	ROUGHNESS = mix(ROUGHNESS, 0.38, mw);
