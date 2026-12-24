@@ -105,7 +105,7 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# 58 % and 82 %: the near ground clearer, the far ridges layered. The froxel fog ends at 50 m, so the two no longer overlap.)
 	# (24 Dec: end 520 -> 470, curve 0.8 -> 1.0, ceiling 0.9 -> 1.0. 18 % of the land still stood in the fog where the camera's far plane
 	# cuts it, 420 m, so from a height the Realm ended in a hard line that crept over the hills as you walked. Now 4 % is left there and
-	# the cut cannot be seen; 100 m is 7 %, 200 m 33 % (as before), 300 m 67 % (was 58). far_fog.gdshaderinc holds the same numbers.)
+	# the cut is a faint step in the haze; 100 m is 7 %, 200 m 33 % (as before), 300 m 67 % (was 58). far_fog.gdshaderinc holds the same numbers.)
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_density = 1.0
 	env.fog_depth_begin = FOG_BEGIN
