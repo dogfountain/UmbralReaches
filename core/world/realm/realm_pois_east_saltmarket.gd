@@ -66,19 +66,28 @@ static func _tbl(nm: String) -> Array:
 	return _tbl_map.get(nm, []) as Array
 
 
+## The stone slab before a house's door, in the house's frame: drawn by the model and missing from its boxes (feet went into it).
+static func _door_slab(h: Dictionary) -> Array:
+	return [float(h.dx), 0.0, float(h.d) * 0.5 + 0.8, 1.4, 0.69, 0.92, 0, 0, 0, 1]
+
+
 static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) -> void:
 	var pk := Pilot.prop()
 	var old := (OldBoxes as Script).get_script_constant_map()
 	var props := {}                                        # SiteProps file -> [Transform3D]
 	var prop_cols: Array = []                              # [Transform3D, size, centre]
+	var steps := P._gk(space)
+	steps.keep_lanes = false
 	for id: String in Pilot.SM_HOUSES:
 		var h := Pilot.sm_house(id)
 		var s: float = h.s
 		var xf := K.xf(_at(space, h.at), h.yaw, s)
 		K.piece(host, HAMLET, id, xf, Vector2(0, 260), true, id in ["House_A", "House_B"])
-		K.cols(host, id + "Body", old[HOUSE_COL[id]], [xf])
+		K.cols(host, id + "Body", old[HOUSE_COL[id]] + ([_door_slab(h)] if id.begins_with("House_") else []), [xf])
 		var w: float = h.w
 		var d: float = h.d
+		if id.begins_with("House_"):      # the slab before the door lies half a metre over the yard, a hop: a block to step up on
+			steps.box("stone", xf * Vector3(float(h.dx), -0.03, d * 0.5 + 1.42), Vector3(1.3, 0.4, 0.34) * s, xf.basis.orthonormalized(), true, 0.8)
 		if id == "Stall":
 			P._light(host, xf * Vector3(0, 2.2, 0.4), Color(1.0, 0.62, 0.3), 0.9, 8.0)
 			var bp := Pilot.sm_local(id, -1.6, 2.4)                  # before the stall's corner, off the hamlet's walks
@@ -107,6 +116,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) ->
 			mmi.name = "Yard_" + file
 			mmi.visibility_range_end = 130.0
 			host.add_child(mmi)
+	steps.commit(host, "DoorSteps")
 	var k := OssKit.new()
 	k.keep_lanes = false
 	for e: Array in prop_cols:
