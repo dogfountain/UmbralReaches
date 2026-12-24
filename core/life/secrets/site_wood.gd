@@ -342,15 +342,22 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		var gl := minf(Kit.gy(sp, c2.x - 0.7, c2.y), Kit.gy(sp, c2.x + 0.7, c2.y))
 		k.box("stone", Vector3(c2.x, (sy + gl - 0.5) * 0.5, c2.y), Vector3(1.4, sy - gl + 0.5, 0.53), Basis.IDENTITY, false, 0.84 if i % 2 == 0 else 0.94)     # (drawn, not collided: the steps lie 5 cm over the ground and the wanderer walks the ground itself; a trimesh of 0.12-0.2 m risers caught her capsule mid-stair)
 	# the way up is one smooth ramp under the drawn steps (a trimesh of small uneven risers caught the capsule, and the steps near the top
-	# climb the berm's steep part): a slab from the first step's top to the last one's
-	if steps.size() >= 2:
-		var s0: Array = steps[0]
-		var s1: Array = steps[steps.size() - 1]
+	# climb the berm's steep part): slabs from step top to step top, a new one where the flight's slope changes (24 Dec: one slab from the first
+	# to the last lay up to a metre over the steps, which follow the ground: he climbed on air)
+	Kit.box_body(node, Vector3((steps[0][0] as Vector2).x, float(steps[0][1]) - 0.3, (steps[0][0] as Vector2).y - 0.12), Vector3(1.5, 0.6, 0.36))      # (the first step, level with the terrace, up to its edge)
+	var from := 0
+	while from < steps.size() - 1:
+		var to := from + 1
+		while to + 1 < steps.size() and _on_line(steps, from, to + 1):
+			to += 1
+		var s0: Array = steps[from]
+		var s1: Array = steps[to]
 		var a3 := Vector3((s0[0] as Vector2).x, float(s0[1]), (s0[0] as Vector2).y)
 		var b3 := Vector3((s1[0] as Vector2).x, float(s1[1]), (s1[0] as Vector2).y)
 		var along := b3 - a3
 		var rb := Basis.looking_at(-along.normalized(), Vector3.UP)          # (+z runs down the stair)
-		Kit.box_body(node, (a3 + b3) * 0.5 - rb.y * 0.3, Vector3(1.5, 0.6, along.length() + 0.6), rb)
+		Kit.box_body(node, (a3 + b3) * 0.5 - rb.y * 0.3, Vector3(1.5, 0.6, along.length() + 0.12), rb)
+		from = to
 	var dbg := PackedStringArray()
 	for st: Array in steps:
 		dbg.append("(%.1f,%.1f)%.2f/%.2f" % [(st[0] as Vector2).x, (st[0] as Vector2).y, float(st[1]), Kit.gy(sp, (st[0] as Vector2).x, (st[0] as Vector2).y)])
@@ -377,6 +384,14 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	State.register({"id": "cairn", "name": "Hobb's Cairn", "at": Vector3(top2.x, ty, top2.y), "r": 4.0, "node": node,
 		"route": {"from": Vector3(-97.0, 0.0, -175.5), "pts": _v3([Vector2(foot.x, foot.y + 1.6), foot, Vector2(top2.x, top2.y + 1.2)])},
 		"goal": Vector3(top2.x, ty, top2.y + 1.2)})
+
+
+## Do the stair's steps between `a` and `b` lie within 5 cm of the line between those two's tops?
+static func _on_line(steps: Array, a: int, b: int) -> bool:
+	for i in range(a + 1, b):
+		if absf(float(steps[i][1]) - lerpf(float(steps[a][1]), float(steps[b][1]), float(i - a) / float(b - a))) > 0.05:
+			return false
+	return true
 
 
 static func _box(size: Vector3) -> BoxMesh:
