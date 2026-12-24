@@ -15,7 +15,7 @@ static func merge_seated(root: Node) -> int:
 	var by := {}                                  # host id | material id | format | shadow | range -> [template MMI, [[Mesh, Transform3D], ...], [MMIs]]
 	for n in root.get_tree().get_nodes_in_group(&"final_seat"):
 		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or not String(mmi.name).begins_with("Prop_"):
+		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or mmi.has_meta(&"live_pool") or not String(mmi.name).begins_with("Prop_"):
 			continue
 		var host := mmi.get_parent() as Node3D
 		if host == null or not host.has_meta("wonder") or not root.is_ancestor_of(host):

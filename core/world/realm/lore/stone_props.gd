@@ -48,6 +48,8 @@ static func info(file: String) -> Dictionary:
 	var foot: float = weather.foot_y((d.parts as Array).map(func(q: Dictionary) -> Mesh: return q.mesh))
 	for q: Dictionary in (d.parts as Array):
 		q.mesh = weather.bake(q.mesh as Mesh, foot)
+		if String(q.set) == "cloth" and file != "banner_cloth.glb":      # (the rooms' wall hangings come this way: no wind indoors)
+			q.mesh = preload("res://core/world/reactive/cloth_free.gd").bake(file, q.mesh as Mesh)
 	for n in root.find_children("*", "CollisionShape3D", true, false):
 		var cs := n as CollisionShape3D
 		if cs.shape is ConvexPolygonShape3D:

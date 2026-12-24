@@ -53,8 +53,10 @@ by `reactive_world.gd`, which keeps up to 16 "slots": the wanderer (or the horse
    (0.3 m start, 1.5 m/s, widening, 3 s life, eased in over 0.14 s) into the surface normal and a faint crest glint. A new ring
    takes the oldest slot, so a running ring is never cut off.
 4. **Cloth**. `cloth_wind.gdshaderinc` (`cloth_wind(origin, k)`) reads the weather agent's globals `wind_dir` and `wind_strength`
-   and is used by the Sky Chain's pilgrim cloths. `Sway` flags (every banner and washing line made with `Sway.flag`) turn their
-   lead strip toward `Sway.wind_yaw` (read from `wind_dir`) by up to 0.6 rad, eased, more in a stronger wind. The wanderer's robe
+   and is used by the Sky Chain's pilgrim cloths. `Sway` flags (every banner and washing line made with `Sway.flag`) turn
+   round their pole toward `Sway.wind_yaw` (read from `wind_dir`), eased, quicker in a stronger wind. Since 24 Dec every hung cloth of the
+   Blender props (banners, awnings, washing, tents, hides, scarecrows) moves too: `core/world/reactive/cloth_free.gd` lays how free each
+   vertex is in its colour's alpha as the model is read, `cloth_free.gdshaderinc` moves it (a new cloth prop needs a rule there). The wanderer's robe
    and NPC robes are skinned cloth with their own lag and are left alone.
 5. **Life**. Audited, mostly already there: perched birds and crows take off by approach (`flee_r`, 1.6x when running or mounted
    past 5.5 m/s; one crow takes the roost), the director alarms them when a skill is cast, the wanderer is hurt, a foe dies or a

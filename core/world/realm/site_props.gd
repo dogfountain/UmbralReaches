@@ -10,6 +10,7 @@ extends RefCounted
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Market := preload("res://core/world/realm/market_props.gd")
 const Kit := preload("res://core/world/realm/west_marches_kit.gd")
+const ClothFree := preload("res://core/world/reactive/cloth_free.gd")
 const More := preload("res://core/world/realm/site_props_more.gd")
 
 ## Props modelled in Blender (tools/blender/props_square.py, and lore_props.py for the flagstones and rubble, art/models/props/): key -> glb variants. Each glb is
@@ -153,7 +154,7 @@ static func _append_parts(am: ArrayMesh, ps: Array, xfs: Array) -> void:
 static func parts(file: String) -> Array:
 	var key := "glb:" + file
 	if not _meshes.has(key):
-		_meshes[key] = {"parts": _glb_parts(file, true)}
+		_meshes[key] = {"parts": [{"mesh": ClothFree.linen(), "mat": Kit.prop_mat("cloth")}] if file == ClothFree.LINEN else _glb_parts(file, true)}
 	return _meshes[key].parts
 
 
@@ -178,7 +179,10 @@ static func _glb_parts(file: String, lift := true) -> Array:
 		if parts.size() < 2:
 			continue
 		var set_name := parts[parts.size() - 1].get_slice(".", 0).get_slice("_", 0)
-		out.append({"mesh": mi.mesh, "mat": _water() if set_name == "water" else (_prop_wood() if lift and set_name == "timber" else Kit.prop_mat(set_name))})
+		var mesh := mi.mesh
+		if lift and set_name == "cloth":
+			mesh = ClothFree.bake(file, mesh)                   # (what hangs free of it moves in the wind; a room's stays as it is)
+		out.append({"mesh": mesh, "mat": _water() if set_name == "water" else (_prop_wood() if lift and set_name == "timber" else Kit.prop_mat(set_name))})
 	root.free()
 	return out
 
@@ -205,6 +209,13 @@ static func _water() -> Material:
 		_water_m.albedo_color = Color(0.5, 0.6, 0.65)
 		_water_m.roughness = 0.08
 		_water_m.metallic_specular = 0.9
+		# (24 Dec: a dead flat face caught a lamp as one even patch) the Realm's ripple pattern, faint, laid on the world
+		_water_m.normal_enabled = true
+		_water_m.normal_texture = preload("res://core/world/realm/water_flow.gd").patterns()[0]
+		_water_m.normal_scale = 0.3
+		_water_m.uv1_triplanar = true
+		_water_m.uv1_world_triplanar = true
+		_water_m.uv1_scale = Vector3.ONE * 0.6
 	return _water_m
 
 

@@ -11,6 +11,7 @@ extends RefCounted
 const SELF := "res://core/world/realm/settlement_yards.gd"
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
+const ClothFree := preload("res://core/world/reactive/cloth_free.gd")
 const Zones := preload("res://core/world/realm/dress_zones.gd")
 const More := preload("res://core/world/realm/settlement_yards_more.gd")
 
@@ -253,8 +254,8 @@ func _scene(k, kind: String, o: Vector3, yaw: float) -> void:
 				var h := 0.8 + 0.5 * rng.randf()
 				var u := (x + 0.3) / 2.2
 				var tp := o + b * Vector3(x, 2.3 - 0.3 * (1.0 - u * u) - 0.03, 0.0)
-				k.kit.quad("chalk", tp, tp + b * Vector3(0.6, 0.0, 0.0), tp + b * Vector3(0.58, -h, 0.0), tp + b * Vector3(0.02, -h * 0.95, 0.0), b * Vector3(0.0, 0.0, 1.0), false, 0.78 + 0.15 * rng.randf())
-				k.kit.quad("chalk", tp, tp + b * Vector3(0.6, 0.0, 0.0), tp + b * Vector3(0.58, -h, 0.0), tp + b * Vector3(0.02, -h * 0.95, 0.0), b * Vector3(0.0, 0.0, -1.0), false, 0.6)
+				var back := rng.randf() < 0.5                       # (24 Dec: two stone-textured quads each, stiff in any wind; cloth_free.gd's linen now)
+				k.prop_xf(ClothFree.LINEN, Transform3D((b * Basis(Vector3.UP, PI if back else 0.0)).scaled_local(Vector3(0.6, h, 1.0)), tp + b * Vector3(0.6 if back else 0.0, 0.02, 0.0)), false)
 			Dress.barrel(k, More.foot(o, b, 0.0, 1.0), yaw, 0.9)
 		"pen":
 			k.prop_xf("yard_pen", Transform3D(b, o))                    # easy models: the oval pen of posts and rails (tools/blender/easy/fences.py)
