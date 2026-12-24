@@ -290,14 +290,15 @@ func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void
 	count.rooms += 1
 	var ul := u0 - (T * 0.5 if bool(r.get("no_left", false)) else T)
 	var ur := u1 + (T * 0.5 if bool(r.get("no_right", false)) else T)
-	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits a mm lower)
+	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits 2.5 mm
+	# lower. 24 Dec: was 1.3 mm, and a box's own face inset, to 1.7 mm between two slabs, could take it back: the witch's cellar's doorways)
 	if module("FloorFlag") != null and wall in MASONRY:
 		k.kit.visual = false
-		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0025 * float(count.rooms), 0.9)
 		k.kit.visual = true
-		flags(floor_key, ul, ur, v0 - T, v1 + T, -0.0013 * float(count.rooms))
+		flags(floor_key, ul, ur, v0 - T, v1 + T, -0.0025 * float(count.rooms))
 	else:
-		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+		blk(floor_key, ul, ur, v0 - T, v1 + T, -0.6, -0.0025 * float(count.rooms), 0.9)
 	_ceiling(ul, ur, v0 - T, v1 + T, h)
 	# (W31's scan, 1 Dec: under the ribbed vault bays the walls stopped at the springing line, h, and every lunette between two ribs
 	# along a wall looked out into the dark of the hill: a long slit over each wall. The walls rise into the slab, to its top.)
