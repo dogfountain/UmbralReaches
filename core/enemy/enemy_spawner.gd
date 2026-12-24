@@ -148,7 +148,7 @@ func _plant() -> void:
 		# pass that shapes the ground (SummitDress runs after land, sites, the stamp and flora)
 		var t0 := Time.get_ticks_msec()
 		var host := get_parent()
-		while is_inside_tree() and not host.has_meta("summit_dressed") and Time.get_ticks_msec() - t0 < 120000:
+		while is_inside_tree() and not host.has_meta("summit_dressed") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 			await get_tree().process_frame
 		await get_tree().physics_frame
 	if not is_inside_tree():
@@ -261,7 +261,7 @@ var settled := false
 func _settle() -> void:
 	var host := get_parent()
 	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and not host.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
+	while is_inside_tree() and not host.has_meta("realm_done") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await get_tree().process_frame
 	if not is_inside_tree():
 		return

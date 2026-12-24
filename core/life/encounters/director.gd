@@ -161,10 +161,10 @@ func setup(world: Node3D) -> void:
 	# the ambushes, the elites' haunts and their notices go on the ground as it ends up (TerrainStamp.settle and the
 	# places built after this module move it and claim it)
 	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and root.is_inside_tree() and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
+	while is_inside_tree() and root.is_inside_tree() and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await get_tree().process_frame
 	# (and once the camps and the rares stand on it: the haunts and the ambushes keep off both)
-	while is_inside_tree() and is_instance_valid(spawner) and spawner._realm and not spawner.settled and Time.get_ticks_msec() - t0 < 180000:
+	while is_inside_tree() and is_instance_valid(spawner) and spawner._realm and not spawner.settled and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await get_tree().process_frame
 	if not is_inside_tree():
 		return

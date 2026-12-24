@@ -1304,7 +1304,7 @@ func _readings() -> void:
 
 func _register() -> void:
 	var t0 := Time.get_ticks_msec()
-	while is_inside_tree() and Time.get_ticks_msec() - t0 < 240000:
+	while is_inside_tree() and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		if State.host != null and is_instance_valid(State.host) and State.host.is_inside_tree() and State.host.get_node_or_null("SecretsDirector") != null:
 			break
 		await get_tree().process_frame
