@@ -232,6 +232,11 @@ func show_credits() -> void:
 		_line("and %d more." % (Tally.total() - 30), 17, DIM, true)
 	_gap(60)
 	_line("Hearthward keeps its fire.", 26, GILT, true)
+	_gap(60)
+	_line("MADE WITH", 18, GILT, true)
+	for by: String in ["Godot Engine", "motion capture by Quaternius", "people from the MakeHuman community", "scans by Poly Haven and ambientCG",
+			"letters: Cinzel by Natanael Gama, EB Garamond by Georg Duffner and Octavio Pardo"]:
+		_line(by, 16, DIM, true)
 	_gap(400)
 	_foot.text = "%s     %s" % [_scroll_text(), Foot.pick("[%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "[%s] or [B] leave" % Foot.pad_key("interact", "X"))]
 	Foot.style(_foot)
