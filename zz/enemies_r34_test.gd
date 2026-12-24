@@ -392,6 +392,9 @@ func _cinder() -> void:
 
 func _rares(rares: Node) -> void:
 	var haunts: Dictionary = rares.get("haunts")
+	for id: String in haunts:                   # (a rare in a light never rises, and its quest could not be done)
+		if LightGrid.is_lit(haunts[id]):
+			check("rare %s haunts the dark" % id, false, "lit at %s" % haunts[id])
 	for id: String in R34_RARES:
 		var want := String(R34_RARES[id])
 		if not haunts.has(id):
