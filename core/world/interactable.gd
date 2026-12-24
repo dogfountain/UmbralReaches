@@ -37,9 +37,15 @@ func interact_feel() -> StringName:
 	return &"talk" if get("life") != null else &"use"
 
 
-## True for someone who stands behind a counter: the sight test (a wall between you) does not apply to them.
+## True for a thing taken from any side: the sight test (a wall between you) does not apply to it.
 func ignores_sight() -> bool:
 	return false
+
+
+## How high over its foot the sight test looks, m. Over 1: someone behind a counter, looked at over it, from his own eyes (the keep and
+## the stall-keepers took no sight test at all, and the keep could be spoken to from the street through the Keg's back wall).
+func sight_height() -> float:
+	return 1.0
 
 
 ## True for a prompt that gives way to any other in reach, however near (a passer-by's greeting beside a brazier or a well).
