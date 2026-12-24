@@ -92,7 +92,10 @@ func _physics_process(_d: float) -> void:
 			step = 3
 			wait = 3
 		3:
-			_press(false)
+			_press(false)                          # (the post has a held action too, the camp: a tap is taken as the key comes up)
+			step = 4
+			wait = 4
+		4:
 			var m := get_tree().current_scene.get_node_or_null("FireRoad") if get_tree().current_scene else null
 			if m == null:
 				m = get_tree().root.find_child("FireRoad", true, false)

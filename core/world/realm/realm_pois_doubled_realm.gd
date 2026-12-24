@@ -808,7 +808,9 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 		var bc := Vector3(sx * (hx + bank_run * 0.5), wy * 0.5, 0) - bn * 0.3
 		k.box("lore_earth", xf * bc, Vector3(bl + 0.4, 0.6, hz * 2.0 - 1.4), b * Basis(Vector3.BACK, sx * -ba), true, 0.76)
 	# the smoke-hole: a dark square in the ridge, a breath of hearth smoke
-	k.box("dark", xf * Vector3(0, HALL_RIDGE + 0.18, -1.0), Vector3(0.9, 0.05, 1.0), b, false, 0.3)
+	# a smoke louvre astride the ridge: a dark box let into both slopes under a plank cap (a flat black plate lay over the ridge, its sides in the air)
+	k.box("dark", xf * Vector3(0, HALL_RIDGE + 0.14, -1.0), Vector3(0.44, 0.5, 1.0), b, false, 0.3)
+	k.box("wood", xf * Vector3(0, HALL_RIDGE + 0.42, -1.0), Vector3(0.78, 0.06, 1.3), b, false, 0.7)
 	# inside: the hearth-pit, benches along the walls, the high seat at the back
 	var hearth := Vector3(0, 0, 0.6)
 	for i in 10:

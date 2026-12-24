@@ -55,7 +55,7 @@ static func _great_bell() -> ArrayMesh:
 ## read back from these sites by name.
 const THREE := [
 	["rim_laud", [Vector2(-90.0, -206.5), Vector2(-92.0, -205.5), Vector2(-88.0, -203.5)], 1.0],
-	["rim_vigil", [Vector2(-29.0, -202.5), Vector2(-26.0, -201.5), Vector2(-33.0, -201.5)], 1.0],
+	["rim_vigil", [Vector2(-29.0, -202.5), Vector2(-26.0, -201.5), Vector2(-33.0, -201.5), Vector2(-29.0, -194.5), Vector2(-25.0, -195.0), Vector2(-22.0, -195.0), Vector2(-19.0, -198.0)], 1.0],      # (24 Dec: the land under the first three had grown too steep and Vigil was not built)
 	["rim_fallen", [Vector2(82.5, -201.5), Vector2(80.5, -203.5), Vector2(85.5, -200.5)], 1.0],
 	["rim_ascent", [Vector2(138.0, -196.5), Vector2(136.0, -195.5), Vector2(141.0, -195.5)], 1.2],
 ]

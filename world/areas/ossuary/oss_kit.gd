@@ -569,8 +569,9 @@ func _wall_col(a: Vector3, b: Vector3, foot: float) -> void:
 
 
 ## Worn flags (DungeonKit's FloorFlag) are the floor's look: a slab drawn at the same height hid every one of them. The slab under
-## them keeps its solid at the floor's height and is drawn FLAG_BED lower, at the bottom of their joints.
-const FLAG_BED := 0.045
+## them keeps its solid at the floor's height and is drawn FLAG_BED lower, under the flags' deepest wear (at 0.045 it lay 3 mm from the
+## bottom of their joints and flickered through them: 215 m2 of the Lower Count, measured 24 Dec).
+const FLAG_BED := 0.135
 const FLAG_TOP := 0.058                   ## the tile's top over its own origin
 
 
