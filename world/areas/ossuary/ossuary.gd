@@ -31,6 +31,7 @@ const PIT_WALL := 1.3           ## parapet height round the pit (was 0.8, vaulta
 const PLINTH_A := 2.05          ## the bearers' candle plinths (they carried the pit's spitters until its camps went), off the entry, Count door and chapel lanes
 const PLINTH_B := 5.55
 const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (bay_box(): the modular coursed masonry, tools/blender/ossuary_kit.py)
 const OssHall := preload("res://world/areas/ossuary/oss_hall.gd")   ## r34 crypt
 const OssAbbey := preload("res://world/areas/ossuary/oss_abbey.gd")   ## the church on the south bank (the skyline)
@@ -563,17 +564,17 @@ func _bone_dado(k: OssKit, a: Vector3, b: Vector3, out: Vector3, rows: Array) ->
 				k.bone(p + out * 0.02, jit, 0, false)
 
 
+## A low heap you walk through the edge of (no solid of its own), its pieces lying on each other (bone_heap.gd).
 func _bone_heap(k: OssKit, at: Vector3, r: float) -> void:
-	for i in int(r * 70.0):
-		var a := _rng.randf() * TAU
-		var d := sqrt(_rng.randf()) * r
-		var hgt := (1.0 - d / r) * r * 0.55
-		var p := at + Vector3(cos(a) * d, hgt * _rng.randf_range(0.4, 1.0) + 0.03, sin(a) * d)
-		var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.5, 0.5))
+	for i in int(r * 70.0):                     # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 5:
+			_rng.randf()
 		if _rng.randf() < 0.25:
-			k.skull(p, _rng.randf() * TAU, _rng.randf_range(0.9, 1.1))
-		else:
-			k.bone(p, b, 0 if _rng.randf() < 0.45 else (1 if _rng.randf() < 0.65 else 2))
+			_rng.randf()
+			_rng.randf()
+		elif _rng.randf() >= 0.45:
+			_rng.randf()
+	BoneHeap.lay(k, at, r, minf(r * 0.3, 0.32), int(r * 80.0), 0.3)
 
 
 # --- charnel pit ----------------------------------------------------------------------------

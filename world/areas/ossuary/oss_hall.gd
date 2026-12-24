@@ -22,6 +22,7 @@ extends Node3D
 ## chapels' Tallies, the deep when it opens); nothing brighter than the candles.
 
 const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
+const BoneHeap := preload("res://world/areas/ossuary/bone_heap.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")   ## the hall's bell mesh and bronze (moved there: the lint's line ceiling)
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -385,16 +386,18 @@ func _floor_and_deep(k: OssKit) -> void:
 
 
 func _heap(k: OssKit, at: Vector3, r: float, per_m := 60) -> void:
-	for i in int(r * float(per_m)):
-		var a := _rng.randf() * TAU
-		var d := sqrt(_rng.randf()) * r
-		var hgt := (1.0 - d / r) * r * 0.55
-		var p := at + Vector3(cos(a) * d, hgt * _rng.randf_range(0.4, 1.0) + 0.03, sin(a) * d)
+	for i in int(r * float(per_m)):             # (the throws the old heap took: what is laid after it stands where it stood)
+		for j in 3:
+			_rng.randf()
 		if _rng.randf() < 0.25:
-			(k.skulls[_rng.randi() % 2] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.9, 1.1)), p))
+			for j in 3:
+				_rng.randf()
 		else:
-			var kind := 0 if _rng.randf() < 0.45 else (1 if _rng.randf() < 0.65 else 2)
-			(k.bones[kind] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.5, 0.5)), p))
+			if _rng.randf() >= 0.45:
+				_rng.randf()
+			for j in 2:
+				_rng.randf()
+	BoneHeap.lay(k, at, r, minf(r * 0.3, 0.32), int(r * float(per_m) * 1.1), 0.3)
 
 
 ## Angular openings through the galleries and the wall: [centre deg, width m].
