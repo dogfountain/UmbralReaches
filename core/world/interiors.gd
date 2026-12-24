@@ -46,8 +46,8 @@ static func at(pos: Vector3) -> float:
 	return 0.0
 
 
-## The longer half extent (m) of the room `pos` is in, 0 outside every room: how far a shadowless light in it should reach.
-static func span(pos: Vector3) -> float:
+## The room `pos` is in ({c: centre, half, inv, warm}, read-only), or an empty one outside every room.
+static func room_of(pos: Vector3) -> Dictionary:
 	for id: String in _rooms:
 		var r: Dictionary = _rooms[id]
 		if (r.c as Vector3).distance_squared_to(pos) > float(r.r2):
@@ -55,8 +55,8 @@ static func span(pos: Vector3) -> float:
 		var l: Vector3 = (r.inv as Transform3D) * pos
 		var h: Vector3 = r.half
 		if absf(l.x) <= h.x and absf(l.y) <= h.y and absf(l.z) <= h.z:
-			return maxf(h.x, h.z)
-	return 0.0
+			return r
+	return {}
 
 
 ## In a warm room the Environment's ambient colour eases to the fire's bounce and its sky share to nothing (the
