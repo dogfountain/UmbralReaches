@@ -16,7 +16,6 @@ lore/r34_row_8
 lore/r34_row_9
 lore/r34_wf_lamp_-1
 lore/rd_cairn_-68
-lore/r34_field_4
 lore/br_stone_103
 lore/r34_field_10
 lore/r34_row_2
