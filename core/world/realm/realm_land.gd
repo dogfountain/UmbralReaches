@@ -845,6 +845,10 @@ static func _pools(zone: Node3D, d: Array) -> int:
 	box.position.y -= 3.0
 	box.size.y += 6.0
 	mi.custom_aabb = box
+	# drawn before every other see-through thing (24 Dec). What is blended is sorted by its box, and the night's own pools (the mist banks,
+	# the moths at the fires, the far light cards, the motes in the air) carry boxes of +-2000 m so they are never culled: they counted as the
+	# farthest things there are, were drawn first, and this sheet, blended up to 0.97, painted them out wherever water lay behind them.
+	mi.sorting_offset = -4000.0
 	zone.add_child(mi)
 	return int(d[3])
 
