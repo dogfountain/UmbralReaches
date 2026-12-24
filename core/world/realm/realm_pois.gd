@@ -789,7 +789,7 @@ static func _charcoal(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 		var p: Vector3 = at.call(q)
 		clamps.append(p)
 		_rock(host, p, Vector3(3.4, 1.3, 3.0), "ash", 11 + i, rng.randf() * TAU, true, 110.0)
-		var smoke := Vfx.emitter(Color(0.32, 0.3, 0.3), {"count": 10, "life": 4.5, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.15, "radius": 0.8, "additive": false, "damping": 0.2})
+		var smoke := Vfx.emitter(Color(0.32, 0.3, 0.3), {"count": 10, "life": 4.5, "speed": Vector2(0.45, 0.8), "size": 0.9, "gravity": 0.15, "radius": 0.8, "additive": false, "damping": 0.05})
 		host.add_child(smoke)
 		smoke.global_position = p + Vector3.UP * 1.0
 		smoke.emitting = true

@@ -11,6 +11,14 @@ const ShotLight := preload("res://core/vfx/shot_light.gd")
 const Access := preload("res://ui/access.gd")
 const RING_SHADER := preload("res://world/vfx/ring_wave.gdshader")
 const AirPush := preload("res://core/weather/air_push.gd")       ## a shock ring, a scorch, a heavy hit throws the air (rain, snow, embers) out
+const WxState := preload("res://core/weather/wx_state.gd")
+const PUFF := preload("res://core/vfx/puff.gdshader")            ## matter: smoke, dust, chips, blood ("additive": false)
+const EMBER := preload("res://core/vfx/ember.gdshader")          ## slow sparks that rise: they go with the wind
+const PUFF_FLIP := preload("res://art/textures/vfx/puff_flip.png")
+const PUFF_NOISE := preload("res://art/textures/vfx/noise_pack.png")
+
+## What a preset is drawn as. LIGHT an unlit additive dot, SMOKE_ a lit puff, CHIP a splinter or a clod, DROP blood, RISER an ember.
+enum Look { LIGHT, SMOKE_, CHIP, DROP, RISER }
 
 static var _dot: GradientTexture2D
 static var _scorch_tex: GradientTexture2D
@@ -21,6 +29,7 @@ static var _trail_meshes := {}
 static var _ring_mats := {}
 static var _ring_mesh: PlaneMesh
 static var _fade: GradientTexture1D
+static var _fade_matter := {}                             ## Look -> its fade
 
 
 ## Drop every engine resource held in a static (the night is torn down: BoltPool._exit_tree).
@@ -39,6 +48,7 @@ static func release() -> void:
 	_ring_mats.clear()
 	_ring_mesh = null
 	_fade = null
+	_fade_matter.clear()
 	_pool.clear()
 	_keys.clear()
 	_idle_total = 0
@@ -58,7 +68,9 @@ static func host() -> Node:
 
 ## opts: count, life, speed (Vector2 min/max), size, gravity (float, +up), spread (deg),
 ##       dir (Vector3), radius (emission sphere), ring (emission ring radius), damping,
-##       additive (bool), trail (seconds, 0 = none), radial (radial accel), scale_var.
+##       additive (bool), trail (seconds, 0 = none), radial (radial accel), scale_var, grow (the size at birth; over 1 at the end).
+## "additive": false is MATTER (core/vfx/puff.gdshader): what falls fast (gravity -4 and under) or is smaller than 0.1 m is a chip,
+## with "wet" a drop of blood, the rest a lit puff that swells, thins and goes with the wind. "plain": the old unlit dot.
 ## Bursts are pooled per preset: busy fights used to allocate (and free) dozens of new
 ## GPUParticles3D per second, and relying on `finished` alone could leak nodes when it never
 ## fired. Each burst now reuses an idle emitter of the same preset and is always reclaimed by a
@@ -119,6 +131,11 @@ static func burst(at: Vector3, color: Color, opts := {}) -> GPUParticles3D:
 		p = _make(color, opts, true)
 		h.add_child(p)
 	_shown(p, true)
+	if p.has_meta(&"air"):                       # (under a roof the air is still)
+		var share := 1.0 - WxState.shelter
+		if absf(share - float(p.get_meta(&"air"))) > 0.02:
+			p.set_meta(&"air", share)
+			p.set_instance_shader_parameter(&"air", Vector2(share, p.lifetime))
 	p.global_transform = Transform3D(_turn(dir), at)
 	p.amount_ratio = ratio
 	p.process_material.set_meta(&"vfx_used", Time.get_ticks_msec())     # the preset's last use (_evict_stale)
@@ -231,7 +248,10 @@ static func _make(color: Color, opts: Dictionary, one_shot: bool) -> GPUParticle
 	p.one_shot = one_shot
 	p.explosiveness = float(opts.get("explosive", 0.95 if one_shot else 0.0))
 	p.local_coords = bool(opts.get("local", false))
-	p.visibility_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
+	# as far as it can fly: a fixed 8 m cut a tall smoke or a lightning strike's splinters off with their foot out of view
+	var fly: Vector2 = opts.get("speed", Vector2(1.5, 4.0))
+	var reach := clampf(fly.y * p.lifetime + 0.5 * absf(float(opts.get("gravity", -2.0))) * p.lifetime * p.lifetime + float(opts.get("size", 0.1)), 8.0, 32.0)
+	p.visibility_aabb = AABB(Vector3.ONE * -reach, Vector3.ONE * reach * 2.0)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.process_material = _proc(color, opts)
 	var additive := bool(opts.get("additive", true))
@@ -241,8 +261,46 @@ static func _make(color: Color, opts: Dictionary, one_shot: bool) -> GPUParticle
 		p.trail_lifetime = trail
 		p.draw_pass_1 = _trail_mesh(float(opts.get("size", 0.06)), additive)
 	else:
-		p.draw_pass_1 = _quad(float(opts.get("size", 0.1)), additive)
+		var look := _look(opts)
+		p.draw_pass_1 = _quad(float(opts.get("size", 0.1)), additive) if look == Look.LIGHT else look_quad(float(opts.get("size", 0.1)), look)
+		if look == Look.DROP:
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+		elif look != Look.LIGHT and look != Look.CHIP:
+			p.set_meta(&"air", 1.0)
+			p.set_instance_shader_parameter(&"air", Vector2(1.0, p.lifetime))
 	return p
+
+
+## What a preset is drawn as (the options alone say it, so a preset always looks the same).
+static func _look(o: Dictionary) -> int:
+	var g := float(o.get("gravity", -2.0))
+	if float(o.get("trail", 0.0)) > 0.0 or bool(o.get("plain", false)):
+		return Look.LIGHT
+	if bool(o.get("additive", true)):
+		return Look.RISER if g > 0.0 and float(o.get("life", 0.5)) >= 0.9 and not bool(o.get("local", false)) else Look.LIGHT
+	if g <= -4.0 or float(o.get("size", 0.1)) < 0.1:
+		return Look.DROP if bool(o.get("wet", false)) else Look.CHIP
+	return Look.SMOKE_
+
+
+## A quad of `size` metres in a look's shader (shared with the fires: dressed_props.gd).
+static func look_quad(size: float, look: int) -> QuadMesh:
+	var key := "%s|%d" % [size, look]
+	if _quads.has(key):
+		return _quads[key]
+	if not _draw_mats.has(look):
+		var m := ShaderMaterial.new()
+		m.shader = EMBER if look == Look.RISER else PUFF
+		if look != Look.RISER:
+			m.set_shader_parameter("kind", look - Look.SMOKE_)
+			m.set_shader_parameter("flip_tex", PUFF_FLIP)
+			m.set_shader_parameter("noise_tex", PUFF_NOISE)
+		_draw_mats[look] = m
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	q.material = _draw_mats[look]
+	_quads[key] = q
+	return q
 
 
 static func _proc(color: Color, opts: Dictionary) -> ParticleProcessMaterial:
@@ -276,13 +334,33 @@ static func _proc(color: Color, opts: Dictionary) -> ParticleProcessMaterial:
 	pm.scale_min = 1.0 - float(opts.get("scale_var", 0.45))
 	pm.scale_max = 1.0 + float(opts.get("scale_var", 0.45))
 	var sc := Curve.new()
-	sc.add_point(Vector2(0.0, float(opts.get("grow", 1.0))))
-	sc.add_point(Vector2(1.0, 0.0))
+	var look := _look(opts)
+	var grow := float(opts.get("grow", 1.0))
+	if look == Look.SMOKE_:
+		# smoke swells as it thins (it shrank to nothing from birth, "grow" too: a steam that should double in size vanished instead)
+		sc.max_value = 4.0
+		sc.add_point(Vector2(0.0, grow if grow < 1.0 else 0.45))
+		sc.add_point(Vector2(0.35, lerpf(grow if grow < 1.0 else 0.45, maxf(grow, 1.0), 0.62)))
+		sc.add_point(Vector2(1.0, maxf(grow, 1.0)))
+	elif look == Look.CHIP or look == Look.DROP:
+		sc.add_point(Vector2(0.0, 1.0))
+		sc.add_point(Vector2(0.75, 0.9))
+		sc.add_point(Vector2(1.0, 0.0))
+	else:
+		sc.max_value = maxf(1.0, grow)          # (a curve's points stop at 1 without it)
+		sc.add_point(Vector2(0.0, grow))
+		sc.add_point(Vector2(1.0, 0.0))
+	if look == Look.SMOKE_ or look == Look.CHIP:
+		pm.angle_min = -180.0
+		pm.angle_max = 180.0
+		var turn := 30.0 if look == Look.SMOKE_ else 420.0
+		pm.angular_velocity_min = -turn
+		pm.angular_velocity_max = turn
 	var sct := CurveTexture.new()
 	sct.curve = sc
 	pm.scale_curve = sct
 	pm.color = color
-	pm.color_ramp = _fade_ramp()
+	pm.color_ramp = _fade_ramp() if look == Look.LIGHT or look == Look.RISER else _matter_ramp(look)
 	if bool(opts.get("turbulence", false)):
 		pm.turbulence_enabled = true
 		pm.turbulence_noise_strength = 1.4
@@ -308,6 +386,22 @@ static func _fade_ramp() -> GradientTexture1D:
 		_fade = GradientTexture1D.new()
 		_fade.gradient = g
 	return _fade
+
+
+## Matter's fade: no white birth (that is a spark's). A puff comes in over a few frames, holds and thins away; a chip stays whole until it lies.
+static func _matter_ramp(look: int) -> GradientTexture1D:
+	if not _fade_matter.has(look):
+		var g := Gradient.new()
+		if look == Look.SMOKE_:
+			g.offsets = PackedFloat32Array([0.0, 0.07, 0.4, 1.0])
+			g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
+		else:
+			g.offsets = PackedFloat32Array([0.0, 0.8, 1.0])
+			g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		var t := GradientTexture1D.new()
+		t.gradient = g
+		_fade_matter[look] = t
+	return _fade_matter[look]
 
 
 static var _scorch_glow_tex: GradientTexture2D

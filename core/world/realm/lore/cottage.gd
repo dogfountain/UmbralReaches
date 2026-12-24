@@ -135,7 +135,7 @@ static func build(L: RefCounted, site_name: String, c: Vector2, w: float, d: flo
 			return cm.commit())
 		LK.organic(k, "lore_rock", pot, Transform3D(bas, xf * Vector3(ch.x, cht + 0.11, ch.z)))
 		if state == "lit":
-			var smoke := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 10, "life": 4.5, "speed": Vector2(0.25, 0.5), "size": 0.8, "gravity": 0.12, "radius": 0.1, "additive": false, "spread": 12.0})
+			var smoke := Vfx.emitter(Color(0.52, 0.52, 0.57, 0.5), {"count": 10, "life": 4.5, "speed": Vector2(0.55, 0.9), "size": 0.8, "gravity": 0.12, "damping": 0.05, "radius": 0.1, "additive": false, "spread": 12.0})
 			if smoke:
 				smoke.name = "ChimneySmoke"
 				L.holder.add_child(smoke)
@@ -260,7 +260,7 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 		L.light("CotGlow_back", xf * Vector3(0, 1.4, hd + 0.4), Color(1.0, 0.58, 0.26), 0.5, 4.6)
 		L.light("CotGlow_side", xf * Vector3(-hw - 0.4, 1.4, 0), Color(1.0, 0.58, 0.26), 0.42, 3.6)
 		var top := 2.6 + d * 0.5 * 0.95 + (1.55 if roof != "slate" else 1.05)
-		var smoke := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 10, "life": 4.5, "speed": Vector2(0.25, 0.5), "size": 0.8, "gravity": 0.12, "radius": 0.1, "additive": false, "spread": 12.0})
+		var smoke := Vfx.emitter(Color(0.52, 0.52, 0.57, 0.5), {"count": 10, "life": 4.5, "speed": Vector2(0.55, 0.9), "size": 0.8, "gravity": 0.12, "damping": 0.05, "radius": 0.1, "additive": false, "spread": 12.0})
 		if smoke:
 			smoke.name = "ChimneySmoke"
 			L.holder.add_child(smoke)

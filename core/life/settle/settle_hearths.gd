@@ -110,7 +110,7 @@ func _town_house(h: Dictionary, tid: String) -> void:
 
 
 func _smoke(top: Vector3, nm: String, lit: bool) -> GPUParticles3D:
-	var em := Vfx.emitter(Color(0.34, 0.33, 0.34, 0.5), {"count": 8, "life": 4.4, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.14, "radius": 0.22, "additive": false, "damping": 0.2})
+	var em := Vfx.emitter(Color(0.52, 0.51, 0.55, 0.5), {"count": 8, "life": 4.4, "speed": Vector2(0.55, 0.9), "size": 0.9, "gravity": 0.14, "radius": 0.22, "additive": false, "damping": 0.05})
 	if em == null:
 		return null
 	em.name = "Smoke_" + nm
@@ -154,7 +154,7 @@ func _pot(s: Dictionary) -> void:
 	coal.visibility_range_end = 60.0
 	root.add_child(coal)
 	coal.position.y = 0.05
-	var em := Vfx.emitter(Color(0.8, 0.8, 0.84, 0.28), {"count": 8, "life": 2.6, "speed": Vector2(0.15, 0.35), "size": 0.45, "gravity": 0.22, "radius": 0.14, "additive": false, "damping": 0.3})
+	var em := Vfx.emitter(Color(0.8, 0.8, 0.84, 0.28), {"count": 8, "life": 2.6, "speed": Vector2(0.25, 0.5), "size": 0.45, "gravity": 0.22, "radius": 0.14, "additive": false, "damping": 0.05})
 	if em != null:
 		em.name = "Steam"
 		em.visibility_range_end = 60.0

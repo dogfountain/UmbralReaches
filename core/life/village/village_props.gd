@@ -69,6 +69,21 @@ static func ground(space: PhysicsDirectSpaceState3D, x: float, z: float) -> floa
 	return RealmLayout.ground(space, x, z)
 
 
+## A camp fire's flames: the braziers' own (ragged tongues that lean with the wind, embers off them), not a blur of round orange dots.
+static func _camp_flames(h: Node3D, f: Vector3, range_end: float) -> void:
+	var fire := DressedProps.fire_cards()
+	if fire == null:
+		return
+	fire.name = "Flames"
+	fire.get_node("Smoke").free()                  # (the camp's own smoke stands over it)
+	fire.scale = Vector3.ONE * 0.8
+	h.add_child(fire)
+	fire.global_position = f + Vector3.UP * 0.3
+	for c in fire.get_children():
+		(c as GeometryInstance3D).visibility_range_end = range_end
+
+
+
 ## `open`: a fire under the sky (a camp's, an outpost's): its flicker takes the wind's gusts and gutters in rain.
 static func light(parent: Node3D, n: String, at: Vector3, col: Color, e: float, r: float, open := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -325,13 +340,8 @@ static func hermit(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2) -
 		LK.organic(k, "lore_soil", mound, Transform3D(Basis(Vector3.UP, float(m)), mp))
 		k.box("lore_paper", mp + Vector3(0.0, 0.14, 0.0), Vector3(0.012, 0.18, 0.04), Basis(Vector3.BACK, 0.2 * float(m - 1)), false, 0.7)
 	_commit(k, h, "CampBody")
-	var flame := Vfx.emitter(Color(1.0, 0.55, 0.2), {"count": 18, "life": 0.7, "speed": Vector2(0.3, 0.9), "size": 0.16, "gravity": 1.4, "radius": 0.14, "spread": 12.0, "dir": Vector3.UP, "scale_var": 0.5})
-	if flame:
-		flame.name = "Flames"
-		h.add_child(flame)
-		flame.global_position = f + Vector3.UP * 0.12
-		flame.emitting = true
-	var smoke := Vfx.emitter(Color(0.3, 0.3, 0.33, 0.3), {"count": 8, "life": 4.0, "speed": Vector2(0.2, 0.45), "size": 0.45, "gravity": -0.1, "radius": 0.1, "additive": false, "spread": 14.0})
+	_camp_flames(h, f, 0.0)
+	var smoke := Vfx.emitter(Color(0.45, 0.44, 0.46, 0.45), {"count": 8, "life": 4.0, "speed": Vector2(0.5, 0.85), "size": 0.6, "gravity": 0.1, "damping": 0.05, "radius": 0.1, "additive": false, "spread": 14.0})
 	if smoke:
 		smoke.name = "Smoke"
 		h.add_child(smoke)
@@ -423,14 +433,8 @@ static func outpost(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2, 
 			var db := Basis(Vector3.UP, 0.3)
 			_glb(h, "downs_camp.glb", Transform3D(Basis.IDENTITY, dp), 70.0, true)
 	_commit(k, h, "OutpostBody")
-	var flame := Vfx.emitter(Color(1.0, 0.55, 0.2), {"count": 16, "life": 0.7, "speed": Vector2(0.3, 0.9), "size": 0.15, "gravity": 1.4, "radius": 0.13, "spread": 12.0, "dir": Vector3.UP, "scale_var": 0.5})
-	if flame:
-		flame.name = "Flames"
-		h.add_child(flame)
-		flame.global_position = f + Vector3.UP * 0.12
-		flame.visibility_range_end = 70.0
-		flame.emitting = true
-	var smoke := Vfx.emitter(Color(0.3, 0.3, 0.33, 0.3), {"count": 6, "life": 3.5, "speed": Vector2(0.2, 0.45), "size": 0.42, "gravity": -0.1, "radius": 0.1, "additive": false, "spread": 14.0})
+	_camp_flames(h, f, 70.0)
+	var smoke := Vfx.emitter(Color(0.45, 0.44, 0.46, 0.45), {"count": 6, "life": 3.5, "speed": Vector2(0.5, 0.85), "size": 0.55, "gravity": 0.1, "damping": 0.05, "radius": 0.1, "additive": false, "spread": 14.0})
 	if smoke:
 		smoke.name = "Smoke"
 		h.add_child(smoke)
@@ -570,7 +574,7 @@ static func windows(parent: Node, id: String, shut: Node3D) -> Node3D:
 		Interiors.shaft(h, "WindowTrail_%d" % i, xf * (panes[i][0] as Vector3) - out * 0.05, out + Vector3(0.0, -0.55, 0.0), warm, 0.55, 8.0, 14.0)
 	var gable_h := H + d * 0.5 * 0.95
 	var cht := gable_h + (1.5 if String(c.roof) != "slate" else 1.0)
-	var s := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 10, "life": 4.5, "speed": Vector2(0.25, 0.5), "size": 0.55, "gravity": -0.12, "radius": 0.1, "additive": false, "spread": 12.0})
+	var s := Vfx.emitter(Color(0.52, 0.52, 0.57, 0.5), {"count": 10, "life": 4.5, "speed": Vector2(0.55, 0.9), "size": 0.8, "gravity": 0.12, "damping": 0.05, "radius": 0.1, "additive": false, "spread": 12.0})
 	if s:
 		s.name = "ChimneySmoke"
 		h.add_child(s)
