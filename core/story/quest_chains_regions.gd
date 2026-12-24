@@ -54,7 +54,7 @@ const QUESTS := {
 				"text": "Read the Counting Cairn for how the count began ({n}/{of} read)",
 				"clues": [
 					{"key": "first", "at": Vector2(492.6, 360.1), "prop": "cairn_up", "name": "the first cairn", "text": "The first cairn is no higher than a table, and has a pebble for each one who set a stone. One. The second cairn has two. The count goes up by the arithmetic of grief: each pilgrim added a stone, and the next added two."},
-					{"key": "pole", "at": Vector2(495.0, 360.9), "prop": "post", "name": "the rag-pole", "text": "The rag-pole at the tower's foot with its seven bleached rags and a new one, a halter-bell's strap, knotted last. Under it, chalk: SHE ARRIVED. Burl's hand."},
+					{"key": "pole", "at": Vector2(495.0, 360.9), "prop": "post", "name": "a rag-pole", "text": "A rag-pole, sister to the one at the tower's foot, with seven bleached rags on it and a new one, a halter-bell's strap, knotted last. Under it, chalk: SHE ARRIVED. Burl's hand."},
 					{"key": "slate", "at": Vector2(497.4, 361.7), "prop": "slate", "name": "a counter's slate", "text": "A flat stone with tally strokes in rows of nine, ending in a smear where the counter stopped. Under the smear: I COULD NOT COUNT THE LAST. I WILL NOT PRETEND I DID."},
 				]},
 			{"kind": "order", "at": Vector2(495.0, 355.5), "label": "The first cairns",
@@ -80,7 +80,7 @@ const QUESTS := {
 					{"at": Vector2(493.5, 481.5), "text": "The tower's foot. The ranks stop. The ground ahead is clear, swept, and in the middle of it one cairn stands alone, taller than the rest, with a single stone on top and a cold candle stub beside it."},
 				]},
 			{"kind": "find", "text": "Take a coal from the lamp at the Cairn Tower's foot, in the lantern"},
-			{"kind": "lantern_walk", "from": "cairn_count_coal", "to": Vector2(485.25, 73.25), "r": 8.0, "label": "Lastlight's road gate",
+			{"kind": "lantern_walk", "from": "cairn_count_coal", "to": Vector2(462.0, 80.1), "r": 8.0, "label": "Lastlight's road gate",
 				"posts": [Vector2(435.0, 337.5), Vector2(450.0, 193.5)],
 				"relight": "Take another coal from the tower's lamp.",
 				"arrive": "You set the coal in the road gate's lantern, and the heath, behind you, goes on being a heath. But something in the long dark south of the road, a very long way off, lets out a breath.",
@@ -187,8 +187,8 @@ const QUESTS := {
 			{"kind": "clues", "at": Vector2(60.0, 357.0), "r": 12.0, "need": 2, "label": "The Arches Beacon",
 				"text": "Read the Arches Beacon for the keeper's first pages ({n}/{of} read)",
 				"clues": [
-					{"key": "page", "at": Vector2(57.6, 358.6), "prop": "page", "name": "the keeper's first page", "text": "A page nailed to the beacon's post: THE WATER STOPPED ON THE NIGHT. I WALKED THE CHANNEL TO FIND THE BLOCKAGE. THERE WAS NONE. IT HAD STOPPED, THAT WAS ALL, LIKE A MAN HOLDING HIS BREATH."},
-					{"key": "arch", "at": Vector2(60.0, 359.4), "name": "a counted arch", "text": "A tally cut in the keystone of the nearest arch: 4,011. The keeper counted every arch he walked beneath, every week, and the number never changed, and he never stopped counting."},
+					{"key": "page", "at": Vector2(57.0, 360.6), "prop": "page", "name": "the keeper's first page", "text": "A page nailed to the beacon's post: THE WATER STOPPED ON THE NIGHT. I WALKED THE CHANNEL TO FIND THE BLOCKAGE. THERE WAS NONE. IT HAD STOPPED, THAT WAS ALL, LIKE A MAN HOLDING HIS BREATH."},
+					{"key": "arch", "at": Vector2(59.9, 361.4), "name": "a counted arch", "text": "A tally cut in the keystone of the nearest arch: 4,011. The keeper counted every arch he walked beneath, every week, and the number never changed, and he never stopped counting."},
 					{"key": "cup", "at": Vector2(62.4, 360.2), "prop": "cup", "name": "a keeper's cup", "text": "A pewter cup on the beacon's sill, full of rainwater, nine winters old and perfectly clear. The rain that fell in it did not wet the rim. It does not evaporate. It is, you gather, the last of the water."},
 				]},
 			{"kind": "tracks", "r": 12.0, "label": "The dry channel",
@@ -205,7 +205,7 @@ const QUESTS := {
 				"relight": "Take another coal from the castellum's cresset.",
 				"arrive": "You lay the castellum's coal in the beacon's basket, and the beacon, which has burned nine winters on brushwood, takes it and burns whiter. Under the arches, very faintly, something that is not water moves along the channel.",
 				"text": "Carry the castellum's coal north-east under the arches, back to the beacon. Walk it, the whole length of the channel: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "vigil", "at": Vector2(60.0, 358.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The Arches Beacon", "noun": "beacon", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(60.0, 361.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The Arches Beacon", "noun": "beacon", "prop": "lantern_lit",
 				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The dry channel remembers its water and sends up what lived in it."},
 					{"at": 28.0, "kinds": ["wretch"], "n": 3, "say": "A water-keeper's dead stand along the arch-line like a row of pillars."},
 					{"at": 44.0, "kinds": ["gaunt"], "n": 2, "say": "Water, very far below, moves once."}],
@@ -243,7 +243,7 @@ const PICKUPS := {
 		"say": "The Spire's shutter."},
 	"arches_keeper_coal": {"quest": "arches_keeper", "step": 2, "near": Vector2(-88.0, 503.5), "kind": "lantern_lit", "name": "the castellum's cresset", "verb": "Take a coal from",
 		"say": "The cresset on the castellum's crown, small and cold, still with a bed of black ash in it. When you touch your lantern to the ash a coal wakes, red, as if it had been waiting for any hand at all."},
-	"arches_keeper_place": {"quest": "arches_keeper", "step": 5, "near": Vector2(61.5, 358.5), "kind": "place", "name": "the keeper's cup", "verb": "Decide at", "conv": "story_arches_keeper",
+	"arches_keeper_place": {"quest": "arches_keeper", "step": 5, "near": Vector2(62.4, 360.2), "kind": "place", "name": "the keeper's cup", "verb": "Decide at", "conv": "story_arches_keeper",
 		"say": "The keeper's cup."},
 }
 

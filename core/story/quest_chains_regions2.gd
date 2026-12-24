@@ -98,7 +98,7 @@ const QUESTS := {
 				"marks": [
 					{"at": Vector2(60.0, 28.5), "text": "A cart-road, clean, a hand's breadth deep: bronze was carted this way, tons of it, a lifetime of tenors. The ruts are glazed with nine winters' frost, and not one has a fresh print."},
 					{"at": Vector2(105.0, -31.5), "text": "A waymark with a bell cut on it, and an arrow, and a number: 40. Forty stone, the weight of the smallest of the Founder's bells. She marked the road with the weight of what it carried."},
-					{"prop": "mould", "at": Vector2(134.0, -87.5), "text": "A halted cart, its axle snapped, a bell-mould tipped out of it onto the road: a bell the size of a washtub, half poured, solid, with a thumb-print in it. A boy's. Brannoc's, at nine, the first time she let him."},
+					{"prop": "mould", "at": Vector2(134.0, -85.0), "text": "A halted cart, its axle snapped, a bell-mould tipped out of it onto the road: a bell the size of a washtub, half poured, solid, with a thumb-print in it. A boy's. Brannoc's, at nine, the first time she let him."},
 					{"at": Vector2(176.5, -132.5), "text": "The pits' rim. Below, the great round furnace, black, and beyond it the mould-pit, a round hole with a lid of iron, and on the lid, in a woman's hand, in chalk: DO NOT LIFT UNTIL IT IS NEEDED. Nobody has lifted it."},
 				]},
 			{"kind": "find", "text": "Take a coal from the Founder's cold furnace, in the lantern"},

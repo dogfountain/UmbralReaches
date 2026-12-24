@@ -79,7 +79,7 @@ const QUESTS := {
 					{"at": Vector2(243.4, 466.9), "text": "A hazel wand set upright in the leaf-mould, a rag knotted on it, the knot a burner's. Somebody has re-tied the rag since. The rag is new."},
 					{"at": Vector2(252.5, 479.5), "text": "The burners' ruin. A clamp still smokes, banked under turf and left. The marks run through it without turning and out the far side, the way a man walks who has already decided."},
 					{"prop": "boots", "at": Vector2(294.0, 502.5), "text": "A boot, charred through at the toe, set neat at the foot of an oak with its laces tied. Nobody is in it. It faces the hollow."},
-					{"at": Vector2(327.0, 520.5), "text": "The marks end at a stone as high as a door, bristling with nails. A light in a window in the trunk behind it. The last X is cut in the stone itself."},
+					{"at": Vector2(331.0, 522.8), "text": "The marks end at a stone as high as a door, bristling with nails. A light in a window in the trunk behind it. The last X is cut in the stone itself."},
 				]},
 			{"kind": "clues", "at": Vector2(333.0, 522.5), "r": 8.0, "need": 2, "label": "The older nails",
 				"text": "Read the older nails in the witch's stone: who paid, and for what ({n}/{of} read)",
