@@ -412,7 +412,7 @@ func _ui(dt: float) -> bool:
 		var btns: Array = story.ui._buttons
 		if btns.size() > 0 and not story.ui.typing():
 			var i := _pick_choice(btns)
-			rec.note("CHOICE", "'%s' of %d" % [_label_of(btns[i]), btns.size()])
+			rec.note("CHOICE", "'%s' of %s" % [_label_of(btns[i]), " | ".join(btns.map(func(b: Button) -> String: return ("* " if String(b.get("mark")) != "" else "") + _label_of(b)))])
 			key(KEY_1 + i)
 		else:
 			tap(&"interact")
