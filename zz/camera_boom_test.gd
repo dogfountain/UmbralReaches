@@ -67,6 +67,7 @@ func _look(p: Player, yaw: float, what: String) -> void:
 	for i in 90:
 		await get_tree().physics_frame
 	await get_tree().process_frame
+	await Phys.window(get_tree())
 	var cam := p.get_viewport().get_camera_3d().global_position
 	var pivot := (p.get_node("CameraRig/Pitch/SpringArm") as Node3D).global_position
 	var space := p.get_world_3d().direct_space_state
