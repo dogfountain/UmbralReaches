@@ -18,6 +18,7 @@ var _eye_in := 0.0
 const LoadingScreen := preload("res://ui/loading_screen.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const GradeHdr := preload("res://world/post/grade_hdr.gd")
+const Access := preload("res://ui/access.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
 var _lights: Array[Light3D] = []
@@ -26,6 +27,12 @@ var _boot_t0 := 0
 
 func _ready() -> void:
 	_boot_t0 = Time.get_ticks_usec()
+	# this night's own copy of the grade. The next night of a session (a Deeper Night, a load) is instanced while this one still
+	# stands, so it got the same cached material with everything this one had written on it, and took that for the authored grade:
+	# the sharpening halved again under anti-aliasing, a gloom left on the frame stayed there, and a region's tint and saturation
+	# (region_grade.gd) would be moved again from where they stood.
+	_grade_mat = _grade_mat.duplicate() as ShaderMaterial
+	($Grade/Rect as ColorRect).material = _grade_mat
 	_eye_t = TickPhase.first(self, 0.25)
 	# cover the build and the shader warm-up (ui/loading_screen.gd; skipped under zz/ harnesses)
 	LoadingScreen.open(self)
@@ -34,6 +41,7 @@ func _ready() -> void:
 	add_child(gw)
 	Events.gloom_changed.connect(func(v: float, m: float) -> void: _gloom_target = v / m)
 	Events.player_hurt.connect(_on_player_hurt)
+	Events.wounds_changed.connect(_on_wounds)
 	get_window().size_changed.connect(_on_window_resized)
 	Settings.changed.connect(_apply_settings)
 	if _is_game():
@@ -90,10 +98,19 @@ func _restore_kindles() -> void:
 
 
 var _hurt := 0.0
+## The Wounds bar on the frame (24 Dec): from WOUND_FROM of the bar the grade's rim bleeds and beats, whole at a full one (you are
+## hollowed). The Gloom has had its fringe and its cold world since the split; the Wounds, the other way to fall, had only the bar.
+const WOUND_FROM := 0.5
+var _wound_target := 0.0
+var _wound_vis := 0.0
+
+
+func _on_wounds(v: float, m: float) -> void:
+	_wound_target = smoothstep(WOUND_FROM, 1.0, v / maxf(m, 0.001))
 
 
 func _on_player_hurt(amount: float, from_pos: Vector3) -> void:
-	_hurt = clampf(0.4 + amount / 50.0, 0.4, 0.85)
+	_hurt = clampf(0.4 + amount / 50.0, 0.4, 0.85) * lerpf(0.4, 1.0, Access.flash())      # Reduce Flashes: about half, the side of the blow still reads
 	var dir := Vector2.ZERO
 	if from_pos != Vector3.INF and _cam:
 		var to := from_pos - _cam.global_position
@@ -168,6 +185,11 @@ func _process(delta: float) -> void:
 	if _hurt > 0.0:
 		_hurt = maxf(0.0, _hurt - delta * 2.2)
 		_grade_mat.set_shader_parameter("hurt", _hurt)
+	if _wound_vis != _wound_target:
+		if _wound_vis == 0.0:
+			_grade_mat.set_shader_parameter("wound_beat", Access.flash())
+		_wound_vis = move_toward(_wound_vis, _wound_target, delta * (1.6 if _wound_target > _wound_vis else 0.45))      # it comes with the blow and leaves slowly
+		_grade_mat.set_shader_parameter("wounds", _wound_vis)
 	_adapt_eye(delta)
 	if _grade_fx != null and _grade_fx.enabled:
 		_grade_fx_t -= delta
