@@ -4,6 +4,9 @@ extends Node3D
 ##   godot --headless --path . res://zz/breakables_test.tscn
 const Breakables := preload("res://core/world/reactive/breakables.gd")
 const PropSolids := preload("res://core/world/realm/prop_solids.gd")
+const WreckFire := preload("res://core/world/reactive/wreck_fire.gd")
+const Slam := preload("res://core/enemy/enemy_slam.gd")
+const Afflict := preload("res://core/skills/afflict.gd")
 const Phys := preload("res://core/util/phys.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 var fails := 0
@@ -69,8 +72,31 @@ func _run() -> void:
 	for i in 6:
 		await get_tree().physics_frame
 	_check("one beside a stall breaks too", body.get_child(2 * per).has_meta("broken"))
+	await _fire(body)
 	print("breakables_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(fails)
+
+
+## The first crate, broken by fire: it burns where it lay, a foe in it takes light, and it goes out.
+func _fire(body: StaticBody3D) -> void:
+	_check("wood broken without fire does not burn", WreckFire._pool.all(func(f: Node3D) -> bool: return not f.visible))
+	var foe := (load("res://core/enemy/wretch.gd") as GDScript).new() as Enemy
+	add_child(foe)
+	foe.global_position = Vector3(0.7, 0.05, 0.4)
+	foe.home = foe.global_position
+	Breakables.strike(self, Vector3(-0.3, 0.5, 0.0), 0.9, 6.0, Vector3.ZERO, true)
+	for i in 40:
+		await get_tree().physics_frame
+	var lit := WreckFire._pool.filter(func(f: Node3D) -> bool: return f.visible)
+	_check("a crate broken by fire burns", body.get_child(0).has_meta("broken") and lit.size() == 1 and (lit[0] as Node3D).global_position.length() < 0.6, str(lit.size()))
+	_check("a foe in it takes light", Afflict.is_burning(foe))
+	_check("and one thrown across it would", Slam.fires.size() == 1)
+	foe.queue_free()
+	var peak := (lit[0]._light as OmniLight3D).light_energy if not lit.is_empty() else 0.0
+	_check("it gives a small light", peak > 0.8 and peak < 3.0, "%.2f" % peak)
+	for i in int((WreckFire.LIFE + 0.5) * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+	_check("and it goes out", WreckFire._pool.all(func(f: Node3D) -> bool: return not f.visible) and Slam.fires.is_empty())
 
 
 func _standing(at: Vector3) -> int:

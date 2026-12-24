@@ -328,7 +328,7 @@ func _physics_process(delta: float) -> void:
 			add_collision_exception_with(col)
 			_excepted.append(col as PhysicsBody3D)
 		else:
-			Breakables.hit(col as Node, hit.get_collider_shape_index(), hit.get_position(), 5.0, direction)      # (the crate it met, not those round it)
+			Breakables.hit(col as Node, hit.get_collider_shape_index(), hit.get_position(), 5.0, direction, school == &"ember")      # (the crate it met, not those round it)
 			explode(hit.get_position())
 
 
@@ -405,7 +405,7 @@ func explode(at: Vector3) -> void:
 ## frame (the old way) only sees bodies on the next physics step, so blasts mostly missed.
 func _blast(at: Vector3, radius: float) -> void:
 	if radius >= BREAKS_AT:
-		Breakables.strike(self, at, radius * 0.8, 6.0, direction)
+		Breakables.strike(self, at, radius * 0.8, 6.0, direction, school == &"ember")
 	var space := Phys.space(self)
 	if space == null:
 		return

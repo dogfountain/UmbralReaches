@@ -93,7 +93,7 @@ static func _land(at: Vector3, opts: Dictionary, col: Color) -> void:
 	var span := maxf(r, rect.length())
 	var fx: String = opts.get("fx", "blast")
 	if span >= 1.4 and fx != "acid" and fx != "sigil":
-		Breakables.strike(Vfx.host(), centre + Vector3.UP * 0.4, minf(span, 4.0) * 0.85, 6.5)
+		Breakables.strike(Vfx.host(), centre + Vector3.UP * 0.4, minf(span, 4.0) * 0.85, 6.5, Vector3.ZERO, bool(opts.get("fire", false)))
 	var spikes: String = opts.get("spikes", "")
 	if spikes != "":
 		var host := Vfx.host()

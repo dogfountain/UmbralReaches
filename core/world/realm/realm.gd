@@ -133,6 +133,7 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/south_marches_kit.gd": ["_cache"],
 	"res://core/world/realm/site_props.gd": ["_meshes", "_cloth"],
 	"res://core/world/reactive/breakables.gd": ["_pool"],
+	"res://core/world/reactive/wreck_fire.gd": ["_pool"],
 	"res://core/enemy/enemy_slam.gd": ["fires"],
 	"res://core/world/realm/lamps/lamp.gd": ["_meshes", "_mats", "_kits"],      # (30 Nov: _kits held the glb meshes past the night)
 	"res://core/life/village/villager_shadow.gd": ["_mem"],
