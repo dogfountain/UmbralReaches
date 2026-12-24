@@ -406,8 +406,8 @@ func interact_text() -> String:
 	return "[%s]  Talk to the keep" % Interactable.prompt_key()
 
 
-func ignores_sight() -> bool:
-	return true                      # the bar counter is chest-high between the keep and the room: it must not hide him
+func sight_height() -> float:
+	return 1.5                       # the bar counter is chest-high between the keep and the room: it must not hide him (a wall does)
 
 
 func interact_reach() -> float:

@@ -36,6 +36,7 @@ extends Node3D
 ##   vaultdrop  a wall with a 2.2 m drop behind it: over, and down at a fall's pace
 ##   camwall    back to a wall, looking up: the lens stays on his side of it
 ##   thinwall   a plank wall with a room behind it, its floor 0.9 / 1.9 / 3.2 m up: jumped at without end he never comes through it
+##   counter / wall_talk   someone behind a counter can be spoken to, behind a wall he cannot
 ##   deck       the rolled-off edge: he falls in the air's pose, not the run's
 
 const WORLD := 1
@@ -80,6 +81,7 @@ func _ready() -> void:
 		["hop2", 256.0], ["rifthill", 264.0], ["riftfoe", 272.0], ["kerb", 280.0], ["slidewall", 288.0], ["lowhop", 296.0],
 		["steeptap", 304.0], ["corner", 312.0], ["vaultdrop", 320.0], ["camwall", 328.0], ["deck", 256.0],
 		["thinwall_lo", 336.0], ["thinwall_hi", 344.0], ["thinwall_up", 352.0],
+		["counter", 360.0], ["wall_talk", 368.0],
 	]
 
 
@@ -205,6 +207,16 @@ func _build_course() -> void:
 		_box(Vector3(w[0], -0.5, -1.0), Vector3(6, 1, 14))
 		_box(Vector3(w[0], 3.5, -8.06), Vector3(6, 7, 0.12))
 		_box(Vector3(w[0], float(w[1]) - 0.1, -11.12), Vector3(6, 0.2, 6.0))
+	# lanes 360, 368: someone 1.9 m off behind a counter, and behind a wall
+	for w: Array in [[360.0, 1.1], [368.0, 3.0]]:
+		_box(Vector3(w[0], -0.5, -1.0), Vector3(6, 1, 14))
+		_box(Vector3(w[0], float(w[1]) * 0.5, -1.1), Vector3(5, w[1], 0.4))
+		var src := GDScript.new()
+		src.source_code = "extends Interactable\nfunc sight_height() -> float:\n\treturn 1.5\nfunc can_interact() -> bool:\n\treturn true\nfunc interact_text() -> String:\n\treturn \"talk\"\nfunc _ready() -> void:\n\tadd_to_group(Groups.INTERACTABLE)\n"
+		src.reload()
+		var who: Node3D = src.new()
+		add_child(who)
+		who.position = Vector3(w[0], 0.0, -1.9)
 	# lane 240: floor and a 1 m block the body gets pushed into
 	_box(Vector3(240, -0.5, -5), Vector3(6, 1, 20))
 	_box(Vector3(240, 0.5, -6.0), Vector3(6, 1.0, 3.0))
@@ -690,6 +702,11 @@ func _trav(delta: float) -> void:
 				_report(true, "no hang")
 			elif t > 6.0:
 				_report(false, "never landed y=%.2f" % p.global_position.y)
+		"counter", "wall_talk":
+			_drive(Vector3.ZERO)
+			if t > 0.6:
+				var asked := p._interact_target != null
+				_report(asked == (legs[leg][0] == "counter"), "spoken to: %s" % asked)
 		"thinwall_lo", "thinwall_hi", "thinwall_up":
 			_drive(fwd)
 			_press("jump", fmod(t, 0.36) < 0.12)

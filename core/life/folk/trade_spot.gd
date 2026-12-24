@@ -20,8 +20,8 @@ func interact_reach() -> float:
 	return 2.4
 
 
-func ignores_sight() -> bool:
-	return true                       # (the counter between you is no wall)
+func sight_height() -> float:
+	return 1.5                        # (the counter between you is no wall)
 
 
 func can_interact() -> bool:
