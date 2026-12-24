@@ -114,7 +114,8 @@ static func _spot_on(nav: VillageNav, near: Vector2, r: float, wade: bool) -> Ve
 			if p == Vector3.INF:
 				# a thing that lies in the shallows (the oar at the heron stones, 0.6 m down): the walkers' floor is never wet, his may be
 				var bed: float = nav.floor_at(x, z)
-				var deep := RealmLayout.water_level_at(x, z) - bed
+				var level := RealmLayout.water_level_at(x, z)
+				var deep := (level if not is_nan(level) else VillageNav._water_y()) - bed      # (a fen's pool has no level of its own there)
 				if not wade or not (deep > 0.0 and deep < WADE) or not bool(nav.clear(Vector3(x, bed, z), true)):
 					continue
 				p = Vector3(x, bed, z)
