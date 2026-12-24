@@ -156,11 +156,11 @@ func _queue() -> void:
 	Travel.save_soon()
 	Travel.save_next()
 	Travel.save_next()
-	await get_tree().create_timer(0.3).timeout
+	await _real(0.3)
 	Travel._end_write()
 	_ok(_ash(Travel.SAVE_PATH) == 1, "four asks: the soonest writes")
 	_rm(Travel.SAVE_PATH)
-	await get_tree().create_timer(0.6).timeout
+	await _real(0.7)
 	Travel._end_write()
 	_ok(not FileAccess.file_exists(Travel.SAVE_PATH), "...and the others do not write again")
 	# a save still queued when another slot is taken up
@@ -280,3 +280,9 @@ func _left_with_a_menu_open() -> void:
 	await Travel.go("user://no_such_night.tscn", Vector3.ZERO, 0.0, null)
 	_ok(get_tree().current_scene == here and not Travel.busy() and not Travel.pending and _toasts.size() == 1, "a night that cannot be loaded: still in the old one, able to go again, and told (%s)" % [_toasts])
 	_rm(NIGHT)
+
+## `sec` seconds by the clock on the wall, as the game's own guard counts them: a test runner's frames (--fixed-fps) run ahead of it.
+func _real(sec: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(sec * 1000.0):
+		await get_tree().process_frame

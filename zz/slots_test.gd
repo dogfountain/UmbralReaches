@@ -159,7 +159,7 @@ func _title() -> void:
 	_ok(got3.is_empty(), "New Game on an occupied slot asks first")
 	t3.call("_slot_pressed", 2)
 	_ok(got3.is_empty(), "...a double-click is not a second answer")
-	await get_tree().create_timer(0.8, true).timeout
+	OS.delay_msec(760)      # (the guard counts by the clock on the wall, the offer lapses by the game's: a runner's frames run ahead of the wall)
 	t3.call("_slot_pressed", 2)
 	_ok(got3 == [[2, true]], "...and it is wiped on the second press")
 	_ok(FileAccess.file_exists("user://slot_2/savegame.cfg.erased"), "...with the old save kept as .erased")
