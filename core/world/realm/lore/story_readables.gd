@@ -104,22 +104,28 @@ func _spawn(i: int, id: String, at: Vector2, root: Node, pl: Node3D) -> bool:
 	return true
 
 
+## The floor a readable asked for at `at` lies on: there, or a step or two aside (off a boulder's side, a way's paving, a pool's edge, a
+## tree); null where none of it will do, Vector3.INF where nothing is under it yet. Vector3 or null. (Static: lore_codex_test asks it.)
+static func ground(space: PhysicsDirectSpaceState3D, at: Vector2) -> Variant:
+	for k in 17:
+		var c := at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / 8.0) * (1.6 if k < 9 else 3.4))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, 400.0, c.y), Vector3(c.x, -120.0, c.y), Layers.WORLD))
+		if hit.is_empty():
+			return Vector3.INF
+		if (hit.normal as Vector3).y >= 0.75 and not String((hit.collider as Node).name).begins_with("FloraBody") and not RealmLand.in_water(c.x, c.y) and RealmLayout.path_dist(c) >= 0.4:
+			return hit.position
+	return null
+
+
 func _spawn_at(id: String, at: Vector2, root: Node, pl: Node3D, tag: String) -> Node3D:
 	_steep = false
 	var space := pl.get_world_3d().direct_space_state
-	var hit := {}
-	for k in 17:                                      # here, or a step or two aside: off a boulder's side, a way's paving, a pool's edge, a tree
-		var c := at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / 8.0) * (1.6 if k < 9 else 3.4))
-		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, 400.0, c.y), Vector3(c.x, -120.0, c.y), Layers.WORLD))
-		if hit.is_empty():
-			return null
-		if (hit.normal as Vector3).y >= 0.75 and not String((hit.collider as Node).name).begins_with("FloraBody") and not RealmLand.in_water(c.x, c.y) and RealmLayout.path_dist(c) >= 0.4:
-			break
-		hit = {}
-	if hit.is_empty():
-		_steep = true
-		return null                                   # a steep face, or water: no carrier here
-	var pos: Vector3 = hit.position
+	var found: Variant = ground(space, at)
+	if found == null:
+		_steep = true                                 # a steep face, or water: no carrier here
+	if not (found is Vector3) or found == Vector3.INF:
+		return null
+	var pos: Vector3 = found
 	var kind := String(LoreIndex.entry(id).get("kind", "tablet"))
 	var prop := "page" if kind in ["letter", "ledger", "page"] else "slate"
 	var xf := Transform3D(Basis(Vector3.UP, float(hash(id) % 628) * 0.01), pos)

@@ -368,7 +368,8 @@ func _run() -> void:
 	ok(is_equal_approx(p.gloom_max, base_max + 15.0), "after reload: Gloom capacity %.0f" % p.gloom_max)
 	ok(p.skills().slots[0].get_script() == BoltSkill and is_equal_approx(p.skills().slots[2].cooldown, 5.5 * float(load("res://core/life/progression/upgrade_db.gd").live.get("cd", 1.0))), "after reload: ranked skills on the hotbar (%s, %.2f)" % [String((p.skills().slots[0].get_script() as Script).resource_path).get_file(), p.skills().slots[2].cooldown])
 	ok(is_equal_approx(p.step_range, base_range + 2.0 + 1.5), "after reload: worn charm and Step I (%.1f m)" % p.step_range)
-	ok(is_equal_approx(float(DB.live.power), 1.1 + _level_power()), "after reload: spell power x%.2f (%.2f from the level)" % [float(DB.live.power), _level_power()])
+	var base_power := float(DB.mods(Travel.system_state("progression")).get("power", 1.0))       # the ranks' 1.1 and what the gear in hand gives (its rolls differ)
+	ok(base_power >= 1.1 - 0.001 and is_equal_approx(float(DB.live.power), base_power + _level_power()), "after reload: spell power x%.3f (%.3f from the ranks and gear, %.3f from the level)" % [float(DB.live.power), base_power, _level_power()])
 	var laid := 0
 	for n in k.get_children():
 		if String(n.name).begins_with("Charm_"):
