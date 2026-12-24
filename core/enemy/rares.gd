@@ -83,10 +83,10 @@ const RARES := {
 		"route": [Vector2(196.0, 182.0), Vector2(184.0, 176.0), Vector2(190.0, 188.0), Vector2(202.0, 194.0), Vector2(214.0, 188.0)],
 		"line": "The Ferryman goes under. Nobody pays the fare tonight."},
 	"old_rook": {"title": "Old Rook, the Kin-Taker", "kind": "gaunt", "hp": 20, "scale": 1.3,
-		# (24 Dec: the green north of the roofs, out of the Holds' fire and off Ruan's camp, on the near side of the dyke: the old
+		# (24 Dec: the dark behind the hall, out of the Holds' fire and off Ruan's camp, on the near side of the dyke: the old
 		# ground was lit, where he never rises, and the old round crossed the dyke, 88 m about for 24)
-		"spots": [Vector2(-255.0, -23.0), Vector2(-253.0, -30.0), Vector2(-250.0, -36.0), Vector2(-243.0, -32.0)], "ash": 32, "loot": [["relic_fragment", 1]],
-		"route": [Vector2(-253.0, -33.0), Vector2(-246.0, -36.0), Vector2(-240.0, -30.0), Vector2(-249.0, -25.0)],
+		"spots": [Vector2(-228.0, -12.0), Vector2(-227.0, -18.0), Vector2(-226.0, -22.0)], "ash": 32, "loot": [["relic_fragment", 1]],
+		"route": [Vector2(-226.0, -21.0), Vector2(-226.0, -33.0), Vector2(-234.0, -36.0), Vector2(-242.0, -33.0), Vector2(-233.0, -25.0)],
 		"line": "Old Rook will not come to the Holds' door again. The Rooted can sleep."},
 	# r36 Act II: the keepers of the Founder's bells (each bell quest's slay step wants its own; they
 	# haunt the bell, so the bell is guarded whenever you come to it)
