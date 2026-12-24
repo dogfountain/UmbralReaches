@@ -15,7 +15,7 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 // The weather's cover (core/weather/surface_cover.gdshaderinc, read per vertex): snow lays the blades over outward from their tuft and
 // whitens them (cover_bend's load, turned into a lean the length rule then sinks: flattened, not squashed), a gale's track combs them
 // flat, ash greys them, char scorches them black and thins them.
-global uniform vec3 push_pos;
+#include "res://core/world/realm/flora/flora_push.gdshaderinc"      // (push_pos, the blast)
 #include "res://core/weather/surface_cover.gdshaderinc"     // (brings the trample field)
 #include "res://core/world/realm/flora/flora_hash.gdshaderinc"
 uniform float trample_lean = 0.55;
@@ -35,7 +35,7 @@ uniform float backlight = 0.55;
 uniform float occl_k = 0.6;
 uniform float roughness = 0.75;
 uniform float spec = 0.25;
-uniform float wind_sheen = 0.2;
+uniform float wind_sheen = 0.3;
 uniform vec3 glow_ember : source_color = vec3(1.0, 0.38, 0.08);
 uniform vec3 glow_wisp : source_color = vec3(0.45, 1.0, 0.7);
 uniform float glow_k = 1.6;
@@ -80,12 +80,12 @@ void vertex() {
 			grow = inversesqrt(kept);
 		}
 		if (lod_swap != 0.0) {
-			// the near clump and the far clump of the same plants swap one plant at a time (each at its own distance in a 4 m band):
-			// exactly one of the two draws a plant, never both, never neither
-			bool near_side = dp < abs(lod_swap) * flora_range_k + keep * 4.0;
-			if (near_side != (lod_swap > 0.0)) {
-				shrink = 0.0;
-			}
+			// the near clump and the far clump of the same plants swap one plant at a time (each at its own distance in a 4 m band)
+			// (24 Dec: over a pace and a half, the one growing up through the other as it sinks; it was in one frame, a flicker of
+			// tufts 18 m ahead of a walker the whole night)
+			float sw = abs(lod_swap) * flora_range_k + keep * 2.5;
+			float gone = smoothstep(sw, sw + 1.5, dp);
+			shrink = min(shrink, smoothstep(0.0, 0.6, lod_swap > 0.0 ? 1.0 - gone : gone));
 		}
 		if (shrink <= 0.001) {
 			collapsed = true;
@@ -126,9 +126,14 @@ void vertex() {
 		float ph = UV2.y * TAU;
 		float ts = wx_swing();
 		float gust = sin(ts * 0.32 + ph + dot(VERTEX.xz, vec2(0.13, 0.11))) * 0.6 + sin(ts * 0.71 + ph * 1.7) * 0.4;
-		float lean = (0.35 + 0.65 * (0.5 + 0.5 * wave)) * (0.6 + 0.4 * gust);
-		vec3 off = vec3(wd.x, 0.0, wd.y) * lean * bend * amp * w;
-		vsheen = smoothstep(0.3, 1.0, wave) * s * clamp(amp * 0.6 - 0.3, 0.0, 1.5);
+		// a front crosses the field and lays it over, the ripples run inside it; between fronts the blades stand and nod
+		float front = wx_gust_at(VERTEX.xz);
+		float swell = 0.5 + 0.5 * wave;
+		float lean = mix(0.24 + 0.4 * swell, 0.62 + 0.62 * swell, front) * (0.6 + 0.4 * gust);
+		// a tall stem gives by its length (a two-metre reed's head moved no further than a lawn's)
+		float tall = clamp(0.5 + (VERTEX.y - org.y) * 1.05, 0.8, 2.6);
+		vec3 off = vec3(wd.x, 0.0, wd.y) * lean * bend * tall * amp * w;
+		vsheen = front * (0.3 + 0.7 * smoothstep(-0.2, 1.0, wave)) * s * clamp(amp * 0.6 - 0.2, 0.0, 1.5);
 		if (wx_shear > 0.001) {
 			float crest = smoothstep(0.3, 1.0, sin((along - tg - ts * 0.6) * 0.04 + 1.0));
 			off += vec3(wd.x, 0.0, wd.y) * (crest * 0.9 + 0.2) * wx_shear * w;
@@ -142,6 +147,7 @@ void vertex() {
 			float f = pow(1.0 - d / push_radius, 2.0);
 			off += vec3(to.x / d, 0.0, to.y / d) * f * push_strength * w;
 		}
+		off += flora_blast(VERTEX, w);
 		vec3 tr = trample_at(VERTEX.xz, CAMERA_POSITION_WORLD);
 		off += vec3(tr.x * trample_lean, 0.0, tr.y * trample_lean) * w;
 		float hz = max(VERTEX.y - org.y, 0.05);
@@ -163,7 +169,8 @@ void vertex() {
 		VERTEX += off;
 		wpos = VERTEX;
 	}
-	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1), abs(vhue) * 0.22) * (1.0 + wind_sheen * vsheen);
+	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1), abs(vhue) * 0.22) * (1.0 + wind_sheen * vsheen)
+		* mix(0.88, 1.12, flora_hash(org.xz + vec2(31.7, 58.3)));
 }
 
 void fragment() {

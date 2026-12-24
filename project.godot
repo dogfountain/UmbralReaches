@@ -289,6 +289,10 @@ wind_gust={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+wind_drift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 wind_turbulence={
 "type": "float",
 "value": 0.1
@@ -320,6 +324,10 @@ flora_shadow_end={
 moon_dir_w={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
+}
+cloud_land={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 
 [umbral]

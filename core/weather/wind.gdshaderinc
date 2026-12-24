@@ -9,6 +9,8 @@
 //                           swings in its own place (wx_swing)
 //                           (Everything is eased by the weather every frame it changes: no stepping between updates.)
 //   wind_turbulence  float  0..1 how broken the air is (leaves flutter harder, gusts lose their order)
+//   wind_drift       vec2   how far the air itself has gone over the land (world xz, metres, integrated along the wind as it was: the
+//                           gust fronts ride on it, wx_gust_at), wrapped every WX_GUST_CELL x 64 m, where their pattern repeats
 // wx_shear (0..1) is a wind SHEAR sweeping through (the weather director: gale, tornado, storms): a hard crest running down the wind.
 // Include with: #include "res://core/weather/wind.gdshaderinc"   (the shader must not declare these names itself)
 // The cost is vertex math only: a few sin and one hash per vertex.
@@ -21,6 +23,7 @@ global uniform float wind_strength;
 global uniform vec2 wind_gust;
 global uniform float wind_turbulence;
 global uniform float wx_shear;
+global uniform vec2 wind_drift;
 
 vec2 wx_dir() {
 	return normalize(wind_dir + vec2(0.0001, 0.0));
@@ -34,6 +37,24 @@ float wx_clock(float t) {
 // the clock a limb or a blade swings by (metres of travel; no veer in it)
 float wx_swing() {
 	return wind_gust.y;
+}
+
+// THE GUST FRONTS (24 Dec): 0 in a lull .. 1 inside a front, at a place on the land. Patches of stronger wind some 15-40 m across, broken at
+// their edges, that travel with the air: the grass goes over under one, the crowns beside it bend a moment later, more leaves let go. (The
+// gusts were sines of one length, so a meadow moved in even parallel stripes, and the grass, the trees and the leaves each kept their own.)
+const float WX_GUST_CELL = 24.0;          // = weather_wind.gd GUST_CELL
+float wx_lat(vec2 i, float n) {
+	return flora_hash(mod(i, n) + 0.5);
+}
+float wx_vnoise(vec2 p, float n) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(wx_lat(i, n), wx_lat(i + vec2(1.0, 0.0), n), f.x), mix(wx_lat(i + vec2(0.0, 1.0), n), wx_lat(i + vec2(1.0, 1.0), n), f.x), f.y);
+}
+float wx_gust_at(vec2 xz) {
+	vec2 p = (xz - wind_drift) / WX_GUST_CELL;
+	return smoothstep(0.34, 0.74, wx_vnoise(p, 64.0) * 0.74 + wx_vnoise(p * 3.0 + 7.0, 192.0) * 0.26);
 }
 
 // 0.6 in still air .. about 3.6 in a full gale (a clear night, 0.2, is 1.0: the look the foliage was authored in). Past half strength
@@ -78,19 +99,23 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 //   1 the whole tree leans by height squared from the root (the same lean as wx_tree: zero at the roots, so TreeBody stays true),
 //   2 each limb bends down the wind and bobs across it by its weight squared, its phase setting when it moves,
 //   3 the travelling gust field (wind_gust.x) reaches each branch in turn, so a gust runs through a crown as a wave.
+// (24 Dec: the gale's threefold lean, wx_tree's, had been left behind when the trees were remodelled: a storm moved a great oak's head by
+// less than half a metre. And a limb swings by its size: what reads on a birch was 4 cm on a 20 m oak.)
 vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 	vec2 d = wx_dir();
 	float tg = wx_clock(0.0);
 	float hs = flora_keep(org.xz) * 6.2832;
-	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
+	float crest = wx_gust_at(org.xz);
 	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
 	float h = clamp(wp.y - org.y, 0.0, 14.0);
-	vec3 off = vec3(d.x, -0.003 * h * lean, d.y) * (0.0026 * h * h * lean * (0.88 + 0.12 * sin(wx_swing() * 0.11 + hs)));
+	float storm = wx_gale() * wx_gale();
+	vec3 off = vec3(d.x, -0.003 * h * lean, d.y) * (0.0026 * h * h * lean * (0.88 + 0.12 * sin(wx_swing() * 0.11 + hs)) * (1.0 + 1.8 * storm));
 	float w = clamp(sway.x, 0.0, 1.0);
 	if (w > 0.001) {
 		float ph = sway.y * 6.2832 + hs;
 		float gust = 0.55 + 0.45 * sin((dot(wp.xz, d) - tg) * 0.21 + ph * 0.25);
-		float amp = (0.04 + 0.3 * wind_strength + 0.22 * wx_shear) * gust * (1.0 + wind_turbulence * 0.4);
+		float amp = (0.04 + 0.3 * wind_strength + 0.22 * wx_shear + 0.3 * storm) * gust * (1.0 + wind_turbulence * 0.4)
+			* mix(0.75, 1.35, crest) * mix(0.8, 1.7, smoothstep(2.0, 14.0, h));
 		// the clock is the gust field's travel (integrated each frame, never jumps): a clear night's ~2.4 m/s swings a limb about once in
 		// 7 s, a gale's ~9 m/s about once in 2 s (a limb is heavy: a faster swing read as a flapping cartoon, and smeared under TAA)
 		float ts = wx_swing();
@@ -99,6 +124,27 @@ vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 		off += (vec3(d.x, 0.0, d.y) * (0.55 + 0.45 * sw) + vec3(perp.x, 0.0, perp.y) * sw * 0.3 + vec3(0.0, -0.15 * sw * sw, 0.0))
 			* (w * w) * amp * 0.7;
 	}
+	return off;
+}
+
+// A BUSH (shrub, bramble, gorse, dead scrub: the undergrowth's stems and cards, which share the trees' shaders and `sway`): its canes bow
+// down the wind from the foot by their height, each on its phase, further under a gust front. (24 Dec: they were moved as trees are, by
+// height squared from a root a metre below them: a centimetre in a clear night, six in a gale, beside grass that bent by twenty.)
+// Nothing at sway 0: the logs, stumps and roots on the same bark stay put.
+vec3 wx_bush(vec3 wp, vec3 org, vec2 sway) {
+	float g = smoothstep(0.0, 0.4, sway.x) * clamp((wp.y - org.y) * 0.75, 0.0, 1.5);
+	if (g <= 0.001) {
+		return vec3(0.0);
+	}
+	vec2 d = wx_dir();
+	float ph = sway.y * 6.2832 + flora_keep(org.xz) * 6.2832;
+	float ts = wx_swing();
+	float front = wx_gust_at(org.xz);
+	float amp = (0.03 + 0.24 * wind_strength + 0.2 * wx_shear + 0.2 * wx_gale() * wx_gale()) * mix(0.45, 1.3, front);
+	float sw = sin(ts * 0.62 + ph) * 0.65 + sin(ts * 1.37 + ph * 1.9) * 0.35;
+	vec3 off = vec3(d.x, 0.0, d.y) * (0.62 + 0.38 * sw) + vec3(-d.y, 0.0, d.x) * sw * 0.28;
+	off *= amp * g;
+	off.y -= dot(off.xz, off.xz) * 0.5;
 	return off;
 }
 

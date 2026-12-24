@@ -40,6 +40,10 @@ const FOOTPRINTS := "res://art/models/flora/footprints.json"
 static var _foot := {}
 static var _foot_read := false
 
+## the undergrowth with canes: its bark and cards bow in the wind and part for a walker as a bush does (wind.gdshaderinc wx_bush,
+## flora_push.gdshaderinc), by the uniform `bush` on their own copies of the trees' materials
+const BUSHES := ["shrub", "bramble", "gorse", "deadbush"]
+
 static var _kinds := {}
 static var _has := {}
 static var _mats := {}
@@ -188,7 +192,7 @@ static func _ground(id: String, sp: String) -> Dictionary:
 		var leaf := root.find_child(vid + "_leaf", true, false) as MeshInstance3D
 		var bark := root.find_child(vid + "_bark", true, false) as MeshInstance3D
 		if leaf != null:
-			d.cards = _dress(leaf.mesh)
+			d.cards = _dress(leaf.mesh, sp in BUSHES)
 			_stamp(leaf.mesh, "ground_" + sp, String(leaf.name))
 		var far := root.find_child(vid + "_far", true, false) as MeshInstance3D
 		if far != null:
@@ -196,7 +200,7 @@ static func _ground(id: String, sp: String) -> Dictionary:
 			d.far = _dress(far.mesh)                  # the grass's far clump: flora_emit swaps to it per plant past GRASS_SWAP
 		if bark != null:
 			_stamp(bark.mesh, "ground_" + sp, String(bark.name))
-			d.solid = _dress(bark.mesh)
+			d.solid = _dress(bark.mesh, sp in BUSHES)
 		var meta := root.find_child(vid + "_META", true, false) as Node3D
 		if meta != null:
 			var sc := _xf(meta, root).basis.get_scale()
@@ -260,13 +264,20 @@ static func _xf(n: Node3D, root: Node3D) -> Transform3D:
 
 
 ## The game's material on each surface, by the Blender material's name.
-static func _dress(m: Mesh) -> Mesh:
+static func _dress(m: Mesh, bush := false) -> Mesh:
 	if m == null:
 		return null
 	for i in m.get_surface_count():
 		var src := m.surface_get_material(i)
 		var nm := String(src.resource_name) if src != null else ""
 		var mat := material(nm)
+		if bush and mat is ShaderMaterial:
+			var bk := nm + "|bush"
+			if not _mats.has(bk):
+				var bm := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+				bm.set_shader_parameter(&"bush", true)
+				_mats[bk] = bm
+			mat = _mats[bk]
 		if mat != null:
 			m.surface_set_material(i, mat)
 	return m
