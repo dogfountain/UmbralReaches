@@ -57,6 +57,8 @@ const COMBOS := [
 	["MAELSTROM", "Ember Lance bursts over an open Umbral Well: the well burns all it holds.", ["lance", "well"]],
 	["SHATTER", "Ember Lance or Umbral Nova on a foe frozen by the Rime Core: twice the damage.", ["core_rime"]],
 	["REEL", "Rift Tether III drags in a foe that already carried Marks: they burst at your feet.", ["tether"]],
+	["HURL", "Rift Tether, used again as the foe lands: thrown into a wall, a fire, another foe or off an edge.", ["tether"]],
+	["WRECK FIRE", "A full Ember Lance breaks crates and barrels: the wood burns, and so does a foe that stands in it.", ["lance"]],
 	["SLIP LASH", "Rift Step II: the first bolt after a step is a Rift Lash.", ["step"]],
 	["RIPOSTE LASH", "A strike passes through you mid-step: your next bolt is a Lash.", ["step"]],
 ]

@@ -77,7 +77,7 @@ const SPELLS: Array[Dictionary] = [
 		["Rend", "The tear you leave bursts a moment later: 1.5 damage and a Mark to all within 3 m."]]},
 	# learned at the Kindling (LEARN), then ranked like the five; they take a hotbar slot (LOADOUT)
 	{"id": "tether", "name": "Rift Tether", "glyph": "tether", "color": Color("#5FE3D0"), "learn": {"cost": 25, "gate": 0},
-		"text": "Throw a rift chain at the foe nearest your aim (18 m at first): it is Marked and dragged to you. The great ones drag you to them instead.",
+		"text": "Throw a rift chain at the foe nearest your aim (18 m at first): it is Marked and dragged to you. Use it again as the foe lands and it is thrown where you look. The great ones drag you to them instead.",
 		"lore": "The ferrymen of the fen kept a hooked chain for the dead who would not lie down. The Rift kept the chain.",
 		"ranks": [
 		["Long Chain", "Reaches 24 m, and what it drags arrives staggered."],
