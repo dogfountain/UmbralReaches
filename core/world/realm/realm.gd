@@ -97,6 +97,7 @@ static func own_add(key: String, since_usec: int) -> void:
 ## (road waystones and mileposts, the barrows, Thornwood's relics, field walls, the cart...).
 static func reset_registries() -> void:
 	WorldLanes.sites.clear()
+	WorldLanes.sites_changed()
 	WorldLanes.extra_lanes.clear()
 	WorldLanes.portals.clear()
 	WorldLanes.clear_cache()

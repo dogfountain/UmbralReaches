@@ -189,6 +189,7 @@ static func in_town(c: Vector2, pad := 6.0) -> bool:
 
 static var _sidx := {}                  ## 32 m cell -> the registered sites touching it (built once per change of the site list)
 static var _sidx_n := -1
+static var _sidx_rev := -1
 
 
 static func _reindex() -> void:
@@ -202,6 +203,7 @@ static func _reindex() -> void:
 					_sidx[key] = []
 				(_sidx[key] as Array).append(st)
 	_sidx_n = WorldLanes.sites.size()
+	_sidx_rev = WorldLanes.rev
 
 
 static var _pidx := {}                  ## 32 m cell -> [centre, radius] of the places other builders will make later (slots, rares, elite haunts)
@@ -330,7 +332,7 @@ static func site_hit(box: Rect2, margin: float, prot := true) -> bool:
 	var mid := box.get_center()
 	if absf(absf(mid.x) - 240.0) < 60.0 and mid.y < 360.0 and RealmMarch.barrier_dist(mid) < maxf(box.size.x, box.size.y) * 0.5 + margin + 2.5:
 		return true                                   # (the March Wall and its spurs are lanes, not sites)
-	if _sidx_n != WorldLanes.sites.size():
+	if _sidx_n != WorldLanes.sites.size() or _sidx_rev != WorldLanes.rev:
 		_reindex()
 	var g := box.grow(margin)
 	for cx in range(floori(g.position.x / 32.0), floori(g.end.x / 32.0) + 1):

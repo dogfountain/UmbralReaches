@@ -192,12 +192,22 @@ const _SITE_REACH := 8.0
 static var _site_cells := {}             ## Vector2i -> PackedInt32Array of indices into sites
 static var _site_n := 0
 static var _site_first: Dictionary = {}
+static var _site_rev := 0
+static var rev := 0                      ## grows whenever a site is taken out or moved: every index over `sites` compares it
+
+
+## A site was taken out of `sites` or its ground moved: the indexes start over. (24 Dec: a hermit's place moved off a stair left the
+## list as long as it was and every site after it one place down, so the index read the wrong ones; a first boot, which had asked
+## the index before the move, laid out another world than a boot from the caches: other breaches, waystones and wayside places.)
+static func sites_changed() -> void:
+	rev += 1
 
 
 static func _index_sites() -> void:
-	if sites.size() < _site_n or (_site_n > 0 and not is_same(sites[0], _site_first)):
+	if _site_rev != rev or sites.size() < _site_n or (_site_n > 0 and not is_same(sites[0], _site_first)):
 		_site_cells.clear()
 		_site_n = 0
+		_site_rev = rev
 	while _site_n < sites.size():
 		var s: Dictionary = sites[_site_n]
 		if _site_n == 0:
