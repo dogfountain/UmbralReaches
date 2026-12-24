@@ -10,7 +10,8 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const SELF := "res://core/world/lava_works.gd"
 const REACH := 7.0          ## metres over which the bank fades into open river
 const CELL := 0.5            ## bank map resolution (1 m showed as a stair-stepped rim)
-const BOX_MAX := 4096        ## colliders the lava box's query lists at most (a fuller box is always mapped again in full)
+const BOX_MAX := 512         ## hits one query of the lava's box lists at most; what it found is left out of the next one
+const BOX_ASKS := 60         ## queries before the box is called too full to know (then it is mapped again)
 
 var _surface: MeshInstance3D
 var _mat: ShaderMaterial
@@ -383,8 +384,9 @@ static func _nav_keyed(root: Node) -> bool:
 
 
 ## Every static collider (not a moving deck) on the world layer that the map's rays can reach, as collider id -> what it is
-## (layer, where it stands, each shape and where): the same answer means the same banks. Null when the box holds more
-## than BOX_MAX shapes (then every check maps).
+## (layer, where it stands, each shape and where): the same answer means the same banks. Null when BOX_ASKS queries did not empty the box.
+## (24 Dec: a mesh gives a hit for each of its faces, so the rift's own rock filled the 4096 there were and the answer was always null:
+## no boot ever kept its map, and three more were cast in the first half minute of every night, to find the same banks.)
 func _colliders_in_box(space: PhysicsDirectSpaceState3D) -> Variant:
 	var box := BoxShape3D.new()
 	box.size = Vector3(_size.x, 6.3, _size.y)          # the rays' reach: from 6 m over the surface to 0.02 m under it
@@ -392,27 +394,34 @@ func _colliders_in_box(space: PhysicsDirectSpaceState3D) -> Variant:
 	qp.shape = box
 	qp.transform = Transform3D(Basis(), Vector3(_origin.x + _size.x * 0.5, _y + 3.0, _origin.y + _size.y * 0.5))
 	qp.collision_mask = Layers.WORLD
-	var hits := space.intersect_shape(qp, BOX_MAX)
-	if hits.size() >= BOX_MAX:
-		return null
 	var out := {}
-	for hit: Dictionary in hits:
-		var co := hit.get("collider") as CollisionObject3D
-		if co == null or not (co is StaticBody3D) or co is AnimatableBody3D:
-			continue
-		var id := co.get_instance_id()
-		if out.has(id):
-			continue
-		var shapes := []
-		for c: Node in co.get_children():
-			if c is CollisionShape3D:
-				var cs := c as CollisionShape3D
-				shapes.append([cs.shape.get_instance_id() if cs.shape != null else 0, cs.transform, cs.disabled])
-			elif c is CollisionPolygon3D:
-				var cp := c as CollisionPolygon3D
-				shapes.append([cp.polygon, cp.depth, cp.transform, cp.disabled])
-		out[id] = [co.collision_layer, co.global_transform, shapes]
-	return out
+	var found: Array[RID] = []
+	for k in BOX_ASKS:
+		qp.exclude = found
+		var hits := space.intersect_shape(qp, BOX_MAX)
+		for hit: Dictionary in hits:
+			var co := hit.get("collider") as CollisionObject3D
+			if co == null:
+				found.append(hit.get("rid"))
+				continue
+			var id := co.get_instance_id()
+			if out.has(id):
+				continue
+			found.append(co.get_rid())
+			if not (co is StaticBody3D) or co is AnimatableBody3D:
+				continue
+			var shapes := []
+			for c: Node in co.get_children():
+				if c is CollisionShape3D:
+					var cs := c as CollisionShape3D
+					shapes.append([cs.shape.get_instance_id() if cs.shape != null else 0, cs.transform, cs.disabled])
+				elif c is CollisionPolygon3D:
+					var cp := c as CollisionPolygon3D
+					shapes.append([cp.polygon, cp.depth, cp.transform, cp.disabled])
+			out[id] = [co.collision_layer, co.global_transform, shapes]
+		if hits.size() < BOX_MAX:
+			return out
+	return null
 
 
 ## The cells to cast again after the box changed: over every collider that came, went or moved, where each can be bounded
