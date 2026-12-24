@@ -13,6 +13,7 @@ const Props := preload("res://core/world/realm/site_props.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
+const FloraBeds := preload("res://core/world/realm/flora_beds.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const CpuMesh := preload("res://core/util/cpu_mesh.gd")
 const Kit := preload("res://core/world/realm/wayside_kit.gd")
@@ -65,6 +66,7 @@ static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
 				h.add_child(c)
 				c.global_transform = Transform3D(Basis(Vector3.UP, float(v.yaw) + rng.randf_range(-0.4, 0.4)), spots[0])
 				(st.chests as Array).append(c)
+				FloraBeds.under(h, [[c.global_transform, Rect2(-0.55, -0.35, 1.1, 0.7), 0.6]])      # no fern through its lid
 			st.i = int(st.i) + 1
 			if int(st.i) >= vs.size():
 				st.stage = 1
