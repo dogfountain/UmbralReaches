@@ -7,6 +7,7 @@ extends Node
 var player: Player
 
 const Blows := preload("res://core/world/reactive/blows.gd")
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const CueBank := preload("res://core/audio/cue_bank.gd")
 
@@ -489,6 +490,23 @@ func _slope_scale(target: Vector3) -> float:
 	var n := player.get_floor_normal()
 	var grade := -Vector2(n.x, n.z).dot(Vector2(target.x, target.z).normalized())   # + uphill
 	return 1.0 - Player.SLOPE_UPHILL_SLOW * maxf(grade, 0.0) + Player.SLOPE_DOWNHILL_GAIN * maxf(-grade, 0.0)
+
+
+## He rolls hard into a crate, a barrel or a bench: it breaks and he goes on through (breakables.gd knows which do; a run or a walk into
+## one only stops him, as before). `pre_h`: his ground speed before the move.
+const SMASH_V := 4.5
+
+func smash(pre_h: Vector3) -> void:
+	var v := pre_h.length()
+	if v < SMASH_V:
+		return
+	for i in player.get_slide_collision_count():
+		var c := player.get_slide_collision(i)
+		if absf(c.get_normal().y) < 0.6 and Breakables.hit(c.get_collider() as Node, c.get_collider_shape_index(), c.get_position(), v, pre_h / v):
+			player.velocity.x = pre_h.x
+			player.velocity.z = pre_h.z
+			player.camera_ctl.kick(0.12)
+			return
 
 
 ## Landing weight: hard landings cost speed for a moment, kick up dust and dip the view.
