@@ -1,6 +1,4 @@
 # Skipped placements the Realm build is allowed (system/id). A line starting with # is the reason for the key under it.
-# The Anchorhold cells' candles 3, 7 and 8 (unlit niches): all four tries per cell (lamp_places.gd _anchorholds) land on an interactable, a cell's page or a cairn. Not moved: it needs a look at the cell.
-# (15 Dec) Cell 9 is the other opening of cell 8's anchorhold, 1.4 m from it: cell 8's candle now finds its second spot free (333.9, -236.7) and stands there, so cell 9's two near spots are its neighbour's candle and the cell's ledger page. One candle for the cell, as before.
 # The Well's top ledge lamp (the third slab, y 7.5; the lamp hangs at y 9.8): the pit's rim there is 9.4 m and the ground up to it is a slope, not a wall, so nothing within 6 m; the other six ledge lamps find a wall.
 lamps/ledge_0
 lore/r34_field_1
