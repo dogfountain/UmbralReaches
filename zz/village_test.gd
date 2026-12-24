@@ -156,7 +156,7 @@ func _data() -> void:
 # --- network --------------------------------------------------------------------------------------
 
 func _route_nodes(vid: String) -> Array:
-	var d: Dictionary = Cast.CAST[vid]
+	var d: Dictionary = VillageScript.cast_all()[vid]
 	var out := [String(d.home)]
 	for rname: String in d.routines:
 		for s: Dictionary in d.routines[rname]:
@@ -174,10 +174,13 @@ func _route_nodes(vid: String) -> Array:
 func _network() -> void:
 	print("network")
 	var nav: RefCounted = village.get("nav")
-	for vid: String in Cast.CAST:
-		var d: Dictionary = Cast.CAST[vid]
+	# (24 Dec: everyone, not Hearthward's own alone: Tansy and Marra walked a tenth of their roads, and three never reached their seats)
+	for vid: String in VillageScript.cast_all():
+		var d: Dictionary = VillageScript.cast_all()[vid]
 		var home := String(d.home)
 		if not nav.call("has", home):
+			if not Cast.CAST.has(vid) and String(d.get("when", "")) != "":
+				continue                       # not here tonight: his spots are laid when he comes
 			ok(false, "%s: home %s on the network" % [vid, home])
 			continue
 		var reach: Dictionary = nav.call("reachable", home)

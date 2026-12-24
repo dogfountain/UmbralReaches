@@ -36,14 +36,14 @@ const NODES := {
 	# east: the road bend, the forge, the Reeds'
 	"road_bend": Vector2(2.0, 45.2), "road_e1": Vector2(11.0, 48.2), "forge_front": Vector2(12.5, 56.0),
 	"forge_in": Vector2(11.0, 58.6), "forge_hearth": Vector2(9.6, 60.1), "forge_anvil": Vector2(11.8, 59.45),
-	"forge_quench": Vector2(12.45, 59.85), "forge_grind": Vector2(13.4, 59.6),
+	"forge_quench": Vector2(12.8, 59.65), "forge_grind": Vector2(13.4, 59.6),
 	"reed_door": Vector2(21.1, 38.6), "reed_s": Vector2(24.5, 37.3), "reed_se": Vector2(28.2, 39.0), "reed_garden": Vector2(28.0, 44.2),
 	"reed_grave": Vector2(30.4, 46.4),
 	# the Harrows' (south of the green, by the west way)
 	"harrow": Vector2(-13.6, 16.6),
 	# the ash-wife's cart
 	"cart": Vector2(-8.9, 31.6), "cart_n": Vector2(-9.7, 33.2), "cart_s": Vector2(-9.9, 27.6),
-	"well_e": Vector2(-7.4, 48.2),
+	"well_e": Vector2(-7.0, 47.2),
 }
 
 const EDGES := [

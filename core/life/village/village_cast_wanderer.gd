@@ -15,7 +15,7 @@ extends RefCounted
 const NODES := {
 	"iw1_a": Vector2(30.0, 64.0), "iw1_b": Vector2(38.0, 65.0),
 	"iw2_a": Vector2(-108.0, 53.5), "iw2_b": Vector2(-114.0, 51.5),
-	"iw3_a": Vector2(357.0, 5.5), "iw3_b": Vector2(365.0, 7.5),
+	"iw3_a": Vector2(358.6, 13.6), "iw3_b": Vector2(360.8, 14.9),        # on the level at the stair's foot, beside the bell (they were on the hillside and on the stair)
 	"iw4_a": Vector2(458.0, -4.4), "iw4_b": Vector2(461.4, -3.8),     # the Lip, by the last bell's stone (the Crossing's foot)
 	"iw5_a": Vector2(3.5, 28.5), "iw5_b": Vector2(-3.5, 27.5),        # the green, on the Keg's side of its fire
 	"iw6_a": Vector2(-34.0, 14.0),        # the way he leaves by (cine_lib_story.gd)
