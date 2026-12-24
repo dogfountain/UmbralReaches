@@ -34,10 +34,12 @@ uniform float uv_scale = 1.0;
 
 varying vec3 w_nrm;
 varying vec3 w_pos;
+varying flat float rough_mean;             // a tiling set's mean roughness (its smallest mip)
 
 void vertex() {
 	w_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	rough_mean = textureLod(orm_tex, vec2(0.5), 12.0).g * rough_k;
 	UV *= uv_scale;
 	// (24 Dec, flicker) the models lay pieces in one plane: Weirford's slates overlap course on course, planks lie in their
 	// frames' faces (1200 m2 of them), and the depth buffer cannot order two such faces. The paler of the two wins: every point
@@ -51,8 +53,12 @@ void fragment() {
 	vec3 alb = texture(albedo_tex, UV).rgb * tint;
 	alb *= mix(vec3(1.0), COLOR.rgb, use_vcol);
 	vec3 orm = texture(orm_tex, UV).rgb;
-	float rough = clamp(max(orm.g * rough_k, rough_min), 0.04, 1.0);
 	float metal = orm.b * metal_k;
+	// (24 Dec: max(map, rough_min) stood ABOVE the photoscans' whole range, so every plank, slate and hoop had one flat roughness and
+	// shone evenly, like painted plastic.) The map's own grain round the floor; a unique bake is moved up into the range over it.
+	float rr = orm.g * rough_k;
+	float rough = use_vcol > 0.5 ? max(rr, rough_min + (rr - rough_mean) * 1.8) : mix(mix(rough_min * 0.7, 1.0, rr), max(rr, rough_min), metal);
+	rough = clamp(rough, 0.04, 1.0);
 	vec3 emis = vec3(0.0);
 	float nm_depth = normal_k;
 	if (cover_any()) {
