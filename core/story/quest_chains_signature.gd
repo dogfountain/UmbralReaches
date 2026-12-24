@@ -122,7 +122,7 @@ const MERE_FERRY := {"name": "The Last Crossing", "giver": "cadoc", "where": "Ca
 			"lost": "The ferry-lamp has guttered in the wet. Cadoc has another.",
 			"text": "Carry the ferry-lamp to the east landing before it gutters ({t} s)"},
 		{"kind": "escort", "at": Vector2(163.0, 130.0), "label": "The passenger", "hp": 22.0,
-			"path": [Vector2(195.0, 157.5), Vector2(190.0, 153.5), Vector2(175.5, 136.5), Vector2(163.0, 130.0)],
+			"path": [Vector2(195.0, 157.5), Vector2(190.0, 153.5), Vector2(175.5, 139.0), Vector2(163.0, 130.0)],
 			"ambush": {1: {"kinds": ["spitter", "wretch"], "n": 3}, 2: {"kinds": ["wretch"], "n": 2}},
 			"rig": {"seed": 7210, "sex": "f", "age": "old", "garment": "robe", "hood": true, "hair": "bun", "l": "lantern"},
 			"text": "Walk the passenger from the east landing back to Cadoc's, lamp lit; keep what the mere sends off them"},
