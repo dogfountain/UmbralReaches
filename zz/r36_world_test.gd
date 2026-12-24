@@ -242,7 +242,11 @@ func _horses() -> void:
 	var iev := InputEventAction.new()
 	iev.action = "interact"
 	iev.pressed = true
+	print("  press: locked %s, riding %s, rider %s, mounted for %.2f, air %s, gather %.2f, mouse %d" % [p.input_locked, p.riding == h, h.get("rider") == p, h.get("_mount_t"), h.get("_air"), h.get("_gather"), Input.mouse_mode])
 	p.call("_unhandled_input", iev)
+	for k in 3:
+		await get_tree().physics_frame
+	print("  after 3 ticks: wait %.2f, off %.2f, riding %s" % [h.get("_dis_wait"), h.get("_dis_t"), p.riding == h])
 	for i in 240:                          # the horse lands and comes to a walk, then the climb runs backwards (horse-feel, 20 Nov)
 		if p.riding == null:
 			break

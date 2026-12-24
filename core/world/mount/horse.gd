@@ -386,9 +386,11 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	_speed_prev_tick = speed
 	_tilt_prev = _tilt
 	if _dis_wait > 0.0:
-		_dis_wait -= dt
-		if speed < 1.2 or _dis_wait <= 0.0:
-			_begin_dismount()
+		_gather = 0.0                          # (a leap asked for in the same breath is let go)
+		if not _air:                           # he swings off a horse that stands, not one in the middle of a leap
+			_dis_wait = maxf(_dis_wait - dt, 0.0)
+			if speed < 1.2 or _dis_wait <= 0.0:
+				_begin_dismount()
 	var want := 0.0
 	var w := Vector3(wish.x, 0.0, wish.z)
 	if _mount_t < MOUNT_T or _dis_t >= 0.0 or _dis_wait > 0.0:

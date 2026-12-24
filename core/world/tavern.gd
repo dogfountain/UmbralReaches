@@ -106,10 +106,11 @@ func _build() -> void:
 	# --- porch: landing + steps down to the path ---------------------------------------------
 	var gy := _ground_range(space, Rect2(DOOR_X - 1.0, Z0 - 3.6, 2.0, 2.2))
 	k.foundation("stone", Vector2(DOOR_X - 1.1, Z0 - 1.4), Vector2(DOOR_X + 1.1, Z0), FY, gy.x)
-	var rise := FY - gy.y
-	if rise > 0.12:
-		var n := Metrics.steps_for(rise)
-		k.stairs("stone", Vector3(DOOR_X, gy.y, Z0 - 1.4 - Metrics.TREAD * float(n)), Vector3(DOOR_X, FY, Z0 - 1.4), 2.0, n, gy.x - Metrics.FOUNDATION_BURY)
+	# the ground is cut away before the door after this is built (the "tavern_porch" site): measured now it stands level with the
+	# landing, so no step was ever built, and the inn's door had a bare 45 cm ledge to hop up (24 Dec)
+	var rise := maxf(FY - gy.y, 0.45)
+	var n := Metrics.steps_for(rise)
+	k.stairs("stone", Vector3(DOOR_X, FY - rise, Z0 - 1.4 - Metrics.TREAD * float(n)), Vector3(DOOR_X, FY, Z0 - 1.4), 2.0, n, minf(gy.x, FY - rise) - Metrics.FOUNDATION_BURY)
 	# --- interior ------------------------------------------------------------------------------
 	_interior(k)
 	# --- exterior dressing ---------------------------------------------------------------------
