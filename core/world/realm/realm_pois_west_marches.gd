@@ -908,7 +908,8 @@ static func _trebs(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if tr:
 			FarDetail.register(tr, FarDetail.hull(AABB(Vector3(-12.0, 0.0, -4.0), Vector3(19.0, 12.0, 8.0)), 0.3, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0)
 	# the engine-master's tally on a board between the first two, by the way in from the gate
-	var lp: Vector2 = TREBS[0] + Vector2(9.5, -7.5)
+	# (3 m clear of the gate's west lantern, lamp_places.gd sg_gate_w: at 2 m the lantern was left out, and Wren's Gran's task asks for it lit)
+	var lp: Vector2 = TREBS[0] + Vector2(6.0, -6.5)
 	var nb2 := EastKit.notice(host, Vector3(lp.x, _g(space, lp.x, lp.y), lp.y), PI * 0.5)
 	_lore(host, "r37w_trebs", nb2[0], nb2[1])
 
