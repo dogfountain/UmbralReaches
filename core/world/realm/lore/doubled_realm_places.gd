@@ -287,9 +287,8 @@ static func _field_gate(L: RefCounted) -> void:
 			print("REALM_LORE r34 skip field gate wall %d (%s) at %s" % [int(side), LK.blocker(span, 0.5), str(c)])
 			PlacementLog.skip("lore", "r34_wf_wall_%d" % int(side), Vector3(c.x, 0, c.y), "blocked by " + LK.blocker(span, 0.5))
 		# a lit grave-lamp on the road side, off the wall's line
-		var lq := c + nrm * side * 4.6 - t * 1.6
-		var lat: Vector3 = L.gv(lq.x, lq.y)
-		if L.spot("r34_wf_lamp_%d" % int(side), lat, 0.5, 0.3):
+		var lat: Vector3 = L.spot_any("r34_wf_lamp_%d" % int(side), [4.6, 5.3, 6.0, 6.8].map(func(u: float) -> Vector2: return c + nrm * side * u - t * 1.7), 0.5, 0.3)
+		if lat != Vector3.INF:
 			var lc: Vector3 = L.lamp_post(lat, yaw, true)
 			L.light("r34_wf_lamp_light_%d" % int(side), lc + Vector3.UP * 0.1, Color(1.0, 0.62, 0.34), 0.9, 6.5)
 
@@ -379,6 +378,9 @@ static func _field(L: RefCounted) -> void:
 		bi += 1
 		var name := "r34_field_%d" % bi
 		var off := _field_off(L, r)
+		if off == Vector2.INF:                    # (a smaller plot, then)
+			r = r.grow_individual(-1.6, -1.2, -1.6, -1.2)
+			off = _field_off(L, r)
 		if off == Vector2.INF:
 			print("REALM_LORE r34 skip field block %d (%s)" % [bi, LK.blocker(r, 0.8)])
 			PlacementLog.skip("lore", name, Vector3(r.get_center().x, 0, r.get_center().y), "no level clear ground within 18 m (%s)" % LK.blocker(r, 0.8))
@@ -401,7 +403,7 @@ static func _field(L: RefCounted) -> void:
 ## step of 4 m and gave up, and what was built on the field since, the Ossuary's ground, the tomb, the ranks, left three blocks of fifteen:
 ## a field of the waiting dead with one plot of graves in it.)
 static func _field_off(L: RefCounted, r: Rect2) -> Vector2:
-	var in_field := func(q: Vector2) -> bool: return String(RealmLayout.region_at(q.x, q.y).get("id", "")) == "necropolis"
+	var in_field := func(q: Vector2) -> bool: return String(RealmLayout.region_at(q.x, q.y).get("id", "")) in ["necropolis", "ossuary"]
 	var offs: Array[Vector2] = [Vector2.ZERO, Vector2(3, -3)]
 	for d: float in [5.0, 8.0, 11.0, 14.5, 18.0]:
 		for i in 12:
