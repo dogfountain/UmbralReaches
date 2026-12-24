@@ -1483,7 +1483,7 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		k.box("stone", Vector3(o.x, top - 0.3, o.z) + b * cc, Vector3(1.1, 0.6, 1.1), b, true, 0.86)
 		k.box("stone", Vector3(o.x, top - 1.1, o.z) + b * (cc + Vector3(0.3, 0, 0)), Vector3(0.5, 1.0, 0.5), b, false, 0.8)
 		route.append(Vector3(o.x, top, o.z) + b * cc)
-	var loft := Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(-0.4, 0, 0.0))
+	var loft := Vector3(o.x, loft_y, o.z) + b * (tc + Vector3(-0.9, 0, 0.0))      # (clear of the hung bell)
 	route.append(loft)
 	k.commit(host, "ChapelBody")
 	_causeway(host, space, rng, causeways.get("mere_chapel", []))

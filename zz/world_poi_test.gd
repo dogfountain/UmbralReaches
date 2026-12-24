@@ -218,7 +218,8 @@ func _chests() -> void:
 	items_before = Travel.items.duplicate(true)
 	systems_before = Travel.systems.duplicate(true)
 	var chests := get_tree().get_nodes_in_group("loot_chest").filter(func(c: Node) -> bool: return Pois.LOOT.has(String(c.get("chest_id"))))
-	check("every place's chests (%d)" % chests.size(), chests.size() >= 26)
+	var all := get_tree().get_nodes_in_group("loot_chest").size()
+	check("every place's chests (%d, four of them the first four places')" % all, all >= 26 and chests.size() == 4)
 	for c in chests:
 		var id := String(c.get("chest_id"))
 		var ash0 := Travel.count("grave_ash")
