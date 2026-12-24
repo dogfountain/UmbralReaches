@@ -235,7 +235,8 @@ static func material_pass() -> void:
 		var m := OssKit.mat(key) as StandardMaterial3D
 		if m == null:
 			continue
-		m.normal_scale = 1.35 if key in ["stone", "floor", "slate", "dark"] else 1.15
+		# (24 Dec: set, not multiplied, it undid the daub's own 0.5: every plastered wall was gouged with deep cracks again)
+		m.normal_scale *= 1.35 if key in ["stone", "floor", "slate", "dark"] else 1.15
 		if key != "iron":
 			m.rim_enabled = true
 			m.rim = 0.05          # 0.18 at the old 0.4 moon; at 1.5 (13 Nov) a roof seen edge-on went white

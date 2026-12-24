@@ -80,8 +80,11 @@ Searched on the web; where no primary source was found it is said so, and no cla
      sparkle brighter, puddles and glaze flare with lightning, fresh scorch glows.
 4. **Every StandardMaterial3D** (the Blender GLBs and the code-built kits) becomes a ShaderMaterial of one master shader with the same
    PBR terms plus the cover (`core/weather/cover_materials.gd`, `cover_master.gdshader`), converted once per material as nodes enter
-   the tree (skinned meshes take the people's version). Left as they are: transparent, unshaded, triplanar, detail, rim and the other
-   features the master does not draw (they keep their look and take no cover).
+   the tree (skinned meshes take the people's version). Left as they are: transparent, unshaded, detail, clearcoat and the other
+   features the master does not draw, and anything with the meta `no_cover` (worn gear): they keep their look and take no cover. Triplanar
+   and a lit rim are drawn (24 Dec: `RealmAssets.material_pass` gives the kit's stone, plaster, floor, slate and wood a rim, so all of it
+   had been left out). A material with no map at all takes procedural pits, rust or patina and a mottle (`plain`). The lore stone and the
+   foes' four shaders read the cover too.
 5. **Prints and trails.** `footprint.gdshader` reads the cover wherever a print lies: in SNOW a deep press with a blue shadow and a
    bright packed rim, lifted with the snow and filling while snow falls, living twice as long; in WET ground a glossy mud press; in a
    PUDDLE no print but a splash and a ring (`reactive_world.gd`); in ASH a break showing the ground, glowing where the scorch beneath is
