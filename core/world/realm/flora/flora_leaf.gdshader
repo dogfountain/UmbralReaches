@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
 #include "res://core/world/realm/flora/flora_hash.gdshaderinc"
+#include "res://core/world/realm/flora/flora_push.gdshaderinc"
 // Leaf cards of the Blender trees and bushes, and their far impostors (tools/blender/flora/flora_tree.py, flora_cards.py;
 // docs/world_aaa/flora_blender.md). The atlas (art/textures/flora/flora_leaf_*) is rendered from modelled branchlets:
 //   albedo_tex  colour, alpha = coverage (soft-edged: the scissor plus alpha antialiasing keep the modelled outline)
@@ -31,7 +32,7 @@ uniform float spec = 0.15;                // 0.32 until 15 Dec: the moon's glint
 uniform float backlight = 0.55;          // light through a leaf (trans r): a storm's key light behind a crown washed it pale at 0.9
 uniform vec3 transmit_tint = vec3(1.0, 1.06, 0.78);
 uniform float occl_k = 0.62;             // crown and branchlet occlusion depth
-uniform float hue_var = 0.12;            // a broad painterly lean per plant (warm / cool), on top of the authored cluster colour
+uniform float hue_var = 0.18;            // a broad painterly lean per plant (warm / cool), on top of the authored cluster colour
 uniform float glow_k = 0.7;              // emission of the glow mask (in the albedo's own hue); 2.2 until 28 Nov: the fen's glowing blossoms burned to white blobs under the night exposure and bloom
 uniform float rim_strength = 0.12;
 // the rim is the leaf's own colour on the moon's side (30 Nov, the visuals audit VIS-2 (8); the same as realm_foliage.gdshader):
@@ -43,6 +44,7 @@ global uniform float sky_cloud_cover;
 uniform float wind_sheen = 0.1;          // the gust's crest turns the leaves' paler sides up
 uniform float near_fade = 1.1;           // cards inside this many metres of the camera dither out (more overhead)
 uniform bool impostor = false;
+uniform bool bush = false;               // undergrowth with canes (FloraAssets.BUSHES)
 // the card's reach into the shadow maps (metres from the main camera to the tree's root): full to flora_shadow_end - shadow_fall,
 // none at flora_shadow_end. The global is the moon's own reach plus a crown's throw (LightPolicy._moon), so a crown leaves the map
 // only once the moon's shadow has faded to nothing there. It was a fixed 40 / 8: a crown shrank to its root between 32 and 40 m
@@ -113,13 +115,21 @@ void vertex() {
 		vec2 o = org.xz;
 		float ih = flora_lean(o);
 		vhue = clamp((ih - 0.5) * 1.6 + sin(VERTEX.x * 0.031 + 1.3) * sin(VERTEX.z * 0.027 - 0.7) * 0.6, -1.0, 1.0);
-		vec3 off = wx_tree_authored(VERTEX, org, impostor ? vec2(0.0) : UV2);
+		vec3 off;
+		if (bush) {
+			// a bush: its own wind (wx_bush), and it gives way to whoever goes through it
+			float g = smoothstep(0.0, 0.4, UV2.x) * clamp((VERTEX.y - org.y) * 0.75, 0.0, 1.2);
+			off = wx_bush(VERTEX, org, UV2) + flora_push(VERTEX, org, g, CAMERA_POSITION_WORLD) + flora_blast(VERTEX, g);
+		} else {
+			off = wx_tree_authored(VERTEX, org, impostor ? vec2(0.0) : UV2);
+			if (!impostor) {
+				off += flora_blast(VERTEX, UV2.x * UV2.x);
+			}
+		}
 		if (!impostor) {
 			off += wx_flutter(CUSTOM0.r, CUSTOM0.g, TIME);
 			vocc = CUSTOM0.b;
-			vec2 d = wx_dir();
-			float wave = sin((dot(VERTEX.xz, d) - wx_clock(0.0)) * 0.35);
-			vsheen = smoothstep(0.2, 1.0, wave) * UV2.x * clamp(wind_strength * 1.5 + wx_shear, 0.0, 1.5);
+			vsheen = wx_gust_at(VERTEX.xz) * UV2.x * clamp(wind_strength * 1.5 + wx_shear, 0.0, 1.5);
 		}
 		VERTEX += off;
 		if (!impostor) {
@@ -127,7 +137,8 @@ void vertex() {
 		}
 		wpos = VERTEX;
 	}
-	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12), abs(vhue) * hue_var * 2.0) * (1.0 + wind_sheen * vsheen);
+	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12), abs(vhue) * hue_var * 2.0) * (1.0 + wind_sheen * vsheen)
+		* mix(0.84, 1.14, flora_hash(org.xz + vec2(31.7, 58.3)));          // each plant a little darker or paler than its neighbour
 	vcamd = distance(wpos, CAMERA_POSITION_WORLD);
 	vpulse = 0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7);
 	cv_a = vec4(0.0);

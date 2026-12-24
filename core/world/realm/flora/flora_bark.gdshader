@@ -4,6 +4,7 @@ render_mode diffuse_burley, world_vertex_coords;
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
 #include "res://core/world/realm/flora/flora_hash.gdshaderinc"
+#include "res://core/world/realm/flora/flora_push.gdshaderinc"
 // Bark of the Blender trees and bushes (tools/blender/flora/flora_tree.py; docs/world_aaa/flora_blender.md). The mesh carries:
 //   UV       tiling bark UV (u round the stem in whole tiles, v metres along / tile)
 //   UV2      x = the branch's sway weight (0 trunk and roots -> 1 twig tips), y = the branch's phase: the wind (wx_tree_authored), the
@@ -35,6 +36,8 @@ global uniform float wetness;
 uniform float fade_end = 0.0;                  // (per material: FloraAssets.ranged; scaled by the eased global below)
 global uniform float flora_range_k;
 
+uniform bool bush = false;               // undergrowth with canes (FloraAssets.BUSHES)
+
 varying float v_ao;
 varying float v_moss;
 varying float v_lodd;
@@ -48,15 +51,22 @@ varying vec4 cv_d;
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	bool collapsed = false;
+	vec3 eye = IN_SHADOW_PASS ? flora_cam : CAMERA_POSITION_WORLD;      // (a log's shadow shrank by its distance to the LIGHT's camera: it came and went)
 	if (fade_end > 0.0) {
 		float keep = flora_keep(org.xz);
 		float edge = fade_end * flora_range_k + 3.0 + keep * 3.0;
-		float shrink = 1.0 - smoothstep(edge - 3.0, edge, distance(org, CAMERA_POSITION_WORLD));
+		float shrink = 1.0 - smoothstep(edge - 3.0, edge, distance(org, eye));
 		collapsed = shrink <= 0.001;          // (as flora_leaf: a bush past its range draws nothing and pays no wind and no cover)
 		VERTEX = collapsed ? org : org + (VERTEX - org) * shrink;
 	}
 	if (!collapsed) {
-		VERTEX += wx_tree_authored(VERTEX, org, UV2);
+		// (as flora_leaf's, the same calls: a bush's canes and its cards move as one)
+		if (bush) {
+			float g = smoothstep(0.0, 0.4, UV2.x) * clamp((VERTEX.y - org.y) * 0.75, 0.0, 1.2);
+			VERTEX += wx_bush(VERTEX, org, UV2) + flora_push(VERTEX, org, g, eye) + flora_blast(VERTEX, g);
+		} else {
+			VERTEX += wx_tree_authored(VERTEX, org, UV2) + flora_blast(VERTEX, UV2.x * UV2.x);
+		}
 	}
 	v_ao = CUSTOM0.r;
 	v_lodd = flora_lod_dist(org);
