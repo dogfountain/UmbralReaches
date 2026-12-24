@@ -154,20 +154,20 @@ static func far(host: Node3D, part: String, xf: Transform3D, end: float, fade_ho
 		FarDetail.register(host, m, host.global_transform.affine_inverse() * xf, end, null, fade_host)
 
 
-## Weirford's stair: out from the stair bay's landing into the town, straight (the bay's +z), solid collision (a few big
-## steps nobody can climb): it climbs to a landing under a door in the parapet and no further, she does not walk the wall.
+## Weirford's stair: out from the stair bay's landing into the town, straight (the bay's +z), solid collision under the drawn
+## treads (steep: he scrambles up it): it climbs to a landing under a door in the parapet and no further, she does not walk the wall.
 static func town_stair(wh: Node3D, shapes: Array, mid: Vector2, by: float, yaw: float, k: float, vis: Vector2) -> void:
 	var rb := Basis(Vector3.UP, yaw)
 	var xf := Transform3D(rb * Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(Vector3.ONE * k), Vector3(mid.x, by, mid.y) + rb * Vector3(0.0, 0.0, float(Data.STAIR_EDGE) * k))
 	Kit.put(wh, Kit.WALL, "WallStair", xf, vis, true, "WallStair")
 	var ln := float(Data.STAIR_LEN)
 	var h := float(Data.WALL_WALK)
-	var n := 8
+	var n := 16                      # (24 Dec: eight solids of 1.2 m stood up to a whole tread under the drawn ones, and he waded in the stone)
 	for i in n - 1:
 		var xa := ln * float(i) / float(n)
 		var xb := ln * float(i + 1) / float(n)
-		var top := h * (1.0 - float(i + 1) / float(n)) * k
-		if top < 0.5:
+		var top := h * (1.0 - (float(i) + 0.5) / float(n)) * k
+		if top < 0.3:
 			continue
 		var c: Vector3 = xf * Vector3((xa + xb) * 0.5, 0.0, 0.0)
 		shapes.append([Kit.box(Vector3((float(Data.STAIR_W) + 1.0) * k, top + 3.1, (xb - xa) * k)), Transform3D(rb, Vector3(c.x, c.y + (top - 3.1) * 0.5, c.z))])
