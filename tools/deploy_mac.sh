@@ -128,6 +128,8 @@ T0=$SECONDS
 OUT="$ROOT/build/macos/$NAME.app"
 PACK="$OUT/Contents/Resources/$NAME.pck"
 built() { [ -x "$OUT/Contents/MacOS/$NAME" ] && [ "$(du -sk "$PACK" 2>/dev/null | awk '{print $1}')" -gt "$(( $(du -sk art/realm_cache | awk '{print $1}') + 500000 ))" ]; }      # (the world's data and half a GB of art at least)
+if [ "$(cat build/built_for 2>/dev/null)" = "$key" ] && built && codesign --verify --deep --strict "$OUT" 2>/dev/null; then note "already built for this version"; else
+rm -f build/built_for
 rm -rf "$ROOT/build/macos"; mkdir -p "$ROOT/build/macos"
 [ -f build/.gdignore ] || touch build/.gdignore
 # in a window: the shader baker needs the graphics card, and gives the app its shaders ready made (no compiling in play)
@@ -145,17 +147,31 @@ xattr -cr "$OUT" 2>/dev/null
 codesign --force --deep --sign - "$OUT" >"$LOGS/sign.log" 2>&1 && codesign --verify --deep --strict "$OUT" >>"$LOGS/sign.log" 2>&1 || die "the app could not be signed" "$LOGS/sign.log"
 note "$(du -sh "$OUT" | awk '{print $1}')"
 took
+echo "$key" > build/built_for
+fi
 
 # ---- 6. does it start? then install it
 say "6 of 6  Start it once from its own files, then install it"
 T0=$SECONDS
 note "its window opens, loads the night and closes by itself"
-rm -rf "$WORK/first"; mkdir -p "$WORK/first"
-HOME="$WORK/first" watched "$LOGS/first_start.log" 420 "$OUT/Contents/MacOS/$NAME" -- --boot-only
-ms="$(sed -n 's/.*BOOT playable_ms=\([0-9]*\).*/\1/p' "$LOGS/first_start.log" | head -1)"
-[ -n "$ms" ] || die "the app was built (build/macos) but did not start, so the installed one was left alone" "$LOGS/first_start.log"
-note "a first start takes $((ms / 1000)) s"
-grep -o 'PCACHE.*' "$LOGS/first_start.log" | head -2 | cut -c1-200 | sed 's/^/   /'
+rm -rf "$WORK/first"; mkdir -p "$WORK/first/Library/Application Support/UmbralReaches"      # (without it the engine cannot keep its shaders)
+# The world is built when its own report is in the log ("REALM_PROF"). The app is asked to quit then, and is not waited for: on 24 Dec it
+# had built the world in 85 s and then never closed, and the whole install hung on that.
+HOME="$WORK/first" "$OUT/Contents/MacOS/$NAME" -- --boot-only > "$LOGS/first_start.log" 2>&1 &
+game=$!
+ok=0
+while [ $((SECONDS - T0)) -lt 420 ]; do
+	sleep 2
+	[ $(( (SECONDS - T0) % 10 )) -lt 2 ] && printf '.'
+	grep -qaE 'BOOT playable_ms|^REALM_PROF' "$LOGS/first_start.log" && { ok=1; break; }
+	kill -0 $game 2>/dev/null || break
+done
+echo
+grep -qaE 'BOOT playable_ms|^REALM_PROF' "$LOGS/first_start.log" && ok=1
+[ $ok = 1 ] && note "the world stood after $((SECONDS - T0)) s"
+for n in 1 2 3 4 5 6 7 8 9 10; do kill -0 $game 2>/dev/null || break; sleep 1; done
+kill $game 2>/dev/null; sleep 1; kill -9 $game 2>/dev/null; wait $game 2>/dev/null
+[ $ok = 1 ] || die "the app was built (build/macos) but did not start, so the installed one was left alone" "$LOGS/first_start.log"
 while pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; do note "the game is open: close it, then press Return here"; read -r _; done
 rm -rf "$APP" && mv "$OUT" "$APP" || die "it could not be moved into Applications; the app is in $ROOT/build/macos"
 [ -e "$HOME/Desktop/$NAME.app" ] && [ ! -L "$HOME/Desktop/$NAME.app" ] || ln -sfn "$APP" "$HOME/Desktop/$NAME.app"
