@@ -277,10 +277,10 @@ func _build_graphics(p: VBoxContainer) -> void:
 		_custom())
 	# (30 Nov: the hint is the tooltip too; it now lists what the switch really holds: core/world/night_life/night_life.gd and
 	# every system that reads night_registry `enabled`, folk_stage.gd's thinner crowd and moon_course.gd's hour included)
-	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
+	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats, motes in the air and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
 		Settings.night_life = v
 		Settings.apply())
-	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette", func(v: bool) -> void:
+	_grade_btn = _check(p, "Colour Grade", "The night's tint, and what closes in from the frame's edge: the Gloom, a blow, Wounds near the end", func(v: bool) -> void:
 		Settings.grade_enabled = v
 		_custom())
 	_ssr_btn = _check(p, "Screen Reflections", "The engine's screen reflections on wet stone, metal and lava; costly. The water's own reflection follows the Quality Preset's lighting tier (Balanced and Cinematic), not this box", func(v: bool) -> void:
