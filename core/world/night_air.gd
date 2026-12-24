@@ -49,6 +49,7 @@ const FLARE_GAIN := 0.55                ## the flare at the full moon's light (r
 const FLASH_GLOW_E := 0.3               ## the sky light's energy just after a lightning flash (the afterglow, decaying)
 const FLASH_GLOW_C := Color(0.72, 0.8, 1.0)
 const AMB_TINT_E := 0.14                ## the sky light's energy for a full ambient tint (an aurora's green, a fire sky's red)
+const SHUT_AMBIENT := 0.05              ## the ambient's energy added in a room, a crypt or a cave
 
 var _grid := {}                         ## Vector2i cell -> count of tree shapes
 var _forest := 0.0                      ## eased 0..1
@@ -500,7 +501,8 @@ func _apply_light() -> void:
 		return
 	# the ambient: a level (an offset on the energy the night set). Its tint goes into the sky light below (Interiors owns the
 	# ambient colour, easing it to a room's fire indoors), as a faint shadowless wash from above in that colour
-	_offset("ambient_light_energy", Atmosphere.AMBIENT_ENERGY * (ambient_mul - 1.0))
+	# (24 Dec: and under a roof a little more of it, for the shadowless fill the moon course takes out there: moon_course.gd FILL_SHUT)
+	_offset("ambient_light_energy", Atmosphere.AMBIENT_ENERGY * (ambient_mul - 1.0) + SHUT_AMBIENT * WxState.shelter)
 	# the medium
 	_offset("volumetric_fog_density", fog_add)
 	# (written only while the weather has a say in them, and once more to hand them back: on a clear night these are the
@@ -521,11 +523,14 @@ func _apply_light() -> void:
 	if absf(_env.volumetric_fog_anisotropy - fog_aniso) > 0.002:
 		_env.volumetric_fog_anisotropy = fog_aniso
 	# the sky's own light (a fire sky's underlight from the horizon, an aurora overhead): one shadowless directional
-	var tw := clampf(Vector3(ambient_tint.r - 1.0, ambient_tint.g - 1.0, ambient_tint.b - 1.0).length(), 0.0, 1.0) * (1.0 - Reg.indoor)
+	# (24 Dec: none of it under a roof or under the land. It casts no shadow, so an aurora or a fire sky lit every room and crypt through
+	# the stone; the tint and the afterglow gave way in a room, the sky's own light, the strongest, did not)
+	var out := 1.0 - maxf(Reg.indoor, WxState.shelter)
+	var tw := clampf(Vector3(ambient_tint.r - 1.0, ambient_tint.g - 1.0, ambient_tint.b - 1.0).length(), 0.0, 1.0) * out
 	# lightning's afterglow: the flash itself is the weather's (weather_bolts.gd: a directional with shadows on High); after it
 	# the sky keeps a cold glow that dies over about a second and a half, the way a storm's clouds stay lit a moment
-	var ag := FLASH_GLOW_E * _afterglow * (1.0 - Reg.indoor)
-	var se := sky_emission + AMB_TINT_E * tw + ag
+	var ag := FLASH_GLOW_E * _afterglow * out
+	var se := sky_emission * out + AMB_TINT_E * tw + ag
 	if se > 0.002:
 		if not _sky_key.visible:
 			_sky_key.visible = true
