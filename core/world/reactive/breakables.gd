@@ -51,12 +51,21 @@ static func _strike(n: Node, at: Vector3, r: float, force: float, dir: Vector3) 
 	q.transform = Transform3D(Basis.IDENTITY, at)
 	q.collision_mask = Layers.SOLID
 	var broke := 0
-	for h: Dictionary in Phys.try_space(n).intersect_shape(q, 16):
-		var body := h.collider as StaticBody3D
-		if body != null and body.has_meta(&"drawn") and _break(body, int(h.shape), at, force, dir):
-			broke += 1
-			if broke >= MOST:
-				return
+	var other: Array[RID] = []
+	for ask in 4:                           # (a stall's or a wall's mesh gives a hit for each face: it is left out and the rest asked for again)
+		q.exclude = other
+		var hits := Phys.try_space(n).intersect_shape(q, 24)
+		for h: Dictionary in hits:
+			var body := h.collider as StaticBody3D
+			if body != null and body.has_meta(&"drawn"):
+				if _break(body, int(h.shape), at, force, dir):
+					broke += 1
+					if broke >= MOST:
+						return
+			elif not other.has(h.rid):
+				other.append(h.rid)
+		if hits.size() < 24:
+			return
 
 
 ## What `c`, a contact of a thrown body, met: true when it was one of these, and it broke.
