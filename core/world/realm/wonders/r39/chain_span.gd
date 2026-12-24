@@ -22,6 +22,7 @@ const LEN := 56.0
 const SAG := 2.4
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const GULF_DEPTH := 11.0                 ## the gulf's floor under the lower pier's ground
 const GULF_HALF := 6.0                   ## the floor's half width (the stamp's 4 m falloff makes the walls: ~20 m at the lip)
 const GULF_ARMS := [[0.12, 16.0, 44.0], [-0.1, 16.0, 34.0]]     ## [bend (rad) off square, deep run, full run] west and east
@@ -65,6 +66,11 @@ func _run(root: Node) -> void:
 	var frame := Basis(-sd, Vector3.UP, d)
 	var m := W2.place(k.host, "chain_span.glb", Transform3D(frame, a), {"name": "Model_chain_span", "lod": [110.0, 300.0]})
 	W2.place(k.host, "chain_span_toll.glb", Transform3D(frame, Vector3(tb.x, tg, tb.z)), {"name": "Model_chain_span_toll", "lod": [60.0, 160.0], "far": 320.0})
+	# what its own collision leaves out (24 Dec: walked through): the counter, the lit window that hangs over it, the two casks outside
+	var toll := Transform3D(frame, Vector3(tb.x, tg, tb.z))
+	PropSolids.add(k.host, AABB(Vector3(-2.1, 0.7, -2.0), Vector3(4.2, 0.36, 0.5)), [toll], "TollCounter")
+	PropSolids.add(k.host, AABB(Vector3(-0.8, 1.3, -1.9), Vector3(1.6, 1.0, 0.14)), [toll], "TollWindow")
+	PropSolids.add(k.host, AABB(Vector3(-0.38, 0.0, -0.38), Vector3(0.76, 0.9, 0.76)), [toll.translated_local(Vector3(-3.4, 0.45, 0.0)), toll.translated_local(Vector3(-3.4, 0.45, 1.0))], "TollCasks")
 	if m != null:
 		k.host.set_meta("centre", _pt(0.5, 0.0, 0.0))
 		k.host.set_meta("no_surge", true)
