@@ -8,7 +8,7 @@ extends RefCounted
 ## Also the code-built cloths: `linen` (washing and blankets on a line) and `flag` (sway.gd). Load by path (no class_name).
 
 enum { AIR, WALL, ROOF, FLAG }
-const VERSION := "free1"                  ## in the merged meshes' cache names: a changed rule is a changed mesh
+const VERSION := "free2"                  ## in the merged meshes' cache names: a changed rule is a changed mesh
 const LINEN := "code_linen"               ## the washing's cloth as a prop's name: 1 m wide, 1 m long, its top edge on the origin, x 0..1
 const FINE := {"camp_tent": 0.5, "camp_hides": 0.32, "camp_watch": 0.5}      ## m: the longest edge a bellying panel keeps
 const RULED := ["banner_cloth", "market_stall_a", "market_stall_b", "market_stall_c", "camp_tent", "camp_hides", "camp_watch", "washing_line",
@@ -47,12 +47,19 @@ static func bake(file: String, mesh: Mesh) -> Mesh:
 		if cols.size() != vs.size():
 			cols.resize(vs.size())
 			cols.fill(Color.WHITE)
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		for i in vs.size():
-			cols[i].a = _rule(file, vs[i])
+			var a := _rule(file, vs[i])
+			var c := roundi((1.0 - a) * 255.0)
+			@warning_ignore("integer_division")
+			if c / 64 == ROOF and ns[i].y < 0.0:
+				a = code(ROOF, float(c % 64) / 62.0 * 0.8)       # (a skin's underside lifts less: the two never meet but at their edges, where neither moves)
+			cols[i].a = a
 		arr[Mesh.ARRAY_COLOR] = cols
 		var pack := src.surface_get_format(s) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, src.surface_get_material(s), "", pack)
-	out.generate_lods(25.0, 60.0, [])
+	if not file.begins_with("market_stall"):                    # (an awning's two sheets lie a finger apart: thinned each its own way, the under one came up through the other as it lifted)
+		out.generate_lods(25.0, 60.0, [])
 	var m := out.get_mesh()
 	m.resource_name = "%s_%s" % [file, VERSION]
 	_done[key] = m
