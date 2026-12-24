@@ -16,6 +16,8 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
+const SiteProps := preload("res://core/world/realm/site_props.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 
 const PANS_WATER := Rect2(276.0, 167.5, 92, 150)       ## the White Pans' water (inside the saltpans region)
 ## The shores searched for docks: [rect, docks wanted, tries]. (30 Nov, the assets audit: three fixed rects missed Stillwater's lake
@@ -151,10 +153,8 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, boat: Vector2) -> void:
 		k.tube("wood_big", Vector3(nf2.x, WK.h(nf2.x, nf2.z) - 0.4, nf2.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.2, nf2.z), 0.07, 0.07, 4, false, 0.65)
 		Dress.rope(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.1, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.1, nf2.z), 0.4, 0.03)
 		Dress.strands(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.05, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.05, nf2.z), 9, 1.5, "wood_big")
-		# the boat alongside, moored: the modelled rowboat (props/sig_boat_hull.glb, 4.1 m, keel 0.09 m under its origin's plane) afloat,
-		# drawing 0.3 m, a little turned off the deck's line; an oar across it (30 Nov, the assets audit: five plank boxes)
+		# the boat alongside is _moor's; an oar across it (30 Nov, the assets audit: five plank boxes)
 		var bc := o + d3 * boat.y + s3 * boat.x
-		k.prop_xf("sig_boat_hull", Transform3D(b * Basis(Vector3.UP, 0.06), Vector3(bc.x, wl - 0.3, bc.z)), false)
 		k.beam("wood_big", Vector3(bc.x, wl + 0.75, bc.z) - s3 * 0.5, Vector3(bc.x, wl + 0.45, bc.z) + d3 * 1.8 + s3 * 0.5, 0.06, 0.04, false, 0.6)
 		if i % 3 == 0:
 			k.chest("dock_boat_%d" % i, "wood", Vector3(bc.x, wl + 0.05, bc.z), atan2(d3.x, d3.z), {"grave_ash": 8, "grave_iron": 1})
@@ -167,6 +167,23 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, boat: Vector2) -> void:
 			var q := o - d3 * along + s3 * across
 			Dress.rubble(k, Vector3(q.x, WK.h(q.x, q.z), q.z), 0.8, 2, "cave_moss")
 	k.commit(150.0)
+	_moor(k.host, Vector3(o.x, wl - 0.3, o.z) + d3 * boat.y + s3 * boat.x, b * Basis(Vector3.UP, 0.06))
+
+
+## The boat alongside, moored: the modelled rowboat (props/sig_boat_hull.glb, 4.1 m, keel 0.09 m under its origin's plane) afloat, drawing
+## 0.3 m, a little turned off the deck's line. It rides the water (24 Dec: it was baked into the dock and lay there as if set in glass).
+func _moor(host: Node3D, at: Vector3, b: Basis) -> void:
+	var parts: Array = SiteProps.parts("sig_boat_hull")
+	PropSolids.add_file(host, "sig_boat_hull", parts, [host.global_transform.affine_inverse() * Transform3D(b, at)], "Solid_boat")
+	var sw := Sway.afloat(host, at, b.get_euler().y, 3.1 + 0.2 * fposmod(at.x, 5.0))
+	for pd: Dictionary in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = pd.mesh
+		if pd.mat != null:
+			mi.material_override = pd.mat
+		mi.visibility_range_end = 150.0
+		mi.visibility_range_end_margin = 15.0
+		sw.add_child(mi)
 
 
 ## The deck's rail runs between the first four pile pairs (not past the last).
