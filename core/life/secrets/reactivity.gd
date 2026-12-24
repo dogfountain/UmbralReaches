@@ -122,6 +122,11 @@ static func _wither(root: Node, host: Node3D, animate: bool) -> void:
 			dead.emission_enabled = false
 			dead.albedo_color = Color(0.55, 0.52, 0.5)
 			hedge.material_override = dead
+		elif hedge.material_override is ShaderMaterial:            # (in the tree it draws with the weather's cover: cover_materials.gd's copy)
+			var gone := hedge.material_override.duplicate() as ShaderMaterial
+			gone.set_shader_parameter("use_emission", false)
+			gone.set_shader_parameter("albedo", Color(0.55, 0.52, 0.5))
+			hedge.material_override = gone
 
 
 ## One batch's buffer withered ([] when none of it stands in the wood); kept as its CPU copy and marked done.

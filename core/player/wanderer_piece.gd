@@ -131,4 +131,5 @@ static func _std(tex: String, tint: Color, uv: Vector3, metal: float) -> Standar
 	m.rim_enabled = true
 	m.rim = 0.25
 	m.rim_tint = 0.7
+	m.set_meta(&"no_cover", true)          # (the wanderer's own gear keeps its look: cover_materials.gd)
 	return m

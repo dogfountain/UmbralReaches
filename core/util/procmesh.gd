@@ -73,6 +73,7 @@ static func std_mat(color: Color, rough := 0.85, metal := 0.0) -> StandardMateri
 	m.rim_enabled = true
 	m.rim = 0.14 # x0.35: tuned at the old 0.4 moon (1.5 since 13 Nov)
 	m.rim_tint = 0.8
+	m.set_meta(&"no_cover", true)          # (worn or held things: the prop cover's snow and puddles lie in world space and would crawl over them)
 	return m
 
 
