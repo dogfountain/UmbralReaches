@@ -48,7 +48,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	t_wall = Time.get_ticks_msec()
 	rec = Rec.new(self, out, headless)
-	get_window().size = Vector2i(1900, 800)
+	get_window().size = Vector2i(1280, 800)
 	print("BOT start out=", out, " minutes=", minutes, " scale=", scale, " headless=", headless)
 	_boot.call_deferred()
 
