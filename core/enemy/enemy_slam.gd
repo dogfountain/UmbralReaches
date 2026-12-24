@@ -9,6 +9,7 @@ const Blows := preload("res://core/world/reactive/blows.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const Combo := preload("res://core/skills/combo.gd")
 const EnemyWay := preload("res://core/enemy/enemy_way.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
@@ -66,6 +67,7 @@ static func fall(e: Enemy) -> void:
 	e._fell_from = maxf(e._fell_from, e.global_position.y)
 	var named := e.rank() != "normal"
 	if EnemyWay.in_lava(e.global_position):
+		_hurled(e, "into the lava")
 		e._fell_from = -INF
 		var at := Vector3(e.global_position.x, RealmLayout.LAVA_Y + 0.2, e.global_position.z)
 		Vfx.burst(at, Color(1.0, 0.45, 0.12), {"count": 40, "life": 1.1, "speed": Vector2(3.0, 9.0), "size": 0.07, "gravity": -9.0, "dir": Vector3.UP})
@@ -79,6 +81,7 @@ static func fall(e: Enemy) -> void:
 	e._fell_from = -INF
 	if h < FALL_H:
 		return
+	_hurled(e, "off the edge")
 	var part := (h - FALL_H) / FALL_ALL
 	EnemyAudio.hit("flesh", e.global_position, minf(h, 8.0), 1.0)
 	ImpactFeel.grit("stone", e.global_position + Vector3.UP * 0.1, 4.0, Vector3.ZERO)
@@ -107,6 +110,7 @@ static func _fire(e: Enemy, dir: Vector3) -> void:
 	if at == Vector3.INF:
 		return
 	Afflict.burn(e, FIRE_S)
+	_hurled(e, "through the fire")
 	Vfx.burst(at + Vector3.UP * 0.3, Color(1.0, 0.5, 0.16), {"count": 22, "life": 0.9, "speed": Vector2(2.0, 6.0), "size": 0.05, "gravity": -5.0, "dir": (dir + Vector3.UP).normalized()})
 	EnemyAudio.hit("wood", at, 4.0, 0.0)
 
@@ -117,6 +121,7 @@ static func _wall(e: Enemy, at: Vector3, n: Vector3, into: float) -> void:
 	at.y = maxf(at.y, e.global_position.y + 0.6)
 	EnemyAudio.hit("flesh", at, into * 0.5, -1.0)
 	ImpactFeel.grit("stone", at, 3.0, Vector3.ZERO)
+	_hurled(e, "into the wall")
 	_feel(e, -n, into)
 
 
@@ -148,6 +153,7 @@ static func _body(e: Enemy, dir: Vector3, speed: float) -> void:
 	best.shove(on * speed * 0.7 * clampf(maxf(e.mass, 0.4), 0.4, 1.6))      # (shove divides by its own weight)
 	e._knock *= 0.3
 	EnemyAudio.hit("flesh", at, speed * 0.5, 0.0)
+	_hurled(e, "into its own")
 	_feel(best, on, speed * 0.85)
 	_feel(e, -dir, speed * 0.6)
 
@@ -167,6 +173,14 @@ static func _feel(e: Enemy, push: Vector3, v: float) -> void:
 	e._poise_dmg += v * 0.22
 	if e._stagger_cd <= 0.0 and (v >= HARD_V or e._poise_dmg >= e.poise):
 		e.stagger(0.2)
+
+
+## The Tether threw it (skill_tether.gd): what it met first is called out, once a throw.
+static func _hurled(e: Enemy, what: String) -> void:
+	if int(e.get_meta(&"hurled", 0)) < Time.get_ticks_msec():
+		return
+	e.remove_meta(&"hurled")
+	Combo.note("HURL", e.global_position + Vector3.UP * (e.hp_bar_y + 0.4), Color(0.45, 1.0, 0.9), what)
 
 
 static func _mark(e: Enemy) -> void:

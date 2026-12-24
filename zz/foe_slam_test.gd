@@ -5,6 +5,7 @@ extends Node3D
 ##   godot --headless --path . res://zz/foe_slam_test.tscn
 const Slam := preload("res://core/enemy/enemy_slam.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
+const Combo := preload("res://core/skills/combo.gd")
 var fails := 0
 
 
@@ -47,9 +48,12 @@ func _run() -> void:
 	_check("pulled in together none is thrown at another", ring.all(func(e: Enemy) -> bool: return e._stagger_cd <= 0.0))
 	var hot := await _foe("res://core/enemy/wretch.gd", Vector3(20.0, 0.05, 6.0))
 	Slam.fires.append(Vector3(20.0, 0.0, 4.0))
+	hot.set_meta(&"hurled", Time.get_ticks_msec() + 60000)
+	var named := int(Combo.count.get("HURL", 0))
 	hot.shove(Vector3(0, 0, -11.0) * hot.mass)
 	await _frames(24)
 	_check("thrown across a cooking fire it takes light", Afflict.is_burning(hot), "z %.1f" % hot.global_position.z)
+	_check("and the throw is named, once", int(Combo.count.get("HURL", 0)) == named + 1 and not hot.has_meta(&"hurled"))
 	Slam.fires.clear()
 	for t: Array in [[2.0, "a drop of 2 m leaves it whole"], [6.5, "one of 6.5 m hurts it and leaves it reeling"], [12.0, "one of 12 m kills it"]]:
 		var top := float(t[0])
