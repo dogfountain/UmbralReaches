@@ -271,26 +271,26 @@ static func _field_gate(L: RefCounted) -> void:
 		k.box("lore_tstone", at + Vector3.UP * 1.05, Vector3(0.62, 2.4, 0.62), b, true, 0.86)
 		k.box("lore_tstone", at + Vector3.UP * 2.3, Vector3(0.8, 0.2, 0.8), b, false, 0.9)
 		k.box("lore_char", at + Vector3.UP * 1.4, Vector3(0.66, 0.45, 0.66), b, false, 0.55)
+		# a lit grave-lamp on the road side, off the wall's line (first: the wall's claim is the box round a slanting run, and took the lamp's ground)
+		var lat: Vector3 = L.spot_any("r34_wf_lamp_%d" % int(side), [4.6, 5.3, 6.0, 6.8].map(func(u: float) -> Vector2: return c + nrm * side * u - t * 1.7), 0.5, 0.3)
+		if lat != Vector3.INF:
+			var lc: Vector3 = L.lamp_post(lat, yaw, true)
+			L.light("r34_wf_lamp_light_%d" % int(side), lc + Vector3.UP * 0.1, Color(1.0, 0.62, 0.34), 0.9, 6.5)
 		# the boundary: out from the post, away from the way
 		var w0 := c + nrm * side * 3.8
 		var w1 := c + nrm * side * 12.0
 		var span := Rect2(minf(w0.x, w1.x), minf(w0.y, w1.y), absf(w1.x - w0.x), absf(w1.y - w0.y)).grow(0.5)
 		var wlen := 12.0
-		while wlen > 6.0 and not LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side)]):
+		while wlen > 6.0 and not LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side), "r34_wf_lamp_%d" % int(side)]):
 			wlen -= 1.5
 			w1 = c + nrm * side * wlen
 			span = Rect2(minf(w0.x, w1.x), minf(w0.y, w1.y), absf(w1.x - w0.x), absf(w1.y - w0.y)).grow(0.5)
-		if LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side)]):
+		if LK.clear_of(span, 0.5, ["r34_wf_post_%d" % int(side), "r34_wf_lamp_%d" % int(side)]):
 			L.site("r34_wf_wall_%d" % int(side), span, minf(L.g(w0.x, w0.y), L.g(w1.x, w1.y)))
 			L.drystone(L.gv(w0.x, w0.y), L.gv(w1.x, w1.y), 0.85, 0.45, "lore_tstone")
 		else:
 			print("REALM_LORE r34 skip field gate wall %d (%s) at %s" % [int(side), LK.blocker(span, 0.5), str(c)])
 			PlacementLog.skip("lore", "r34_wf_wall_%d" % int(side), Vector3(c.x, 0, c.y), "blocked by " + LK.blocker(span, 0.5))
-		# a lit grave-lamp on the road side, off the wall's line
-		var lat: Vector3 = L.spot_any("r34_wf_lamp_%d" % int(side), [4.6, 5.3, 6.0, 6.8].map(func(u: float) -> Vector2: return c + nrm * side * u - t * 1.7), 0.5, 0.3)
-		if lat != Vector3.INF:
-			var lc: Vector3 = L.lamp_post(lat, yaw, true)
-			L.light("r34_wf_lamp_light_%d" % int(side), lc + Vector3.UP * 0.1, Color(1.0, 0.62, 0.34), 0.9, 6.5)
 
 
 ## Worn kerb stones along necropolis_way across the paved apron: low, set a little off the way's edge,

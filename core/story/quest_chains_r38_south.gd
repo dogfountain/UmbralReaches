@@ -67,8 +67,8 @@ const QUESTS := {
 		"text": "Sedge's gran sits on the bridge facing south every night and will not say why. She cooked for the Lines before the war-band went in. Sedge is not allowed past the second stone and so cannot walk her; Sedge says she can. Walk her gran to the palisade gate, give her a lamp to leave there, and bring her back.",
 		"steps": [
 			{"kind": "escort", "at": Vector2(-309.0, 167.5), "label": "Gran Ide", "hp": 22.0,
-				"path": [Vector2(-300.0, 86.5), Vector2(-307.0, 104.5), Vector2(-313.0, 155.5), Vector2(-309.0, 167.5)],     # (siege_track's line: map audit)
-				"ambush": {1: {"kinds": ["wretch"], "n": 2}, 2: {"kinds": ["wretch", "husk"], "n": 2}},
+				"path": [Vector2(-297.0, 86.5), Vector2(-290.0, 86.8), Vector2(-289.6, 92.5), Vector2(-292.0, 95.6), Vector2(-304.0, 95.9), Vector2(-307.0, 104.5), Vector2(-313.0, 155.5), Vector2(-309.0, 167.5)],     # (siege_track's line, off the bridge at its town end: she walked through its parapet)
+				"ambush": {5: {"kinds": ["wretch"], "n": 2}, 6: {"kinds": ["wretch", "husk"], "n": 2}},
 				"rig": {"seed": 7312, "sex": "f", "age": "old", "garment": "dress", "shawl": true, "hood": true, "hair": "bun", "l": "lantern"},
 				"text": "Walk Gran Ide from the bridge down siege_track to the Lines' palisade gate; keep what rises off her"},
 			{"kind": "cond", "cond": "secret:lamps:sg_gate_w", "at": Vector2(-313.6, 170.5), "label": "The gate-post lantern", "past": "The gate-post lantern is already burning.", "text": "Kindle the lantern on the palisade gate's west post"},

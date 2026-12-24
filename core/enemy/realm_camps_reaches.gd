@@ -64,7 +64,7 @@ const CAMPS: Array[Dictionary] = [
 	# crater's east lip (cinder casters, a bulwark), tollmen on the east floor who ring when you come (the Eighth Ringer
 	# holds the bell); and a round on bell_link under the rift's west berm.
 	{"name": "the crater's east lip", "at": Vector3(537.0, 60.0, 110.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
-	{"name": "the crater's east floor", "at": Vector3(543.0, 60.0, 159.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
+	{"name": "the crater's east floor", "at": Vector3(543.0, 60.0, 156.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
 	{"name": "the round below bell_link", "at": Vector3(375.0, 60.0, -88.5), "kinds": ["husk", "gaunt", "wretch"], "probe": 0.0,
 		"patrol": [Vector2(375.0, -88.5), Vector2(381.0, -80.5), Vector2(373.0, -70.5), Vector2(367.0, -80.5)]},
 	# --- Lastlight (tier 2): the walled waystation is a safe place, and the road from Saltmarket to its gate is the

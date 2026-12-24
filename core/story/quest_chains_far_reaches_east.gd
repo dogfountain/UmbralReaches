@@ -54,8 +54,8 @@ const QUESTS := {
 		"steps": [
 			{"kind": "visit", "at": Vector2(444.0, 151.5), "r": 10.0, "label": "The Nave's north-shore fire", "text": "Go down nave_track to the fire on the Nave's north shore and sit down by the man who is waiting at it"},
 			{"kind": "escort", "at": Vector2(505.25, 68.25), "label": "Tobin", "hp": 24.0,
-				"path": [Vector2(444.0, 153.5), Vector2(447.0, 124.5), Vector2(441.5, 107.0), Vector2(436.5, 91.0), Vector2(445.0, 82.2), Vector2(458.05, 80.85), Vector2(465.25, 79.45), Vector2(491.25, 76.05), Vector2(505.25, 68.25)],
-				"ambush": {2: {"kinds": ["wretch"], "n": 2}, 3: {"kinds": ["wretch", "husk"], "n": 2}},
+				"path": [Vector2(444.0, 153.5), Vector2(447.2, 153.2), Vector2(447.6, 144.0), Vector2(451.6, 131.0), Vector2(450.6, 122.0), Vector2(441.5, 107.0), Vector2(436.5, 91.0), Vector2(445.0, 82.2), Vector2(458.05, 80.85), Vector2(465.25, 79.45), Vector2(491.25, 76.05), Vector2(505.25, 68.25)],
+				"ambush": {5: {"kinds": ["wretch"], "n": 2}, 6: {"kinds": ["wretch", "husk"], "n": 2}},      # (round the fire and the oak: he walked through both)
 				"rig": {"seed": 7915, "sex": "m", "age": "adult", "garment": "robe", "hood": true, "hair": "short", "beard": "short", "l": "lantern"},
 				"text": "Walk Tobin up nave_track to Lastlight's road gate and on to the shrine; keep off him what rises on the road"},
 			{"kind": "turnin", "who": "maudlin", "text": "Tell Sister Maudlin who is at her shrine"},

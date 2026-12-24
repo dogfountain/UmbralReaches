@@ -4,8 +4,6 @@ lamps/ledge_0
 lore/r34_field_1
 lore/r34_field_11
 lore/r34_field_12
-lore/r34_field_14
-lore/r34_field_13
 lore/r34_field_2
 lore/r34_field_3
 lore/r34_field_6
