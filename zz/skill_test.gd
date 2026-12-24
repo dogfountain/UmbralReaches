@@ -504,6 +504,23 @@ func _s_tether() -> void:
 	await _wait(0.8)
 	var d := Vector2(w.global_position.x - p.global_position.x, w.global_position.z - p.global_position.z).length()
 	ok(d < 4.5 and w.marks >= 1 and w.hp < 60.0, "the foe is dragged in (%.1f m), Marked and hurt" % d)
+	# used again as the foe lands, it throws it where he looks; used while the foe still flies in, as it lands
+	ok(book.slot_lit(1) and book.cooldown_left(1) > 3.0, "the chain still holds it: the slot is lit while it recovers")
+	var along := (w.global_position - p.global_position).dot(_fwd())
+	ok(book.press(1), "the second press answers")
+	await _wait(0.8)
+	var went := (w.global_position - p.global_position).dot(_fwd()) - along
+	ok(went > 2.5, "the foe is thrown on ahead of him (%.1f m)" % went)
+	ok(not book.slot_lit(1) and not book.press(1), "once: the hand is empty")
+	_clear_foes()
+	w = _foe(11.0, 0.0, 60.0, true)
+	await _aim_at(w)
+	_cast(&"tether")
+	await _wait(0.2)
+	ok(book.press(1), "pressed while it still flies in")
+	await _wait(1.4)
+	d = Vector2(w.global_position.x - p.global_position.x, w.global_position.z - p.global_position.z).length()
+	ok(d > 4.2, "it lands and goes on (%.1f m off)" % d)
 	_clear_foes()
 	p.set_view(0.94 + PI, 0.4)
 	await get_tree().physics_frame
