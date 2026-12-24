@@ -97,7 +97,7 @@ const QUESTS := {
 					{"key": "token", "at": Vector2(506.75, 77.75), "prop": "token", "name": "a pewter token", "text": "A Last Lamp token, pewter, thrown over the gate from outside and landed in the gutter. A night's bed, owed, never claimed. Somebody has been paying the inn by throwing it back."},
 					{"key": "shoe", "at": Vector2(510.25, 77.25), "prop": "shoe", "name": "a child's shoe", "text": "A child's shoe, on its side against the gate's foot. No child here is small enough to be its owner. The sole is worn through on the left, as by a long walk toward a closed door."},
 				]},
-			{"kind": "slay", "of": 6, "region": "lastlight,bellfall", "label": "Whatever knocks", "at": Vector2(510.0, -10.0),
+			{"kind": "slay", "of": 6, "region": "lastlight,bellfall", "label": "Whatever knocks", "at": Vector2(450.0, -31.5),
 				"text": "Put down what prowls round Lastlight's walls and up the Bellfall track ({n}/{of})"},
 			{"kind": "place", "text": "Decide the bar: lay your hand on it and say what the gate does"},
 			{"kind": "turnin", "who": "coyle", "text": "Tell Serjeant Coyle what you did at the gate"},
