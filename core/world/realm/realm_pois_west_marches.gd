@@ -450,7 +450,7 @@ static func chimney(d: Dictionary) -> Vector3:
 static func _smoke(host: Node3D, id: String, at: Vector3, b: Basis, d: Dictionary, s: float) -> void:
 	if int(d.get("glow", 0)) <= 0:
 		return
-	var em := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 12, "life": 5.0, "speed": Vector2(0.3, 0.6), "size": 0.9 * s, "gravity": 0.12, "radius": 0.12 * s, "additive": false, "spread": 12.0})
+	var em := Vfx.emitter(Color(0.52, 0.52, 0.57, 0.5), {"count": 12, "life": 5.0, "speed": Vector2(0.55, 0.9), "size": 0.9 * s, "gravity": 0.12, "damping": 0.05, "radius": 0.12 * s, "additive": false, "spread": 12.0})
 	if em == null:
 		return
 	em.name = "ChimneySmoke"

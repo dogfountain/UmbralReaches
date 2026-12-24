@@ -339,7 +339,7 @@ static func _make_presence(m: Node3D, rig: Dictionary) -> void:
 	fog.position = Vector3(0, -2.3, 0.3)
 	fog.material = _fog_mat
 	p.add_child(fog)
-	var smoke := Vfx.emitter(Color(0.02, 0.008, 0.05, 0.6), {"count": 26, "life": 2.6, "speed": Vector2(0.05, 0.35), "size": 0.85, "gravity": 0.3, "ring": 1.2, "additive": false, "turbulence": true})
+	var smoke := Vfx.emitter(Color(0.02, 0.008, 0.05, 0.6), {"count": 26, "life": 2.6, "speed": Vector2(0.05, 0.35), "size": 0.85, "gravity": 0.3, "ring": 1.2, "additive": false, "turbulence": true, "plain": true})
 	smoke.position = Vector3(0, -2.25, 0.25)
 	smoke.process_material = (smoke.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial   # its own: the wind steers it
 	p.add_child(smoke)

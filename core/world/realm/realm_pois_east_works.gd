@@ -251,7 +251,7 @@ static func _legacy(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionar
 
 
 static func _smoke(host: Node3D, at: Vector3) -> void:
-	var smoke := Vfx.emitter(Color(0.55, 0.55, 0.55), {"count": 10, "life": 5.0, "speed": Vector2(0.2, 0.5), "size": 1.4, "gravity": 0.15, "radius": 0.9, "additive": false, "damping": 0.2})
+	var smoke := Vfx.emitter(Color(0.55, 0.55, 0.55), {"count": 10, "life": 5.0, "speed": Vector2(0.45, 0.8), "size": 1.4, "gravity": 0.15, "radius": 0.9, "additive": false, "damping": 0.05})
 	host.add_child(smoke)
 	smoke.global_position = at
 	smoke.emitting = true

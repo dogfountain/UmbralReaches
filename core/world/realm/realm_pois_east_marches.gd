@@ -305,7 +305,7 @@ static func _tbl(name: String) -> Array:
 
 
 static func _smoke(host: Node3D, at: Vector3, col: Color, count := 8) -> void:
-	var smoke := Vfx.emitter(col, {"count": count, "life": 4.5, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.15, "radius": 0.6, "additive": false, "damping": 0.2})
+	var smoke := Vfx.emitter(col, {"count": count, "life": 4.5, "speed": Vector2(0.45, 0.8), "size": 0.9, "gravity": 0.15, "radius": 0.6, "additive": false, "damping": 0.05})
 	host.add_child(smoke)
 	smoke.global_position = at
 	smoke.emitting = true
