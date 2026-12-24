@@ -4,6 +4,7 @@ extends Area3D
 ## down). Teal so it survives the grade: grade.gdshader protects the 155-200 deg band, and violet
 ## is the player's colour, warm is safe light.
 
+const Blows := preload("res://core/world/reactive/blows.gd")
 const SPEED := 9.0
 const LIFE := 3.4
 const SAG := 1.2              ## m/s² of droop so long shots arc a little
@@ -84,6 +85,7 @@ func _physics_process(delta: float) -> void:
 			return
 		to = global_position + velocity * delta * 0.02
 	global_position = to
+	Blows.crossing(from, to, 0.45)
 	var w := 1.0 + sin(_age * 22.0) * 0.12
 	_body.scale = Vector3(w, 2.0 - w, w)
 

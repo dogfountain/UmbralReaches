@@ -8,6 +8,7 @@ extends RefCounted
 ## A ring of three, written in place: nothing allocates. Load by path (no class_name).
 
 const Foley := preload("res://core/vfx/foley.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")
 const N := 3
 const LIFE := 0.42              ## s the front runs
 const OVER := 9.0
@@ -28,6 +29,20 @@ static func add(p: Vector3, r: float, k := 1.0) -> void:
 	hard[i] = clampf(k, 0.0, 1.0)
 	age[i] = 0.0
 	count += 1
+
+
+## What flew into the water since ReactiveWorld last looked: x, z and how hard (0..1) of each, eight at most.
+static var drops := PackedVector3Array()
+
+
+## A bolt, a lance or a gob of spit went from `a` to `b` this tick: where it crossed a water's face on its way down, the water takes it.
+static func crossing(a: Vector3, b: Vector3, k: float) -> void:
+	if b.y >= a.y or drops.size() >= 8 or not RL.in_water(b.x, b.z):
+		return
+	var wy: float = RL.water_y_at(b.x, b.z)
+	if a.y >= wy and b.y < wy:
+		var at := a.lerp(b, (a.y - wy) / (a.y - b.y))
+		drops.append(Vector3(at.x, at.z, clampf(k, 0.0, 1.0)))
 
 
 const TREES := 3                ## trees one blow shakes leaves from
@@ -74,4 +89,5 @@ static func leaves(space: PhysicsDirectSpaceState3D, p: Vector3, r: float) -> vo
 
 
 static func reset() -> void:
+	drops.clear()
 	age.fill(OVER)
