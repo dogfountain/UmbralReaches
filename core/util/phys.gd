@@ -19,6 +19,11 @@ extends RefCounted
 ##   await Phys.secs(tree, s)      s seconds of real time (the time scale aside), then inside the window
 ##   Phys.drive(step, delta)       a dev tool's per-frame step (zz shots, probes) run in the window with the frame time
 
+## How long a system waits for the Realm's build at most: only so that a build that died does not leave it waiting for good. (24 Dec:
+## these waits gave up after two to four minutes. On a machine whose first start takes longer the foes' camps were set down before the
+## summit was dressed, so a siege camp's shelter turned round them, and the stored layouts were filed under a world no later start had.)
+const BUILD_WAIT_MS := 1800000
+
 static var _mt := -1
 
 

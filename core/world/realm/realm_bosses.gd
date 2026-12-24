@@ -223,7 +223,7 @@ static func _pad_dry(space: PhysicsDirectSpaceState3D, c: Vector2, post: Vector2
 static func _reseat_braziers_later(root: Node) -> void:
 	var tree := root.get_tree()
 	var t0 := Time.get_ticks_msec()
-	while is_instance_valid(root) and not root.has_meta("summit_dressed") and Time.get_ticks_msec() - t0 < 120000:
+	while is_instance_valid(root) and not root.has_meta("summit_dressed") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await tree.process_frame
 	if not is_instance_valid(root):
 		return

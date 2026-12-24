@@ -420,7 +420,7 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 	var tree := root.get_tree()
 	var t0 := Time.get_ticks_msec()
 	# after the terrain settle too (the ground yields to the floors as built, and the meres' beds with it)
-	while is_instance_valid(root) and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 240000:
+	while is_instance_valid(root) and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < Phys.BUILD_WAIT_MS:
 		await tree.process_frame
 	if not is_instance_valid(root):
 		return
