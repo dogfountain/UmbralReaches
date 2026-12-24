@@ -382,10 +382,13 @@ func _put(file: String, node: String, xf: Transform3D, mat: Material, label: Str
 	if solid:
 		# a cluster and a ray are many points: their own faces (one hull held only the main spire, and he walked through the rest)
 		var sh: Shape3D = null
-		if label.begins_with("shard_great") or label.begins_with("shard_ray"):
+		if label.begins_with("shard_great") or label.begins_with("shard_ray") or label == "shelf":      # (the shelf's crown of points too: only its table was solid)
 			var tri := ConcavePolygonShape3D.new()
 			tri.backface_collision = true
-			tri.set_faces(mesh.get_faces())
+			var fs := mesh.get_faces()
+			if sy != 1.0:
+				fs = Transform3D(Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3.ZERO) * fs
+			tri.set_faces(fs)
 			sh = tri
 			if label.begins_with("shard_ray"):                    # it lies far outside the glass: ground of its own
 				var over := (xf * bb).abs()

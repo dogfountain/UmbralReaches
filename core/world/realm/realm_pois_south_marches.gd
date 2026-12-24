@@ -617,13 +617,18 @@ static func _stub(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 	var nm := "Stub_%d_%d" % [int(c.x), int(c.y)]
 	# the fallen blocks at its foot are modelled on a level floor: where the land falls away under them each heap is laid on its own ground
 	var level := true
+	var heaps: Array = []                       # those that lie clear of the ways: one lay across the track to the Rooted Holds, 1.3 m high
 	for hp: Array in STUB_HEAPS:
 		var h: Vector3 = xf * (hp[1] as Vector3)
+		if RealmLayout.path_dist(Vector2(h.x, h.z)) < float(hp[2]) + 0.8:
+			level = false
+			continue
+		heaps.append(hp)
 		var gs := _span(space, Vector2(h.x, h.z), 2.0)
 		level = level and gs.x > by - 0.3 and gs.y < by + 0.6
 	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "BreachStub" if level else "BreachStubBare", xf, WALL_VIS, true, nm))   # (its broken top over the boxes)
 	if not level:
-		for hp: Array in STUB_HEAPS:
+		for hp: Array in heaps:
 			var h: Vector3 = xf * (hp[1] as Vector3)
 			var lx := _lay(space, Vector2(h.x, h.z), yaw, float(hp[2]))
 			lx.basis = lx.basis * Basis.from_scale(sc)
