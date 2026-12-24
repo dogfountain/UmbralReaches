@@ -115,7 +115,7 @@ const QUESTS := {
 		"offer": true, "avail": "met:isolde,qd:ll_gate",
 		"text": "The salt carters brought the lamp-oil, and the carters have stopped. Isolde has been burning the inn's tallow and the shrine's candles, and those are nearly done. The pilgrims who drowned in the unfinished cathedral to the south carried candles up the road and never burned them. They hold them still. She wants the tallow, and a taper lit at the Nave's own fire carried up to the tower without a run, and then the tower's three wicks lit in the order the road comes: the west wick for the road, the south for the Nave, the east last.",
 		"steps": [
-			{"kind": "collect", "of": 4, "chance": 0.8, "region": "nave", "label": "Pilgrims' tallow", "at": Vector2(519.0, 168.0),
+			{"kind": "collect", "of": 4, "chance": 0.8, "region": "nave", "label": "Pilgrims' tallow", "at": Vector2(523.5, 174.0),
 				"text": "Take the pilgrims' tallow off the drowned of the Nave ({n}/{of})"},
 			{"kind": "find", "text": "Light a taper at the fire on the Nave's north shore"},
 			{"kind": "lantern_walk", "from": "ll_nave_flame", "to": Vector2(506.65, 70.25), "r": 6.0, "label": "The lamp tower",

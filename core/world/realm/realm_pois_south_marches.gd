@@ -655,6 +655,11 @@ static func _breach(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array,
 				c = q
 		if best < 4.4:
 			return
+	else:
+		# and where none does it lies to one side: in the middle it left two gaps of 2 m, too narrow for a horse or a foe's path (Old
+		# Rook's round went 87 m about for 24)
+		s = 0.8
+		c = _at(line, u + (2.6 if int(absf(u)) % 2 == 0 else -2.6))
 	var xf := _lay(space, c, yaw, 3.4 * s)
 	PropSolids.trimesh(Kit.put(wh, Kit.WALL, "Rubble", Transform3D(xf.basis * Basis.from_scale(Vector3.ONE * s), xf.origin), WALL_VIS, false, "Rubble_%d_%d" % [side, int(_at(line, u).y)]))
 

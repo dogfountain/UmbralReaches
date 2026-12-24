@@ -722,12 +722,12 @@ func _s_variants() -> void:
 	_setp({"lance": 0, "tether": 0, "well": 0, "familiar": 0, "peal": 0}, {"loadout": ["lance", "tether", "well", "familiar"]})
 	# --- Ember Lance: Scatter, Brand
 	Travel.relics["slag"] = &"scatter"
-	var a := _foe(10.0, 0.0)
-	var l := _foe(10.0, -2.6)
-	var r := _foe(10.0, 2.6)
+	var a := _foe(16.0, 0.0)                      # (16 m off the fan is 3.9 m wide: no burst reaches the next foe)
+	var l := _foe(16.0, -3.9)
+	var r := _foe(16.0, 3.9)
 	await _aim_at(a)
 	_cast(&"lance", 1.0)
-	await _wait(0.8)
+	await _wait(1.1)
 	ok(a.hp < 60.0 and l.hp < 60.0 and r.hp < 60.0, "Scatter: three lances in a fan (%.1f / %.1f / %.1f)" % [l.hp, a.hp, r.hp])
 	ok(60.0 - l.hp < SkillLance.DMG_FULL * 0.75, "Scatter: each at half strength (a side lance: %.1f)" % (60.0 - l.hp))
 	_clear_foes()
@@ -778,10 +778,10 @@ func _s_variants() -> void:
 	Travel.relics["seed"] = &"wander"
 	a = _foe(10.0, 0.0)
 	await _aim_at(a)
-	a.global_position += _fwd() * 5.0               # the foe stands off where the well opens
 	_cast(&"well")
 	await _wait(0.2)
 	wl = book.slots[_slot(&"well")].get("last")
+	a.global_position += _fwd() * 5.0               # (it opens on the foe he is locked on: the foe gets out of it)
 	var w0 := wl.global_position if wl else Vector3.ZERO
 	await _wait(1.0)
 	ok(wl != null and wl.global_position.distance_to(w0) > 1.0, "Wander: the well drifts after the foe (%.1f m)" % (wl.global_position.distance_to(w0) if wl else 0.0))
