@@ -171,7 +171,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	State.elite({"id": "barrow_warden", "kind": "ossuant", "title": "The Barrow-Warden", "at": Vector3(x0 - 6.0, g + 0.3, z),
 		"when": func() -> bool: return State.has("solved", "bells")})
 	State.register({"id": "barrow", "name": "The Upturned Barrow", "at": Vector3(x0, g, z), "r": 7.0, "node": node, "sync": sync,
-		"route": {"from": Vector3(117.0, 0.0, -79.5), "pts": _v3([Vector2(123.0, -79.5), Vector2(131.0, -82.5), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
+		"route": {"from": Vector3(117.0, 0.0, -81.3), "pts": _v3([Vector2(123.0, -81.3), Vector2(131.0, -82.5), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
 		"goal": Vector3(x1 + 0.4, g, z), "door": door_body})
 
 
