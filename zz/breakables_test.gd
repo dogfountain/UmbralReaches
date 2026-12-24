@@ -52,6 +52,23 @@ func _run() -> void:
 	_check("and come to lie on the ground", up.all(func(r: Array) -> bool: return absf((r[0] as Node3D).global_position.y) < 0.4), str(up.map(func(r: Array) -> float: return snappedf((r[0] as Node3D).global_position.y, 0.01))))
 	Breakables.strike(self, Vector3(4.2, 0.5, 0.0), 1.2, 7.0)
 	await get_tree().physics_frame
+	# beside a prop whose mesh is all faces (a market stall's), each a hit of its own
+	var stall := StaticBody3D.new()
+	stall.collision_layer = Layers.SOLID
+	var ball := SphereMesh.new()
+	ball.radius = 0.7
+	ball.height = 1.4
+	var cs := CollisionShape3D.new()
+	cs.shape = ball.create_trimesh_shape()
+	stall.add_child(cs)
+	add_child(stall)
+	stall.global_position = Vector3(5.2 + 0.9, 0.7, 1.4)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Breakables.strike(self, Vector3(5.2 + 0.9, 0.6, 1.4), 1.3, 7.0)
+	for i in 6:
+		await get_tree().physics_frame
+	_check("one beside a stall breaks too", body.get_child(2 * per).has_meta("broken"))
 	print("breakables_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(fails)
 
