@@ -8,8 +8,8 @@ extends Node
 ##     and the hero window spots may cast, plus the one fire below), and a light a builder already put through the
 ##     table is left as tuned. A light with no `base` keeps its authored energy: governing never re-brightens.
 ##   2 BUDGET: of the local lights (lamps, window shafts, fills, glimmers, braziers, the Realm's own), only the nearest
-##     BUDGET[detail] stay lit. The rest fade out through their own distance fade (its start eased in over ~0.4 s, so
-##     nothing pops) and, once fully faded, the renderer skips them. Braziers count as nearer than they are (they are
+##     BUDGET[detail] stay lit. The rest fade out through their own distance fade (over CUT_S, so nothing pops; 24 Dec) and,
+##     once fully faded, the renderer skips them. Braziers count as nearer than they are (they are
 ##     the gameplay lights). Four lights on every window of a village (a Cursor pass, 9 Nov) can't happen again.
 ##   3 FIRE SHADOW: on high shadows (any detail), the nearest fire (a lit brazier, a camp, outpost or hearth fire)
 ##     within FIRE_SHADOW_R casts a shadow
@@ -41,7 +41,10 @@ const BUDGET := [14, 24, 36]                ## local lights kept lit, by Setting
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
 	&"glimmer": 1.2, &"river": 1.3}          ## distance multipliers: lower = kept first
-const EASE := 60.0                          ## m/s the fade start of a light being cut (or restored) moves
+const CUT_S := 0.6                          ## s a light the budget cuts (or gives back) takes to fade (24 Dec: its fade start moved at
+                                            ## 60 m/s through an 8 m fade, so a window or a candle went out in 0.13 s: a pop)
+const KEEP := 0.9                           ## a kept light's score, a casting fire's distance: a light must be this much nearer to take
+                                            ## its place (24 Dec: two at the line swapped with every step the camera took)
 const TICK := 0.2                           ## s between budget passes
 const SLICES := 6                           ## frames a pass is spread over (~500 lights in one frame was a 0.4-0.6 ms spike)
 const FIRE_SHADOW_R := 14.0                 ## m: the nearest lit brazier this close casts
@@ -52,6 +55,7 @@ var _own := {}                              ## light -> its own fade start (what
 var _prio := {}                             ## light -> PRIORITY multiplier
 var _cut := {}                              ## light -> true while the budget cuts it
 var _moving := {}                           ## light -> true while its fade start is easing (only these are touched a frame)
+var _phase := {}                            ## light -> 0 lit .. 1 cut, where its fade stands (absent: lit)
 var _best: Light3D = null                   ## the nearest lit brazier in reach (the budget pass finds it)
 var _t := 0.0
 var _sweep := -1                            ## the next light the pass under way looks at (-1: none)
@@ -264,6 +268,7 @@ func _budget(at: Vector3) -> void:
 			_prio.erase(lv)
 			_cut.erase(lv)
 			_moving.erase(lv)
+			_phase.erase(lv)
 			continue
 		var l := lv as Light3D
 		i += 1
@@ -271,7 +276,7 @@ func _budget(at: Vector3) -> void:
 		if d > float(_own[l]) + l.distance_fade_length + 2.0 or l.light_energy < 0.01 or not l.is_visible_in_tree():
 			_set_cut(l, false, d)                    # out of its own reach, dark or hidden: nothing to decide, no slot taken
 			continue
-		_cand.append([d * float(_prio[l]), l, d])
+		_cand.append([d * float(_prio[l]) * (1.0 if bool(_cut.get(l, false)) else KEEP), l, d])
 	_sweep = i
 	if i < _lights.size():
 		return
@@ -295,8 +300,9 @@ func _budget(at: Vector3) -> void:
 		var c := k >= keep
 		_set_cut(l, c, float(cand[k][2]))
 		cut += 1 if c else 0
-		if fire_on and not c and float(cand[k][2]) < bd and _is_fire(l):
-			bd = float(cand[k][2])
+		var fd := float(cand[k][2]) * (KEEP if l == _fire else 1.0)
+		if fire_on and not c and float(cand[k][2]) < FIRE_SHADOW_R and fd < bd and _is_fire(l):
+			bd = fd
 			_best = l
 	_stats.y = cand.size()
 	_stats.z = cut
@@ -327,9 +333,10 @@ func _set_cut(l: Light3D, c: bool, d: float) -> void:
 		_moving[l] = true                        # cut, and the camera has come nearer: its fade start goes in again
 
 
-## Move each easing light's fade start toward its target: its own (kept) or inside the camera (cut), EASE m/s.
-## A cut light is wholly faded once its fade start is a fade's length and a metre short of the camera; it goes CUT_SLACK
-## further in and leaves the set, and the budget pass (every TICK) puts it back once the camera has closed half of that.
+## Fade each light the budget has cut (or given back) over CUT_S. The engine fades a light by its distance from the camera, so its
+## fade start is set from where the camera is now: `p` of the way through the light's own fade, however fast he rides at it. A cut
+## light that is wholly faded goes CUT_SLACK further in and leaves the set, and the budget pass (every TICK) puts it back once the
+## camera has closed half of that.
 ## It followed the camera's distance every frame (~60-150 cut lights in a town, each a renderer call a frame on the move).
 const CUT_SLACK := 10.0                     ## (half of it is ~0.35 s of a gallop: the pass comes round every ~0.2-0.3 s)
 
@@ -338,18 +345,23 @@ func _ease(at: Vector3, dt: float) -> void:
 	for key: Variant in _moving.keys():
 		if not is_instance_valid(key):
 			_moving.erase(key)                       # (a freed light: never assigned to a typed Light3D)
+			_phase.erase(key)
 			continue
 		var l := key as Light3D
 		var own := float(_own[l])
 		var c := bool(_cut.get(l, false))
-		var want := own
-		if c:
-			want = maxf(0.0, at.distance_to(l.global_position) - l.distance_fade_length - 1.0 - CUT_SLACK)
-		var cur := l.distance_fade_begin
-		if absf(cur - want) > 0.01 and (not c or cur > want):
-			l.distance_fade_begin = move_toward(cur, want, EASE * dt)
-		else:
-			_moving.erase(l)                         # back at its own, or cut with room to spare: done
+		var p := move_toward(float(_phase.get(l, 0.0)), 1.0 if c else 0.0, dt / CUT_S)
+		if p <= 0.0:
+			l.distance_fade_begin = own
+			_phase.erase(l)
+			_moving.erase(l)                         # its own light again
+			continue
+		_phase[l] = p
+		var past := (l.distance_fade_length + 1.0) * p
+		if p >= 1.0:
+			past += CUT_SLACK
+			_moving.erase(l)                         # cut with room to spare: done
+		l.distance_fade_begin = clampf(at.distance_to(l.global_position) - past, 0.0, own)
 
 
 ## The nearest lit brazier on high settings casts; the last one's shadow eases out.
@@ -496,7 +508,9 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 	elif src is SpotLight3D:
 		r = (src as SpotLight3D).spot_range
 	var m := LightPolicy.illum(&"bounce")
-	l.omni_range = maxf(r * m.y, 9.0)
+	# (24 Dec) a room's bounce stays about the size of the room: shadowless, 9 m and more of it lay on the road outside, through the walls
+	var room := Interiors.span(src.global_position)
+	l.omni_range = maxf(r * m.y, 9.0) if room <= 0.0 else clampf(room * 1.5, 4.0, 9.0)
 	_bpos[i] = src.global_position
 	l.global_position = _bounce_at(src.global_position)
 	l.visible = true
