@@ -381,7 +381,7 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(-309.0, 205.5), "note": "the fallen Hierarch: the skull, the Speaking Crown's room"},
 		{"kind": "poi", "at": Vector2(-335.0, 251.5), "note": "the statue's hand, palm up"},
 		{"kind": "poi", "at": Vector2(-275.0, 185.5), "note": "the siege tower"},
-		{"kind": "poi", "at": Vector2(-297.0, 151.0), "note": "the trebuchet line behind the palisade"},
+		{"kind": "poi", "at": Vector2(-294.0, 151.0), "note": "the trebuchet line behind the palisade"},
 		{"kind": "camp", "at": Vector2(-343.0, 225.5), "note": "the west strip between the river and the skull"},
 		{"kind": "camp", "at": Vector2(-360.0, 310.5), "note": "the south rings"}],
 	"stillwater": [
@@ -483,7 +483,7 @@ const BASE_PATHS := [
 	{"id": "west_way", "w": 1.8, "pts": [Vector2(-4.0, 30.0), Vector2(-34.0, 23.5), Vector2(-45.0, 7.5), Vector2(-74.0, -24.5), Vector2(-75.3, -28.8), Vector2(-77.7, -28.0)]},     # (clear of the Harrow cottage at (-19, 13))
 	{"id": "east_way", "w": 1.8, "pts": [Vector2(26.0, 22.0), Vector2(63.0, -1.5), Vector2(87.0, -34.5), Vector2(108.0, -67.5), Vector2(117.0, -79.5)]},
 	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(117.0, -79.5), Vector2(93.0, -100.5), Vector2(81.0, -105.75)]},   # ends at the fen's fire (the Threshold), by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door was here until it moved)
-	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-330.0, 84.5), Vector2(-303.0, 86.5), Vector2(-278.0, 86.5), Vector2(-248.0, 87.5), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(321.0, 106.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(440.0, 85.4), Vector2(444.5, 82.4), Vector2(449.25, 81.0), Vector2(457.0, 80.5), Vector2(466.0, 78.2), Vector2(477.25, 77.25), Vector2(515.25, 74.0), Vector2(549.0, 76.5)]},     # (through the middle of Lastlight's two gates: the town moved rigidly, the road was stretched into its wall)
+	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-330.0, 84.5), Vector2(-303.0, 86.5), Vector2(-278.0, 86.5), Vector2(-248.0, 87.5), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(2.6, 47.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(321.0, 106.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(440.0, 85.4), Vector2(444.5, 82.4), Vector2(449.25, 81.0), Vector2(457.0, 80.5), Vector2(466.0, 78.2), Vector2(477.25, 77.25), Vector2(515.25, 74.0), Vector2(549.0, 76.5)]},     # (through the middle of Lastlight's two gates: the town moved rigidly, the road was stretched into its wall)
 	{"id": "chapel_lane", "w": 1.4, "pts": [Vector2(-90.0, 70.5), Vector2(-102.0, 61.5)]},
 	{"id": "rift_rim", "w": 2.0, "pts": [Vector2(0, 22) + Endgame.O2, Vector2(0, 4) + Endgame.O2, Vector2(0, -3) + Endgame.O2]},   # Lastlight's north postern to where the approach flight begins
 	{"id": "north_lane", "w": 1.6, "pts": [Vector2(0.0, 22.0), Vector2(0.0, 4.0), Vector2(-1.5, -16.5)]},   # Hearthward's north edge to the meadow fire (rift_rim's old first leg)
@@ -499,7 +499,7 @@ const BASE_PATHS := [
 	{"id": "mere_causeway", "w": 1.6, "pts": [Vector2(138.0, 81.0), Vector2(144.0, 109.5), Vector2(150.0, 139.5), Vector2(156.0, 163.5)]},
 	{"id": "south_track", "w": 1.4, "pts": [Vector2(-168.0, 166.5), Vector2(-120.0, 181.5), Vector2(-77.0, 193.0), Vector2(-37.0, 187.0), Vector2(3.0, 193.0), Vector2(114.0, 175.5), Vector2(156.0, 163.5)]},
 	# the Marches (docs/r37_expansion.md)
-	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-294.0, 86.5), Vector2(-293.5, 75.5), Vector2(-292.6, 65.0), Vector2(-290.0, 56.5), Vector2(-282.0, -16.5), Vector2(-282.0, -76.5), Vector2(-294.0, -130.5), Vector2(-300.0, -139.5)]},
+	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-290.6, 86.5), Vector2(-292.0, 75.5), Vector2(-292.6, 65.0), Vector2(-290.0, 56.5), Vector2(-282.0, -16.5), Vector2(-282.0, -76.5), Vector2(-294.0, -130.5), Vector2(-300.0, -139.5)]},
 	# (map audit, 18 Nov: it left the road on the Sorrow's west bank and waded 1.1-1.3 m down the river's bend for 15 m;
 	# it leaves Weirford's bridge on the east bank now)
 	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-300.0, 86.5), Vector2(-307.0, 104.5), Vector2(-306.67, 135.17), Vector2(-307.5, 146.0), Vector2(-303.5, 152.5), Vector2(-294.0, 154.5), Vector2(-284.0, 157.5), Vector2(-276.0, 162.5), Vector2(-273.5, 169.5), Vector2(-277.3, 176.0), Vector2(-280.3, 180.5), Vector2(-281.7, 185.0), Vector2(-281.4, 190.0), Vector2(-278.6, 197.0), Vector2(-275.2, 204.0), Vector2(-277.0, 210.0), Vector2(-285.5, 216.56), Vector2(-280.0, 232.5), Vector2(-282.0, 247.5)]},     # (round the palisade's east end and under the siege tower's drawbridge to the skull's mouth: it ran through the palisade, a trebuchet and the skull)

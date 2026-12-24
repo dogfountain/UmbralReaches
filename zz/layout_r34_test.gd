@@ -218,8 +218,13 @@ func _roads_clear() -> void:
 				q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, top + 0.3 + shape.height * 0.5, p.y))
 				for h: Dictionary in space.intersect_shape(q, 4):
 					var body := h.collider as Node
-					if body != null and not String(body.name).begins_with("Terrain") and not hit_by.has(body.get_path()):
-						hit_by[body.get_path()] = "%s at (%.1f, %.1f)" % [path.id, p.x, p.y]
+					if body == null or String(body.name).begins_with("Terrain") or hit_by.has(body.get_path()):
+						continue
+					var bp := String(body.get_path())
+					# (people walk the ways; the rocks and Lastlight's East Gate close the road where the world ends)
+					if bp.contains("/Villager_") or bp.contains("/Wayfarers/") or bp.contains("/EdgeRocks/") or (path.id == "road" and p.x > 512.0 and bp.contains("/Town_lastlight/")):
+						continue
+					hit_by[body.get_path()] = "%s at (%.1f, %.1f)" % [path.id, p.x, p.y]
 	var listed := 0
 	for body: Variant in hit_by:
 		print("LAYOUT34 road blocked: %s by %s" % [hit_by[body], body])
@@ -490,6 +495,8 @@ func _void() -> void:
 				things.append(n as Node3D)
 	for n: Node3D in things:
 		var p := n.global_position
+		if n.name.begins_with("QuestMark") or n.name == &"Poi_r37s_well":
+			continue                    # a mark over a giver's head; the Well's middle, at its rim's height over the shaft
 		if RealmLayout.in_ossuary(p) or p.y < -4.0:
 			continue                    # underground (the crypt) or down in the rift: not on the surface
 		if not RealmLayout.BOUNDS.has_point(Vector2(p.x, p.z)):

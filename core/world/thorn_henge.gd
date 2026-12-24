@@ -143,6 +143,8 @@ func _build(root: Node) -> void:
 		# by the flight's end cap and falls a few tenths short of the floor on a 3 m grid, so the join is built, not left to the ground)
 		var ap_len := 6.0
 		k.box("stone", head - dir3 * (ap_len * 0.5) + Vector3.DOWN * 1.0, Vector3(4.6, 2.0, ap_len), lb, true, 0.9)
+		# and one at the foot: the flight's cut runs a metre past it, so the first riser stood half a metre over the turf right in front
+		k.box("stone", foot + dir3 * 1.1 + Vector3.DOWN * 0.58, Vector3(4.7, 1.2, 2.2), lb, true, 0.9)
 	k.box("stone", (land_a + land_b) * 0.5 + Vector3.DOWN * ((land_c.y - flight_min + 0.6) * 0.5), Vector3(3.9, land_c.y - flight_min + 0.6, mid_land + 0.04), lb, true, 0.92)
 	for s: float in [-1.0, 1.0]:                                     # low cheek walls with copings
 		for seg: Array in [[foot, land_a], [land_b, head]]:

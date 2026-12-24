@@ -137,7 +137,7 @@ const PLACES := [
 	["sh_foundry_pit", Vector2(196.0, -151.5)], ["sh_orchard_graft", Vector2(-141.5, 143.5)], ["sh_field_roll", Vector2(-31.0, 171.0)], ["sh_mere_lamp", Vector2(151.5, 136.5)],
 	["sh_downs_fold", Vector2(-17.0, 259.0)], ["sh_weir_wheel", Vector2(-294.0, 76.0)], ["sh_plinth_feet", Vector2(-298.0, -152.5)], ["sh_siege_trench", Vector2(-304.0, 207.5)],
 	["sh_anchor_cell", Vector2(310.0, -188.5)], ["sh_stillwater_lamp", Vector2(370.0, -3.5)], ["sh_fallow_tithe", Vector2(-249.0, 405.5)], ["sh_arches_keeper", Vector2(60.0, 361.5)],
-	["sh_greyfell_order", Vector2(-444.0, -118.5)], ["sh_lantern_cap", Vector2(-491.0, -24.5)], ["sh_kings_lamp", Vector2(-515.5, 230.2)], ["sh_reedmere_stone", Vector2(-508.0, 519.5)],
+	["sh_greyfell_order", Vector2(-444.0, -118.5)], ["sh_lantern_cap", Vector2(-491.0, -24.5)], ["sh_kings_lamp", Vector2(-515.5, 230.2)], ["sh_reedmere_stone", Vector2(-502.0, 512.6)],
 	["sh_saltpans_barrel", Vector2(318.0, 259.5)],
 ]
 

@@ -42,7 +42,7 @@ const NODES := {
 	# the Harrows' (south of the green, by the west way)
 	"harrow": Vector2(-13.6, 16.6),
 	# the ash-wife's cart
-	"cart": Vector2(-8.6, 29.6), "cart_n": Vector2(-9.7, 32.3), "cart_s": Vector2(-9.9, 27.6),
+	"cart": Vector2(-8.9, 31.6), "cart_n": Vector2(-9.7, 33.2), "cart_s": Vector2(-9.9, 27.6),
 	"well_e": Vector2(-7.4, 48.2),
 }
 
