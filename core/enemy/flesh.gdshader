@@ -4,6 +4,7 @@ render_mode diffuse_burley, specular_schlick_ggx, depth_draw_opaque;
 #define CL_CAVITY 0.15
 #define CL_LIFT 1.15
 #include "res://core/vfx/char_look.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather on them (cover_character)
 // Enemy skin for CreatureMesh bodies. Pale corpse-flesh with dark veins that flow along limbs,
 // wet sheen in the folds, bone that reads as bone, glowing eyes/glands, a violet rim so bodies
 // separate from the blue night, and three per-instance channels driven by Enemy.gd:
@@ -93,4 +94,16 @@ void fragment() {
 		+ cl_accent(NORMAL, VIEW, vec3(2.2, 0.72, 0.18), 1.0) * glint * 0.6   // a tell: the silhouette burns ember while its red fills
 		+ vec3(1.4, 1.25, 1.6) * hit_flash * (0.35 + 0.65 * pow(1.0 - ndv, 1.5))
 		+ burn_col * edge * 3.0;
+	// ---- the weather's cover on them, as on the folk (24 Dec: a foe stood dry in the rain and bare in the snow). Not on the light it gives:
+	// the eyes, a tell and a hit read the same in any weather ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_al = ALBEDO;
+		float cv_ro = ROUGHNESS;
+		vec3 cv_em = vec3(0.0);
+		cover_character(cover_at(cv_w), cv_w, cv_nw, mix(0.35, 0.9, smoothstep(0.55, 0.9, cv_ro)) * (1.0 - METALLIC), cv_al, cv_ro, cv_em);
+		ALBEDO = cv_al;
+		ROUGHNESS = cv_ro;
+	}
 }
