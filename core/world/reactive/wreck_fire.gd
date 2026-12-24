@@ -32,6 +32,7 @@ var _cards: Array[MeshInstance3D] = []
 var _size: Array[float] = []
 var _light: OmniLight3D
 var _voice: AudioStreamPlayer3D
+var _embers: GPUParticles3D
 var _at := Vector3.INF
 
 
@@ -101,6 +102,11 @@ func _make(i: int) -> void:
 	_voice.bus = &"SFX"
 	Brazier.fire_voice(_voice)
 	add_child(_voice)
+	_embers = Vfx.emitter(Color(2.2, 0.85, 0.28), {"count": 16, "life": 1.4, "speed": Vector2(0.4, 1.3), "size": 0.03, "gravity": 0.8, "radius": 0.35,
+		"dir": Vector3.UP, "spread": 24.0, "turbulence": true})
+	_embers.emitting = false
+	_embers.visibility_range_end = 45.0
+	add_child(_embers)
 	visible = false
 	set_process(false)
 	set_physics_process(false)
@@ -117,6 +123,8 @@ func _start(p: Vector3) -> void:
 	_fires().append(p)                         # (a body thrown across it takes light between two ticks)
 	_pose()
 	visible = true
+	_embers.restart()
+	_embers.emitting = true
 	_voice.play(randf() * maxf(LOOP.get_length() - 0.1, 0.0))
 	set_process(true)
 	set_physics_process(true)
@@ -145,9 +153,12 @@ func _process(dt: float) -> void:
 		visible = false
 		_light.light_energy = 0.0
 		_voice.stop()
+		_embers.emitting = false
 		set_process(false)
 		set_physics_process(false)
 		return
+	if _t > _life - DOWN and _embers.emitting:
+		_embers.emitting = false
 	_pose()
 
 
