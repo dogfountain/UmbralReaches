@@ -1,6 +1,7 @@
 extends Node3D
 ## Thrown bodies (core/enemy/enemy_slam.gd): hard into a wall a foe bounces off and reels, softly it does not, into another foe it
-## carries the blow on, and a ring that throws them all at once throws none at another. World-free.
+## carries the blow on, and a ring that throws them all at once throws none at another. Off a height it is hurt by the drop, more the
+## longer it is, and in the rift's lava it is gone, what it carried left at the edge. World-free.
 ##   godot --headless --path . res://zz/foe_slam_test.tscn
 const Slam := preload("res://core/enemy/enemy_slam.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
@@ -50,6 +51,26 @@ func _run() -> void:
 	await _frames(24)
 	_check("thrown across a cooking fire it takes light", Afflict.is_burning(hot), "z %.1f" % hot.global_position.z)
 	Slam.fires.clear()
+	for t: Array in [[2.0, "a drop of 2 m leaves it whole"], [6.5, "one of 6.5 m hurts it and leaves it reeling"], [12.0, "one of 12 m kills it"]]:
+		var top := float(t[0])
+		var z := 14.0 + top * 2.0
+		_box(Vector3(5, top, 5), Vector3(-20.0, top * 0.5, z))
+		var f := await _foe("res://core/enemy/wretch.gd", Vector3(-18.2, top + 0.05, z))
+		f.shove(Vector3(11.0, 0, 0) * f.mass)
+		await _frames(110)
+		var hp := f.hp if is_instance_valid(f) else 0.0
+		var hurt := hp < 6.0
+		_check(String(t[1]), [not hurt, hurt and hp > 0.0, hp <= 0.0][[2.0, 6.5, 12.0].find(top)], "%.1f of 6" % hp)
+		if is_instance_valid(f):
+			f.queue_free()
+	var edge := RealmLayout.LAVA_Y + 4.0
+	_box(Vector3(5, 1, 5), Vector3(300.0, edge - 0.5, 300.0))
+	var l := await _foe("res://core/enemy/wretch.gd", Vector3(301.8, edge + 0.05, 300.0))
+	l.home = Vector3(300.0, edge, 300.0)
+	l.shove(Vector3(11.0, 0, 0) * l.mass)
+	await _frames(50)
+	_check("thrown into the lava it is gone", not is_instance_valid(l) or not l.is_alive())
+	_check("and what it carried lies at the edge", is_instance_valid(l) and absf((l.get_meta(&"loot_at", Vector3.ZERO) as Vector3).y - edge) < 0.3, str(l.get_meta(&"loot_at", null)) if is_instance_valid(l) else "")
 	print("foe_slam_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(fails)
 

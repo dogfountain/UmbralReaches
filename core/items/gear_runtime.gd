@@ -111,7 +111,7 @@ func _on_killed(e: Node) -> void:
 	var src := source_of(e)
 	if src == "boss":
 		return                                     # the arena's boss_slain drops its piece
-	var at := (e as Node3D).global_position
+	var at: Vector3 = e.get_meta(&"loot_at", (e as Node3D).global_position)       # (thrown into the lava: at the edge it went over)
 	if src == "rare":
 		drop_rare(String(e.get_meta(&"rare_id")), at, {"name": String(e.get_meta(&"rare_name", ""))})
 		return
