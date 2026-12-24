@@ -20,7 +20,8 @@ global uniform float air_blast_k;
 float cloth_air(vec3 wp) {
 	vec2 uv = (wp.xz - cover_rect.xy) * cover_rect.zw;
 	float gy = (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) ? cover_ground_y(uv) : -1000.0;
-	float k = gy > -9.5 ? smoothstep(gy - 4.0, gy - 2.0, wp.y) : 1.0;
+	// (69.5 and over: no land is laid yet, the blank map reads as 70 m, and every cloth in the world would hang as if buried)
+	float k = gy > -9.5 && gy < 69.5 ? smoothstep(gy - 4.0, gy - 2.0, wp.y) : 1.0;
 	return cover_sheltered(wp, -1000.0) ? 0.0 : k;
 }
 
@@ -58,7 +59,7 @@ vec3 cloth_free(vec3 wp, vec3 lp, mat4 xf, float a, inout vec3 n) {
 		off = (t * (push * 0.6 + 0.1 * s * roll) + o * (max(into, 0.0) * push * 0.8 + (0.015 + 0.3 * s * s + 0.06 * s) * (0.5 + 0.5 * roll) + sh * 0.4 + 0.4 * abs(sh))) * f;
 		off.y += dot(off, off) * 0.45;
 	} else if (how < 2.5) {
-		off = vec3(0.0, f * 0.26 * (s * s * gust * 0.7 + 0.35 * s * (0.5 + 0.5 * roll) + 0.12 * s * s * (0.5 + 0.5 * shiver)), 0.0);
+		off = vec3(0.0, f * 0.15 * (s * s * gust * 0.7 + 0.35 * s * (0.5 + 0.5 * roll) + 0.12 * s * s * (0.5 + 0.5 * shiver)), 0.0);
 	} else {
 		// (lp.x metres out from the pole: the node carries no scale)
 		vec3 x = normalize(xf[0].xyz);
