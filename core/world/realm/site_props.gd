@@ -209,13 +209,6 @@ static func _water() -> Material:
 		_water_m.albedo_color = Color(0.5, 0.6, 0.65)
 		_water_m.roughness = 0.08
 		_water_m.metallic_specular = 0.9
-		# (24 Dec: a dead flat face caught a lamp as one even patch) the Realm's ripple pattern, faint, laid on the world
-		_water_m.normal_enabled = true
-		_water_m.normal_texture = preload("res://core/world/realm/water_flow.gd").patterns()[0]
-		_water_m.normal_scale = 0.3
-		_water_m.uv1_triplanar = true
-		_water_m.uv1_world_triplanar = true
-		_water_m.uv1_scale = Vector3.ONE * 0.6
 	return _water_m
 
 
