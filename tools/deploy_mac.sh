@@ -81,10 +81,12 @@ say "2 of 6  Godot's release engine"
 case "$(uname)" in Darwin) TPL="$HOME/Library/Application Support/Godot/export_templates/$VERSION" ;; *) TPL="$HOME/.local/share/godot/export_templates/$VERSION" ;; esac
 if [ -f "$TPL/macos.zip" ]; then note "already here"; else
 	T0=$SECONDS
-	note "downloading 1.3 GB from Godot's own releases on GitHub (once)"
-	curl -fL --retry 5 --retry-delay 3 -C - --progress-bar -o "$WORK/templates.tpz" "$TPZ_URL" || die "the download failed: check the connection and start this again"
-	sum="$( (shasum -a 512 "$WORK/templates.tpz" 2>/dev/null || sha512sum "$WORK/templates.tpz") | awk '{print $1}')"
-	[ "$sum" = "$TPZ_SHA" ] || { rm -f "$WORK/templates.tpz"; die "the download does not match Godot's checksum; start this again"; }
+	sum() { (shasum -a 512 "$WORK/templates.tpz" 2>/dev/null || sha512sum "$WORK/templates.tpz" 2>/dev/null) | awk '{print $1}'; }
+	if [ "$(sum)" != "$TPZ_SHA" ]; then
+		note "downloading 1.3 GB from Godot's own releases on GitHub (once; it goes on where it stopped)"
+		curl -fL --retry 5 --retry-delay 3 -C - --progress-bar -o "$WORK/templates.tpz" "$TPZ_URL" || die "the download failed: check the connection and start this again"
+		[ "$(sum)" = "$TPZ_SHA" ] || { rm -f "$WORK/templates.tpz"; die "the download does not match Godot's checksum; start this again"; }
+	fi
 	mkdir -p "$TPL"
 	unzip -oqj "$WORK/templates.tpz" 'templates/*' -d "$TPL" || die "the templates could not be unpacked"
 	rm -f "$WORK/templates.tpz"
@@ -149,13 +151,13 @@ say "6 of 6  Start it once from its own files, then install it"
 T0=$SECONDS
 note "its window opens, loads the night and closes by itself"
 rm -rf "$WORK/first"; mkdir -p "$WORK/first"
-HOME="$WORK/first" watched "$LOGS/first_start.log" 420 "$OUT/Contents/MacOS/$NAME" -- --boot-only --loading
+HOME="$WORK/first" watched "$LOGS/first_start.log" 420 "$OUT/Contents/MacOS/$NAME" -- --boot-only
 ms="$(sed -n 's/.*BOOT playable_ms=\([0-9]*\).*/\1/p' "$LOGS/first_start.log" | head -1)"
 [ -n "$ms" ] || die "the app was built (build/macos) but did not start, so the installed one was left alone" "$LOGS/first_start.log"
 note "a first start takes $((ms / 1000)) s"
 grep -o 'PCACHE.*' "$LOGS/first_start.log" | head -2 | cut -c1-200 | sed 's/^/   /'
 while pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; do note "the game is open: close it, then press Return here"; read -r _; done
-rm -rf "$APP" && mv "$OUT" "$APP" || die "it could not be moved into Applications; it is in build/macos"
+rm -rf "$APP" && mv "$OUT" "$APP" || die "it could not be moved into Applications; the app is in $ROOT/build/macos"
 [ -e "$HOME/Desktop/$NAME.app" ] && [ ! -L "$HOME/Desktop/$NAME.app" ] || ln -sfn "$APP" "$HOME/Desktop/$NAME.app"
 rm -rf "$WORK"
 say "READY: $NAME is in Applications and on the Desktop ($(date '+%H:%M'))"
