@@ -26,6 +26,7 @@ const Kit := preload("res://core/story/encounter_kit.gd")         ## the floor u
 const Places := preload("res://core/story/quest_places.gd")
 const Acts := preload("res://core/story/acts.gd")
 const VState := preload("res://core/life/village/village_state.gd")
+const VillageNav := preload("res://core/life/village/village_nav.gd")
 
 ## Found floor points: pickup key / "stair" / "names" / "staff" -> Vector3 (tests read them).
 static var spots := {}
@@ -87,14 +88,14 @@ static func prepare(v: Node3D) -> void:
 const WADE := 1.0                 ## the deepest a thing may lie under water (m)
 
 
-static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
+static func _spot(nav: VillageNav, near: Vector2, r := 0.3) -> Vector3:
 	var dry := _spot_on(nav, near, r, false)
 	return dry if dry != Vector3.INF else _spot_on(nav, near, r, true)
 
 
 ## The nearest clear floor to `near` (6 m at most); `wade`: the bed of the shallows counts.
-static func _spot_on(nav: RefCounted, near: Vector2, r: float, wade: bool) -> Vector3:
-	var sp: PhysicsDirectSpaceState3D = nav.get("_space")
+static func _spot_on(nav: VillageNav, near: Vector2, r: float, wade: bool) -> Vector3:
+	var sp: PhysicsDirectSpaceState3D = nav._space
 	for ring: float in [0.0, 0.5, 1.0, 1.6, 2.4, 3.4, 4.6, 6.0]:
 		var n := 1 if ring == 0.0 else 12
 		for i in n:
@@ -105,16 +106,16 @@ static func _spot_on(nav: RefCounted, near: Vector2, r: float, wade: bool) -> Ve
 				# the nav looks for its floor from the land up, and here the land is under the lava
 				var y := Kit.floor_y(sp, x, z)
 				var on := Vector3(x, y, z)
-				if y > Kit.LAVA and bool(nav.call("clear", on, true)) and range(4).all(func(j: int) -> bool:
+				if y > Kit.LAVA and bool(nav.clear(on, true)) and range(4).all(func(j: int) -> bool:
 						return absf(Kit.floor_y(sp, x + cos(TAU * float(j) / 4.0) * 0.35, z + sin(TAU * float(j) / 4.0) * 0.35) - y) < 0.4):
 					return on
 				continue
-			var p: Vector3 = nav.call("ok_at", x, z)
+			var p: Vector3 = nav.ok_at(x, z)
 			if p == Vector3.INF:
 				# a thing that lies in the shallows (the oar at the heron stones, 0.6 m down): the walkers' floor is never wet, his may be
-				var bed: float = nav.call("floor_at", x, z)
+				var bed: float = nav.floor_at(x, z)
 				var deep := RealmLayout.water_level_at(x, z) - bed
-				if not wade or not (deep > 0.0 and deep < WADE) or not bool(nav.call("clear", Vector3(x, bed, z), true)):
+				if not wade or not (deep > 0.0 and deep < WADE) or not bool(nav.clear(Vector3(x, bed, z), true)):
 					continue
 				p = Vector3(x, bed, z)
 			# on the floor people walk on, not on top of a tomb or a wall
@@ -132,7 +133,7 @@ static func _spot_on(nav: RefCounted, near: Vector2, r: float, wade: bool) -> Ve
 			if r > 0.35:
 				var ok := true
 				for j in 4:
-					var q: Vector3 = nav.call("ok_at", x + cos(TAU * float(j) / 4.0) * r, z + sin(TAU * float(j) / 4.0) * r)
+					var q: Vector3 = nav.ok_at(x + cos(TAU * float(j) / 4.0) * r, z + sin(TAU * float(j) / 4.0) * r)
 					if q == Vector3.INF or absf(q.y - p.y) > 0.25:
 						ok = false
 						break
