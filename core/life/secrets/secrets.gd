@@ -244,7 +244,7 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 			continue
 		for cs: Node in body.get_children():
 			var c3 := cs as CollisionShape3D
-			if c3 == null or c3.disabled or not (c3.shape is ConvexPolygonShape3D or c3.shape is BoxShape3D or c3.shape is CapsuleShape3D):
+			if c3 == null or c3.disabled or not (c3.shape is ConvexPolygonShape3D or c3.shape is BoxShape3D):
 				continue
 			var foot := Vector2(c3.global_position.x, c3.global_position.z)
 			var by: Array = near.get(Vector2i(floori(foot.x / CELL), floori(foot.y / CELL)), [])
@@ -257,12 +257,6 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 				for k in 8:
 					var v := xf * Vector3(h.x if k & 1 else -h.x, h.y if k & 2 else -h.y, h.z if k & 4 else -h.z)
 					pts.append(Vector2(v.x, v.z))
-			elif c3.shape is CapsuleShape3D:                       # a lying log, a great root
-				var r := (c3.shape as CapsuleShape3D).radius
-				var end := xf.basis.y * ((c3.shape as CapsuleShape3D).height * 0.5 - r)
-				for k in 8:
-					var v := xf.origin + (end if k & 1 else -end) + Vector3(r if k & 2 else -r, 0.0, r if k & 4 else -r)
-					pts.append(Vector2(v.x, v.z))
 			else:
 				for q: Vector3 in (c3.shape as ConvexPolygonShape3D).points:
 					var v := xf * q
@@ -270,9 +264,37 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 			var hull := Geometry2D.convex_hull(pts)
 			for l: Array in by:
 				if _shuts(hull, l[0], l[1]):
-					out.append(Vector3(foot.x, foot.y, 1.0 if c3.shape is CapsuleShape3D else 0.3))      # (a log's foot is not its middle)
+					out.append(Vector3(foot.x, foot.y, 0.3))
+					break
+	# a lying log is four lengths of bent stem (TreeBody.add), the outer ones up to 3 m from its foot: each length against the leg
+	for mmi: Node in host.find_children("Flora_log_*_s", "MultiMeshInstance3D", true, false):
+		var mm := (mmi as MultiMeshInstance3D).multimesh
+		var cols: Array = Kit.FloraClear.TreeGen.kind(String(mmi.name).trim_prefix("Flora_").trim_suffix("_s")).get("col", [])
+		if mm == null or cols.is_empty() or not mm.has_meta("cpu_buffer"):
+			continue
+		var buf: PackedFloat32Array = mm.get_meta("cpu_buffer")
+		var stride := 16 if mm.use_colors else 12
+		var at := (mmi as Node3D).global_transform
+		for i in mm.instance_count:
+			var o := i * stride
+			var xf := at * Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]), Vector3(buf[o + 2], buf[o + 6], buf[o + 10])),
+				Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
+			var by: Array = near.get(Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), [])
+			for l: Array in by:
+				if _log_shuts(xf, cols, l[0], l[1]):
+					out.append(Vector3(xf.origin.x, xf.origin.z, 0.1))
 					break
 	return out
+
+
+static func _log_shuts(xf: Transform3D, cols: Array, a: Vector2, b: Vector2) -> bool:
+	for c: Array in cols:
+		var p := xf * (c[0] as Vector3)
+		var q := xf * (c[1] as Vector3)
+		var e := Geometry2D.get_closest_points_between_segments(a, b, Vector2(p.x, p.z), Vector2(q.x, q.z))
+		if e[0].distance_to(e[1]) < BODY + float(c[2]) * xf.basis.y.length():
+			return true
+	return false
 
 
 ## Does the outline `hull` come nearer the leg a-b than the wanderer is wide?
