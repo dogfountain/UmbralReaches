@@ -682,6 +682,22 @@ static func _banner(life: Node3D, c: Vector2, r: float) -> bool:
 
 # --- emit ----------------------------------------------------------------------------------------
 
+## Which of these crates stand on another crate (FinalSeat's `rest`: 2 goes with the land under it, 0 stands on the land). Without it the
+## upper crate of a stack was set down on the ground, inside the lower one.
+static func _on_another(list: Array, idx: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	for i: int in idx:
+		var p := (list[i][0] as Transform3D).origin
+		var up := 0
+		for l: Array in list:
+			var d := p - (l[0] as Transform3D).origin
+			if d.y > 0.3 and Vector2(d.x, d.z).length_squared() < 0.09:
+				up = 2
+				break
+		out.append(up)
+	return out
+
+
 ## One node at the zone's centre (visibility range measures to the node origin) with a MultiMesh per kind.
 static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 	if _out.is_empty():
@@ -729,6 +745,8 @@ static func _emit(host: Node3D, id: String, c: Vector2) -> void:
 				var xf: Transform3D = list[idx[k]][0]
 				mm.set_instance_transform(k, Transform3D(xf.basis, xf.origin - zone.position))
 				mm.set_instance_color(k, list[idx[k]][1])
+			if kind == "crate":
+				mm.set_meta(&"rest", _on_another(list, idx))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
 			mmi.name = "Dress_" + kind
