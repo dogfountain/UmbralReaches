@@ -43,13 +43,16 @@ const BOX := Vector3(76.0, 64.0, 76.0)  ## the canopy haze box (m), centred on t
 const CLOUD_UP := 58.0                  ## m over the camera
 const CLOUD_REF_Y := 0.0                ## world height the cloud noise is pinned to (see _clouds)
 const CLOUD_SIZE := 340.0
+const DECK_K := 3.2                     ## noise cells to a unit of the sky's cloud sheet, and how flat the sheet lies (vortex.gdshader DECK_K, DECK_FLAT)
+const DECK_FLAT := 0.25
+const CLOUD_SCALE := 0.0085             ## noise cells to a metre of land (cloud_shadow.gdshader `scale`, realm_ground.gdshaderinc cloud_far_scale)
 const CLOUD_CLEAR := 0.2                ## a clear night's cover: the contract's identity (wx_state.gd LIGHT_CLEAR; this said 0.18, never used)
 const CLOUD_SPEED := 1.5                ## m/s a clear night's clouds drift: the contract's identity (this said 2.2, read only by a dead branch)
 const FLARE_GAIN := 0.55                ## the flare at the full moon's light (restrained: AAA flares are subtle)
+const SHUT_AMBIENT := 0.05              ## the ambient's energy added in a room, a crypt or a cave
 const FLASH_GLOW_E := 0.3               ## the sky light's energy just after a lightning flash (the afterglow, decaying)
 const FLASH_GLOW_C := Color(0.72, 0.8, 1.0)
 const AMB_TINT_E := 0.14                ## the sky light's energy for a full ambient tint (an aurora's green, a fire sky's red)
-const SHUT_AMBIENT := 0.05              ## the ambient's energy added in a room, a crypt or a cave
 
 var _grid := {}                         ## Vector2i cell -> count of tree shapes
 var _forest := 0.0                      ## eased 0..1
@@ -75,6 +78,9 @@ const GROUND_MAT := "res://art/materials/realm_ground.tres"
 var _ground_mat: ShaderMaterial
 var _ground_cover := -1.0
 var _cloud_off := Vector2.ZERO
+var _veil := 0.0                        ## 0..1: how much cloud stands over the moon's face from here, eased (the flare gives way to it)
+var _veil_goal := 0.0
+var _veil_t := 0.0
 var _sky_key: DirectionalLight3D
 var _flare: MeshInstance3D
 var _flare_mat: ShaderMaterial
@@ -122,6 +128,7 @@ func _ready() -> void:
 	name = "NightAir"
 	WxState.key_by_air = true                # (this node renders the weather's key, ambient and sky light: weather_fx's stand-in stands down)
 	_t = TickPhase.first(self, 0.5)
+	_veil_t = TickPhase.first(self, 0.1)
 	NodeHooks.watch(self, &"CollisionShape3D", _on_added)      # one node_added hook for the tree (perf audit PERF-8)
 	for n in get_tree().root.find_children("*", "CollisionShape3D", true, false):
 		_on_added(n)
@@ -265,7 +272,7 @@ func _lens() -> void:
 		_find_moon()
 	var g := 0.0
 	if lv > 0 and _moon != null and _moon.visible and _moon.global_basis.z.y > -0.05:
-		g = clampf(_moon.light_energy / Atmosphere.MOON_ENERGY, 0.0, 1.6) * FLARE_GAIN * (1.0 - Reg.indoor)
+		g = clampf(_moon.light_energy / Atmosphere.MOON_ENERGY, 0.0, 1.6) * FLARE_GAIN * (1.0 - Reg.indoor) * (1.0 - _veil)
 	var on := g > 0.01
 	if _flare.visible != on:
 		_flare.visible = on
@@ -377,7 +384,17 @@ func _fill_mask(corner: Vector2i) -> void:
 # --- 2 cloud shadows -------------------------------------------------------------------------------------------
 
 func _clouds(at: Vector3, dt: float) -> void:
-	var on := LightingQuality.cloud_shadows() and Settings.shadow_quality > 0 and cloud_cover > 0.01 and key_mul > 0.05
+	# (24 Dec) one field for the cloud and its shadow: it drifts whatever the tier draws, and the sky's deck reads it too
+	_cloud_off += cloud_dir.normalized() * cloud_speed * (1.0 + 4.0 * float(Reg.fx.windstorm)) * dt
+	_sky_deck(at)
+	_veil_t -= dt
+	if _veil_t <= 0.0:
+		_veil_t = TickPhase.next(_veil_t, 0.1)
+		_veil_goal = _over_moon(at) if Reg.enabled else 0.0
+	_veil = move_toward(_veil, _veil_goal, dt * 1.5)
+	var cover := Reg.cloud_land if Reg.cloud_land >= 0.0 else cloud_cover
+	var on := LightingQuality.cloud_shadows() and Settings.shadow_quality > 0 and cover > 0.01 and key_mul > 0.05
+	RenderingServer.global_shader_parameter_set(&"cloud_land", Vector4(_cloud_off.x, _cloud_off.y, clampf(cover, 0.0, 0.97) if on else 0.0, 0.0))     # (the far woods: cloud_land.gdshaderinc)
 	if _cloud.visible != on:
 		_cloud.visible = on
 	if _ground_mat == null:
@@ -387,10 +404,9 @@ func _clouds(at: Vector3, dt: float) -> void:
 			_ground_cover = 0.0
 			_ground_mat.set_shader_parameter(&"cloud_far_cover", 0.0)
 		return
-	_cloud_off += cloud_dir.normalized() * cloud_speed * dt
 	if _ground_mat != null:
 		# the far land reads the same field pinned at CLOUD_REF_Y (the ground shader projects along moon_dir_w itself)
-		var gc := clampf(cloud_cover, 0.0, 0.97)
+		var gc := clampf(cover, 0.0, 0.97)
 		if absf(gc - _ground_cover) > 0.002:
 			_ground_cover = gc
 			_ground_mat.set_shader_parameter(&"cloud_far_cover", gc)
@@ -398,12 +414,48 @@ func _clouds(at: Vector3, dt: float) -> void:
 	# the quad moves with the camera in whole metres; the pattern is in world space, so it never swims as he walks
 	var qy := at.y + CLOUD_UP
 	_cloud.global_position = Vector3(roundf(at.x), qy, roundf(at.z))
-	_cloud_mat.set_shader_parameter(&"cover", clampf(cloud_cover, 0.0, 0.97))
+	_cloud_mat.set_shader_parameter(&"cover", clampf(cover, 0.0, 0.97))
 	# ... nor as he climbs (30 Nov, the visuals audit LL-22): the quad rides at the camera's height, and its shadow lands on the
 	# ground along the moon, so a pattern fixed in x, z slid over the land a metre for every metre climbed (the moon at 46 deg). The
 	# noise is read as if the quad stood at CLOUD_REF_Y: a ground point then takes noise(its x, z + (CLOUD_REF_Y - its height) x the
 	# moon's slope - drift), whatever the camera's height. (cloud_shadow.gdshader reads noise(wpos.xz - offset) on the quad.)
 	_cloud_mat.set_shader_parameter(&"offset", _cloud_off + cloud_slide(qy))
+
+
+## Where the sky's cloud deck reads the field (24 Dec; vortex.gdshader cloud_layer: noise(f(d) x DECK_K + sky_cloud_off), f(d) the view
+## ray's place on the flattened sheet). The shadow on the eye is noise(eye.xz - cloud_slide(eye.y) - drift): set so that the ray to the
+## moon reads that very point, the cloud over the moon's face is the one the eye stands in the shadow of, on any slope and as he walks.
+func _sky_deck(at: Vector3) -> void:
+	var here := Vector2(at.x, at.z) - cloud_slide(at.y) - _cloud_off
+	var fm := Vector2.ZERO
+	if _moon != null and is_instance_valid(_moon):
+		var d := _moon.global_basis.z
+		fm = Vector2(d.x, d.z) / (maxf(d.y, 0.0) + DECK_FLAT)
+	RenderingServer.global_shader_parameter_set(&"sky_cloud_off", here * CLOUD_SCALE - fm * DECK_K)
+
+
+## The cloud on the ray from `at` to the moon, 0..1: the deck's own noise (cloud_shadow.gdshader), read where the sky reads it. (The lens flare
+## shone on, halo and streak, round a moon that had gone behind the clouds: it only knew the land's depth. A dozen hashes, ten times a second.)
+func _over_moon(at: Vector3) -> float:
+	var p := (Vector2(at.x, at.z) - cloud_slide(at.y) - _cloud_off) * CLOUD_SCALE
+	var n := _noise2(p) * 0.55 + _noise2(p * 2.3 + Vector2(3.7, 3.7)) * 0.3 + _noise2(p * 5.1 + Vector2(1.3, 1.3)) * 0.15
+	var edge := 1.0 - minf(Reg.cloud_sky, 0.97)
+	return smoothstep(edge - 0.16, edge + 0.16, n)
+
+
+static func _hash2(x: float, y: float) -> float:
+	var a := fposmod(x * 0.1031, 1.0)
+	var b := fposmod(y * 0.1031, 1.0)
+	var d := a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33)
+	return fposmod((a + b + 2.0 * d) * (a + d), 1.0)
+
+
+static func _noise2(p: Vector2) -> float:
+	var i := p.floor()
+	var f := p - i
+	var u := f.x * f.x * (3.0 - 2.0 * f.x)
+	var v := f.y * f.y * (3.0 - 2.0 * f.y)
+	return lerpf(lerpf(_hash2(i.x, i.y), _hash2(i.x + 1.0, i.y), u), lerpf(_hash2(i.x, i.y + 1.0), _hash2(i.x + 1.0, i.y + 1.0), u), v)
 
 
 ## How far (x, z) to shift the cloud noise read at height `y` so that it lands on the ground as if read at CLOUD_REF_Y: the moon's
