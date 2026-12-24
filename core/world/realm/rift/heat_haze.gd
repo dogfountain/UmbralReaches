@@ -17,6 +17,8 @@ static func build(host: Node3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/zones/heat_haze.gdshader") as Shader
 	m.set_shader_parameter("half_size", HALF)
+	m.render_priority = -10            # drawn before every other blended thing: it paints the screen copy (made before any of them) back over the lake, and rubbed out
+	                                   # the lavafalls, froth, smoke and sparks behind it whenever it was sorted after them
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 20.0
