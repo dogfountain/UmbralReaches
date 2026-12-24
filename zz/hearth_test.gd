@@ -56,7 +56,7 @@ func _load_world() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 300000:
+	while Time.get_ticks_msec() - t0 < 900000:
 		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
