@@ -264,7 +264,7 @@ static func _field_gate(L: RefCounted) -> void:
 	var yaw := atan2(t.x, t.y)
 	var b := Basis(Vector3.UP, yaw)
 	for side: float in [1.0, -1.0]:
-		var q := c + nrm * side * 2.9
+		var q := c + nrm * side * 3.1            # (2.9 stood 3 cm inside the way's margin where it bends here: both posts and their walls were left out)
 		var at: Vector3 = L.gv(q.x, q.y)
 		if not L.spot("r34_wf_post_%d" % int(side), at, 0.6, 0.3):
 			continue
@@ -272,7 +272,7 @@ static func _field_gate(L: RefCounted) -> void:
 		k.box("lore_tstone", at + Vector3.UP * 2.3, Vector3(0.8, 0.2, 0.8), b, false, 0.9)
 		k.box("lore_char", at + Vector3.UP * 1.4, Vector3(0.66, 0.45, 0.66), b, false, 0.55)
 		# the boundary: out from the post, away from the way
-		var w0 := c + nrm * side * 3.6
+		var w0 := c + nrm * side * 3.8
 		var w1 := c + nrm * side * 12.0
 		var span := Rect2(minf(w0.x, w1.x), minf(w0.y, w1.y), absf(w1.x - w0.x), absf(w1.y - w0.y)).grow(0.5)
 		var wlen := 12.0
