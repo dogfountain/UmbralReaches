@@ -132,6 +132,7 @@ func _add(lights: Array[Node]) -> void:
 		_glow(hs)
 		for l: Light3D in hs.lights:
 			l.visible = hs.lit
+			Interiors.Flicker.dim(l, hs.level)
 		_houses.append(hs)
 		_centres.append(hs.centre)
 		var gy := hs.centre.y - 1.4
@@ -186,7 +187,10 @@ func _step(dt: float) -> void:
 			hs.lit = want
 			hs.level = move_toward(hs.level, 1.0 if want else 0.0, dt * 0.8)
 			_glow(hs)
+			for lv: Variant in hs.lights:                    # its light goes down and comes up with its panes (24 Dec: it was cut off and on)
+				if is_instance_valid(lv):
+					Interiors.Flicker.dim(lv as Light3D, hs.level)
 		for l: Light3D in hs.lights:
 			if is_instance_valid(l):
-				l.visible = hs.lit and hs.level > 0.15
+				l.visible = hs.level > 0.02
 		Reg.set_on(hs.key, hs.lit and hs.level > 0.15)

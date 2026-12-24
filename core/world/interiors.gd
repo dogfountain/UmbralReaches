@@ -270,6 +270,9 @@ class Flicker extends Node:
 	var mode := PackedByteArray()
 	var clock := PackedFloat64Array()
 	var reach2 := PackedFloat64Array()        ## the light's fade end (+ a margin), squared; INF: never fades
+	var share := PackedFloat32Array()         ## 0..1 of its light each gives now, eased to `share_to` (dim(): a window going to bed)
+	var share_to := PackedFloat32Array()
+	const DIM_RATE := 1.0                     ## per second
 	var _near := PackedInt32Array()           ## the lights within reach of the camera, looked for 4 times a second
 	var _scan := 0.07
 
@@ -301,6 +304,25 @@ class Flicker extends Node:
 			l.set_meta(&"flicker", true)
 			on(l, l.light_energy, 0.12, BREATH)
 
+	## Bring `l` to `k` (0..1) of its light, eased. The flicker owns the energy, so a lamp that is put out goes through here; a
+	## hidden one is put down at once (it comes up from there). Nothing for a light no driver has.
+	static func dim(l: Light3D, k: float) -> void:
+		if not l.is_inside_tree():
+			return
+		var root := l.get_tree().root
+		var host: Node = l
+		while host.get_parent() != null and host.get_parent() != root:
+			host = host.get_parent()
+		var d: Variant = host.get_meta(&"flicker_driver") if host.has_meta(&"flicker_driver") else null
+		if not (d is Flicker and is_instance_valid(d)):
+			return
+		var f := d as Flicker
+		var i := f.lights.find(l)
+		if i >= 0:
+			f.share_to[i] = k
+			if not l.visible and k < f.share[i]:
+				f.share[i] = k
+
 	static func _register(l: Light3D, b: float, amt: float, how := FLAME) -> void:
 		var root := l.get_tree().root
 		var host: Node = l
@@ -320,6 +342,8 @@ class Flicker extends Node:
 		amount.append(amt)
 		mode.append(how)
 		clock.append(randf() * 40.0)
+		share.append(1.0)
+		share_to.append(1.0)
 		var r := INF
 		if l.distance_fade_enabled:
 			r = l.distance_fade_begin + l.distance_fade_length + 4.0
@@ -341,6 +365,8 @@ class Flicker extends Node:
 				mode.remove_at(i)
 				clock.remove_at(i)
 				reach2.remove_at(i)
+				share.remove_at(i)
+				share_to.remove_at(i)
 				continue
 			var lt := l as Light3D
 			if cam == null or not lt.is_inside_tree() or cp.distance_squared_to(lt.global_position) <= reach2[i]:
@@ -383,4 +409,6 @@ class Flicker extends Node:
 					k = (1.0 - 0.08 * Reg.rain + a * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + a * 0.5 * sin(t * 3.3)) * Reg.fire_mul
 				_:
 					k = 1.0 + amt * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + amt * 0.5 * sin(t * 3.3)
-			(l as Light3D).light_energy = base[i] * k
+			if share[i] != share_to[i]:
+				share[i] = move_toward(share[i], share_to[i], delta * DIM_RATE)
+			(l as Light3D).light_energy = base[i] * k * share[i]
