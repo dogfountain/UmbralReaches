@@ -21,6 +21,7 @@ var _strafe := 1.0
 var _strafe_t := 0.0
 var _shut_t := 0.0           ## s since something stood in its way, counted down: a wall or a lip at its back
 var _sac: MeshInstance3D
+var _swell := -1.0                ## the sac as last written (-1: not yet)
 var _lobbing := false
 @export var lob_windup := 0.7
 @export var lob_flight := 1.0
@@ -387,5 +388,8 @@ func _physics_process(delta: float) -> void:
 		_aim_lane()
 	if _sac:
 		var swell := clampf(_state_t / _cur_wind(), 0.0, 1.0) if _state == WINDUP else 0.0
+		if swell == 0.0 and _swell == 0.0:
+			return                                   # (at rest: its size and glow were written every tick of the night, for nothing)
+		_swell = swell
 		_sac.scale = Vector3.ONE * (1.0 + swell * 0.9 + sin(_state_t * 30.0) * 0.08 * swell)
 		_sac.set_instance_shader_parameter(&"swell", swell)
