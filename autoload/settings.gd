@@ -16,6 +16,7 @@ extends Node
 ##   brightness       0.7..1.5, 1 = as authored: the night's gamma (apply_picture: a curve on the tonemap's colour correction).
 ##   Reduce Camera Shake is not here: it is HudPrefs.reduce_shake (hud.cfg), read through ui/access.gd shake() (0 or 1), which
 ##   the camera multiplies into its kicks, shakes, strafe roll, sprint FOV kick, landing dip and the scenes' handheld drift.
+const Unstick := preload("res://core/util/unstick.gd")
 const MacHelpers := preload("res://core/util/mac_helpers.gd")
 
 signal changed
@@ -99,6 +100,7 @@ const SUB_BUSES := {"UI": "Master", "Score": "Music", "World": "SFX", "Combat": 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # the debounce keeps ticking while the menu pauses the world
+	Unstick.start(get_tree())                  # (the engine's threaded physics can freeze the main thread for good)
 	load_settings()
 	InputSetup.apply_overrides(bindings)       # InputSetup is ready first (it defines the defaults); the player's own go over them
 	_ensure_buses()
@@ -344,6 +346,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
 		flush()
 		if what == NOTIFICATION_EXIT_TREE:
+			Unstick.stop()
 			MacHelpers.reap()                  # macOS's window helpers go with the game (core/util/mac_helpers.gd); on a window close Travel reaps after its save (settings are notified first; perf audit PERF-16)
 
 

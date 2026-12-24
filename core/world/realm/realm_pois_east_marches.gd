@@ -143,6 +143,14 @@ static func reserve(root: Node, _skip: PackedStringArray) -> void:
 	if spots.has("lamp_spire"):
 		Flora.tree_clear.append([Vector2((spots.lamp_spire.at as Vector3).x, (spots.lamp_spire.at as Vector3).z), 20.0])
 	# the Anchoress's cairns and the walk are built on the raid floor (reserved by RealmBosses)
+	# her hermits' cells stand in the rock past it: the edge's cliffs and the trees keep off them (24 Dec: a cliff face stood over two)
+	var raid := RealmLayout.raid("anchorhold")
+	if not raid.is_empty():
+		var rc: Vector2 = raid.c
+		var rf := Vector3(rc.x, float(raid.y), rc.y)
+		for i in CELLS_AT.size():
+			var c := _ledge(space, rf, raid, deg_to_rad(CELLS_AT[i]), rf.y + TERRACE_UP - 0.1)
+			WorldLanes.register_zone("poi_anchor_cell_%d" % i, Vector2(c.x, c.z), 4.2, c.y + 0.05, c.y + 60.0, ["raid_anchorhold", "nchorhold"])
 	print("REALM_POI r37e reserved %s" % [spots.keys()])
 
 

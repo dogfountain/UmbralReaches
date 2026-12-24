@@ -67,6 +67,15 @@ static func wall_dist(p: Vector2) -> float:
 	return best
 
 
+## ... with its spurs: what is placed near the wall asks this (a Cut Stair ran into the east spur's tower and its viewpoint stood through
+## the wall behind it: they asked wall_dist, 24 Dec). The land's own shape keeps to wall_dist.
+static func barrier_dist(p: Vector2) -> float:
+	var best := wall_dist(p)
+	for sp: Dictionary in SPURS:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sp.base as Vector2, sp.tip as Vector2)))
+	return best
+
+
 ## 0..1 across a ridge's polyline: 1 on the crest line, easing to 0 at its half width.
 static func ridge_w(p: Vector2, rg: Dictionary) -> float:
 	var pts: Array = rg.pts

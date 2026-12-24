@@ -306,7 +306,7 @@ static func _spot(space: PhysicsDirectSpaceState3D, q: Vector2, dirs: Array) -> 
 				var a := TAU * float(k) / 16.0
 				var c := q + Vector2(cos(a), sin(a)) * r
 				var pd := RealmLayout.path_dist(c)
-				if pd < 1.9 or Land.in_water(c.x, c.y) or not WorldLanes.site_at(c, 0.7).is_empty() or RealmMarch.wall_dist(c) < 3.0:
+				if pd < 1.9 or Land.in_water(c.x, c.y) or not WorldLanes.site_at(c, 0.7).is_empty() or RealmMarch.barrier_dist(c) < 3.0:
 					continue
 				if _near_tree(c):
 					continue

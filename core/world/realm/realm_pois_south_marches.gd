@@ -147,9 +147,11 @@ static func reserve(root: Node) -> void:
 	var head: Vector3 = sl.centre + sl.out * (SLUICE_HALF + 2.4)
 	WorldLanes.register_terrace("r37s_well_spring", Vector2(head.x, head.z), 3.0, head.y + 1.15)
 	spots["r37s_well"] = {"at": Vector3(wc.x, _ground_med(space, wc), wc.y), "yaw": 0.0, "rect": Rect2(wc - Vector2(26, 26), Vector2(52, 52))}
-	# --- the wall: two lanes keep the flora and the props off the line
+	# --- the wall: two lanes, and one along each spur, keep the flora and the props off the line
 	for side in [-1, 1]:
 		WorldLanes.register_lane("r37s_wall_%d" % side, (RealmMarch.WALL_WEST if side < 0 else RealmMarch.WALL_EAST) as Array, 2.6)
+	for sp: Dictionary in RealmMarch.SPURS:
+		WorldLanes.register_lane("r37s_spur_%d" % int(sp.side), [sp.base, sp.tip], 2.6)
 	# the gates' passages: the ground cut to just under the road's sill (30 Nov tour, 098: the land ran up over the sill and
 	# buried the road under the west arch). The gate is set on the cut ground at build (_gatehouse), the sill 5 cm proud of it.
 	for gv: Vector2 in RealmLayout.MARCH_GATES:

@@ -151,6 +151,11 @@ static func reserve(root: Node) -> void:
 		for i in pts.size() - 1:
 			var r := Rect2(pts[i] as Vector2, Vector2.ZERO).expand(pts[i + 1] as Vector2).grow(1.3)
 			WorldLanes.register_site("poi_town_walk_%d_%d" % [roundi((pts[i] as Vector2).x), roundi((pts[i] as Vector2).y)], r, 2.0, 50.0)
+	# Fallowmere's hurdles: a wayside rick had been built across one (24 Dec)
+	for i in Plan.HURDLES.size():
+		var hr := Rect2(Plan.HURDLES[i][0] as Vector2, Vector2.ZERO).expand(Plan.HURDLES[i][1] as Vector2).grow(0.4)
+		var hy := RealmLayout.ground(space, hr.get_center().x, hr.get_center().y)
+		WorldLanes.register_site("poi_town_hurdle_%d" % i, hr, hy + 0.05, hy + 60.0)
 	print("REACH_TOWNS reserved %d sites" % ground_y.size())
 
 

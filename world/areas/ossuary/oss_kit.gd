@@ -900,7 +900,7 @@ static func candle_mesh(v: int) -> ArrayMesh:
 static func puddle_mesh() -> ArrayMesh:
 	if _puddle == null:
 		var cm := CreatureMesh.new(97)
-		cm.blob(Vector3(0, 0.0, 0), Vector3(1.0, 0.01, 1.0), Basis.IDENTITY, Color(0.62, 0.56, 0.45), 0.0, 0.35, 0.0, 3, 14)
+		cm.blob(Vector3(0, 0.0, 0), Vector3(1.0, 0.032, 1.0), Basis.IDENTITY, Color(0.62, 0.56, 0.45), 0.0, 0.35, 0.0, 3, 14)
 		_puddle = cm.commit()
 	return _puddle
 

@@ -348,6 +348,7 @@ func _dress() -> void:
 			var w := 1.0 - 0.15 * float(j)
 			# a bracket's width runs out from the bark (its local x is radial): its inner 0.2 m in the bark, the rest standing proud
 			var p := _p(a, float((FUNGUS_R[i] as Array)[j]) + w * 0.5 - 0.2, 4.0 + 5.0 * float(j) + float(i))
-			# bracket fungus on the trunk (props/bracket_fungus.glb, 1 Dec: it was a pale box): its back edge in the bark, its shelf out
+			# bracket fungus on the trunk (props/bracket_fungus.glb, 1 Dec: it was a pale box): its back edge in the bark, its shelf out (the shelf grows along the
+			# model's -z: turned the other way every one of the fifteen lay inside the trunk, 24 Dec)
 			var fb := Basis(Vector3.UP, -a)
-			k.prop_xf("bracket_fungus", Transform3D((fb * Basis(Vector3.UP, PI * 0.5)).scaled_local(Vector3(0.7, 1.4, (w - 0.1) / 0.35)), p - fb.x * (w * 0.5 - 0.2)), false)
+			k.prop_xf("bracket_fungus", Transform3D((fb * Basis(Vector3.UP, -PI * 0.5)).scaled_local(Vector3(0.7, 1.4, (w - 0.1) / 0.35)), p - fb.x * (w * 0.5 - 0.2)), false)

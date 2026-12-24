@@ -65,7 +65,7 @@ func _run(root: Node) -> void:
 			# no ruts through a gate, over a paved terrace or a raid floor, or across a place's own ground (map audit, 18 Nov:
 			# they ran through the March gates and across the Anchoress's flagged terrace), nor where its cut eases back into the land
 			var on_site := not WorldLanes.site_at(p, TerrainStamp.FALLOFF).is_empty() or not WorldLanes.site_at(p1, TerrainStamp.FALLOFF).is_empty() \
-				or RealmMarch.wall_dist(p) < 6.0
+				or RealmMarch.barrier_dist(p) < 6.0
 			var key := Vector2i(floori(p.x / 96.0), floori(p.y / 96.0))
 			# ruts: a pair of strips, broken by a hash of the position
 			var hv := absi(hash(Vector2i(roundi(p.x * 0.7), roundi(p.y * 0.7)))) % 100
