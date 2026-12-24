@@ -238,6 +238,10 @@ func _horses() -> void:
 	ok(not bool(h.get("_air")) and absf(h.global_position.y - y0) < 0.6, "and lands again, softly")
 	ok(p.riding == h, "the jump did not get you down")
 	await _wait(0.5)                       # the landing cooldown
+	for i in 1800:                         # (a scene the harness never ended holds the keys: Player.input_locked)
+		if not p.input_locked:
+			break
+		await get_tree().physics_frame
 	h.call("try_jump")
 	var iev := InputEventAction.new()
 	iev.action = "interact"
