@@ -6,6 +6,7 @@ render_mode diffuse_burley, specular_schlick_ggx, depth_draw_opaque;
 #define CL_WEAR 1.3
 #define CL_LIFT 1.15
 #include "res://core/vfx/char_look.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather on them (cover_character)
 // Modelled bosses (r30, tools/blender/boss_*.py): one baked atlas per boss -- albedo, tangent-space
 // normal (OpenGL, as Blender bakes it), ORM (ambient occlusion, roughness, metallic) and emission --
 // with the same per-instance channels as flesh.gdshader so Enemy.gd drives them unchanged:
@@ -83,4 +84,16 @@ void fragment() {
 		+ cl_accent(NORMAL, VIEW, rim_col, rim_amount) * (1.0 - glint * 0.6) * 0.35
 		+ vec3(1.4, 1.25, 1.2) * hit_flash * (0.35 + 0.65 * pow(1.0 - ndv, 1.5))
 		+ burn_col * edge * 3.0;
+	// ---- the weather's cover on them, as on the folk (24 Dec: a foe stood dry in the rain and bare in the snow). Not on the light it gives:
+	// the eyes, a tell and a hit read the same in any weather ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_al = ALBEDO;
+		float cv_ro = ROUGHNESS;
+		vec3 cv_em = vec3(0.0);
+		cover_character(cover_at(cv_w), cv_w, cv_nw, mix(0.35, 0.9, smoothstep(0.55, 0.9, cv_ro)) * (1.0 - METALLIC), cv_al, cv_ro, cv_em);
+		ALBEDO = cv_al;
+		ROUGHNESS = cv_ro;
+	}
 }
