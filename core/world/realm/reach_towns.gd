@@ -357,6 +357,7 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 		var space := host.get_world_3d().direct_space_state
 		var shapes: Array = []
 		var m: Dictionary = merge[town]
+		var hulls: Array = []                    # the punts: no reed or grass through their boards (flora_beds.gd)
 		for it: Array in m.later:
 			var kind := String(it[0])
 			var at: Vector2 = it[1]
@@ -368,7 +369,10 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 				continue
 			_add_near(m, mesh, xf, "props")
 			_cols(shapes, kind, xf)
+			if kind == "RH_Punt":
+				hulls.append([host.global_transform * xf, (Plan.KIND[kind] as Dictionary).rect, 0.6])
 			placed.append({"kind": kind, "town": town, "xf": xf})
+		preload("res://core/world/realm/flora_beds.gd").under(host, hulls)
 		if not (m.props as Dictionary).is_empty():
 			var pmi := MeshInstance3D.new()
 			pmi.name = "Town_%s_Props" % town
