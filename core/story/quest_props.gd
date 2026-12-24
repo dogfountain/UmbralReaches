@@ -139,14 +139,14 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 			cast.visibility_range_end = FAR
 			match String(HANGS.get(n.trim_prefix("Outcome_"), "")):
 				"post":
-					k.box("wood", Vector3(-0.62, 0.85, 0), Vector3(0.17, 1.9, 0.17), Basis(Vector3.FORWARD, 0.02), false, 0.6)
+					k.box("wood", Vector3(-0.62, 0.85, 0), Vector3(0.17, 1.9, 0.17), Basis(Vector3.FORWARD, 0.02), true, 0.6)
 					k.box("wood", Vector3(-0.08, 1.52, 0), Vector3(1.25, 0.12, 0.13), Basis.IDENTITY, false, 0.65)
 					k.box("wood", Vector3(-0.36, 1.27, 0), Vector3(0.09, 0.6, 0.09), Basis(Vector3.FORWARD, 0.8), false, 0.6)
 				"fork":
 					# two grown limbs leaning together, the bell in their crotch on a bark rope
 					for sx: float in [-1.0, 1.0]:
 						var lb := Basis(Vector3.FORWARD, -0.42 * sx) * Basis(Vector3.UP, 0.5 * sx)
-						k.box("wood", Vector3(0.44 * sx, 0.86, 0.02 * sx), Vector3(0.17, 2.0, 0.15), lb, false, 0.5)
+						k.box("wood", Vector3(0.44 * sx, 0.86, 0.02 * sx), Vector3(0.17, 2.0, 0.15), lb, true, 0.5)
 					k.box("wood", Vector3(0.02, 1.62, 0), Vector3(0.24, 0.2, 0.2), Basis(Vector3.UP, 0.4), false, 0.45)
 				"pit", "ash":
 					# mouth down on the ground, or tipped and sunk to the waist: nothing to swing from
@@ -161,7 +161,7 @@ static func make(parent: Node, n: String, kind: String, xf: Transform3D) -> Node
 					return h
 				_:
 					for sx: float in [-0.62, 0.62]:
-						k.box("wood", Vector3(sx, 0.75, 0), Vector3(0.12, 1.5, 0.12), Basis.IDENTITY, false, 0.7)
+						k.box("wood", Vector3(sx, 0.75, 0), Vector3(0.12, 1.5, 0.12), Basis.IDENTITY, true, 0.7)
 					k.box("wood", Vector3(0, 1.52, 0), Vector3(1.5, 0.12, 0.14), Basis.IDENTITY, false, 0.7)
 			# the bell, stepped from crown to lip; r36: it hangs from the beam (a headstock pin at
 			# 1.46) and swings, barely in the wind, hard when it is rung (`ring_bell`)
