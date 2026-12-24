@@ -65,6 +65,8 @@ var _stats := Vector3i.ZERO                 ## governed, budgeted in range, cut
 var _no_fire := "--no-fire-shadow" in OS.get_cmdline_user_args()   ## A/B
 const BOUNCE_COLOR := Color(1.0, 0.6, 0.3)  ## 24 Nov: what a fire's light turns to after a bounce off stone and earth (warm amber)
 const BOUNCE_MIX := 0.5
+const BOUNCE_ROOM := 2.2                    ## x a fire's bounce in a room, at most ...
+const BOUNCE_ROOM_E := 1.0                  ## ... and up to this energy (the Keg's great hearth is near it already)
 const BOUNCE_FAR := 26.0                    ## m: the widest wash (a great brazier's; the Drowned Tower's window asked for 40)
 const BOUNCE_EASE := 1.1                    ## per second a bounce light's weight moves (0.9 s in or out)
 const FIRE_SHADOW_OUT := 2.2                ## 1/s: the fire shadow's exponential ease in and out (24 Nov: was a linear 2.5/s, a visible pop)
@@ -79,6 +81,7 @@ var _hazed := PackedByteArray()             ## slot -> 1 while its source is an 
 var _bsrc: Array = []                       ## slot -> the light it follows (or null)
 var _bk := PackedFloat32Array()             ## slot -> weight 0..1
 var _bwant := PackedFloat32Array()          ## slot -> 0 or 1
+var _bgain := PackedFloat32Array()          ## slot -> a room fire's gain (BOUNCE_ROOM), else 1
 var _bwork: Array = []                      ## scratch: the sources picked this pass
 var _bactive := 0
 var _bholder: Node3D = null
@@ -450,6 +453,7 @@ func _build_bounce() -> void:
 		_bsrc.append(null)
 		_bk.append(0.0)
 		_bwant.append(0.0)
+		_bgain.append(1.0)
 
 
 ## A source that bounces: a lit fire, or a lit window's fill or a kindled lamp.
@@ -513,11 +517,17 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 	elif src is SpotLight3D:
 		r = (src as SpotLight3D).spot_range
 	var m := LightPolicy.illum(&"bounce")
-	# (24 Dec) a room's bounce stays about the size of the room: shadowless, 9 m and more of it lay on the road outside, through the walls
-	var room := Interiors.span(src.global_position)
-	l.omni_range = clampf(r * m.y, 9.0, BOUNCE_FAR) if room <= 0.0 else clampf(room * 1.5, 4.0, 9.0)
+	# (24 Dec) in a room a fire's bounce is the room's: it stands in the middle of it (_bounce_at) and reaches its corners, so the far wall
+	# and the near sides of the tables are lit, and it is stronger (to BOUNCE_ROOM_E), as light that has nowhere to go is. Beside the
+	# fire, with 9 m and more of reach, it lit what the fire lit already and lay on the road outside, through the walls. A lamp's stays
+	# at the lamp, and in the room too
+	var room := Interiors.room_of(src.global_position)
+	_bgain[i] = 1.0
+	if not room.is_empty() and _is_fire(src):
+		_bgain[i] = clampf(BOUNCE_ROOM_E / maxf(src.light_energy * m.x, 0.01), 1.0, BOUNCE_ROOM)
+	l.omni_range = clampf(r * m.y, 9.0, BOUNCE_FAR) if room.is_empty() else clampf(Vector2(room.half.x, room.half.z).length() * 1.25, 4.0, 12.0)
 	_bpos[i] = src.global_position
-	l.global_position = _bounce_at(src.global_position)
+	l.global_position = _bounce_at(src.global_position, _is_fire(src))
 	l.visible = true
 	_hazed[i] = 1 if _is_fire(src) and Interiors.at(src.global_position) <= 0.0 and LightingQuality.fire_haze_d() > 0.0 else 0
 	_haze[i].visible = _hazed[i] == 1
@@ -527,7 +537,11 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 ## Where a source's bounce sits: on the ground under it, a little up (30 Nov, the visuals audit LL-21: "from the ground below the
 ## flame" was 0.4 m under the flame light, mid-air under a brazier's metre-high bowl). Never more than 0.9 m under the source (a hearth
 ## on a floor over the terrain, a window high in a wall), and 0.4 m under it where the terrain is over the source (a crypt, a cave).
-static func _bounce_at(src: Vector3) -> Vector3:
+static func _bounce_at(src: Vector3, fire := false) -> Vector3:
+	var room := Interiors.room_of(src) if fire else {}
+	if not room.is_empty():
+		var c: Vector3 = room.c
+		return Vector3(lerpf(src.x, c.x, 0.7), lerpf(src.y, c.y, 0.7), lerpf(src.z, c.z, 0.7))
 	var g := RL.height_at(src.x, src.z)
 	if g > src.y - 0.2:
 		return src + Vector3(0.0, -0.4, 0.0)
@@ -556,10 +570,10 @@ func _bounce_ease(dt: float) -> void:
 			var sp := (src as Light3D).global_position
 			if sp.distance_squared_to(_bpos[i]) > 0.0025:      # (only a source that moved: fires and windows stand still)
 				_bpos[i] = sp
-				l.global_position = _bounce_at(sp)
+				l.global_position = _bounce_at(sp, _is_fire(src as Light3D))
 				if _hazed[i] == 1:
 					_haze[i].global_position = sp + HAZE_LIFT
-			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * ks
+			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * _bgain[i] * ks
 		if _hazed[i] == 1:
 			var hd := LightingQuality.fire_haze_d() * ks
 			var fm := _haze[i].material as FogMaterial
