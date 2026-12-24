@@ -162,8 +162,8 @@ func _stalls(pk: float) -> void:
 	_put(_small, "crate.glb", Vector2(bx, 34.85), -0.3, pk, [[Vector3(0, 0.33, 0), Vector3(0.66, 0.66, 0.66)]])
 	_put(_small, "barrel.glb", Vector2(bx, 35.85), 0.0, pk, [[Vector3(0, 0.42, 0), Vector3(0.6, 0.85, 0.6)]])
 	_put(_small, "barrel.glb", Vector2(bx, 36.75), 0.0, pk, [[Vector3(0, 0.42, 0), Vector3(0.6, 0.85, 0.6)]])
-	_put(_small, "barrel_tipped.glb", Vector2(bx + 0.05, 37.95), 1.4, pk)
-	_put(_small, "crate_broken.glb", Vector2(bx - 1.1, 36.3), 0.4, pk)
+	_put(_small, "barrel_tipped.glb", Vector2(bx + 0.05, 37.95), 1.4, pk, [[Vector3(0, 0.31, 0), Vector3(0.84, 0.62, 0.68)]])
+	_put(_small, "crate_broken.glb", Vector2(bx - 1.1, 36.3), 0.4, pk, [[Vector3(0, 0.31, 0), Vector3(0.64, 0.62, 0.64)]])
 
 
 # --- the yards ---------------------------------------------------------------------------------------------
@@ -180,7 +180,7 @@ func _yards(pk: float) -> void:
 	_put(_small, "barrel.glb", Vector2(15.4, zs + 0.05), 0.4, pk, [[Vector3(0, 0.42, 0), Vector3(0.6, 0.85, 0.6)]])
 	_put(_small, "barrel.glb", Vector2(16.3, zs), 1.9, pk, [[Vector3(0, 0.42, 0), Vector3(0.6, 0.85, 0.6)]])
 	_put(_small, "crate.glb", Vector2(17.3, zs), 0.1, pk, [[Vector3(0, 0.33, 0), Vector3(0.66, 0.66, 0.66)]])
-	_put(_small, "crate_broken.glb", Vector2(18.1, zs + 0.1), 0.5, pk)
+	_put(_small, "crate_broken.glb", Vector2(18.1, zs + 0.1), 0.5, pk, [[Vector3(0, 0.31, 0), Vector3(0.64, 0.62, 0.64)]])
 	_put(_small, "sack.glb", Vector2(19.0, zs), 0.2, pk)
 	# Maud's yard: a washing line behind the house, its basket under it
 	_put(_small, "washing_line.glb", Vector2(-16.2, 52.6), 0.1, pk, [[Vector3(-2.4, 1.3, 0), Vector3(0.14, 2.6, 0.14)], [Vector3(2.4, 1.3, 0), Vector3(0.14, 2.6, 0.14)]], "", 0.0, 2.4 * pk)
