@@ -8,7 +8,7 @@ const ORDER := ["rim_watch", "last_mile"]
 
 const QUESTS := {
 	"rim_watch": {"name": "The Watch on the Rim", "giver": "coyle", "zone": "rift", "offer": true, "shape": 2, "avail": "qd:ll_gate",
-		"where": "Serjeant Coyle, at Lastlight's road gate",
+		"where": "Serjeant Coyle, at the East Gate in Lastlight",
 		"text": "Serjeant Coyle's postern has been shut nine winters against what knocks, and he has never once looked to the rim, where the knocking comes from. He has men enough for a watch, if they had a reason. Go down into the Rift to the Pilgrims' Threshold, at the foot of the pilgrims' stair, read what the last watch left, stand the watch they did not finish, follow their way back up the Descent to the last bell's stone on the Lip, take its flame to the east gate, and decide whether Lastlight keeps a watch on the rim at all.",
 		"steps": [
 			{"kind": "clues", "at": Vector2(450.6, -37.4), "r": 12.0, "need": 2, "label": "The Pilgrims' Threshold",
