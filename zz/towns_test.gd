@@ -100,7 +100,7 @@ func _pieces() -> void:
 		for v: Vector3 in Footing.base_points(Kit.mesh(Plan.GLB, kind)):
 			var w := xf * v
 			var gw := Footing.terrain_y(space, w.x, w.z, w.y)
-			if w.y > gw + (0.25 if kind in props else FLOAT_MAX):   # (0.25: a pole's foot in a mere's bed, under the reeds)
+			if w.y > gw + (0.3 if kind in props else FLOAT_MAX):   # (0.3: a round eel trap's narrow end, a pole's foot in a mere's bed, under the reeds)
 				floating.append("%s at %s (footing %.2f over the ground at %s)" % [kind, xf.origin, w.y - gw, w])
 				break
 		if xf.origin.y < g - 2.6:
@@ -168,7 +168,12 @@ func _walk() -> void:
 			var f: float = nav.call("floor_at", v.global_position.x, v.global_position.z)
 			if absf(v.global_position.y - f) > 0.35:
 				off_floor.append("%s at %s (floor %.2f)" % [vid, v.global_position, f])
-	ok(moved >= start.size() / 2, "the towns' people go about their work (%d of %d moved)" % [moved, start.size()])
+	var held: Array = []
+	for vid: String in start:
+		var v := vs[vid] as Node3D
+		if v.global_position.distance_to(start[vid]) <= 0.5 and not bool(v.get("hidden")):
+			held.append("%s %s %s %.0f/%.0f" % [vid, v.get("state"), v.get("act"), float(v.get("act_t")), float(v.get("act_len"))])
+	ok(moved >= start.size() / 2, "the towns' people go about their work (%d of %d moved; still: %s)" % [moved, start.size(), ", ".join(held)])
 	ok(off_floor.is_empty(), "everyone stands on a floor %s" % [off_floor])
 
 
