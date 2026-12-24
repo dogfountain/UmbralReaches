@@ -1598,6 +1598,15 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 		k.box("lore_slates", Vector3(o.x, y0 + 4.5, o.z) + b * Vector3(sx * hx * 0.5, 0, (hz0 + hz1) * 0.5), Vector3(hx + 0.6, 0.18, hz1 - hz0 + 0.8), b * Basis(Vector3.BACK, sx * -0.5), true, 0.85)
 	# the loft over the back half, a ladder of cleats up the back wall
 	k.box("wood", Vector3(o.x, y0 + BH_LOFT, o.z) + b * Vector3(0, 0, (hz0 + 0.0) * 0.5), Vector3(hx * 2.0 - 0.5, 0.14, -hz0 - 0.2), b, true, 0.8)
+	# the way in: stone steps up the footing's open front, left of the loft's flight: the bank lies 70 cm under the floor there and the
+	# boat-house had a bare ledge all round (24 Dec)
+	var door_top := Vector3(o.x, y0, o.z) + b * Vector3(-1.65, 0, hz1 + 0.15)
+	var door_low := y0
+	for dx: float in [-0.6, 0.6]:
+		door_low = minf(door_low, RealmLayout.ground(space, door_top.x + b.z.x * 1.2 + b.x.x * dx, door_top.z + b.z.z * 1.2 + b.x.z * dx))
+	var door_rise := clampf(y0 - door_low, 0.3, 1.3)
+	var door_n := Metrics.steps_for(door_rise)
+	k.stairs("stone", door_top + b.z * (0.42 * float(door_n)) + Vector3.DOWN * door_rise, door_top, 1.5, door_n)
 	# the ladder of cleats climbs from the ground at its foot (the bank falls away from the floor's height after the spread: a first step a
 	# metre up was out of reach), a tread to every 0.27 m
 	var loft_y := y0 + BH_LOFT + 0.07
