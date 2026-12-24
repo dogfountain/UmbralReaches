@@ -14,6 +14,7 @@ extends RefCounted
 ##   linger(host, at, r, life, gloom, every, col)   a pool that hurts while you stand in it
 ##   lob(host, from, to, time, col)     a glob thrown on a visible arc (visual only)
 
+const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Synth := preload("res://core/vfx/synth.gd")
 const BoneMesh := preload("res://core/enemy/bone_mesh.gd")
 const RED := Color(2.6, 0.55, 0.1)          ## SpellFx.DANGER_RED: a red the night grade keeps
@@ -91,6 +92,8 @@ static func _land(at: Vector3, opts: Dictionary, col: Color) -> void:
 	var centre := at + (b * Vector3(0, 0, -rect.y) if rect != Vector2.ZERO else Vector3.ZERO)
 	var span := maxf(r, rect.length())
 	var fx: String = opts.get("fx", "blast")
+	if span >= 1.4 and fx != "acid" and fx != "sigil":
+		Breakables.strike(Vfx.host(), centre + Vector3.UP * 0.4, minf(span, 4.0) * 0.85, 6.5)
 	var spikes: String = opts.get("spikes", "")
 	if spikes != "":
 		var host := Vfx.host()
