@@ -861,7 +861,7 @@ static func _fits(id: String, basis: Basis, at: Vector2, gy: float, clear: Array
 			if at.distance_to(Vector2(q.x, q.y)) < q.z + tr:
 				return false
 	var reach := float(TreeGen.kind(id).spread) * sc.x * 1.6
-	var wall := RealmMarch.wall_dist(at) < reach + WALL_HALF
+	var wall := RealmMarch.barrier_dist(at) < reach + WALL_HALF
 	var edge := not RealmLayout.BOUNDS.grow(-reach - 6.0).has_point(at)
 	for v: Vector3 in _low_leaves(id):
 		if v.y * sc.y > HEAD_WALL + 8.0:
@@ -873,7 +873,7 @@ static func _fits(id: String, basis: Basis, at: Vector2, gy: float, clear: Array
 			return false
 		if over < HEAD_CLEAR and clear.any(func(tc: Array) -> bool: return p.distance_to(tc[0]) < float(tc[1])):
 			return false
-		if over < HEAD_WALL and ((wall and RealmMarch.wall_dist(p) < WALL_HALF) or (edge and Tables.on_edge_wall(p, 0.0))):
+		if over < HEAD_WALL and ((wall and RealmMarch.barrier_dist(p) < WALL_HALF) or (edge and Tables.on_edge_wall(p, 0.0))):
 			return false
 	return true
 

@@ -327,6 +327,9 @@ static func _prot(p: Vector2, r: float) -> void:
 
 ## Does any registered site touch `box` (grown by `margin`)? Looks only at the sites near it (the index), not at every site.
 static func site_hit(box: Rect2, margin: float, prot := true) -> bool:
+	var mid := box.get_center()
+	if absf(absf(mid.x) - 240.0) < 60.0 and mid.y < 360.0 and RealmMarch.barrier_dist(mid) < maxf(box.size.x, box.size.y) * 0.5 + margin + 2.5:
+		return true                                   # (the March Wall and its spurs are lanes, not sites)
 	if _sidx_n != WorldLanes.sites.size():
 		_reindex()
 	var g := box.grow(margin)

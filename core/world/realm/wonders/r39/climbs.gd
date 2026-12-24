@@ -177,7 +177,7 @@ static func _clear(p: Vector2, top: Vector2, t: Dictionary) -> bool:
 		var q := p + d * v
 		if RealmLayout.path_dist(q) < 8.0:
 			return WK.rej(t, "way")
-		if RealmMarch.wall_dist(q) < 7.0:
+		if RealmMarch.barrier_dist(q) < 7.0:
 			return WK.rej(t, "march wall")
 		if WK.wet(q.x, q.y):
 			return WK.rej(t, "water")

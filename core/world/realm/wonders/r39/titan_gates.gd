@@ -166,7 +166,7 @@ func _plan(base: Vector2, dir: Vector2, side: Vector2) -> Dictionary:
 
 ## Is `p`, with `half` metres round it, dry ground clear of ways, the March Wall and every site?
 func _stands(p: Vector2, half: float) -> bool:
-	return not WK.wet(p.x, p.y) and RealmLayout.path_dist(p) > 4.0 and RealmMarch.wall_dist(p) > 4.0 \
+	return not WK.wet(p.x, p.y) and RealmLayout.path_dist(p) > 4.0 and RealmMarch.barrier_dist(p) > 4.0 \
 		and not WK.site_hit(Rect2(p - Vector2(half, half), Vector2(half, half) * 2.0), 1.0)
 
 
