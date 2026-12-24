@@ -154,8 +154,10 @@ static func build(parent: Node) -> void:
 		var yaw3 := atan2(-to_h3.x, -to_h3.y) + PI
 		var fp3: Vector3 = L.rune_stone(sa, yaw3, rng.randf_range(1.7, 2.1))
 		if String(sv[0]) == "tw_song_4":
-			# the Order's hand over the chiselled verse
-			L.panel(fp3 + Basis(Vector3.UP, yaw3) * Vector3(0, 0.55, 0.0), Basis(Vector3.UP, yaw3) * Vector3(0, 0, -1), 0.42, 0.24, LA.C_TEXT)
+			# the Order's hand over the chiselled verse, on the stone's own leaning face (rune_stone returns where the reader stands, 0.6 m
+			# out: the verse hung in the air there)
+			var sb3: Basis = (L.seated as Transform3D).basis.orthonormalized()
+			L.panel(fp3 + Vector3.UP * 0.3 + sb3.z * 0.6 + sb3.y * 0.56, -sb3.z, 0.42, 0.24, LA.C_TEXT)
 		for j3 in 2:
 			var so3 := sa + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.8, 1.2), 0, 0)
 			L.stone(L.p, L.gv(so3.x, so3.z), Vector3(0.35, 0.25, 0.3) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
