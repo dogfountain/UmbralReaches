@@ -230,10 +230,26 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 			FarDetail.register(root, fm.mesh, Transform3D.IDENTITY, FAR_FROM, fmat, false)
 		far_root.free()
 		FarDetail.near_ends(root, FAR_FROM, 8.0)
+	# a cottage's windows (cottage_kit.py build_near): the middle of each opening and the way into the room
+	var wins: Array = [[Vector3(-hw + w * 0.72, 1.4, -hd + 0.25), Vector3.BACK], [Vector3(hw - w * 0.3, 1.4, hd - 0.25), Vector3.FORWARD],
+		[Vector3(hw - w * 0.7, 1.4, hd - 0.25), Vector3.FORWARD], [Vector3(-hw + 0.25, 1.4, 0.0), Vector3.RIGHT]]
+	if not ruined:
+		# the model's walls leave the four openings free, and their glass or shutters were drawn only (24 Dec: from the yard he could
+		# climb in over a sill, into a shut house with no way out)
+		var shut := StaticBody3D.new()
+		shut.name = "WindowSolids"
+		shut.collision_layer = Layers.WORLD
+		shut.collision_mask = 0
+		L.holder.add_child(shut)
+		for wn: Array in wins:
+			var side := absf((wn[1] as Vector3).x) > 0.5
+			var cs := CollisionShape3D.new()
+			cs.shape = BoxShape3D.new()
+			(cs.shape as BoxShape3D).size = (Vector3(0.14, 0.96, 0.86) if side else Vector3(0.86, 0.96, 0.14)) * sc       # (the opening is 0.8 x 0.9)
+			shut.add_child(cs)
+			cs.global_transform = Transform3D(bas.orthonormalized(), xf * (wn[0] as Vector3))
 	if state == "lit":
 		# every window of a lit cottage: its warm shaft on the ground and its glow on the wall round it
-		var wins: Array = [[Vector3(-hw + w * 0.72, 1.4, -hd + 0.25), Vector3.BACK], [Vector3(hw - w * 0.3, 1.4, hd - 0.25), Vector3.FORWARD],
-			[Vector3(hw - w * 0.7, 1.4, hd - 0.25), Vector3.FORWARD], [Vector3(-hw + 0.25, 1.4, 0.0), Vector3.RIGHT]]
 		for wn: Array in wins:
 			var pc: Vector3 = wn[0]
 			var inward: Vector3 = wn[1]
