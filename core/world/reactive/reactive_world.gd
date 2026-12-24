@@ -5,7 +5,8 @@ extends Node
 ##   grass     each slot stamps the trample field (trample_sim.gd) every frame with the segment it moved along; the grass and
 ##             bush shaders read it and lean away, then spring back (docs/world_aaa/reactive_world.md).
 ##   prints    a slot that has walked a stride lays a footprint or hoofprint in the ground under it (footprints.gd) and, at
-##             speed, kicks up dust, ash, salt or mud spray.
+##             speed, kicks up dust, ash, salt or mud spray. A roll and a slide tear a furrow, a leap's landing and a hard blow
+##             throw up what the ground there is made of and leave it bruised (24 Dec).
 ##   water     a slot wading or landing in water adds rings (ripples.gd) and a splash; the Hollow Fen's water shader reads them.
 ##   wind      reads the weather agent's `wind_dir` global into Sway.wind_yaw, so flags stream downwind (cloth shaders read the
 ##             globals wind_dir / wind_strength themselves).
@@ -48,6 +49,9 @@ var _spd := PackedFloat32Array()
 var _rt := PackedFloat32Array()                ## s to this slot's next wading ring
 var _swim := PackedByteArray()                 ## 1 while in water
 var _side := PackedByteArray()
+var _peak := PackedFloat32Array()              ## m over the land at the top of the leap it is in
+var _rolled := PackedByteArray([0])            ## 1 while the wanderer rolls or slides
+var _torn := 0.0                               ## m rolled or slid since the last furrow
 var _land := PackedByteArray()                 ## 1 on the land, 0 off it, 2 not looked at yet: kept while a slot stands still
 var _n := 0
 var _wet := 0.0
@@ -84,6 +88,7 @@ func _ready() -> void:
 	_swim.resize(MAXN)
 	_side.resize(MAXN)
 	_land.resize(MAXN)
+	_peak.resize(MAXN)
 	attached += 1
 	_blow_seen = Blows.count
 	# each periodic clock starts at its own phase (TickPhase): never on the frame other systems tick
@@ -182,6 +187,7 @@ func _look(cp: Vector3) -> void:
 	var o_rt := _rt.duplicate()
 	var o_swim := _swim.duplicate()
 	var o_side := _side.duplicate()
+	var o_peak := _peak.duplicate()
 	_n = want.size()
 	for i in MAXN:
 		if i >= _n:
@@ -200,6 +206,7 @@ func _look(cp: Vector3) -> void:
 			_rt[i] = o_rt[j]
 			_swim[i] = o_swim[j]
 			_side[i] = o_side[j]
+			_peak[i] = o_peak[j]
 		else:
 			_last[i] = nd.global_position
 			_acc[i] = 0.0
@@ -207,6 +214,7 @@ func _look(cp: Vector3) -> void:
 			_rt[i] = 0.0
 			_swim[i] = 0
 			_side[i] = 0
+			_peak[i] = 0.0
 
 
 func _d2(n: Node3D, cp: Vector3) -> float:
@@ -256,6 +264,14 @@ func _slots(dt: float, cp: Vector3) -> void:
 			in_w = RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
 			on_land = air > -2.5 and air < 0.9 and not in_w
 			_land[i] = 1 if on_land else 0
+			if air > 0.3:
+				_peak[i] = maxf(_peak[i], air)
+			elif air < 0.15 and _peak[i] > 0.0:
+				if k != PLAYER and _peak[i] > 0.8 and on_land and i < walk_n:      # (the wanderer's own landing is a blow: player_locomotion.gd, _blow_ground)
+					_landed(k, p, _peak[i])
+				_peak[i] = 0.0
+			if i == 0 and k == PLAYER:
+				_tumble(p, last, d, on_land and air < 0.3)
 		# grass
 		var near_c := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0      # (past that the field is not read, and its torus would alias)
 		if i < stamp_n and on_land and near_c:
@@ -273,6 +289,40 @@ func _slots(dt: float, cp: Vector3) -> void:
 		# water
 		if not still:
 			_water(i, k, p, air, in_w, spd, dt)
+
+
+## A horse or a foe comes down out of a leap `peak` m high.
+func _landed(k: int, p: Vector3, peak: float) -> void:
+	var hard := clampf((peak - 0.4) / 3.0, 0.15, 1.0)
+	var big := 1.4 if k == HORSE else 1.0
+	var g := prints.kick(p, Vector3.ZERO, hard, _wet, _frost)
+	if hard > 0.4 and FootprintsScript.SOIL.has(g):
+		prints.stain(FootprintsScript.Stain.BLOW, p, Vector3.ZERO, Vector2.ONE * (0.35 + 0.5 * hard) * big, FootprintsScript.SOIL[g], 0.4 + 0.4 * hard, 0.5)
+
+
+## The wanderer rolls or slides from `last` to `p`: dust off the place he throws himself down, then a furrow every metre.
+func _tumble(p: Vector3, last: Vector3, d: float, on_land: bool) -> void:
+	var w := _player as Player
+	var on := w != null and on_land and (w.is_rolling() or w.is_sliding())
+	if not on:
+		_rolled[0] = 0
+		return
+	var way := Vector3(p.x - last.x, 0.0, p.z - last.z)
+	if d < 0.001:
+		return
+	way /= d
+	var cg := FootprintsScript.cover_ground(WxState.underfoot)
+	if _rolled[0] == 0:
+		_rolled[0] = 1
+		_torn = 0.35
+		prints.kick(p, -way * 1.6, 0.25, _wet, _frost, cg)
+	_torn += d
+	if _torn < 1.0:
+		return
+	_torn = 0.0
+	var g := prints.kick(p, -way * 0.8, 0.0, _wet, _frost, cg)
+	if FootprintsScript.SOIL.has(g):
+		prints.stain(FootprintsScript.Stain.SCUFF, p - way * 0.5, way, Vector2(0.3, 0.85), FootprintsScript.SOIL[g], 0.6 + 0.3 * _wet, 0.55)
 
 
 func _print(i: int, k: int, p: Vector3, dir: Vector2, spd: float) -> void:
@@ -373,7 +423,19 @@ func _blows(dt: float, cp: Vector3) -> void:
 		var i := (Blows.count - 1 - n) % Blows.N
 		if Blows.at[i].distance_squared_to(cp) < ReactiveQuality.REACH * ReactiveQuality.REACH:
 			_blow_water(Blows.at[i], Blows.reach[i], Blows.hard[i])
+			_blow_ground(Blows.at[i], Blows.reach[i], Blows.hard[i])
 	_blow_seen = Blows.count
+
+
+## The ground under a blow: what it is made of flies up, and where it is soft it stays bruised, with the soil thrown out round it.
+func _blow_ground(p: Vector3, r: float, k: float) -> void:
+	var h := RL.height_at(p.x, p.z)
+	if absf(p.y - h) > 0.9 or RL.in_water(p.x, p.z):
+		return
+	var at := Vector3(p.x, h, p.z)
+	var g := prints.kick(at, Vector3.ZERO, clampf(k * (0.4 + 0.1 * r), 0.1, 1.0), _wet, _frost)
+	if FootprintsScript.SOIL.has(g):
+		prints.stain(FootprintsScript.Stain.BLOW, at, Vector3.ZERO, Vector2.ONE * clampf(r * 0.38, 0.45, 2.4), FootprintsScript.SOIL[g], 0.35 + 0.5 * k, 0.7)
 
 
 func _blow_water(p: Vector3, r: float, k: float) -> void:
