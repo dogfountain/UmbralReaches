@@ -10,6 +10,7 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
+const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 
 const CLOTH := Color(0.2, 0.17, 0.13)
 const ROBE := Color(0.13, 0.1, 0.085)
@@ -139,7 +140,8 @@ static func _ferry(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D,
 	b.box(Vector3(0, 0.18, -1.55), Vector3(0.7, 0.34, 0.16), Basis(Vector3.RIGHT, -0.3), WOOD * 0.85)
 	b.box(Vector3(0, 0.12, -0.3), Vector3(0.8, 0.05, 0.28), Basis.IDENTITY, WOOD)
 	b.bar(Vector3(-0.2, 0.2, 0.8), Vector3(0.9, 1.9, 0.8), 0.06, WOOD)
-	_mesh(parent, b, Vector3(bank.x + 2.4, wy - 0.12, bank.y + 0.5), PI * 0.5 + 0.1, "Skiff")
+	var skiff := _mesh(parent, b, Vector3(bank.x + 2.4, wy - 0.12, bank.y + 0.5), PI * 0.5 + 0.1, "Skiff")
+	PropSolids.add(parent, AABB(Vector3(-0.55, 0.0, -1.7), Vector3(1.1, 0.4, 3.4)), [skiff.transform], "SkiffSolid")
 	_note(parent, Vector3(bank.x + 0.5, RealmLayout.ground(space, bank.x, bank.y) + 1.0, bank.y), "Hold the lamp to the water",
 		"The oil is full and the wick is new. Whoever keeps this expects a crossing, and has no fare in mind.")
 
@@ -165,7 +167,8 @@ static func _hide(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, 
 		b.bar(Vector3(x, 1.95, 0.95), Vector3(x * 1.08, 0.1, -1.3), 0.09, Color(0.1, 0.13, 0.08) if i % 2 == 0 else Color(0.08, 0.1, 0.07))
 	b.box(Vector3(0, 0.03, -0.2), Vector3(1.8, 0.05, 1.6), Basis(Vector3.UP, 0.2), Color(0.18, 0.13, 0.1))
 	b.box(Vector3(0.7, 0.18, 0.7), Vector3(0.45, 0.36, 0.4), Basis(Vector3.UP, 0.3), WOOD)
-	_mesh(parent, b, Vector3(c.x, y, c.y), yaw, "HuntersHide")
+	var hide := _mesh(parent, b, Vector3(c.x, y, c.y), yaw, "HuntersHide")
+	PropSolids.trimesh(hide, "HideSolid", null, Layers.PROPS)          # (its own poles: he walked through the lean-to, 24 Dec)
 	var tr := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, y, c.y))
 	var lp := tr * Vector3(0.7, 0.36, 0.7)
 	var lamp: Lamp = place.call({"id": "hunter_lantern", "look": "shutter", "x": lp.x, "z": lp.z, "y": lp.y, "kept": true, "face": yaw + 0.3, "on_path": true})
