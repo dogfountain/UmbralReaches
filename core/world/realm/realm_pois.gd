@@ -356,6 +356,8 @@ static func _miniboss(host: Node3D, id: String, at: Vector3, radius: float, regi
 static func _open_floor(space: PhysicsDirectSpaceState3D, xf: Transform3D, offsets: Array, r: float) -> Vector3:
 	var best := Vector3.INF
 	var best_s := -INF
+	var bosses: Dictionary = (load("res://core/world/realm/realm_bosses.gd") as GDScript).get_script_constant_map()     # (no preload: a cycle)
+	var fires: Array = (bosses.BRAZIERS as Dictionary).values() + (bosses.R34_FIRES as Dictionary).values()
 	for off: Vector3 in offsets:
 		var c: Vector3 = xf * off
 		c.y = RealmLayout.ground(space, c.x, c.z)
@@ -373,6 +375,10 @@ static func _open_floor(space: PhysicsDirectSpaceState3D, xf: Transform3D, offse
 		if not RealmLayout.BOUNDS.grow(-8.0).has_point(Vector2(c.x, c.z)):
 			bad += 20
 		var sc := minf(near, 30.0) - float(bad) * 6.0
+		# a guardian does not rise in a light: off every fire by the widest a tended hearth throws (19.5 m: the Sexton of the Fen
+		# lay 15.9 m from the Barrow Field's fire: once the hearth had grown it could not rise)
+		if fires.any(func(f: Array) -> bool: return (f[0] as Vector2).distance_to(Vector2(c.x, c.z)) < 19.5):
+			sc -= 30.0
 		if sc > best_s:
 			best_s = sc
 			best = c
@@ -708,7 +714,7 @@ static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionar
 	_grapple(host, at.call(Vector3(0, BELFRY_TOP - 1.05, 0)), stage)
 	_perch(host, at.call(Vector3(0.0, BELFRY_FLOOR, face - 0.3)), b.z, BELFRY_FLOOR - o.y)
 	# the fighting floor: the open fen behind the tower
-	var mb := _open_floor(space, xf, [Vector3(0, 0, -11.0), Vector3(-11.0, 0, -2.0), Vector3(11.0, 0, -2.0), Vector3(-9.0, 0, 8.0), Vector3(9.0, 0, 9.0)], 7.0)
+	var mb := _open_floor(space, xf, [Vector3(0, 0, -11.0), Vector3(-11.0, 0, -2.0), Vector3(11.0, 0, -2.0), Vector3(9.0, 0, 9.0)], 7.0)      # (not at -9, 8: the bell's tongue lies there, quest_chains_verbs.gd)
 	_miniboss(host, "belfry_fen", mb, 7.0, "fen", "sexton")
 	# a pale lamp left in the bell stage, hung from the bell beam: the tower reads from east_way at night
 	_lamp(host, at.call(Vector3(-1.0, BELFRY_TOP - 1.2, 0.18)), b.z, Color(0.75, 0.85, 1.0), 0.9, 7.0)
