@@ -30,7 +30,20 @@ const CARRIERS := {"FM_Cottage": [
 	[Vector3(5.3, 0.385, -2.66), Vector3(5.3, 0.385, 2.34), 0.09, 0.07], [Vector3(6.2, 0.385, -2.66), Vector3(6.2, 0.385, 2.34), 0.09, 0.07],
 	[Vector3(5.3, 0.655, -2.66), Vector3(5.3, 0.655, 2.34), 0.09, 0.07], [Vector3(6.2, 0.655, -2.66), Vector3(6.2, 0.655, 2.34), 0.09, 0.07],
 	[Vector3(5.3, 0.925, -2.66), Vector3(5.3, 0.925, 2.34), 0.09, 0.07], [Vector3(6.2, 0.925, -2.66), Vector3(6.2, 0.925, 2.34), 0.09, 0.07],
-	[Vector3(5.3, 1.195, -2.66), Vector3(5.3, 1.195, 2.34), 0.09, 0.07], [Vector3(6.2, 1.195, -2.66), Vector3(6.2, 1.195, 2.34), 0.09, 0.07]]}
+	[Vector3(5.3, 1.195, -2.66), Vector3(5.3, 1.195, 2.34), 0.09, 0.07], [Vector3(6.2, 1.195, -2.66), Vector3(6.2, 1.195, 2.34), 0.09, 0.07]],
+	"FM_TitheBarn": [[Vector3(-2.6, 0.0, 11.0), Vector3(2.6, 0.0, 11.0), 0.56, 0.3]]}      # the porch's floor lies half a metre over the yard: a sill to step on
+## Solids the generated boxes leave out, [cx, cy, cz, sx, sy, sz, yaw] in the piece's frame: the barn porch's floor and the door steps (a
+## visitor stood shin-deep in the drawn boards and stones). Not in reach_towns_boxes.gd: tools/blender/reach_towns.py writes that one.
+const STEP_BOXES := {
+	"FM_TitheBarn": [[0, -0.06, 8.25, 5.6, 0.88, 5.0, 0], [0, -0.1, 11.0, 5.2, 0.5, 0.56, 0]],
+	"FM_Farmhouse": [[-2.2, -0.1, 4.35, 2.0, 0.66, 0.7, 0], [-2.2, 0.0, 4.15, 2.0, 0.9, 0.36, 0]],
+	"FM_Cottage": [[-1.4, -0.1, 3.6, 1.6, 0.76, 0.7, 0], [-1.4, 0.0, 3.45, 1.6, 1.0, 0.36, 0]],
+	"LL_Inn": [[-2.0, -0.1, 5.95, 1.8, 0.66, 0.8, 0], [-2.0, 0.0, 5.8, 1.8, 0.92, 0.44, 0]],
+	"LL_LampTower": [[0, -0.1, 4.75, 1.8, 0.76, 1.0, 0], [0, 0.0, 4.6, 1.8, 1.0, 0.64, 0]],
+	"LL_Watch": [[-1.4, -0.1, 4.0, 1.6, 0.56, 0.7, 0], [-1.4, 0.0, 3.85, 1.6, 0.8, 0.36, 0]],
+	"LL_Store": [[0, -0.1, 3.2, 2.0, 0.46, 0.7, 0], [0, 0.0, 3.05, 2.0, 0.7, 0.36, 0]],
+	"RH_Smokehouse": [[0, -0.1, 2.6, 1.3, 0.76, 0.7, 0], [0, 0.0, 2.42, 1.3, 1.0, 0.4, 0]],
+}
 const CARRIER_TINT := Color(0.72, 0.76, 0.66)      ## the vertex tint of the beams beside them
 const CARRIER_UV := 0.26                           ## and their texture's turns a metre
 const WALK_STEP_RUN := 3.0          ## RH_WalkStep's run from the walk down to the bank
@@ -393,6 +406,11 @@ static func _add_far(merge: Dictionary, fm: Mesh, xf: Transform3D) -> void:
 	(merge.far as SurfaceTool).append_from(fm, 0, xf)
 
 
+## A punt's boards, sides and ends, as [centre, size] in its own frame.
+const PUNT_SOLIDS := [[Vector3(0, 0.16, 0), Vector3(5.0, 0.32, 1.1)], [Vector3(0, 0.32, 0.56), Vector3(4.6, 0.6, 0.1)],
+	[Vector3(0, 0.32, -0.56), Vector3(4.6, 0.6, 0.1)]]
+
+
 ## The town's merged mesh (lit glass swapped in) under its own node, and its merged far silhouette taking over from
 ## NEAR_END (FarDetail: the near mesh fades out as the far one fades in).
 ## The towns' small things (racks, boats, ricks, scarecrows, a well, a wain), once the Realm is done (after the terrain
@@ -427,6 +445,8 @@ static func _props_later(root: Node, hosts: Dictionary, merge: Dictionary) -> vo
 			_add_near(m, mesh, xf, "props")
 			_cols(shapes, kind, xf)
 			if kind == "RH_Punt":
+				for bx: Array in PUNT_SOLIDS:                  # (no box table of its own: the boats were walked through, 24 Dec)
+					shapes.append([Kit.box(bx[1]), xf * Transform3D(Basis.IDENTITY, bx[0])])
 				hulls.append([host.global_transform * xf, (Plan.KIND[kind] as Dictionary).rect, 0.6])
 			placed.append({"kind": kind, "town": town, "xf": xf})
 		preload("res://core/world/realm/flora_beds.gd").under(host, hulls)
@@ -490,7 +510,7 @@ static func _stilt_y(space: PhysicsDirectSpaceState3D, kind: String, at: Vector2
 static func _cols(shapes: Array, kind: String, xf: Transform3D) -> void:
 	if _box_map.is_empty():
 		_box_map = (Boxes as Script).get_script_constant_map()
-	var rows: Array = _box_map.get(kind.to_upper() + "_BOXES", [])
+	var rows: Array = (_box_map.get(kind.to_upper() + "_BOXES", []) as Array) + (STEP_BOXES.get(kind, []) as Array)
 	var sc := xf.basis.get_scale()
 	var rot := xf.basis.orthonormalized()
 	for r: Array in rows:
