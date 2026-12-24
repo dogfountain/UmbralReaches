@@ -249,7 +249,7 @@ static func _gate(L: RefCounted, id: String, site: String, path: String, s: floa
 	if last != Vector3.INF:
 		var face := last + Vector3.UP * 1.3
 		var out := Vector3(c.x - last.x, 0, c.y - last.z).normalized()
-		L.scrap(id, face + out * 0.9, face)
+		L.scrap(id, face + out * 0.9, face + out * 0.36)      # (the mote before the post's face, not in the post's middle)
 
 
 ## The Waiting Field's gate: two tomb-stone posts across necropolis_way where the paving begins, a low

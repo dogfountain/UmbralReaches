@@ -193,7 +193,7 @@ static func _barrow(L: RefCounted, c: Vector2, ln: float, wd: float, ht: float, 
 			L.p.box("lore_cold", mouth + b * Vector3(0.85, 0.6 + 0.2 * float(i), -0.31), Vector3(0.18, 0.016, 0.01), b * Basis(Vector3.BACK, -a3), false, 0.5)
 		L.rubble(k, mouth + b * Vector3(1.6, 0, -0.8), 0.9, 6, key, false)
 	if lore_id != "":
-		L.scrap(lore_id, mouth + b * Vector3(0, 0.3, -1.4) + (b * Vector3(-0.9, 0, 0) if lore_id == "br_broken" else Vector3.ZERO), mouth + Vector3.UP * 1.6)
+		L.scrap(lore_id, mouth + b * Vector3(0, 0.3, -1.4) + (b * Vector3(-0.9, 0, 0) if lore_id == "br_broken" else Vector3.ZERO), mouth + b * Vector3(0, 1.55, -0.52))      # (the mote before the lintel's carved face: at the mouth's middle it hung inside the stone)
 	return mouth + b * Vector3(0, 1.1, -1.3)
 
 
