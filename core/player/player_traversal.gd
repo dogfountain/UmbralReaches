@@ -239,9 +239,20 @@ func _climb_spot(from: Vector3, nf: Vector3, top: float) -> Vector3:
 		if deck.is_empty() or (deck.normal as Vector3).y < 0.7:
 			continue
 		var at := player.locomotion._stand_on(deck)
-		if player.locomotion._fits(at):
+		if player.locomotion._fits(at) and _over_clear(from, at, top):
 			return at
 	return Vector3.INF
+
+
+## Is the way onto a ledge's top open: nothing upright between where he is (`from`) and where he would stand (`to`), a hand and a chest
+## over the top (`top`)? The looks for a top are cast down from a little way in: behind a plank wall they began in the room beyond, found
+## its floor, and he was drawn up through the wall (24 Dec: into the Keg's shut loft, with no way out).
+func _over_clear(from: Vector3, to: Vector3, top: float) -> bool:
+	for up: float in [0.3, 1.0]:
+		var h := player.locomotion._ray(Vector3(from.x, top + up, from.z), Vector3(to.x, top + up, to.z), player.collision_mask)
+		if not h.is_empty() and absf((h.normal as Vector3).y) < 0.6:
+			return false
+	return true
 
 
 ## From the hang up onto the ledge, if there is room to stand up there.
@@ -597,7 +608,7 @@ func _try_mantle(wish: Vector3) -> bool:
 		return false                               # no room to stand up there
 	# head clearance on the way up, tested a little off the wall (touching it counts as a hit)
 	var off_wall := player.global_transform.translated(Vector3(wall_n.x, 0.0, wall_n.z).normalized() * 0.06)
-	if player.test_move(off_wall, Vector3.UP * (rise + 0.1)):
+	if player.test_move(off_wall, Vector3.UP * (rise + 0.1)) or not _over_clear(player.global_position, dest, top.y):
 		return false
 	player.locomotion._end_slide()
 	_mantle_from = player.global_position

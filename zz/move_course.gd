@@ -35,6 +35,7 @@ extends Node3D
 ##   steeptap   a 60 deg slope and corner: two walls, jump tapped without end: no way up
 ##   vaultdrop  a wall with a 2.2 m drop behind it: over, and down at a fall's pace
 ##   camwall    back to a wall, looking up: the lens stays on his side of it
+##   thinwall   a plank wall with a room behind it, its floor 0.9 / 1.9 / 3.2 m up: jumped at without end he never comes through it
 ##   deck       the rolled-off edge: he falls in the air's pose, not the run's
 
 const WORLD := 1
@@ -78,6 +79,7 @@ func _ready() -> void:
 		# what a press must do where the ground, a wall or a foe is in its way
 		["hop2", 256.0], ["rifthill", 264.0], ["riftfoe", 272.0], ["kerb", 280.0], ["slidewall", 288.0], ["lowhop", 296.0],
 		["steeptap", 304.0], ["corner", 312.0], ["vaultdrop", 320.0], ["camwall", 328.0], ["deck", 256.0],
+		["thinwall_lo", 336.0], ["thinwall_hi", 344.0], ["thinwall_up", 352.0],
 	]
 
 
@@ -198,6 +200,11 @@ func _build_course() -> void:
 	# lane 328: a wall right behind him (he looks to -z)
 	_box(Vector3(328, -0.5, 0), Vector3(6, 1, 20))
 	_box(Vector3(328, 4.0, 1.5), Vector3(20, 8, 1))
+	# lanes 336, 344, 352: a wall 0.12 m thick at z -8, and a room's floor right behind it
+	for w: Array in [[336.0, 0.9], [344.0, 1.9], [352.0, 3.2]]:
+		_box(Vector3(w[0], -0.5, -1.0), Vector3(6, 1, 14))
+		_box(Vector3(w[0], 3.5, -8.06), Vector3(6, 7, 0.12))
+		_box(Vector3(w[0], float(w[1]) - 0.1, -11.12), Vector3(6, 0.2, 6.0))
 	# lane 240: floor and a 1 m block the body gets pushed into
 	_box(Vector3(240, -0.5, -5), Vector3(6, 1, 20))
 	_box(Vector3(240, 0.5, -6.0), Vector3(6, 1.0, 3.0))
@@ -302,7 +309,7 @@ func _next() -> void:
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		(e as Node).queue_free()
 	leg += 1
-	while leg < legs.size() and only != "" and legs[leg][0] != only:
+	while leg < legs.size() and only != "" and not String(legs[leg][0]).begins_with(only):
 		leg += 1
 	if leg >= legs.size():
 		var s := "MOVE DONE pass=%d fail=%d" % [passed, failed]
@@ -682,6 +689,13 @@ func _trav(delta: float) -> void:
 				_report(true, "no hang")
 			elif t > 6.0:
 				_report(false, "never landed y=%.2f" % p.global_position.y)
+		"thinwall_lo", "thinwall_hi", "thinwall_up":
+			_drive(fwd)
+			_press("jump", fmod(t, 0.36) < 0.12)
+			if p.global_position.z < -8.2:
+				_report(false, "through the wall, at y %.2f" % p.global_position.y)
+			elif t > 9.0:
+				_report(not p.is_hanging(), "kept out%s" % (", but hangs on it" if p.is_hanging() else ""))
 		"hop2":
 			var n := int(state.get("n", 0))
 			state["n"] = n + 1
