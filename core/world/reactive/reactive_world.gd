@@ -16,6 +16,7 @@ extends Node
 const RL := preload("res://core/world/realm/realm_land.gd")
 const TrampleScript := preload("res://core/world/reactive/trample_sim.gd")
 const FootprintsScript := preload("res://core/world/reactive/footprints.gd")
+const WonderKit := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const RipplesScript := preload("res://core/world/reactive/ripples.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -47,6 +48,7 @@ var _last := PackedVector3Array()
 var _acc := PackedFloat32Array()               ## metres walked since the last print
 var _spd := PackedFloat32Array()
 var _rt := PackedFloat32Array()                ## s to this slot's next wading ring
+var _pool_y := NAN                             ## the pool under the land the wanderer stands in (WonderKit.pool_at), NAN in none
 var _swim := PackedByteArray()                 ## 1 while in water
 var _side := PackedByteArray()
 var _peak := PackedFloat32Array()              ## m over the land at the top of the leap it is in
@@ -262,6 +264,9 @@ func _slots(dt: float, cp: Vector3) -> void:
 			spd = lerpf(_spd[i], d / dt, minf(dt * 8.0, 1.0))
 			_spd[i] = spd
 			in_w = RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
+			if i == 0:
+				_pool_y = WonderKit.pool_at(p) if air < -1.0 else NAN      # (under the land: a cistern's or a cave's own water)
+				in_w = in_w or not is_nan(_pool_y)
 			on_land = air > -2.5 and air < 0.9 and not in_w
 			_land[i] = 1 if on_land else 0
 			if air > 0.3:
@@ -363,7 +368,7 @@ func _water(i: int, k: int, p: Vector3, air: float, in_w: bool, spd: float, dt: 
 	_swim[i] = 1 if in_w else 0
 	if not in_w:
 		return
-	var wy := RL.water_y_at(p.x, p.z)
+	var wy := _pool_y if i == 0 and not is_nan(_pool_y) else RL.water_y_at(p.x, p.z)
 	var big := 1.6 if k == HORSE else (0.85 if k == FOE else 1.0)
 	if not was and (spd > 1.2 or air > 0.3):
 		# going in: a plunge, rings and a spray
