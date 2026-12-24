@@ -104,7 +104,8 @@ static func lanterns(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 				next += LANTERN_STEP
 				var placed := false
 				# (the Brine Road's kerbs run 2.45 m from its middle: a lantern stands beyond them, not in them)
-				var kerbed := String(path.id) == "salt_track" and c.y > KERB_FROM_Z and c.y < Pilot.ROAD_Z1 + 1.5
+				var kerbed := String(path.id) == "salt_track" and c.y > KERB_FROM_Z and c.y < Pilot.ROAD_Z1 + 1.5 \
+						or String(path.id) == "necropolis_way" and c.y > 112.0 and c.y < 148.0      # (and the Waiting Field's, 2.75 m from its way's: doubled_realm_places.gd)
 				for flip: float in [side, -side]:
 					for extra: float in ([2.2, 3.4] if kerbed else [1.1, 2.2, 3.4]):
 						var q := c + n * flip * (w + extra)
