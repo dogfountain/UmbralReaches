@@ -6,6 +6,7 @@ extends RefCounted
 ## (prop_solids.gd). A strike is one shape query in the physics step. Load by path (no class_name).
 
 const Blows := preload("res://core/world/reactive/blows.gd")
+const WreckFire := preload("res://core/world/reactive/wreck_fire.gd")
 const FELT := 1.0               ## m: a strike this wide also lays the grass down and swings what hangs (blows.gd); a horse's or a Husk's shoulder does not
 const Phys := preload("res://core/util/phys.gd")
 const KINDS := {                      ## kind -> [boards, colour of its dust, sound]
@@ -31,8 +32,8 @@ static func draws(body: Node, kind: String, mmi: MultiMeshInstance3D) -> void:
 	body.set_meta(&"drawn", list)
 
 
-## A blow of `r` metres at `at`, pushing along `dir` (ZERO: outward) at `force` m/s.
-static func strike(n: Node, at: Vector3, r: float, force: float, dir := Vector3.ZERO) -> void:
+## A blow of `r` metres at `at`, pushing along `dir` (ZERO: outward) at `force` m/s. `fire`: what is wood and big enough burns a while (wreck_fire.gd).
+static func strike(n: Node, at: Vector3, r: float, force: float, dir := Vector3.ZERO, fire := false) -> void:
 	if n == null or not n.is_inside_tree():
 		return
 	if r >= FELT:
@@ -42,12 +43,12 @@ static func strike(n: Node, at: Vector3, r: float, force: float, dir := Vector3.
 		Phys.at_tick(func() -> void:
 			var m := instance_from_id(id) as Node
 			if m != null and m.is_inside_tree() and Phys.try_space(m) != null:
-				_strike(m, at, r, force, dir))
+				_strike(m, at, r, force, dir, fire))
 		return
-	_strike(n, at, r, force, dir)
+	_strike(n, at, r, force, dir, fire)
 
 
-static func _strike(n: Node, at: Vector3, r: float, force: float, dir: Vector3) -> void:
+static func _strike(n: Node, at: Vector3, r: float, force: float, dir: Vector3, fire: bool) -> void:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := SphereShape3D.new()
 	s.radius = r
@@ -56,28 +57,32 @@ static func _strike(n: Node, at: Vector3, r: float, force: float, dir: Vector3) 
 	q.collision_mask = Layers.SOLID
 	var broke := 0
 	var other: Array[RID] = []
-	for ask in 4:                           # (a stall's or a wall's mesh gives a hit for each face: it is left out and the rest asked for again)
+	for ask in 5:                           # (a stall's or a wall's mesh gives a hit for each face: it is left out and the rest asked for again)
+		if ask == 0:                        # from above first: a blow whose middle is INSIDE a crate meets only the backs of its boards, which the engine passes over
+			q.transform.origin = at + Vector3.UP * (r * 0.7 + 0.3)
+		else:
+			q.transform.origin = at
 		q.exclude = other
 		var hits := Phys.try_space(n).intersect_shape(q, 24)
 		for h: Dictionary in hits:
 			var body := h.collider as StaticBody3D
 			if body != null and body.has_meta(&"drawn"):
-				if _break(body, int(h.shape), at, force, dir):
+				if _break(body, int(h.shape), at, force, dir, fire and broke < 2):
 					broke += 1
 					if broke >= MOST:
 						return
 			elif not other.has(h.rid):
 				other.append(h.rid)
-		if hits.size() < 24:
+		if hits.size() < 24 and ask > 0:
 			return
 
 
 ## What `c`, a contact of a thrown body, met: true when it was one of these, and it broke.
-static func hit(body: Node, shape: int, at: Vector3, force: float, dir: Vector3) -> bool:
-	return body is StaticBody3D and body.has_meta(&"drawn") and _break(body as StaticBody3D, shape, at, force, dir)
+static func hit(body: Node, shape: int, at: Vector3, force: float, dir: Vector3, fire := false) -> bool:
+	return body is StaticBody3D and body.has_meta(&"drawn") and _break(body as StaticBody3D, shape, at, force, dir, fire)
 
 
-static func _break(body: StaticBody3D, shape: int, from: Vector3, force: float, dir: Vector3) -> bool:
+static func _break(body: StaticBody3D, shape: int, from: Vector3, force: float, dir: Vector3, fire := false) -> bool:
 	var cs := body.shape_owner_get_owner(body.shape_find_owner(shape)) as CollisionShape3D
 	if cs == null or cs.disabled or cs.has_meta(&"broken"):
 		return false
@@ -99,6 +104,8 @@ static func _break(body: StaticBody3D, shape: int, from: Vector3, force: float, 
 	EnemyAudio.hit(String(k[2]), at, 4.0, 1.0)
 	Vfx.burst(at, k[1], {"count": 14, "life": 0.6, "speed": Vector2(1.5, 4.5), "size": 0.05, "gravity": -9.0, "additive": false})
 	_boards(body, at, out, force, int(k[0]))
+	if fire and String(k[2]) == "wood" and int(k[0]) >= 4:
+		WreckFire.light_at(body, at)
 	return true
 
 
@@ -118,6 +125,7 @@ static func warm(host: Node) -> void:
 	var root := Node3D.new()
 	root.name = "BreakBoards"
 	host.add_child(root)
+	WreckFire.warm(root)
 	for i in POOL:
 		var rb := RigidBody3D.new()
 		rb.collision_layer = 0
@@ -180,5 +188,6 @@ static func _clear() -> void:
 
 
 static func release() -> void:
+	WreckFire.release()
 	_pool.clear()
 	_next = 0

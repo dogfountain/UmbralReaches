@@ -44,7 +44,7 @@ static func tick(e: Enemy) -> void:
 		if absf(n.y) > 0.5 or c.get_collider() is CharacterBody3D:
 			continue
 		var into := -Vector3(n.x, 0.0, n.z).normalized().dot(dir) * speed
-		if into >= WALL_V and Breakables.hit(c.get_collider(), c.get_collider_shape_index(), c.get_position(), into, dir):
+		if into >= WALL_V and Breakables.hit(c.get_collider(), c.get_collider_shape_index(), c.get_position(), into, dir, Afflict.is_burning(e)):
 			_mark(e)                              # through the crate, and on
 			_feel(e, dir, into * 0.8)
 			return
