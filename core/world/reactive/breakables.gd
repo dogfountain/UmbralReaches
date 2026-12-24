@@ -7,6 +7,7 @@ extends RefCounted
 
 const Blows := preload("res://core/world/reactive/blows.gd")
 const WreckFire := preload("res://core/world/reactive/wreck_fire.gd")
+const SHAKES := 2.0             ## m: one this wide shakes leaves out of the trees by it
 const FELT := 1.0               ## m: a strike this wide also lays the grass down and swings what hangs (blows.gd); a horse's or a Husk's shoulder does not
 const Phys := preload("res://core/util/phys.gd")
 const KINDS := {                      ## kind -> [boards, colour of its dust, sound]
@@ -55,6 +56,8 @@ static func _strike(n: Node, at: Vector3, r: float, force: float, dir: Vector3, 
 	q.shape = s
 	q.transform = Transform3D(Basis.IDENTITY, at)
 	q.collision_mask = Layers.SOLID
+	if r >= SHAKES:
+		Blows.leaves(Phys.try_space(n), at, r)
 	var broke := 0
 	var other: Array[RID] = []
 	for ask in 5:                           # (a stall's or a wall's mesh gives a hit for each face: it is left out and the rest asked for again)

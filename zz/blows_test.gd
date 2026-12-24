@@ -62,9 +62,39 @@ func _run() -> void:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	_check("it comes to rest", not east._kicked and not north._kicked)
+	await _trees()
 	await _field()
 	print("BLOWS TEST ", "OK" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit(0 if fails == 0 else 1)
+
+
+## A trunk by the blow lets leaves fall; a blow at a shoulder's width, or one just after, does not ask again.
+func _trees() -> void:
+	var b := StaticBody3D.new()
+	b.name = "FloraBody"
+	b.collision_layer = Layers.WORLD
+	for x: float in [40.0, 44.0]:
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.25
+		cap.height = 6.0
+		cs.shape = cap
+		cs.position = Vector3(x, 3.0, 0.0)
+		b.add_child(cs)
+	add_child(b)
+	for i in 3:
+		await get_tree().physics_frame
+	var before := _bursts()
+	Breakables.strike(self, Vector3(42.0, 0.4, 0.5), 2.4, 7.0)
+	Breakables.strike(self, Vector3(42.0, 0.4, 0.5), 2.4, 7.0)
+	for i in 3:
+		await get_tree().physics_frame
+	_check("the two trees by a great blow let leaves fall, once (%d)" % (_bursts() - before), _bursts() - before == 2)
+	b.queue_free()
+
+
+func _bursts() -> int:
+	return get_tree().root.find_children("*", "GPUParticles3D", true, false).filter(func(p: Node) -> bool: return (p as GPUParticles3D).emitting).size()
 
 
 ## The trample field's stamps: the front widens to the blow's reach and the stamp is given back.
