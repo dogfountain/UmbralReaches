@@ -57,3 +57,4 @@ worst_moments
 foe_slam
 breakables
 unstick
+pause_scope
