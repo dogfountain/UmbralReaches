@@ -781,7 +781,7 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	_lore(host, "r37w_notice", nb0[0], nb0[1])
 	var l_sm := sm + Basis(Vector3.UP, float(sd.yaw)) * Vector3(-3.4 * ss, 1.1, 3.4 * ss)       # by the forge's open front
 	_lore(host, "r37w_smith", l_sm, l_sm)
-	host.set_meta("route", [inn + Vector3(0.0, 0.0, 5.0 * si + (1.2 if Pilot.on() else 0.0))])
+	host.set_meta("route", [inn + Vector3(0.0, 0.42, 5.0 * si + (1.2 if Pilot.on() else 0.0))])
 	host.set_meta("walk", [true])
 	host.set_meta("approach", Vector3(inn.x, _g(space, inn.x, inn.z + 8.0 * si), inn.z + 8.0 * si))     # the street in front of the inn
 
@@ -942,7 +942,7 @@ static func _tower(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	sk.commit(host, "TowerFootSteps")
 	# its top: the platform (z 14.4 in the model) is 14.4 m over the wheels' foot
 	_chest(host, "siege_tower_top", at + Vector3(0.0, 14.6, 0.0), yaw)
-	host.set_meta("route", [at + out * 13.0 + Vector3(0.0, 0.2, 0.0), at + Vector3(0.0, 14.5, 0.0)])
+	host.set_meta("route", [at + out * 13.0 + Vector3(0.0, 1.25, 0.0), at + out * 1.2 + Vector3(0.0, 14.35, 0.0)])
 	host.set_meta("walk", [true, true])
 	host.set_meta("approach", at + out * 13.0)
 	_lore(host, "r37w_tower", at + fb * Vector3(-3.4, 1.0, -6.0), at + fb * Vector3(-3.4, 1.0, -6.0))

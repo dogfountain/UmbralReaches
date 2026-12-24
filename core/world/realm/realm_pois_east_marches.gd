@@ -472,7 +472,7 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 	P._lore(host, "r37e_spire_plate", xf * Vector3(-1.3, LAMP_Y - 0.5, 1.9))
 	P._grapple(host, xf * Vector3(0.0, 28.4, 4.25), xf * Vector3(0.0, 28.4, 3.0))
 	P._perch(host, xf * Vector3(0.0, 28.3, 4.0), xf.basis.z, 26.0)
-	host.set_meta("route", [xf * Vector3(0, 1.4, 6.0), xf * Vector3(0, 1.4, 3.2), xf * Vector3(-1.95, 1.4, 1.95), xf * Vector3(1.95, 27.0, -1.95), xf * Vector3(0.0, 27.4, 0.5)] as Array[Vector3])
+	host.set_meta("route", [xf * Vector3(0, 0.7, 6.0), xf * Vector3(0, 1.2, 3.2), xf * Vector3(-1.95, 1.2, 1.95), xf * Vector3(1.95, 27.0, -1.95), xf * Vector3(1.0, 27.0, 2.0)] as Array[Vector3])
 	host.set_meta("walk", [true, true, true, true, true])
 	host.set_meta("approach", xf * Vector3(0, 0.0, 7.5))
 
