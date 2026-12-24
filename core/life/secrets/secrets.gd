@@ -244,7 +244,7 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 			continue
 		for cs: Node in body.get_children():
 			var c3 := cs as CollisionShape3D
-			if c3 == null or c3.disabled or not (c3.shape is ConvexPolygonShape3D or c3.shape is BoxShape3D):
+			if c3 == null or c3.disabled or not (c3.shape is ConvexPolygonShape3D or c3.shape is BoxShape3D or c3.shape is CapsuleShape3D):
 				continue
 			var foot := Vector2(c3.global_position.x, c3.global_position.z)
 			var by: Array = near.get(Vector2i(floori(foot.x / CELL), floori(foot.y / CELL)), [])
@@ -257,6 +257,12 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 				for k in 8:
 					var v := xf * Vector3(h.x if k & 1 else -h.x, h.y if k & 2 else -h.y, h.z if k & 4 else -h.z)
 					pts.append(Vector2(v.x, v.z))
+			elif c3.shape is CapsuleShape3D:                       # a lying log, a great root
+				var r := (c3.shape as CapsuleShape3D).radius
+				var end := xf.basis.y * ((c3.shape as CapsuleShape3D).height * 0.5 - r)
+				for k in 8:
+					var v := xf.origin + (end if k & 1 else -end) + Vector3(r if k & 2 else -r, 0.0, r if k & 4 else -r)
+					pts.append(Vector2(v.x, v.z))
 			else:
 				for q: Vector3 in (c3.shape as ConvexPolygonShape3D).points:
 					var v := xf * q
@@ -264,7 +270,7 @@ static func _wide_stones(host: Node, legs: Array) -> Array:
 			var hull := Geometry2D.convex_hull(pts)
 			for l: Array in by:
 				if _shuts(hull, l[0], l[1]):
-					out.append(Vector3(foot.x, foot.y, 0.3))
+					out.append(Vector3(foot.x, foot.y, 1.0 if c3.shape is CapsuleShape3D else 0.3))      # (a log's foot is not its middle)
 					break
 	return out
 
