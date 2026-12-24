@@ -22,7 +22,7 @@ const CIST := Vector2(-154.5, 72.75)          # (18 Nov: the cist and its stones
 const KNEEL := [["XII", Vector2(-155.5, 81.25)], ["IX", Vector2(-160.0, 74.75)], ["VII", Vector2(-151.5, 64.25)], ["V", Vector2(-147.5, 57.75)], ["III", Vector2(-142.5, 56.75)]]
 const ANSEL := ["XII", "VII", "III"]
 const PELL := Vector2(-24.0, -12.75)
-const PELL_ROOF := 1.07                 ## its slab lies on the two boulders' tops
+const PELL_ROOF := 0.93                 ## its slab lies on the two boulders' tops (at 1.07 it hung 0.1 m over both, 24 Dec)
 const CAIRN := Vector2(-105.0, -199.5)
 
 static var _knelt: Array[String] = []
