@@ -32,8 +32,11 @@ uniform float bounce = 0.0;                  // 0 = stops dead, 0.4 = a lively s
 uniform float friction = 0.6;                // horizontal speed kept at an impact
 uniform float life_var = 0.5;                // how early the shortest-lived particle dies (0 = all live the full span)
 uniform float spin = 1.0;
+uniform float wind_k = 0.0;                  // 0..1: how much of the night's wind takes it (0 under a roof: the host)
 uniform bool stretch_mode = false;
 uniform bool mesh_mode = false;               // a real mesh per particle (real_chunk.gdshader): the transform carries its tumble
+
+#include "res://core/vfx/drift.gdshaderinc"
 
 uint hash(uint x) {
 	x = ((x >> uint(16)) ^ x) * uint(73244475);
@@ -119,7 +122,9 @@ void process() {
 			v += to / l * pull * DELTA;
 		}
 	}
-	v *= exp(-drag * DELTA);
+	// the drag is against the AIR, and the air moves: smoke and embers bend away down the wind (they rose straight up through a gale)
+	vec3 wind = vec3(wind_dir.x, 0.0, wind_dir.y) * air_speed() * wind_k;
+	v = wind + (v - wind) * exp(-drag * DELTA);
 	p += v * DELTA;
 	if (p.y < ground_y) {
 		p.y = ground_y;

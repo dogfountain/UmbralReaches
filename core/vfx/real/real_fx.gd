@@ -24,7 +24,8 @@ extends RefCounted
 ##   debris(at, normal, el, o)  chips on arcs that bounce: o.count, speed, life, size, ground
 ##   haze(at, el, radius, life, strength)         heat haze (refracts the screen, drifts up)
 ##   shock(at, normal, el, radius, life, strength) a refraction ring running out over a plane (Vector3.ZERO normal: face the camera)
-##   light(at, el, energy, range, life, shape, o) a pooled OmniLight3D with an envelope: o.flicker, pri, negative, hue
+##   light(at, el, energy, range, life, shape, o) a pooled OmniLight3D with an envelope: o.flicker, pri, negative, hue, follow, renew (asked for
+##                          again on the node it follows before it is out, the same light burns on: a fire kept by a tick)
 ##   decal(at, normal, kind, radius, life, el, glow, o)   a painted mark (RealDecals.SETS: scorch, crack, frost, lichtenberg,
 ##                          sigil_lantern, sigil_umbral) with a normal map; its glow cools, then it fades. o.cool 0 holds the glow
 ##                          (a sigil), o.spin turns it, o.hue tints it, o.follow a node it rides and fades with when that
@@ -343,7 +344,7 @@ static func light(at: Vector3, element: Variant, energy: float, rng: float, life
 	var p := pal(element)
 	var hue: Color = o.get("hue", p["light"])
 	var neg := bool(o.get("negative", false))
-	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg, o.get("follow"))
+	h.play_light(at, hue, energy, rng, life, shape, float(o.get("flicker", 0.0)), int(o.get("pri", 2)), neg, o.get("follow"), bool(o.get("renew", false)))
 
 
 static func decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, life: float, element: Variant, glow := 1.0, o := {}) -> RealHost.DecalAnim:
