@@ -117,7 +117,7 @@ const MERE_FERRY := {"name": "The Last Crossing", "giver": "cadoc", "where": "Ca
 	"offer": true, "avail": "qd:mere_lamps,qd:well_answer",
 	"text": "The ferry ran lit, always: a lamp at the bow going over, another at the stern coming back, so the water knew the boat was full. I can't row it, and I won't do it half. Take my lamp to the east landing. Somebody waits there, with another. Walk them back to me along the shore, lit, and don't let the mere have either. The mere has been waiting for a full boat nine winters.",
 	"steps": [
-		{"kind": "find", "at": Vector2(161.5, 131.5), "text": "Take the ferry-lamp from Cadoc's bow-post"},
+		{"kind": "find", "at": Vector2(167.5, 136.5), "text": "Take the ferry-lamp from Cadoc's bow-post"},
 		{"kind": "carry", "from": "ferry_lamp_out", "to": Vector2(194.0, 159.5), "r": 6.0, "time": 135.0, "label": "Ferry-lamp",
 			"lost": "The ferry-lamp has guttered in the wet. Cadoc has another.",
 			"text": "Carry the ferry-lamp to the east landing before it gutters ({t} s)"},

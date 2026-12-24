@@ -127,7 +127,7 @@ const PICKUPS := {
 		"say": "Under Hild's anvil, in the ash: a small brass weight stamped G, warm from the forge. Hild says it fell off the stall the night of the Night and she never gave it back. She did not know it was wanted."},
 	"grisel_weight_2": {"quest": "grisel_weights", "step": 0, "near": Vector2(-114.0, 59.5), "kind": "weight", "name": "a brass weight", "verb": "Take",
 		"say": "In the Chapel's nave, on the lectern, laid in the place a candle should go: a brass weight. A penitent has used it for a paperweight over a page of the Litany. It still holds the page down."},
-	"grisel_weight_3": {"quest": "grisel_weights", "step": 0, "near": Vector2(125.0, -87.5), "kind": "weight", "name": "a brass weight", "verb": "Take",
+	"grisel_weight_3": {"quest": "grisel_weights", "step": 0, "near": Vector2(115.4, -69.3), "by": "lore:br_tally_2", "off": Vector2(0.2, -1.9), "kind": "weight", "name": "a brass weight", "verb": "Take",
 		"say": "In the lay brothers' lodge, hung on a nail with a tally string through its ring: a brass weight, being used to keep a count straight. It holds the count's string taut. When you lift it, the string falls slack, and the lodge feels, a little, as if it had been let go."},
 	"grisel_weights_place": {"quest": "grisel_weights", "step": 2, "near": Vector2(-8.2, 31.2), "by": "node:cart", "off": Vector2(0.4, 1.6), "kind": "place", "name": "Grisel's scale", "verb": "Set the weights on", "conv": "story_grisel_weights",
 		"say": "Grisel's scale."},
