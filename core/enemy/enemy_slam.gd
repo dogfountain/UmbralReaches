@@ -11,6 +11,7 @@ const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const EnemyWay := preload("res://core/enemy/enemy_way.gd")
+const BossKit := preload("res://core/enemy/boss_kit.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
 const HARD_V := 6.2                   ## m/s at which it reels outright
@@ -23,6 +24,9 @@ const THROWN_MS := 900                ## ms after a blow last carried it that le
 const FALL_H := 2.5                   ## m it drops unhurt
 const FALL_ALL := 8.0                 ## and this many more take all it has
 const FALL_NAMED := 0.35              ## the most a drop or the lava takes of a named one's whole health
+const OWN_V := 6.4                    ## m/s one of their own marked blows throws a smaller foe out of it at
+const OWN_PART := 0.16                ## of its whole health such a blow takes (a named one: a third of that)
+const OWN_BURN := 2.2                 ## s it burns after one of their own fires
 
 static var fires: Array[Vector3] = []          ## the camps' cooking fires (camp_dress.gd fills it as it lays them; the Realm's release empties it)
 
@@ -173,6 +177,37 @@ static func _feel(e: Enemy, push: Vector3, v: float) -> void:
 	e._poise_dmg += v * 0.22
 	if e._stagger_cd <= 0.0 and (v >= HARD_V or e._poise_dmg >= e.poise):
 		e.stagger(0.2)
+
+
+## A blow with a mark on the ground (attack_kit.gd zone: a Breaker's slam, a Tollman's bell, a Cinder Caster's pot, a guardian's) comes down
+## on whoever stands in the mark, and its maker's own pack is not spared: thrown out of it and hurt, or set alight. So a pack can be led
+## under its great one's blow. Great ones shrug it off, and the maker stands in the middle of his own unharmed. Acid, sigils and quills
+## know their own.
+static func own_side(maker: Enemy, at: Vector3, opts: Dictionary) -> int:
+	var fx: String = opts.get("fx", "blast")
+	var fire: bool = opts.get("fire", false)
+	if maker == null or not (fire or fx == "slam" or fx == "dirt" or fx == "blast"):
+		return 0
+	var r := maxf(float(opts.get("radius", 1.0)), (opts.get("rect", Vector2.ZERO) as Vector2).length() * 2.0)
+	var n := 0
+	for node in FoeIndex.around(maker.get_tree(), at, r):
+		var o := node as Enemy
+		if o == null or o == maker or o.boss or not o.is_alive() or o._evading or o._ballistic or not BossKit.inside(o.global_position, at, opts):
+			continue
+		n += 1
+		var out := o.global_position - at
+		out.y = 0.0
+		out = out.normalized() if out.length_squared() > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		o.wake()
+		if fire:
+			Afflict.burn(o, OWN_BURN)
+		var k := 0.6 if fire else 1.0
+		o.shove(out * OWN_V * k * clampf(o.mass, 0.4, 1.4))
+		o.take_hit(maxf(float(o.max_hp) * OWN_PART * k * (0.33 if o.rank() != "normal" else 1.0), 0.5), null)
+		if o.is_alive():
+			_feel(o, out, HARD_V * k)
+		HitText.pop(o.global_position + Vector3.UP * (o.hp_bar_y + 0.3), "STRUCK BY ITS OWN", Color(1.0, 0.72, 0.42))
+	return n
 
 
 ## The Tether threw it (skill_tether.gd): what it met first is called out, once a throw.
