@@ -72,6 +72,16 @@ func _ready() -> void:
 	tri.uv1_world_triplanar = true
 	var ts := CoverMats.to_cover(tri)
 	check(ts != null and ts.shader.code.contains("\n#define COVER_TRI\n") and ts.shader.code.contains("\n#define COVER_TRI_WORLD"), "world-triplanar kits (the Ossuary's stone) take the cover too")
+	# the kit's masonry carries a lit rim (RealmAssets.material_pass): it takes the cover, rim and all (24 Dec: it stood bare in the snow)
+	var rimmed := StandardMaterial3D.new()
+	rimmed.rim_enabled = true
+	rimmed.rim = 0.05
+	var rs := CoverMats.to_cover(rimmed)
+	check(rs != null and rs.shader.code.contains("\n#define COVER_RIM") and is_equal_approx(float(rs.get_shader_parameter("rim")), 0.05), "a material with a lit rim takes the cover and keeps its rim")
+	check(rs != null and float(rs.get_shader_parameter("plain")) > 0.5, "a flat colour with no map takes the procedural wear")
+	var worn := StandardMaterial3D.new()
+	worn.set_meta(&"no_cover", true)
+	check(CoverMats.to_cover(worn) == null, "worn gear keeps its own material")
 	check(CoverMats.warm_materials().size() >= 4, "the common variants are listed for the loading cover")
 	# a bed of coals keeps its own material (kindling animates it: a copy made cold stayed black under the flames)
 	var bed := StandardMaterial3D.new()
