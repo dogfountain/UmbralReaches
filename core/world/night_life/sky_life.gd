@@ -10,9 +10,10 @@ extends Node
 ##   CONSTELLATIONS  five patterns of the Realm's own lore (the Lantern, the Crown, the Bell, the Anchor, the Long Road) baked once into
 ##                   a small equirect texture (stars and faint lines): the sky pass pays one texture fetch.
 ##   AURORA NIGHTS   the veils' strength is a hash of the night count: some nights a faint thread, some a great curtain.
-##   CLOUD           a deck of cloud overhead: a base cover a hash of the night count, raised by the weather's mist and rain, lit
-##                   warm from below over the fires on the ground (the six strongest within 260 m, their directions given as
-##                   a uniform array), darkening the stars behind it.
+##   CLOUD           a deck of cloud overhead: a base cover a hash of the night count, raised by the weather's mist and rain, lit by the
+##                   moon and stained warm from below over the fires on the ground (the six strongest within 260 m, their directions
+##                   given as globals), darkening the stars behind it. (24 Dec) Its shape and drift are the ground's cloud shadows'
+##                   (night_air.gd _sky_deck writes `sky_cloud_off`), and both take one cover from here: Reg.cloud_sky / cloud_land.
 ## Settings.night_life off puts every term back to the old sky. Load by path.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -23,6 +24,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const CYCLE_NIGHTS := 8
 const FIRE_R := 260.0
 const COPPER := Vector3(1.0, 0.42, 0.22)
+const LAND_RAIN_COVER := 0.45             ## the shadows a rain front's deck throws at most (a director's weather says its own): the thin places still let the moon down
 
 ## [name, azimuth, elevation (degrees; azimuth 0 is north, the vortex), stars [x, y] in degrees about the centre, lines [a, b]]
 const SHAPES := [
@@ -40,7 +42,7 @@ var _tex: ImageTexture
 var _tick := 0.0
 var _cloud := 0.0
 var _cloud_goal := 0.0
-var _cloud_off := Vector2.ZERO            ## how far the deck has drifted, down the wind
+var _cloud_set := false                   ## the first cover is taken at once (it grew from a bare sky at every load)
 var _weather: Variant
 var _fire := PackedVector4Array()
 var _night := -1
@@ -65,12 +67,15 @@ func _process(delta: float) -> void:
 	if _mat == null:
 		return
 	_clock += delta
-	if Reg.enabled:
-		_cloud_off += WxState.dir * 0.0043 * (1.0 + 4.0 * float(Reg.fx.windstorm)) * delta       # a gale scuds the cloud
-		_g("cloud_off", _cloud_off)
+	if Reg.enabled and _cloud != _cloud_goal:
+		# (24 Dec: written as it moves; at the half-second tick alone a front's cloud closed in visible steps)
+		_cloud = lerpf(_cloud, _cloud_goal, 1.0 - exp(-0.15 * delta))
+		if absf(_cloud - _cloud_goal) < 0.0005:
+			_cloud = _cloud_goal
+		Reg.cloud_sky = _cloud
+		_g("cloud_cover", _cloud)
 	_tick -= delta
 	if _tick > 0.0:
-		_cloud = lerpf(_cloud, _cloud_goal, 1.0 - exp(-0.15 * delta))
 		return
 	_tick = TickPhase.next(_tick, 0.5)
 	if not Reg.enabled:
@@ -84,7 +89,9 @@ func _process(delta: float) -> void:
 	Reg.moon_gain = lerpf(0.6, 1.0, bright)
 	_g("moon_phase", phase)
 	_g("moon_glow", lerpf(1.0, 0.08, e))
-	_g("moon_tint", Vector3(1, 1, 1).lerp(COPPER, e))
+	# (24 Dec) the disc takes the weather's colour as its light does (a blood moon's light was red under a silver moon; dust and ash turn it amber)
+	var lt := Reg.light_tint
+	_g("moon_tint", (Vector3(lt.r, lt.g, lt.b) / maxf(maxf(lt.r, lt.g), maxf(lt.b, 0.01))).lerp(COPPER, e).snappedf(0.004))
 	_g("const_vis", (1.0 + 0.6 * e + 0.4 * float(Reg.fx.frost)) * (1.0 - 0.9 * float(Reg.fx.fogbound)))
 	if n != _night:
 		_night = n
@@ -102,7 +109,10 @@ func _process(delta: float) -> void:
 		_surge_t = 0.0
 		Events.toast.emit("The sky ripples with light")
 	_g("aurora", aur * (1.0 + 0.6 * e + 1.4 * surge + 0.5 * float(Reg.fx.frost)))
-	var base := 0.45 * fposmod(sin(float(n) * 78.233) * 43758.5453, 1.0)
+	# (24 Dec) the night's own cloud: from a few wisps to broken cloud. Under 0.4 the old deck drew nothing at all, so most nights had none;
+	# a weather with a clear sky of its own (the aurora, the falling stars: cover under the clear night's 0.2) takes it away
+	var said := float(WxState.light.get("cloud_cover", 0.2))
+	var base := (0.16 + 0.24 * fposmod(sin(float(n) * 78.233) * 43758.5453, 1.0)) * clampf(said / 0.2, 0.0, 1.0)
 	var wet := 0.0
 	var deck := 0.0
 	_weather = Reg.weather(get_tree())
@@ -114,9 +124,14 @@ func _process(delta: float) -> void:
 		deck = smoothstep(0.02, 0.15, float(st.get("rain", 0.0))) * 0.9
 	# and the director's weathers (WxState.light, the contract NightAir's cloud shadows already read: a thunderstorm 0.88, a blizzard
 	# 0.8 against a clear night's 0.2) never reached the sky's own deck
-	deck = maxf(deck, (float(WxState.light.get("cloud_cover", 0.2)) - 0.2) / 0.8)
-	_cloud_goal = clampf(maxf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), deck), 0.0, 1.0)
-	_g("cloud_cover", _cloud)
+	var own := said if said > 0.2 else 0.0
+	_cloud_goal = clampf(maxf(maxf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), deck), own), 0.0, 1.0)
+	if not _cloud_set:
+		_cloud_set = true
+		_cloud = _cloud_goal
+		Reg.cloud_sky = _cloud
+		_g("cloud_cover", _cloud)
+	Reg.cloud_land = minf(_cloud, maxf(own, LAND_RAIN_COVER))
 	_fires()
 
 
@@ -171,6 +186,8 @@ func _reset() -> void:
 	_g("moon_tint", Vector3(1, 1, 1))
 	_g("aurora", 1.0)
 	_g("cloud_cover", 0.0)
+	_cloud_set = false
+	Reg.cloud_land = -1.0
 	_g("const_vis", 0.0)
 	Reg.moon_gain = 1.0
 

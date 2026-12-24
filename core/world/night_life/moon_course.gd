@@ -33,6 +33,8 @@ var moon: DirectionalLight3D
 var env: Environment
 var fill: DirectionalLight3D
 var _sky_dim := -1.0
+var _air := 1.0                           ## the depth haze's share of the moon's light last set (air_level)
+var _air_ecl := 0.0
 var _t := 0.0
 var _tick := 0.0
 var _boss := false
@@ -159,7 +161,26 @@ func _apply() -> void:
 		if absf(dim - _sky_dim) > 0.0005:
 			_sky_dim = dim
 			RenderingServer.global_shader_parameter_set("sky_dim", dim)
+	_haze(air_level(e, Reg.moon_gain), e)
 	Reg.gain_mul = 1.0 + 0.55 * e
+
+
+## How much of its light the night's air keeps: 1 under a full moon, 0.75 on a moonless night, 0.3 in the eclipse (vortex.gdshader sky_air is
+## its twin for the sky). `gain` is Reg.moon_gain, 0.6 at a new moon to 1 at a full one.
+static func air_level(e: float, gain: float) -> float:
+	return lerpf(1.0, 0.3, e) * lerpf(0.75, 1.0, clampf((gain - 0.6) / 0.4, 0.0, 1.0))
+
+
+## (24 Dec) The depth haze is moonlit air, and it stood at one brightness whatever the moon did: in the eclipse the land went black and
+## every far hill glowed a flat blue, brighter than the ground at your feet. Its own light follows the moon, and its share of the sky's
+## radiance (a bake no eclipse reaches) gives way with it. Nothing else writes these two.
+func _haze(air: float, e: float) -> void:
+	if env == null or (absf(air - _air) < 0.002 and absf(e - _air_ecl) < 0.002):
+		return
+	_air = air
+	_air_ecl = e
+	env.fog_light_energy = Atmosphere.FOG_LIGHT_ENERGY * air * lerpf(1.0, 0.7, e)
+	env.fog_aerial_perspective = lerpf(Atmosphere.FOG_AERIAL, 0.2, e)
 
 
 func _toasts(c: float) -> void:
@@ -192,4 +213,5 @@ func _restore() -> void:
 	if _sky_dim != 1.0:
 		_sky_dim = 1.0
 		RenderingServer.global_shader_parameter_set("sky_dim", 1.0)
+	_haze(1.0, 0.0)
 	Reg.gain_mul = 1.0
