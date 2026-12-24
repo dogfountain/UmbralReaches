@@ -5,6 +5,7 @@ extends RefCounted
 
 const Breakables := preload("res://core/world/reactive/breakables.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
+const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const MIN_SQ := 14.0                  ## (m/s)^2 below which nothing is looked at
 const WALL_V := 4.2                   ## m/s square into a wall that knock the wind out of it
@@ -114,10 +115,11 @@ static func _feel(e: Enemy, push: Vector3, v: float) -> void:
 	e._hitstop = maxi(e._hitstop, 4)
 	if e._rig != null and e._face != null:
 		var loc := (e._face.global_basis.inverse() * push).normalized()
-		if e._rig.has_method("react"):
-			e._rig.callv("react", [clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0), clampf(loc.z * 1.6, -1.0, 1.0)])
+		var clips := e._rig as ClipRig
+		if clips != null:
+			clips.react(clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0), clampf(loc.z * 1.6, -1.0, 1.0))
 		else:
-			e._rig.callv("flinch", [clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0)])
+			e._rig.flinch(clampf(v / HARD_V, 0.4, 1.0), clampf(loc.x, -1.0, 1.0))
 	e._poise_dmg += v * 0.22
 	if e._stagger_cd <= 0.0 and (v >= HARD_V or e._poise_dmg >= e.poise):
 		e.stagger(0.2)
