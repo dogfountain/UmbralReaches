@@ -75,6 +75,23 @@ func _run() -> void:
 	await _frames(50)
 	_check("thrown into the lava it is gone", not is_instance_valid(l) or not l.is_alive())
 	_check("and what it carried lies at the edge", is_instance_valid(l) and absf((l.get_meta(&"loot_at", Vector3.ZERO) as Vector3).y - edge) < 0.3, str(l.get_meta(&"loot_at", null)) if is_instance_valid(l) else "")
+	# a marked blow of one of theirs spares nobody but its maker
+	for t: Array in [["slam", false, true], ["blast", true, true], ["acid", false, false]]:
+		var z := 30.0 + 7.0 * float(["slam", "blast", "acid"].find(t[0]))
+		var maker := await _foe("res://core/enemy/husk.gd", Vector3(-30.0, 0.05, z))
+		var near := await _foe("res://core/enemy/wretch.gd", Vector3(-28.8, 0.05, z))
+		var hp0 := near.hp
+		var mk0 := maker.hp
+		var x0 := near.global_position.x
+		Enemy.AttackKit.zone(maker, Vector3(-30.0, 0.05, z), 0.2, 5.0, {"radius": 2.4, "fx": t[0], "fire": t[1], "bound": false})
+		await _frames(40)
+		var hurt := near.hp < hp0
+		_check("a pack's own %s %s" % [t[0], "lands on the one beside it" if t[2] else "leaves the one beside it be"], hurt == bool(t[2]), "%.1f of %.1f, moved %.1f m" % [near.hp, hp0, near.global_position.x - x0])
+		if t[1]:
+			_check("and sets it alight", Afflict.is_burning(near))
+		_check("its maker is not hurt by it (%s)" % t[0], is_equal_approx(maker.hp, mk0))
+		maker.queue_free()
+		near.queue_free()
 	print("foe_slam_test: ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(fails)
 

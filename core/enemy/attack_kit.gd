@@ -61,6 +61,8 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 			return
 		var e2 := instance_from_id(eid) as Enemy
 		_land(at, opts, col)
+		if e2 != null and e2.is_inside_tree():
+			Enemy.EnemySlam.own_side(e2, at, opts)
 		if on_land.is_valid():
 			on_land.call()
 		var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
