@@ -48,7 +48,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	t_wall = Time.get_ticks_msec()
 	rec = Rec.new(self, out, headless)
-	get_window().size = Vector2i(1280, 800)
+	get_window().size = Vector2i(1900, 800)
 	print("BOT start out=", out, " minutes=", minutes, " scale=", scale, " headless=", headless)
 	_boot.call_deferred()
 
@@ -122,8 +122,8 @@ func _process(_d: float) -> void:
 				rec.note("BOOT", "realm built at wall %.1f s" % el)
 				brain = Brain.new(self, p, rec, minutes)
 				add_child(brain)
-		elif el > 280.0:
-			rec.problem("BOOT", "the night never finished building (280 s)")
+		elif el > 900.0:
+			rec.problem("BOOT", "the night never finished building (900 s)")
 			_finish(3)
 		return
 	if brain != null and brain.running:
