@@ -66,7 +66,7 @@ const OFF_BEGIN_RAIN := -18.0
 const OFF_VOL_MIST := 0.004
 const SKY_HAZE_M := 36.0           ## m of fog start pulled in at which the sky is fully hazed
 const SKY_HAZE_VOL := 0.005        ## volumetric density added at which the sky is fully hazed
-const SKY_HAZE_AFFECT := 0.72      ## how much of the sky the fog takes at full (on top of the clear night's 0.18 / 0.15)
+const SKY_HAZE_AFFECT := 0.72      ## how much of the sky the froxel fog takes at full (on top of the clear night's 0.15; the depth fog: see fog_sky_affect below)
 const OFF_VOL_RAIN := 0.002
 const OFF_AMBIENT_FLASH := 0.32
 const MIST_REGIONS := [Rect2(63.0, -133.5, 99.0, 165.0), Rect2(-151.0, -96.5, 76, 110), Rect2(-100.0, 48.0, 200, 26),
@@ -82,6 +82,8 @@ const OLD_MIST := 8                 ## the first eight regions draw from the wea
 const SOUND_MS := 343.0          ## the speed of sound, m/s
 const SKY_R := 60.0              ## sky-layer effects are built at this radius round the camera
 const SPLASH_GRID := 20
+const SPLASHES := [640, 960, 1300]      ## bursts at once in a downpour, by tier
+const SPLASH_SH := preload("res://core/weather/weather_drip.gdshader")
 ## rain bed tops (dB). r29: +7..10.5 (a storm measured only 1.6 LU over a clear night)
 const RAIN_TOPS := {"rain_open": -10.5, "rain_leaves": -12.0, "rain_roof": -9.5, "rain_water": -13.0}
 const SPLASH_SPAN := 24.0
@@ -97,6 +99,8 @@ var sky := 1.0                  ## the camera's own sky (eased): the lens's drop
                                 ## roof, stall or crown is taken out by the shelter map itself (weather_mote/weather_air: cover_shelter)
 var shelter: Node               ## the shelter measure (core/weather/shelter.gd): WxState.cover, the cover map
 var base := {}                  ## the Environment values read at start
+var own_flash := 0.0            ## this node's own strike's light now (strike, strike_near), 0..1.25: weather_bolts.gd puts it on the air, the puddles, the clouds and the land with its own
+var own_gain := 1.0
 var flashes := 0
 var strikes := 0                ## near strikes (bolts) so far
 var last_strike := {}           ## {at, dist, delay, t_flash, t_sound (s, -1 until heard), near}
@@ -132,11 +136,13 @@ var _veil_sent := Vector2(-1.0, -1.0)
 var _pulse := 0.0               ## ambient offset others ask for (rift surge), eased by them
 var _rain: GPUParticles3D
 var _splash: GPUParticles3D
+var splash_mat: ShaderMaterial
 var _splash_img: Image
 var _splash_tex: ImageTexture
 var _splash_at := Vector3.INF
 var _splash_job := -1
 var _splash_c := Vector3.ZERO
+var _splash_y := Vector2(INF, -INF)      ## the lowest and highest point of the job being laid
 var _debris: GPUParticles3D
 var _debris_mat: StandardMaterial3D
 var _banks: Array[Dictionary] = []
@@ -381,7 +387,7 @@ func _apply_env() -> void:
 	var haze := clampf((-(mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN) - minf(WxState.fog_depth, 0.0) * wxk) / SKY_HAZE_M, 0.0, 1.0)
 	var haze_v := clampf(WxState.fog_vol * wxk / SKY_HAZE_VOL, 0.0, 1.0)
 	# (a tail of the eased fog under a hundredth of the haze is clear sky: the offset lands on exactly 0 and the Environment on its base)
-	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT if haze >= 0.01 else 0.0, 0.01)
+	_env_offset("fog_sky_affect", haze * (0.9 - Atmosphere.FOG_SKY) if haze >= 0.01 else 0.0, 0.01)      # (nine tenths of the sky at full, as before the clear night's share went from 0.18 to 0.06)
 	_env_offset("volumetric_fog_sky_affect", minf(haze_v * SKY_HAZE_AFFECT, 1.0 - Atmosphere.VOL_SKY_AFFECT) if haze_v * SKY_HAZE_AFFECT >= 0.01 else 0.0, 0.01)       # (at most a whole sky: the clear night's base already gives it the far land's veil)
 	WxState.air_k = clampf(maxf(maxf(mist, rain), maxf(haze, haze_v)), 0.0, 1.0)
 	_fog_light_tint()
@@ -474,7 +480,7 @@ func _build_rain() -> void:
 func _build_splash() -> void:
 	_splash = GPUParticles3D.new()
 	_splash.name = "RainSplash"
-	_splash.amount = 640                  # 24 Nov: a downpour boils on the ground
+	_splash.amount = SPLASHES[clampi(LightingQuality.tier(), 0, 2)]      # (24 Dec: a drizzle and a monsoon struck the ground alike: the slow rain keeps its 640, a downpour takes them all)
 	_splash.lifetime = 0.28
 	_splash.local_coords = false
 	_splash.visibility_aabb = AABB(Vector3(-16, -8, -16), Vector3(32, 16, 32))
@@ -509,36 +515,14 @@ func _build_splash() -> void:
 	pm.color_ramp = gt
 	_splash.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.11, 0.07)
-	q.center_offset = Vector3(0, 0.03, 0)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(0.66, 0.76, 0.92, 0.42)
-	m.albedo_texture = _crown_tex()
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	m.billboard_keep_scale = true
-	m.disable_receive_shadows = true
-	q.material = m
+	q.size = Vector2(1, 1)
+	# (24 Dec: it was an unlit pale card, the same in a black wood, beside a fire and in a flash; now the drops' own lit burst)
+	splash_mat = ShaderMaterial.new()
+	splash_mat.shader = SPLASH_SH
+	splash_mat.set_shader_parameter("aged", 1.0)
+	q.material = splash_mat
 	_splash.draw_pass_1 = q
 	add_child(_splash)
-
-
-## A splash crown: a bright rim with droplet spikes over a soft disc (32 x 16, RGBA).
-static func _crown_tex() -> ImageTexture:
-	var img := Image.create(32, 16, false, Image.FORMAT_RGBA8)
-	for y in 16:
-		for x in 32:
-			var u := (float(x) - 15.5) / 15.5
-			var v := 1.0 - float(y) / 15.0                       # 0 at the bottom (ground) .. 1 top
-			var bowl := absf(u)
-			var rim := exp(-pow((v - (0.15 + 0.6 * bowl * bowl)) * 7.0, 2.0)) * smoothstep(1.0, 0.7, bowl)
-			var spikes := pow(maxf(0.0, cos(u * 9.0)), 6.0) * smoothstep(0.2, 0.6, v) * smoothstep(1.0, 0.75, v) * smoothstep(1.0, 0.4, bowl)
-			var a := clampf(rim + spikes * 0.8, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
@@ -552,6 +536,7 @@ func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 	var c := cam_p + fwd * 5.0
 	if _splash_job < 0 and (_splash_at == Vector3.INF or Vector2(c.x - _splash_at.x, c.z - _splash_at.z).length() > 4.0):
 		_splash_job = 0
+		_splash_y = Vector2(INF, -INF)
 		_splash_c = Vector3(snappedf(c.x, 0.5), 0.0, snappedf(c.z, 0.5))
 	if _splash_job >= 0:
 		# lay a slice of the grid per frame (100 points); swap it in when the last slice is done
@@ -568,8 +553,15 @@ func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 			var y := RL.height_at(x, z)
 			if RL.in_water(x, z):
 				y = RL.water_y_at(x, z)             # (the river and the high meres stand over the fen's line)
-			if shelter.catch_at(x, y, z) > 0.5:
+			# on what stands there, when something does (24 Dec): a roof, a stall's cloth, a bridge's deck, paving, a step. It was the land's
+			# height alone: over every deck and floor laid on it the drops burst out of sight underneath, and no roof was ever struck
+			var top: float = shelter.top_at(x, z)
+			if top > y:
+				y = top
+			elif shelter.catch_at(x, y, z) > 0.5:
 				y = -1000.0                     # under a roof, a stall or a crown: no splash (1 Dec)
+			if y > -900.0:
+				_splash_y = Vector2(minf(_splash_y.x, y), maxf(_splash_y.y, y))
 			_splash_img.set_pixel(i, 0, Color(x - _splash_c.x, y + 0.02, z - _splash_c.z))
 		_splash_job = end
 		if _splash_job >= n:
@@ -577,9 +569,15 @@ func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 			_splash_at = _splash_c
 			_splash_tex.update(_splash_img.duplicate() as Image)     # a copy: the next job's writes raced the render thread's upload (W41)
 			_splash.global_position = Vector3(_splash_c.x, 0.0, _splash_c.z)
+			# the box it is culled by stands where its points do (24 Dec: it was 8 m either side of the sea's level while the points lie on
+			# the land, up to 70 m over it: on high ground the box left the view, and with it every splash and every bouncing hailstone)
+			if _splash_y.x <= _splash_y.y:
+				_splash.visibility_aabb = AABB(Vector3(-16, _splash_y.x - 1.0, -16), Vector3(32, _splash_y.y - _splash_y.x + 5.0, 32))
 	if _splash_at == Vector3.INF:
 		return
-	_splash.amount_ratio = rr
+	var sr := rr * lerpf(float(SPLASHES[0]) / float(_splash.amount), 1.0, smoothstep(0.5, 1.0, WxState.wet))
+	if absf(_splash.amount_ratio - sr) > 0.002:
+		_splash.amount_ratio = sr
 	_splash.emitting = true
 	splash_on = true
 
@@ -830,6 +828,8 @@ func _thunder(dt: float, real_dt: float) -> void:
 			_thunder_t = _rng.randf_range(9.0, 26.0) / float(state.thunder)
 			if off or _rng.randf() < 0.3:
 				strike()
+			elif wx_bolts != null:
+				wx_bolts.front_strike()          # (24 Dec: the storm front's bolts are the storm kinds' own: a bolt standing in the land, its light and shadows, its scar)
 			else:
 				strike_near()
 	if _flash_t >= 0.0:
@@ -854,7 +854,10 @@ func _thunder(dt: float, real_dt: float) -> void:
 		flash = f
 		_flash_mat.set_shader_parameter("flash", f)
 		_bolt_mat.set_shader_parameter("flash", f if _flash_t < 0.45 else 0.0)
+		own_flash = f * own_gain
 	else:
+		own_flash = 0.0
+		_flash_gain = 1.0                    # (it kept the last own strike's: one a kilometre off left every later storm's flash at a third)
 		flash = WxState.flash                # the director's lightning (weather_bolts.gd), already scaled by Reduce Flashes
 	if _rumble_t >= 0.0:
 		_rumble_t -= dt
@@ -872,6 +875,7 @@ func strike() -> void:
 	var at := Vector3(x, _rng.randf_range(75.0, 105.0), -260.0)
 	_cloud_flash(cp, at, 1.6)
 	_flash_gain = 1.0
+	own_gain = 0.4                                # (behind the Crowns: a dim light on the land and the rain)
 	_flash_t = 0.0
 	_rumble_at = at
 	_rumble_dist = at.distance_to(cp)
@@ -904,6 +908,7 @@ func strike_near(dist := -1.0, yaw := INF) -> void:
 	_build_bolt_mesh(cp, at, top, dist)
 	_cloud_flash(cp, top, 2.4)
 	_flash_gain = clampf(260.0 / dist, 0.3, 1.25)
+	own_gain = _flash_gain
 	_flash_t = 0.0
 	_rumble_at = at
 	_rumble_dist = dist
