@@ -201,6 +201,7 @@ func _throw(p: Player) -> bool:
 		e.hauled()                               # (its tell breaks again)
 		e.shove(way * (HURL_V if e.rank() == "normal" else HURL_NAMED) * maxf(e.mass, 0.2))
 		e.velocity.y = HURL_UP
+		e.set_meta(&"hurled", Time.get_ticks_msec() + 2500)      # (enemy_slam.gd names what it met)
 	var at := Aim.chest(foes[0])
 	TetherFx.hook(at, way)
 	StaffSfx.play("tether", at, -1.0, 0.8)
