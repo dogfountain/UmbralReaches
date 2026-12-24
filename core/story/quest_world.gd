@@ -84,7 +84,16 @@ static func prepare(v: Node3D) -> void:
 	VerbWorld.prepare(func(near: Vector2, r: float) -> Vector3: return _spot(nav, near, r))
 
 
+const WADE := 1.0                 ## the deepest a thing may lie under water (m)
+
+
 static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
+	var dry := _spot_on(nav, near, r, false)
+	return dry if dry != Vector3.INF else _spot_on(nav, near, r, true)
+
+
+## The nearest clear floor to `near` (6 m at most); `wade`: the bed of the shallows counts.
+static func _spot_on(nav: RefCounted, near: Vector2, r: float, wade: bool) -> Vector3:
 	var sp: PhysicsDirectSpaceState3D = nav.get("_space")
 	for ring: float in [0.0, 0.5, 1.0, 1.6, 2.4, 3.4, 4.6, 6.0]:
 		var n := 1 if ring == 0.0 else 12
@@ -102,7 +111,12 @@ static func _spot(nav: RefCounted, near: Vector2, r := 0.3) -> Vector3:
 				continue
 			var p: Vector3 = nav.call("ok_at", x, z)
 			if p == Vector3.INF:
-				continue
+				# a thing that lies in the shallows (the oar at the heron stones, 0.6 m down): the walkers' floor is never wet, his may be
+				var bed: float = nav.call("floor_at", x, z)
+				var deep := RealmLayout.water_level_at(x, z) - bed
+				if not wade or not (deep > 0.0 and deep < WADE) or not bool(nav.call("clear", Vector3(x, bed, z), true)):
+					continue
+				p = Vector3(x, bed, z)
 			# on the floor people walk on, not on top of a tomb or a wall
 			var walk_y: float = RealmLayout.ground(sp, x, z)
 			# (a plinth standing in the shallows is the floor there: the ground under it is the river bed)

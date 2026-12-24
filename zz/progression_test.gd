@@ -237,6 +237,14 @@ func _run() -> void:
 	w.global_position = p.global_position + fwd.normalized() * 5.0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	await Phys.window(get_tree())
+	for i in 12:                             # (the ring does not pass stone: a side of the green with nothing in the way)
+		if SkillNova.line_clear(Phys.space(p), p.global_position + Vector3.UP * 1.1, w):
+			break
+		fwd = fwd.rotated(Vector3.UP, TAU / 12.0)
+		w.global_position = p.global_position + fwd.normalized() * 5.0
+		await get_tree().physics_frame
+		await Phys.window(get_tree())
 	w.set("_knock", Vector3.ZERO)
 	nova.call("_detonate", p)
 	var kn: Vector3 = w.get("_knock")
@@ -358,7 +366,7 @@ func _run() -> void:
 		ok(false, "the Realm came back")
 		return
 	ok(is_equal_approx(p.gloom_max, base_max + 15.0), "after reload: Gloom capacity %.0f" % p.gloom_max)
-	ok(p.skills().slots[0].get_script() == BoltSkill and is_equal_approx(p.skills().slots[2].cooldown, 5.5), "after reload: ranked skills on the hotbar")
+	ok(p.skills().slots[0].get_script() == BoltSkill and is_equal_approx(p.skills().slots[2].cooldown, 5.5), "after reload: ranked skills on the hotbar (%s, %.2f)" % [String((p.skills().slots[0].get_script() as Script).resource_path).get_file(), p.skills().slots[2].cooldown])
 	ok(is_equal_approx(p.step_range, base_range + 2.0 + 1.5), "after reload: worn charm and Step I (%.1f m)" % p.step_range)
 	ok(is_equal_approx(float(DB.live.power), 1.1 + _level_power()), "after reload: spell power x%.2f (%.2f from the level)" % [float(DB.live.power), _level_power()])
 	var laid := 0
