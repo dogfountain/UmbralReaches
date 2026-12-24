@@ -324,6 +324,8 @@ func _ground_work(no: int) -> void:
 		var top := lo.y + (hi.y - lo.y) / float(n) * float(i + 1)
 		var c := lo + sdir * (tread * (float(i) + 0.5))
 		k.model(STONE, Transform3D(Basis(side, Vector3.UP, sdir * tread), Vector3(c.x, top, c.z)), 0.0, 0.0, Color(0.2, 0.2, 0.22), "Step")
+	if (no - 1) % KEEPS.size() == 1:
+		_fallen_crown()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6200 + no
 	for heap: Array in [[_w(-8.0, 0.4, -6.0), 3.4, 12], [_w(7.5, 0.4, 7.0), 3.0, 10]]:
@@ -341,6 +343,29 @@ func _ground_work(no: int) -> void:
 			var at: Vector3 = pc[0]
 			at.y += -sz.y * 0.3 - 0.08 - (foot if foot < INF else -sz.y * 0.5)
 			RockKit.spawn(k.host, rock, Transform3D(bas, at), true)
+
+
+## The broken keep's fallen merlons, a heap at the wall's foot in the model (KEEPS[1]) that had no body: he walked through stones up to his
+## chest (24 Dec). Outlines in the keep's frame, [x, z] corners and the height they stand to.
+const CROWN_HEAP := [[[[4.5, 6.9], [5.4, 6.6], [6.9, 6.8], [7.1, 8.2], [6.9, 9.4], [5.7, 9.6], [4.9, 8.7], [4.4, 7.7]], 0.66],
+	[[[4.95, 6.0], [6.0, 5.5], [6.75, 6.5], [5.7, 7.05]], 0.72], [[[6.5, 4.7], [7.1, 4.25], [7.6, 4.85], [7.0, 5.3]], 0.4]]
+
+
+func _fallen_crown() -> void:
+	var body := StaticBody3D.new()
+	body.name = "FallenCrownSolid"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	k.host.add_child(body)
+	for h: Array in CROWN_HEAP:
+		var v := PackedVector3Array()
+		for c: Array in h[0]:
+			v.append(_w(c[0], TURF - 0.4, c[1]))
+			v.append(_w(c[0], h[1], c[1]))
+		var cs := CollisionShape3D.new()
+		cs.shape = ConvexPolygonShape3D.new()
+		(cs.shape as ConvexPolygonShape3D).points = v
+		body.add_child(cs)
 
 
 ## A modelled prop (art/models/props) set at a point of the keep's own frame, `h` tall, exactly there: the ground it stands on is the
