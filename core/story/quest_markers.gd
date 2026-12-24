@@ -269,8 +269,10 @@ func _refresh_targets() -> void:
 			if bell != "":
 				at = bell_place(bell)
 		var seen: Array = []
-		if not (at is Vector2) and (stp.has("rares") or bool(stp.get("rare", false))):
-			seen = _last_seen(stp.get("rares", []))          # a standing bounty on named rares: pin the nearest one still up
+		if stp.has("rares") or (not (at is Vector2) and bool(stp.get("rare", false))):
+			# named rares: pin the nearest one still up, on the ground it was given (rares.gd _haunt keeps it off fires, camps and the
+			# others' haunts, up to 45 m from where the task's text was written for). The typed place is for while none is up
+			seen = _last_seen(stp.get("rares", []))
 			if not seen.is_empty():
 				at = seen[1]
 		var ar := VerbKit.area(id, stp, Book.q(id))
@@ -397,6 +399,11 @@ static func bell_place(id: String) -> Variant:
 	if Book.active(id):
 		var stp := Chains.step(id, Book.step(id))
 		var at: Variant = stp.get("to", stp.get("at"))
+		if stp.has("rares"):                            # its keeper: on the ground he was given, as the bell's own pin
+			var m := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("quest_markers")
+			var seen: Array = m.call("_last_seen", stp.rares) if m != null else []
+			if not seen.is_empty():
+				return seen[1]
 		if at is Vector2:
 			return at
 		var keys := Chains.gather_keys(id, Book.step(id))
