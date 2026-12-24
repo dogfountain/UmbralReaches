@@ -147,11 +147,11 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 		k.box("stone", best + b * Vector3(rng.randf_range(-0.12, 0.12), y0 + hh * 0.5 - (0.6 if i == 0 else 0.0), rng.randf_range(-0.12, 0.12)), Vector3(3.4, hh, 3.4), b * Basis(Vector3.UP, rng.randf_range(-0.06, 0.06)), true, rng.randf_range(0.8, 0.9))
 	var top := best + Vector3.UP * top_h
 	var c := top + b * Vector3(0, 0, -0.5)
-	# the cutters' lean-to on top: a back wall of slabs, a slab roof on two posts, chisels, a bench
+	# the cutters' lean-to on top: a back wall of slabs, a slab roof on two posts, chisels, a bench (the roof lies on the posts' heads and the wall: at 1.75 it hung 0.07 m over both)
 	k.box("stone", c + b * Vector3(0, 0.75, -0.95), Vector3(3.0, 1.5, 0.3), b, true, 0.82)
 	for sx: float in [-1.3, 1.3]:
 		k.box("wood", c + b * Vector3(sx, 0.85, 0.6), Vector3(0.14, 1.7, 0.14), b, true, 0.7)
-	k.box("slate", c + b * Vector3(0, 1.75, -0.15), Vector3(3.1, 0.14, 2.0), b * Basis(Vector3.RIGHT, -0.12), false, 0.85)
+	k.box("slate", c + b * Vector3(0, 1.65, -0.15), Vector3(3.1, 0.14, 2.0), b * Basis(Vector3.RIGHT, -0.12), false, 0.85)
 	k.box("wood", c + b * Vector3(-0.6, 0.22, -0.45), Vector3(1.3, 0.44, 0.5), b, true, 0.7)
 	for i in 3:
 		k.box("iron", c + b * Vector3(0.5 + 0.12 * float(i), 0.04, 0.2), Vector3(0.05, 0.05, 0.6), b * Basis(Vector3.UP, 0.2 * float(i)), false, 0.8)
