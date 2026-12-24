@@ -108,12 +108,12 @@ func _spawn_at(id: String, at: Vector2, root: Node, pl: Node3D, tag: String) -> 
 	_steep = false
 	var space := pl.get_world_3d().direct_space_state
 	var hit := {}
-	for k in 9:                                       # here, or a step aside: off a boulder's side, a way's paving, a pool's edge
-		var c := at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / 8.0) * 1.6)
+	for k in 17:                                      # here, or a step or two aside: off a boulder's side, a way's paving, a pool's edge, a tree
+		var c := at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / 8.0) * (1.6 if k < 9 else 3.4))
 		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, 400.0, c.y), Vector3(c.x, -120.0, c.y), Layers.WORLD))
 		if hit.is_empty():
 			return null
-		if (hit.normal as Vector3).y >= 0.75 and not RealmLand.in_water(c.x, c.y) and RealmLayout.path_dist(c) >= 0.4:
+		if (hit.normal as Vector3).y >= 0.75 and not String((hit.collider as Node).name).begins_with("FloraBody") and not RealmLand.in_water(c.x, c.y) and RealmLayout.path_dist(c) >= 0.4:
 			break
 		hit = {}
 	if hit.is_empty():
