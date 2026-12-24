@@ -381,7 +381,12 @@ static func outpost(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2, 
 			out["block"] = bk + Vector3.UP * 0.62
 		"moor":
 			# a windbreak of moor stones on the windward side
-			_glb(h, "moor_windbreak.glb", Transform3D(Basis.IDENTITY, f), 70.0, true)
+			# (its arc lies with the slope under it: set level at the fire's height, the downhill stones hung 0.3 m over the grass)
+			var wa: Vector3 = g.call(-1.6, 0.0)
+			var wn: Vector3 = (Vector3(g.call(-0.9, 1.25)) - wa).cross(Vector3(g.call(-0.9, -1.25)) - wa).normalized()
+			wn = wn if wn.y > 0.0 else -wn
+			var wy := wa.y + (wn.x * (wa.x - f.x) + wn.z * (wa.z - f.z)) / wn.y
+			_glb(h, "moor_windbreak.glb", Transform3D(Basis(Quaternion(Vector3.UP, wn)), Vector3(f.x, wy - 0.04, f.z)), 70.0, true)
 		"foundry":
 			# a cracked bell mould on its side, and a pig of cold bronze
 			var mp: Vector3 = g.call(-2.2, 0.6)
