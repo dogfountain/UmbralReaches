@@ -5,10 +5,11 @@ extends RefCounted
 ## footprint pulled in a little (rounded edges stay drawn, not felt). On Layers.PROPS, as the folk's solids, and SOLID: the wanderer,
 ## the horse and the foes stop at it, the camera arm passes. A placement under MIN_H (rubble, a goose, a kindling heap) keeps a disabled shape, so
 ## shape i is placement i (FinalSeat moves shape i with instance i). A modelled prop file with its own `-colonly` collision uses
-## that instead (add_file: its arches and doors stay open); one with none wider than MAX_W gets nothing (a box would seal it:
+## that instead (add_file: its arches and doors stay open), and one a box fits badly has its outline as a hull (_outline); one with none wider than MAX_W gets nothing (a box would seal it:
 ## the audit lists it). `--no-prop-solids` leaves every one out (the audit's before run).
 ## Load by path (no class_name): const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 
+const PropHulls := preload("res://core/world/realm/prop_hulls.gd")
 const MIN_H := 0.35                      ## m: lower than this is stepped over (zz/collide_audit.gd counts from the same height)
 const PULL := 0.88                       ## the footprint's share the shape takes
 const MAX_W := 4.5                       ## m: a prop wider than this with no collision of its own is left alone
@@ -70,11 +71,14 @@ static func add_file(parent: Node3D, file: String, parts: Array, xfs: Array, nm 
 	if off() or xfs.is_empty() or parts.is_empty() or soft(file):
 		return null
 	var col := _colonly(file)
+	var box := AABB()
 	if col.is_empty():
-		var box := box_of(parts)
+		box = box_of(parts)
 		if maxf(box.size.x, box.size.z) > MAX_W:
 			return null
-		return add(parent, box, xfs, nm)
+		col = _outline(file)
+		if col.is_empty():
+			return add(parent, box, xfs, nm)
 	var body := StaticBody3D.new()
 	body.name = nm
 	body.collision_layer = Layers.PROPS | Layers.SOLID
@@ -85,9 +89,29 @@ static func add_file(parent: Node3D, file: String, parts: Array, xfs: Array, nm 
 			var cs := CollisionShape3D.new()
 			cs.shape = c[0]
 			cs.transform = xf * (c[1] as Transform3D)
+			cs.disabled = box.has_volume() and box.size.y * absf(xf.basis.get_scale().y) < MIN_H      # (a small copy of an outlined prop is stepped over, as a box's is)
 			body.add_child(cs)
 	parent.add_child(body)
 	return body
+
+
+## The prop's outline as one hull ([[Shape3D, Transform3D]], as _colonly gives), for those a box or a drum would stop you well off:
+## a grave mound, a cairn, a plough, a scarecrow (prop_hulls.gd, written by tools/prop_hulls.py).
+static func _outline(file: String) -> Array:
+	var f := file.trim_suffix(".glb")
+	if not PropHulls.HULLS.has(f):
+		return []
+	var key := "h|" + f
+	if not _shapes.has(key):
+		var n: Array = PropHulls.HULLS[f]
+		var pts := PackedVector3Array()
+		@warning_ignore("integer_division")
+		for i in n.size() / 3:
+			pts.append(Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]))
+		var h := ConvexPolygonShape3D.new()
+		h.points = pts
+		_shapes[key] = h
+	return [[_shapes[key], Transform3D.IDENTITY]]
 
 
 static func _colonly(file: String) -> Array:
