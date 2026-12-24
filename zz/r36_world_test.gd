@@ -243,11 +243,12 @@ func _horses() -> void:
 	iev.action = "interact"
 	iev.pressed = true
 	p.call("_unhandled_input", iev)
-	for i in 150:                          # the horse comes to a walk, then the climb runs backwards (horse-feel, 20 Nov)
+	for i in 240:                          # the horse lands and comes to a walk, then the climb runs backwards (horse-feel, 20 Nov)
 		if p.riding == null:
 			break
 		await get_tree().physics_frame
-	ok(p.riding == null, "and [interact] gets you down")
+	ok(p.riding == null, "and [interact] gets you down (locked %s, target %s, wait %.2f, off %.2f, air %s, pace %.1f)" % [p.input_locked,
+		p.get("_interact_target"), h.get("_dis_wait"), h.get("_dis_t"), h.get("_air"), h.get("speed")])
 	# the call
 	p.teleport(p.global_position + Vector3(20.0, 0.0, 0.0))
 	await _wait(0.3)
