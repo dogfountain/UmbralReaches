@@ -13,6 +13,7 @@ const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const Signatures := preload("res://core/world/night_life/light_signatures.gd")
 const Moths := preload("res://core/world/night_life/light_moths.gd")
 const Banks := preload("res://core/world/night_life/fog_banks.gd")
+const Motes := preload("res://core/world/night_life/air_motes.gd")
 const Weather := preload("res://core/world/night_life/weather_life.gd")
 const Library := preload("res://core/world/night_life/vfx_library.gd")
 const Arena := preload("res://core/world/night_life/arena_light.gd")
@@ -26,6 +27,7 @@ const COVERED := {
 	"light_signatures.gd": "card_material and pool_material on one MultiMesh each (show)",
 	"light_moths.gd": "material on a MultiMesh (show)",
 	"fog_banks.gd": "material on a MultiMesh (show)",
+	"air_motes.gd": "material on a MultiMesh (show): it wraps round whatever camera draws it",
 	"weather_life.gd": "material on a MultiMesh (show); its drip and steam bursts are night_fx presets",
 	"vfx_library.gd": "column_material on a quad (show); every burst is a night_fx preset",
 	"folk_stage.gd": "log_material, net_material, iron_material, coal_material and flame_material (show)",
@@ -53,6 +55,7 @@ static func show(host: Node3D, c: Vector3, right: Vector3, fwd: Vector3) -> Arra
 	_quad(host, out, Signatures.pool_material(), true, c + up * 0.05 - right * 0.5, 2.0)
 	_quad(host, out, Moths.material(), false, c + up * 1.4 + right * 0.5, 0.3)
 	_quad(host, out, Banks.material(), true, c + up * 0.4 + right * 2.0, 3.0)
+	_quad(host, out, Motes.material(), false, c + up * 1.4 + right * 1.0, 1.0)
 	_quad(host, out, Weather.material(), true, c + up * 0.06 + right * 3.5, 1.5)
 	# the level-up column (a single quad, billboard about the vertical)
 	var col := MeshInstance3D.new()
@@ -104,7 +107,7 @@ static func show(host: Node3D, c: Vector3, right: Vector3, fwd: Vector3) -> Arra
 		out.append(fq)
 	# a dog or a cat (the fox body) and a bat: each creature group with one instance
 	var at := 0.0
-	for kind: String in ["dog", "cat", "fox", "bat", "hen", "goat", "pig"]:      # (+ the farm stock's own bodies, NPC-6)
+	for kind: String in ["dog", "cat", "fox", "bat", "hen", "goat", "pig", "fish"]:      # (+ the farm stock's own bodies, NPC-6; the ponds' leaping fish)
 		var g := Kit.group(kind, 1)
 		g.multimesh.custom_aabb = AABB(Vector3(-50, -10, -50), Vector3(100, 40, 100))
 		host.add_child(g)

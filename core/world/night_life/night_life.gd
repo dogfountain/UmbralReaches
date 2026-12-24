@@ -10,6 +10,7 @@ extends Node
 ##   kindling_surge    a kindled brazier's ring of heat, its far surge, the cold fires that glint in answer
 ##   light_moths       moths at every fire, a scatter when he runs, moths to his own lantern when he stands
 ##   fog_banks         drifting mist stained warm and cold by what burns in it
+##   air_motes         pollen, spores, damp, ash and dust adrift round him, seen only where the moon or a lamp finds them
 ##   hit_reads         rings, starbursts, a death's rising motes, tinted by damage school
 ##   telegraph_glow    the caster lit amber as it winds up, the interruptible one cold; the snap of a broken cast
 ##   folk              twelve ambient people (core/life/folk): sweeping, fiddling, dancing, tag, a watchman's round, graves
@@ -30,6 +31,7 @@ const Course := preload("res://core/world/night_life/moon_course.gd")
 const Surge := preload("res://core/world/night_life/kindling_surge.gd")
 const Moths := preload("res://core/world/night_life/light_moths.gd")
 const Banks := preload("res://core/world/night_life/fog_banks.gd")
+const Motes := preload("res://core/world/night_life/air_motes.gd")
 const Hits := preload("res://core/world/night_life/hit_reads.gd")
 const Tells := preload("res://core/world/night_life/telegraph_glow.gd")
 const Wanderer := preload("res://core/world/night_life/wanderer_life.gd")
@@ -91,6 +93,7 @@ func _ready() -> void:
 	_add(Surge.new(), "KindlingSurge")
 	_add(Moths.new(), "LightMoths")
 	_add(Banks.new(), "FogBanks")
+	_add(Motes.new(), "AirMotes")
 	_add(Hits.new(), "HitReads")
 	_add(Tells.new(), "TelegraphGlow")
 	_add(Wanderer.new(), "WandererLife")
