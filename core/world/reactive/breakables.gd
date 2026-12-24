@@ -5,6 +5,8 @@ extends RefCounted
 ## A placer that draws a breakable kind by MultiMesh tells `draws()` which batches show the body's placements: shape i is instance i
 ## (prop_solids.gd). A strike is one shape query in the physics step. Load by path (no class_name).
 
+const Blows := preload("res://core/world/reactive/blows.gd")
+const FELT := 1.0               ## m: a strike this wide also lays the grass down and swings what hangs (blows.gd); a horse's or a Husk's shoulder does not
 const Phys := preload("res://core/util/phys.gd")
 const KINDS := {                      ## kind -> [boards, colour of its dust, sound]
 	"crate": [6, Color(0.42, 0.31, 0.2, 1.0), "wood"], "barrel": [7, Color(0.36, 0.26, 0.17, 1.0), "wood"], "bucket": [3, Color(0.42, 0.31, 0.2, 1.0), "wood"],
@@ -33,6 +35,8 @@ static func draws(body: Node, kind: String, mmi: MultiMeshInstance3D) -> void:
 static func strike(n: Node, at: Vector3, r: float, force: float, dir := Vector3.ZERO) -> void:
 	if n == null or not n.is_inside_tree():
 		return
+	if r >= FELT:
+		Blows.add(at, r * 1.45, force / 7.0)
 	if Phys.try_space(n) == null:
 		var id := n.get_instance_id()
 		Phys.at_tick(func() -> void:

@@ -8,6 +8,8 @@ extends Node3D
 ##   var s := Sway.hang(parent, pivot_world, yaw, 0.05, 2.4)  # then add children around (0, 0, 0)
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Blows := preload("res://core/world/reactive/blows.gd")
+const KICK := 0.5              ## rad: how far the hardest blow close by swings a hanging thing (a flag's strip: a third of it, and they add up)
 enum { HANG, SPIN, BELL, FLAG }
 
 ## Weather (core/life/wildlife/weather.gd) writes its gust here, 0 (still) .. ~1.6 (a storm).
@@ -32,6 +34,10 @@ var _t := 0.0
 var _ring := 0.0
 var _far := false
 var _check := 0.0
+var _seen := 0                  ## the blows it has answered (blows.gd)
+var _k := Vector2.ZERO          ## the blow's swing: angles about its own x and z (a flag: about its pole, in x), a damped pendulum's
+var _kv := Vector2.ZERO
+var _kicked := false
 
 
 static func hang(parent: Node, at: Vector3, yaw := 0.0, a := 0.05, per := 2.4, wk := 1.0) -> Sway:
@@ -136,6 +142,7 @@ func ring(k := 1.0) -> void:
 
 
 func _ready() -> void:
+	_seen = Blows.count
 	_check = TickPhase.first(self, 0.5)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
@@ -169,12 +176,21 @@ func _process(dt: float) -> void:
 		_nap.timeout.connect(_wake.bind(_nap), CONNECT_ONE_SHOT)     # one-shot: a bind of the timer into its own signal held it forever (147 timers a second leaked, 23 Nov)
 		return
 	var w := TAU / period
+	if _seen != Blows.count:
+		_blown(w)
+	if _kicked:
+		var h := minf(dt, 0.04)
+		_kv += (_k * -(w * w) - _kv * (0.55 * w)) * h
+		_k += _kv * h
+		if _k.length_squared() < 2e-6 and _kv.length_squared() < 2e-5:
+			_kicked = false
+			_k = Vector2.ZERO
 	match mode:
 		HANG:
 			var g := amp * (0.6 + wind * 1.4 * wind_k)
 			var ax := sin(_t * w) * g + sin(_t * w * 0.37 + 1.3) * g * 0.35
 			var az := sin(_t * w * 0.88 + 0.7) * g * 0.6
-			basis = _base * Basis.from_euler(Vector3(ax, 0.0, az))
+			basis = _base * Basis.from_euler(Vector3(ax + _k.x, 0.0, az + _k.y))
 		SPIN:
 			basis = _base * Basis(axis, fposmod(_t * spin, TAU))
 		FLAG:
@@ -185,8 +201,31 @@ func _process(dt: float) -> void:
 				var want := clampf(wrapf(wind_yaw - _base_yaw, -PI, PI), -0.6, 0.6) * clampf(0.2 + wind * 0.6, 0.0, 1.0)
 				_turn = lerpf(_turn, want, minf(dt * 1.2, 1.0))
 				turn = _turn
-			basis = _base * Basis(Vector3.UP, turn + sin(_t * w) * f + sin(_t * w * 2.3 + 0.9) * f * 0.3)
+			basis = _base * Basis(Vector3.UP, turn + _k.x + sin(_t * w) * f + sin(_t * w * 2.3 + 0.9) * f * 0.3)
 		BELL:
 			_ring = maxf(0.0, _ring - dt * 0.08)
 			var a := amp * (0.6 + wind * 1.4 * wind_k) + 0.55 * _ring * _ring
 			basis = _base * Basis(Vector3.RIGHT, sin(_t * w) * a)
+
+
+## A hard blow near by (blows.gd) swings it out, away from the blow; what already swings takes it on top.
+func _blown(w: float) -> void:
+	var from := _seen
+	_seen = Blows.count
+	if mode != HANG and mode != FLAG:
+		return
+	for n in mini(Blows.count - from, Blows.N):
+		var i := (Blows.count - 1 - n) % Blows.N
+		var off := global_position - Blows.at[i]
+		var far := Blows.reach[i] * 1.6 + 1.0
+		var d := off.length()
+		if d >= far or Blows.age[i] >= Blows.LIFE:
+			continue
+		off.y = 0.0
+		var push := KICK * Blows.hard[i] * (1.0 - d / far) * w
+		var out := global_basis.orthonormalized().inverse() * (off.normalized() if off.length_squared() > 0.01 else Vector3.RIGHT)
+		if mode == HANG:
+			_kv += Vector2(-out.z, out.x) * push * clampf(wind_k, 0.2, 1.0)      # (what hangs down goes out: a turn about up x out)
+		else:
+			_kv.x += (-signf(out.z) if absf(out.z) > 0.05 else 1.0) * push * 0.33
+		_kicked = true

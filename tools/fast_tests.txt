@@ -56,5 +56,6 @@ town_ways
 worst_moments
 foe_slam
 breakables
+blows
 unstick
 pause_scope

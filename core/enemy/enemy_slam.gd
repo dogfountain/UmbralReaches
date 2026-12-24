@@ -5,6 +5,7 @@ extends RefCounted
 ## rift's lava it is gone (it went back to its post, whole). Statics on Enemy, asked only on a tick in which a blow is still carrying it. Load by path (no class_name).
 
 const Breakables := preload("res://core/world/reactive/breakables.gd")
+const Blows := preload("res://core/world/reactive/blows.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
@@ -81,6 +82,7 @@ static func fall(e: Enemy) -> void:
 	var part := (h - FALL_H) / FALL_ALL
 	EnemyAudio.hit("flesh", e.global_position, minf(h, 8.0), 1.0)
 	ImpactFeel.grit("stone", e.global_position + Vector3.UP * 0.1, 4.0, Vector3.ZERO)
+	Blows.add(e.global_position, 1.8, 0.7)          # (the grass goes down round it, or the water jumps)
 	e.take_hit(maxf(float(e.max_hp) * (minf(part, FALL_NAMED) if named else part), 0.5), null)
 	if e.is_alive():
 		_feel(e, Vector3.DOWN, HARD_V)

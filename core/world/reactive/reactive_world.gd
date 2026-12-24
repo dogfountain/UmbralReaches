@@ -21,6 +21,7 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 const AirPush := preload("res://core/weather/air_push.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const GroundMarks := preload("res://core/world/realm/wonders/r39/ground_marks.gd")
+const Blows := preload("res://core/world/reactive/blows.gd")
 
 const MAXN := 16
 enum { PLAYER, HORSE, FOE }
@@ -54,6 +55,8 @@ var _frost := 0.0
 var _player: Node3D = null
 var _air_last := Vector3.INF                   ## the primary pusher's last place (the air's own velocity, eased: AirPush)
 var _air_vel := Vector3.ZERO
+var _blow_seen := 0                            ## blows already answered with rings and spray (blows.gd)
+var _blow_on := PackedByteArray([0, 0, 0])     ## 1 while a blow holds one of the last stamps
 
 
 static func attach(root: Node) -> void:
@@ -82,6 +85,7 @@ func _ready() -> void:
 	_side.resize(MAXN)
 	_land.resize(MAXN)
 	attached += 1
+	_blow_seen = Blows.count
 	# each periodic clock starts at its own phase (TickPhase): never on the frame other systems tick
 	_refresh = TickPhase.first(self, REFRESH)
 	_wind_t = TickPhase.first(prints, WIND_EVERY)
@@ -91,6 +95,7 @@ func _exit_tree() -> void:
 	if rings != null:
 		rings.release()
 	AirPush.reset()
+	Blows.reset()
 	RenderingServer.global_shader_parameter_set(&"air_body", Vector4(0.0, -500.0, 0.0, 0.0))
 	RenderingServer.global_shader_parameter_set(&"air_blast_k", 0.0)
 
@@ -109,6 +114,7 @@ func _process(dt: float) -> void:
 		_wind_t = TickPhase.next(_wind_t, WIND_EVERY)
 		_wind(WIND_EVERY)
 	_slots(dt, cam.global_position)
+	_blows(dt, cam.global_position)
 	_air(dt)
 	sim.tick(dt, Vector2(cam.global_position.x, cam.global_position.z))
 	prints.step(dt)
@@ -327,6 +333,58 @@ func _water(i: int, k: int, p: Vector3, air: float, in_w: bool, spd: float, dt: 
 	else:
 		_rt[i] = 1.4
 		rings.add(p.x, p.z, 0.012 * big)          # standing: a breath of a ring
+
+
+# --- hard blows (blows.gd) ----------------------------------------------------------------------------
+
+## A blow's front runs out over the grass as a widening stamp (it takes one of the last three stamps from the farthest walkers for
+## under half a second), presses the snow off the middle, and rings the water it lands on or beside.
+func _blows(dt: float, cp: Vector3) -> void:
+	for i in Blows.N:
+		var slot := MAXN - 1 - i
+		if Blows.age[i] >= Blows.LIFE:
+			if _blow_on[i] == 1:
+				_blow_on[i] = 0
+				sim.prm[slot] = Vector4.ZERO          # (a walker that owns the stamp writes it again next frame)
+			continue
+		Blows.age[i] += dt
+		var p := Blows.at[i]
+		var near := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0
+		var up := absf(p.y - RL.height_at(p.x, p.z))
+		if not near or up > Blows.reach[i]:
+			if _blow_on[i] == 1:
+				_blow_on[i] = 0
+				sim.prm[slot] = Vector4.ZERO
+			continue
+		var k := Blows.hard[i] * (1.0 - 0.6 * up / Blows.reach[i])
+		sim.seg[slot] = Vector4(p.x, p.z, p.x, p.z)
+		sim.prm[slot] = Vector4(minf(0.7 + Blows.SPEED * Blows.age[i], Blows.reach[i]), k, 0.6 * k, 0.75 * k)
+		_blow_on[i] = 1
+	if Blows.count == _blow_seen:
+		return
+	for n in mini(Blows.count - _blow_seen, Blows.N):
+		var i := (Blows.count - 1 - n) % Blows.N
+		if Blows.at[i].distance_squared_to(cp) < ReactiveQuality.REACH * ReactiveQuality.REACH:
+			_blow_water(Blows.at[i], Blows.reach[i], Blows.hard[i])
+	_blow_seen = Blows.count
+
+
+func _blow_water(p: Vector3, r: float, k: float) -> void:
+	if RL.in_water(p.x, p.z):
+		var wy := RL.water_y_at(p.x, p.z)
+		if absf(p.y - wy) < r:
+			rings.add(p.x, p.z, clampf(0.045 + 0.015 * r, 0.05, 0.12) * k)
+			for j in 5:
+				var a := TAU * (float(j) + randf()) / 5.0
+				var d := r * randf_range(0.2, 0.6)
+				prints.puff(Vector3(p.x + cos(a) * d, wy, p.z + sin(a) * d), 4, 0.42 * k, 0.6)
+		return
+	for j in 6:                                       # on the bank: the water it reaches takes small rings
+		var a := TAU * float(j) / 6.0
+		var x := p.x + cos(a) * r * 0.75
+		var z := p.z + sin(a) * r * 0.75
+		if RL.in_water(x, z) and absf(p.y - RL.water_y_at(x, z)) < r:
+			rings.add(x, z, 0.035 * k)
 
 
 # --- the wind ---------------------------------------------------------------------------------------

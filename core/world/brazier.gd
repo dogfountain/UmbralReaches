@@ -353,6 +353,9 @@ func spawn_point() -> Vector3:
 	return _sp_at
 
 
+## Round the bowl, its front first.
+const SIDES: Array[Vector3] = [Vector3(0, 0, 1.8), Vector3(0.9, 0, 1.56), Vector3(-0.9, 0, 1.56), Vector3(1.8, 0, 0), Vector3(-1.8, 0, 0),
+	Vector3(1.27, 0, -1.27), Vector3(-1.27, 0, -1.27), Vector3(0, 0, -1.8)]
 var _sp_at := Vector3.INF                ## spawn_point() as last found in the physics window, for _sp_xf
 var _sp_xf := Transform3D()
 
@@ -361,12 +364,21 @@ func _find_spawn_point(space: PhysicsDirectSpaceState3D, front: Vector3) -> Vect
 	var excl: Array[RID] = []
 	for c in find_children("*", "CollisionObject3D", true, false):
 		excl.append((c as CollisionObject3D).get_rid())
-	for side: Vector3 in [Vector3(0, 0, 1.8), Vector3(1.8, 0, 0), Vector3(-1.8, 0, 0), Vector3(0, 0, -1.8)]:
+	var room := PhysicsShapeQueryParameters3D.new()          # a body has room there (the Ossuary's gate fire woke you with a shoulder in a pillar)
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.36
+	cap.height = 1.7
+	room.shape = cap
+	room.collision_mask = Layers.WORLD | Layers.PROPS
+	for side: Vector3 in SIDES:
 		var p := global_position + global_basis * side
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.5, p + Vector3.DOWN * 3.0, Layers.WORLD | Layers.PROPS, excl)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
 			continue                             # nothing under it, or a wall / steep face
+		room.transform = Transform3D(Basis.IDENTITY, (hit.position as Vector3) + Vector3.UP * 1.25)
+		if not space.intersect_shape(room, 1).is_empty():
+			continue
 		return (hit.position as Vector3) + Vector3.UP * 0.15
 	return front
 
