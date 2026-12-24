@@ -18,10 +18,6 @@ const PROFILES := {
 		"len": 0.02, "width": 0.006, "shape": 1.0, "self": 2.2},
 	"dust": {"pool": "flake", "col": Color(0.62, 0.5, 0.35, 0.6), "size": Vector2(0.6, 1.4), "vel": Vector2(2.0, 4.0), "dir": Vector3(0, 0.05, 0), "grav": Vector3(0, -0.2, 0), "turb": 1.2, "windk": 0.85, "life": 3.0, "yoff": 1.0, "fwd": 2.0, "box": Vector3(12, 1.6, 12), "spread": 20.0,
 		"len": 0.16, "width": 0.0018, "shape": 1.0, "self": 1.4},
-	# a calm night under trees (28 Nov, Luke: "fix all": leaves only drifted in gales and tornadoes). Its own pool so a storm's
-	# flakes never take its place; weather_fx.gd sets its density from WxState.forest, not from a weather kind.
-	"leaf_fall": {"pool": "leaf", "col": Color(0.46, 0.33, 0.17, 1.0), "size": Vector2(0.7, 1.4), "vel": Vector2(0.35, 0.8), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.25, 0), "turb": 0.9, "windk": 0.55, "life": 10.0, "yoff": 5.5, "fwd": 3.0, "box": Vector3(11, 2.5, 11), "spread": 35.0,
-		"len": 0.0, "width": 0.045, "shape": 2.0, "spin": 3.2, "self": 0.35, "near": 1.2},
 	"debris": {"pool": "flake", "col": Color(0.5, 0.4, 0.22, 1.0), "size": Vector2(0.7, 1.5), "vel": Vector2(3.0, 7.0), "dir": Vector3(0, 0.2, 0), "grav": Vector3(0, -0.8, 0), "turb": 2.0, "windk": 0.75, "life": 4.0, "yoff": 2.5, "fwd": 2.0, "box": Vector3(14, 3, 14), "spread": 30.0,
 		"len": 0.0, "width": 0.05, "shape": 2.0, "spin": 7.0, "self": 1.5, "near": 6.0},
 	"rock_dust": {"pool": "flake", "col": Color(0.52, 0.44, 0.35, 0.5), "size": Vector2(0.6, 1.3), "vel": Vector2(0.3, 1.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.6, 0), "turb": 0.6, "windk": 0.3, "life": 5.0, "yoff": 4.0, "fwd": 2.0, "box": Vector3(11, 4, 11), "spread": 40.0,
@@ -41,7 +37,7 @@ const PROFILES := {
 	"hail": {"pool": "chunk", "col": Color(0.9, 0.95, 1.0, 0.95), "size": Vector2(0.7, 1.5), "vel": Vector2(15.0, 19.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -9, 0), "turb": 0.0, "windk": 0.35, "life": 1.1, "yoff": 13.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 3.0,
 		"len": 0.1, "width": 0.0035, "shape": 1.0, "self": 1.4},
 }
-const POOLS := ["streak", "flake", "glow", "chunk", "leaf"]   ## (leaf: the calm night's own leaf fall under trees, weather_fx.gd _targets)
+const POOLS := ["streak", "flake", "glow", "chunk"]   ## (the leaves under trees are their own system: leaf_fall.gd)
 
 ## THE AIR's profiles (weather_air.gdshader). mode 0 streak, 1 flake, 2 glow, 3 insect; pcol (a = opacity), fall (m/s, minus rises), slen
 ## (trail, m; flakes add their speed's blur), rad (half-width m), cw0 (cell, rad), ch (cell height m, a power of two), wob, windk (x WIND_MS),
@@ -71,6 +67,8 @@ const KIND_AIR := {
 }
 ## kind -> the haze in the air: col, d (extinction per m), low (hugs the ground), streak (wind-blown rolls), max (opacity cap)
 const KIND_HAZE := {
+	# no kind: the mist the soaked land breathes once a rain has passed (weather_fx.gd _targets, from WxState.ground_wet)
+	"after_rain": {"col": Color(0.4, 0.45, 0.54), "d": 0.0075, "low": 0.93, "streak": 0.85, "max": 0.42},
 	"thunderstorm": {"col": Color(0.19, 0.2, 0.24), "d": 0.006, "low": 0.2, "streak": 0.35, "max": 0.6},
 	"torrential_rain": {"col": Color(0.32, 0.35, 0.41), "d": 0.013, "low": 0.25, "streak": 0.45, "max": 0.75},
 	"monsoon": {"col": Color(0.34, 0.38, 0.44), "d": 0.017, "low": 0.25, "streak": 0.45, "max": 0.78},
