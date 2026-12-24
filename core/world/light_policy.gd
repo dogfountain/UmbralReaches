@@ -284,6 +284,14 @@ const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 
 const LEAF_SHADOW_PAST := 8.0
 static var _atlas := 0
 static var _filter := -1
+## The fires' and the hand lantern's own shadows, by LightingQuality tier (24 Dec). They were left at the engine's lowest: 4 samples of
+## a soft shadow, so with no anti-aliasing (the default) the edge of every shadow a fire threw was a coarse dither; and a 1024 atlas,
+## whose first quarter holds one map, which an omni (two maps) can never use: each half of a fire's shadow was 256 pixels. Medium and
+## 2048 (512 a half) on High. Only pixels in reach of the one casting fire and the lantern (4.5 m) pay: the same step on the moon was
+## +0.16 ms with the whole screen at 4K; +6 MB.
+const LOCAL_FILTER := [1, 2, 3]
+const LOCAL_ATLAS := [1024, 1024, 2048]
+static var _local_filter := -1
 
 
 static func _moon(moon: DirectionalLight3D) -> void:
@@ -292,6 +300,7 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	var q := clampi(Settings.shadow_quality, 0, 2)
 	moon.shadow_enabled = q > 0
 	_moon_maps(q)
+	_local_maps(moon)
 	# r35: no split blending. Godot samples both splits (two PCSS lookups) for every pixel of the near
 	# split when blending is on; off, the near 7.5 m keep only their own (sharper) map. perf_tour
 	# --attrib --stress=2 --reps=4..6: +0.25..0.7 ms for blending at r_spawn_north, r_rim, r_glade,
@@ -347,6 +356,21 @@ static func _moon_maps(q: int) -> void:
 	if f != _filter:
 		_filter = f
 		RenderingServer.directional_soft_shadow_filter_set_quality(f as RenderingServer.ShadowQuality)
+
+
+## The positional atlas (the view's) and soft filter (global), set only when they change: a new size reallocates the atlas, a new
+## filter is another set of pipelines, so both belong to the load and to a preset change, never to play.
+static func _local_maps(moon: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var t := LightingQuality.tier()
+	var f: int = LOCAL_FILTER[t]
+	if f != _local_filter:
+		_local_filter = f
+		RenderingServer.positional_soft_shadow_filter_set_quality(f as RenderingServer.ShadowQuality)
+	var vp := moon.get_viewport() if moon.is_inside_tree() else null
+	if vp != null and vp.positional_shadow_atlas_size != LOCAL_ATLAS[t]:
+		vp.positional_shadow_atlas_size = LOCAL_ATLAS[t]
 
 
 static func _brazier_of(light: Light3D) -> Brazier:
