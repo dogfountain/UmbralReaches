@@ -111,7 +111,8 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 				continue
 			if side > 0.0 and z > Pilot.FIELD_A_Z + CISTERN_A - TANK - 1.6 and rx + 2.45 + 0.31 > spine_x - BENT_SIDE:
 				continue                              # the road runs in beside the spine: its trestles' feet are the edge there
-			kerbs.append(K.xf(_at(space, rx + side * 2.45, z), PI * 0.5))
+			# (each stone sat a little lower or higher than its neighbours: their ends overlap, and at one height the tops flickered)
+			kerbs.append(K.xf(_at(space, rx + side * 2.45, z) - Vector3.UP * 0.012 * float(kerbs.size() % 3), PI * 0.5 + 0.012 * float(kerbs.size() % 3 - 1)))
 		z += 3.0
 	K.multi(host, "Kerbs", W, "Kerb_3", kerbs, 200.0)
 	# --- the Pump Tower: the skyline, on the Road's axis at its end ---
