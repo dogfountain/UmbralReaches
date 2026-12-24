@@ -72,8 +72,8 @@ static func set_fog(env: Environment, on: bool) -> void:
 const HAZE_TOP := 4.0            ## world y below which the ground haze thickens (Realm ground sits about 0)
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
-const FOG_END := 520.0           ## (30 Nov: was 1000; see _fog)
-const FOG_CURVE := 0.8           ## (30 Nov: was 0.48)
+const FOG_END := 470.0           ## (30 Nov: was 1000, then 520; see _fog)
+const FOG_CURVE := 1.0           ## (30 Nov: was 0.48, then 0.8)
 const FOG_LIGHT_ENERGY := 0.8    ## the depth haze's light and its share of the sky's radiance on a full moon's night (moon_course.gd _haze takes them down with the moon)
 const FOG_AERIAL := 0.6
 const FOG_SKY := 0.06            ## how much of the depth haze lies on the clear sky (24 Dec: was 0.18; see _fog)
@@ -103,8 +103,11 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# (30 Nov: end 1000 -> 520 and curve 0.48 -> 0.8. The engine eases the ramp with a smoothstep, so 0.48 over 1000 m was 5 % at
 	# 60 m, 12 % at 100 m, 40 % at 300 m and only 55 % at the 420 m far plane: a near-flat veil with nothing swallowed. Now 2 %, 9 %,
 	# 58 % and 82 %: the near ground clearer, the far ridges layered. The froxel fog ends at 50 m, so the two no longer overlap.)
+	# (24 Dec: end 520 -> 470, curve 0.8 -> 1.0, ceiling 0.9 -> 1.0. 18 % of the land still stood in the fog where the camera's far plane
+	# cuts it, 420 m, so from a height the Realm ended in a hard line that crept over the hills as you walked. Now 4 % is left there and
+	# the cut cannot be seen; 100 m is 7 %, 200 m 33 % (as before), 300 m 67 % (was 58). far_fog.gdshaderinc holds the same numbers.)
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_density = 0.9
+	env.fog_density = 1.0
 	env.fog_depth_begin = FOG_BEGIN
 	env.fog_depth_end = FOG_END
 	env.fog_depth_curve = FOG_CURVE
