@@ -3,7 +3,9 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // Rings on the fen pools (core/life/wildlife): a fish rising, a frog going in, a raindrop. One flat
 // quad per ring, at the water line; each instance re-fires every `period` seconds at a new spot
 // within `spread` of its origin. INSTANCE_CUSTOM: x period (s), y phase, z ring size (m),
-// w = 1 for drizzle rings (shown only while it rains, scaled by `rain`), 0 for fish.
+// w = 1 for drizzle rings (shown only while it rains, scaled by `rain`), 0 for fish rising. w = 2 and 3: where a leaping fish leaves the water
+// and where it goes back in (x period, y phase, z its length: leap.gdshaderinc, the fish's own row in fish.gdshader).
+#include "res://core/life/wildlife/leap.gdshaderinc"
 
 uniform vec3 ring_col : source_color = vec3(0.32, 0.4, 0.58);   // unshaded at night: a faint catch of sky, not a lit marker
 uniform float strength = 0.22;
@@ -35,8 +37,20 @@ void vertex() {
 		v_on = 1.0 - smoothstep(life * 0.5, life, v_t);
 		c.z = 0.9;
 	}
+	if (c.w > 1.5) {
+		vec2 at;
+		vec2 dir;
+		float on;
+		leap(c, TIME, v_t, at, dir, on);
+		float back_in = step(2.5, c.w);
+		v_t -= back_in * LEAP_T;
+		life = 2.4;
+		jit = at + dir * (back_in - 0.5) * LEAP_L * c.z;
+		v_on = on * fish * step(0.0, v_t) * (1.0 - smoothstep(life * 0.5, life, v_t));
+		c.z *= 1.5 + 0.7 * back_in;           // (it goes back in harder than it came out)
+	}
 	v_grow = clamp(v_t / life, 0.0, 1.0);
-	float sz = c.z * (0.35 + v_t / life);
+	float sz = c.z * (0.35 + max(v_t, 0.0) / life);
 	VERTEX = vec3(jit.x, 0.0, jit.y) + VERTEX * sz;
 }
 

@@ -680,7 +680,7 @@ func _place_bats() -> void:
 			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(_rng.randf_range(-2, 2), _rng.randf_range(-1.5, 1.5), _rng.randf_range(-2, 2))))
 			var sp := _rng.randf_range(0.45, 0.9) * (1.0 if _rng.randf() < 0.6 else -1.0)
 			mmi.multimesh.set_instance_custom_data(k, Color(r * _rng.randf_range(0.45, 1.0), sp, _rng.randf_range(1.0, 3.0), _rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 1.5 - 3, -6, -r * 1.5 - 3), Vector3(r * 3 + 6, 12, r * 3 + 6))
+		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 2.2 - 3, -6, -r * 2.2 - 3), Vector3(r * 4.4 + 6, 20, r * 4.4 + 6))      # (as far as a rift surge throws them, up and out: orbit.gdshader excite)
 		mmi.visibility_range_end = float(s[3])
 		mmi.visibility_range_end_margin = 10.0
 		add_child(mmi)

@@ -18,6 +18,7 @@ const CREATURE_SH := preload("res://core/life/wildlife/creature.gdshader")
 const ORBIT_SH := preload("res://core/life/wildlife/orbit.gdshader")
 const FIREFLY_SH := preload("res://core/life/wildlife/firefly.gdshader")
 const RIPPLE_SH := preload("res://core/life/wildlife/ripple.gdshader")
+const FISH_SH := preload("res://core/life/wildlife/fish.gdshader")
 const GHOST_SH := preload("res://core/life/wildlife/ghost.gdshader")
 const VERSION := 12
 
@@ -125,6 +126,8 @@ static func mesh(kind: String) -> Mesh:
 			var pl := PlaneMesh.new()
 			pl.size = Vector2(2, 2)
 			m = pl
+		"fish":
+			m = _fish()
 		_:
 			# a Blender body (art/models/life/<kind>.glb, tools/blender/pets.py: 1 Dec, the model check's family 9) carrying the creature
 			# shader's own channels (UV2.x part, UV2.y eye, COLOR): it replaces the lofted one whole
@@ -187,6 +190,8 @@ static func material(kind: String) -> ShaderMaterial:
 			mat.shader = FIREFLY_SH
 		"ripple":
 			mat.shader = RIPPLE_SH
+		"fish":
+			mat.shader = FISH_SH
 		"ghost_stag":
 			mat.shader = GHOST_SH
 			mat.set_shader_parameter("detail_tex", detail_tex())
@@ -270,6 +275,38 @@ static func group(kind: String, count: int, mat_kind := "") -> MultiMeshInstance
 
 
 # --- builders ------------------------------------------------------------------------------------
+
+## A small fish one long, head at -Z: a deep-flanked body, a forked tail, a back fin. Dark over the back, silver under.
+static func _fish() -> ArrayMesh:
+	const Z := [-0.5, -0.44, -0.3, -0.1, 0.12, 0.28, 0.37]
+	const H := [0.006, 0.045, 0.092, 0.115, 0.082, 0.04, 0.026]
+	const W := [0.005, 0.03, 0.05, 0.056, 0.036, 0.015, 0.007]
+	const SIDES := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in Z.size():
+		for j in SIDES:
+			var a := TAU * float(j) / SIDES
+			var up := sin(a)
+			st.set_color(Color(0.68, 0.72, 0.76).lerp(Color(0.07, 0.1, 0.11), smoothstep(0.0, 0.75, up)))
+			st.add_vertex(Vector3(cos(a) * float(W[i]), up * float(H[i]), float(Z[i])))
+	for i in Z.size() - 1:
+		for j in SIDES:
+			var a0 := i * SIDES + j
+			var a1 := i * SIDES + (j + 1) % SIDES
+			for v: int in [a0, a1, a0 + SIDES, a1, a1 + SIDES, a0 + SIDES]:
+				st.add_index(v)
+	var n := Z.size() * SIDES
+	st.set_color(Color(0.1, 0.12, 0.13))
+	for q: Vector3 in [Vector3(0, 0, 0.34), Vector3(0, 0.125, 0.52), Vector3(0, 0.0, 0.44), Vector3(0, -0.125, 0.52),
+			Vector3(0, 0.1, -0.1), Vector3(0, 0.15, 0.05), Vector3(0, 0.075, 0.14)]:
+		st.add_vertex(q)
+	for v: int in [n, n + 1, n + 2, n, n + 2, n + 3, n + 4, n + 5, n + 6]:
+		st.add_index(v)
+	st.generate_normals()
+	return st.commit()
+
+
 
 static func _build(kind: String) -> ArrayMesh:
 	var cm := CM.new(hash(kind) % 997)

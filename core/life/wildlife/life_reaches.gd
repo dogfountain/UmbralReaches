@@ -152,7 +152,7 @@ static func _hand_placed(dir: Node3D) -> void:
 			mmi2.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-2, 2), rng.randf_range(-1.5, 1.5), rng.randf_range(-2, 2))))
 			var sp := rng.randf_range(0.45, 0.9) * (1.0 if rng.randf() < 0.6 else -1.0)
 			mmi2.multimesh.set_instance_custom_data(k, Color(r * rng.randf_range(0.45, 1.0), sp, rng.randf_range(1.0, 3.0), rng.randf_range(0.0, TAU)))
-		mmi2.multimesh.custom_aabb = AABB(Vector3(-r * 1.5 - 3, -6, -r * 1.5 - 3), Vector3(r * 3 + 6, 12, r * 3 + 6))
+		mmi2.multimesh.custom_aabb = AABB(Vector3(-r * 2.2 - 3, -6, -r * 2.2 - 3), Vector3(r * 4.4 + 6, 20, r * 4.4 + 6))      # (as far as a rift surge throws them)
 		mmi2.visibility_range_end = 100.0
 		mmi2.visibility_range_end_margin = 10.0
 		dir.add_child(mmi2)
@@ -806,7 +806,7 @@ static func _road_bats(dir: Node3D, reg: Dictionary, rng: RandomNumberGenerator,
 			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-3, 3), rng.randf_range(-1.0, 1.5), rng.randf_range(-3, 3))))
 			var sp := rng.randf_range(0.5, 0.95) * (1.0 if rng.randf() < 0.6 else -1.0)
 			mmi.multimesh.set_instance_custom_data(k, Color(r * rng.randf_range(0.5, 1.0), sp, rng.randf_range(0.8, 2.2), rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 1.5 - 4, -5, -r * 1.5 - 4), Vector3(r * 3 + 8, 10, r * 3 + 8))
+		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 2.2 - 4, -5, -r * 2.2 - 4), Vector3(r * 4.4 + 8, 18, r * 4.4 + 8))
 		mmi.visibility_range_end = 80.0
 		mmi.visibility_range_end_margin = 10.0
 		dir.add_child(mmi)
@@ -861,7 +861,7 @@ static func _bats(dir: Node3D, space: PhysicsDirectSpaceState3D, reg: Dictionary
 			mmi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(rng.randf_range(-2, 2), rng.randf_range(-1.5, 1.5), rng.randf_range(-2, 2))))
 			var sp := rng.randf_range(0.45, 0.9) * (1.0 if rng.randf() < 0.6 else -1.0)
 			mmi.multimesh.set_instance_custom_data(k, Color(r * rng.randf_range(0.45, 1.0), sp, rng.randf_range(1.0, 3.0), rng.randf_range(0.0, TAU)))
-		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 1.5 - 3, -6, -r * 1.5 - 3), Vector3(r * 3 + 6, 12, r * 3 + 6))
+		mmi.multimesh.custom_aabb = AABB(Vector3(-r * 2.2 - 3, -6, -r * 2.2 - 3), Vector3(r * 4.4 + 6, 20, r * 4.4 + 6))      # (as far as a rift surge throws them)
 		mmi.visibility_range_end = 90.0
 		mmi.visibility_range_end_margin = 10.0
 		dir.add_child(mmi)
