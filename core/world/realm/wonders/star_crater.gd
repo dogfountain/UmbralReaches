@@ -417,7 +417,9 @@ func _shards() -> void:
 		var th: float = g[1]
 		var rr := _rim(th).x + 0.6
 		var p := Vector3(C.x + cos(th) * rr, 0.0, C.y + sin(th) * rr)
-		p.y = _surface(p.x, p.z) - 0.5
+		# (rooted 1.5 m down: the rim falls away on both sides of its crest, and at 0.5 m a third of the small crystals round each foot
+		# hung a metre over the pans)
+		p.y = _surface(p.x, p.z) - 1.5
 		if _put("star_crater_shards.glb", String(g[0]), Transform3D(Basis(Vector3.UP, -th), p), glass, String(g[0]), true, 1.0, 5.0):
 			_stats["great"] = int(_stats.get("great", 0)) + 1
 	# rays: a long crystal thrown low across the pans, lying along the line out from the impact
