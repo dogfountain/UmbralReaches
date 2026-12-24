@@ -656,11 +656,11 @@ func _life() -> void:
 	hild.call("_next_step")
 	village.set("time_scale", 4.0)
 	var visited := false
-	for i in 2400:
+	for i in 7200:             # (she walks by the drawn frames, a slow machine's physics runs ahead of them)
 		await Phys.frame(get_tree())
 		if String(hild.get("act")) == "chat" and hild.get("visiting") == _v("grisel"):
 			visited = true
 			break
 	village.set("time_scale", 1.0)
-	ok(visited, "Hild visits Grisel's cart and they talk (%s %s)" % [hild.get("state"), hild.get("act")])
+	ok(visited, "Hild visits Grisel's cart and they talk (%s %s, at %s, Grisel at %s)" % [hild.get("state"), hild.get("act"), hild.global_position.snapped(Vector3.ONE * 0.1), _v("grisel").global_position.snapped(Vector3.ONE * 0.1)])
 	ok(not visited or _v("grisel").get("visited_by") == hild, "Grisel turns to her")

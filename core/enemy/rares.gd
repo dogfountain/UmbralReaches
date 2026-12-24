@@ -23,6 +23,7 @@ const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const Staging := preload("res://core/life/encounters/staging.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
+const VillageCast := preload("res://core/life/village/village_cast.gd")
 ## A rare's ground: the camps' rules (no pool, lip, slope or rock), but it may walk a way, and the Holds' edge
 ## is Old Rook's by design.
 const GROUND := {"ways": false, "safe": false}
@@ -34,6 +35,7 @@ const SILVER := Color(0.78, 0.86, 1.0)
 const BEAT_R := 6.0
 const HP_K := 2.5               ## their health over the table's: a named foe stands about 15 s of a held bolt (it fell before its second move)
 const APART := [20.0, 14.0, 0.0]        ## m between a haunt and a standing camp or another's haunt (a blow wakes the foes within 18): the widest it can have
+const OUTPOST_CLEAR := 12.0     ## ...and from a giver's camp: its fire lights 5.5 m, and the giver sits by it
 const FIRE_CLEAR := 22.0        ## ...and from a fire, lit or not: the widest light a tended hearth throws is 19.5 m, and a rare in a light never rises
 const ROUTE_PACE := 1.35        ## m/s along a long route (WoW's patrolling rares: you meet it on its round)
 
@@ -234,10 +236,13 @@ func _haunt(space: PhysicsDirectSpaceState3D, id: String) -> Vector3:
 	for h: Vector3 in haunts.values():
 		others.append(Vector2(h.x, h.z))
 	var fires := _fires()
+	var outposts := _outposts()
 	var ground := {}                               # candidate -> its floor (INF: no floor for it), looked at once
 	for apart: float in APART:
 		for c: Vector2 in cands:
 			if not _off(c, others, apart) or not _off(c, fires, FIRE_CLEAR if apart > 0.0 else 12.0):
+				continue
+			if not _off(c, outposts, OUTPOST_CLEAR if apart > 0.0 else 7.0):
 				continue
 			if apart > 0.0 and Tiers.region_id(Vector3(c.x, 0.0, c.y)) != country:
 				continue
@@ -270,6 +275,15 @@ func _fires() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for b in get_tree().get_nodes_in_group(Groups.BRAZIER):
 		out.append(Vector2((b as Node3D).global_position.x, (b as Node3D).global_position.z))
+	return out
+
+
+## The givers' camps in the regions (each may stand at any of its spots): their small fires keep the gloom off, and a rare whose
+## haunt lay in one never rose (24 Dec: Old Rook's was Ruan's own fire, and his quest could not be done).
+func _outposts() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for id: String in VillageCast.OUTPOSTS:
+		out.append_array((VillageCast.OUTPOSTS[id] as Dictionary).near)
 	return out
 
 
@@ -429,6 +443,8 @@ func route(id: String) -> Array[Vector3]:
 	var keep_off: Array[Vector3] = []              # xz and the radius
 	for f: Vector2 in _fires():
 		keep_off.append(Vector3(f.x, f.y, FIRE_CLEAR - 2.0))
+	for o: Vector2 in _outposts():
+		keep_off.append(Vector3(o.x, o.y, OUTPOST_CLEAR - 3.0))
 	for c: Vector2 in _camps():
 		keep_off.append(Vector3(c.x, c.y, 14.0))
 	for other: String in haunts:

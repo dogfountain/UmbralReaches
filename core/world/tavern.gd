@@ -206,6 +206,12 @@ func _panes(k: OssKit) -> void:
 		[Vector3(ux0, uy, uz0), Vector3(ux1, uy, uz0), 0.22, up, [2.4, 5.6, 8.8, 12.0, 14.8]],
 		[Vector3(ux1, uy, uz1), Vector3(ux0, uy, uz1), 0.22, up, [3.0, 6.5, 10.2, 13.7]],
 		[Vector3(ux0, uy, uz1), Vector3(ux0, uy, uz0), 0.22, up, [2.8, 7.0]]]
+	# the glass is solid (24 Dec: a voice, a bolt and the use key went through the windows: the keep was spoken to from the yard)
+	var body := StaticBody3D.new()
+	body.name = "TavernGlass"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
 	for r: Array in runs:
 		var a: Vector3 = r[0]
 		var along := ((r[1] as Vector3) - a).normalized()
@@ -216,6 +222,11 @@ func _panes(k: OssKit) -> void:
 			var hw := along * (sp.x * 0.5)
 			var hh := Vector3.UP * ((sp.z - sp.y) * 0.5)
 			k.quad("glow#pane", pc - hw - hh, pc + hw - hh, pc + hw + hh, pc - hw + hh, -inward, false, 0.42)
+			var cs := CollisionShape3D.new()
+			cs.shape = BoxShape3D.new()
+			(cs.shape as BoxShape3D).size = Vector3(sp.x + 0.1, sp.z - sp.y + 0.1, 0.08)
+			body.add_child(cs)
+			cs.global_transform = Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), pc)
 
 
 ## The shell's walls and ceiling as occluders (the modelled shell brings its colliders, not the kit's solid boxes that made the
