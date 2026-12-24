@@ -176,6 +176,17 @@ static func _xf(x: float, y: float, z: float, yaw := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z))
 
 
+## A heap `r` metres round lying with the slope of the ground at (x, z), `sink` metres into it.
+static func _lie(space: PhysicsDirectSpaceState3D, x: float, z: float, r: float, sink: float) -> Transform3D:
+	var w := RealmLayout.ground(space, x - r, z)
+	var e := RealmLayout.ground(space, x + r, z)
+	var n := RealmLayout.ground(space, x, z - r)
+	var s := RealmLayout.ground(space, x, z + r)
+	var up := Vector3((w - e) / (r * 2.0), 1.0, (n - s) / (r * 2.0)).normalized()
+	var y := (w + e + n + s + RealmLayout.ground(space, x, z)) / 5.0 - sink
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)), Vector3(x, y, z))
+
+
 static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var walk := deck_y
 	var spring := walk - SPRING_TO_WALK
@@ -202,12 +213,14 @@ static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if k == BROKEN:
 			for side: float in [-1.0, 1.0]:
 				_far_stump(far_items, x, side, spring)
-			Kit.add(bays, ARCHES, "ArchLBroken", _xf(x, spring, LINE_Z), NEAR_END, true, true, batch)
+			# (two stumps back to back, each jointed to its own pier: ArchLBroken's east half had its walling hang clear of the pier)
+			for yaw: float in [0.0, PI]:
+				Kit.add(bays, ARCHES, "ArchLStump", _xf(x, spring, LINE_Z, yaw), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ArchUBrokenE", _xf(x - 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ArchUBrokenW", _xf(x + 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
 			Kit.add(bays, ARCHES, "ChanBroken", _xf(x, walk, LINE_Z), NEAR_END, true, true, batch)
 			# the span on the floor under it
-			Kit.add(bays, ARCHES, "Rubble", _xf(x, RealmLayout.ground(space, x, LINE_Z), LINE_Z), NEAR_END, true, true, batch)
+			Kit.add(bays, ARCHES, "Rubble", _lie(space, x, LINE_Z, 3.5, 0.1), NEAR_END, true, true, batch)
 			continue
 		Kit.add(bays, ARCHES, "ArchL", _xf(x, spring, LINE_Z), NEAR_END, true, true, batch)
 		far_items.append([ARCHES, "ArchL", _xf(x, spring, LINE_Z)])
@@ -221,7 +234,8 @@ static func _aqueduct(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	Kit.add(bays, ARCHES, "ArchLStump", _xf(east, spring, LINE_Z), NEAR_END, true, true, batch)
 	Kit.add(bays, ARCHES, "ArchUBrokenE", _xf(east - 3.0, spring + 9.1, LINE_Z), NEAR_END, true, true, batch)
 	Kit.add(bays, ARCHES, "ChanStump", _xf(east, walk, LINE_Z), NEAR_END, true, true, batch)
-	Kit.add(bays, ARCHES, "Rubble", _xf(east + 3.0, RealmLayout.ground(space, east + 3.0, LINE_Z), LINE_Z), NEAR_END, true, true, batch)
+	# (laid back from the brow of the hill and with its slope: level at the brow, a third of the stones hung up to 1.9 m over the grass)
+	Kit.add(bays, ARCHES, "Rubble", _lie(space, east + 5.0, LINE_Z, 3.5, 0.25), NEAR_END, true, true, batch)
 	_far_stump(far_items, east, -1.0, spring)
 	var draws := Kit.merge(bays, batch, 36.0, NEAR_END)
 	print("REALM_POI deep south: the arches in %d draws (%d pieces merged)" % [draws, batch.size()])
