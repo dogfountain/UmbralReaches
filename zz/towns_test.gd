@@ -155,7 +155,10 @@ func _walk() -> void:
 	for vid: String in People.cast():
 		if vs.has(vid):
 			start[vid] = (vs[vid] as Node3D).global_position
+	var f0 := Engine.get_process_frames()
 	await get_tree().create_timer(8.0, true, true).timeout
+	while Engine.get_process_frames() - f0 < 320:            # (far people are stepped every sixteenth frame: a slow machine gives them few steps in 8 s)
+		await get_tree().process_frame
 	village.set("time_scale", 1.0)
 	var nav: RefCounted = village.get("nav")
 	var moved := 0
