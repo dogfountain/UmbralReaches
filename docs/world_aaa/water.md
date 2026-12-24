@@ -132,3 +132,28 @@ The flow map: 117 x ~230 RGBA8 (~100 KB), baked once at load (~15k nearest-point
 ## To capture (Luke's judgement)
 Night, clear: the Sorrow at the weir (z 80) and at a narrows, looking along and across it (foam streaks, no pop in a 10 s clip); the shore of Stillwater (lapping line);
 a shallow ford by day-cycle lights (caustics); the Falling Mountain's pool (boil, rings, motes); the fen (green glints, a fire's reflection); a storm and a drizzle (rings, chop). Compare Low/Medium/High.
+
+## 24 Dec: the visuals pass
+
+What was wrong, seen on a bench (`realm_water_ssr` over a sloping bed with stones, posts, a fire and a weir step):
+
+- The current was ruled lines and large soft blobs, with no fine ripple; foam was an even pale line round everything.
+- The weirs' drops were a fence of still stripes (the flat sheet's pattern pulled down an upright face).
+- The wind's ripples moved by `wind_dir x TIME x a rate that followed the wind`: any change of the wind, an hour in, slid the pattern by
+  tens of metres. They run on `wind_gust.y` (the weather's travelled metres) along two fixed axes now, weighted by the wind's direction.
+- The Realm's water is one blended sheet sorted by its middle, so by the Realm's middle it was laid over mist and sparks in front of it.
+  `render_priority -1` (every realm_water material, set by `water_flow.gd _tier`) draws it before the other blended things.
+
+What it is now (`realm_water.gdshaderinc`):
+
+- Two tiling noise textures with mipmaps, made at load on Godot's own thread (`water_flow.gd patterns()`: a ripple normal map, a foam
+  lace), read at several scales and turns. They replace the value noise of the ripples, the flow, the wind and the caustics.
+- Foam: every cause (shore, what stands in the water, current, plunge, a wader) gives a density, and the lace is cut by it.
+- Refraction (Medium, High): the screen copy the reflection already pays for is also the bed, bent by the ripples and lost with depth
+  red first. Two more reads a pixel. Low keeps the blend.
+- The light nets lie on the bed's own point, not on the surface over it. Leaves ride the current (Medium, High; near the eye).
+- A weir's drop is water falling down its face.
+- `water_flow.gd still()`: the same water under a roof (cisterns, cave pools, the drowned halls, the Ossuary's pit): no wind, rain,
+  flood or sky on it (`indoors`). These were flat panes. The wanderer rings and splashes in them (`WonderKit.pool_at`).
+
+The flow section above describes the older noise (stretched streaks turned about a cell grid); the two-phase cross-fade is the same.
