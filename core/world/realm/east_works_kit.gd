@@ -8,6 +8,9 @@ const PropSolids := preload("res://core/world/realm/prop_solids.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const LitGlass := preload("res://core/world/lit_glass.gd")
 const Shelter := preload("res://core/weather/shelter.gd")
+## What the generated tables leave out, by piece, in their own form (24 Dec): a salt bin's boxes stopped 1.2 m short of its front, and he
+## stood in the heap's foot and the board across it.
+const MORE_BOXES := {"Salt_Bin": [[0, 0.95, 2.05, 5, 1.9, 0.9, 0, 0, 0, 1], [0, 0.5, 2.85, 6.4, 1, 0.2, 0, 0, 0, 1]]}
 static var _meshes := {}
 
 
