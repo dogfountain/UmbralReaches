@@ -675,6 +675,8 @@ static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	k.commit(host, "CraneBody")
 	qm.commit(host, "QuarryBlocks", true, true)
 	var deck := xf * (pc + Vector3(-0.2, CRANE_DECK, 1.3))
+	stand.append(stair_top)                       # up to the stair's head and over the plank, not across the gap beside the last flight
+	stand.append(xf * (pc + Vector3(1.3, CRANE_DECK, 0.0)))
 	stand.append(deck)
 	host.set_meta("route", stand)
 	host.set_meta("walk", stand.map(func(_q: Vector3) -> bool: return true))      # every point is the stair's or the deck's: walked

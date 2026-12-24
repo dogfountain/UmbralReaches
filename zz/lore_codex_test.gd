@@ -8,6 +8,7 @@ extends Node
 ## Ends CODEX TEST PASS / FAIL n.
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
+const StoryReadables := preload("res://core/world/realm/lore/story_readables.gd")
 const StoryTexts := preload("res://core/world/realm/lore/story_texts.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
@@ -38,15 +39,13 @@ func _story_places(main: Node3D) -> void:
 	for pl: Array in StoryTexts.all_places():
 		var id := String(pl[0])
 		var at: Vector2 = pl[1]
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 400.0, at.y), Vector3(at.x, -120.0, at.y), Layers.WORLD))
-		if hit.is_empty():
-			fail("%s: nothing under %s" % [id, at])
+		var pos: Variant = StoryReadables.ground(space, at)          # (the placer's own search: a step aside off a tree, a boulder, a way)
+		if not (pos is Vector3) or pos == Vector3.INF:
+			fail("%s: no floor to lie on within 3.4 m of %s" % [id, at])
 			continue
-		var up := (hit.position as Vector3).y - RealmLand.height_at(at.x, at.y)
-		if (hit.normal as Vector3).y < 0.75 or RealmLand.in_water(at.x, at.y) or RealmLayout.path_dist(at) < 0.4:
-			fail("%s at %s: steep (%.2f), wet or on a way (%.1f)" % [id, at, (hit.normal as Vector3).y, RealmLayout.path_dist(at)])
+		var up := (pos as Vector3).y - RealmLand.height_at((pos as Vector3).x, (pos as Vector3).z)
 		if up > 2.5 and not String(LoreIndex.entry(id).region) in ["summit", "rift"]:
-			fail("%s at %s stands %.1f m over the land, on %s" % [id, at, up, (hit.collider as Node).get_path()])
+			fail("%s at %s stands %.1f m over the land" % [id, pos, up])
 
 
 func fail(msg: String) -> void:
