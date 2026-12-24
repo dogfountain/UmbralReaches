@@ -335,7 +335,7 @@ func _on_way() -> bool:
 func _stopped(here: Vector2, dir: Vector2, dt: float) -> bool:
 	_look_ahead_t -= dt
 	if _look_ahead_t <= 0.0:
-		_look_ahead_t = 0.2
+		_look_ahead_t = TickPhase.next(_look_ahead_t, 0.2)
 		_in_way = _ahead(here, dir)
 	if _in_way == Vector2.INF:
 		_wait_t = 0.0
